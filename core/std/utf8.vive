@@ -184,7 +184,7 @@ pub fragment ScanUtf8()
 
 namespace utf8
   arithmetic wrapping
-  pub fn validate edit src -> valid ! valid, error:word
+  pub fn validate src -> valid ! valid, error:word
     let room:word
     let window used
     n := src.len
@@ -205,7 +205,7 @@ namespace utf8
   pub fn string_new() -> text
     invoke string_with_capacity 0 text?
 
-  pub fn string_from_bytes edit src -> text
+  pub fn string_from_bytes src -> text
     let size error, encoded:ByteVector
     if try invoke validate(src, size, error)
       invoke byte_vector_from_bytes src encoded else refused
@@ -215,7 +215,7 @@ namespace utf8
     refused:
     fail
 
-signature StringRead(edit ..text:&Utf8String)
+signature StringRead(..text:&Utf8String)
 
 namespace utf8
   arithmetic wrapping
@@ -390,11 +390,11 @@ namespace utf8_string
     close:
     fail
 
-  pub fn replace_from edit text val first stop edit source:&Utf8String val from limit
+  pub fn replace_from(edit text, val first stop, source:&Utf8String, val from limit)
     let input:&ByteVector, part:u8[], encoded:ByteVector
     held := &text
     invoke string_boundary_range held .. else invalid
-    string_boundary_range(edit source, from, limit)?
+    string_boundary_range(source, from, limit)?
     width := limit - from
     input = &source.encoded
     invoke byte_vector_slice input from width part else source_held
@@ -426,9 +426,9 @@ namespace utf8_string
     drop(source)
     fail
 
-  pub fn append_range edit text edit source:&Utf8String val first stop
+  pub fn append_range(edit text, source:&Utf8String, val first stop)
     let input:&ByteVector, encoded:ByteVector
-    string_boundary_range(edit source, ..)?
+    string_boundary_range(source, ..)?
     count := stop - first
     input = &source.encoded
     unpack text encoded
@@ -466,7 +466,7 @@ namespace utf8_string
 
   # Byte comparison can start inside a scalar without making a string view.
   # The pattern library exposes only results tied to valid original views.
-  pub fn equal_bytes(..StringRead, val start, edit pattern:&Utf8String, val from count) -> equal
+  pub fn equal_bytes(..StringRead, val start, pattern:&Utf8String, val from count) -> equal
     let right:&ByteVector
     left := &encoded
     right = &pattern.encoded

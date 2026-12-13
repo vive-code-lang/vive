@@ -85,6 +85,11 @@ def value_imports(work):
         assert result == {"status": "ok", "result": expected}
         out = word()
         assert length(data, len(data), limit, ctypes.byref(out)) and out.value == expected
+    def splice(first):
+        return invoke(project, cache, "run", "--entry", "text.splice", "--inputs",
+                      "hex:aaaaaa", "hex:c3a961", "hex:62", str(first), "2")
+    assert splice(0) == {"status": "ok", "result": 2, "mutableBytes": [[98, 97, 170]]}
+    assert splice(1) == {"status": "err", "result": None, "mutableBytes": [[170, 170, 170]]}
 
 
 def codecs(work):

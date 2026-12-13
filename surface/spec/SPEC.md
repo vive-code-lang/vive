@@ -5721,7 +5721,7 @@ The library rule IDs below identify the corresponding operations on typed places
 
 #### UTF-8 validation of borrowed bytes
 
-The [UTF-8 validator](../../core/std/utf8.vive) publishes the byte length of the valid prefix on both exits. On success it equals the input length. On refusal, an error step of zero denotes truncation. Steps 1, 2 and 3 distinguish failures at the leading or first continuation byte, the second continuation byte and the third continuation byte.
+The [UTF-8 validator](../../core/std/utf8.vive) reads a borrowed byte view and publishes the byte length of the valid prefix on both exits. On success it equals the input length. On refusal, an error step of zero denotes truncation. Steps 1, 2 and 3 distinguish failures at the leading or first continuation byte, the second continuation byte and the third continuation byte.
 
 <a id="s-library-044"></a>
 **S-LIBRARY-044 - Sorted search.** All three procedures take a readonly span. For ascending words, the lower bound is the first index with a value at least the key. The upper bound is the first index with a greater value. Either bound can equal the length. If the key is absent, the bounds coincide at the insertion index. [Search procedures](../../core/std/search.vive)

@@ -73,7 +73,7 @@ namespace
     start := first
     count := stop - first
     pack view ..
-    at = utf8_string_find_octets(edit text, start, ..)?
+    at = utf8_string_find_octets(text, start, ..)?
 
 signature str_find_signature ..Text val wanted reverse -> at
 

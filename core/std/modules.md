@@ -2,6 +2,7 @@
 
 Use the same import in a source file, a package and the installed Python wheel. The dotted `std` name selects the installed library. To use your own file, import its quoted path.
 
+<!-- vive:check -->
 ```vive
 import std.be as wire (Width)
 
@@ -33,6 +34,18 @@ Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 
 Pass a subspan as `words.total(data[first..last])?`. The interval includes
 `first` and excludes `last`. Reversed or out-of-bounds endpoints refuse.
+
+To keep validated UTF-8 text, construct an owner from the byte view.
+Queries borrow the owner. Here `using` releases it when the function exits.
+
+<!-- vive:check -->
+```vive
+import std.utf8 (utf8_string_from_bytes, utf8_string_len)
+
+pub fn length(input:bytes):word
+  using text := utf8_string_from_bytes(input)?
+  return utf8_string_len(&text)?
+```
 
 For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)?` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
 

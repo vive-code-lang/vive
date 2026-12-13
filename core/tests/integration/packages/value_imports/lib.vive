@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.utf8 (utf8_validate as validate)
+import std.utf8 (
+  utf8_validate as validate, utf8_string_from_bytes as own, utf8_string_len as size,
+  utf8_string_replace_from as replace, utf8_string_write as write
+)
 
 pub fn length(src:bytes, limit:word):word
-  match try validate(edit src)
+  match try validate(src)
     ok(n) => return min(n, limit)
     err(prefix, error) => return 0
+
+pub fn splice(edit out:mutbytes, src replacement:bytes, first last:word):word
+  using text := own(src)?
+  using patch := own(replacement)?
+  replace(edit text, first, last, &patch, 0, size(&patch)?)?
+  write(&text, edit out, 0)?
+  return size(&text)?
