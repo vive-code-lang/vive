@@ -206,7 +206,9 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
       (own.insert n target, if visible then pub.insert n target else pub)
   let (ns,publicNames) := select declared.nominal true
   let (cs,publicCodes) := select declared.codes false
+  -- A variant and its ordinal table share a key in each visibility scope.
   let cs := cs.map fun n id => ns.getD n id
+  let publicCodes := publicCodes.map fun n id => publicNames.getD n id
   let (ts,publicTables) := select declared.tables true
   let families := files.families.getD file {}
   let group := Surface.Frame.Logical.publicKey

@@ -21,7 +21,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 (* Imported aliases and namespace names can be contextual words such as take and view. *)
-import-member = code-name, [ "as", code-name ] ;
+import-member = CORE-NAME, [ "as", CORE-NAME ] ;
 import-source = ( path | STRING ), [ "as", IDENT ] ;
 (* A selection can continue across lines inside its parentheses. *)
 import-members = "(", import-member, { ",", import-member }, ")" ;

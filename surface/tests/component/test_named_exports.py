@@ -23,6 +23,26 @@ class NamedExports(unittest.TestCase):
         return request('run', path=self.output, source=unit['core'],
                        entry=entry or unit['core_entry'], inputs=inputs)['observation']
 
+    def test_reexport_resolves_import_labels_before_alias_checks(self):
+        (self.base / 'rates.vive').write_text('pub fn `unit-cost`(n:word):word => n +% 3\n'
+                                              'pub variant `rate-kind` = Paid n:word | Free\n')
+        (self.base / 'shelf.vive').write_text(
+            'pub import rates (`unit-cost` as `price`, `rate-kind` as Rate)\n')
+        path = self.base / 'client.vive'
+        path.write_text("""import shelf (price as `item-cost`, Rate)
+pub fn run(i:word):word
+  charge := `item-cost`(i)?
+  item := Rate.Paid(charge)
+  match item
+    Paid(n) => return n +% Rate::Free
+    Free => return 0
+""")
+        unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 7)['result'], 11)
+        path.write_text('import shelf (price as `word`)\npub fn run(i:word):word => word(i)\n')
+        with self.assertRaisesRegex(Diagnostic, 'primitive numeric conversion'):
+            request('run', path=path, entry='run', inputs=[7])
+
     def test_export_replays_quoted_names_and_nested_role_paths(self):
         source = """signature Rates `unit-cost`:word
 pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`unit-cost`

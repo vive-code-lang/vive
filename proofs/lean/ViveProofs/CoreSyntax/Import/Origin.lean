@@ -15,7 +15,11 @@ theorem Alias.span (h : Alias s initial name t) : Span s t := by
   · rw [←h.2.2]; exact Span.advance.trans .advance
   · rw [←h.2]; exact .refl
 
-theorem Selection.span (h : Selection s name t) : Span s t := Span.advance.trans h.2.2.1.span
+theorem Selection.span (h : Selection s name t) : Span s t := by
+  obtain ⟨_,end_,_⟩ := h
+  split at end_
+  · rw [←end_.2]; exact (Span.advance.trans .advance).trans .advance
+  · rw [←end_.2]; exact .advance
 
 theorem Members.span (h : Members s names t) : Span s t := by
   unfold Members at h

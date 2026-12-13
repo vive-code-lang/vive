@@ -18,14 +18,20 @@ def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
     Named (advance s) name ∧ (token (advance s)).text = name ∧ advance (advance s) = t
   else initial = name ∧ s = t
 
+def MemberName (s : Cursor) (name : String) :=
+  (token s).unquoted.text = name ∧ Grammar.Lexical.Name name true
+
 def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
-  (token s).text = key.1 ∧ Named s key.1 ∧ Alias (advance s) key.1 key.2 t ∧
-  ¬Vive.Core.primitiveConversion key.2
+  let next := advance s
+  MemberName s key.1 ∧
+    (if (token next).text = "as" then MemberName (advance next) key.2 ∧ advance (advance next) = t
+     else key.1 = key.2 ∧ next = t) ∧ ¬Vive.Core.primitiveConversion key.2
 
 theorem selection_iff : Reads FileImport.selection s key t ↔ Selection s key t := by
   obtain ⟨name,local_⟩ := key
   by_cases alias : (token (advance s)).text = "as" <;>
-    simp [FileImport.selection,accept_bind,Selection,Alias,alias,reads_ite,and_assoc,exists_and_left]
+    simp [FileImport.selection,FileImport.selection.member,accept_bind,Selection,MemberName,
+      Grammar.Lexical.name_iff,alias,reads_ite,and_assoc,exists_and_left]
   · constructor <;> rintro ⟨_,_,_,_,_,_⟩ <;> subst_vars <;> simp_all
   · constructor <;> rintro ⟨_,_,_,_,_⟩ <;> subst_vars <;> simp_all
 

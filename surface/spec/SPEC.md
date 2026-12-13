@@ -801,9 +801,12 @@ using the qualifiers in the file where the error occurs. If a type
 alias hides two distinct declarations with the same name, the
 diagnostic identifies their defining files.
 
-List exact selections in parentheses to bind short names. A selection
-can span several lines between the parentheses. Outside them a newline
-ends the import, even after a comma.
+List exact selections in parentheses to bind short names. Backticks can
+enclose an exported name or its local alias. For example,
+``import rates (`unit-cost` as price)`` binds the same target as
+`` rates.`unit-cost` ``. Quoting preserves visibility and all alias rules.
+A selection can span several lines between the parentheses. Outside
+them a newline ends the import, even after a comma.
 `import util.steps as s (Cell, next as advance)` binds `s.Cell`,
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
@@ -3693,7 +3696,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-import-member = IDENT, [ "as", IDENT ] ;
+import-member = CORE-NAME, [ "as", CORE-NAME ] ;
 import-source = ( path | STRING ), [ "as", IDENT ] ;
 (* A selection can continue across lines inside its parentheses. *)
 import-members = "(", import-member, { ",", import-member }, ")" ;

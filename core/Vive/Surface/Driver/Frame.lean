@@ -233,7 +233,8 @@ private def importWords (dep : Source.FileImport) (label : String) : List String
   let path := if installed then dep.name else label
   let implicit_ := if installed then Identifier.short path else (FilePath.mk path).fileStem.getD ""
   let alias := dep.alias.elim [] fun n => if n == implicit_ then [] else ["as",n]
-  let picks := dep.selected.toList.map fun (key,n) => if key == n then key else key ++ " as " ++ n
+  let picks := dep.selected.toList.map fun (key,n) =>
+    if key == n then spellName key else spellName key ++ " as " ++ spellName n
   let selected := if picks.isEmpty then [] else ["(" ++ String.intercalate ", " picks ++ ")"]
   let keyword := if dep.public_ then ["pub","import"] else ["import"]
   keyword ++ [path] ++ alias ++ selected
