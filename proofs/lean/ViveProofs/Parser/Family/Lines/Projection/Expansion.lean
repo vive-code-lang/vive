@@ -86,11 +86,22 @@ private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment 
     exact ordinary src (by decide : Single "  ") valid
   rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
   · exact one _ k raw
-  · have kept : Written cells := by
-      intro w mem
-      rcases sub w mem with first | ⟨a,hit,token⟩
-      · exact words (one _ k raw) w first
-      · exact words (one a _ (others _ hit)) w token
+  · obtain ⟨args,scope,sub⟩ := sub
+    let hd := Parser.Family.Projection.boundRow k env {text,origin}
+    let tail := args.map (Vive.Surface.Frame.CodeProjection.bindMore k env)
+    have all_ : Written ((hd :: tail).flatMap (fun r => Vive.Source.tokens r.text)) := by
+      intro w hit
+      obtain ⟨a,mem,word⟩ := List.mem_flatMap.mp hit
+      rcases List.mem_cons.mp mem with rfl|rest
+      · exact words (one _ k raw) w word
+      · obtain ⟨x,at_,rfl⟩ := List.mem_map.mp rest
+        exact words (one x _ (others _ (scope _ at_))) w word
+    have ws : Written (Vive.Surface.Frame.CodeProjection.memberLine grouped hd tail).words := by
+      unfold Vive.Surface.Frame.CodeProjection.memberLine
+      split
+      · exact assigned_row _ all_
+      · exact all_
+    have kept : Written cells := fun w mem => ws w (sub mem)
     exact Single.append (by decide) (kept.join (by decide))
 
 private theorem concat (h : Written xs) (init : Single s) : Single (xs.foldl (· ++ ·) s) := by

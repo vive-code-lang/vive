@@ -38,7 +38,9 @@ pub codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = La
   First Small Other
   Second Other label: (b"\\xff" "A\\0" "7")
 pub codes ChannelKey lookup io_key by spelling columns spelling:bytes
-  (input output) ("io/" .. "\\0")
+  (input # )
+output) ("io/" ..
+"\\0")
 pub table Calibration
   columns value:f32 offset group:u16
   -0.0 22 33
@@ -56,7 +58,8 @@ pub codes Sample c VIVE_CODES_SAMPLE columns gain:f32 delay:f64=0 note:bytes=""
 codes BaseGroups = Light=17
 pub static codes Groups
   static for group wire in BaseGroups
-    group=wire
+    (group =
+wire)
   Dark=3
 pub codes ColorLight columns key:bytes=bright
   Yellow
@@ -106,7 +109,8 @@ pub codes Labels columns label:bytes ordinal:u16<Labels> = First
 pub sealed variant Readout<T> = Empty | Sampled value:T derive copy forget
 pub fn readout(n:word):Readout<word> => Sampled(n)
 pub codes Variant columns current = First kind:u8<Labels> = First
-  (Start Resume) kind: First
+  (Start
+Resume) kind: First
 """)
     # Run identical column lookups in the source provider and its archive consumer.
     reporting = """static codes ReportedKey lookup key_reported by text columns text:bytes

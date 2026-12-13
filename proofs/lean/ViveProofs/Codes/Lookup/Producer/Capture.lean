@@ -48,8 +48,18 @@ private theorem Span.payload (h : Span content c hd row) (a : Adjacent content h
     simp [File.written,body,ok.nonempty_row]
   have indented : Vive.Source.Rows.topLevel row.slice = false := by
     simp [Vive.Source.Rows.topLevel,front]
+  have closed : Vive.Source.Headers.memberDepth 0 (File.written row) = 0 := by
+    have no : "(" ∉ File.written row := by
+      intro first
+      rw [File.written,body,tokens_text] at first
+      obtain ⟨n,_,eq⟩ := List.mem_map.mp first
+      have text := (numeral n).2
+      rw [eq] at text
+      exact (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide :
+        ¬Grammar.Lexical.Subsequent '(' true) (text '(' (by decide))
+    simp [Vive.Source.Headers.memberDepth,no]
   rw [Vive.Source.Headers.codeBody,dif_pos a.inside,a.cell]
-  simp only [indented,words,nonempty,Bool.false_eq_true,↓reduceIte]
+  simp only [indented,words,nonempty,closed,Bool.and_false,Bool.false_eq_true,↓reduceIte]
   change Vive.Source.Headers.codeBody content row.after (columnAt file hd row) = _
   rw [Vive.Source.Headers.codeBody]
   by_cases more : row.after.byte < content.utf8ByteSize

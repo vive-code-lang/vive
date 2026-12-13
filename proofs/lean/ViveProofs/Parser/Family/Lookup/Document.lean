@@ -4,7 +4,7 @@ import ViveProofs.CodeColumns.Scope.Members
 
 /-! Relate the source block consumed by the compiler to the retained
     document used by the lookup certificate. The vocabulary ends at
-    the first unindented closing row or the end of the file. -/
+    the first unindented row outside a group or the end of the file. -/
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
@@ -16,29 +16,42 @@ private def line? (path : String) (p : String × Nat) : Option Source.Line := do
   guard (!words.isEmpty)
   return ⟨p.2,.text words,some path,1⟩
 
-def rows (path : String) (xs : List String) (first : Nat) : List Source.Line :=
-  ((xs.takeWhile (!Codes.Lookup.boundary ·)).zipIdx first).filterMap (line? path)
+open Codes.Lookup (sourceRows)
+
+theorem sourceRows_subset (xs : List String) (depth) : sourceRows xs depth ⊆ xs := by
+  induction xs generalizing depth with
+  | nil => exact List.Subset.refl _
+  | cons x xs ih =>
+    rw [sourceRows]; split
+    · simp
+    · intro _ m
+      rcases List.mem_cons.mp m with rfl|m
+      · exact .head _
+      · exact .tail _ (ih _ m)
+
+def rows (path : String) (xs : List String) (first : Nat) (depth := 0) : List Source.Line :=
+  ((sourceRows xs depth).zipIdx first).filterMap (line? path)
 
 private theorem drop_pos {a : Array String} (h : pos < a.size) :
     a.toList.drop pos = a[pos] :: a.toList.drop (pos+1) := by
   simpa using (List.drop_eq_getElem_cons (l:=a.toList) h)
 
-theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Array Source.Line) :
-    (members path lines pos acc).toList = acc.toList ++ rows path (lines.toList.drop pos) (pos+1) := by
+theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Array Source.Line) (depth := 0) :
+    (members path lines pos acc depth).toList = acc.toList ++ rows path (lines.toList.drop pos) (pos+1) depth := by
   rw [members]
   split
   · rename_i h
     rw [drop_pos h]
     dsimp only
-    change (if Codes.Lookup.boundary lines[pos] then acc else _).toList = _
-    by_cases stop : Codes.Lookup.boundary lines[pos]
-    · simp [stop,rows]
-    · rw [if_neg stop,members_eq]
+    change (if depth == 0 && Codes.Lookup.boundary lines[pos] then acc else _).toList = _
+    by_cases stop : depth == 0 && Codes.Lookup.boundary lines[pos]
+    · simp [stop,rows,sourceRows]
+    · rw [if_neg stop,members_eq _ _ _ _ _]
       by_cases blank : (Source.tokens lines[pos]).isEmpty
-      all_goals simp [rows,stop,line?,blank,guard]
+      all_goals simp [rows,stop,line?,blank,guard,sourceRows]
   · rename_i past
     have empty : lines.toList.drop pos = [] := List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt past)
-    simp [empty,rows]
+    simp [empty,rows,sourceRows]
 termination_by lines.size-pos
 
 theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
@@ -125,12 +138,59 @@ private theorem member_filled (r : Source.Line) (h : r.words ≠ []) :
       split <;> simp
   · exact h
 
+/-- A member retains the first site and the ordered words of
+    contiguous, nonempty physical rows from the catalog. -/
+def Grouped (xs : List Source.Line) (r : Source.Line) :=
+  ∃ first more, List.IsInfix (first :: more) xs ∧
+    (r.file,r.number,r.column) = (first.file,first.number,first.column) ∧
+    r.words = first.words ++ more.flatMap (·.words)
+
+private theorem Grouped.one (hit : r ∈ xs) : Grouped xs r := by
+  obtain ⟨l,t,rfl⟩ := List.mem_iff_append.mp hit
+  exact ⟨r,[],⟨l,t,by simp⟩,by simp⟩
+
+private theorem Grouped.extend (h : Grouped xs r) (inc : List.IsSuffix xs ys) : Grouped ys r := by
+  obtain ⟨a,more,part,same⟩ := h
+  exact ⟨a,more,part.trans inc.isInfix,same⟩
+
+private theorem gathered (mem : r ∈ (Source.Headers.gatherMembers xs acc).toList) :
+    r ∈ acc.toList ∨ Grouped xs r := by
+  cases xs with
+  | nil => rw [Source.Headers.gatherMembers] at mem; exact .inl mem
+  | cons x xs =>
+    rw [Source.Headers.gatherMembers] at mem
+    have tail := List.suffix_cons x xs
+    split at mem
+    · rcases gathered mem with old | next
+      · simp only [Array.push_toList,List.mem_append,List.mem_singleton] at old
+        rcases old with old|rfl
+        · exact .inl old
+        · exact .inr (Grouped.one (.head _))
+      · exact .inr (next.extend tail)
+    · rcases gathered mem with old | next
+      · simp only [Array.push_toList,List.mem_append,List.mem_singleton] at old
+        rcases old with old|rfl
+        · exact .inl old
+        · have start (n) : List.IsPrefix (x :: xs.take n) (x::xs) :=
+            ⟨xs.drop n,by simp⟩
+          exact .inr ⟨x,_,(start _).isInfix,rfl,rfl⟩
+      · exact .inr (next.extend ((List.drop_suffix _ _).trans tail))
+termination_by xs.length
+
+theorem joined (hit : r ∈ (Source.Headers.joinedMembers body).toList) : Grouped body.toList r := by
+  unfold Source.Headers.joinedMembers at hit
+  split at hit
+  · exact (gathered hit).resolve_left (by simp)
+  · exact Grouped.one hit
+
 private theorem selected_filled {body : Array Source.Line}
     (orig : ∀ row ∈ body.toList, row.words ≠ [])
     (hit : row ∈ (Source.Headers.catalogDeclaration form h body).body.toList) : row.words ≠ [] := by
-  have mapped : ∀ r ∈ (body.map Source.Headers.memberRow).toList, r.words ≠ [] := by
+  have mapped : ∀ r ∈ ((Source.Headers.joinedMembers body).map Source.Headers.memberRow).toList, r.words ≠ [] := by
     simp only [Array.toList_map,List.forall_mem_map]
-    exact fun r m => member_filled r (orig r m)
+    intro r m
+    obtain ⟨first,_,inside,_,eq⟩ := joined m
+    exact member_filled r (by simp [eq,orig first (inside.subset (.head _))])
   cases form with
   | row opts first rest =>
     simp [Source.Headers.catalogDeclaration] at hit

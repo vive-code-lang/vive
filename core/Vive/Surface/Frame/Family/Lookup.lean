@@ -23,15 +23,15 @@ def request (path : String) (number : Nat) (header : List String) : Except Strin
     failAt path (Site.atPosition number 1) "S_SYNTAX" "invalid lookup procedure name"
   return req
 
-def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) :
+def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Source.Line := #[]) (depth := 0) :
     Array Source.Line :=
   if live : pos < lines.size then
     let line := lines[pos]
     let words := Source.tokens line
-    if Source.Rows.topLevel line.toSubstring then rows
+    if depth == 0 && Source.Rows.topLevel line.toSubstring then rows
     else
       let acc := if words.isEmpty then rows else rows.push ⟨pos+1,.text words,some path,1⟩
-      members path lines (pos+1) acc
+      members path lines (pos+1) acc (Source.Headers.memberDepth depth words)
   else rows
 termination_by lines.size-pos
 

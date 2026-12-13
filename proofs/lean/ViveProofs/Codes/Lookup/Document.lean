@@ -7,12 +7,19 @@ open Vive
 
 def boundary (line : String) := Source.Rows.topLevel line.toSubstring
 
+def sourceRows (xs : List String) (depth := 0) : List String :=
+  match xs with
+  | [] => []
+  | s :: tail =>
+    if depth == 0 && boundary s then []
+    else s :: sourceRows tail (Source.Headers.memberDepth depth (Source.tokens s))
+
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
   let words := Surface.Frame.Codes.namedMacro (Source.catalogWords lines[index]!.toSubstring)
   let rows : List Source.Line :=
-    let body := ((lines.drop (index+1)).takeWhile (!boundary ·)).zipIdx (index+2)
+    let body := (sourceRows (lines.drop (index+1))).zipIdx (index+2)
     body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)

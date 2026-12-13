@@ -49,7 +49,7 @@ theorem numeric_rows (r : Row) (cursor : CursorAt r.slice.str r.after) :
   cases Vive.Source.Headers.codeBody r.slice.str r.after {header := line}
   simp
 
-private theorem retained (rows : CodeRows start lines first stop last) :
+private theorem retained (rows : MemberRows depth start lines first stop last) :
     last.header = first.header ∧ last.isColumn = first.isColumn := by
   induction rows with
   | eof | end_ => exact ⟨rfl,rfl⟩

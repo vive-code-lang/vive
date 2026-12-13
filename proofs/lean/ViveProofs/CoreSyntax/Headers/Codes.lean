@@ -23,16 +23,18 @@ def codeLine (d : Declaration) (r : Row) (words : List String) : Declaration :=
 
 open Vive.Source.Rows (topLevel)
 
-inductive CodeRows : Cursor → List Row → Declaration → Cursor → Declaration → Prop where
-  | eof : CodeRows c [] d c d
-  | end_ (stop : topLevel r.slice) : CodeRows c (r::tail) d c d
-  | next (ws : Unicode.Sentence r.slice.toString.toList words) (more : ¬topLevel r.slice)
-      (rest : CodeRows r.after tail (codeLine d r words) stop result) :
-      CodeRows c (r::tail) d stop result
+inductive MemberRows : Nat → Cursor → List Row → Declaration → Cursor → Declaration → Prop where
+  | eof : MemberRows depth c [] d c d
+  | end_ (stop : depth == 0 && topLevel r.slice) : MemberRows depth c (r::tail) d c d
+  | next (ws : Unicode.Sentence r.slice.toString.toList words) (more : ¬(depth == 0 && topLevel r.slice))
+      (rest : MemberRows (Vive.Source.Headers.memberDepth depth words) r.after tail (codeLine d r words) stop result) :
+      MemberRows depth c (r::tail) d stop result
+
+abbrev CodeRows := MemberRows 0
 
 private theorem code_iff (read : Trace text c rows last) (h : CursorAt text c) :
-    codeBody text c d = (stop,result) ↔ CodeRows c rows d stop result := by
-  induction read generalizing d with
+    codeBody text c d (depth:=depth) = (stop,result) ↔ MemberRows depth c rows d stop result := by
+  induction read generalizing d depth with
   | eof no =>
     rw [codeBody,dif_neg (Nat.not_lt.mpr no)]
     constructor
@@ -44,10 +46,10 @@ private theorem code_iff (read : Trace text c rows last) (h : CursorAt text c) :
     have auth : Authored text r := eq ▸ h.authored inside
     have lex := (auth.words ws).mp rfl
     have at_ : CursorAt text r.after := eq ▸ h.next inside
-    change (if topLevel r.slice then (c,d) else codeBody text r.after (codeLine d r ws)) = (stop,result) ↔ _
+    change (if depth == 0 && topLevel r.slice then (c,d) else codeBody text r.after (codeLine d r ws) (depth:=Vive.Source.Headers.memberDepth depth ws)) = (stop,result) ↔ _
     constructor
     · intro run
-      by_cases done_ : topLevel r.slice
+      by_cases done_ : depth == 0 && topLevel r.slice
       · rw [if_pos done_] at run
         cases run; exact .end_ done_
       · rw [if_neg done_] at run
@@ -66,7 +68,7 @@ theorem codeBody_iff (h : CursorAt text c) :
   obtain ⟨_,input⟩ := remaining_trace h
   exact code_iff input h
 
-theorem CodeRows.resume (read : CodeRows c rows d stop result) (input : Trace text c rows last)
+theorem MemberRows.resume (read : MemberRows depth c rows d stop result) (input : Trace text c rows last)
     (h : CursorAt text c) : CursorAt text stop := by
   induction read with
   | eof | end_ => exact h

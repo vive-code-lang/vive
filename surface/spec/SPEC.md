@@ -2563,6 +2563,8 @@ name. The
 for a column called `mask`.
 
 An attributed row can start with a nonempty parenthesized group of names.
+Both the name list and a parenthesized byte cell can span lines.
+A dedent ends the catalog only outside those groups.
 `(Begin Resume) Start 40` expands to `Begin Start 40` followed by
 `Resume Start 40`. Each name receives its own row number in the written
 order. Lookup, static iteration and the C macro use the expanded rows.
@@ -2600,7 +2602,7 @@ read its defining file's codes and tables. A selector supplied through
 an argument keeps the caller's scope.
 [Derived catalog](../SYNTAX.md#derive-a-catalog)
 
-In a projected row, `(alias_{member} member)` names two entries with the same cells. A parenthesized name list or fragment argument list may span physical lines. The current iteration binds each operand, and any supplied block begins after the closing parenthesis. Names in the list stay literal even if they spell `expand` or `fragment`. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
+In a projected row, `(alias_{member} member)` names two entries with the same cells. A parenthesized name list or fragment argument list may span physical lines. The current iteration binds each operand, and any supplied block begins after the closing parenthesis. Names in the list stay literal even if they spell `expand` or `fragment`. In a catalog without columns, an assignment inside the list can have whitespace around `=`, as in `(First = 2 Done)`. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 A parenthesized byte cell joins its pieces after static substitution. A quoted
 piece supplies its literal bytes, and `..` supplies the exact member name. For example, the row

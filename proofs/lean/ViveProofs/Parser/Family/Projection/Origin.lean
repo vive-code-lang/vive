@@ -10,7 +10,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.Substitution (instantiate)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
-open Vive.Surface.Frame.CodeProjection (indent members bindMore)
+open Vive.Surface.Frame.CodeProjection (indent members memberLine bindMore)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 
@@ -79,8 +79,8 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
 theorem spelling (hit : Entry src grouped row m env x) :
     let head := boundRow m env row
     x = head ∨ ∃ cells : List String,
-      (∀ word ∈ cells, word ∈ Vive.Source.tokens head.text ∨
-        ∃ r, src r ∧ word ∈ Vive.Source.tokens (bindMore m env r).text) ∧
+      (∃ rows : List ExpandedRow, (∀ r ∈ rows, src r) ∧
+        cells ⊆ (memberLine grouped head (rows.map (bindMore m env))).words) ∧
       x = {text := "  " ++ String.intercalate " " cells, origin := {number:=head.origin.number}} := by
   rcases hit with eq | ⟨args,more,_,_,made⟩
   · exact .inl eq
@@ -88,18 +88,10 @@ theorem spelling (hit : Entry src grouped row m env x) :
   split at made
   · exact .inl (List.mem_singleton.mp made)
   obtain ⟨child,mem,rfl⟩ := List.mem_map.mp made
-  right
-  refine ⟨_,?_,rfl⟩
-  have sub : child.words ⊆ (boundRow m env row :: args.map (bindMore m env)).flatMap (fun r => Vive.Source.tokens r.text) := by
-    split at mem
-    · exact (ViveProofs.CodeColumns.Members.origin mem).tokens
-    · cases List.mem_singleton.mp mem; exact List.Subset.refl _
-  intro w token
-  obtain ⟨r,part,word⟩ := List.mem_flatMap.mp (sub token)
-  rcases List.mem_cons.mp part with rfl|part
-  · exact .inl word
-  obtain ⟨a,at_,rfl⟩ := List.mem_map.mp part
-  exact .inr ⟨a,more _ at_,word⟩
+  refine .inr ⟨_,⟨args,more,?_⟩,rfl⟩
+  split at mem
+  · exact (ViveProofs.CodeColumns.Members.origin mem).tokens
+  · cases List.mem_singleton.mp mem; exact List.Subset.refl _
 
 def Authored (lines : Array String) (r : ExpandedRow) :=
   ∃ i, ∃ hi : i < lines.size, r = original (i+1) lines[i]

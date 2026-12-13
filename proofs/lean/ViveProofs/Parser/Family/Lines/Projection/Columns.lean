@@ -128,8 +128,7 @@ private theorem block_rows {lines : Array String} (input : Written lines.toList)
   have text : Single s := by
     apply input
     apply List.mem_of_mem_drop (i:=pos+1)
-    rw [←List.takeWhile_append_dropWhile (l:=lines.toList.drop (pos+1)) (p:=fun x => !Codes.Lookup.boundary x)]
-    exact List.mem_append_left _ kept
+    exact Lookup.sourceRows_subset _ 0 kept
   change (do guard (!(Vive.Source.tokens s).isEmpty); pure (⟨pos+2+j,.text (Vive.Source.tokens s),some path,1⟩ : Line)) = some r at read
   cases ts : (Vive.Source.tokens s).isEmpty <;> simp [guard,ts] at read
   · cases read; exact words text
@@ -164,7 +163,7 @@ private theorem assigned_words (xs : List String) (h : Written xs) :
         exact List.forall_mem_cons.mpr ⟨head.append first,more⟩
       · exact List.forall_mem_cons.mpr ⟨head,rest⟩
 
-private theorem assigned_row (r : Line) (h : Written r.words) :
+theorem assigned_row (r : Line) (h : Written r.words) :
     Written (Vive.Source.Headers.memberRow r).words := by
   unfold Vive.Source.Headers.memberRow
   split
@@ -180,7 +179,15 @@ theorem declaration_raw {header : Line} (form : FormWritten style) (body : Raw r
   | layout opts schema =>
     apply catalog_raw form
     simp only [Raw,Array.toList_map,List.forall_mem_map]
-    exact fun r m => assigned_row r (body r m)
+    intro r mem
+    apply assigned_row
+    obtain ⟨first,more,inside,_,eq⟩ := Lookup.joined mem
+    intro w member
+    rw [eq,List.mem_append] at member
+    rcases member with old|extra
+    · exact body first (inside.subset (.head _)) _ old
+    · obtain ⟨t,at_,word⟩ := List.mem_flatMap.mp extra
+      exact body t (inside.subset (.tail _ at_)) _ word
 
 theorem capture (input : Written lines.toList) (header : Written ws) :
     Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws).body := by

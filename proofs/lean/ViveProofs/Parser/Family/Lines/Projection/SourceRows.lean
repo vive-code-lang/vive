@@ -46,15 +46,15 @@ private theorem line_words (h : Tokens s stop i ts) (line : LineBoundary s i sto
     · refine List.forall_mem_cons.mpr ?_
       exact ⟨by simp [Token.text,extract_empty start,Single],ih (later line (Nat.le_of_lt positive) extent.ordered.2)⟩
 
-theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d = (stop,result)) :
+theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d (depth:=depth) = (stop,result)) :
     Raw result.body := by
   rw [codeBody] at read
   split at read
   · rename_i inside
     let row := c.row text
     let ws := lineTokens row.slice
-    change (if Vive.Source.Rows.topLevel row.slice then (c,d) else
-      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws)) = (stop,result) at read
+    change (if depth == 0 && Vive.Source.Rows.topLevel row.slice then (c,d) else
+      codeBody text row.after (CoreSyntax.Headers.codeLine d row ws) (depth:=Vive.Source.Headers.memberDepth depth ws)) = (stop,result) at read
     split at read
     · cases read; exact input
     · apply codeBody_rows _ read

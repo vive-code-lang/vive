@@ -55,12 +55,16 @@ def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substituti
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
+def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Source.Line :=
+  let words := (row::more).flatMap fun r => Source.tokens r.text
+  let line : Source.Line := ⟨row.origin.number,words,none,1⟩
+  if grouped then Source.Headers.memberRow line else line
+
 /-- Share a member's cells after substituting each physical operand.
     A literal table retains its tuple. Both use the first row's site. -/
 def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Array ExpandedRow :=
   if more.isEmpty && (!grouped || row.text.toSubstring.trimLeft.front != '(') then #[row] else
-    let words := (row::more).flatMap fun r => Source.tokens r.text
-    let line : Source.Line := ⟨row.origin.number,words,none,1⟩
+    let line := memberLine grouped row more
     let entries := if grouped then CodeColumns.groupedRow line else [line]
     (entries.map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
