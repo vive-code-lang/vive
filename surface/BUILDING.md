@@ -35,7 +35,7 @@ client. Keep both files available at the emitted relative paths.
 [Provider and relocation example](tests/component/test_named_exports.py)
 
 Use `./vive run FILE --entry NAME --inputs VALUE...` to call a checked entry.
-Choose a public name from `./vive api FILE`. If the file declares
+Choose a public name from the `functions` array of `./vive api FILE`. If the file declares
 `pub import "steps.vive" (next as advance)`, use `--entry advance` for
 `run`, `build` or `emit-core-export`. In a library bundle use
 `--entries advance`. Each call reaches `next` in its defining file.
@@ -493,9 +493,15 @@ a caller can construct each type. It also gives `payloadNames` for
 readable cases and `fieldDefaults` for public constructors. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
-affect the fingerprint. Omit `--entry` to list every public call by
-name and include all exported types. The `byteLayouts` array describes
-public `bytefields` declarations.
+affect the fingerprint. Omit `--entry` to see the whole file, including
+its exported types and public `bytefields` in `byteLayouts`.
+
+An exported type can carry methods even if the file offers no free
+functions. If the owner publishes `Item_count` and a facade declares
+`pub import model (Item as Cell)`, look for `count` in `methods.Cell`.
+Write `x.count()?` on a `Cell`. If the facade also exports
+`Item_count as read_count`, the method’s `entry` points to `read_count`
+in `functions`.
 
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.

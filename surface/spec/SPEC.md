@@ -244,6 +244,14 @@ defaults to their values, including masks, column cells and family lengths.
 These values and the types reached through the declarations contribute
 to the module fingerprint.
 
+The `methods` object maps each exported receiver spelling to its
+inherent procedures, sorted by method name. A row with `entry` names
+the public function carrying its contract. Other rows describe the
+contract directly, using the same fields as a function. A generic
+method’s selected body then uses the name `Receiver.method`.
+Types reached through a method contribute to the module fingerprint.
+Re-exporting a receiver alone leaves its workers out of `functions`.
+
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers a public

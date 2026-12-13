@@ -132,6 +132,61 @@ pub fn copy(x:word) -> y:word => x
         local = request('run', path='entry.vive', source=quoted, entry='run', **fields)
         self.assertEqual(local['observation']['result'], 30)
 
+    def test_reexported_receiver_keeps_methods_and_their_hidden_result_types(self):
+        files = {'model.vive': """domain Count = 0..=9
+pub record Item n:word derive copy forget
+pub fn Item_count(self:&Item):Count => Count(self.n)?
+fn Item_private(self:&Item):word => 12
+""", 'facade.vive': 'pub import model (Item as Cell)\npub fn answer():word => 1'}
+        client = 'import facade (Cell)\npub fn main():word\n  x := Cell(12)\n  return word(x.count()?)'
+
+        def inspect(**fields):
+            return request('api', path='facade.vive', files=files, **fields)
+
+        def observe():
+            return request('run', path='client.vive', files=files, source=client)['observation']
+
+        selected = inspect(entry='answer')
+        api = inspect()
+        self.assertEqual(api['functions'], selected['functions'])
+        count, = api['methods']['Cell']
+        self.assertEqual(count['name'], 'count')
+        self.assertIn('self:ref<Cell>', count['frame'])
+        self.assertEqual(api['domains']['model.Count']['bounds'], [0, 9])
+        self.assertEqual(observe()['status'], 'err')
+        files['model.vive'] = files['model.vive'].replace('=9', '=15')
+        wider = inspect()
+        self.assertNotEqual(api['fingerprint'], wider['fingerprint'])
+        self.assertEqual(observe()['result'], 12)
+        files['model.vive'] = files['model.vive'].replace('Item_count', 'Item_size')
+        self.assertNotEqual(wider['fingerprint'], inspect()['fingerprint'])
+        with self.assertRaises(Diagnostic) as error:
+            observe()
+        self.assertEqual(error.exception.code, 'S_CALL')
+        self.assertEqual(inspect(entry='answer'), selected)
+
+    def test_generic_method_reports_a_hidden_selection_by_receiver_name(self):
+        model = """pub record Item n:word derive copy forget
+fn hidden<T>(value:&T) -> out:word
+  out = 1
+pub fn Item_pair<T>(self:&Item, x y:&T) -> out:word !{spawn}
+  invoke parallel hidden(x, a) | hidden(y, b) ?
+  out = a +% b
+"""
+        api = request('api', path='facade.vive', files={'model.vive': model},
+                      source='pub import model (Item as Cell)')
+        pair, = api['methods']['Cell']
+        self.assertEqual(pair['type_params'], ['T'])
+        calls = [row['procedure'] for row in pair['requires'] if row['kind'] == 'selectedCall']
+        self.assertEqual(calls, ['Cell.pair'])
+
+        exported = request('api', path='facade.vive', files={'model.vive': model},
+                           source='pub import model (Item as Cell, Item_pair as both)')
+        ref, = exported['methods']['Cell']
+        worker, = exported['functions']
+        self.assertEqual((ref['name'], ref['entry']), ('pair', worker['name']))
+        self.assertEqual(worker['name'], 'both')
+
     def test_private_import_names_do_not_rename_public_frame_types(self):
         files = {'data.vive': 'pub record Item n:word derive copy forget\n'
                               'pub fn make(n:word):Item => Item(n)'}
