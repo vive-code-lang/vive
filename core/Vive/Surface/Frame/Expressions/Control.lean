@@ -38,10 +38,10 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   if let .call t args := predicate then
     if !negated && t.text == "in bytes" then
       let #[subject,.name literal] := args | problem t "expected a byte literal"
-      return ← byteSet t.toSite (← evaluator.wordInput subject) literal none refusal
+      return ← byteSet t.toSite (← evaluator.memberWord subject) literal none refusal
     if let (some inclusive, #[subject,.literal low lo,.literal high hi]) := (inclusiveRange? t.text,args) then
       if !negated && !(← canBeNegative subject) then
-        let x ← evaluator.wordInput subject
+        let x ← evaluator.memberWord subject
         if lo > wordMax then problem (low.token "") "integer does not fit in a word"
         if hi > wordMax then problem (high.token "") "integer does not fit in a word"
         if hi < lo || (hi == lo && !inclusive) then return ← emit t.toSite (["lt","0","0"] ++ refusal)

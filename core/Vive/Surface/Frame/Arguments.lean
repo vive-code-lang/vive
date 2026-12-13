@@ -101,8 +101,6 @@ def frameSources (site : Token) (gap : FrameActual) (c : Callable)
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views : Callables.InputViews) :
     Compile (List FrameActual) :=
   namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun gap omitted overrides => do
-    if !overrides.isEmpty && c.frame.entry.length != c.frame.formals.length then
-      problem site "forward named places from an expanded frame"
     if let some (label,_) := overrides.find? (fun p => p.2.value matches .place "..") then
       problem label "expected one operand after the label"
     let s ← get
@@ -120,7 +118,6 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (v
   if args.any FrameActual.range then return ← forwardFrame site args c views
   unless args.any (·.label?.isSome) do return args
   let fields := c.frame.formals
-  if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
   let defaults := inputDefaults c.frame.logical
   let names := inputLabels c.frame.logical
   let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.input ∘ defaultLiteral site.toSite)
@@ -128,40 +125,20 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (v
   | .ok bound => return bound
   | .error why => problem site why
 
-private def contextualInputs (windows : Callables.InputViews) (args : List FrameActual) (c : Callable) : Bool := Id.run do
-  let mut typed := false
-  let mut expanded := true
-  for field in c.frame.entry do
-    match field with
-    | .slot f =>
-      unless f.live do continue
-      let some ty := f.type | continue
-      if windows.slice ty then return true
-      typed := typed || ty != "word"
-    | _ => expanded := false
-  return expanded && typed && args.any fun arg => match arg.value with
-    | .place name => name.front.isDigit
-    | _ => false
-
-/-- A bare range can supply defaults. Scalar literals and buffer
-    places can also need the type of the receiving input. -/
-def bindsFrameInputs (windows : Callables.InputViews) (args : List FrameActual) (c : Callable) :=
-  contextualInputs windows args c ||
-    (c.frame.logical.any (fun h => h.defaults?.isSome || h.inputPaths?.isSome) && args.any FrameActual.range)
-
 /-- Use the expression reader for typed literals. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
-  guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
+  guard (name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
   let t := site.token name
   if t.isDecimal then return .name t
   return .literal t (← number.value? name)
 
 private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
     (windows : Callables.InputViews) (f : Source.Formal) : FrameActual := Id.run do
-  unless f.live do return arg
+  let some ty := f.type | return arg
+  if !f.live || ty == "word" then return arg
   if let .place src := arg.value then
-    if let some e := f.type.bind (fun ty => inputAtom? cursor site ty src) then
+    if let some e := inputAtom? cursor site ty src then
       return {arg with value := .resident e}
   let e ← match arg.value with
     | .window .. => return arg
@@ -172,11 +149,6 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
     | (.name k,fields) => .window (".".intercalate (k.text::fields)) i n
     | _ => .resident cut
   return {arg with value, mode? := arg.mode?.filter (·.text != "&")}
-
-def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
-  !names.isEmpty && args.any fun arg => match arg.value with
-    | .place n => n == ".." || names[n.takeWhile (· != '.')]?.any (!·.items.isEmpty)
-    | _ => false
 
 def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source.Formal)
     (args : List α) (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :=
@@ -219,7 +191,7 @@ def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
   let args ← bindFrame site (← frameGroups site args c) c views
   let cursor := (← get).cursor
-  let args := if contextualInputs views args c && args.length == c.frame.formals.length then
+  let args := if args.length == c.frame.entry.length then
       args.zipWith (fun a f => a.contextual cursor site.toSite views f) c.frame.formals else args
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do

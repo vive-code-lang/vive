@@ -37,7 +37,7 @@ theorem load_bits_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
   exact exactValue.2
 
 /-- Copying instead of converting preserves the exact declared range. -/
-theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u) (some v) = .identity)
+theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u) (some v) explicit = .identity)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y) : a = b := by
   by_cases names : u = v
@@ -66,14 +66,15 @@ theorem integer_operands {m : Type → Type} [Monad m] [LawfulMonad m] (shapes :
     | none => exact .inl (by simp)
     | some d => exact .inr ⟨a,b,d,rfl,rfl,.inr ⟨k,by simp⟩⟩
 
-private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+private theorem widening_contains (shapes : RecordShapes)
+    (allowed : (shapes.integerFit (some u) (some v) explicit).promotion? = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (input : x.contains n) : y.contains n := by
   have bounds : y.lo ≤ x.lo ∧ x.hi ≤ y.hi := by
     by_cases h : y.lo ≤ x.lo ∧ x.hi ≤ y.hi
     · exact h
-    · unfold RecordShapes.widening? RecordShapes.integerFit at allowed
+    · unfold RecordShapes.integerFit at allowed
       simp only [source,target,left,right,if_neg h] at allowed
       by_cases names : u = v <;> by_cases types : a = b <;>
         simp [names, types, Id.run, IntegerFit.promotion?] at allowed
@@ -81,7 +82,8 @@ private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.wide
   omega
 
 /-- A conversion into a domain containing the input domain preserves its value. -/
-theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+theorem widening_exact (shapes : RecordShapes)
+    (allowed : (shapes.integerFit (some u) (some v) explicit).promotion? = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (src : Representable x) (dst : Representable y) (input : x.contains n) :
@@ -94,7 +96,8 @@ theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v =
 /-- For any source encoding, a widening bit conversion publishes the
     canonical word for its signed or unsigned value. Reading the result
     through the destination representation recovers that value. -/
-theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+theorem widening_bits_exact (shapes : RecordShapes)
+    (allowed : (shapes.integerFit (some u) (some v) explicit).promotion? = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (dst : Representable y) (input : x.contains (x.rep.decode raw)) :
@@ -104,6 +107,26 @@ theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? 
   have identity := decode_exact y.rep _ (range_of_contains dst contains)
   refine ⟨?_, identity⟩
   simp +decide [IntOp.eval, IntFn.checked, identity]
+
+/-- A byte set tests the word encoding of the completed subject. -/
+theorem encoded_subject (rep : IntRep) (raw : UInt64) :
+    (IntOp.mk .bits rep .word).eval raw raw = some (intWord (rep.decode raw)) := by
+  simp +decide [IntOp.eval,IntFn.checked]
+  rw [← UInt64.toNat_inj,encode_nat,decode_encode,encode_nat]
+  change ((rep.decode raw % 2^64) % 2^64).toNat = _
+  rw [Int.emod_emod]
+
+/-- Sign extension keeps every negative integer distinct from every byte. -/
+theorem encoded_byte_member (rep : IntRep) (raw : UInt64) (byte : UInt8) :
+    (intWord (rep.decode raw)).toNat = byte.toNat ↔ rep.decode raw = (byte.toNat:Int) := by
+  have bounds : -2^63 ≤ rep.lower ∧ rep.upper < 2^64 := by
+    obtain ⟨s,w⟩ := rep
+    cases s <;> cases w <;> decide
+  have fit : InRange rep (rep.decode raw) := by rw [decode_eq]; exact represent_range ..
+  have := byte.toNat_lt
+  rw [encode_nat]
+  unfold InRange at fit
+  omega
 
 private theorem encoded_value (valid : Representable d) (low : 0 ≤ d.lo) (fits : d.contains v) :
     ((intWord v).toNat : Int) = v := by

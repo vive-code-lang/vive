@@ -23,6 +23,7 @@ def Physical.occupied (m : Physical) (name : String) : Bool :=
 structure Input where
   name : String
   root : Source.Module
+  dependencies : List Source.Module
   files : Source.Files
   providers : List String
   checked : Core.Checked
@@ -84,7 +85,7 @@ def load (path : FilePath) (source : String) (r : Json) : IO Input := do
   let program := (← admitted files (Frontend.declarations modules)).program
   let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨Frame.moduleName path.toString source,root,files,providers,checked,
+  return ⟨Frame.moduleName path.toString source,root,modules.tail,files,providers,checked,
     Thunk.mk (fun _ => physicalModule root program)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could

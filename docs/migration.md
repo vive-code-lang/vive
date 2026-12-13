@@ -41,6 +41,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
+| A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |

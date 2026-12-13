@@ -569,31 +569,27 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
-def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArguments := do
-  let args ← syntaxP (scopedCallOperands (← get).operand)
-  let known ← lookupCall target
-  let buffers := (← get).inputViews
+def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option Callable) : Compile CallArguments := do
+  let written ← syntaxP (scopedCallOperands (← get).operand)
+  let some c := known.filter (·.slotsOnly) | do
+    if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then
+      problem target "call modes, named operands and indexed edits require a visible, expanded signature"
+    return ← Observe.group (eval.opaqueFrame target written)
+  let args ← frameResidents target written c (← get).inputViews
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  let selected := !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
-    args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..))
-  let some c := known | do
-    if selected then problem target "call modes, named operands and indexed edits require a visible signature"
-    return ← Observe.group (eval.opaqueFrame target args)
   let separate := (← peek).text != "?" || !c.retainsOnRefusal
-  let window := args.any fun a => (a.value matches .window ..) && (separate || a.value.edits != 0)
-  unless selected || bindsFrameInputs buffers args c ||
-      (window && c.frame.entry.length == c.frame.formals.length) do
-    return ← Observe.group (eval.opaqueFrame target args)
-  let args ← frameResidents target args c buffers
+  let capture := !projections.isEmpty || args.any fun a => match a.value with
+    | .place _ => false
+    | .window .. => separate || a.value.edits != 0
+    | .resident .. => true
   let formals := c.frame.formals
-  unless args.length == formals.length do problem target "supply every frame position for this call"
-  for a in args, f in formals do
-    if let some mark := a.mode? then
-      let declared := c.mode f
-      unless mark.text == declared.argument do
-        problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
-  if projections.isEmpty && args.all (fun a => a.value matches .place _) then
-    return ← eval.opaqueFrame target args
+  if capture || args.any (·.mode?.isSome) then
+    unless args.length == formals.length do problem target "supply every frame position for this call"
+    for a in args, f in formals do
+      if let some mark := a.mode? then
+        unless mark.text == (c.mode f).argument do
+          problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
+  unless capture do return ← Observe.group (eval.opaqueFrame target args)
   let mut inputs := #[]
   let mut outputs := #[]
   for ⟨_,arg,_⟩ in args, f in formals do

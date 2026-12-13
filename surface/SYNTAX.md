@@ -1588,9 +1588,7 @@ reader. The named input supplies the type. A general default like
 
 To share an edited input, write `signature edit: state:Counter`.
 The bare `state` in `fn increment state` then means `edit state:Counter`.
-An opening such as `..state` also inherits that mode. In a private
-word helper, the mode still applies when a caller determines the type
-of another input. Writing a type
+An opening such as `..state` also inherits that mode. Writing a type
 or a mode gives the parameter its own declaration. A caller can
 pass `edit state` explicitly or use the ordinary receiver syntax.
 See how [UTF-8 search](../core/std/utf8_search.vive) names a string
@@ -1856,7 +1854,10 @@ To test an integer, write `tag in lo..hi` to exclude `hi` or
 matches four signed values. The inclusive form also works when
 the upper bound is the largest word. Both forms evaluate the
 subject, lower bound and upper bound once, in that order.
-An interval with reversed bounds is empty.
+An interval with reversed bounds is empty. For `domain Count = 1..=9`,
+`n in first..10` accepts two `Count` values as `n` and `first`.
+The literal 10 is an exclusive bound. A bound held in a different
+domain requires an explicit conversion.
 
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`

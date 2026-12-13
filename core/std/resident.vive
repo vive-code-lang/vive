@@ -30,8 +30,7 @@ namespace resident
 
 # Restore ownership even if the body raises a refusal after editing the item.
 pub fragment EditResident syntax slot syntax row local held index
-  index = 0
-  using index
+  using index := 0
     case(slot, Held, held)?
     on fail slot = Held(move held)
     edit held[index] as row?

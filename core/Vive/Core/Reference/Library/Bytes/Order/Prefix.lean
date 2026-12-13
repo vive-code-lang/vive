@@ -17,12 +17,12 @@ private def increment (n : UInt64) (next : Nat) : Instr := .step (.bin .add 5 (.
 
 private def code : List Instr :=
   [.step (.len 3 0) 1 1, .step (.len 4 1) 2 2, .step (.cmp .eq (.reg 3) (.reg 4)) 3 43,
-   .step (.set 5 (.lit 0)) 4 4, .step (.cmp .lt (.reg 3) (.lit 8)) 30 5] ++
+   .step (.set 5 (.lit 0)) 4 4, .step (.cmp .le (.lit 8) (.reg 3)) 5 30] ++
   reads 5 8 (.lit 0) .u64be ++
   [.step (.set 5 (.lit 8)) 9 9,
-   .step (.cmp .le (.lit 136) (.reg 3)) 30 10,
+   .step (.cmp .lt (.reg 3) (.lit 136)) 10 30,
    .step (.bin .sub 8 (.reg 3) (.lit 8)) 11 11,
-   .step (.cmp .le (.reg 8) (.reg 5)) 27 12,
+   .step (.cmp .lt (.reg 5) (.reg 8)) 12 27,
    .step (.bin .sub 9 (.reg 8) (.lit 8)) 13 13,
    .step (.cmp .lt (.reg 5) (.reg 9)) 14 23] ++
   reads 14 17 (.reg 5) .u64be ++ [increment 8 18] ++

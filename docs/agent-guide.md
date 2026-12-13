@@ -328,7 +328,7 @@ pub fn ticks(k:word):word
 - `if test then x else y` selects one value. Write `return` even on the last line. `return f(x)?` drops partial results on refusal.
 - A statement match runs the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `|` groups literals. Quoted patterns test whole byte strings, including zeroes.
 - `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer or byte matches with `_`. Write an inline value or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
-- `x in a..b` excludes b, `a..=b` includes it. `x in [2 5 9]` tests a set. `x in "ABC"` tests a single byte. `guard a, b` checks predicates in order.
+- `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests an integer against three byte values. Negative integers never match. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while true` with all successes inside, end with `fail` to avoid implicit success with vacant results.
 
@@ -1969,7 +1969,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-`signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
+`signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and shows each slot's declared `sourceName`. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
 For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 

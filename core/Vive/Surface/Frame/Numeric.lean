@@ -219,9 +219,14 @@ def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
 def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
   (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)
 
-/-- Intervals over nonnegative domains share the word representation.
-    In a signed interval, literals get the signed context and typed
-    operands keep their storage type for the two pairwise promotions. -/
+/-- A pair of unsigned literal bounds can compare a single encoded
+    subject. Dynamic bounds preserve distinct types and operand widths. -/
+def RecordShapes.intervalPeer? (shapes : RecordShapes) (args : Array Expr) (types : Array String) : Option String :=
+  if (args[1]! matches .literal ..) && (args[2]! matches .literal ..) && !shapes.canBeNegative types[0]! then none
+  else
+    let expression := args.any fun e => !integerAtom e && contextualInteger e
+    types.find? fun ty => shapes.fixedInteger ty && (expression || (shapes.widening? ty "word").isNone)
+
 def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   match peer? with
   | none => "word"

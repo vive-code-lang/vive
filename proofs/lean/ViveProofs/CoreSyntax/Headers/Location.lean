@@ -5,7 +5,7 @@ import ViveProofs.Parser.Headers.Point
 import ViveProofs.CoreSyntax.File.Fields
 
 /-! The header collection uses the physical row and its lexical
-    defaults, including dimension resolution and private overlays.
+    defaults and the resolved dimensions.
     Its published declaration points to the actual keyword in
     that row, measured in Unicode scalar columns. -/
 namespace ViveProofs.CoreSyntax.Headers
@@ -55,13 +55,11 @@ private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h
   · cases wrap
     exact ⟨site,has⟩
 
-theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.toList) :
+theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
-  obtain ⟨ts,read,header⟩ := bind_ok h.1
+  obtain ⟨ts,read,_,h,reader,wrap⟩ := h
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_
-  obtain ⟨_,_,header⟩ := bind_ok header
-  obtain ⟨h,reader,wrap⟩ := bind_ok header
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lexMixed_ok_iff.mp lex
   have same : ∀ x, Initial tokens x → Initial (if ctx.types.isEmpty then tokens else dimensionTokens ctx.types tokens) x := by
@@ -86,7 +84,7 @@ def SourcePoint (text : String) (file : Option String) (n : Nat) (line : Line) :
 
 theorem Bound.point (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
     SourcePoint text file n h.declaration.header := by
-  obtain ⟨_,_,r,_,_,_,index,num,_,read,rfl⟩ := b.logical_origin hit
+  obtain ⟨_,_,r,_,_,index,num,_,read,rfl⟩ := b.logical_origin hit
   have point := read.point (single index)
   rw [num] at point
   exact ⟨r,index,num,point⟩

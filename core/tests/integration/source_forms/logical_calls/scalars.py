@@ -6,6 +6,23 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_membership_preserves_integer_values(self):
+        src = r"""domain Count = 1..=9
+pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
+  n := Count(key)?
+  low := Count(2)
+  guard n in 0..10
+  guard u8(1) in (255 +% 1)..=1
+  guard !((-1) in b"\xff")
+  return x in [0 0xffffffffffffffff], n in low..10, ch in b"A\xff"
+"""
+        fn = self.export(src, [WORD, WORD, c.c_int16])
+        assert observe(fn, 2**64 - 1, 9, 255) == (1, 1, 1)
+        assert observe(fn, 255, 1, -1) == (0, 0, 0)
+        self.check_framed()
+        self.source.write_text(src.replace("low := Count(2)", "low := word(2)"))
+        self.assert_rejected([VIVE, "check", self.source], "Count")
+
     def test_static_integer_width(self):
         source = """pub fn caller() -> low stride signed:word
   static byte := u8(255) +% 1

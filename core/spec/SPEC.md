@@ -283,6 +283,11 @@ Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
 
+Byte membership uses the subject’s canonical word encoding.
+Sign extension keeps every negative subject distinct from every byte.
+The [encoding proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+relates `int.bits` to equality in the source representation.
+
 Static row expressions can use built-in integer conversions and
 signed intermediates. Surface checks each selected operation at its
 resolved width and substitutes the resulting word before Core admission.
@@ -501,7 +506,7 @@ Surface storage-property reads resolve after Core type admission. The receiver s
 
 A copyable value record lowers to ordered scalar slots. An outcome uses a tag and storage for its widest alternative. Calls preserve independent snapshots, validate active fields and zero inactive padding. A transferred owning aggregate occupies one nominal Core place. Public entry transport depends on the selected signature. [Surface products](../../surface/spec/SPEC.md#s-record-001)
 
-Surface can infer a [private value signature](../../surface/spec/SPEC.md#s-infer-004) when calls and bodies agree on exact copyable types for the result and each input passed by value. For an explicit [resource view](../../surface/spec/SPEC.md#s-infer-008), Surface can infer the nominal resource type independently. The helper must declare the type of each `edit` or `take` input. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See [composition by procedure](../../surface/spec/SPEC.md#s-module-023) for the current rule and [private call inference](../../surface/tests/inference/private-call-graph/QUALIFIED.md) for the earlier word-only study.
+A [Surface input](../../surface/spec/SPEC.md#s-infer-001) gets its type and access mode from the header and declarations in scope. A caller cannot change that contract. Core receives concrete slot types, modes and exit masks after specialization. It checks every write through a read-only input, even a write that restores the original value.
 
 #### Calls across package boundaries
 
@@ -4878,7 +4883,7 @@ A qualification records how a particular source revision behaved on specified in
 | --- | --- | --- |
 | How do value functions reach Core? | [File procedures](#file-authored-procedures), [admission](#vc-015) | [Scalar Reference and native observations](../../docs/spec/results/surface-scalar.json) |
 | How do count loops preserve their bounds and owners? | [Serial counts](../../surface/spec/SPEC.md#s-iter-001), [ownership](#vc-004) | [Count replay](../../surface/tests/count-iteration/README.md), [latch lemmas](../../surface/tests/count-iteration/latch/Bounds.lean), [earlier per-function owner limit](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) |
-| What can the frontend infer from callers? | [Numeric schemes](../../surface/spec/SPEC.md#s-infer-003), [procedure composition](../../surface/spec/SPEC.md#s-module-023) | [Private call graph](../../surface/tests/inference/private-call-graph/QUALIFIED.md), [view results](../../surface/tests/inference/private-resource-view-results/QUALIFIED.md) |
+| Where do input types come from? | [Input declarations](../../surface/spec/SPEC.md#s-infer-001), [numeric schemes](../../surface/spec/SPEC.md#s-infer-003), [procedure composition](../../surface/spec/SPEC.md#s-module-023) | [Shared signature](examples/private-call-graph.vive), [recursive calls](examples/private-recursion.vive) |
 | What happens to signed leaves and copied fields? | [Signed compound values](../../surface/spec/SPEC.md#s-numeric-013), [field updates](../../surface/spec/SPEC.md#s-record-011) | [Contextual literals](../../surface/tests/numeric/contextual-literals/README.md), [field update cases](../../surface/tests/component/test_record_field_scopes.py) |
 | How do libraries borrow word and byte windows? | [Loan origins](#vc-005), [storage](#vc-007) | [Word search](../../surface/tests/algorithms/word-search/README.md), [CRC-32](../../surface/tests/algorithms/crc32/README.md), [storage replay](storage/README.md) |
 | Which host observations were checked? | [Host calls and exports](#vc-013) | [Captured ordering roots](../../surface/tests/host-ordering/captured/README.md), [direct field reads](../../surface/tests/host-ordering/fields/README.md) |

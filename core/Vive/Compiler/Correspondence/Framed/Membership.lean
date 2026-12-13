@@ -126,9 +126,17 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
 private def canBeNegative (x : Input) : Read Bool :=
   return (← read).source.environment.shapes.canBeNegative (← x.typeHint true)
 
+private def memberWord (subject : Input) : Read String := do
+  let x ← if Surface.Frame.negativeAtom subject.term then subject.word else subject.wordInput
+  if (← typeOf x).any (← read).source.environment.shapes.fixedInteger then
+    let out ← temporary
+    effect subject.term.site "int.bits" [out,x]
+    return out
+  return x
+
 private def inputs (subject : Input) (list : List Int) : Read (Bool × String × List String) := do
   let signed := (← read).source.environment.shapes.signedInteger (← subject.typeHint true)
-  let x ← if signed then subject.word else subject.wordInput
+  let x ← if signed then subject.word else memberWord subject
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
   return (signed,x,list.map toString)
 
@@ -145,21 +153,24 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
     equalAny site signed x ws yes
     goto site no
   | .bounds low high inclusive =>
-    let types ← [subject,low,high].mapM (·.typeHint true)
-    let peer? := types.find? (← read).source.environment.shapes.canBeNegative
+    let shapes := (← read).source.environment.shapes
+    let types ← #[subject,low,high].mapM (·.typeHint true)
+    let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
     let capture := fun (v : Input) => do
       let dst ← temporary (Surface.Frame.intervalType peer? v.term (← v.typeHint true))
       discard <| v.readAs (some dst)
       return dst
-    let x ← capture subject
-    let lo ← capture low
-    let hi ← if peer?.isSome then capture high else high.wordInput
+    let x ← if peer?.isNone && shapes.fixedInteger types[0]! then memberWord subject else capture subject
+    let bound := fun (v : Input) =>
+      if peer?.isSome && Surface.Frame.integerAtom v.term then v.number subject (some x) else capture v
+    let lo ← bound low
+    let hi ← if peer?.isSome then bound high else high.wordInput
     if peer?.isNone then query token x (.bounds lo hi) yes no
     let (cmp,l,r) ← operands site ⟨.le,false,false⟩ lo x
     effect site cmp [l,r] (.otherwise no)
     let (cmp,l,r) ← operands site ⟨if inclusive then .le else .lt,false,false⟩ x hi
     effect site cmp [l,r] (.branch yes no)
-  | .bytes data => Framed.bytes token site (← subject.wordInput) data (some yes) no
+  | .bytes data => Framed.bytes token site (← memberWord subject) data (some yes) no
 
 def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
     Read Bool := do
@@ -180,12 +191,12 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
   if negated then return false
   match members with
   | .bytes data =>
-    Framed.bytes token site (← subject.wordInput) data none fail
+    Framed.bytes token site (← memberWord subject) data none fail
     return true
   | .bounds low high inclusive =>
     let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
     if ← canBeNegative subject then return false
-    let x ← subject.wordInput
+    let x ← memberWord subject
     let next ← label
     query token x .constants next fail
     match interval lo hi inclusive with

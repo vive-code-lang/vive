@@ -3,64 +3,44 @@
 places: word
 
 namespace byte
-  # Return the smallest half-open range containing every unequal byte.
-  # Equal strings return [length,length]. A repeated byte needs no backing span.
-
-  fn difference_range src other:bytes repeated fill -> first after
+  # Find the outermost differing bytes. A repeated byte needs no backing view.
+  fn difference_range src other:bytes, repeated:bool, fill -> first after
     n := src.len
-    if repeated == 0
+    if !repeated
       guard other.len == n
     p := 0
-    left:
-    guard n -% p >= 8 else left_tail
-    a := src.u64le[@p]
-    let b:word
-    b = if repeated == 0 then other.u64le[@p] else fill
-    different := a ^ b
-    if different == 0
+    while n -% p >= 8
+      diff := src.u64le[@p] ^ (if repeated then fill else other.u64le[@p])
+      if diff != 0
+        ctz bits diff
+        p +%= bits >> 3
+        goto found
       p +%= 8
-      goto left
-    ctz lanes different
-    lanes >>= 3
-    p +%= lanes
-    goto found
-    left_tail:
-    if p != n
-      a = src[p]
-      b = if repeated == 0 then other[p] else fill & 255
-      guard a == b else found
+    while p < n
+      if src[p] != (if repeated then fill & 255 else other[p]) goto found
       p +%= 1
-      goto left_tail
-      found:
-      stop := n
-      right:
-      guard stop -% p >= 8 else right_tail
-      available := stop -% 8
-      a = src.u64le[@available]
-      b = if repeated == 0 then other.u64le[@available] else fill
-      different = a ^ b
-      if different == 0
-        stop = available
-        goto right
-      clz lanes different
-      lanes >>= 3
-      first = p
-      after = stop -% lanes
-      return
-      right_tail:
-      available = stop -% 1
-      a = src[available]
-      b = if repeated == 0 then other[available] else fill & 255
-      if a == b
-        stop = available
-        goto right_tail
-      return p, stop
     return n, n
 
+    found:
+    stop := n
+    while stop -% p >= 8
+      pos := stop -% 8
+      diff := src.u64le[@pos] ^ (if repeated then fill else other.u64le[@pos])
+      if diff != 0
+        clz bits diff
+        return p, stop -% (bits >> 3)
+      stop = pos
+    # The byte at p already differs.
+    while stop -% p > 1
+      pos := stop -% 1
+      if src[pos] != (if repeated then fill & 255 else other[pos]) break
+      stop = pos
+    return p, stop
+
   pub fn difference_bounds left right:bytes -> first after
-    return difference_range(left, right, 0, 0)?
+    return difference_range(left, right, false, 0)?
 
   pub fn unequal_bounds src:bytes value -> first after
     guard value < 256
     fill := value *% 0x0101010101010101
-    return difference_range(src, src, 1, fill)?
+    return difference_range(src, src, true, fill)?

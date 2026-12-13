@@ -152,7 +152,9 @@ end
 proc adjust(%State)
   data +%= held
 proc via(%State)
+  place current = data
   invoke adjust(..)?
+  current +%= 1
 pub fn placed(seed:word):word
   held := seed
   data := 11
@@ -160,7 +162,7 @@ pub fn placed(seed:word):word
   return data
 """
     path.write_text(source)
-    run_cases(path, placed=[(13, 24)])
+    run_cases(path, placed=[(13, 25)])
     check_framed(path, 'placed')
     for call in ('invoke adjust()', 'adjust()'):
         path.write_text(source.replace('invoke adjust(..)', call))

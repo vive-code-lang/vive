@@ -80,7 +80,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   let operands := c.frameOperands destination
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
-  unless c.frame.entry.all (· matches .slot _) do return [explicit]
+  unless c.slotsOnly do return [explicit]
   let expr := call (arguments c paths defaults) ++ "?"
   let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
