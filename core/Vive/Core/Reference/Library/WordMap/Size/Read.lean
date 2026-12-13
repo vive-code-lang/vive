@@ -11,15 +11,6 @@ namespace Size
 open Adapter
 variable {q : Operation} {s : Status}
 
-def signature (q : Operation) (proc : CheckedProc) := Shape proc false (if q = .fit then 0 else 1) 2
-instance (q : Operation) (proc : CheckedProc) : Decidable (signature q proc) := by unfold signature; infer_instance
-
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  shape : signature q proc
-  cost : Cost
-  manages : ∀ r : Request q, Returns p r.policy (cost.bound r.units) (Machine.frame proc r.args) r.mem
-    true r.output r.outcome.mem
-
 private def map (b : Bool) : Slot := (Payload.tuple [.atom b,.word (.ref (mark b))]).symbol
 private def frame (q : Operation) (m tag out : Slot) : Frame :=
   if q = .fit then #[m,tag,out] else #[m,.word (.ref .arg),tag,out]
@@ -56,12 +47,6 @@ def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (spec (q:=q)
   pattern s := ⟨input q,true,out q s,mem s⟩
   meaning _ x := by simp only [Pattern.eval,args,result,(physical x).2]; rfl
   reader := reader p q
-
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) := do
-  if shape : signature q proc then
-    let c ← (paths p q).certify? proc
-    return ⟨shape,c.cost,c.executes⟩
-  none
 
 end Size
 

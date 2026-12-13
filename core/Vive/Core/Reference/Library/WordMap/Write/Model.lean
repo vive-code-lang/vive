@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Capacity
 import Vive.Core.Reference.Library.WordMap.Rehash.Outcome
-import Vive.Core.Reference.Library.WordMap.Query
+import Vive.Core.Reference.Library.Adapter.Proof
 
 /-! S-LIBRARY-032/034. An existing key consumes no new capacity. Insert
     and copy-or-insert keep its value. Put replaces it. A fresh key needs one more

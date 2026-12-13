@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.MapInto.Forward
 import Vive.Core.Reference.Library.MapInto.Close
 import Vive.Core.Reference.Library.MapInto.Clear
 import Vive.Core.Reference.Library.Adapter.Contract
@@ -43,6 +44,17 @@ private def close (kind : Close.Mode) : Contract :=
     "Releases each unread key and then its value in ascending bucket order" "Always succeeds"
     frame "unread pairs" kind.spec (Close.certify? kind)
 
+private def take (t : Forward.Take) (k v : Ty) : Contract :=
+  let base := ruleFor t.query
+  let key := k == .word && t != .value
+  let value := v == .word && t != .key
+  if key || value then
+    let meaning := {base.meaning with
+      model := "Vive.Core.Reference.Library.MapInto.Forward.spec"
+      input := it ++ ". The next resident has the declared word fields"}
+    ⟨meaning,Forward.Request key value,Forward.spec t,Forward.certify? t key value⟩
+  else base
+
 def get : Registry
   | "map_clear",[_,_] => some (rule "Vive.Core.Reference.Library.MapInto.Clear.spec" row
       "Releases each occupied bucket in ascending index order, value before key" "Always succeeds"
@@ -56,10 +68,10 @@ def get : Registry
   | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
   | "map_into_len",[_,_] => some (ruleFor .len)
   | "map_drain_len",[_,_] | "map_into_projection_len",[_,_,_] => some (ruleFor .wrappedLen)
-  | "map_into_next",[_,_] => some (ruleFor .next)
-  | "map_drain_next",[_,_] => some (ruleFor .wrappedNext)
-  | "map_into_keys_next",[_,_] => some (ruleFor .key)
-  | "map_into_values_next",[_,_] => some (ruleFor .value)
+  | "map_into_next",[k,v] => some (take .into k v)
+  | "map_drain_next",[k,v] => some (take .drain k v)
+  | "map_into_keys_next",[k,v] => some (take .key k v)
+  | "map_into_values_next",[k,v] => some (take .value k v)
   | "map_into_projection_pairs",[_,_,_] => some (ruleFor .pairs)
   | "map_into_release_empty",[_,_] => some (ruleFor .empty)
   | "map_into_projection_release_empty",[_,_,_] => some (ruleFor .wrappedEmpty)

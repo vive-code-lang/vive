@@ -27,6 +27,15 @@ pub fn restore_entry(take ticket:table.OccupiedEntry<owner,owner>, take value:ow
 pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
   value = table.get(map,key)?
 
+pub fn copy_word(view:&table.Map<word,word> key:&word) -> value:word
+  resident := table.copy(view,key)?
+  value = resident
+
+pub fn take_words(edit it:table.IntoIter<word,word>) -> key:word, value:word
+  k v := table.into_next(edit it)?
+  key = k
+  value = v
+
 pub fn obtain(edit map:table.Map<word,word> take key:word val proposal:word) -> value:word ! key
   invoke table.copy_or_insert map key proposal value ?
 

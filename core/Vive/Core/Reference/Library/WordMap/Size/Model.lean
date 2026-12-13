@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Capacity
 import Vive.Core.Reference.Library.WordMap.Rehash.Outcome
-import Vive.Core.Reference.Library.WordMap.Query
+import Vive.Core.Reference.Library.Adapter.Proof
 
 /-! Reservation uses the current backing as a lower bound. Shrinking
     toward a smaller usable capacity chooses a new minimum layout

@@ -497,6 +497,7 @@ def owned_collections():
                            ("resident_key", "map_occupied_key"), ("cancel_entry", "map_vacant_close"),
                            ("restore_entry", "map_close"),
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
+                           ("copy_word", "map_copy"), ("take_words", "map_into_next"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
                            ("pop_pair", "map_remove_entry"), ("reserve_values", "map_reserve"),
                            ("replace_value", "map_put"), ("replace", "set_replace"),

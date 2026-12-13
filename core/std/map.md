@@ -410,7 +410,8 @@ visits the first matching bucket or stops at a vacancy. The
 allows an arbitrary stored value for each distinct word key.
 It covers `contains`, `get` and `get_key_value` without changing
 either input or memory. Key membership follows from the table's
-placement and reachability invariant.
+placement and reachability invariant. Use `copy_word` to check a
+caller that copies a stored word into its return slot.
 
 Select `pop_pair` to check removal of an owning value. The
 [removal model](../Vive/Core/Reference/Library/WordMap/Remove/Model.lean)
@@ -535,6 +536,14 @@ On exhaustion the cursor is unchanged. The pair worker checks the
 current bucket and searches past it only if vacant. Its 12-step
 Reference bound counts `slots.find` as one instruction. Native work
 depends on the distance to the next occupied bucket.
+
+Use `take_words` to check a caller that assigns each transferred word
+to a fresh register. The [caller proof](../Vive/Core/Reference/Library/MapInto/Forward.lean)
+uses the same transfer as for owning values. The
+[word-key table model](../Vive/Core/Reference/Library/WordMap/Physical.lean)
+identifies this row and its unread suffix with the physical buckets
+used for lookup. Disposing word pairs leaves memory unchanged until
+the backing is released.
 
 Use `usable` to check the map before opening a cursor. Its usable
 capacity is the bucket count minus one quarter of that count rounded
