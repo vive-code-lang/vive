@@ -161,6 +161,11 @@ pub fn other():word
             self.assertEqual([r["word"] for r in json.loads(subprocess.check_output([program]))["rows"]], words)
 
     def test_map_matches_the_callable_without_scratch(self):
+        call = dict(operation="run", path=str(CALLS), entry="replace", inputs=["hex:01", 0], observationOnly=False)
+        mapped, plain = (r["result"] for r in serve([call, dict(call, includeMap=False)]))
+        self.assertTrue(mapped.pop("mappings"))
+        self.assertEqual(plain, mapped)
+
         with tempfile.TemporaryDirectory() as cwd:
             maps = []
             for op in ("emit-core-export", "run"):

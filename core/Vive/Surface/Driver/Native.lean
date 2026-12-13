@@ -11,15 +11,10 @@ private def mappingJson (row : Export.Mapping) : Json :=
   let fields := [("core_line",toJson row.coreLine),("line",toJson row.site.line),("column",toJson row.site.column)]
   json (row.file.elim fields (fun f => ("source",toJson f) :: fields))
 
-def productJson (prod : Export.Product) (mapped := true) : Json :=
+def productJson (prod : Export.Product) (mapped : Bool) : Json :=
   let doc := ({mapped} : Export.Document).declarations prod.declarations
   json <| [("core",toJson doc.text),("core_entry",toJson prod.entry)] ++
     if mapped then [("mappings",.arr (doc.mappings.map mappingJson))] else []
-
-def executionJson (r : Json) (product : Export.Product) (observation : Json) : Json :=
-  if (r.getObjValAs? Bool "observationOnly").toOption.getD false then
-    json [("observation",observation)]
-  else (productJson product).setObjVal! "observation" observation
 
 private def command (cmd : String) (args : Array String) : IO String := do
   let output ← IO.Process.output {cmd,args}

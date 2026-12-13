@@ -404,7 +404,7 @@ def handle (op : String) (req : FileRequest) : IO Json := do
     let result ← IO.ofExcept <| i.reference entry r
     if field? r "observationOnly" == some (.bool false) then
       let p ← IO.ofExcept <| product i (← outputDir r) entry none
-      return executionJson r p result
+      return (productJson p mapped).setObjVal! "observation" result
     return json [("observation",result)]
   | "emit-core-export" =>
     return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
