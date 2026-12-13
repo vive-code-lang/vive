@@ -13,6 +13,16 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_declaration_after_physical_block(self):
+        self.source.write_text("""  # Indented comments leave the next header at top level.
+pub proc answer in result?:word ok = result err =
+  set result 42
+  return ok
+end
+  private record Stray field:word
+""")
+        self.assert_rejected([VIVE, "check", self.source], "caller.vive:6", "column 1")
+
     def test_defaults_before_required_places(self):
         rates = """signature Rate(base:word, fee:u8=3)
 fn add(..cost:Rate, edit total:word, factor:u8=2)
