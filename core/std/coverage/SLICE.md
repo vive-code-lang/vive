@@ -60,7 +60,7 @@ For binary search, compare the probed element or its projected key with the targ
 For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable` use the element type's declared order. A key can exclude fields whose ownership still moves with the whole element. The `_by` forms accept a policy whose comparison borrows two elements and returns `Ordering`. The policy can also check sortedness on a shared slice. End any shared view of a child before writing to it. [Declared order](../slice_natural_order.vive) · [Shared sortedness](../slice_order_by.vive) · [Ordering checks](../../bench/slice-bound-sort/README.md)
 
 For a borrowed `mutview<T>`, import [view_sort.vive](../view_sort.vive)
-and call `view_sort_unstable(edit rows)?`. It compares the declared order
+and call `view_sort_unstable(rows)?`. It compares the declared order
 and swaps whole values without allocating a buffer. It detects ordered and reversed
 ranges, probes insertion and partitions mixed ranges with a heapsort fallback. Worst-case work is
 O(n log n). A refused read can leave an earlier permutation in place.

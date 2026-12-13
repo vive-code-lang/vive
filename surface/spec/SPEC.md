@@ -2045,7 +2045,7 @@ A public alias can refer to a record declared in a transitively imported file. F
 
 A typed view supports nested paths such as `rows[i].entries[j].stamp`. On a read, each enclosing element is read before the next index. If an inner index can edit that element, the selected value comes from its earlier snapshot. On a write such as `rows[i].entries[j].stamp = next`, evaluate every destination index once from left to right, then evaluate the right-hand side. The compiler checks the current row and writes only the selected endpoint. Each index must be in bounds and the complete row must have a valid representation, including its sibling fields. A failed operand or check skips the store. Earlier operand effects remain visible. Allowing the same index on both sides preserves the result of the earlier read. [Projection examples](../../core/tests/integration/object_views/README.md) · [Core rules](../../core/spec/SPEC.md#vc-007)
 
-Import `view_sort.vive` and call `view_sort_unstable(edit rows)?` to order a borrowed `mutview<T>` by its declared comparison. Swaps exchange whole values in place. A refusal can occur after earlier swaps. [Storage rules](../../core/spec/SPEC.md#vc-007) · [Example](../../core/tests/integration/object_views/access.vive)
+Import `view_sort_unstable` from `std.view_sort` and call `view_sort_unstable(rows)?` to order a borrowed `mutview<T>` by its declared comparison. Swaps exchange whole values in place. A refusal can occur after earlier swaps. [Storage rules](../../core/spec/SPEC.md#vc-007) · [Example](../../core/tests/integration/object_views/access.vive)
 
 An inline array supports `batch.entries[i].row.on = batch.entries[j].row.on`. The destination index precedes the right-hand side. The checked update reads and copies the element, releases its read loan, edits the field and exchanges the value with the resident. Copy and forget permissions are required. `batch.entries[i] = item` leaves a copyable local live. `batch.entries[i] = move item` transfers it. [Indexed array cases](../../core/tests/integration/object_views/README.md)
 
@@ -5358,7 +5358,7 @@ byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a
 writable typed result in the same scope. An anchored position still
 requires the original descriptor. In the byte view library,
-`byte_split_mut(edit data, offset)?` returns the prefix and suffix
+`byte_split_mut(data, offset)?` returns the prefix and suffix
 as two mutable byte loans. An offset beyond the end refuses the call.
 Either loan may serve as the parent of another split or typed view.
 [Borrow two writable regions](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)

@@ -67,7 +67,7 @@ namespace limb
     if n > 2 then tail = words[n - 3].bits
     return (pair << shift) | (tail >> (32 - shift))
 
-  pub fn remainder edit dst, dividend divisor
+  pub fn remainder dst dividend divisor
     n := length(divisor)?
     m := length(dividend)?
     guard n != 0, dst.len >= min(m, n)

@@ -23,7 +23,7 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn sift<T:ord> edit child val base start stop
     expand IndexedSift child compare_at view_swap_at ..
 
-  fn heap<T:ord> edit child val base end
+  fn heap<T:ord> child val base end
     expand IndexedHeap view_swap_at sift ..
 
 namespace view_equal
@@ -32,8 +32,8 @@ namespace view_equal
 namespace view
   instantiate ViewHeapSort
 
-  pub fn heap_move_equal<T:ord> edit child
-    view_equal_heap(edit child, 0, child.len)?
+  pub fn heap_move_equal<T:ord> child
+    view_equal_heap(child, 0, child.len)?
 
   # Read and validate both complete records before writing either.
   pub fn swap_at<T>(child, val a b)
@@ -47,7 +47,7 @@ namespace view
   arithmetic wrapping
   # Keep the incoming key through its entire insertion. Complete each exchange
   # before reading the next predecessor, including on a partially valid view.
-  fn insertion<T:ord> edit child, base end probing:word -> complete
+  fn insertion<T:ord> child, base end probing:word -> complete
     moved := 0
     i := base + 1
     while i < end
@@ -77,7 +77,7 @@ namespace view
   pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
     expand IndexedPivot view_compare_at ..
 
-  fn partition<T:ord> edit child val base end -> low high
+  fn partition<T:ord> child val base end -> low high
     let pivot
     last := end - 1
     mid := base + ((end - base) >> 1)
@@ -87,10 +87,10 @@ namespace view
   fn quick<T:ord> edit child val base end limit
     expand IndexedQuick child ..
 
-  fn direction<T:ord> edit child val n -> direction
+  fn direction<T:ord> child val n -> direction
     expand IndexedDirection child view_compare_at ..
 
-  pub fn sort_unstable<T:ord> edit child
+  pub fn sort_unstable<T:ord> child
     n := child.len
     zero := 0
     if try invoke order_small_partition(n)

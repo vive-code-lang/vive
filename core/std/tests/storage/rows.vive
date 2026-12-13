@@ -11,7 +11,7 @@ static for T in [word i64]
 
 pub fn layout_sample(width, shape strides:i64[]) -> first span relation
   axes:LayoutAxis[17] := ..0
-  n before extent := byte_layout_axes(edit axes[..shape.len], width shape strides)?
+  n before extent := byte_layout_axes(axes[..shape.len], width shape strides)?
   verdict := layout_relation(axes[..n], width)?
   return before extent verdict
 

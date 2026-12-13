@@ -113,7 +113,7 @@ pub fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
     dst.u16le[@offset +% 2 *% i] = value >> 16
 
 pub fn split_views(src:bytes, edit dst:mutbytes, offset first count:word)
-  low high := byte_split_mut(edit dst, offset)?
+  low high := byte_split_mut(dst, offset)?
   for i in first..count
     x := src.u32le[@4 *% i]
     low.u16le[@2 *% i] = x & 65535

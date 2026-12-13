@@ -149,7 +149,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 | Extract bits | `x.bits[start,width]` takes a literal or type width, as in `x.bits[F.fraction_bits,F.exponent_bits]`. At the selected width, `x.msb`, `x.high`, `x.low` return the top bit or either half as words. |
 | Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zeroes in a word, 64 for zero. `std.bit_count` gives `bits_count_ones(x)?`. |
 
-`std.bitmap` has `bitmap_exchange(edit words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
+`std.bitmap` has `bitmap_exchange(words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
 `&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Procedures and constructors shadow both. Selections keep the common type. Nested literals inherit operand widths. For `b:u8`, `max(b,255) +% 1` yields 0. Negative literals default to i64. `~0 == (-2 + 1)` holds.
 
@@ -720,7 +720,7 @@ Scan contiguous windows directly. `Chunks` shortens the last chunk. Nonempty inp
 
 In `std.view_sort`, `view_median_index(rows first mid last)?` returns the median **position** by key, breaking ties in argument order.
 
-`view_sort_unstable(edit rows[..])?` sorts in place. `view_heap_move_equal(edit rows[first,count])?` prechecks the range, chooses the right sibling on ties and promotes equal children. Both may reorder ties. `view_swap_at(edit rows, i, j)?` checks both positions before swapping.
+`view_sort_unstable(rows[..])?` sorts in place. `view_heap_move_equal(rows[first,count])?` prechecks the range, chooses the right sibling on ties and promotes equal children. Both may reorder ties. `view_swap_at(rows, i, j)?` checks both positions before swapping.
 
 Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at least as long.
 

@@ -2578,7 +2578,7 @@ total.
 
 ```vive
 for i, place job in jobs where job.key == wanted
-  if !bitmap_exchange(edit hits, i, 1)? then total += job.cost
+  if bitmap_exchange(hits, i, 1)? == 0 then total += job.cost
 ```
 
 The mark precedes the checked addition. If the total overflows,
@@ -2743,10 +2743,10 @@ admits every bit pattern, so the padded `Cursor` does not qualify.
 [Borrow a whole range or a few rows](../core/tests/integration/object_views/README.md)
 
 To edit two disjoint regions at once, use
-`tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?`.
+`tags, values := byte_views_mut<u32,word>(data, n, offset, m)?`.
 This lends `n` tags starting at byte zero and `m` values starting at
 byte `offset`. To keep both parts as bytes, use
-`left, right := byte_split_mut(edit data, offset)?`. You can split either
+`left, right := byte_split_mut(data, offset)?`. You can split either
 part again. [Bounds, alignment and gaps](../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
 
 If a private owner holds native storage, declare an

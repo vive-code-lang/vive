@@ -16,7 +16,7 @@ ties `rows` to the actual input, including through a type alias.
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
 To sort a mutable view in place, write `import std.view_sort (view_sort_unstable)` and call
-`view_sort_unstable(edit rows)?`. Equal values may change places. The
+`view_sort_unstable(rows)?`. Equal values may change places. The
 sorter keeps the incoming key across comparisons and completes each
 exchange before reading another record. If a field is invalid, the call
 refuses and completed exchanges remain visible.
@@ -326,7 +326,7 @@ parts of one allocation in a single call. [`mark_regions`](access.vive)
 uses a table of 32-bit tags followed by a table of 64-bit values.
 
 ```vive
-tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?
+tags, values := byte_views_mut<u32,word>(data, n, offset, m)?
 ```
 
 `n` and `m` count elements. `offset` is the byte where the second
@@ -346,8 +346,8 @@ can then be split again or borrowed with a different layout.
 edits two fields of the body.
 
 ```vive
-header, body := byte_split_mut(edit data, size)?
-tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?
+header, body := byte_split_mut(data, size)?
+tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)?
 ```
 
 The split accepts offsets from zero through `data.len`, inclusive.

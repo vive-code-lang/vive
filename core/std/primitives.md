@@ -340,7 +340,7 @@ describes one scalar and gives `0, width`.
 ### Check whether cells overlap
 
 Import `std/strided_layout.vive` and pass an array of
-`LayoutAxis` to `byte_layout_axes(edit out, width, shape, strides)?`.
+`LayoutAxis` to `byte_layout_axes(out, width, shape, strides)?`.
 It returns `size, first, span` and writes the active axes into `out`.
 Each retained axis has a nonnegative step magnitude and a count above
 one. The output prefix is sorted by step, then count. The prefix is
@@ -514,7 +514,7 @@ It tests the first word, then the last, then the interior. A match in the
 first word finishes the search. An absent last word can cause refusal before
 an interior match. Both operations treat `first >= stop` as empty.
 
-`bitmap_contains(words, bit)?` tests one bit. `bitmap_exchange(edit words, bit,
+`bitmap_contains(words, bit)?` tests one bit. `bitmap_exchange(words, bit,
 value)?` sets it for nonzero `value` or clears it for zero and returns the
 previous bit. An optional last argument `base` selects the first word of a
 bitmap within a larger view. Both calls refuse if `base + bit / 64`
@@ -597,7 +597,7 @@ every set. Lengths of at least 256 match every nonempty set.
 
 Select `word_product` for unsigned integers stored in `view<u32>`, least significant
 limb first. `limb_length(words)?` counts the limbs through the highest nonzero
-one. `limb_remainder(edit dst, dividend, divisor)?` uses the result span as
+one. `limb_remainder(dst, dividend, divisor)?` uses the result span as
 working storage and zero-extends the remainder through its end. The span must
 hold the smaller of the two significant lengths. A short span or a zero divisor
 refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
@@ -741,7 +741,7 @@ same format parameters and rounding as `f32_bits_to_fp8_bits`.
 ```vive
 import std.compact_float_bits (NarrowFP8Row)
 
-pub fn narrow_row(edit output:mutbytes, input:bytes, n width bias extend saturate:word)
+pub fn narrow_row(output:mutbytes, input:bytes, n width bias extend saturate:word)
   expand NarrowFP8Row n output input width bias extend saturate
 ```
 

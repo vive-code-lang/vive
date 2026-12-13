@@ -17,6 +17,7 @@ import scopes
 OUTCOMES = {
     "bindings": 524,
     "bit_writes": 35,
+    "borrowed_views": 446,
     "braced": 83,
     "byte_copy": 0x41416243,
     "byte_policy": 1,

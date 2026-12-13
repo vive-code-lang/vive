@@ -2356,7 +2356,7 @@ pub mobile record Book page:PageOwner
 pub fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
   boundary := count * sizeof<u32>()
   data := page_bytes(edit book.page)?
-  return byte_views_mut(edit data, count, boundary, count)?
+  return byte_views_mut(data, count, boundary, count)?
 ```
 
 The result types tell `byte_views_mut` which element types to use.

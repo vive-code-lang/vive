@@ -276,7 +276,7 @@ pub type Row = Event
 pub fn order_rows(edit data:mutbytes, count:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
-  view_sort_unstable(edit rows)?
+  view_sort_unstable(rows)?
   return rows.len
 
 pub fn middle_key(edit data:mutbytes, first mid last:word):word
@@ -287,7 +287,7 @@ pub fn middle_key(edit data:mutbytes, first mid last:word):word
 pub fn order_ties(edit data:mutbytes, count first end:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
-  view_heap_move_equal(edit rows[first, end -% first])?
+  view_heap_move_equal(rows[first, end -% first])?
   return rows.len
 
 fn copy_pair(edit dst:mutbytes, src:bytes)
@@ -477,7 +477,7 @@ pub fn byte_windows(edit data:mutbytes, first count:word) -> size:word
   return n
 
 pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
-  tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?
+  tags, values := byte_views_mut<u32,word>(data, n, offset, m)?
   if tags.len > 0
     tags[tags.len - 1] = 17
   if values.len > 0
@@ -492,15 +492,15 @@ pub fn mirror_cut(edit data:mutbytes, cut:word):word
   return right.len
 
 pub fn mark_payload(edit data:mutbytes, size:word) -> count:word
-  header, body := byte_split_mut(edit data, size)?
-  tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?
+  header, body := byte_split_mut(data, size)?
+  tags, values := byte_views_mut<u32,word>(body[0,16], 1, 8, 1)?
   header[0] = 23
   tags[0] = 7
   values[0] = 5
   return header.len
 
 pub fn spread_rows(edit data:mutbytes, width pitch:word):word
-  src dst := byte_split_mut(edit data, data.len / 2)?
+  src dst := byte_split_mut(data, data.len / 2)?
   expand ByteRows packed src 0 width width 3
   expand ByteRowsMut row dst 0 width pitch 3
   for i in ..width
@@ -603,7 +603,7 @@ pub fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   return 0
 
 pub fn mark_split(edit raw:mutbytes, i:word) -> result:word
-  a, b := byte_views_mut<Packet,Packet>(edit raw, 1, sizeof<Packet>()?, 1)?
+  a, b := byte_views_mut<Packet,Packet>(raw, 1, sizeof<Packet>()?, 1)?
   mark(edit a[0].data[..], edit b[0].tags, i)?
   return word(a[0].data[i])
 

@@ -9,7 +9,7 @@ import std.order_policy (order_small_partition)
 places: word
 pub type LayoutAxes = view<LayoutAxis>
 signature: sorted:LayoutAxes
-signature edit: table:mutview<LayoutAxis>
+places table:mutview<LayoutAxis>
 
 # Append into the resident prefix. A short table stays ordered by step,
 # then count. A larger table defers the first inversion to the batch sort.
@@ -31,7 +31,7 @@ pub fragment AppendLayoutAxis syntax table syntax n syntax unordered syntax axis
 pub fragment OrderLayoutAxes syntax table syntax n syntax unordered
   n unordered = ..0
   ..body
-  if unordered != 0 then view_sort_unstable(edit table[..n])?
+  if unordered != 0 then view_sort_unstable(table[..n])?
 
 pub fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
   let extent n origin unordered:word
