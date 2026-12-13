@@ -112,7 +112,7 @@ def lowered_predicate(fn, word):
 
 def main():
     with tempfile.TemporaryDirectory(prefix='vive-utf8-proof-') as tmp:
-        source = CORE/'std/utf8.vive'
+        source = CORE/'std/utf8_core.vive'
         unit = Path(tmp)/'window.vive'
         unit.write_text(source.read_text()
                         + '\npub fn check_window(w:word)\n  utf8_complete_window(w)?\n')

@@ -40,7 +40,7 @@ or directory paths to select a smaller set. For example, the following
 command inventories the raw UTF-8 provider.
 
 ```sh
-lake env lean --run tools/CoreLibrary.lean ../../core/std/utf8.vive
+lake env lean --run tools/CoreLibrary.lean ../../core/std/utf8_core.vive
 ```
 
 `discover` replays a captured Core file and its imports.

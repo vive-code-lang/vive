@@ -38,7 +38,7 @@ run_cmd
     if let some cost := row.2.certificate.cost? then
       IO.println s!"{name}: {cost.rate} instructions per byte"
 
-  let src ← Vive.Source.load "../../core/std/utf8.vive"
+  let src ← Vive.Source.load "../../core/std/utf8_core.vive"
   let lib ← IO.ofExcept (discover src)
   let req ← IO.ofExcept (lib.query "utf8_validate")
   let cert ← IO.ofExcept (Catalog.utf8.certify req)

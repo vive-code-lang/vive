@@ -34,7 +34,7 @@ pub import std.owned_hash_map (
   map_remove_entry_bytes as remove_entry_bytes
 )
 import std.packed_bytes (PackedBytes)
-import std.utf8 (Utf8String, utf8_validate, utf8_string_as_bytes)
+import std.utf8_core (Utf8String, utf8_validate, utf8_string_as_bytes)
 
 # Only a valid key reaches the writer. Refusal keeps the offered value.
 pub fn put_text<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value

@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.byte_scans (ascii_prefix_length)
+import std.byte_words (ByteSuffix)
+import std.word_byte_lanes (WordSplat)
+import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
+
+places: word
+places text:Utf8String src:bytes
+
+# Test a complete eight-byte transition from a scalar boundary back to one.
+# Each lead requires one, two or three following continuation positions.
+# A negative result asks the ordinary scalar state machine for the stop.
+fn utf8_complete_window val window
+  high := window & 0x8080808080808080
+  if high == 0 return
+  lead := high & (window <<% 1)
+  bit5 := window <<% 2
+  wide := lead & bit5
+  # For a lead, the biased high bits differ exactly on C2..F4.
+  # Masking to seven bits prevents carries into the next byte.
+  expand WordSplat low u8 i8.max
+  expand WordSplat c2 u8 (256 - 0xc2)
+  expand WordSplat f5 u8 (256 - 0xf5)
+  bits := window & low
+  legal := (bits +% c2) ^ (bits +% f5)
+  guard legal & lead == lead
+  if wide == 0
+    guard lead & 0x80 == 0
+    guard (lead >> 8) == (high ^ lead)
+    return
+
+  bit4 := window <<% 3
+  longest := wide & bit4
+  need := (lead >> 8) | (wide >> 16) | (longest >> 24)
+  guard need == (high ^ lead)
+  guard ((lead & 0x80) | (wide & 0x8080) | (longest & 0x808080)) == 0
+
+  # Each wide lead has one forbidden low nibble. The first continuation
+  # selects 0 or D for a three-byte lead and 0 or 4 for a four-byte lead.
+  upper := wide & ((bit5 <<% 8) | ((bit4 <<% 8) & longest))
+  three := upper & ~longest
+  forbidden := (upper >> 5) | (three >> 4) | (three >> 7)
+  diff := (window & 0x0f0f0f0f0f0f0f0f) ^ forbidden
+  guard (diff +% low) & wide == wide
+
+# Validate the prefix held in a big-endian word. Both byte descriptors use
+# this state machine. A scalar straddling a nonfinal window is retried at its
+# lead byte. On refusal, used is the valid prefix and error is the length of
+# the malformed subsequence, or zero for truncation at the actual input end.
+fn utf8_window val window room -> used ! used, error:word
+  if room >= 8
+    if try utf8_complete_window(window) return 8
+  limit := min(room, 8)
+  used = 0
+  while used < limit
+    left := limit -% used
+    lead := window >> 56
+    let step:word
+    if lead < 128
+      mask := window & 0x8080808080808080
+      clz bits mask
+      step = min(left, bits >> 3)
+    else
+      if lead < 0xc2 || lead > 0xf4 fail used, 1
+      step = if lead < 0xe0 then 2 else if lead < 0xf0 then 3 else 4
+      # Check continuations in order. A boundary inside a scalar restarts
+      # at the lead unless the input itself ends there.
+      static for i shift in [1 48, 2 40, 3 32]
+        if i < step
+          if i >= left
+            if limit < room return
+            fail used, 0
+          byte := (window >> shift) & 255
+          static if i == 1
+            low := if lead == 0xe0 then 0xa0 else if lead == 0xf0 then 0x90 else 0x80
+            high := if lead == 0xed then 0x9f else if lead == 0xf4 then 0x8f else 0xbf
+            if byte -% low > high -% low fail used, 1
+          static else
+            if byte & 0xc0 != 0x80 fail used, i
+    used +%= step
+    if used < limit then window <<%= step <<% 3
+
+fn borrowed_prefix src val pos room -> window
+  if room >= 8 return src.u64be[@pos]
+  let lane
+  expand ByteSuffix(src, room, lane)
+  return lane
+
+# The caller supplies the next byte window. On refusal, valid is the byte
+# offset and error is the invalid sequence length, or zero for truncation.
+pub fragment ScanUtf8 place n place valid place room place window place used place error syntax truncated
+  scan:
+  if valid != n
+    room = n - valid
+    ..body
+    invoke utf8_window .. else invalid
+    valid += used
+    drop window, used
+    goto scan
+    invalid:
+    valid += used
+    fail
+    {truncated}:
+    error = 0
+    fail
+
+namespace utf8
+  arithmetic wrapping
+  pub fn validate src -> valid ! valid, error:word
+    let window used room
+    n := src.len
+    valid = 0
+    # Skip complete ASCII words without shifting the later window boundaries.
+    if n >= 64
+      on fail fail 0, 0
+      if src.u64le[0] & 0x8080808080808080 == 0
+        prefix := ascii_prefix_length(src)?
+        if prefix == n return n
+        valid = prefix & 0xfffffffffffffff8
+    expand ScanUtf8 ..
+      invoke borrowed_prefix src valid room window else truncated
+
+# Only validated byte vectors enter this private representation.
+pub opaque record Utf8String open in utf8.vive encoded:ByteVector
+
+signature StringRead text(..):&Utf8String
+
+namespace utf8_string
+  pub fn len ..StringRead -> size
+    return byte_vector_len(&encoded)?
+
+  # Empty slices also borrow the original string allocation.
+  pub fn bytes_range ..StringRead val first count -> part:u8[]
+    return byte_vector_slice(&encoded, first, count)?
+
+  pub fn as_bytes ..StringRead -> part:u8[]
+    return bytes_range(text, 0, len(text)?)?

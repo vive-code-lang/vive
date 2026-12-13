@@ -1,6 +1,6 @@
 # UTF-8 validation and owned strings
 
-`utf8_validate` reads a shared byte view. It returns the number of valid bytes on success. On failure it returns the offset of the malformed scalar and the length that Rust reports through `Utf8Error::error_len`. Zero in that second output denotes an incomplete final scalar. Multibyte validation excludes overlong sequences, surrogate code points and values above U+10FFFF. [Library source](../../std/utf8.vive) · [Scalar range proofs](Scalars.lean)
+`utf8_validate` reads a shared byte view. It returns the number of valid bytes on success. On failure it returns the offset of the malformed scalar and the length that Rust reports through `Utf8Error::error_len`. Zero in that second output denotes an incomplete final scalar. Multibyte validation excludes overlong sequences, surrogate code points and values above U+10FFFF. [Validator](../../std/utf8_core.vive) · [String operations](../../std/utf8.vive) · [Scalar range proofs](Scalars.lean)
 
 For inputs of at least 64 bytes whose first eight bytes are ASCII, the [prefix scan](../../std/byte_scans.vive) probes the first 64 bytes and skips groups of 256 or 64 bytes. Its last eight-byte read can overlap earlier ASCII bytes and stays inside the view. If the whole view is ASCII, validation returns its length. Otherwise validation resumes at the last complete eight-byte boundary of the prefix.
 

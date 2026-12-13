@@ -5,9 +5,7 @@ import std.byte_words (byte_prefix_word)
 import std.owned_vector (vector_truncate)
 import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
 
-# The live buffer is the contiguous byte sequence. Public capacity retains
-# its byte count even when the allocation rounds up to a complete word.
-pub opaque record ByteVector data:buffer<u8> capacity:word
+pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 
 places: word
 
@@ -40,11 +38,7 @@ namespace byte_vector
       buffer.put data byte ?
     pack vec data size
 
-  pub fn len(..Read) -> size => vec.data.len
-
   pub fn capacity(..Read) -> capacity => vec.capacity
-
-  pub fn slice(..Read, val first count) -> part => vec.data[first, count]
 
   pub fn get(..Read, index) -> byte
     value := vec.data[index]
