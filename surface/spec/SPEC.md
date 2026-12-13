@@ -6551,7 +6551,11 @@ or the shortest visible import qualifier. If neither is available, it
 keeps the qualified identity. The value API and structured context
 keep qualified nominal identities. A framed query resolves the
 declaration headers and reports both
-logical results and the physical frame. If the file can name ordinary
+logical results and the physical frame. For named places, the query
+shows a `binding` with fresh locals and an `assignment` to existing
+places, or a `statement` when there are no success results. These
+forms propagate refusal. The `explicit` form supplies the entire
+frame and names a refusal label. If the file can name ordinary
 families or fragments, `templates` lists them in name order. Each row
 reports the declaration site, ordered parameters, text defaults, capture
 types, whether an indented body is required, and an `instantiate` or
