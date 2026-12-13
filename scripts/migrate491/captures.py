@@ -122,6 +122,7 @@ def rewrite(files, sdk=()):
 
     declarations = {(target, f"{src.path}:{src.position(pos)[0]}"): name
                     for src in files.values() for pos, (target, name) in src.trace("worker")}
+    origins = {src: dict(src.bindings["origins"]) for src in files.values()}
     for src in files.values():
         # A caller can compile a local worker written in an imported fragment.
         workers = {p["name"]: (name, owner.get(p["location"])) for p in src.procedures
@@ -134,6 +135,10 @@ def rewrite(files, sdk=()):
                     outer = {n for n in operands(op) if n in slots and slots[n] is not fragment}
                     called = {workers[target][0] for target in op["targets"]
                               if target in workers and workers[target][1] is not fragment}
+                    provider = rows[site][0]
+                    if provider is not src:
+                        called.update(name for name in op["targets"]
+                                      if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
     # A nested call also needs any caller bindings forwarded implicitly.

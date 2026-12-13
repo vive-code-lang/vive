@@ -310,6 +310,16 @@ pub fn main():word
     assert run(vive, "run", path, "--entry", "main")["result"] == 3
 
 
+def imported_worker(work, draft, vive):
+    lib, app = work / "bits.vive", work / "client.vive"
+    lib.write_text("places: word\nfragment Count dst\n  dst = clz(1)\n")
+    app.write_text('places: word\nimport "bits.vive"\nfn clz(n:word):word => n + 99\n'
+                   "fn main():word\n  let score:word\n  expand Count score\n  return score\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 100
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "main")["result"] == 100
+
+
 def fragment_range(path, draft, vive):
     # A range written inside the fragment changed scope. The same expression
     # supplied by its caller retains that caller's scope.
@@ -360,6 +370,7 @@ def check(draft, vive):
         case_call(path, draft, vive)
         fragment_range(path, draft, vive)
         sdk_capture(path, draft, vive)
+        imported_worker(Path(tmp), draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
