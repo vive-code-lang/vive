@@ -4161,10 +4161,13 @@ changing the default in a private `signature Args(n:word=3)` changes
 the report for a family that declares `fn name(..Args):word => n`.
 If a fragment passes `Args` to a helper that declares the closure,
 the report follows that argument back to the file that supplied it.
-A declaration family’s `headers` lists worker headings the reader
+A declaration family’s `headers` lists worker headings and signatures the reader
 can resolve with parameter names as placeholders. For example,
 removing the default in `pub fn {name}(n:word=3):word` changes that
 header and breaks a call to `calc()` after `instantiate Build calc`.
+Review a generated input group such as `..Args` even if the family
+has no worker. Removing `=3` from `signature Args(n:word=3)`
+can break a call to the client’s own `fn read(..Args):word => n`.
 Check `frame` for a named state in the entry and exit masks and
 the family’s `constants` for a code used in an array dimension.
 `data` shows the family’s direct type and code declarations that are

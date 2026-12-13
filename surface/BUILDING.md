@@ -439,10 +439,12 @@ A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
 A signature supplied by a caller has no fixed shape here.
-For a declaration family, `headers` shows worker headings the reader
-can resolve before instantiation. A heading such as
+For a declaration family, `headers` shows worker headings and named
+signatures the reader can resolve before instantiation. A heading such as
 `pub fn {name}(x:word=3):word` shows the placeholder `name` and the
 default for `x`. Query the instantiated worker to see its concrete name.
+For `signature Args(x:word=3)`, look for `..Args` even if the family
+declares no worker. The caller can splice the group into its own worker.
 `data` lists the family’s readable type and code declarations in order,
 with the same placeholders. For example, `CompactFloatCodec` shows the
 fields of the `Decoder` and `Encoder` records it generates.

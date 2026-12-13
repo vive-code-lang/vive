@@ -547,6 +547,11 @@ pub family Build name
     return
 """
     assert capture(state)["templates"] != capture(state.replace("%State", "%State.empty"))["templates"]
+    group = "pub family Make name\n  signature {name} x:word=3\n"
+    old = capture(group)["templates"]
+    assert capture(group.replace(" x:word=3", "(x:word=3)"))["templates"] == old
+    for edit in (("=3", ""), ("signature", "pub signature"), ("=3", "=3 -> y:word")):
+        assert capture(group.replace(*edit))["templates"] != old
     family = """codes Size = Slots=2
 pub family Make name
   pub type {name} = word[Size::Slots]

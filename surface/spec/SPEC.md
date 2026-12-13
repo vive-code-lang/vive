@@ -375,9 +375,11 @@ The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes
 its shape under `signatures` when the header uses it.
-For a declaration family, `headers` lists readable direct `fn`, `proc` and `asm fn`
-declarations in body order. Each gives its `name`, `header` kind,
-visibility, input and exit roles, defaults and physical frame. Template
+For a declaration family, `headers` lists readable direct `fn`, `proc`,
+`asm fn` and named `signature` declarations in body order. Each gives
+its `name`, `header` kind, visibility, input and exit roles, defaults
+and physical frame. The name of a spliceable input group starts with
+`..`. A complete signature keeps its declared name. Template
 parameters stand for themselves. The reader uses earlier signatures
 and `places` in the declaration's scope. Names in syntax defaults
 resolve where the defaults were written. A heading's `arithmetic`
@@ -388,7 +390,7 @@ that body stays local.
 If the reader cannot resolve a heading or data declaration, `patterns`
 retains its written syntax in declaration order. For example, a caller
 can supply an input splice or the number in `n:word=initial`. Patterns
-retain preceding local settings and signatures, and omit inline
+retain preceding local settings and omit inline
 worker bodies and private Core result bindings. Query the
 instantiated worker for its typed contract.
 `data` lists direct type, code and static table declarations the reader can resolve
@@ -401,8 +403,9 @@ in their dimensions contribute to `constants`.
 `selections` lists declaration-level `static for`, `static if`,
 `static else` and `namespace` blocks in source order. Each shows the
 `selector` and its own `headers`, `data`, `patterns` and nested `selections`.
-Names in a namespace heading are local. For example, `read` in
-`namespace scale` publishes `scale_read`. A child can replace
+Worker names in a namespace heading are local. For example, `read` in
+`namespace scale` publishes `scale_read`. An input group named `Args`
+in that block is still `..Args`. A child can replace
 inherited place types. Dedent restores the parent's settings.
 The reader retains one symbolic copy of the declarations. It keeps
 braces in composed names and for a binder declared as `{name}`.

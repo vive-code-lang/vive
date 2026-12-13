@@ -197,7 +197,13 @@ private def dataText (display : String → String) (d : Source.Declaration) : St
   let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words
   return "\n".intercalate (" ".intercalate words :: rows)
 
-abbrev Heading := Nat × String × Bool × Option String × Frame.Logical.Header
+structure Heading where
+  site : Nat
+  form : String
+  visible : Bool
+  group : Bool
+  mode? : Option String
+  shape : Frame.Logical.Header
 
 /-- Keep the declaration when its defaults, bounds or input splice need
     caller syntax. Exclude inline expressions and private Core bindings. -/
@@ -248,11 +254,12 @@ def Scopes.report (g : Scopes) (row : Json) (f : Frame.DeclarationFamily) (spell
     spelling bound f.body[site]!
   let mut output : Array Declarations := Array.replicate (max 1 g.groups.size) {}
   let mut patterns := patterns
-  for (site,form,visible,mode,h) in headers do
+  for ⟨site,form,visible,inputs,mode,h⟩ in headers do
     let .ok (name,fields) := headerFields h spell | do
       if let some row := pattern f.body site then patterns := patterns.push row
       continue
     let name := display site name
+    let name := if inputs then Frame.Logical.publicKey name else name
     let json := Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++
       Json.opt "arithmetic" mode ++ fields
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with headers := d.headers.push json}

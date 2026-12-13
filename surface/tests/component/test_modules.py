@@ -775,6 +775,23 @@ pub family Build name
         with self.assertRaises(Diagnostic):
             request('run', **call)
 
+    def test_client_can_splice_a_signature_issued_without_a_worker(self):
+        source = """pub family Build name
+  static for suffix in [A B]
+    signature {name}{suffix}(x:word=300)
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build Args\n'
+                    'fn read(..ArgsA):word => x\npub fn answer():word => read()?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 300)
+        for edit in (('=300', ''), ('[A B]', '[B]')):
+            args['files']['data.vive'] = source.replace(*edit)
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_family_exports_a_constructor_with_a_private_field_type(self):
         source = """type Width = word
 pub family Build name

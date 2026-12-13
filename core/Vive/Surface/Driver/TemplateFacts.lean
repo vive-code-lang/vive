@@ -186,9 +186,9 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
   for d in r.data do out := (dataTypes d).2.flatMap (atSite (d.header.number-1)) ++ out
   for (site,text) in r.patterns do out := atSite site text ++ out
-  for (site,_,_,_,h) in r.headers do
-    let types := h.declaration.procedure.get!.frame.formals.filterMap (·.type)
-    out := types.flatMap (atSite site) ++ out
+  for h in r.headers do
+    let types := h.shape.declaration.procedure.get!.frame.formals.filterMap (·.type)
+    out := types.flatMap (atSite h.site) ++ out
   return out
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
@@ -297,7 +297,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   let typed := !owner.isEmpty || passed.values.any fun v => v.any fun a =>
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
   let candidate := fun (row : Substring) =>
-    let starts := Frame.FamilyDirective.starts row.trimLeft
+    let row := row.trimLeft
+    let starts := Frame.FamilyDirective.starts row
     starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
       Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic"].any starts))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
@@ -393,29 +394,41 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
       let public_ := i == 1 && ts[0]!.text == "pub"
       let assembly := i == 1 && head.text == "fn" && Source.Headers.assemblyPrefix ts
-      let emitted := !f.statements && !closure && head.text != "signature" && (i == 0 || public_ || assembly)
-      let ts := if emitted && !assembly then (Source.Headers.coreBody? ts).elim ts (·.header ts)
+      let signature := head.text == "signature"
+      let emitted := !f.statements && !closure && (i == 0 || public_ || assembly) && Source.Rows.topLevel raw
+      let ts := if emitted && !assembly && !signature then (Source.Headers.coreBody? ts).elim ts (·.header ts)
         else pre ++ tail
-      if typed || emitted then
-        let header := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults
-        let header := if assembly then header.bind (Source.Headers.assemblyHeader ts) else header
-        if let .ok h := header then
-          if emitted then
-            let form := if assembly then "asm fn" else head.text
-            let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
-            modify fun r => {r with headers := r.headers.push (j,form,public_,mode,h)}
-          if typed then
-            let p := h.declaration.procedure.get!
-            let annotations := p.frame.formals.filterMap (·.type)
-            let args := annotationTypes f owner passed b.providers annotations p.name issued (selected.at? j)
-            modify fun r => {r with types := args ++ r.types}
-        else if emitted then unread := j :: region.settings ++ unread
-      if !f.statements && head.text == "signature" then
+      let mut shape := none
+      let mut inputs := false
+      if emitted && signature then
         let current : Frame.HeaderScope := ⟨env.signatures,env.defaults⟩
-        let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
-        regions := regions.set! k {
-          inputs := local_.insert tail[0]!.text none,settings := j :: region.settings,
+        if Frame.Logical.isDefaults ts then
+          let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
+          regions := regions.set! k {region with env.defaults := next.defaults,settings := j :: region.settings}
+          continue
+        let mut next := current
+        if let .ok (tokens,h) := Frame.Logical.readNamed current f.file ts then
+          let sig := tokens.extract 2 (tokens.size-1)
+          inputs := Frame.Logical.InputGroup.eligible sig
+          shape := some h
+          next := (Frame.Logical.HeaderScope.define current tokens[1]! sig h).toOption.getD current
+        regions := regions.set! k {region with
+          inputs := local_.insert tail[0]!.text none,
           env := {env with signatures := next.signatures,defaults := next.defaults}}
+      else if typed || emitted then
+        let header := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults
+        shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
+      if let some h := shape then
+        if emitted then
+          let form := if assembly then "asm fn" else head.text
+          let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
+          modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h⟩}
+        if typed then
+          let p := h.declaration.procedure.get!
+          let annotations := p.frame.formals.filterMap (·.type)
+          let args := annotationTypes f owner passed b.providers annotations p.name issued (selected.at? j)
+          modify fun r => {r with types := args ++ r.types}
+      else if emitted then unread := j :: region.settings ++ unread
       unless groups do continue
       let find? := fun n => (fixedName f.definitionId local_ n).bind fun a => scope.before a.site a.text
       let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId, fun _ n => do
