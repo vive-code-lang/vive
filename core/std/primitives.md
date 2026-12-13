@@ -946,12 +946,17 @@ toward zero, with negative numbers encoded in two's complement.
 ```vive
 import std.float_int (TruncateFloatWord)
 
-pub fn truncated(bits:word) -> value:word
+fn truncated<F:float>(x:F) -> value:word
   let negative exp:word, nan:bool
-  expand TruncateFloatWord f32 bits negative exp nan value
+  bits := x.bits
+  expand TruncateFloatWord F bits negative exp nan value
     guard !nan && exp < 8
+
+pub fn narrow(x:f32):word => truncated(x)?
+pub fn wide(x:f64):word => truncated(x)?
 ```
 
+The same fragment works with a concrete format or a float parameter.
 This example accepts magnitudes below 256 and returns negative integers
 in a full word. A [second example](../tests/integration/ieee_bits/float_int_issuer.vive)
 takes the exponent bound as an argument and stores the NaN flag in a word.

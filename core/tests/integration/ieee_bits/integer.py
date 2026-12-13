@@ -61,10 +61,14 @@ def integral_bits(lib):
     bfloat = word_op(lib, 'narrow_bfloat')
     assert bfloat(0x4170100010000000, C.byref(out)) and out.value == 0x4b81
 
-    truncated = word_op(lib, 'truncated', 2)
-    check(truncated, 0xbf400000, 8, 0)
-    check(truncated, 0xc0300000, 8, (1 << 64) - 2)
-    assert not truncated(0x43800000, 8, C.byref(out))
+    for fmt, name in [('<f', 'truncated'), ('<d', 'truncated64')]:
+        truncated = word_op(lib, name, 2)
+        for x in (-0.75, -2.75, 255.5, 256, math.inf, math.nan):
+            bits = int.from_bytes(struct.pack(fmt, x), 'little')
+            if abs(x) < 256:
+                check(truncated, bits, 8, math.trunc(x) % (1 << 64))
+            else:
+                assert not truncated(bits, 8, C.byref(out))
 
     scaled = word_op(lib, 'scaled', 2)
     check(scaled, -0xfffffe, -150, 0x80000000)

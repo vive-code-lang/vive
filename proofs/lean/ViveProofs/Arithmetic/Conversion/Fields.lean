@@ -38,9 +38,10 @@ theorem exponent_eval (input : natural env x = encoding .binary64 v) (pos : v.ne
 
 theorem aligned_eval (input : natural env x = encoding .binary64 v) (normal : v.exponent ≠ 0)
     (valid : Valid .binary64 v) : natural env (aligned x) = mag v * 2^11 := by
-  let shifted := Term.bin .shl x (.lit 11)
+  let shifted := Term.bin .shl x (.bin .sub (.lit 63) (.lit 52))
   have moved : natural env shifted = (natural env x * 2^11) % 2^64 := by
-    change ((x.eval env) <<< (11 % 64)).toNat = _
+    change ((x.eval env) <<< ((63 - 52) % 64)).toNat = _
+    rw [show (63 : UInt64) - 52 = 11 by decide]
     simp [UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, natural]
   have frac : v.fraction < 2^52 := valid.2
   unfold aligned

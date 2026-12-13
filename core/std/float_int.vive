@@ -113,9 +113,8 @@ pub fragment NarrowIntegral syntax source syntax target raw:word syntax result
 
 # Align the hidden one with bit 63. A normal magnitude then needs
 # a single right shift to extract its whole part.
-pub fragment AlignSignificand syntax format syntax bits syntax aligned local padding
-  static padding := 63 - format.fraction_bits
-  aligned = (bits <<% padding) | u64.msb_mask
+pub fragment AlignSignificand syntax format syntax bits syntax aligned
+  aligned = (bits <<% (63 -% format.fraction_bits)) | u64.msb_mask
 
 # Truncate a binary float to a two's-complement word. For a magnitude
 # of at least one, the body sees the sign, unbiased exponent and NaN

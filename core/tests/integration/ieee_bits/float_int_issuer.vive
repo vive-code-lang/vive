@@ -12,10 +12,13 @@ pub fn narrow_half bits:word -> result:word
 pub fn narrow_bfloat bits:word -> result:word
   expand NarrowIntegral f64 bf16 bits result
 
-pub fn truncated(bits width:word) -> value:word
+fn bounded<F:float>(bits width:word) -> value:word
   let exp nan negative:word
-  expand TruncateFloatWord f32 bits negative exp nan value
+  expand TruncateFloatWord F bits negative exp nan value
     guard nan == 0 && exp < width
+
+pub fn truncated(bits width:word):word => bounded<f32>(bits, width)?
+pub fn truncated64(bits width:word):word => bounded<f64>(bits, width)?
 
 static for F in [f16 bf16 f32 f64]
   instantiate IntegralFloat {F}_integral F
