@@ -48,6 +48,11 @@ def run(*args):
     return json.loads(p.stdout)
 
 
+def expect_trap(vive, path, entry, *args):
+    p = subprocess.run([vive, "run", path, "--entry", entry, "--inputs", *args], capture_output=True)
+    assert p.returncode == 1 and json.loads(p.stdout) == {"status": "trap"}, p
+
+
 def packages(work, draft, vive):
     helper, app = work / "helper", work / "app"
     helper.mkdir()
@@ -162,8 +167,7 @@ def aliased_values(work, draft, vive):
     for name in ("run", "alias"):
         actual = run(vive, "run", entry, "--entry", name, "--inputs", "[2]")
         assert actual == {"status": "ok", "result": {"tag": "Ok", "payload": [3]}}, actual
-    trap = subprocess.run([vive, "run", entry, "--entry", "narrowed", "--inputs", "[4]"], capture_output=True)
-    assert trap.returncode == 1 and json.loads(trap.stdout) == {"status": "trap"}, trap
+    expect_trap(vive, entry, "narrowed", "[4]")
     entry.write_text("import units (Small)\npub fn expose(x:Small):Small => x\n")
     denied = subprocess.run([vive, "check", entry], capture_output=True)
     assert denied.returncode and b"Small" in denied.stderr, denied
@@ -202,13 +206,14 @@ def value_results(work, draft, vive):
     assert call("conjunction", "false", "0", "7")["result"] == {"tag": "Ok", "payload": [False]}
     assert call("disjunction", "false", "1", "7")["result"] == {"tag": "Ok", "payload": [True]}
     assert call("error_first", "false", "1", "0")["result"] == {"tag": "Err", "payload": [0]}
-    assert call("trap_first", "false", "1", "0")["status"] == "err"
+    expect_trap(vive, path, "trap_first", "false", "1", "0")
 
     archived("surface/tests/match-return-arms", work / "arms", ("candidate.vive",))
     path = work / "arms/candidate.vive"
     assert main(["--write", str(path)], draft=draft, vive=vive) == 0
     assert call("run", "0", "0") == {"status": "ok", "result": 20}
     assert call("run", "0", "1") == {"status": "err", "result": None}
+    expect_trap(vive, path, "run", "0", "2")
 
 
 def projected_task(work, draft, vive):

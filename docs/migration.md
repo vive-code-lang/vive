@@ -93,6 +93,19 @@ file that shadowed the SDK keeps its file import.
   the span. For endian reads and writes, preserve the byte width, offset
   and short-input behavior.
 
+## Distinguish refusal from a trap
+
+Draft 491 could report different outcomes for the same failing input.
+In [this scalar example](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/match-return-arms/candidate.vive),
+Reference reported a trap both for the bare return in `run(0, 1)` and
+for division by zero in `run(0, 2)`. The fixed-input native executable
+reported ordinary refusal for both.
+
+The patch uses `fail` for the bare return and trap arithmetic for the
+scalar calculation. In 1.0 the first input refuses and the second
+faults. Choose `[checked]` on the function if the calculation should
+refuse. Exercise failing inputs on the target your application uses.
+
 ## Check native input modes
 
 A draft header such as `edit dst offset value` declared all three inputs
