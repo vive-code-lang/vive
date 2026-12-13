@@ -47,14 +47,14 @@ pub fn observe(limit:reader.Count, mode:reader.Mode, value:reader.Byte) -> tag p
     return compile_observer(work, path, provider, HERE / 'observer.c')
 
 
-def compile_observer(work, path, provider, observer):
+def compile_observer(work, path, provider, observer, *flags):
     generated = work / 'loop.c'
     generated.write_bytes(subprocess.check_output([
         CORE / '.lake/build/bin/nativeC', 'export', path, 'observe', 'vive_loop',
         '--trust-foreign-module', provider]))
     binary = work / 'observer'
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',
-                    observer, generated, '-o', binary], check=True)
+                    *flags, observer, generated, '-o', binary], check=True)
     return binary
 
 

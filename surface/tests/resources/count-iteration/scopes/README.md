@@ -1,4 +1,14 @@
 # Count loops inside existing failure scopes
+The [current client](current.vive) runs the 34 original histories and the five
+[additions](additions/matrix.json) under both cleanup policies. Each case
+compares Reference with the original file observer, including the designated
+close result, live file, event order and untouched outputs on refusal.
+
+```sh
+python3 -m unittest surface.tests.component.test_count_scope_source
+```
+
+## Historical packet
 
 This packet freezes the R2 composition of existing normal `using keep`/`replace`
 scopes with bounded count loops before implementation. The development candidate
