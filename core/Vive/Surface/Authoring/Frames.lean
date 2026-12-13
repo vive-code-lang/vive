@@ -2,7 +2,7 @@
 import Vive.Core.Instantiation.Callees
 import Vive.Surface.Authoring.Definition
 import Vive.Surface.Authoring.Query
-import Vive.Surface.Driver.FrameDomains
+import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.AuthoredFrames
 
 namespace Vive.Surface.Authoring
@@ -133,10 +133,10 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
   let selector := fun name =>
     if members.contains name || !scope.contains name then name
     else resolve path name
-  let domains := fun (selected : Std.HashSet String) =>
+  let types := fun (selected : Std.HashSet String) =>
     let args := i.checked.procs.flatMap fun p =>
       if selected.contains (names.get! p.decl.name) then p.decl.args.map (·.ty) else []
-    reachableDomains i docs.get.types false args
-  return ⟨members,selector,domains⟩
+    reachableTypes i docs.get.types false args
+  return ⟨members,selector,types⟩
 
 end Vive.Surface.Authoring

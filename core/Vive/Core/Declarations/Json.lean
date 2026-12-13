@@ -6,13 +6,13 @@ import Vive.JsonInput.Tree
 /-! The checked declaration interface and its structured types in Lean JSON. -/
 namespace Vive.Core.Declarations
 
-private def asJson : JsonOutput.Value → Lean.Json
+def asJson (number : Int → Lean.Json) : JsonOutput.Value → Lean.Json
   | .null => .null
   | .boolean b => .bool b
-  | .number n => Lean.toJson n
+  | .number n => number n
   | .string s => .str s
-  | .array xs => .arr (xs.map asJson).toArray
-  | .object xs => Lean.Json.mkObj (xs.map fun f => (f.1, asJson f.2))
+  | .array xs => .arr (xs.map (asJson number)).toArray
+  | .object xs => Lean.Json.mkObj (xs.map fun f => (f.1, asJson number f.2))
 decreasing_by
   · decreasing_tactic
   · have := List.sizeOf_lt_of_mem ‹f ∈ xs›
@@ -20,9 +20,9 @@ decreasing_by
     simp at this ⊢
     omega
 
-private def fromOutput [JsonOutput.Encode α] (x : α) := asJson (JsonOutput.encode x)
+private def fromOutput [JsonOutput.Encode α] (x : α) := asJson Lean.toJson (JsonOutput.encode x)
 
-instance : Lean.ToJson JsonOutput.Value := ⟨asJson⟩
+instance : Lean.ToJson JsonOutput.Value := ⟨asJson Lean.toJson⟩
 instance : Lean.ToJson Formal := ⟨fromOutput⟩
 instance : Lean.ToJson Procedure := ⟨fromOutput⟩
 instance : Lean.ToJson ReadableField := ⟨fromOutput⟩

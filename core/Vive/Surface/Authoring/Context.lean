@@ -29,9 +29,7 @@ def CheckedFrames.describe (frames : CheckedFrames) (moduleName : String) (q : C
     if f.calls.contains q.entry then callers := callers.push name
   let mut fields := [("functions",Json.mkObj rows),("callers",toJson callers.qsort),
     ("omitted_functions",toJson (frames.members.size-selected.size))]
-  let domains := frames.domains selected
-  unless domains.isEmpty do fields := ("domains",Json.mkObj domains)::fields
   unless families.isEmpty do fields := ("families",Json.mkObj families.toList)::fields
-  return q.description moduleName boundaries fields
+  return q.description moduleName boundaries (fields ++ frames.types selected)
 
 end Vive.Surface.Authoring

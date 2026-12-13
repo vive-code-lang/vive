@@ -40,7 +40,8 @@ private def Procedure.nameTypes (p : Procedure) (ty : Ty → Ty) (protocols : So
     defaultOverrides := rows p.defaultOverrides
     requirements := p.requirements.map fun u => {u with goal := u.goal.map ty app, selectedBody := u.selectedBody.map app} }
 
-private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
+def Nominal.nameTypes (r : Nominal) (name : String → String) : Nominal :=
+  let ty := typeName name
   {r with
     fields := r.fields.map fun f => {f with ty := ty f.ty}
     alternatives := r.alternatives.map fun (n,ts) => (n,ts.map ty)
@@ -87,14 +88,15 @@ def Interface.nameTypes (i : Interface) (members : Source.FileExports) (scope : 
   if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
   let labels := members.nominals.labels
   let names := Source.preferredNames members.nominals
-  let ty := typeName (fun key => names.getD key key)
+  let label := fun key => names.getD key key
+  let ty := typeName label
   let seen := i.reachableTypes names.keys scope
   let expose := fun key => if seen.contains key then
     match labels key with | [] => [key] | ns => ns
     else []
   let procedures := i.procedures.map (·.nameTypes ty protocols)
   let nominals := i.nominals.flatMap fun r =>
-    let named := r.nameTypes ty
+    let named := r.nameTypes label
     (expose r.name).map fun name => {named with name}
   let layouts := i.byteLayouts.flatMap fun r => (expose r.name).map fun name => {r with name}
   return ⟨procedures,nominals,layouts⟩

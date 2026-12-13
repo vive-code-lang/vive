@@ -160,7 +160,7 @@ class ContextFormats(unittest.TestCase):
                 if files is FILES:
                     self.assertEqual(caller['domains'], {'u.N': {'bounds': [0, 7]}})
 
-    def test_domains_follow_public_fields_and_stop_at_opaque_records(self):
+    def test_visible_types_follow_public_fields_and_stop_at_opaque_records(self):
         files = {
             'entry.vive': 'import units as u\npub fn read(hidden:u.Hidden, open:u.Open):word => u.view(hidden, open)?\n',
             'units.vive': ('domain Secret = 0..=4\npub domain Public = 10..=20\npub domain Packed = u16\n'
@@ -169,9 +169,46 @@ class ContextFormats(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             path = write_files(Path(directory), files)
-            domains = context.inspect(path, 'read')['domains']
-            self.assertEqual(domains, {'u.Public': {'bounds': [10, 20]}, 'u.Packed': {'storage': 'u16'}})
-            self.assertEqual(domains, request('api', path=path, entry='read')['domains'])
+            reply = context.inspect(path, 'read')
+            api = request('api', path=path, entry='read')
+            self.assertEqual(reply['domains'], {'u.Public': {'bounds': [10, 20]}, 'u.Packed': {'storage': 'u16'}})
+            self.assertEqual(reply['domains'], api['domains'])
+            self.assertEqual(reply['nominals'], api['nominals'])
+            hidden, visible = reply['nominals']
+            self.assertEqual((hidden['name'], hidden['constructible'], hidden['fields']), ('u.Hidden', False, []))
+            self.assertEqual([f['ty']['name'] for f in visible['fields']], ['u.Public', 'u.Packed'])
+            (path.parent / 'units.vive').write_text(files['units.vive'].replace('token:Secret', 'other:word'))
+            self.assertEqual(api, request('api', path=path, entry='read'))
+
+    def test_fingerprint_tracks_ordered_public_shapes_through_sealed_cases(self):
+        types = """pub domain Wide = 0..=9007199254740993
+pub record Pair left:Wide right:Wide derive copy forget
+pub sealed variant Report = Empty | Value item:Pair derive copy forget
+pub record Unused key:word
+pub fn report():Report => Report.Empty()
+"""
+        client = 'pub import shapes as p (Wide, Pair as PublicPair, Report as PublicReport, Unused)\n'
+        client += 'pub fn fetch():PublicReport => p.report()\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory), {'entry.vive': client, 'shapes.vive': types})
+
+            def query():
+                return request('api', path=path, entry='fetch')
+
+            api = query()
+            pair, report = api['nominals']
+            self.assertEqual([r['name'] for r in (pair, report)], ['PublicPair', 'PublicReport'])
+            self.assertEqual(pair['fields'][0]['ty']['bounds'], [0, '9007199254740993'])
+            self.assertFalse(report['constructible'])
+            self.assertEqual(report['alternatives'][1]['payload'][0]['name'], 'PublicPair')
+            self.assertIn('Unused', [r['name'] for r in request('api', path=path)['nominals']])
+            path.write_text(client.replace('as p ', 'as q ').replace('p.report', 'q.report'))
+            self.assertEqual(query(), api)
+            for old, new in [('Empty | Value item:Pair', 'Value item:Pair | Empty'),
+                             ('left:Wide right:Wide', 'right:Wide left:Wide')]:
+                with self.subTest(old=old):
+                    (path.parent / 'shapes.vive').write_text(types.replace(old, new))
+                    self.assertNotEqual(query()['fingerprint'], api['fingerprint'])
 
     def test_parallel_call_reports_logical_ownership_and_both_exits(self):
         result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])

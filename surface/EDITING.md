@@ -274,7 +274,10 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 The structured reply includes integer `domains` reachable from the selected
 signatures, including their direct callees. As in `api`, an interval has
 inclusive `bounds` and a fixed-width domain has `storage`. A caller alias
-such as `u.Count` is the key when that is the visible spelling.
+such as `u.Count` is the key when that is the visible spelling. The
+`nominals` array describes records, variants and resources in those
+signatures. It uses the same external view as `api`, including ordered
+readable fields and cases. Opaque fields stay hidden.
 
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and

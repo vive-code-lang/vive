@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.FrameDomains
+import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
@@ -49,11 +49,11 @@ private def Input.typeNames (i : Input) : Frame.TypeNames :=
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
 
-private def frameDomains (i : Input) (types : Frame.TypeNames) (whole : Bool) :
+private def frameTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) :
     Array Source.Declaration → List (String × Json) :=
   let frames := Std.HashMap.ofList (i.checked.procs.map fun p => (p.decl.name, p.decl.args))
-  let domains := reachableDomains i types whole
-  fun ds => domains <| ds.toList.flatMap fun d =>
+  let describe := reachableTypes i types whole
+  fun ds => describe <| ds.toList.flatMap fun d =>
     let key := i.symbol (Source.Targets.name d.procedure.get!.name)
     (frames.getD key []).map (·.ty)
 
@@ -76,13 +76,13 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
   return frame.setObjVal! "logical" logical
 
 private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → Json :=
-  let types := i.typeNames
-  let domains := frameDomains i types whole
+  let public_ := Source.preferredNames (i.files.exports.getD i.root.file.get! {}).nominals
+  let types := i.typeNames.insertMany public_
+  let metadata := frameTypes i types whole
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
   fun ds =>
-    let contract := json [("profile","frame"),("module",i.name),("functions",.arr (ds.map describe))]
-    let rows := domains ds
-    let contract := if rows.isEmpty then contract else contract.setObjVal! "domains" (json rows)
+    let contract := json <| metadata ds ++
+      [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (ds.map describe))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
 private def api (i : Input) (name : Option String) : Except String Json := do

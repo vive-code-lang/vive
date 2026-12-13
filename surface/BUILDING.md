@@ -395,6 +395,12 @@ For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
 
+Use `api FILE --entry NAME` to inspect the types reachable through one
+public call. The `domains` object gives integer bounds or storage. The
+`nominals` array shows readable fields, ordered variant cases and whether
+a caller can construct each type. Those details affect the fingerprint.
+Omit `--entry` to include every public call and exported type.
+
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.
 Use `./std/search.vive` to require that file. This also applies to

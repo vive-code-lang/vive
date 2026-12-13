@@ -180,10 +180,19 @@ contribute to the API fingerprint. Physical declarations omit `logical`.
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each
 fixed-width domain names its `storage`. Bounds outside the JSON safe
-integer range are decimal strings. A module query also includes its
-exported domains. Selecting an entry limits the query and its fingerprint
-to that entry and the types visible through it. A query with no domains
-omits the object.
+integer range are decimal strings, including in nested field types.
+
+The `nominals` array describes records, variants and resources using the
+external Core declaration view. It lists types by name. Within each type,
+readable `fields`, `alternatives` and their `payload` types keep their
+declared order. A sealed variant can expose its cases while
+`constructible` is false. Hidden fields do not contribute their types.
+
+A module query includes its exported integer domains, records, variants
+and resources. The API prefers a public name for each type. Selecting an
+entry limits the query and its fingerprint to that entry and the types
+visible through it. Reordering exposed fields or cases changes the
+fingerprint. The response omits each empty collection.
 
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
