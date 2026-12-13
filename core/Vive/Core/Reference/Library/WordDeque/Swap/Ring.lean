@@ -5,18 +5,19 @@ import Vive.Core.Reference.Library.WordDeque.Ends
     same intermediate state implements swap-removal by closing
     the reduced ring while its endpoint is vacant. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
-variable {v : Ring}
-def swap (v : Ring) (a b : Nat) := {v with items := (v.items.set a (v.get b)).set b (v.get a)}
-def gap (v : Ring) (a b : Nat) := (v.swap a b).image.take (v.pos b)
-def swapRemove (v : Ring) (s : Side) (i : Nat) := (v.swap i (v.endIndex s)).shortened s
+variable {v : Ring α}
+def swap (v : Ring α) (a b : Nat) := {v with items := (v.items.set a (v.get b)).set b (v.get a)}
+def gap (v : Ring α) (a b : Nat) := (v.swap a b).image.take (v.pos b)
+def swapRemove (v : Ring α) (s : Side) (i : Nat) := (v.swap i (v.endIndex s)).shortened s
 
-@[simp] theorem swap_len (v : Ring) (a b) : (v.swap a b).len = v.len := by simp [swap,len]
-@[simp] theorem swap_cap (v : Ring) (a b) : (v.swap a b).cap = v.cap := rfl
-@[simp] theorem swap_head (v : Ring) (a b) : (v.swap a b).head = v.head := rfl
-@[simp] theorem swap_pos (v : Ring) (a b i) : (v.swap a b).pos i = v.pos i := rfl
-@[simp] theorem swap_end (v : Ring) (a b s) : (v.swap a b).endIndex s = v.endIndex s := by cases s <;> simp [endIndex,last]
+@[simp] theorem swap_len (v : Ring α) (a b) : (v.swap a b).len = v.len := by simp [swap,len]
+@[simp] theorem swap_cap (v : Ring α) (a b) : (v.swap a b).cap = v.cap := rfl
+@[simp] theorem swap_head (v : Ring α) (a b) : (v.swap a b).head = v.head := rfl
+@[simp] theorem swap_pos (v : Ring α) (a b i) : (v.swap a b).pos i = v.pos i := rfl
+@[simp] theorem swap_end (v : Ring α) (a b s) : (v.swap a b).endIndex s = v.endIndex s := by cases s <;> simp [endIndex,last]
 theorem Valid.swap (h : v.Valid) (a b : Nat) : (v.swap a b).Valid :=
   ⟨h.fits,h.head,by simpa using h.bound⟩
 theorem Valid.swapRemove (h : v.Valid) (i : Nat) (nz : v.len ≠ 0) (s : Side) : (v.swapRemove s i).Valid :=
@@ -32,7 +33,7 @@ theorem swapped (a : i < v.len) (b : j < v.len) (k : Nat) :
     · subst k; simp [swap,end_,a]
     · simp [swap,end_,hit]
 
-theorem swap_self (v : Ring) (h : i < v.len) : v.swap i i = v := by
+theorem swap_self (v : Ring α) (h : i < v.len) : v.swap i i = v := by
   unfold swap
   have same : v.items.set i (v.get i) = v.items := by
     unfold get; rw [getElem?_pos v.items i h]; simp

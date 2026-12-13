@@ -78,7 +78,10 @@ The [insertion](../Vive/Core/Reference/Library/WordDeque/Insert/Model.lean),
 [indexed removal](../Vive/Core/Reference/Library/WordDeque/Remove/Model.lean)
 and [pop](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean) models
 track the original resident across transfers. Indexed edits move the shorter
-side of the ring. The [resize model](../Vive/Core/Reference/Library/WordDeque/Resize/Model.lean)
+side of the ring. [Swap removal](../Vive/Core/Reference/Library/WordDeque/Swap/Model.lean)
+exchanges the requested resident with the selected endpoint, then takes
+that endpoint. The caller gets the original resident even if the two
+positions coincide. The [resize model](../Vive/Core/Reference/Library/WordDeque/Resize/Model.lean)
 accounts for each release during truncation and clear, even when the suffix
 wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)?`
 keeps the prefix and fills any new positions with that item. Native

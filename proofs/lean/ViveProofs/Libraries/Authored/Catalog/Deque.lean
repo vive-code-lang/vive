@@ -92,8 +92,8 @@ def pop (q : Pop.Operation) : Rule :=
 def remove := project (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
   bad local_ cost residents) (scalar 2 true) (Remove.spec (α:=Reference.Value)) Remove.cases_
 def swap (q : Swap.Operation) (success : String) :=
-  project (model "Swap.Operation.spec" success bad local_) (if q=.swap then scalar 3 else scalar 2 true)
-    q.spec (fun p => Swap.cases_ p q)
+  project (model "Swap.Operation.spec" success bad local_ (input:=residents)) (if q=.swap then scalar 3 else scalar 2 true)
+    (q.spec (α:=Reference.Value)) (fun p => Swap.cases_ p q)
 def rotate (q : Rotate.Operation) (direction : String) :=
   project (model "Rotate.Operation.spec" ("Rotates the logical sequence "++direction++" by the count")
     "Refuses a count larger than the length" local_ "positions moved in a partially filled ring")
@@ -155,9 +155,6 @@ def base : String → Option Rule
   | "deque_is_empty" => some isEmpty
   | "deque_runs" => some runs
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
-  | "deque_swap" => some (swap .swap "Exchanges the two indexed items")
-  | "deque_swap_remove_front" => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
-  | "deque_swap_remove_back" => some (swap (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
   | "deque_rotate_left" => some (rotate .left "left")
   | "deque_rotate_right" => some (rotate .right "right")
   | "deque_make_contiguous" => some contiguous
@@ -171,6 +168,9 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_swap",[_] => some (swap .swap "Exchanges the two indexed items")
+  | "deque_swap_remove_front",[_] => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
+  | "deque_swap_remove_back",[_] => some (swap (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
   | "deque_front",[_] => some (endpoint .front)
   | "deque_back",[_] => some (endpoint .back)
   | "deque_run_len",[_] => some runLen
