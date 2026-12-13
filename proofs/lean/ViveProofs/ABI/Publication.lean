@@ -124,7 +124,7 @@ def Ordinary (d : Proc) :=
 
 theorem issued
     (built : exportWrapper m q symbol
-      {protectCancellation := protect, embedded, byValue := value, workspace, invalidInputs := checks} = .ok w)
+      {protectCancellation := protect, embedded, byValue := value, workspace} = .ok w)
     (ordinary : Ordinary q.decl) :
     ∃ xs, q.decl.hostSuccessResults true = .ok xs ∧
       Declared q.decl (Publication.ofSlots symbol value xs) ∧
@@ -385,7 +385,7 @@ when the worker reports the certified Reference outcome. Refusal and fault
 are independent of the contents of every result local. -/
 theorem issued_exit
     (built : exportWrapper m q symbol
-      {protectCancellation := protect, embedded, byValue := value, workspace, invalidInputs := checks} = .ok w)
+      {protectCancellation := protect, embedded, byValue := value, workspace} = .ok w)
     (ordinary : Ordinary q.decl)
     (done : Execution.Exit rs q.decl args before result after)
     (reported : Reports (m.faulty.contains q.decl.name) code result) :

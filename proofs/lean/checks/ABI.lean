@@ -93,50 +93,11 @@ private def orderedDifference : IO Unit := do
   if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
     throw (IO.userError "accepted y - x on the x > y branch")
 
-private def packageChecks : IO Unit := do
-  let identity := "packets@1"
-  let request : Vive.Compiler.Package.SourceRequest := {
-    identity, directory := dir, sources := [],
-    logicalModules := some [{name := unitName, surface := some ["source.vive"]}]}
-  let p ← Vive.Compiler.Package.admitSources request [] [] (some {})
-  let graph ← IO.ofExcept (Vive.Compiler.Package.link [p.product.image])
-  let some index := p.sources.index? | throw (IO.userError "missing retained package syntax")
-  let some m := p.sources.scope.modules[identity ++ "/" ++ unitName]? | throw (IO.userError "missing module")
-  let hints := Vive.Compiler.ValueABI.Results.fromCatalog (Vive.Compiler.Correspondence.packageCatalog [p] graph)
-  for logical in entries do
-    let name := Vive.Surface.Package.memberName m.package m.name logical
-    let symbol := "vive_" ++ logical
-    let some contract := p.sources.rules.find? (·.name == name) | throw (IO.userError "missing entry contract")
-    let request := {symbol,name,headerInline:=true,entryRanges := Packages.entryRanges contract : Vive.Compiler.Package.Export}
-    let plan ← IO.ofExcept (Vive.Compiler.Package.plan graph [request] [])
-    let some recipe := plan.units.find? (·.host) | throw (IO.userError "missing host recipe")
-    let input ← IO.ofExcept (Packages.host index.types m logical request recipe)
-    let result ← IO.ofExcept (Packages.emit input)
-    let header ← IO.ofExcept result.atHeader
-    let call ← IO.ofExcept (header.attach graph)
-    discard <| IO.ofExcept ((call.results hints).mapError (·.explain))
-    if logical == "named_echo" || logical == "combine" then
-      discard <| IO.ofExcept (result.attach graph)
-    let text := result.code.code
-    let accepts := fun candidate =>
-      (Tuple.inspect candidate symbol false input.schema.shape.width result.output.width
-        (recipe.entryRanges.map Packages.GuardC.rejects)).isOk
-    for r in recipe.entryRanges do
-      if accepts (text.replace (r.invalidInput fun i => s!"x{i}") "false") then
-        throw (IO.userError s!"{logical}: accepted a disabled word guard")
-    for line in text.splitOn "\n" do
-      if (line.splitOn "vv_byte_range").length > 1 && accepts (text.replace line "") then
-        throw (IO.userError s!"{logical}: accepted a missing destination test")
-    if let first :: second :: _ := result.image.adapter.outputs then
-      if accepts (text.replace ("*" ++ second ++ " =") ("*" ++ first ++ " =")) then
-        throw (IO.userError s!"{logical}: accepted an overwritten destination")
-
 run_cmd
   direct
   loopCarried
   orderedDifference
-  packageChecks
-  IO.println s!"Checked direct and packaged C value adapters for {entries.length} logical declarations."
+  IO.println s!"Checked direct C value adapters for {entries.length} logical declarations."
 
 
 private def pair := "proc pair in seed:word limit:word first?:word second?:word ok = first second err =

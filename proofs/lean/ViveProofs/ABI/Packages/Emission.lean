@@ -6,7 +6,7 @@ import ViveProofs.Exports.Emission
 /-! Recover the complete public definition from a rendered host recipe. -/
 namespace ViveProofs.ABI.Packages
 open Vive.Core
-open Vive.Compiler.Package (Recipe NativeProduct WordContract ProviderHeaders RenderPolicy)
+open Vive.Compiler.Package (Recipe NativeProduct ProviderHeaders RenderPolicy)
 
 /-- An internal cleanup emits the same worker with private-entry admission
     lifted. Its entry is omitted from the public header. -/
@@ -26,7 +26,6 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   selected : g.procedure r.root = .ok q
   wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol
     { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
-      invalidInputs := r.entryRanges.map WordContract.invalidInput
       reborrow := r.reborrow, sharedFrame := r.sharedFrame
       cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix &&
         (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix)) } = .ok w
@@ -37,7 +36,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol
       { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
-        invalidInputs := r.entryRanges.map WordContract.invalidInput, reborrow, sharedFrame := r.sharedFrame } = .ok (code,header) ∧
+        reborrow, sharedFrame := r.sharedFrame } = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
 private theorem branch {p : Prop} [Decidable p] {x y z : α}
