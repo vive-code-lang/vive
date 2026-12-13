@@ -48,6 +48,12 @@ pub fn length(input:bytes):word
   return utf8_string_len(&text)?
 ```
 
+Use `utf8_string_write(&text, dst, offset)?` to copy the encoded bytes into
+`dst:mutbytes`. [Byte vectors](byte_vector.vive) and
+[packed keys](packed_bytes.vive) use `byte_vector_write(&vec, dst, offset)?`
+and `packed_write(&key, dst, offset)?` respectively. Each checks the whole
+destination range before writing and keeps the owner available.
+
 To iterate, keep the same named reference alive for the view and cursor.
 Only `chars` advances. The string, view and yielded scalar are read-only.
 This function returns 233 for `hex:c3a9`. Empty or malformed input fails.

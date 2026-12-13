@@ -123,7 +123,7 @@ namespace byte_vector
   pub fn ascii_end(..Read, start) -> next
     return start + ascii_prefix_length(vec.data[start..])?
 
-  pub fn write(..Read, edit out:mutbytes, offset)
+  pub fn write(..Read, out:mutbytes, offset)
     byte_copy_range(vec.data[..], out, 0, offset, vec.data.len)?
 
   pub fn truncate vec length

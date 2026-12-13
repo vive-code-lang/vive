@@ -6,7 +6,7 @@ Each word stores eight bytes in big-endian order. The final word is padded with 
 
 `packed_len(&key)?`, `packed_get(&key, index)?` and `packed_starts_with(&key, &prefix)?` borrow their inputs. The [prefix client](probe.vive) seeks to the prefix in a B-tree, borrows each resident key in order and stops at the first mismatch. This also handles an empty prefix, zero trailers and a prefix ending in `0xff`.
 
-All public offsets and counts use bytes. `packed_copy_range(edit row, &key, dst, start, n)?` copies between two packed strings, retaining the other bytes of `row`. `packed_write(&row, edit out, dst)?` writes the full string to a mutable byte view. Each operation checks both ranges before its first store. Use `packed_grow(edit row, size)?` first to extend a short destination with zero bytes.
+All public offsets and counts use bytes. `packed_copy_range(edit row, &key, dst, start, n)?` copies between two packed strings, retaining the other bytes of `row`. `packed_write(&row, out, dst)?` writes the full string to a mutable byte view. Each operation checks both ranges before its first store. Use `packed_grow(edit row, size)?` first to extend a short destination with zero bytes.
 
 ## Check construction and scans
 

@@ -52,8 +52,8 @@ fn emit pair:&Pair edit out:mutbytes -> written
   guard size <= out.len
   out[0] = key_len
   out[1] = value_len
-  packed_write(text, edit out, 2)?
-  packed_write(value, edit out, 2 + key_len)?
+  packed_write(text, out, 2)?
+  packed_write(value, out, 2 + key_len)?
   return size
 
 pub fn aux_first rows prefix:bytes edit out:mutbytes, kind -> written

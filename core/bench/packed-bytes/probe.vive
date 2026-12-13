@@ -63,12 +63,12 @@ pub fn prefix_map(keys prefix:bytes, limit) -> result
 
 pub fn packed_roundtrip(src:bytes, edit out:mutbytes, start n dst) -> written
   using key := packed_from(src, start, n)?
-  packed_write(&key, edit out, dst)?
+  packed_write(&key, out, dst)?
   return n
 
 pub fn packed_patch(src:bytes, edit out:mutbytes, start n dst) -> first
   using key := packed_from(src, 0, src.len)?
   using row := packed_from(out, 0, out.len)?
   packed_copy_range(edit row, &key, dst, start, n)?
-  packed_write(&row, edit out, 0)?
+  packed_write(&row, out, 0)?
   return packed_ascii_end(&row, dst, dst + n)?

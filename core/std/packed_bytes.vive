@@ -48,12 +48,12 @@ pub fn packed_get key index -> byte
   shift := (7 - (index & 7)) * 8
   return (store[index >> 3] >> shift) & 255
 
-pub fn packed_write key, edit out:mutbytes, offset
+pub fn packed_write key, out:mutbytes, offset
   packed_write_prefix(.., key.size)?
 
 namespace packed
   # Validate the full destination before writing any part of the prefix.
-  pub fn write_prefix key, edit out:mutbytes, offset size
+  pub fn write_prefix key, out:mutbytes, offset size
     guard size <= key.size
     store := &key.data
     dest := edit out[offset,size]

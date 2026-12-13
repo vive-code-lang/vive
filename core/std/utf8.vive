@@ -150,8 +150,8 @@ namespace utf8_string
     if index >= size return index == size
     return (byte_vector_get(&encoded, index)? & 192) != 128
 
-  pub fn write ..StringRead, edit out:mutbytes, offset
-    byte_vector_write(&encoded, edit out, offset)?
+  pub fn write ..StringRead, out:mutbytes, offset
+    byte_vector_write(&encoded, out, offset)?
 
   pub fn find_octets ..StringRead val first count wanted second width reverse -> at
     return byte_vector_find_octets(&encoded, ..)?
