@@ -1,124 +1,98 @@
-"""Frozen leading field-capture controls using supplied provider declarations."""
-from contextlib import contextmanager
-from copy import deepcopy
+"""Replay captured host fields against the independent value and refusal cases."""
 import json
 from pathlib import Path
-import re
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load
-from surface.tools import context
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT=Path(__file__).resolve().parents[3]
-HERE=ROOT/'surface/tests/host-fields/captures'
+HERE = Path(__file__).resolve().parents[1] / "host-fields/captures"
 
 
-def source_for(row):
-    text=(HERE/row['source']).read_text()
-    for old,new in row.get('replace_once',[]):
-        if text.count(old)!=1:raise ValueError('literal Source replacement must match once')
-        text=text.replace(old,new)
-    return text+row.get('append','')
+def cases(folder):
+    return json.loads((folder / "CASES.json").read_text())
+
+
+def observe(path, inputs, entry="run", **kwargs):
+    return request("run", path=str(path), entry=entry, inputs=encode(inputs), **kwargs)["observation"]
+
+
+def replay(test, folder, accessor):
+    facts = cases(folder)
+    source = folder / "candidate.vive"
+    with tempfile.TemporaryDirectory() as directory:
+        for entry, spec in facts["entries"].items():
+            selected, = request("api", path=str(source), entry=entry)["functions"]
+            # A capture is local to its worker. Only the store, index and result cross the boundary.
+            frame = selected["frame"]
+            test.assertEqual(frame[1:3], ["store:Store", "n:Wide"])
+            test.assertEqual(frame.index("ok"), 4)
+            exported = request("emit-core-export", path=str(source), entry=entry, outputDir=directory)
+            test.assertTrue(exported["mappings"])
+            lines = len(exported["core"].splitlines())
+            test.assertTrue(all(1 <= site["core_line"] <= lines for site in exported["mappings"]))
+            path = Path(directory) / (entry + ".vive")
+            path.write_text(exported["core"])
+            routes = [(source, entry), (path, entry), (folder / accessor, entry),
+                      (folder / "direct-core.vive", spec["core"])]
+            for row in facts["behaviors"]:
+                if row["entry"] != entry:
+                    continue
+                inputs = [row["host"], *row["inputs"]]
+                expected = row["expected"]["value"]
+                for file, name in routes:
+                    with test.subTest(case=row["id"], file=file.name):
+                        # The authored Core control takes a word and checks the bound inside the worker.
+                        if row["id"] == "I06-source-entry-guard" and name == entry:
+                            with test.assertRaisesRegex(Diagnostic, "outside Wide"):
+                                observe(file, inputs, name)
+                        else:
+                            result = observe(file, inputs, name)
+                            test.assertEqual(result, {"status": "err" if expected is None else "ok",
+                                                      "result": expected})
 
 
 class HostCaptures(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases=json.loads((HERE/'CASES.json').read_text())
-        cls.interface=json.loads((HERE/'provider-interface.json').read_text())
+    def test_values_and_refusals(self):
+        replay(self, HERE, "accessor.vive")
 
-    def setUp(self):
-        guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source control queried provider'))
-        guard.start();self.addCleanup(guard.stop)
+    def test_grouped_field_chain_and_text_slice(self):
+        host = cases(HERE)["behaviors"][0]["host"]
+        self.assertEqual(observe(HERE / "field-chain.vive", [{"store": host}, 0])["result"], 1)
+        for name in ("a\0b", "a"):
+            inputs = [{"fields": ["a\0b"], "desc": False}, {"name": name, "desc": True}, 0]
+            self.assertIs(observe(HERE / "text-slice.vive", inputs)["result"], name == "a\0b")
 
-    @contextmanager
-    def checked(self,text,metadata=None):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);(root/'source.vive').write_text(text)
-            library=Provider.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
-            yield load(root/'source.vive',library,source_profile='readonly-bytes')
+    def test_local_copies_and_rebinding_preserve_the_selected_record(self):
+        text = """import provider (Store, Row)
+fn accept(row:Row):word => row.value
+pub fn run(store:Store):word
+  view root := store
+  if root.child.ready
+    view rows := root.rows
+    earlier := rows
+    view first := earlier[0]
+    saved := first
+    first = root.child
+    return accept(saved)? + first.value
+  return 0
+"""
+        host = cases(HERE)["behaviors"][0]["host"]
+        self.assertEqual(observe(HERE / "local.vive", [host], source=text)["result"], 9)
 
-    def test_manual_values_and_descriptor_not_deep_snapshot_forecasts(self):
-        self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
-                         [4,35,None,None,None,9,None,None,1,3,9,None,8,6])
-        self.assertEqual([r['expected']['value'] for r in self.cases['native_only_effect_controls']],[16,10])
-        self.assertEqual(len(self.cases['refused']),12)
-        self.assertEqual(len(self.cases['authority_controls']),2)
-        self.assertEqual(len(self.cases['source_controls']),2)
+    def test_a_word_cannot_supply_a_host_record(self):
+        with self.assertRaisesRegex(Diagnostic, "store expects an object"):
+            observe(HERE / "candidate.vive", [0, 0])
 
-    def test_selected_api_and_json_context_do_not_expose_local_capture_types(self):
-        with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            for entry in self.cases['entries']:
-                api=checked.api(entry)
-                self.assertEqual(api['domains'],{'Wide':[0,63]})
-                self.assertEqual(api['functions'][entry]['parameters'],[['store',{'host':'Store'}],['n','Wide']])
-                self.assertEqual(api['functions'][entry]['result'],'Wide')
-                self.assertEqual([r['name'] for r in api['hosts']],['Store','Row','Twin'])
-                view=context.describe(checked,entry,dependencies=True)
-                self.assertEqual([r['name'] for r in view['hosts']],['Store','Row','Twin'])
-                self.assertIsInstance(json.dumps(view),str)
-
-    def test_both_emitters_keep_capture_types_maps_and_once_selected_root(self):
-        with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            for entry in self.cases['entries']:
-                for style in ['inline','shared']:
-                    with self.subTest(entry=entry,style=style):
-                        core,mapping=export(checked, entry, calls=style)
-                        self.assertTrue(mapping)
-                        self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
-                        if entry=='child':self.assertIn(':Row',core)
-                        else:self.assertIn(':slice.Row',core)
-                        if entry=='run':self.assertEqual(core.count('Store.rows'),1)
-                        if entry=='selected':self.assertEqual(core.count('Store.rows'),2)
-
-    def test_pair_clears_capture_slots_in_reverse_order_on_a_settlement_path(self):
-        with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            for style in ['inline','shared']:
-                core,_=export(checked, 'pair', calls=style)
-                rows=re.findall(r'(?m)^\s*field\s+(\S+)\s+\S+\s+Store\.rows\s*$',core)
-                mirrors=re.findall(r'(?m)^\s*field\s+(\S+)\s+\S+\s+Store\.mirrors\s*$',core)
-                self.assertEqual(len(rows),1);self.assertEqual(len(mirrors),1)
-                # Actual Core admission/runtime separately checks every continuation.
-                self.assertRegex(core,r'clear '+re.escape(mirrors[0])+r'\s+clear '+re.escape(rows[0]))
-                self.assertNotRegex(core,r'(?m)^\s*set\s+(?:'+re.escape(rows[0])+'|'+re.escape(mirrors[0])+r')\s+0\s*$')
-
-    def test_frozen_scope_copy_escape_and_initializer_refusals_keep_codes(self):
-        for row in self.cases['refused']:
-            with self.subTest(case=row['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked(source_for(row)):pass
-                # Indexed initialization is promoted separately; this original full
-                # recipe still indexes its selected Row as a slice afterwards.
-                expected = 'S_TYPE' if row['id'] == 'N03-indexed-initializer' else row['proposed_code']
-                self.assertEqual(caught.exception.code,expected)
-
-    def test_missing_or_malformed_schema_cannot_initialize_a_capture(self):
-        for row in self.cases['authority_controls']:
-            data=deepcopy(self.interface)
-            target='Row' if row['id'].startswith('A01') else 'Store'
-            nominal=next(n for n in data['nominals'] if n['name']==target)
-            if row['id'].startswith('A01'):data['nominals'].remove(nominal)
-            else:nominal['hostView']=1
-            with self.subTest(case=row['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked((HERE/row['source']).read_text(),data):pass
-                self.assertEqual(caught.exception.code,row['proposed_code'])
-
-    def test_grouped_field_chain_and_string_slice_are_source_only_positives(self):
-        for row in self.cases['source_controls']:
-            with self.subTest(case=row['id']),self.checked((HERE/row['source']).read_text()) as checked:
-                self.assertIsInstance(json.dumps(context.describe(checked,'run',dependencies=True)),str)
-                for style in ['inline','shared']:
-                    core,_=export(checked, 'run', calls=style)
-                    self.assertIn('clear ',core)
-        # No separate native field-chain/slice.str-capture claim follows.
-
-    def test_standalone_word_transport_still_refuses_host_roots(self):
-        with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            with self.assertRaises(Diagnostic) as caught:bind_inputs(checked, 'run',[])
-            self.assertEqual(caught.exception.code,'S_VIEW')
-
-
-if __name__=='__main__':unittest.main()
+    def test_invalid_captures_and_scope(self):
+        for body, reason in [
+            ("view a := s.child.value\nreturn a", "view binds a host record or slice"),
+            ("view a := s.rows\nview a := s.rows\nreturn a[0].value", "duplicate local"),
+            ("view a := s.rows[0]\nreturn a[0].value", "requires a checked slice"),
+            ("view a := s.rows[0]\nreturn a", "expected word, found Row"),
+            ("if s.child.ready\n  view a := s.rows[0]\nreturn a.value", "unknown place 'a'"),
+        ]:
+            source = "import provider (Store, Row)\npub fn run(s:Store):word\n  " + body.replace("\n", "\n  ")
+            with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
+                request("inspect", path=str(HERE / "local.vive"), source=source)

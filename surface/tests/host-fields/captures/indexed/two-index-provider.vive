@@ -1,3 +1,4 @@
-import ../provider.vive
-host Crate layers:slice.Layer
-host Layer rows:slice.Row
+import "../provider.vive" (Row)
+
+pub host Crate layers:Layer[]
+pub host Layer rows:Row[]

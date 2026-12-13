@@ -1,65 +1,58 @@
-module host_captures;
-pub domain Wide = 0..63;
-domain Item = 2..17;
-domain Pos = 0..3;
-domain Small = 0..1;
-domain Step = 0..2;
-domain Length = 0..2;
-position(n:Wide)->Pos { return Pos(n); }
+import provider (Store, Row, Twin)
 
-pub run(view store:host Store,n:Wide)->Wide {
-    view items := store.rows;
-    first := Item(items[position(n)].value);
-    second := Item(items[position(n)].value);
-    total:Wide := Wide(first) + Wide(second);
-    if items[position(n)].ready { return total + 1; }
-    return total;
-}
+pub domain Wide = 0..=63
+domain Item = 2..=17
+domain Pos = 0..=3
+domain Small = 0..=1
+domain Step = 0..=2
+domain Length = 0..=2
+fn position(n:Wide):Pos => Pos(n)
 
-pub pair(view store:host Store,n:Wide)->Wide {
-    view items := store.rows;
-    view mirrors := store.mirrors;
-    checked := Small(n);
-    first := Item(items[0].value);
-    second := Item(mirrors[0].value);
-    return Wide(first) + Wide(second);
-}
+pub fn run(store:Store, n:Wide):Wide
+  view items := store.rows
+  first := Item(items[position(n)?].value)
+  second := Item(items[position(n)?].value)
+  total:Wide := Wide(first) + Wide(second)
+  if items[position(n)?].ready return total + 1
+  return total
 
-pub iterated(view store:host Store,n:Wide)->Wide {
-    view items := store.rows;
-    total:Wide := 0;
-    for i in 0..Step(n) {
-        if i == 0 { continue; }
-        value := Item(items[0].value);
-        total = total + Wide(value);
-        break;
-    }
-    return total + Wide(Length(items.len));
-}
+pub fn pair(store:Store, n:Wide):Wide
+  view items := store.rows
+  view mirrors := store.mirrors
+  checked := Small(n)
+  first := Item(items[0].value)
+  second := Item(mirrors[0].value)
+  return Wide(first) + Wide(second)
 
-helper(view store:host Store,n:Wide)->Wide {
-    view mirrors := store.mirrors;
-    value := Item(mirrors[0].value);
-    return Wide(value);
-}
+pub fn iterated(store:Store, n:Wide):Wide
+  view items := store.rows
+  total:Wide := 0
+  for i in 0..word(Step(n))
+    if i == 0 continue
+    value := Item(items[0].value)
+    total = total + Wide(value)
+    break
+  return total + Wide(Length(items.len))
 
-pub called(view store:host Store,n:Wide)->Wide {
-    view items := store.rows;
-    value := helper(store,n);
-    first := Item(items[0].value);
-    return value + Wide(first);
-}
+fn helper(store:Store, n:Wide):Wide
+  view mirrors := store.mirrors
+  value := Item(mirrors[0].value)
+  return Wide(value)
 
-pub child(view store:host Store,n:Wide)->Wide {
-    view child := store.child;
-    first := Item(child.value);
-    if child.ready { return Wide(first) + 1; }
-    return Wide(first);
-}
+pub fn called(store:Store, n:Wide):Wide
+  view items := store.rows
+  value := helper(store, n)?
+  first := Item(items[0].value)
+  return value + Wide(first)
 
-pub selected(view store:host Store,n:Wide)->Wide {
-    view items := store.rows;
-    later := Item(store.rows[0].value);
-    earlier := Item(items[0].value);
-    return Wide(later) + Wide(later) + Wide(earlier);
-}
+pub fn child(store:Store, n:Wide):Wide
+  view child := store.child
+  first := Item(child.value)
+  if child.ready return Wide(first) + 1
+  return Wide(first)
+
+pub fn selected(store:Store, n:Wide):Wide
+  view items := store.rows
+  later := Item(store.rows[0].value)
+  earlier := Item(items[0].value)
+  return Wide(later) + Wide(later) + Wide(earlier)

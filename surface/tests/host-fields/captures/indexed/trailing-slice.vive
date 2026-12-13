@@ -1,8 +1,8 @@
-module indexed_trailing_slice;
-pub domain Wide = 0..63;
-domain Length = 0..17;
-domain Pos = 0..3;
-pub run(view order:host Order,n:Wide)->Wide {
-    view names := order.conditions[Pos(n)].fields;
-    return Wide(Length(names.len));
-}
+import "../../../../../core/bench/defradb-ordering/host.vive" (Order)
+
+pub domain Wide = 0..=63
+domain Length = 0..=17
+domain Pos = 0..=3
+pub fn run(order:Order, n:Wide):Wide
+  view names := order.conditions[Pos(n)].fields
+  return Wide(Length(names.len))

@@ -1,6 +1,6 @@
-module capture_text_slice;
-pub domain Wide = 0..63;
-pub run(view condition:host Condition,view indexed:host IndexField,n:Wide)->Bool {
-    view names := condition.fields;
-    return names[0] == indexed.name;
-}
+import "../../../../core/bench/defradb-ordering/host.vive" (Condition, IndexField)
+
+pub domain Wide = 0..=63
+pub fn run(condition:Condition, indexed:IndexField, n:Wide):bool
+  view names := condition.fields
+  return names[0] == indexed.name
