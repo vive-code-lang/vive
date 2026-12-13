@@ -17,7 +17,7 @@ def Uses (s : Signature) :=
 
 theorem grouped_iff : grouped s ↔ Uses s := by
   have mark (w : String) : w.startsWith "%" ↔ marked '%' w := marked_iff
-  simp only [grouped,←List.any_append,Uses,Bool.or_eq_true,List.any_eq_true,mark]
+  simp only [grouped,Text.isPrefixOf_eq,←List.any_append,Uses,Bool.or_eq_true,List.any_eq_true,mark]
   refine or_congr ?_ Iff.rfl
   constructor
   · rintro ⟨f,m,h⟩
@@ -25,7 +25,7 @@ theorem grouped_iff : grouped s ↔ Uses s := by
     exact ⟨_,m⟩
   · rintro ⟨w,m⟩; exact ⟨_,m,rfl⟩
 
-def caller (path : String) (p : Procedure) (layout : Vive.FrameSyntax.Entry) : Proc := ⟨p.name,path,false,layout.slots⟩
+def caller (path : String) (p : Procedure) (layout : List Vive.FrameCalls.Slot) : Proc := ⟨p.name,path,false,layout⟩
 
 def bindings (fs : List Frame) (who : Proc) := who.slots.map (fun s => (s.name,internal fs who s))
 

@@ -32,32 +32,18 @@ private theorem contains_iff (caller : Proc) (u : Use) :
   · rintro h ⟨x,i⟩ mem
     exact (test_iff ..).mpr (h i x (List.mem_zipIdx_iff_getElem?.mp mem))
 
-private def useField (caller : Proc) (u : Use) (err : String) (pair : Field × Nat) : Except String String := do
-  unless test caller u pair do throw err
-  return spell u pair.1
-
-private theorem read (caller : Proc) (u : Use) (items : List (Field × Nat)) :
-    items.mapM (useField caller u w) = .ok ts ↔
-      (∀ pair ∈ items, test caller u pair) ∧ (items.map Prod.fst).map (spell u) = ts := by
-  induction items generalizing ts with
-  | nil => simp [pure,Except.pure]
-  | cons hd tail ih =>
-    simp only [List.mapM_cons,bind_iff,ih,pure,Except.pure,Except.ok.injEq,List.forall_mem_cons,List.map_cons]
-    cases hit : test caller u hd <;> simp [useField,hit,and_assoc,pure,Except.pure,bind,Except.bind]
-
-private theorem checked (caller : Proc) (u : Use) :
-    u.frame.fields.zipIdx.mapM (useField caller u w) = .ok ts ↔ Contains caller u.frame ∧ ts = tokens u := by
-  rw [read,contains_iff,List.zipIdx_map_fst]
-  change (_ ∧ u.entry.tokens = ts) ↔ _
-  rw [packed_eq]
-  exact and_congr_right fun _ => eq_comm
+theorem group_render (schemas : Collection ms fs) (mark : marked '%' w) (render : Use → List String) :
+    exitPart fs caller w render = .ok ts ↔ ∃ u, Chosen fs w u ∧ Contains caller u.frame ∧ ts = render u := by
+  have hit : w.startsWith "%" := marked_iff.mpr mark
+  simp only [exitPart,Text.isPrefixOf_eq,hit,if_true,bind_iff,resolve_iff schemas hit]
+  refine exists_congr fun u => and_congr_right fun _ => ?_
+  have all : u.frame.fields.zipIdx.all (test caller u) ↔ Contains caller u.frame := by
+    rw [List.all_eq_true,contains_iff]
+  unfold test at all
+  split <;> simp_all [bind,Except.bind,pure,Except.pure] <;> exact eq_comm
 
 theorem group_exit (schemas : Collection ms fs) (mark : marked '%' w) :
     exitPart fs caller w = .ok ts ↔ ∃ u, Chosen fs w u ∧ Contains caller u.frame ∧ ts = tokens u := by
-  have hit : w.startsWith "%" := marked_iff.mpr mark
-  simp only [exitPart,hit,if_true,bind_iff,resolve_iff schemas hit]
-  change (∃ u, Chosen fs w u ∧ u.frame.fields.zipIdx.mapM (useField caller u _) = .ok ts) ↔ _
-  simp only [checked]
+  simp only [group_render schemas mark,tokens_eq]
 
 end ViveProofs.CoreSyntax.Schemas
-

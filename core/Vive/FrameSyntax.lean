@@ -85,22 +85,17 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
 def spell (u : Use) (f : Field) : String :=
   if u.live.contains f.name then f.token else f.name
 
-structure Entry where
-  tokens : List String
-  slots : List FrameCalls.Slot
+def Use.tokens (u : Use) := u.frame.fields.map (spell u)
 
-def Use.entry (u : Use) : Entry :=
-  let slots := u.frame.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (u.frame.name,i)}
-  ⟨u.frame.fields.map (spell u),slots⟩
+def Frame.slots (f : Frame) : List FrameCalls.Slot :=
+  f.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (f.name,i)}
 
-def entryPart (frames : List Frame) (w : String) : Result Entry := do
-  if w.startsWith "%" then return (← resolve frames w).entry
-  let slots := if w == "-" || w.startsWith "@" then [] else [⟨(w.splitOn ":").head!,none⟩]
-  return ⟨[w],slots⟩
+def entryPart (frames : List Frame) (w : String) : Result (List FrameCalls.Slot) := do
+  if "%".isPrefixOf w then return (← resolve frames w).frame.slots
+  return if w == "-" || "@".isPrefixOf w then [] else [⟨(w.splitOn ":").head!,none⟩]
 
-def entry (frames : List Frame) (words : List String) : Result Entry := do
-  let parts ← words.mapM (entryPart frames)
-  return ⟨parts.flatMap (·.tokens),parts.flatMap (·.slots)⟩
+def entry (frames : List Frame) (words : List String) :=
+  words.flatMapM (entryPart frames)
 
 def hidden (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : Option String := do
   let (brand, _) ← s.brand
@@ -110,16 +105,18 @@ def hidden (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot
 
 /-- Hide a private name in the primitive resolver without moving its register.
     The lexer never produces the empty token. Cuts still see the full frame. -/
-def visible (frames : List Frame) (caller : FrameCalls.Proc) : List String :=
-  caller.slots.map fun s => if (hidden frames caller s).isSome then "" else s.name
+@[inline] def visible (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : String :=
+  if (hidden frames caller s).isSome then "" else s.name
 
-def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String) : Result (List String) := do
-  if w.startsWith "%" then
+/-- Validate the brand of the complete cut before rendering a selected state. -/
+@[inline] def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String)
+    (render : Use → List String := Use.tokens) : Result (List String) := do
+  if "%".isPrefixOf w then
     let u ← resolve frames w
-    u.frame.fields.zipIdx.mapM fun (field,i) => do
-      unless caller.slots.any (fun s => s.name == field.name && s.brand == some (u.frame.name,i)) do
-        throw s!"frame mismatch in result '{w}'"
-      return spell u field
+    unless u.frame.fields.zipIdx.all (fun (field,i) =>
+        caller.slots.any (fun s => s.name == field.name && s.brand == some (u.frame.name,i))) do
+      throw s!"frame mismatch in result '{w}'"
+    return render u
   else
     let name := (w.splitOn ":").head!
     if let some s := caller.slots.find? (·.name == name) then
@@ -131,13 +128,13 @@ def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String) : Res
 def exitTokens (frames : List Frame) (caller : FrameCalls.Proc) (words : List String) : Result (List String) :=
   words.flatMapM (exitPart frames caller)
 
-def cutPart (frames : List Frame) (w : String) : Result (List String) := do
-  if w.startsWith "%" then return (← resolve frames w).frame.fields.map Field.name
+@[inline] def cutPart (frames : List Frame) (w : String) (name : String → String := id) : Result (List String) := do
+  if "%".isPrefixOf w then return (← resolve frames w).frame.fields.map fun f => name f.name
   return [w]
 
 /-- Named storage in an explicit call/fork cut occupies its physical slots. -/
-def cutTokens (frames : List Frame) (words : List String) : Result (List String) :=
-  words.flatMapM (cutPart frames)
+@[inline] def cutTokens (frames : List Frame) (words : List String) (name : String → String := id) :=
+  words.flatMapM fun w => cutPart frames w name
 
 end Vive.FrameSyntax
 

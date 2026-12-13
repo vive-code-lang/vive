@@ -50,21 +50,4 @@ theorem Substitution.plain (keys : Substitution ns) (valid : Header.Name n) :
   · exact name valid
   · simpa using hidden n []
 
-private theorem prefix_ (w : String) (tag : w.startsWith "@") : (fieldName w).startsWith "@" := by
-  obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp (marker.mp tag)
-  rw [marker]
-  change w.data = _ at eq
-  simp [fieldName,eq]
-
-theorem Substitution.stable (keys : Substitution ns) : Stable (Schemas.Groups.renamed ns) := by
-  intro w
-  rcases keys (fieldName w) with same | ⟨well,hide⟩
-  · rw [retains_word same]
-    exact ⟨rfl,fun _ => rfl⟩
-  · have no : ¬w.startsWith "@" := fun h => Bool.eq_false_iff.mp (name well) (prefix_ w h)
-    unfold Schemas.Groups.renamed
-    dsimp only
-    rw [hide,hidden]
-    exact ⟨(Bool.eq_false_iff.mpr no).symm,fun h => False.elim (no h)⟩
-
 end ViveProofs.CoreSyntax.Protocol.Groups

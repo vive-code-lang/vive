@@ -27,8 +27,7 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.types.bindings.toList
   let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := fields,
                    declaredTypes := layouts.types <|> s.declaredTypes}
-  unless s.signature.entry.any (· matches .group _) ||
-      (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
+  unless Frontend.Layouts.grouped s.signature do return s
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
   let stem := Vive.Source.Targets.name p.name

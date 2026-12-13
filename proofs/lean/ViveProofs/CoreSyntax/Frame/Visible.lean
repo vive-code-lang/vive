@@ -44,14 +44,14 @@ theorem brand (schemas : Collection ms fs) (frame : f ∈ fs) :
   by_cases e : f.origin = caller.origin <;> by_cases show_ : field.name ∈ f.exposed <;>
     simp [slotAt,hidden,found,guard,e,show_,Allowed]
 
-theorem visible_length (fs : List Frame) (caller : Proc) : (visible fs caller).length = caller.slots.length := by
+theorem visible_length (fs : List Frame) (caller : Proc) : (caller.slots.map (visible fs caller)).length = caller.slots.length := by
   simp [visible]
 
 def output (fs : List Frame) (caller : Proc) (slot : Slot) :=
   if (hidden fs caller slot).isSome then "" else slot.name
 
 theorem visible_at {j : Nat} (hit : (caller : Proc).slots[j]? = some slot) :
-    (visible fs caller)[j]? = some (output fs caller slot) := by simp [visible,hit,output]
+    (caller.slots.map (visible fs caller))[j]? = some (output fs caller slot) := by simp [visible,hit,output]
 
 theorem identifier_nonempty (valid : Header.Name n) : n ≠ "" := by
   obtain ⟨a,cs,eq,_⟩ := valid.first
@@ -67,12 +67,12 @@ theorem spelled (schemas : Collection ms fs) (frame : f ∈ fs) (field_ : f.fiel
 
 theorem visibility {j : Nat} (schemas : Collection ms fs) (frame : f ∈ fs) (field_ : f.fields[i]? = some field)
     (hit : (caller : Proc).slots[j]? = some (slotAt f i field)) :
-    (visible fs caller)[j]? = some field.name ↔ Allowed caller f field := by
+    (caller.slots.map (visible fs caller))[j]? = some field.name ↔ Allowed caller f field := by
   rw [visible_at hit,Option.some.injEq,spelled schemas frame field_]
 
 theorem foreign_word {j : Nat} (schemas : Collection ms fs) (frame : f ∈ fs) (field_ : f.fields[i]? = some field)
     (hit : (caller : Proc).slots[j]? = some (slotAt f i field)) (foreign : f.origin ≠ caller.origin)
-    (exposed : (visible fs caller)[j]? = some field.name) : field.kind = .word :=
+    (exposed : (caller.slots.map (visible fs caller))[j]? = some field.name) : field.kind = .word :=
   (schemas.ready frame).toProper.exposure (List.mem_of_getElem? field_) (((visibility schemas frame field_ hit).mp exposed).resolve_left foreign)
 
 end ViveProofs.CoreSyntax.Schemas

@@ -39,11 +39,11 @@ def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
     and handler can use different physical names for the same members. -/
 def memberSlots (layouts : List Vive.Source.Module) (file : String) (roles : List String) : Result (List String) := do
   if layouts.isEmpty then return roles
-  let groups := roles.filter (·.startsWith "%")
+  let groups := roles.filter ("%".isPrefixOf ·)
   if groups.isEmpty then return roles
   let fs ← Frontend.Layouts.frames layouts
   let row ← FrameSyntax.entry fs groups
-  let names := Frontend.Layouts.groupNames fs ⟨"",file,false,row.slots⟩
+  let names := Frontend.Layouts.groupNames fs ⟨"",file,false,row⟩
   Frontend.Layouts.bindArguments fs names roles
 
 structure Roles where

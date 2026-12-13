@@ -25,11 +25,8 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
   let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
   return all.reverse
 
-def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × String)) (args : List String) :
-    Except String (List String) := args.flatMapM fun token => do
-  if "%".isPrefixOf token then
-    return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
-  return [token]
+def bindArguments (frames : List FrameSyntax.Frame) (names : MemberNames) (args : List String) :=
+  FrameSyntax.cutTokens frames args names.physical
 
 def bindPrefix (frames : List FrameSyntax.Frame) (names : MemberNames) (operand : String → Bool)
     (words : List String) : Except String (List String) := do
@@ -73,7 +70,7 @@ def supplied? (frames : List FrameSyntax.Frame) (names : MemberNames) (label : O
   let op :: target :: rest := words | return none
   let some mode := Source.CallMode.parse? op | return none
   let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
-  unless args.any (·.startsWith "%") do return none
+  unless args.any ("%".isPrefixOf ·) do return none
   let marked := args.head? == some "with"
   let inputs ← bindArguments frames names (if marked then args.drop 1 else args)
   return some ⟨label,mode,target,marked,inputs,suffix⟩

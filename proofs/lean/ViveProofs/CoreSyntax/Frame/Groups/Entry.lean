@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Header.Frame
     always start with %. Capabilities and individual fields keep
     their positions relative to the new storage groups. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
-open Vive.FrameSyntax (Frame Use entryPart)
+open Vive.FrameSyntax (Frame Use)
 open Vive.Frontend.Layouts (MemberNames entryField)
 open Vive.Source (Field Formal)
 open Layouts (Segments)
@@ -45,21 +45,20 @@ def Spec (fs : List Frame) (ns : MemberNames) (word : String) (out : List Field)
 
 theorem group_iff (schemas : Collection ms fs) (yes : marked '%' word) :
     entryField fs ns (.group word) = .ok out ↔ Spec fs ns word out := by
-  constructor
-  · intro ok
-    obtain ⟨part,read,_⟩ := bind_iff.mp ok
-    rcases (part_iff schemas).mp read with ⟨u,sel,_⟩ | ⟨no,_⟩
-    · exact ⟨u,sel,Except.ok.inj (ok.symm.trans (selected schemas sel))⟩
-    · contradiction
-  · rintro ⟨u,sel,rfl⟩; exact selected schemas sel
+  have sign : word.startsWith "%" := marked_iff.mpr yes
+  simp only [entryField,Text.isPrefixOf_eq,sign,if_true,bind_iff,resolve_iff schemas sign,pure,Except.pure,Spec,fields,actual,Except.ok.injEq]
+  simp only [eq_comm]
 
 def EmptySlot (w : String) := w = "-" ∨ marked '@' w
 
-private theorem malformed (schemas : Collection ms fs) (off : ¬marked '%' word) :
+private theorem malformed (off : ¬marked '%' word) :
     entryField fs ns (.group word) = .ok out ↔ EmptySlot word ∧ out = [] := by
-  have part_ : entryPart fs word = .ok (atom word) := (part_iff schemas).mpr (.inr ⟨off,rfl⟩)
-  simp only [entryField,part_,atom,EmptySlot,marked,bind,Except.bind]
-  split <;> simp_all [Vive.Frontend.Layouts.member,List.mapM_cons,pure,Except.pure,bind,Except.bind,eq_comm]
+  have no : ¬"%".isPrefixOf word := by
+    rw [Text.isPrefixOf_eq]; exact fun h => off (marked_iff.mp h)
+  have cap : "@".isPrefixOf word ↔ marked '@' word := by
+    rw [Text.isPrefixOf_eq]; exact marked_iff
+  simp only [entryField,if_neg no,pure_bind,Bool.or_eq_true,beq_iff_eq,cap,EmptySlot]
+  split <;> simp_all [pure,Except.pure] <;> exact eq_comm
 
 def Item (fs : List Frame) (ns : MemberNames) (item : Field) (out : List Field) :=
   match item with
@@ -72,7 +71,7 @@ theorem item_iff (schemas : Collection ms fs) : entryField fs ns f = .ok out ↔
     by_cases use_ : marked '%' w
     · simp only [Item,group_iff schemas use_,use_,not_true_eq_false,false_and,or_false]
     · have no : ¬Spec fs ns w out := by rintro ⟨_,sel,_⟩; exact use_ sel.marker
-      simp [Item,malformed schemas use_,use_,no]
+      simp [Item,malformed use_,use_,no]
   | slot _ | capability _ => simp [entryField,Item,eq_comm]
 
 def Entry (fs : List Frame) (ns : MemberNames) := Segments (Item fs ns)

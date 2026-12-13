@@ -11,14 +11,20 @@ open Header (bind_iff)
 def CutPart (frames : List Frame) (w : String) (ts : List String) :=
   (∃ u, Chosen frames w u ∧ ts = names u.frame) ∨ (¬marked '%' w ∧ ts = [w])
 
-theorem cut_part (schemas : Collection ms fs) : cutPart fs w = .ok ts ↔ CutPart fs w ts := by
+def Rendered (fs : List Frame) (render : String → String) (w : String) (xs : List String) :=
+  (∃ u, Chosen fs w u ∧ xs = (names u.frame).map render) ∨ (¬marked '%' w ∧ xs = [w])
+
+theorem cut_render (schemas : Collection ms fs) : cutPart fs w render = .ok ts ↔ Rendered fs render w ts := by
   by_cases m : marked '%' w
   · have yes : w.startsWith "%" := marked_iff.mpr m
-    simp [cutPart,yes,bind_iff,resolve_iff schemas yes,CutPart,m,pure,Except.pure]
-    simp [names,eq_comm]
+    simp [cutPart,Text.isPrefixOf_eq,yes,bind_iff,resolve_iff schemas yes,Rendered,m,pure,Except.pure]
+    simp [names,eq_comm,Function.comp_def]
   · have no : ¬ w.startsWith "%" := fun h => m (marked_iff.mp h)
     have off (u) : ¬Chosen fs w u := fun sel => m sel.marker
-    simp [cutPart,no,CutPart,off,m,pure,Except.pure,bind,Except.bind,eq_comm]
+    simp [cutPart,Text.isPrefixOf_eq,no,Rendered,off,m,pure,Except.pure,bind,Except.bind,eq_comm]
+
+theorem cut_part (schemas : Collection ms fs) : cutPart fs w = .ok ts ↔ CutPart fs w ts := by
+  simp only [cut_render schemas,Rendered,List.map_id,CutPart]
 
 theorem cut_iff (schemas : Collection ms fs) : cutTokens fs ws = .ok ts ↔ Segments (CutPart fs) ws ts :=
   Segments.flatMapM_iff (fun _ _ => cut_part schemas)

@@ -81,7 +81,7 @@ private theorem output (schemas : Collection ms fs) (keys : Substitution ns)
   · have off : w.startsWith "@" = false := Bool.eq_false_iff.mpr fun h => (capability (marker.mp h)).1 use_.marker
     rw [projected keys (use_.original schemas).1.ready.toProper]
     simp [signs,matching,off]
-  · exact keys.stable.map [w]
+  · rfl
 
 theorem expansion (schemas : Collection ms fs) (source : Fields p.frame) (apply_ : Expansion fs path p q ns) :
     Lexical q.frame ∧ SameMarkers p.frame q.frame := by

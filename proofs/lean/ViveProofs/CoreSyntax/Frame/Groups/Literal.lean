@@ -28,7 +28,7 @@ private theorem begins (x : Formal) (valid : Name x.name) : ∀ c, marked c (Fie
   exact first
 
 theorem individual (x : Formal) (valid : Name x.name) :
-    ¬ marked '%' (Field.slot x).entryToken ∧ (atom (Field.slot x).entryToken).slots = [⟨x.name,none⟩] := by
+    ¬ marked '%' (Field.slot x).entryToken ∧ atom (Field.slot x).entryToken = [⟨x.name,none⟩] := by
   let w := (Field.slot x).entryToken
   have reserved (c) (r : ¬Initial c) : ¬marked c w := fun m => r (begins x valid c m)
   have no := reserved '@' (by unfold Initial; decide)
@@ -38,11 +38,11 @@ theorem individual (x : Formal) (valid : Name x.name) :
     rw [bad]; rfl
   refine ⟨reserved '%' (by unfold Initial; decide),?_⟩
   have e : ¬(w = "-" ∨ w.toList.head? = some '@') := not_or.mpr ⟨here,no⟩
-  change (atom w).slots = _
+  change atom w = _
   simp only [atom,if_neg e]
   rw [show fieldName w = x.name from name_part x valid]
 
-theorem capability (mark : marked '@' w) : ¬ marked '%' w ∧ (atom w).slots = [] := by
+theorem capability (mark : marked '@' w) : ¬ marked '%' w ∧ atom w = [] := by
   have h : w.toList.head? = some '@' := mark
   simp only [marked,atom,h,Option.some.injEq]
   simp

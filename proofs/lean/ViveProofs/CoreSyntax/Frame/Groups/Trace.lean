@@ -43,7 +43,7 @@ theorem unique_use (ok : Collection ms fs) (left : Chosen fs w u) (right : Chose
   exact Except.ok.inj (((resolve_iff ok mark).mpr left).symm.trans ((resolve_iff ok mark).mpr right))
 
 private theorem part (schemas : Collection ms fs) (good : WellFormed f) (authored : Part fs f.entryToken result_)
-    (fields_ : Item fs ns f ys) : Matches (Trace fs ns) result_.slots (formals ys) := by
+    (fields_ : Item fs ns f ys) : Matches (Trace fs ns) result_ (formals ys) := by
   cases f with
   | slot x =>
     obtain ⟨no,shape⟩ := individual x good.1
@@ -72,19 +72,19 @@ private theorem app (a : Matches rule xs ys) (b : Matches rule vs ws) : Matches 
 
 private theorem combined {xs : List Field} (schemas : Collection ms fs) (ok : ∀ f ∈ xs, WellFormed f)
     (source : Matches (Part fs) (xs.map Field.entryToken) parts) (parts_ : Matches (Item fs ns) xs groups_) :
-    Matches (Trace fs ns) (parts.flatMap Vive.FrameSyntax.Entry.slots) (formals groups_.flatten) := by
+    Matches (Trace fs ns) parts.flatten (formals groups_.flatten) := by
   induction parts_ generalizing parts with
   | nil => cases source; exact .nil
   | cons first _ ih =>
     cases source with
     | cons piece more =>
       obtain ⟨valid,tail⟩ := List.forall_mem_cons.mp ok
-      simpa only [List.flatMap_cons,List.flatten_cons,formals,List.filterMap_append] using
+      simpa only [List.flatten_cons,formals,List.filterMap_append] using
         app (part schemas valid piece first) (ih tail more)
 
 theorem mirrored {xs : List Field} (schemas : Collection ms fs) (valid : ∀ f ∈ xs, WellFormed f)
     (source : Input fs (xs.map Field.entryToken) shape) (done : Entry fs ns xs (q : Vive.Source.Signature).entry) :
-    Matches (Trace fs ns) shape.slots q.formals := by
+    Matches (Trace fs ns) shape q.formals := by
   obtain ⟨ss,lex,rfl⟩ := source
   obtain ⟨ys,parts,eq⟩ := done
   change Matches (Trace fs ns) _ (formals q.entry)

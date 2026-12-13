@@ -18,11 +18,11 @@ theorem first_iff {slots : List Slot} : slots.find? (·.name == name) = some s �
 def Admissible (frames : List Frame) (caller : Proc) (w : String) :=
   ∀ s, First caller.slots (fieldName w) s → ∀ n, ¬Encapsulated frames caller s n
 
-private theorem ordinary (schemas : Collection ms fs) (off : ¬marked '%' w) :
-    exitPart fs caller w = .ok ts ↔ Admissible fs caller w ∧ ts = [w] := by
+theorem ordinary_exit (schemas : Collection ms fs) (off : ¬marked '%' w) :
+    exitPart fs caller w render = .ok ts ↔ Admissible fs caller w ∧ ts = [w] := by
   have plain : ¬ w.startsWith "%" := fun h => off (marked_iff.mp h)
   have name_ : (w.splitOn ":").head! = fieldName w := Text.splitOn_head w ':'
-  simp only [exitPart,plain,if_false,name_,Admissible,←first_iff,←hidden_iff schemas]
+  simp only [exitPart,Text.isPrefixOf_eq,plain,if_false,name_,Admissible,←first_iff,←hidden_iff schemas]
   cases caller.slots.find? (·.name == fieldName w) with
   | none => simp [pure,Except.pure,bind,Except.bind,eq_comm]
   | some s =>
@@ -38,7 +38,7 @@ theorem exit_part (schemas : Collection ms fs) : exitPart fs caller w = .ok ts �
   by_cases h : marked '%' w
   · simp only [group_exit schemas h,ResultPart,h,not_true_eq_false,false_and,or_false]
   · have no (u) : ¬Chosen fs w u := fun sel => h sel.marker
-    simp [ordinary schemas h,ResultPart,no,h]
+    simp [ordinary_exit schemas h,ResultPart,no,h]
 
 theorem exit_iff (schemas : Collection ms fs) :
     exitTokens fs caller ws = .ok ts ↔ Segments (ResultPart fs caller) ws ts :=

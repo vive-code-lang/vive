@@ -7,46 +7,16 @@ import ViveProofs.CoreSyntax.Layouts.Binding
     position of the selected frame, in declaration order. The
     caller's member table supplies private or public spellings. -/
 namespace ViveProofs.CoreSyntax.Layouts.Cuts
-open Vive.FrameSyntax (Frame cutTokens)
+open Vive.FrameSyntax (Frame)
 open Vive.Frontend.Layouts (MemberNames bindPrefix bindInputs bindArguments bindWords)
 open Schemas (Chosen Collection marked)
 open Header (bind_iff)
 
-private theorem one (schemas : Collection ms fs) (tag : marked '%' w) :
-    cutTokens fs [w] = .ok xs ↔ ∃ u, Chosen fs w u ∧ xs = Schemas.names u.frame := by
-  constructor
-  · intro ok
-    obtain ⟨_,pairs,rfl⟩ := (Schemas.cut_iff schemas).mp ok
-    cases pairs with
-    | cons h tail =>
-      cases tail
-      rcases h with ⟨u,which,rfl⟩ | ⟨off,_⟩
-      · exact ⟨u,which,by simp⟩
-      · contradiction
-  · rintro ⟨u,which,rfl⟩
-    exact Schemas.takes_all schemas which
-
-private def bindOne (fs : List Frame) (ns : MemberNames) (w : String) : Except String (List String) := do
-  if "%".isPrefixOf w then return (←cutTokens fs [w]).map (Schemas.Groups.binding ns)
-  return [w]
-
-def Item (fs : List Frame) (ns : MemberNames) (w : String) (xs : List String) :=
-  (∃ u, Chosen fs w u ∧ xs = (Schemas.names u.frame).map (Schemas.Groups.binding ns)) ∨ (¬marked '%' w ∧ xs = [w])
-
-private theorem item_iff (schemas : Collection ms fs) : bindOne fs ns w = .ok xs ↔ Item fs ns w xs := by
-  simp only [bindOne, Text.isPrefixOf_eq]
-  by_cases sign : w.startsWith "%"
-  · have tag : marked '%' w := Schemas.marked_iff.mp sign
-    simp [sign,bind_iff,one schemas tag,Item,tag,pure,Except.pure]
-    exact ⟨fun ⟨_,⟨u,h,e⟩,r⟩ => ⟨u,h,e ▸ r.symm⟩,fun ⟨u,h,r⟩ => ⟨_,⟨u,h,rfl⟩,r.symm⟩⟩
-  · have no : ¬marked '%' w := fun h => sign (Schemas.marked_iff.mpr h)
-    have off : ∀ u, ¬Chosen fs w u := fun _ h => no h.marker
-    simp [sign,Item,no,off,pure,Except.pure,bind,Except.bind]
-    simp [eq_comm]
+def Item (fs : List Frame) (ns : MemberNames) := Schemas.Rendered fs (Schemas.Groups.binding ns)
 
 theorem bindArguments_iff (schemas : Collection ms fs) :
     bindArguments fs ns ws = .ok xs ↔ Segments (Item fs ns) ws xs :=
-  Segments.flatMapM_iff (fun _ _ => item_iff schemas)
+  Segments.flatMapM_iff (fun _ _ => Schemas.cut_render schemas)
 
 def directOperand (w : String) := !["->","else","?"].contains w
 

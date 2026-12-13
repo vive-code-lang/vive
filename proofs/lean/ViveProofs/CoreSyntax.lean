@@ -158,16 +158,17 @@ and `Ready.separate` identifies a differing live member between any
 two distinct explicit states. `Schemas.selected_masks` shows that
 these states expand to the same physical slots and different masks,
 with each requested live member set at its original field ordinal. `Schemas.resolve_iff` resolves each percent reference to a unique
-source frame and its full, empty or declared state. `entry_iff` and
-`placed` give every physical slot its exact ordinal, brand, printed
-token and live bit. `visibility` and `foreign_word` enforce visibility
+source frame and its full, empty or declared state. `entry_iff` gives
+the ordered slots and brands. `placed` relates each slot to the member
+and live bit in the selected state. `visibility` and `foreign_word` enforce visibility
 by origin or word exposure. `exit_contains` requires the whole branded
 layout for a grouped exit. `exit_public` excludes hidden names from
 individual exits. `takes_all` covers every field in an explicit cut.
 `Schemas.Groups.groups_iff` gives the complete physical signature plan
 for a named-frame use. Each member keeps its type, nominal identity,
-ordinal and selected live bit. Group exits list exactly their live
-fields. `Groups.unspellable` excludes internal private bindings from
+ordinal and selected live bit. `Groups.project` gives the typed names
+of live members on each group exit. Individual exit tokens keep their
+spelling. `Groups.unspellable` excludes internal private bindings from
 the physical lexer, and `Expansion.requirement` follows each original
 read-only requirement to the same formal at its expanded position.
 `Linked.declarations_visible` traces any source-spellable

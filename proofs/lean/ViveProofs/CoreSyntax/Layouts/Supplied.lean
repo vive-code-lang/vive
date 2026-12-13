@@ -20,7 +20,7 @@ def Produced (frames : List Vive.FrameSyntax.Frame) (names : MemberNames) (label
     before_.any (·.startsWith "%") ∧ bindArguments frames names (if c.marked then before_.drop 1 else before_) = .ok c.args
 
 theorem produced (ok : supplied? frames names label ws = .ok (some c)) : Produced frames names label ws c := by
-  unfold supplied? at ok
+  simp only [supplied?,Text.isPrefixOf_eq] at ok
   split at ok
   · rename_i op target rest
     split at ok
@@ -44,13 +44,14 @@ theorem supplied_iff : supplied? fs ns label ws = .ok (some c) ↔ Produced fs n
   rintro ⟨lab,rest,pre,rfl,split_,flag,has,inputs⟩
   have span := split_.read
   unfold operand at span
-  simp only [supplied?,Call.Supplied.read_mode,span,has,if_true,pure_bind,flag,inputs,←lab]
+  simp only [supplied?,Text.isPrefixOf_eq,Call.Supplied.read_mode,span,has,if_true,pure_bind,flag,inputs,←lab]
   rfl
 
 private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =
     (bindArguments fs ns rest).map ("with" :: ·) := by
   have no : ¬"with".startsWith "%" := by simp [Text.startsWith_iff,String.toList]
-  rw [bindArguments,List.flatMapM_cons,Text.isPrefixOf_eq,if_neg no,pure_bind,pure_bind]
+  rw [bindArguments,Vive.FrameSyntax.cutTokens,List.flatMapM_cons,Vive.FrameSyntax.cutPart,
+      Text.isPrefixOf_eq,if_neg no,pure_bind,pure_bind]
   change (do let xs ← bindArguments fs ns rest; return "with" :: xs) = _
   cases bindArguments fs ns rest <;> rfl
 

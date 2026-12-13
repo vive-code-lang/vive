@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Frames
 import ViveProofs.Parser.Layout.Rendering
+import ViveProofs.Text.Prefix
 
 /-! Binding layouts changes the signatures of group-bearing frames.
     The lexical body, declaration and environment for local names
@@ -37,6 +38,7 @@ theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source 
     · cases h
       refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
       intro flat
+      simp only [Vive.Frontend.Layouts.grouped,Text.isPrefixOf_eq,←List.any_append] at hasGroups
       cases hasGroups.symm.trans flat
     · cases h
   · cases h

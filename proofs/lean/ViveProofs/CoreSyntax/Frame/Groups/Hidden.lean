@@ -64,10 +64,7 @@ def internal (fs : List Frame) (caller : Proc) (s : Slot) :=
   if (output fs caller s).isEmpty then hiddenName s.name else s.name
 
 theorem table (fs : List Frame) (c : Proc) :
-    groupNames fs c = c.slots.map (fun slot => (slot.name,internal fs c slot)) := by
-  unfold groupNames visible internal output
-  simp only [List.map_zip_eq_zipWith,List.zipWith_map_right,List.zipWith_self]
-  rfl
+    groupNames fs c = c.slots.map (fun slot => (slot.name,internal fs c slot)) := rfl
 
 theorem writes {c : Proc} (first : First c.slots n slot) : (groupNames fs c).lookup n = some (internal fs c slot) := by
   obtain ⟨rfl,pre,post,eq,no⟩ := first
