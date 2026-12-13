@@ -36,7 +36,9 @@ class Draft(Source):
     def __init__(self, path: Path, draft: Path, report: dict):
         super().__init__(path, path.read_bytes().decode())
         self.draft = draft
+        self.files = {self.path: self}
         self.braced = report["braced"]
+        self._migration = report.get("migration")
         self.imports = report["imports"]
         self.origins = report["origins"]
         self.indents = {}
@@ -65,6 +67,8 @@ class Draft(Source):
         return Path(filename), line, column
 
     def request(self, obj):
+        if obj["operation"] == "migration" and self._migration is not None:
+            return self._migration
         request = json.dumps({"path": str(self.path), **obj})
         data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
                        request=request)
@@ -96,3 +100,33 @@ def observe(path: Path, draft: Path) -> Draft:
     src = Draft(path, draft, report)
     src.collect(events, {path: src})
     return src
+
+
+def collect(sources, events):
+    """A template's authored arguments and body can belong to different files."""
+    origins = {}
+    for src in sources.values():
+        origins.update(src.origins)
+    indents = {}
+    for src in sources.values():
+        src.origins = origins
+        src.files = sources
+        src.indents = indents
+    if sources:
+        next(iter(sources.values())).collect(events, sources)
+
+
+def observe_files(paths, draft: Path):
+    draft = draft.resolve()
+    sources, events = {}, []
+    pending = [path.resolve() for path in paths]
+    while pending:
+        path = pending.pop()
+        if path in sources or path.is_relative_to(draft):
+            continue
+        report, traces = _run(draft, "observe491", path)
+        src = sources[path] = Draft(path, draft, report)
+        pending.extend(src.sources)
+        events.extend(traces)
+    collect(sources, events)
+    return sources
