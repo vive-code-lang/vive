@@ -63,13 +63,15 @@ private structure ColumnInputs where
   stop : Nat
   cells : Array (Array (Nat × Nat)) := #[]
   rows : Array (Array String) := #[]
+  contextual : Bool := true
   deriving ToJson
 
 open Surface Surface.Frame in
 private def columnInputs (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
   let cell : Parse (Nat × Nat) := do
     let pos := (← get).pos
-    discard Family.rowValue
+    if (← peek).text == "{" then discard (Family.parameter true)
+    else discard Family.rowValue
     return (pos,(← get).pos-1)
   let env := (files.frameImports.getD path {}).includeProvider (files.preparedFrames.getD path {}).localScope
   let scope : Family.Scope := {codes := env.codes, fields? := env.shapes.product?}
@@ -82,16 +84,16 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
       let (first,stop) := match elementClose? tokens i with
         | some close => (after+1,(elementEnd? tokens t.line (after+1) [close]).getD (after+1))
         | none => (after,Logical.Static.limit tokens t.column after)
-      {selector := c.pos, fields := b.fields.map Family.unbraced,first,stop}
+      {selector := c.pos, fields := b.fields,first,stop}
     let width := b.fields.size
     if tokens[c.pos]!.text != "[" then
       let .ok rows := scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width | continue
-      if rows.any (·.any (·.contains '_')) then
-        columns := columns.push {inputs (c.pos+1) with rows}
+      let contextual := (scope.codes.namedRows? tokens[c.pos]!.text).isSome
+      if contextual || rows.any (·.any (·.contains '_')) then
+        columns := columns.push {inputs (c.pos+1) with rows,contextual}
       continue
     let .ok (cells,last) := Pass.finish (Family.literalWith width cell) c | continue
-    if cells.any (·.any (fun cell => tokens[cell.1]!.text.contains '_')) then
-      columns := columns.push {inputs last.pos with cells}
+    columns := columns.push {inputs last.pos with cells}
   return columns
 
 private def tokens (path source : String) : Except String (Array Surface.Token) := do

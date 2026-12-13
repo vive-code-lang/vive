@@ -23,8 +23,11 @@ fn main():word
     (Tags_txt, Tags_txt),
   ]
     size += {names}[IndexNames::{key}].len
-  static for Tags_val in Fields
-    size += Tags_val[0]
+  static for item in Fields
+    static for Tags_val in [item]
+      size += Tags_val[0]
+  static for {Tags_val} in [Points_size_in]
+    size += Tags_val[0] + {Tags_val}[0]
   static for key in Fields
     size += Weights::{key}
   amounts:word[2] := [static for (key, weight) in Weights => weight * key[0] + Weights::{key}]

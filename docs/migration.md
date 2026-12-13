@@ -42,6 +42,9 @@ can supply indexed names too. Migration copies their rows into a
 literal list at each static loop or inline initializer that needs
 qualified columns. Later edits to the declaration will no longer
 affect those lists.
+In the example, `[item]` passes the outer row to the nested loop.
+In the next loop, `{Tags_val}` marks a binder that substitutes only
+inside braces. The bare `Tags_val[0]` still reads `Tags.val[0]`.
 When the loop uses one name for both a code member and a column,
 migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,

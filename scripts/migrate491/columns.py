@@ -19,24 +19,59 @@ def _defaults(tokens, index, name):
     return ()
 
 
-def _column(src, form, field, sites, names):
+def _alias(src, name):
+    alias = name + "_indexed"
+    while alias in src.text:
+        alias += "_"
+    return alias
+
+
+def _column(src, form, field, choices, forwarded):
     tokens = src.tokens
-    name = form["fields"][field]
+    binding = form["fields"][field]
+    name = binding.strip("{}")
+
+    def occurs(i):
+        return tokens[i].text == name and (binding == name or tokens[i-1].text == "{")
+
+    sites = {i for i in choices if form["first"] <= i < form["stop"] and occurs(i)}
+    names = forwarded.pop((form["selector"], binding), {})
+    needs_alias = bool(names)
+    if not sites and not needs_alias:
+        return
+    for i in sites:
+        names.update(choices.pop(i))
     rows, cells = form["rows"], form["cells"]
     if rows:
         values = [r[field] for r in rows]
     else:
         values = [src.text[tokens[a].start:tokens[b].end] for a, b in (r[field] for r in cells)]
-    qualified = [names.get(v, v) for v in values]
-    if qualified == values:
-        return
-
     # A code label or generated name still needs the original spelling.
-    split = any(tokens[i].text == name and i not in sites for i in range(form["first"], form["stop"]))
+    split = needs_alias or any(occurs(i) and i not in sites for i in range(form["first"], form["stop"]))
+    qualified = [names.get(v, v) for v in values]
+    # Draft lists and symbolic tables see outer bindings. Code and record
+    # members are literal. Preserve a second path when a label is still used.
+    if form["contextual"]:
+        outer = {}
+        for p in src.column_inputs:
+            if p["first"] <= form["selector"] < p["stop"]:
+                for key in p["fields"]:
+                    ref = (p["selector"], key)
+                    outer[key] = outer["{" + key.strip("{}") + "}"] = ref
+        for j, v in enumerate(values):
+            if v not in outer:
+                continue
+            if split or rows:
+                forwarded.setdefault(outer[v], {}).update(names)
+                qualified[j] = _alias(src, v.strip("{}"))
+            else:
+                site = cells[j][field][0] + int(v.startswith("{"))
+                choices.setdefault(site, {}).update(names)
+                qualified[j] = v
+    if not needs_alias and qualified == values:
+        return
     if split:
-        alias = name + "_indexed"
-        while alias in src.text:
-            alias += "_"
+        alias = _alias(src, name)
         prev = tokens[form["selector"]-2]
         at = prev.start if prev.text == ")" else prev.end
         src.replace(at, at, (", " if prev.text == ")" else " ") + alias, field)
@@ -66,16 +101,12 @@ def _column(src, form, field, sites, names):
 def _bind(src, choices):
     """Resolve inner bindings before outer ones, including inline elements."""
     tokens = src.tokens
+    forwarded = {}
     for form in reversed(src.column_inputs):
-        if not choices:
+        if not choices and not forwarded:
             return
-        for field, name in enumerate(form["fields"]):
-            sites = {i for i in choices if form["first"] <= i < form["stop"] and tokens[i].text == name}
-            if sites:
-                names = {}
-                for i in sites:
-                    names.update(choices.pop(i))
-                _column(src, form, field, sites, names)
+        for field in range(len(form["fields"])):
+            _column(src, form, field, choices, forwarded)
     for i, names in choices.items():
         for t in _defaults(tokens, i, tokens[i].text) or (tokens[i],):
             if (target := names.get(t.text, t.text)) != t.text:
