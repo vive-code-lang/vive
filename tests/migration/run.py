@@ -26,6 +26,7 @@ OUTCOMES = {
     "lengths": 1212,
     "numbers": 260,
     "packed": 3082,
+    "policies": 256,
     "private_words": 47,
     "receivers": 45,
     "residents": 10212020,

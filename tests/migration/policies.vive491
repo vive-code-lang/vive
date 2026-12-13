@@ -1,0 +1,10 @@
+defaults u8 wrapping
+namespace bump
+fn byte(x) -> y = x +% 1
+places: word
+fn wide(x) -> y = x + 1
+namespace
+defaults word checked
+fn main():word
+  guard bump_wide(word.max)? == 0
+  return word(bump_byte(255)?) + bump_wide(255)?

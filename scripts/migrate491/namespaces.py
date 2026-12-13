@@ -4,16 +4,27 @@ from operator import attrgetter
 from textwrap import indent
 
 
+def _switches(rows):
+    policies = sum(r[0].text in ("arithmetic", "defaults") for r in rows)
+    types = sum(r[0].text == "defaults" or [t.text for t in r[:2]] == ["places", ":"] for r in rows)
+    return policies > 1 or types > 1
+
+
 def _scope(src, render, rows, end):
     margin = rows[0][0].column
     pad = " " * (margin - 1)
     heads = [i for i, row in enumerate(rows) if row[0].column == margin and row[0].text != "]"]
     name = ""
     mode = baseline = "checked"
+    place_type = root_type = None
     started = False
     group = None
     output = []
     pending = ""
+
+    def group_for(prefix):
+        if prefix or mode != baseline or place_type != root_type:
+            return prefix, mode, place_type
 
     def put(text, target=None):
         nonlocal group, pending
@@ -21,8 +32,10 @@ def _scope(src, render, rows, end):
             output.append("\n")
             pending = pending.lstrip("\n")
         if target and target != group:
-            prefix, policy = target
+            prefix, policy, default = target
             output.append(pad + "namespace" + (" " + prefix if prefix else "") + "\n")
+            if default != root_type:
+                output.append(pad + "  places: " + default + "\n")
             if policy != baseline:
                 output.append(pad + "  arithmetic " + policy + "\n")
         group = target
@@ -35,6 +48,19 @@ def _scope(src, render, rows, end):
         pending = "".join(lines[i:])
         output.append(indent(text, "  ") if target else text)
 
+    def places(text):
+        nonlocal place_type, root_type, pending
+        first, newline, rest = text.partition("\n")
+        value, mark, note = first.partition("#")
+        place_type = value.split(":", 1)[1].strip()
+        if root_type is None:
+            root_type = place_type
+            put(text)
+        else:
+            if mark:
+                pending += pad + mark + note + newline
+            pending += rest
+
     for i, j in zip(heads, [*heads[1:], len(rows)]):
         row = rows[i]
         first = row[0]
@@ -42,7 +68,7 @@ def _scope(src, render, rows, end):
         stop = src.offset(rows[j][0].line) if j < len(rows) else end
         sub = rows[i + 1:j]
         nested = any(r[0].text == "namespace" for r in sub)
-        if nested:
+        if nested or _switches(sub):
             text = render(start, src.offset(sub[0][0].line)) + _scope(src, render, sub, stop)
         else:
             text = render(start, stop)
@@ -55,6 +81,9 @@ def _scope(src, render, rows, end):
                 pending += pad + " ".join(note) + "\n"
             pending += remainder
             continue
+        if [t.text for t in row[:2]] == ["places", ":"]:
+            places(text)
+            continue
         if first.text in ("arithmetic", "defaults"):
             # The policy rule separates defaults into one declaration and
             # one arithmetic row, including the mode captured by a family.
@@ -63,8 +92,10 @@ def _scope(src, render, rows, end):
             if at is not None:
                 if at:
                     initial = "".join(lines[:at])
-                    target = (name, mode) if name and initial.lstrip().startswith("instantiate ") else None
-                    put(initial, target)
+                    if initial.lstrip().startswith("places:"):
+                        places(initial)
+                    else:
+                        put(initial, group_for(name) if initial.lstrip().startswith("instantiate ") else None)
                 policy, mark, note = lines[at].partition("#")
                 mode = " ".join(policy.split()[1:])
                 if not started and not name:
@@ -93,15 +124,13 @@ def _scope(src, render, rows, end):
         if kind == "family" and mode != baseline:
             src.review(start, "Keep the arithmetic policy at this family definition")
         prefix = "" if nested else name
-        target = (prefix, mode) if applies and (prefix or mode != baseline) else None
-        put(text, target)
+        put(text, group_for(prefix) if applies else None)
     return "".join(output) + pending
 
 
 def rewrite(src):
     rows = [list(items) for _, items in groupby(src.tokens, attrgetter("line"))]
-    if not any(row[0].text == "namespace" for row in rows) and sum(
-            row[0].text in ("arithmetic", "defaults") for row in rows) < 2:
+    if not any(row[0].text == "namespace" for row in rows) and not _switches(rows):
         return
     start = src.offset(rows[0][0].line)
     end = len(src.text)
