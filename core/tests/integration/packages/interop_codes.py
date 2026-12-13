@@ -9,7 +9,7 @@ def package_codes(tmp):
     tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
     tags.mkdir()
     app.mkdir()
-    (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
+    (tags/'vive.toml').write_text('[package]\nlanguage="1"\nname="tags"\nversion="1"\n')
     # The two mutually importing readers both depend on an earlier projection.
     palette = tags/'palette.vive'
     colors = """static codes ColorDark c
@@ -201,7 +201,7 @@ instantiate Select selected
 """ + reporting)
     assert invoke(tags, cache, 'run', '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert invoke(tags, cache, 'run', '--entry', 'selected') == {'status': 'ok', 'result': 33}
-    (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
+    (app/'vive.toml').write_text('[package]\nlanguage="1"\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
         'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)

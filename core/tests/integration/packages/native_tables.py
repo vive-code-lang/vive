@@ -11,6 +11,7 @@ def table_domain(work):
     project = work / "palette"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "palette"
 version = "1"
 sources = ["levels.vive", "colors.vive"]
@@ -75,6 +76,7 @@ def lane_tables(work):
     project = work / "ranges"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "ranges"
 version = "1"
 sources = ["lookup.vive"]
@@ -126,6 +128,7 @@ def typed_tables(work):
     project = work / "tiles"
     project.mkdir()
     (project / "vive.toml").write_text("""[package]
+language = "1"
 name = "tiles"
 version = "1"
 sources = ["geometry.vive", "regions.vive"]
@@ -199,6 +202,7 @@ fn origin index:i32 -> :Point
     client = work / "tile_client"
     client.mkdir()
     (client / "vive.toml").write_text("""[package]
+language = "1"
 name = "tile_client"
 version = "1"
 [dependencies]
@@ -229,6 +233,7 @@ def prepared_worker_calls(work):
     app, cache = work / "visits", work / "visits-cache"
     app.mkdir()
     (app / "vive.toml").write_text('''[package]
+language = "1"
 name = "visits"
 version = "1"
 [exports]

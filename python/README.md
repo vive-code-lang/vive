@@ -222,6 +222,7 @@ Save this manifest as `packet/vive.toml`. Its export binds the procedure
 
 ```toml
 [package]
+language = "1"
 name = "packet"
 version = "1"
 sources = ["reader.vive"]
@@ -324,6 +325,7 @@ In `palette/vive.toml`, select the vector library and export the operations.
 
 ```toml
 [package]
+language = "1"
 name = "palette"
 version = "1"
 [dependencies]

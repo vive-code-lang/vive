@@ -20,6 +20,7 @@ def main(work):
     shutil.copy(CORE / "std/accumulate.vive", provider)
     shutil.copy(HERE / "generic.vive", provider)
     (provider / "vive.toml").write_text('''[package]
+language = "1"
 name = "accum"
 version = "1"
 [[module]]
@@ -34,6 +35,7 @@ surface = ["generic.vive"]
     client.mkdir()
     shutil.copy(HERE / "client.vive", client)
     (client / "vive.toml").write_text('''[package]
+language = "1"
 name = "client"
 version = "1"
 [dependencies]
