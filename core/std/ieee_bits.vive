@@ -13,7 +13,7 @@ static for F I fraction in IEEEFormats
 
   # Inspect the integer representation, including signaling NaNs. Keep
   # all input bits on other encodings, including infinities and signed zeros.
-  pub fn {F}_bits_is_nan bits -> yes = (bits & I.max) > infinity
+  pub fn {F}_bits_is_nan bits -> yes => (bits & I.max) > infinity
 
   pub fn {F}_bits_canonical bits -> value
     magnitude := bits & I.max
@@ -32,7 +32,7 @@ static for F I fraction in IEEEFormats
     select.lt value infinity ay quiet value
 
   static for op minimum in [minimum 1, maximum 0]
-    pub fn {F}_bits_{op}(x y, flush=0) -> value = {F}_bits_extremum(x y minimum flush)
+    pub fn {F}_bits_{op}(x y, flush=0) -> value => {F}_bits_extremum(x y minimum flush)
 
 # Replace a subnormal with the zero of the same sign.
 pub fn f32_bits_flush bits -> value

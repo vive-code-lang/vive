@@ -1274,7 +1274,7 @@ fields and drops them in reverse order on a later propagated refusal.
 Named moves stay in their source slots until `pack` or `inject`.
 The same domain, ownership and borrow rules apply to the expanded operations.
 
-A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+Start top-level declarations in column 1. Blank lines and indented comments are allowed. A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
 `repr C` fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write
@@ -1607,7 +1607,7 @@ storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-lay
 storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, record-layout, storage-product ;
 storage-arm = NAME, { { NAME }, typed-slot } ;
 storage-arms = storage-arm, { "|", storage-arm } ;
-storage-variant = [ "private" | "sealed" ], "variant", GENERIC-NAME,
+storage-variant = [ "private" | "sealed" ], [ "mobile" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
 storage-host = "host", NAME, storage-product ;
 storage-opaque = "opaque", NAME, NL ;
@@ -2363,6 +2363,8 @@ nested templates. These bindings grant no additional names to the caller.
 [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
+
+The `requires` list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A requirement that depends on selecting a particular body applies only under that condition. [Preservation proof](../../proofs/lean/ViveProofs/Packages/Promises/Integer.lean)
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 
@@ -3207,7 +3209,7 @@ Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical h
 
 #### Calling a C provider
 
-Bind a physical frame with `extern c proc name = symbol in ... ok ... err ...`. Use `extern c fn name(inputs) -> result:word = symbol` for a logical signature. Both forms are private by default. Prefix either with `pub` to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
+Bind a physical frame with `extern c proc name = symbol in ... ok ... err ...`. Use `extern c fn name(inputs) -> result:word = symbol` for a logical signature. In the logical header, the final `=` binds the native symbol. Earlier `=` markers assign parameter defaults. Both forms are private by default. Prefix either with `pub` to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
 
 For public word functions with multiple fresh results, `renderedExport` checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under `--value-root SYMBOL`. `renderedValue` adds the preflight of a retained nominal signature, including rejection of malformed encodings. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of *n* worker blocks agrees with between *n* and *2n* instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. [Export reader](../Vive/Compiler/ValueABI/Rendered/Artifact.lean) · [Tuple report](../Vive/Compiler/Coverage/Tuple.lean) · [Worker and public stores](../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean) · [Lexical correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Lexical.lean)
 

@@ -64,7 +64,7 @@ private structure History (types : TypeNames) (file : Option String) (seen : Lis
 private theorem History.step (h : History types file seen s) (auth : Authored text r)
     (next : s.read types file r = .ok t) : History types file (seen ++ [r]) t := by
   have old (d) (mem : d ∈ s.result.declarations.toList) (p : NamedBlock d) := (h.complete d mem p).append [r]
-  unfold Blocks.State.read at next
+  have next := ((readRow_iff s).mp next).2
   obtain ⟨ws,words,eq⟩ := (line_iff (current := s.current) (file := file) auth).mp rfl
   rw [eq] at next
   unfold Blocks.State.add at next

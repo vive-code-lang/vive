@@ -28,7 +28,7 @@ def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
     | none,some it => pure (.item it)
     | none,none => pure .counter
   let test ← label loop.test
-  let body ← loop.body.elim (pure (test+1)) label
+  let body ← label loop.body
   let advance ← label loop.advance
   return ⟨← operands.word loop.first, ← operands.index loop.limit, ← operands.index loop.index,
     test,body,if loop.inclusive then advance+1 else advance,← label loop.stop,delivery,loop.inclusive⟩

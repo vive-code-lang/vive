@@ -47,7 +47,7 @@ abbrev resource := either "mobile" ⋅ literal "resource" ⋅ body
 abbrev host := literal "host" ⋅ name ⋅ ref "storage-product"
 abbrev owner := literal "opaque" ⋅ name ⋅ nl
 abbrev options := generic ⋅ opt "record-origin" ⋅ mod "=" ⋅ ref "storage-arms" ⋅ tail
-abbrev variant := either "sealed" ⋅ literal "variant" ⋅ options
+abbrev variant := either "sealed" ⋅ mod "mobile" ⋅ literal "variant" ⋅ options
 abbrev vtable := mod "private" ⋅ literal "record" ⋅ name ⋅ literal "vtable" ⋅ ref "vtable-members" ⋅ nl
 
 abbrev nominal := ref "storage-nominal"

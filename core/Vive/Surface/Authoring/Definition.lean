@@ -32,7 +32,7 @@ private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token
 
 /-- Use the same header boundary for context, inspection and body edits. -/
 def inlineMarker? (tokens : Array Token) : Option Token := do
-  let i ← Frame.Logical.bodyMarker? tokens true
+  let i ← Frame.Logical.bodyMarker? tokens
   tokens[i]?
 
 /-- For a braced frame keep visibility modifiers, which precede the

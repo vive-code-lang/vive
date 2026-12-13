@@ -3911,6 +3911,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
+For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves the integer requirement because both values fit every carrier. Changing it to 128 excludes `i8`. A stored value must also fit the caller’s interval. If the pinned body stores 3 and 9, the next body can store 5. A checked shift requires a declared width. Wrapping and bit operations also require the full range of the selected width. A promise applies only to its own type parameter and dispatch condition. The checker rechecks each concrete instance. [Integer contract examples](../tests/integration/packages/import_contracts.py)
+
 In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.

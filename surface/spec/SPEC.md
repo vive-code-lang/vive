@@ -6,7 +6,7 @@ How to declare a function, use its results and keep borrowed storage live.
 > **Paired edition 0.1-draft.491 / contract 503.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7918dcf5febd3f099ad5c60884e7e325369ddca3`.
 <!-- edition:end -->
 
-Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
+Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
 
 ![Surface, admission and Core execution, with separate native trust boundaries](../../assets/spec/layers.svg)
 
@@ -367,11 +367,12 @@ Commas inside type arguments keep their usual meaning.
 Direct and parenthesized lists accept a signed integer or the `min`
 or `max` of a built-in integer as a default. This also applies to a
 defaulted output suffix. For example, `cap:word=u8.max` defaults to
-255. In
-`fn add x:word step:word=1 -> word = x +% step`, the first `=`
-supplies the optional input and the second starts the body. A default
-also works at the end of a named input signature and before `=>` or
-`!`. See the [bitmap operations](../../core/std/bitmap.vive).
+255. In `fn add x:word step:word=1 -> sum:word => x +% step`,
+`=1` supplies the optional step and `=>` introduces the expression.
+The first success group is required. Each later group can have its
+own default. Once a success group has a default, every following
+success group needs one. Use the same rule in a shared signature.
+[Named result defaults](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 `places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 

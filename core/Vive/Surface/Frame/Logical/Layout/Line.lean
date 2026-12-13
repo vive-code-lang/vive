@@ -52,7 +52,7 @@ def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool 
     let key := ts[i]!.text
     if depth == 0 then
       if [";", "}"].contains key || (key == "," && !grouped) then return false
-      if ["{", "=", "=>"].contains key then return true
+      if ["{", "=>"].contains key then return true
       if key == "->" || key == "!" then grouped := true
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1

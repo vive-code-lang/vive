@@ -53,7 +53,7 @@ def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Tok
 /-- A named signature supplies every exit, including the empty one.
     Its body marker must not create an anonymous result. -/
 def namedBody (tail : Array Token) : Array Token :=
-  tail.modify 0 fun t => if t.text == "=>" then { t with text := "=" } else t
+  tail.modify 0 fun t => if t.text == "=>" then { t with text := "<body>" } else t
 
 /-- A qualified signature occupies one group. Keep the root's location
     and count the suffix tokens so the caller retains its own body. -/

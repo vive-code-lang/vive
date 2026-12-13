@@ -20,7 +20,7 @@ private theorem closing_file (read : Blocks.finishBlock m d = .ok unit) : unit.f
   · cases read; rfl
 
 private theorem step_file (ok : Block ctx r s t) : t.result.file = s.result.file := by
-  unfold Block Blocks.State.read at ok
+  have ok := ((readRow_iff s).mp ok).2
   generalize Blocks.instruction s.current ctx.file r = ln at ok
   unfold Blocks.State.add at ok
   by_cases empty : ln.words.isEmpty <;> simp only [empty,if_true,if_false,Bool.false_eq_true,pure_bind,bind_pure] at ok
