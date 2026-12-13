@@ -7,14 +7,15 @@ from caller import BYTE, Caller, VIVE, WORD, observe
 
 class Constructors(Caller):
     def test_constructor_ranges(self):
-        source = """struct Sample<T>
+        source = """record Sample<T>
   tag:word
   low high:T
   scale:u8
+  derive copy forget
 
-fn caller(low high:word) -> a b c:word
-  let row:Sample<word> = Sample(17, .., 2)
-  let base:Sample<word> = Sample(..3)
+pub fn caller(low high:word) -> a b c:word
+  row:Sample<word> := Sample(17, .., 2)
+  base:Sample<word> := Sample(..3)
   return row.low, row.high, row.tag + word(row.scale) * word(base.scale) + base.high
 """
         fn = self.export(source, [WORD, WORD])
@@ -25,20 +26,21 @@ fn caller(low high:word) -> a b c:word
         self.assert_rejected([VIVE, "check", bad], "outside u8")
 
         # A C layout alone does not grant permission to copy a nested field.
-        bad.write_text("record Key repr C id:word\nstruct Pair first last:Key\n")
+        bad.write_text("record Key repr C id:word\nrecord Pair first last:Key derive copy forget\n")
         self.assert_rejected([VIVE, "check", bad], "cannot derive")
 
     def test_imported_field_defaults(self):
         (self.work / "bounds.vive").write_text("""places: u16
 signature: start first:u8
-struct Bounds start stop
-struct Sample
+pub record Bounds repr C start stop derive copy forget
+pub record Sample repr C
   tag:u8 first last
   count:u32
+  derive copy forget
 """)
-        fn = self.export("""imports bounds
+        fn = self.export("""import "bounds.vive" (Bounds, Sample)
 places: word
-fn caller(value) -> a b c
+pub fn caller(value) -> a b c
   pair := Bounds(value, 7)?
   row := Sample(9, pair.start, pair.stop, count: 65536)
   return word(row.first) + word(row.count), sizeof<Bounds>(), sizeof<Sample>()
@@ -51,10 +53,10 @@ fn caller(value) -> a b c
 arithmetic wrapping
 signature X x
 signature Y y
-struct Triple x y:word fee:word=3
-private fn score(..one:X, ..two:Y, fee=5, scale=1) => one.x + two.y + fee * scale
-fn caller ..left:X ..right:Y fee -> a b c
-  if fee
+record Triple x y:word fee:word=3 derive copy forget
+fn score(..one:X, ..two:Y, fee=5, scale=1) => one.x + two.y + fee * scale
+pub fn caller ..left:X ..right:Y fee -> a b c
+  if fee != 0
     row := Triple(..left, ..right)
     return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
   picked := Triple(..left, ..right, fee: 7)
@@ -67,19 +69,20 @@ fn caller ..left:X ..right:Y fee -> a b c
         self.check_framed()
 
     def test_field_initializers(self):
-        (self.work / "width.vive").write_text("private record Width open in caller.vive x y:u8=7 derive copy forget\n")
-        fn = self.export("""imports width
+        (self.work / "width.vive").write_text("pub opaque record Width open in caller.vive x y:u8=7 derive copy forget\n")
+        fn = self.export("""import "width.vive" (Width)
 places: word
 arithmetic wrapping
 type Narrow<T> = i8
-struct Packet<T>
+record Packet<T>
   delta:Narrow<T> = -0x2_f
   count:T
   x y = 0x10
+  derive copy forget
 type Item = Packet<word>
-fn caller count -> a b c
-  let w:Width = .()
-  x = count
+pub fn caller count -> a b c
+  w:Width := .()
+  x := count
   p := Item(count: count)
   q := Item(2, count)
   r := Item(..q x: 8)
@@ -99,15 +102,15 @@ fn caller count -> a b c
             ("u8=256", "row := Pair(1, 2)", "integer field in range"),
             ("f32=0", "row := Pair(1, 2)", "integer field in range"),
         ]:
-            bad.write_text(f"places: word\nstruct Box x\nstruct Pair fee:{field} x\nfn caller x =>\n  {body}\n  return row.x\n")
+            bad.write_text(f"places: word\nrecord Box x derive copy forget\nrecord Pair fee:{field} x derive copy forget\npub fn caller(x):word\n  {body}\n  return row.x\n")
             self.assert_rejected([VIVE, "check", bad], reason)
 
     def test_contextual_constructor(self):
-        source = """struct Pair high low:word
-struct Box<T> pair:T tag:u8
-private fn make(high low:word) -> box:Box<Pair> = .(.(..), 7)
-private fn score(box:Box<Pair>) -> value:word = 10 * box.pair.high + box.pair.low
-fn caller(high low:word) -> a b c:word
+        source = """record Pair high low:word derive copy forget
+record Box<T> pair:T tag:u8 derive copy forget
+fn make(high low:word) -> box:Box<Pair> => .(.(..), 7)
+fn score(box:Box<Pair>) -> value:word => 10 * box.pair.high + box.pair.low
+pub fn caller(high low:word) -> a b c:word
   box := make(..)?
   box.pair = .(low, high)
   return score(.(.(..), 3))?, box.pair.high, word(box.tag)
@@ -125,7 +128,7 @@ fn caller(high low:word) -> a b c:word
 variant Count = Some n:word | Empty derive copy forget
 type Tiny = Maybe<u8>
 
-fn caller(n:word) -> value a b:word
+pub fn caller(n:word) -> value a b:word
   big := Maybe.Some(n)
   other := Count.Some(n)
   vacant := Maybe.Empty<u8>()
@@ -149,15 +152,15 @@ fn caller(n:word) -> value a b:word
 
         # The alias preserves the loan. Maybe.Empty still calls the receiver.
         fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
-struct Receiver base:word
+record Receiver base:word derive copy forget
 sealed variant Held anchored Receiver = Present field:ref<word>
 type View<T> = Held
-private fn hold(p:&Receiver) -> item:View<word>@p
-  if p.base return View.Present(&p.base)
+fn hold(p:&Receiver) -> item:View<word>@p
+  if p.base != 0 return View.Present(&p.base)
   return Held.Present(&p.base)
-private fn Receiver_Empty(self:&Receiver) -> n:word
+fn Receiver_Empty(self:&Receiver) -> n:word
   return self.base
-fn caller(n:word) -> x y z:word
+pub fn caller(n:word) -> x y z:word
   Maybe := Receiver(n)
   item := hold(&Maybe)?
   match item
@@ -170,25 +173,25 @@ fn caller(n:word) -> x y z:word
         self.check_framed()
 
     def test_imported_case_errors(self):
-        (self.work / "model.vive").write_text("module model;\npub variant Item<T> { Empty, Value(v:T) }\n")
+        (self.work / "model.vive").write_text("module model\npub variant Item<T> = Empty | Value v:T\n")
         for binding, reason in [
             ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
             ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
             ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),
             ("item:db.Item<word> := Value(1, 2)", "'Value' expects 1 field"),
         ]:
-            self.source.write_text(f"import model as db\nfn caller():word\n  {binding}\n  return item.tag\n")
+            self.source.write_text(f"import model as db\npub fn caller():word\n  {binding}\n  return item.tag\n")
             self.assert_rejected([VIVE, "check", self.source], reason)
 
     def test_inferred_record(self):
-        source = """struct Pair<T> left right:T
+        source = """record Pair<T> left right:T derive copy forget
 type Row<U> = Pair<U>
-struct Wrap<T> pair:Pair<T>
-private fn next(edit seen:word, digit stop:word) -> value:u16
+record Wrap<T> pair:Pair<T> derive copy forget
+fn next(edit seen:word, digit stop:word) -> value:u16
   seen = seen * 10 + digit
   guard digit != stop
   return u16(digit)
-fn caller(stop:word) -> seen a b:word
+pub fn caller(stop:word) -> seen a b:word
   seen = 0
   miss:Row<u16> := Pair(55 66)
   on fail return seen, miss.left, miss.right
@@ -212,11 +215,11 @@ fn caller(stop:word) -> seen a b:word
             self.assert_rejected([VIVE, "check", bad], reason)
 
     def test_computed_field_context(self):
-        source = """struct Pair<T> left right:T
-private fn next(edit seen:word, n:word) -> item:u16
+        source = """record Pair<T> left right:T derive copy forget
+fn next(edit seen:word, n:word) -> item:u16
   seen++
   return u16(n)?
-fn caller(n:word) -> seen total fraction:word
+pub fn caller(n:word) -> seen total fraction:word
   seen = 0
   on fail return seen 11 12
   p := Pair(7, next(edit seen, n)?)
@@ -237,16 +240,17 @@ fn caller(n:word) -> seen total fraction:word
 
     def test_static_elements(self):
         fn = self.export("""places: word
-private fn step edit seen, index stop -> x
+fn step edit seen, index stop -> x
   seen = seen * 10 + index
   guard index != stop
   return index
-private fn decimal x y z => x*100 + y*10 + z
-private fn digits a:word[3] n -> count order
+fn decimal x y z => x*100 + y*10 + z
+fn digits a:word[3] n -> count order
   return n, decimal(static for i in ..3 => a[i])?
-fn caller stop -> seen count order
+pub fn caller stop -> seen count order
   seen = 0
   on fail return seen 88 99
+  let v0 v1 v2:word
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
@@ -259,18 +263,18 @@ fn caller stop -> seen count order
     def test_array_constructor(self):
         source = """places: word
 type Pair<T> = T[2]
-struct Sample values:Pair<u16>
-private next edit visits, x =>
+record Sample values:Pair<u16> derive copy forget
+fn next(edit visits, x):word
   visits += 1
   return x
-private replace edit out:Sample edit visits, first second
+fn replace edit out:Sample edit visits, first second
   out.values = [next(edit visits, first)?, next(edit visits, second)?]?
-private fn initial() -> values:Pair<u16>
+fn initial() -> values:Pair<u16>
   return [7 9]
-fn caller(first second) -> seen left right
-  let out:Sample = .(initial()?)
-  visits = 0
-  replace out visits first second else done
+pub fn caller(first second) -> seen left right
+  out:Sample := .(initial()?)
+  visits := 0
+  invoke replace out visits first second else done
   done:
   return visits, word(out.values[0]), word(out.values[1])
 """
@@ -286,7 +290,7 @@ fn caller(first second) -> seen left right
             self.assert_rejected([VIVE, "check", bad], "requires 2 positional elements")
 
     def test_inferred_array(self):
-        source = """fn caller(i:word) -> x y n:word
+        source = """pub fn caller(i:word) -> x y n:word
   value := u16(42)
   row := [4 value]
   matrix := [row, [7 19]]
@@ -318,7 +322,7 @@ pub fn add(edit entry:Row, value:word)
   row.total += value
   guard (value & 1) != 0
 """)
-        fn = self.export("""imports bins
+        fn = self.export("""import "bins.vive" (Row, add)
 type Trio<T> = T[3]
 pub fn caller(index value probe:word) -> ok total count:word
   using rows:Trio<Row> := ..0
@@ -338,14 +342,14 @@ pub fn caller(index value probe:word) -> ok total count:word
     def test_checked_constructor(self):
         fn = self.export("""places: word
 type Route = range<1,200,u8>
-struct Header<T> route:Route wrapped:i16 offset:u8 count:T
-struct Next value:u8
-private fn Next(edit log:mutbytes, count:i32) -> value:i32
+record Header<T> route:Route wrapped:i16 offset:u8 count:T derive copy forget
+record Next value:u8 derive copy forget
+fn Next(edit log:mutbytes, count:i32) -> value:i32
   log[0] += 1
   return count
 
-fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
-  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else 7)?
+pub fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
+  row:Header<u16> := Header(.., base +% 1, 255 +% 1, if take_count != 0 then u16(Next(edit log, count)?) else 7)?
   return word(row.route) + word(row.offset), row.wrapped.bits, word(row.count)
 """, [BYTE, c.c_size_t, WORD, WORD, c.c_int8, c.c_int32])
         log = (c.c_uint8 * 1)()
@@ -361,15 +365,15 @@ fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
 
     def test_constructor_replacement(self):
         fn = self.export("""places: word
-struct Row first:word last:u8
-private fn tick(edit row:Row, value) -> count
+record Row first:word last:u8 derive copy forget
+fn tick(edit row:Row, value) -> count
   row.first += 1
   return value
-private fn replace(edit row:Row, value)
+fn replace(edit row:Row, value)
   row = .(row.first, tick(edit row, value)?)?
-fn caller(value) -> first last accepted
+pub fn caller(value) -> first last accepted
   row := Row(7, 9)
-  if try invoke replace(row, value)
+  if try replace(edit row, value)
     return row.first, word(row.last), 1
   return row.first, word(row.last), 0
 """, [WORD])
@@ -379,14 +383,14 @@ fn caller(value) -> first last accepted
 
     def test_variant_payload(self):
         fn = self.export("""variant Token = End | Letter byte:u8 rest:word derive copy forget
-private fn next(edit n:word): word
+fn next(edit n:word):word
   before := n
   n++
   return before
-private fn read(edit n:word): Token
+fn read(edit n:word):Token
   return Letter(next(edit n)?, next(edit n)?)?
-fn caller(val n:word) -> at value rest:word
-  if !try read(edit n, token) return n 0 0
+pub fn caller(val n:word) -> at value rest:word
+  if !try invoke read(edit n, token) return n 0 0
   match token
     End => fail
     Letter(..) => return n, word(byte), rest
@@ -406,20 +410,21 @@ fn read(n:word):word
     def test_checked_constructor_move(self):
         fn = self.export("""places: word
 record Packet input fresh:owner code:u8
-private fn fresh(x) -> item:owner
+fn fresh(x) -> item:owner
   owner.from item x ?
-private fn wrap(take input:owner, x) -> packet:Packet ! input
+fn wrap(take input:owner, x) -> packet:Packet ! input
   return .(move input, fresh(x)?, x)?
-fn caller(x) -> a b c
-  let input:owner = fresh(9)?
+pub fn caller(x) -> a b c
+  input:owner := fresh(9)?
   let packet:Packet
+  let left right:word
   if try invoke wrap(input, x, packet)
     let first second:owner
     let code:u8
     unpack packet first second code
     on fail drop(first, second)
     left, right = first[0], second[0]
-    id = word(code)
+    id := word(code)
     drop first, second
     return left, right, id
   on fail drop(input)
@@ -434,21 +439,21 @@ fn caller(x) -> a b c
     def test_unit_update(self):
         fn = self.export("""places: word
 arithmetic wrapping
-private fn down(edit n)
+fn down(edit n)
   n--
 
 arithmetic checked
-struct Row value:u8
-private fn advance(edit cursor) -> i
-  old = cursor
+record Row value:u8 derive copy forget
+fn advance(edit cursor) -> i
+  old := cursor
   cursor++
   return old
 
-fn caller(start:u8) -> value visits wrap
-  let rows:Row[1] = ..0
+pub fn caller(start:u8) -> value visits wrap
+  rows:Row[1] := ..0
   rows[0].value = start
-  cursor = 0
-  turn = 0
+  cursor := 0
+  turn := 0
   down(edit turn)?
   on fail goto finish
   rows[advance(edit cursor)?].value++
@@ -462,19 +467,19 @@ fn caller(start:u8) -> value visits wrap
 
     def test_checked_update(self):
         fn = self.export("""places: word
-struct Entry value:u8 next last:u16
-private fn advance(edit cursor) -> index
-  old = cursor
+record Entry value:u8 next last:u16 derive copy forget
+fn advance(edit cursor) -> index
+  old := cursor
   cursor += 1
   return old
 
-fn caller(value, last:i32) -> a b c
-  let rows:array<Entry,2> = ..0
-  let seed:Entry = ..0
-  initial = 9
+pub fn caller(value, last:i32) -> a b c
+  rows:array<Entry,2> := ..0
+  seed:Entry := ..0
+  initial := 9
   set seed(last: initial)?
   rows[0] = seed
-  cursor = 0
+  cursor := 0
   on fail goto finish
   set rows[advance(edit cursor)?](value, next: rows[0].value +% 1, last)?
   finish:
@@ -489,13 +494,13 @@ fn caller(value, last:i32) -> a b c
     def test_record_comparisons(self):
         fn = self.export("""places: word
 record Cell value:word derive forget
-private fn at(edit calls, i) -> pos
+fn at(edit calls, i) -> pos
   calls += 1
   return i
-fn caller i j -> calls same changed
+pub fn caller i j -> calls same changed
   calls = 0
   on fail return calls 9 9
-  let rows:Cell[2] = .(Cell(0), Cell(0))
+  rows:Cell[2] := .(Cell(0), Cell(0))
   same = rows[at(edit calls, i)?] == rows[at(edit calls, j)?]
   rows[1] = Cell(7)
   changed = rows[i] != rows[j]
