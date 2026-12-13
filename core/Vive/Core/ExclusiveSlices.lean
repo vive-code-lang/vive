@@ -229,6 +229,15 @@ def Authored.target? (a : Authored) (finalScope : ProcedureScope) (name : String
   let (origin, spelling) ← a.targets[name]?
   return (← (finalScope.resolve origin spelling).toOption).name
 
+/-- Publish fresh private workers and aliases for checked import headers.
+    The lexical source scope remains unchanged. -/
+def callScope (scope : ProcedureScope) (headers workers : List Proc) (authored : Option Authored) : ProcedureScope :=
+  let publicWorkers := workers.foldl (fun m (d : Proc) => m.insert d.name (scope.locals.getD (d.origin,d.name) d)) scope.publics
+  let imported := procIndex headers
+  let publics := ((authored.map (·.importedNames)).getD []).foldl (init := publicWorkers) fun m (alias,target) =>
+    (imported.get.val target).elim m (m.insert alias)
+  {scope with publics}
+
 def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     (methods : MethodTable) : Result MethodTable := do
   let linked := fun name => match authored.target? finalScope name with

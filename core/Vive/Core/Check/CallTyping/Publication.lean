@@ -7,6 +7,7 @@ import Vive.Core.Check.ProcedureNames
     call header, including the fresh private workers of child lowering. -/
 namespace Vive.Core.Check.CallTyping
 open ProcedureScope Result Admission
+open ExclusiveSlices (callScope)
 
 private theorem workers (done : lowerSlices mode p [] {} none = .ok (q,ws,a,es)) : ws ⊆ q.procs := by
   unfold lowerSlices at done
@@ -44,9 +45,9 @@ private theorem additions (lex : Lexical s all) (hs : (ws : List Proc) ⊆ all) 
     · exact valid _ _ found
 
 private theorem public_calls (lex : Lexical s all) (hs : (ws : List Proc) ⊆ all) :
-    Within s (callScope s {} ws a).publics := by
+    Within s (callScope s [] ws a).publics := by
   have v := additions lex hs (original lex)
-  simp only [callScope,List.find?_nil,Option.elim_none]
+  simp only [callScope,(procIndex []).get.property,List.find?_nil,Option.elim_none]
   have fold (xs : List (String × String)) (m : Public) : xs.foldl (fun names _ => names) m = m := by
     induction xs <;> simp_all
   rw [fold]

@@ -1,3 +1,4 @@
+import Vive.Analysis.NameIndex
 import Vive.Core.IR.Declarations
 import Vive.Core.Result.Location
 import Vive.Source.Visibility
@@ -28,6 +29,12 @@ def peerOrigins (procs : List Proc) : Thunk PeerOrigins := Thunk.mk fun _ =>
       let key := (sibling,p.name)
       index.insert key (if index.contains key then none else some p.origin)) {}
 
+abbrev ProcIndex (ps : List Proc) :=
+  {get : String → Option Proc // ∀ n, get n = ps.find? (·.name == n)}
+
+def procIndex (ps : List Proc) : Thunk (ProcIndex ps) :=
+  Thunk.mk fun _ => ⟨(Analysis.NameIndex.first Proc.name ps).get,fun _ => rfl⟩
+
 /-- Source-order declarations with indexed module-local and public lookup. -/
 structure ProcedureScope where
   procs : List Proc
@@ -35,6 +42,11 @@ structure ProcedureScope where
   publics : Std.HashMap String Proc := {}
   names : Std.HashMap String String := {}
   peerOrigins : Thunk PeerOrigins := Vive.Core.peerOrigins procs
+  linked : Thunk (ProcIndex procs) := procIndex procs
+
+/-- Canonical identity lookup is independent of lexical visibility. -/
+def ProcedureScope.linked? (s : ProcedureScope) (name : String) :=
+  s.linked.get.val name
 
 def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
   let mut locals : Std.HashMap (String × String) Proc := {}
@@ -77,7 +89,7 @@ def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result Pr
     -- Keep the defining location for private-name diagnostics.
     names := names.insertIfNew d.name d.location
     linked := linked.push d
-  return { scope with procs := linked.toList, locals, names }
+  return { scope with procs := linked.toList, linked := procIndex _, locals, names }
 
 /-- Imported bodies have already bound their private names in their defining module. -/
 def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Result ProcedureScope := do
@@ -90,7 +102,7 @@ def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Res
     out := {out with
       names := out.names.insert d.name d.location
       publics := if d.isPrivate then out.publics else out.publics.insert d.name d}
-  return {out with procs := scope.procs ++ procs}
+  return {out with procs := scope.procs ++ procs, linked := procIndex _}
 
 private def ProcedureScope.privateReason? (scope : ProcedureScope) (origin name : String) : Option String := do
   let location ← scope.names[name]?
@@ -131,7 +143,7 @@ def ProcedureScope.resolveAt (s : ProcedureScope) (site : LayoutSite) (issuedIn 
   | some file =>
     let owns := fun (q : Proc) => q.isPrivate && q.origin == file
     let id := name ++ "@" ++ file
-    match (s.locals[(file,name)]?).filter owns <|> s.procs.find? (fun q => q.name == id && owns q) with
+    match (s.locals[(file,name)]?).filter owns <|> (s.linked? id).filter owns with
     | some q => .ok q
     | none => .error s!"unknown private procedure '{name}' in {file}"
 

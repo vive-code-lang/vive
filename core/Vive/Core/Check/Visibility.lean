@@ -8,6 +8,7 @@ module and public imports. The call scope additionally publishes generated
 worker names and explicitly linked aliases for split and edit operations. -/
 namespace Vive.Core.Admission
 open ProcedureScope Result
+open ExclusiveSlices (callScope)
 
 private abbrev PublicMap := Std.HashMap String Proc
 
@@ -35,7 +36,7 @@ private theorem publications (outside : n ∉ publishedNames workers a) :
   · intro m x diff
     obtain ⟨alias,target⟩ := x
     dsimp only at diff ⊢
-    cases h : imports.members.find? (·.signature.name == target) <;> simp [Std.HashMap.getElem?_insert,diff]
+    cases h : (procIndex imports).get.val target <;> simp [Std.HashMap.getElem?_insert,diff]
 
 theorem scope_lookup (scope : ProcedureScope) :
     scope.resolve origin name kind = .ok q ↔ scope.locals[(origin,name)]? = some q ∨
@@ -96,7 +97,7 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
   attach : localScope.addImports (headers deps) = .ok bound.scope
   source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
-  calls : bound.calls = callScope bound.scope deps workers bound.authored
+  calls : bound.calls = callScope bound.scope (headers deps) workers bound.authored
   bodies : localScope.procs.mapM (bindBody bound.scope) = .ok bound.locals
   complete : bound.source.procs = bound.locals ++ headers deps
 

@@ -300,8 +300,8 @@ theorem resolveAt_private {s : ProcedureScope} (hit : s.resolveAt site (some fil
     q.origin = file ∧ q.isPrivate ∧
       (s.resolve file n = .ok q ∨ (q ∈ s.procs ∧ q.name = n ++ "@" ++ file)) := by
   let owns := fun (p : Proc) => p.isPrivate && p.origin == file
-  let linked := fun (p : Proc) => p.name == n ++ "@" ++ file && owns p
-  have chosen : ((s.locals[(file,n)]?).filter owns <|> s.procs.find? linked) = some q := by
+  let id := n ++ "@" ++ file
+  have chosen : ((s.locals[(file,n)]?).filter owns <|> (s.linked? id).filter owns) = some q := by
     unfold resolveAt at hit
     dsimp only at hit
     split at hit
@@ -309,19 +309,15 @@ theorem resolveAt_private {s : ProcedureScope} (hit : s.resolveAt site (some fil
     · cases hit
   cases local_ : (s.locals[(file,n)]?).filter owns with
   | none =>
-    have h : s.procs.find? linked = some q := by simpa [local_] using chosen
-    have both := List.find?_some h
-    simp only [linked,owns,Bool.and_eq_true,beq_iff_eq] at both
-    exact ⟨both.2.2,both.2.1,.inr ⟨List.mem_of_find?_eq_some h,both.1⟩⟩
+    simp only [local_,Option.none_orElse,Option.filter_eq_some,owns,Bool.and_eq_true,beq_iff_eq] at chosen
+    have found := (s.linked.get.property id).symm.trans chosen.1
+    have key := List.find?_some found
+    exact ⟨chosen.2.2,chosen.2.1,.inr ⟨List.mem_of_find?_eq_some found,beq_iff_eq.mp key⟩⟩
   | some p =>
     have eq : p = q := by simpa [local_] using chosen
     subst p
-    cases get : s.locals[(file,n)]? with
-    | none => simp [get] at local_
-    | some found =>
-      simp [get,Option.filter,owns] at local_
-      obtain ⟨⟨private_,origin⟩,rfl⟩ := local_
-      exact ⟨origin,private_,.inl (by simp [resolve,get,pure,Except.pure])⟩
+    simp only [Option.filter_eq_some,Option.mem_def,owns,Bool.and_eq_true,beq_iff_eq] at local_
+    exact ⟨local_.2.2,local_.2.1,.inl (by simp [resolve,local_.1,pure,Except.pure])⟩
 
 /-- Resolve a source spelling or identify the exact linked private worker. -/
 theorem resolveAt_origin {s : ProcedureScope} (hit : s.resolveAt site issuer n = .ok q) :

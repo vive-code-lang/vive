@@ -28,14 +28,6 @@ private theorem frames (e : Imports) : (frame (visible e)).members = e.members.m
 private theorem names (xs : List Member) : (xs.map erase).map Member.signature = xs.map Member.signature := by
   rw [List.map_map]; rfl
 
-private theorem find (xs : List Member) (n : String) :
-    (xs.map erase).find? (·.signature.name == n) = (xs.find? (·.signature.name == n)).map erase := by
-  rw [List.find?_map]; rfl
-
-private theorem aliasLookup (alias : String) (x : Option Member) (m : Std.HashMap String Proc) :
-    (x.map erase).elim m (fun r => m.insert alias r.signature) = x.elim m (fun r => m.insert alias r.signature) := by
-  cases x <;> rfl
-
 private theorem fixed (xs : List Member) :
     (((xs.map erase).filter (·.withoutRefusal)).map (·.signature.name)) =
       ((xs.filter (·.withoutRefusal)).map (·.signature.name)) := by
@@ -46,7 +38,7 @@ private theorem parts (env : Imports) : (frame (visible env)).methods = env.meth
 
 private theorem binding_view (p recheck env memo) :
     bindBodies p recheck (frame (visible env)) memo = bindBodies p recheck env memo := by
-  simp only [bindBodies,lowerSlices,callScope,frames,names,find,aliasLookup,(parts env).1,(parts env).2]
+  simp only [bindBodies,lowerSlices,frames,names,(parts env).1,(parts env).2]
 
 theorem binding_eq (same : visible a = visible b) :
     bindBodies p recheck a memo = bindBodies p recheck b memo := by rw [←binding_view _ _ a,same,binding_view]

@@ -50,15 +50,6 @@ structure Admission.BoundBodies where
   scope : ProcedureScope
   authored : Option ExclusiveSlices.Authored
 
-def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
-    (workers : List Proc) (authored : Option ExclusiveSlices.Authored) : ProcedureScope :=
-  -- Generated names are fresh across every input declaration and call token.
-  -- Expose only these private workers while resolving the synthesized bodies.
-  let published := workers.foldl (fun names (d : Proc) => names.insert d.name (scope.locals.getD (d.origin,d.name) d)) scope.publics
-  let published := ((authored.map (·.importedNames)).getD []).foldl (init := published) fun names (alias,target) =>
-    (imports.members.find? (·.signature.name == target)).elim names fun m => names.insert alias m.signature
-  {scope with publics := published}
-
 /-- Reconstructed calls already refer to ordinary workers. Expanding a
     virtual parameter here would renumber their retained projection homes. -/
 def Admission.lowerSlices (rechecking : Bool) (p : Program) (headers : List Proc) (imports : Imports) (memo : Option Memo) :=
@@ -90,7 +81,7 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
   let (p, workers, authored, residents) ← Admission.lowerSlices rechecking p headers imports memo
   let localScope ← ProcedureScope.bind p.procs memo.isSome
   let scope ← localScope.addImports headers
-  let bodyCalls := Admission.callScope scope imports workers authored
+  let bodyCalls := ExclusiveSlices.callScope scope headers workers authored
   -- Private names are assigned after all generated workers enter the program.
   let residentEdits ← residents.mapM fun (worker, edit) => do
     let target ← bodyCalls.resolveBinding worker.origin edit.target (worker.body.findSome? (·.issuedIn))

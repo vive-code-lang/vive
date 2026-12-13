@@ -28,14 +28,8 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
     headers slices identity true templates | return {}
   let scope ← (← ProcedureScope.bind p.procs (!identity.isEmpty)).addImports headers
   let requests := requests program.records authored
-  let mut publics := scope.publics
+  let scope := ExclusiveSlices.callScope scope headers workers (some authored)
   let mut result := {}
-  for w in workers do
-    let target ← scope.resolve w.origin w.name
-    publics := publics.insert w.name target
-  for (alias,target) in authored.importedNames do
-    if let some d := headers.find? (·.name == target) then publics := publics.insert alias d
-  let scope := {scope with publics}
   for w in workers do
     let target ← scope.resolve w.origin w.name
     result := result.insert target.name ⟨none,w,authored,scope,requests.get? w.name,slices⟩
@@ -58,7 +52,7 @@ def Projection.worker? (p : Projection) (name : String) : Option Proc := do
     return ← (p.scope.resolve file key).toOption
   let e ← p.imports.find? (·.source.name == name)
   let worker ← e.entries.lookup ""
-  p.scope.procs.find? (·.name == worker)
+  p.scope.linked? worker
 
 def Projection.entry? (p : Projection) (name : String) :=
   (p.worker? name).map Proc.name
@@ -69,7 +63,7 @@ private def Projection.authored (p : Projection) (line : Line) : Line := Id.run 
   let op :: name :: args := line.words | return line
   unless ["call","edit.call","split.call","ranges.call"].contains op do return line
   if p.source.scope.publics.contains name then return line
-  let some d := p.source.scope.procs.find? (·.name == name) | return line
+  let some d := p.source.scope.linked? name | return line
   let name := d.name.takeWhile (· != '@')
   let content := match line.content with
     | .invoke c => .invoke {c with target := name}
