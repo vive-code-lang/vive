@@ -1,4 +1,4 @@
-"""Check generic host text policies and escaped Rust names."""
+"""Check borrowed host data, Rust names and typed results."""
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +17,7 @@ def main():
              "4490 independent complete-byte equality histories; 8980 policy observations\n"),
             ("record.vive", "read_value", "record_driver.rs", "VIVE_TEXT_RECORD_MODULE", ""),
             ("names.vive", "difference", "names.rs", "VIVE_NAMES_MODULE", ""),
+            ("results.vive", "lookup", "results.rs", "VIVE_LOOKUP_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
@@ -30,6 +31,10 @@ def main():
                                     check=True, timeout=120)
             if emitted.stderr or result.stderr or result.stdout != expected:
                 raise ValueError("unexpected generic host text result: " + procedure)
+        hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / "results.vive",
+                                 out, "conceal", "vive_hidden"], capture_output=True, text=True)
+        if not hidden.returncode or "public, copyable" not in hidden.stderr:
+            raise ValueError("nested opaque result was exposed: " + hidden.stderr)
     print("Generic host text policies and Rust name resolution passed.")
 
 

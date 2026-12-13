@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.BorrowedValues
 import Vive.Core.Native.HostABI
 import Vive.Core.SlotUse
 import Vive.HostView.Rust.Adapter
 
 /-! A synchronous native entry borrows caller storage for the duration of the call.
-    The status selects which scalar fields of its result are initialized. -/
+    The status selects which fields of its result are initialized. -/
 namespace Vive.Core.Native.BorrowedABI
 open HostView
 
@@ -68,8 +69,8 @@ private def argument (layout : Layout) (roots : List (String × String)) (s : Sl
       cInit := ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ cast ++ s!"p{i}, n{i}" ++ extra ++ "};"] }
   return { params := [⟨layout.ctype s.ty ++ " " ++ x, x ++ ": " ++ rustType s.ty, x⟩] }
 
-private def rustResult (outputs : HostResults) : String × String := Id.run do
-  let types := fun (xs : List (Slot × Nat)) => xs.map fun (s, _) => rustType s.ty
+private def rustResult (payload : Values) (outputs : HostResults) : String × String := Id.run do
+  let types := fun (xs : List (Slot × Nat)) => xs.map fun (s, _) => payload.ty s.ty
   let values := fun (xs : List (Slot × Nat)) => xs.map fun (_, i) => s!"out.f{i}"
   let yes := outputs.yes
   let no := outputs.no
@@ -116,21 +117,32 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   if protect then Mask.render (Mask.parent ("(" ++ ty ++ "){0}") "reply" (region prefix_ target ty yes no))
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
-private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request) : Result HostResults := do
+private structure ReturnPlan where
+  outputs : HostResults
+  values : Values
+
+private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request) : Result ReturnPlan := do
   let decl := proc.decl
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
-  let vacant ← decl.hostEntryResults (borrowOwner := true)
+  let hasObjects := decl.args.any fun a => !a.live && (a.ty matches .named .. | .array ..)
+  let vacant ← decl.hostEntryResults (borrowOwner := true) (objects := hasObjects)
+  if hasObjects && decl.args.any (fun s => s.live &&
+      !(s.ty.isScalar || s.ty.isHostBorrow || s.ty.isMemoryView || s.ty == .owner)) then
+    throw "a safe Rust binding needs scalar or borrowed inputs"
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
   Member.validate request.members m.graph.records request.label
-  return decl.hostResults vacant
+  let outputs := decl.hostResults vacant
+  return ⟨outputs, ← Values.prepare m.graph m.layout outputs request.label⟩
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
   let concrete := request.host
   let decl := proc.decl
-  let outputs ← checkedOutputs m proc request
+  let plan ← checkedOutputs m proc request
+  let outputs := plan.outputs
+  let values := plan.values
   let inputs := decl.args.zipIdx.filter (·.1.live)
   let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews
@@ -151,11 +163,16 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     | _ => []
   -- Preflight has no worker payload to return on a nonempty refusal.
   let checkAdmission := m.entryFP || (!outputs.no.isEmpty && (protect || !invalid.isEmpty))
-  let fields := (if checkAdmission then ["  bool admitted;"] else []) ++ outputs.fields.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
+  let fields := fun (l : Layout) => (if checkAdmission then ["  bool admitted;"] else []) ++
+    outputs.fields.map fun (s,i) => s!"  {l.ctype s.ty} f{i};"
   let ret := fun ok =>
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if checkAdmission then [".admitted = true"] else []) ++ members) ++ " }"
-  let target := HostABI.workerCall m decl decl.args.zipIdx []
+  -- An edit arrives by address. Every fresh slot is local inline storage,
+  -- including ordinary products whose C status API uses an opaque carrier.
+  let target := HostABI.workerInvocation m decl.name [] decl.args.zipIdx Prod.snd fun (s,i) byValue =>
+    let x := s!"x{i}"
+    if s.hostEdit != byValue then x else if byValue then "*" ++ x else "&" ++ x
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
@@ -171,14 +188,17 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     (invalid.map fun test => "  if (" ++ test ++ ") return (struct " ++ resultName ++ "){0};") ++
     context ++ args.flatMap (·.cInit) ++ locals ++
     [end_, "}"]
-  let resultType := HostABI.resultType symbol fields
+  let resultType := HostABI.resultType symbol (fields m.layout)
   let code := String.intercalate "\n" (foreigns ++ [resultType] ++
     wrapper symbol false ++ (if shapes.isEmpty then [] else wrapper shapedName true))
   let declaration := signature symbol ++ ";"
+  let publicTypes := if values.c.isEmpty then resultType else
+    String.join (values.c.map (· ++ "\n")) ++
+      HostABI.resultType symbol (fields {m.layout with namePrefix := "vv_", separate := true})
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
     (if needsTable then "struct vv_host_api;\n" else "") ++
-    resultType ++ HostABI.cLinkage declaration ++ "#endif\n"
-  let (returnType, convert) := rustResult outputs
+    publicTypes ++ HostABI.cLinkage declaration ++ "#endif\n"
+  let (returnType, convert) := rustResult values outputs
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
   let safe := inputs.map fun (s,i) =>
@@ -200,10 +220,10 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     "if MATCHES_LAYOUT { " ++ call "entry_layout" ++ " } else { " ++ call "entry" ++ " }"
   let rejection := if m.entryFP && invalid.isEmpty && !protect then "unsupported native floating-point environment"
     else "Vive rejected the host call before entering the worker"
-  let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
+  let binding := String.intercalate "\n" (values.rust ++ hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [Rust.Adapter.table host concrete.isSome symbol] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {values.ty s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",

@@ -73,6 +73,10 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
       fun test => s!"static_assert({test}, \"Vive C object layout\");"
   return String.intercalate "\n" (decl :: checks ++ projection.toList)
 
+/-- C and Rust carry the same discriminant before the union of active fields. -/
+def variantTagTypes (count : Nat) : String × String :=
+  if count ≤ 256 then ("uint8_t","u8") else if count ≤ 65536 then ("uint16_t","u16") else ("size_t","usize")
+
 private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
   if let some host := l.hostBinding t then
     let name := l.ctype t
@@ -86,7 +90,7 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : R
     let arms := (record.casesAt args).filterMap fun (_,arm) =>
       let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
       if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
-    let tagType := if record.cases.length ≤ 256 then "uint8_t" else if record.cases.length ≤ 65536 then "uint16_t" else "size_t"
+    let tagType := (variantTagTypes record.cases.length).1
     let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
     let header := if l.nullable.contains t then "" else tagType ++ " tag;"
     return "typedef struct { " ++ header ++ union ++ "\n} " ++ l.ctype t ++ ";"

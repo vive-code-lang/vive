@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.HostEntry
+import Vive.Core.Native.Object
+import Vive.HostView.Rust
+
+/-! Public inline data returned by a synchronous Rust binding. -/
+namespace Vive.Core.Native.BorrowedABI
+open HostView
+
+structure Values where
+  names : Std.HashMap Ty String := {}
+  c : List String := []
+  rust : List String := []
+
+/-- Both the private FFI frame and the public product declarations sit
+    one module below the shared array wrapper. -/
+private def valueType (names : Std.HashMap Ty String) (scope : String) : Ty → String
+  | .array n elem => "super::Array<" ++ valueType names scope elem ++ s!", {n}>"
+  | t@(.named ..) => scope ++ names[t]!
+  | t => Object.rustType t
+
+def Values.ty (v : Values) := valueType v.names "values::"
+
+private def declaration (names : Std.HashMap Ty String) (r : Record) (args : List Ty) : String := Id.run do
+  let name := names[Ty.named r.name args]!
+  let member := valueType names ""
+  if !r.cases.isEmpty then
+    let tag := (variantTagTypes r.cases.length).2
+    let repr := (if r.fields.isEmpty then "" else "C, ") ++ tag
+    let arms := (r.casesAt args).map fun (key,fs) =>
+      let payload := if fs.isEmpty then "" else
+        "(" ++ String.intercalate ", " (fs.map fun (f,_) => member f.ty) ++ ")"
+      Rust.associated key ++ payload
+    return "#[repr(" ++ repr ++ ")] pub enum " ++ name ++ " { " ++ String.intercalate ", " arms ++ " }"
+  let align := r.alignment.elim "" fun a => s!", align({a})"
+  let fields := (r.fieldsAt args).map fun f => "pub " ++ Rust.associated f.name ++ ": " ++ member f.ty
+  let fields := if fields.isEmpty then "_unused: u8" else String.intercalate ", " fields
+  return "#[repr(C" ++ align ++ ")] pub struct " ++ name ++ " { " ++ fields ++ " }"
+
+def Values.prepare (p : Checked) (l : Layout) (outputs : HostResults) (label : String → String) : Result Values := do
+  let roots := outputs.fields.filterMap fun (s,_) => if s.ty.isScalar then none else some s.ty
+  if roots.isEmpty then return {}
+  let public_ := p.records.filter (·.canOpenFrom none)
+  for t in roots do
+    unless Foreign.admitsSnapshot public_ t do throw "a safe Rust result needs public, copyable fields"
+  let types := (← headerTypes p roots).filter (!·.isScalar)
+  let c ← Object.hostDeclarations p l types false
+  let array := if types.any (· matches .array ..) then
+    ["#[derive(Clone, Copy, Debug)] #[repr(C)] pub struct Array<T, const N: usize> { pub data: [T; N] }"] else []
+  let nominals := types.filterMap fun t => match t with
+    | .named id args => some (id,args)
+    | _ => none
+  -- Name an unambiguous specialization after its source declaration. If a
+  -- result contains several instances, use each complete type key.
+  let mut counts : Std.HashMap String Nat := {}
+  for (id,_) in nominals do
+    let n := label id
+    counts := counts.insert n (counts.getD n 0 + 1)
+  let names := Std.HashMap.ofList (nominals.map fun (id,args) =>
+    let t := Ty.named id args
+    let n := label id
+    (t, Rust.associated (if counts[n]! == 1 then n else Naming.typeLabel t)))
+  let rs := Record.byName p.records
+  let declarations := nominals.map fun (id,args) =>
+    "#[derive(Clone, Copy, Debug)] " ++ declaration names rs[id]! args
+  return {names, c := c.map (·.text), rust := array ++
+    ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
+
+end Vive.Core.Native.BorrowedABI

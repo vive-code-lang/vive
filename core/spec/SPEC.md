@@ -3250,6 +3250,23 @@ declaration order. The Rust return type depends on the two ordered lists.
 | Both exits have the same nonempty list of slots | A tuple beginning with the boolean status, followed by those values |
 | Refusal has results and the lists differ | `Result<Success, Refusal>` |
 
+A fresh result can be a scalar, fixed array, record or variant. Every nested
+type must be open to the caller and admit copying and forgetting. The Rust
+binding names concrete records and variants in its `values` module.
+Record fields keep their source names. Fixed arrays use the binding's
+`Array<T, N>` type with a public `data: [T; N]` field. An empty variant case
+has no fields. Other cases have positional fields in declaration order.
+Only the selected alternative carries a payload.
+
+For example, the [lookup worker](../tests/integration/host_text/results.vive)
+returns `Result<values::Reply, values::Missing>`. Its
+[Rust caller](../tests/integration/host_text/results.rs) distinguishes
+`Ok(Reply::Empty)` from `Err(Missing::Denied)`. Rust names follow the
+binding’s escaping rules. If several concrete instances would share a
+name, each uses its full type label. The generated C and Rust declarations
+agree on record alignment and on the discriminant preceding a variant’s
+payload union. Compile the two files together.
+
 A nonzero error payload or a partially computed position reaches the caller
 when its slot is live on refusal. Internal calls, including checked recursion
 and byte windows, follow the declared exits. A fresh result cannot contain

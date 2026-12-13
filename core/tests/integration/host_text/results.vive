@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub host Source ready:bool count:word
+pub record Item repr C align 32 count:word codes:u8[3] derive copy forget
+pub variant Reply = Empty | Count item:Item | Pair small:u8 large:word derive copy forget
+pub variant Missing = Closed | Denied derive copy forget
+
+pub fn lookup(input:Source) -> value:Reply ! reason:Missing
+  if !input.ready fail Missing.Denied()
+  n := input.count
+  if n == 0 return Reply.Empty()
+  if n > 255 return Reply.Pair(255, n)
+  return Reply.Count(Item(n, [2, 5, 7]))
+
+pub opaque record Secret value:word derive copy forget
+pub record Wrapper secret:Secret derive copy forget
+pub fn conceal(n:word):Wrapper => Wrapper(Secret(n))
