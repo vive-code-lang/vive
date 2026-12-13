@@ -45,11 +45,8 @@ namespace btree
 
 fn len<K,V>(&tree) -> size = tree.entries.len
 
-fn read_len<K,V>(&tree) -> size
-  return len(tree)?
-
 fn is_empty<K,V>(&tree) -> empty
-  read_len tree n?
+  btree_len tree n?
   empty = n == 0
 
 namespace
@@ -1195,7 +1192,7 @@ fn range<K,V> ..Reader edit lower, lower_strict edit upper, upper_strict -> rang
   return
   invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  read_len tree count?
+  btree_len tree count?
   guard count != 0 else start
   fail
 
@@ -1285,7 +1282,7 @@ namespace btree
 
 fn iter<K,V> ..Reader -> iter:BTreeIter<K,V>@tree
   let range
-  read_len tree count?
+  btree_len tree count?
   range_all .. ?
   pack iter range count
 

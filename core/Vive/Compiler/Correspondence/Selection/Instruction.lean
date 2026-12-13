@@ -1,10 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Selection.Inputs
+import Vive.Core.Check.Continuation
+import Vive.Core.Check.Integer
 import Vive.Core.Check.Resolve.References
 import Vive.Core.IR.Object.Selection
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeLayout
 import Vive.Core.TypeSyntax
+import Vive.Core.ValueInputs
 import Vive.Source.Call
 
 /-! Interpret calls from the admitted definitions and policy rows. The
@@ -111,6 +114,21 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     (TypeLayout.measure src.records (t.subst args) query).toOption
   | _ => return old
 
+/-- The source line supplies the relative order of literal and register
+    operands. Verify both against the admitted operation before selecting
+    a representation from the substituted slot types. -/
+def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
+    (fn : IntFn) (reads : List Nat) (literals : List Int) : Option (ScalarOp Nat Arg) := do
+  let line ← d.body[pc]?
+  let opcode :: out :: args := Check.Continuation.operationWords line.words | none
+  guard (IntFn.parse? opcode == some fn)
+  let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
+  let .openInteger i _ xs ns ← (Check.typedInteger scope fn out args).toOption | none
+  guard (i == dst && xs == reads && ns == literals)
+  let actual := {scope with slots := scope.slots.map fun (s : Slot) => {s with ty := s.ty.subst subst}}
+  let .scalar _ op ← (Check.resolveInteger actual fn out args).toOption | none
+  return op
+
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
   | .step (.call n ts xs ws) y z =>
@@ -119,6 +137,8 @@ def instruction (src : Inputs) (linked : Checked) (named : Names)
     let ty := (Check.slotAt d s).ty
     if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)
     else some ins
+  | .step (.openInteger dst fn reads literals) y z =>
+    (specializedInteger d args pc dst fn reads literals).map fun op => .step (.scalar dst op) y z
   | .step (.object op) y z =>
     (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
   | .step (.set dst (.lit value)) y z =>

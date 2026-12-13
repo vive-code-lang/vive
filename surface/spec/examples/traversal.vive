@@ -1,9 +1,10 @@
-module spec.traversal;
-import std.slices;
-domain Value = 0..1000;
+fn zero_window(edit values:mutbytes)
+  for place value in values
+    value = 0
 
-pub zero(edit values: slices.Span[Value]) -> Unit !{spawn, alloc} {
-    parallel for edit item, index in values {
-        item = 0;
-    }
-}
+pub fn zero(edit values:mutbytes) !{spawn}
+  cut := values.len / 2
+  scope
+    left := spawn zero_window(edit values[..cut])?
+    foreground zero_window(edit values[cut..])?
+    await left

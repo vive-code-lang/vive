@@ -39,7 +39,7 @@ Opening a range reserves two traversal stacks and can refuse allocation. The cal
 
 ## Shared extrema and set relations
 
-`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_read_len` or `btree_set_read_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for an emptiness flag.
+`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_len` or `btree_set_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for an emptiness flag.
 
 `btree_set_is_subset`, `btree_set_is_superset` and `btree_set_is_disjoint` return a word boolean on success. The extrema can decide a relation before traversal, including when two ranges share just an endpoint. For comparable sizes, two readers merge the ordered streams in linear time. When the smaller set has at most one sixteenth as many keys as the larger, a reader probes the larger tree for each key in the smaller. Allocation refusal returns both views intact for retry. [Rust comparison, refusals and timings](../bench/btree-relations/README.md)
 

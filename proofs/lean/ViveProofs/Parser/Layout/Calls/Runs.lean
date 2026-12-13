@@ -50,13 +50,15 @@ theorem through_iff (fit : i ≤ limit) : through limit take i = j ↔ Run limit
 
 def permission (ts : Array Token) (i : Nat) := ts[i]!.text == "permit" && ts[i+1]!.text == "["
 
-/-- A callee follows a permission list (and optional `invoke`),
-    a single invocation modifier, or begins at the first token. -/
+/-- A marked call can have a permission list or an isolation policy
+    before `invoke`. Otherwise the first token begins the target. -/
 def Callee (ts : Array Token) (i end_ head : Nat) :=
   if permission ts i then
     ∃ close, Run end_ (beforeClose ts) i close ∧
-      head = if close+1 < end_ ∧ ts[close+1]!.text = "invoke" then close+2 else close+1
-  else head = if ts[i]!.text = "invoke" ∨ ts[i]!.text = "isolated" then i+1 else i
+      head = if close+1 < end_ ∧ ts[close+1]!.text = "invoke" then close+2 else i
+  else
+    let policy := if ts[i]!.text = "isolated" then i+1 else i
+    head = if policy < end_ ∧ ts[policy]!.text = "invoke" then policy+1 else i
 
 theorem callee_iff (fit : i ≤ limit) : callee ts i limit = head ↔ Callee ts i limit head := by
   simp only [Callee,permission,callee,←through_iff fit,Bool.and_eq_true,Bool.or_eq_true,
@@ -69,14 +71,14 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
   · obtain ⟨_,r,rfl⟩ := c
     have start := r.start
     split <;> omega
-  · rw [c]; split <;> omega
+  · by_cases h : ts[i]!.text = "isolated" <;> simp only [h, ↓reduceIte] at c <;> rw [c] <;> split <;> omega
 
 def Symbol (ts : Array Token) (i : Nat) := Vive.Surface.Frame.placeName ts[i]!.text ∨ Template.Hole ts i
 
 theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
 
 def Target (ts : Array Token) (i limit head : Nat) :=
-  head < limit ∧ Symbol ts head ∧
+  head < limit ∧ Symbol ts head ∧ ts[head]!.text ≠ "parallel" ∧
     (head ≠ i ∨ reservedHead ts i limit = false)
 
 def Initial (word : String) := suffix word = false ∧ word ∉ ["in","then"]

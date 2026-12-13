@@ -34,7 +34,7 @@ private theorem begin_ (yes : compatible l h) (u : Bank) : PC p q pol m l h x z 
     | some a => exact At.finish (g.body.site 9) (args l h x (some a)) rfl ⟨some a,rfl,rfl,.accepted yes info⟩
 
 private theorem invalid (no : compatible l h → v.n = 0) (u : Bank) : PC p q pol m l h x z 10 ((init l h u).set 9 none) := by
-  obtain ⟨_,size⟩ := Length.worker (m:=m) (pol:=pol) g.count v
+  obtain ⟨_,size⟩ := Length.count (p:=p) (m:=m) (pol:=pol) g.count v
   refine At.call g.len (g.body.site 10) (·.set 9 (reg v.n)) size rfl (restore_set rfl) ?_
   refine testZero (g.body.site 11) v.toStore.fit rfl ?_ ?_
   · intro nil_; exact At.rebase (begin_ g tree cut (.inl nil_)) rfl

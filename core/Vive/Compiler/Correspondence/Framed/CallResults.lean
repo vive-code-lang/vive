@@ -157,7 +157,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
     let first ← checkpoint site
     let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
-    effect site "call" (t.text :: row) route
+    effect site "call" (t.text :: "with" :: row) route
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure
