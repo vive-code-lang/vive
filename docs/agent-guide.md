@@ -1451,7 +1451,7 @@ Include all destinations. Both workers join before the reads. `norm(3,4)` return
 
 `parallel left(a, x, e) | right(b, y, f) -> both, first, second, neither, unstarted` delivers `(x,y)`, `(x,f)`, `(e,y)`, `(e,f)` or the **original jobs** `(a,b)` respectively. Name a returned input once, e.g. `left(a, x)` for `take a:owner -> x:word ! a`. Indent `first:` and subsequent statements equally. Propagate with `?` only if all paths meet your contract.
 
-**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
+**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Opaque and sealed types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 
 ## 13. Write braced value functions
 

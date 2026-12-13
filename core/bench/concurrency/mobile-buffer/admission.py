@@ -28,6 +28,7 @@ def main():
             raise RuntimeError((name, out, err))
 
     types = 'mobile resource Mobile id:word\nresource Affine id:word\nrecord Box<T> item:T\nopaque Cursor\n'
+    types += 'pub sealed mobile variant Reply<T> = Empty | Ready value:T\n'
     transport = ('private foreign trusted transfer nounwind proc send_raw<T> c test_transfer in d:buffer<T> ok - err d\n'
                  'private proc relay<T> in d:buffer<T> ok - err d\n  call send_raw<T> d ?\n  return ok\nend\n'
                  'private proc forward<T> in d:buffer<T> ok - err d\n  call relay<T> d ?\n  return ok\nend\n')
@@ -35,6 +36,8 @@ def main():
         return types + transport + (f'proc root in d:buffer<{t}> ok - err d\n  call forward<{t}> d ?\n  return ok\nend\n')
     check('nested-mobile', forwarded('Box<Mobile>'))
     check('nested-affine', forwarded('Box<Affine>'), "call 'forward': 'Box<Affine>' is not mobile")
+    check('mobile-reply', forwarded('Reply<Mobile>'))
+    check('affine-payload', forwarded('Reply<Affine>'), "is not mobile")
     check('opaque-transit', forwarded('Cursor'), 'is not mobile')
     check('word-specialization', forwarded('word'))
     check('same-ABI-two-types', forwarded('Box<Mobile>') +
