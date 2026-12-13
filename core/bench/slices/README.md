@@ -22,6 +22,8 @@ The primitive `slice.open dst src start count` accepts a vector, a vector refere
 
 The reference evaluator uses the same `Span.project` model as word spans. Its theorems establish agreement between the unsigned guard and the mathematical bounds, pointwise confinement of projected reads, and recovery of a projected range from its stored endpoints. [Model and proofs](../../Vive/Core/Span.lean)
 
+In the [checked client](trace.vive), `nested_item` returns `&src[start,count][index]`. The element still borrows `src` after the temporary window ends. `inverted_slice` publishes a window on the refusal exit, and `windows` reads the same element through three simultaneous loans. The caller then settles each `SliceDebt` explicitly.
+
 The native tests compare nested subranges, splits and relative search results with a Python model. The allocator records the original backing address and every separately owned element through construction, refusal, settlement and unwind. The client also exercises an outstanding settlement obligation while multiple nested and overlapping windows exist. [Client](trace.vive) · [Native descriptor checks](audit.c)
 
 From `core/`, run `lake build vive nativeC referenceCases`. The first command tests the native descriptor. The second repeats the checks with address and undefined-behavior sanitizers.
