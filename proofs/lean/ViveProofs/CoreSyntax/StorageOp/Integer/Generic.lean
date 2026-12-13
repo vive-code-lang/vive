@@ -74,7 +74,7 @@ private theorem closed (target : ResultDomain fn t d) (source : Domain u s) : op
   unfold ResultDomain at target
   split at target
   · rw [target.1]; cases source <;> rfl
-  cases target <;> cases source <;> rfl
+  cases target.2 <;> cases source <;> rfl
 
 theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out args op := by
   constructor
