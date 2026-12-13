@@ -113,7 +113,7 @@ pub fn caller(x y) -> value less width
   cells = part(&row)?
   sub := cells[0,1]
   first := read(cells, sub)?
-  observed := flags(first<cells[1], y>(x))?
+  observed := flags(first < cells[1], y > (x))?
   return first, observed, sizeof<Pair>() + sizeof<Grid>()
 """, [WORD, WORD])
         assert observe(fn, 7, 9) == (7, 2, 28)
