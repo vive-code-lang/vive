@@ -1193,7 +1193,7 @@ Borrowed results open directly in their destination slots. If a later operand of
 
 In a logical expression, `if test then a else b` evaluates the test once and evaluates only the selected arm. It may appear inside arithmetic, another condition or a call argument. A computed operand takes its usual propagation edge on refusal. Parentheses make the extent of the else arm explicit in larger expressions. Short-circuit guards, indented matches, word ranges and borrowed byte iteration use the same Core control flow. A default match case is written `_ =>`.
 
-Both arms must fit the destination type. Without one, integer choices follow the same domain rule as `min` and `max`. A typed arm that admits negative values selects the common integer domain. If both arms are integer literals and either is negative, their domain is `i64`. Other integer choices produce a word. A floating choice preserves the arms' common precision and gives a decimal literal that precision. Selecting a float needs no ambient grant. For example, if `x` is an `i8`, `pick := if ready then x else -2` binds an `i8`. [Conditional cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+Integer choices use the common type of their arms, as do `min` and `max`. A typed arm sets the width of a literal expression in the other arm. If both arms are literal expressions they take the destination type, or default to `i64` if either contains a negative literal and `word` otherwise. A floating choice preserves the arms' common precision and gives a decimal literal that precision. Selecting a float needs no ambient grant. For example, if `x` is an `i8`, `pick := if ready then x else -2` binds an `i8`. [Conditional cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 An integer membership test evaluates its subject once. The subject
 can have a built-in integer type or a declared integer domain.
@@ -1203,7 +1203,9 @@ can have a built-in integer type or a declared integer domain.
   names or static bindings can use spaces. Keep each minus sign next to
   its digits. Use commas for expressions. For example, `x in [u8(255) +% 1, 7]`
   tests for zero or seven. Each expression uses the same integer widths
-  and overflow rules as a static initializer. Signed subjects require
+  and overflow rules as a static initializer. Built-in `min` and `max`
+  accept constant integer operands. A visible procedure with either
+  name cannot supply a constant set member. Signed subjects require
   every member to fit their representation. Unsigned subjects accept
   any word value. Both accept `-0` as zero.
 - `x in lo..hi` tests `lo ≤ x < hi`. `x in lo..=hi` includes the upper
@@ -2695,13 +2697,15 @@ sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 
 A scalar initializer uses integer and Boolean literals, integer operators
-and conversions, conditional expressions and membership in lists, intervals
+and conversions, built-in `min` and `max`, conditional expressions and membership in lists, intervals
 or quoted bytes. For example, `x in Op::[Read Write]` compares with two
 assigned values and `x in Op::*` uses the full family. An interval supplies
 the same width as in a function body. In `u8(1) in (255 +% 1)..=1`, the
 lower bound wraps to zero. A list checks every member even after a match.
 Each operation follows the [operand width and widening rules](#fixed-integers-and-ranges).
 For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
+In `min(255 +% 1, 2, u8(1), word(7))` the first sum wraps at
+eight bits. Only the last pair widens to `word`, and the result is 0.
 Each numeric result must fit its resolved integer type. A binding
 with a fixed primitive type keeps that type in later static and runtime
 expressions. A literal without a fixed type takes the width of its use.

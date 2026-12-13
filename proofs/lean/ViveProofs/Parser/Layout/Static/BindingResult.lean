@@ -62,7 +62,7 @@ private theorem valueResult (h : Plain ts) (site) : Result path (value books pat
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   dsimp only
-  cases Frame.StaticWord.isBoolean e
+  cases Frame.StaticWord.isBoolean (Frame.StaticWord.selections e)
   · exact Result.syntaxError _ _
   · exact (evalResult ..).bind (by intros; trivial)
 

@@ -176,12 +176,6 @@ def producer? (e : Expr) : Option (Expr × Expr) :=
     if isProducer base then some (base,e) else producer? base
   | _ => none
 
-/-- Preserve binary promotion, ordering and effects at each step of a longer extremum. -/
-def extremumOperands (t : Token) (args : Array Expr) : Array Expr :=
-  if args.size <= 2 then args else
-    let left := args.foldl (fun x y => .call t #[x,y]) args[0]! 1 (args.size - 1)
-    #[left,args.back!]
-
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
@@ -245,7 +239,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t then return ty
     if extremum target && !(← hasCall target) then
-      if let #[a,b] := extremumOperands t args then
+      if let #[a,b] := args then
         if let some ty := (← get).shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then

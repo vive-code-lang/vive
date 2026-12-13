@@ -210,11 +210,9 @@ def contextualInteger : Expr → Bool
   | .binary op x y =>
     contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
-  | .call t args => (t.role matches .numeric) && extremum t.text && args.attach.all fun a => contextualInteger a.val
+  | .call t ⟨[a,b]⟩ => (t.role matches .numeric) && extremum t.text && contextualInteger a && contextualInteger b
   | .propagate _ arg => contextualInteger arg
   | _ => false
-decreasing_by
-  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 private def untyped : Expr → Bool
   | .boolean .. => true
@@ -223,14 +221,16 @@ private def untyped : Expr → Bool
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     (left right : String) (widen := true) : String := Id.run do
   if left == "word" && right == "word" then return "word"
-  let a := untyped lhs
   let b := untyped rhs
+  -- A literal on the right needs no second traversal of a typed prefix.
+  if b && shapes.fixedInteger left then return left
+  let a := untyped lhs
   if widen && !a && !b then
     let x := if left == "bool" then "word" else left
     let y := if right == "bool" then "word" else right
     if (shapes.widening? y x).isSome then return x
     if (shapes.widening? x y).isSome then return y
-  if (!a || b) && shapes.fixedInteger left then return left
+  if !a && shapes.fixedInteger left then return left
   if (!b || a) && shapes.fixedInteger right then return right
   return (shapes.floatPair? left right).getD "word"
 

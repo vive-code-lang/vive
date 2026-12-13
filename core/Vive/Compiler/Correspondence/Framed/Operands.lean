@@ -222,7 +222,9 @@ def typeFor : Expr → Read String
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t then return ty
     if Surface.Frame.extremum target && !(← read).calls.contains target then
-      if let x :: rest := args then return ← extremumFor t x (← typeFor x) rest
+      if let [a,b] := args then
+        let shapes := (← read).source.environment.shapes
+        return (shapes.selectionType? a b (← typeFor a) (← typeFor b)).getD "word"
     if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
@@ -241,12 +243,6 @@ where
       unless contextualFloat (← read) a do
         if let some ty ← floatName? (← typeFor a) then return ty
       floatFor args
-  extremumFor (t : Surface.Token) (a : Expr) (lhs : String) : List Expr → Read String
-    | [] => pure lhs
-    | b :: bs => do
-      let shapes := (← read).source.environment.shapes
-      let ty := shapes.selectionType? a b lhs (← typeFor b)
-      extremumFor t (.call t #[a,b]) (ty.getD "word") bs
 
 def boolPlace (place : String) : Read Bool := do
   return (← typeOf place).any (← read).source.environment.shapes.boolean

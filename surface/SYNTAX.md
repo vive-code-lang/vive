@@ -2048,7 +2048,9 @@ its result at the declared integer width.
 
 The family prefix applies to every name in `event in Event::[Start Stop]`.
 Use commas for qualified names or constant expressions, as in
-`event in [Start, Event::Stop]` or `x in [1 << 4, 31]`.
+`event in [Start, Event::Stop]` or `x in [1 << 4, max(2, 3)]`.
+A procedure call cannot supply a constant member, even if the
+procedure is named `min` or `max`.
 Static conditions use the same lists, intervals and quoted byte sets.
 For example, `static eol := 10 in b"\r\n"` binds `true`.
 
@@ -2409,7 +2411,8 @@ Write `static name := expression`
 to calculate a Boolean or integer during expansion. A binding works in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
-After `static top := u8(255)`, `static byte := top +% 1` binds zero.
+Static `min` and `max` use the built-in integer operations.
+After `static top := max(u8(1), 255)`, `static byte := top +% 1` binds zero.
 With ordinary `+` the addition overflows and expansion stops.
 At run time `top` still has type `u8`. Inside a name, `wrap{top}`
 spells `wrap255`. A signed binding can be negative. For example,

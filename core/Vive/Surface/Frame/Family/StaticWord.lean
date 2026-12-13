@@ -83,6 +83,7 @@ def dataHint (op : Token) (a b : Hint) :=
 
 def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then (arg ⟨1,by omega⟩).join (arg ⟨2,by omega⟩)
+  else if h : extremum op.text ∧ n = 2 then (arg ⟨0,by omega⟩).join (arg ⟨1,by omega⟩)
   else (integer? op.text).elim (.literal false) (.fixed op.text)
 
 def Hint.resolve (path : String) (op : Token) (context : Option Core.IntRep) : Hint → Except String Core.IntRep
@@ -144,6 +145,12 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
   else if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
     if x == 0 then arg ⟨2,by omega⟩ else arg ⟨1,by omega⟩
+  else if extremum op.text then
+    if h : n = 2 then
+      let a ← arg ⟨0,by omega⟩
+      let b ← arg ⟨1,by omega⟩
+      return if op.text == "min" then min a b else max a b
+    else failAt path op.toSite "S_SYNTAX" "min and max require at least two operands"
   else
     let xs ← (List.finRange n).mapM arg
     let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
@@ -197,7 +204,7 @@ def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token
   else applyWord path op args.size arg
 
 def callContext (op : Token) (rep : Core.IntRep) (i : Nat) : Option Core.IntRep :=
-  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some rep else integer? op.text
+  if (inclusiveRange? op.text).isSome || extremum op.text || (op.text == "if word" && i != 0) then some rep else integer? op.text
 
 def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
   if op.text == "in []" then value >>= checkRep path e.site r else value
@@ -260,9 +267,9 @@ decreasing_by
 def eval (path : String) (site : Site) (p : Plan) : Except String Int := do
   checkRep path site p.hint.rep (← p.run none)
 
-/-- Only a mask call can contain positional columns in a static word. -/
+/-- Read grouped arguments in calls that can take several operands. -/
 def arguments (ts : Array Token) :=
-  if ts.any (·.text == "maskof") then Logical.markedInputs ts else ts
+  if ts.any (fun t => t.text == "maskof" || extremum t.text) then Logical.markedInputs ts else ts
 
 structure Constant where
   number : Int
@@ -312,7 +319,7 @@ def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
       unless types[0]! do throw args[0]!.site
       return types[1]! && types[2]!
     if membership t.text then return true
-    if closed && (integer? t.text).isNone then throw t.toSite
+    if closed && (integer? t.text).isNone && !((t.role matches .numeric) && extremum t.text) then throw t.toSite
     return false
   | _ => if closed then throw e.site else pure false
 termination_by sizeOf e
@@ -332,11 +339,24 @@ def setMember (path : String) (e : Expr) : Except String Int := do
       failAt path site "S_SYNTAX" "expected a literal set member or a constant integer expression"
     eval path e.site (plan (.pure (.ok {})) path e)
 
+/-- Procedures are absent during expansion. Resolve the integer operators
+    here. Runtime set members arrive with their lexical bindings intact. -/
+def selections : Expr → Expr
+  | .unary op e => .unary op (selections e)
+  | .binary op x y => .binary op (selections x) (selections y)
+  | .call t args =>
+    let xs := args.attach.map fun a => selections a.val
+    if extremum t.text then extremumCall t xs else .call t xs
+  | e => e
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
 /-- Read the same expression grammar used for a logical procedure. -/
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), scalarEndpoint?}
+  let e := selections e
   match isBoolean e with
   | .ok b =>
     let p := plan books path e

@@ -88,6 +88,19 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         self.source.write_text(source.replace("+% 1", "+ 1"))
         self.assert_rejected([VIVE, "check", self.source], "outside u8")
 
+    def test_static_extrema_preserve_each_pair(self):
+        source = """pub fn caller(x:u8) -> least wrapped found:word
+  static low := min(255 +% 1, 2, u8(1), word(7))
+  static top := max(u8(1), max(2 255))
+  return low, top +% 1, x in [max(1, 2, 3)]
+"""
+        fn = self.export(source, [c.c_uint8])
+        assert observe(fn, 3) == (0, 0, 1)
+        assert observe(fn, 4) == (0, 0, 0)
+        self.check_framed()
+        self.source.write_text("fn max(a b c:word):word => a + b + c\n" + source)
+        self.assert_rejected([VIVE, "check", self.source], "constant integer expression")
+
     def test_static_integer_bindings_keep_their_width(self):
         source = """family Mask(arg)
   static top := u8(255)

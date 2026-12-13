@@ -185,7 +185,6 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     problem t "nameof expects a field or a code family and its numeric value"
   if Callables.wordBuiltin t.text && !(← hasCall t.text) then
     if extremum t.text then
-      let args := extremumOperands t args
       let #[a,b] := args | problem t "min and max require at least two operands"
       let s ← get
       let target := (← dest.mapM placeType).join <|> expected

@@ -179,6 +179,9 @@ def Applied (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
     ∃ h : n = 1, child ⟨0,by omega⟩ v ∧ FitsRep r v
   else if h : op.text = "if word" ∧ n = 3 then
     ∃ x, child ⟨0,by omega⟩ x ∧ (if x = 0 then child ⟨2,by omega⟩ v else child ⟨1,by omega⟩ v)
+  else if Frame.extremum op.text then
+    ∃ (h : n = 2) (a b : Int), child ⟨0,by omega⟩ a ∧ child ⟨1,by omega⟩ b ∧
+      (if op.text = "min" then min a b else max a b) = v
   else ∃ xs b, Each child (List.finRange n) xs ∧ Included op.text xs b ∧ (if b then 1 else 0) = v
 
 private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n → Int → Prop}
@@ -193,6 +196,8 @@ private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n 
     refine exists_congr fun x => and_congr (val _ _) ?_
     simp only [beq_iff_eq]
     split <;> exact val _ _
+  split
+  · by_cases two : n = 2 <;> simp [two,bind_result,val,pure,Except.pure,failAt,exists_and_left]
   · simp only [bind_result,each_iff,val,←included_iff,exists_and_left]
     apply exists_congr
     intro xs
@@ -347,6 +352,10 @@ private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, 
   simp only
   split
   · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
+  split
+  · split
+    · exact (ok _).bind fun _ _ => (ok _).bind fun _ _ => by trivial
+    · exact Result.syntaxError _ _
   · apply (all_ _).bind; intro xs _; dsimp only
     cases includes t.text xs <;> first | exact Result.syntaxError _ _ | trivial
 

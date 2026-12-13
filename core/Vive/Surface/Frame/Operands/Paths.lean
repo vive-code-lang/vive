@@ -44,6 +44,13 @@ def catalogName? (src : Expr) : Option Token := do
   guard (Identifier.valid root.text)
   return {root with text := ".".intercalate (root.text :: fields)}
 
+/-- Only a resolved built-in extremum folds from the left. Every pair
+    keeps its own promotion, evaluation order and source location. -/
+def extremumCall (t : Token) (args : Array Expr) : Expr :=
+  let t := {t with role := TokenRole.numeric}
+  if args.size <= 2 then .call t args
+  else args.foldl (fun x y => .call t #[x,y]) args[0]! 1
+
 def catalogRoot (t : Token) := t.text.takeWhile (· != '.')
 
 def residentRoot : Expr → Expr

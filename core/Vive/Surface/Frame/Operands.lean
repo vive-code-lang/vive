@@ -42,7 +42,7 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
     let intrinsic := symbols.intrinsic t
     let reflection := intrinsic && (t.text == "maskof" || t.text == "nameof")
     let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
-    return .call (if intrinsic && !reflection then {t with role := .numeric} else t) args
+    return if intrinsic && !reflection then extremumCall t args else .call t args
   | .field base f =>
     if let .name key := base then
       if let some e ← openedColumn? symbols key f then return e
