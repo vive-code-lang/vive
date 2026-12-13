@@ -51,26 +51,25 @@ prefix = "vive_"
 procedures = ["Queries::*", "tint"]
 inline = true
 """)
-    (project / "colors.vive").write_text("""imports levels
-places: word
+    (project / "colors.vive").write_text("""places: word
 arithmetic wrapping
-codes Queries = shade alternate
-struct Swatch bits:word[2] value:u8
-fn palette_row i -> :Swatch
+pub codes Queries = shade alternate
+pub record Swatch repr C bits:word[2] value:u8 derive copy forget
+fn palette_row(i):Swatch
   tabulate 2
-  let bits:word[2] = ..0
+  bits:word[2] := ..0
   bits[i >> 6] = 1 << (i & 63)
-  value = Level_value[i]
-  .(..)?
-fn shade i -> :Swatch
+  value := Level.value[i]
+  return Swatch(bits, u8(value))
+pub fn shade(i):Swatch
   return palette_row(i)?
-fn alternate i:u8 -> :Swatch
+pub fn alternate(i:u8):Swatch
   tabulate 256
   return palette_row(word(i) & 1)?
-fn tint i -> :u8
+pub fn tint(i):u8
   tabulate 2
   guard i < Level.len
-  u8(3 + 2*i)
+  return u8(3 + 2*i)
 """)
     client = work / "colors.cc"
     client.write_text("""#include "palette.h"
@@ -95,7 +94,7 @@ int main(int argc, char**) {
 """)
     cache, library, exe = work/"data-cache", work/"palette.so", work/"read-palette"
     for extra in (False, True, False):
-        levels = "codes Level columns value:u8\n  Dark 3\n  Light 5\n"
+        levels = "pub codes Level columns value:u8\n  Dark 3\n  Light 5\n"
         (project/"levels.vive").write_text(levels + ("  White 7\n" if extra else ""))
         invoke(project, cache, "build", "--kind", "shared", "--profile", "release",
                "--header", work/"palette.h", "-o", library)
@@ -120,21 +119,21 @@ convert = "vive_convert"
     for step, extent in enumerate((37, 33, 37)):
         (project / "lookup.vive").write_text(f"""places: word
 arithmetic wrapping
-private coefficient key -> :u8
+fn coefficient(key):u8
   tabulate {extent}
   if key == {extent + 1} fail
   return u8(240 / (key + 1))
 
-private bias edit key
+fn bias edit key
   tabulate u8 32
   guard key < 32
   key = (key ^ 7) & 15
 
-fn convert edit dst:mutbytes src:bytes
+pub fn convert edit dst:mutbytes src:bytes
   for i in ..dst.len
-    n = src[i]
+    n := src[i]
     static for shift in [0 1 2]
-      y = word(coefficient((n & 31) + 3)?)
+      y := word(coefficient((n & 31) + 3)?)
       n = (y + shift) & 31
       bias(edit n)?
     dst[i] = n
@@ -171,25 +170,24 @@ edge_pair = "vive_edge_pair"
 [native]
 separate = ["geometry.vive#origin"]
 """)
-    (project / "regions.vive").write_text("""imports geometry
-places: word
+    (project / "regions.vive").write_text("""places: word
 arithmetic wrapping
-struct Region point:Point edges:u8[2] first:i64
+pub record Region repr C point:Point edges:u8[2] first:i64 derive copy forget
 
-private fn edge_row(index:word): u8[2]
+fn edge_row(index:word): u8[2]
   tabulate 8
   guard index < 8
-  let edges:u8[2] = ..0
+  edges:u8[2] := ..0
   edges[0] = u8(index & 7)
   edges[1] = u8(index & 3)
   return edges
 
-fn region index:i32 -> :Region
+pub fn region(index:i32):Region
   tabulate Tile.len
   if index == 5 fail
   return Region(origin(index)?, edge_row(index.bits & 7)?, i64.min)
 
-fn edge_pair left right column:word -> :u8
+pub fn edge_pair(left right column:word):u8
   a := edge_row(left)?
   b := edge_row(right)?
   b[column] += 8
@@ -205,10 +203,10 @@ fn edge_pair left right column:word -> :u8
     for shift in (8, 4):
         geometry.write_text(f"""places: word
 arithmetic wrapping
-codes Tile = Center Left Right Top Bottom
-struct Point x y:i16
+pub codes Tile = Center Left Right Top Bottom
+pub record Point repr C x y:i16 derive copy forget
 
-fn origin index:i32 -> :Point
+pub fn origin(index:i32):Point
   return Point(i16(index) - {shift}, i16(index) + 2)
 """)
         lib = work / f"tile{shift}.so"
@@ -246,7 +244,8 @@ tiles = {artifact = "../tiles.vpkg"}
 extract = "vive_extract"
 """)
     for field, expected in (("x", -3), ("y", 3)):
-        (client / "lib.vive").write_text(f"""fn extract(index:i32) -> x:i16
+        (client / "lib.vive").write_text(f"""import tiles (region)
+pub fn extract(index:i32) -> x:i16
   tabulate 4
   tile := region(index)?
   return tile.point.{field}
@@ -281,42 +280,45 @@ local = ["vive_walk","vive_again","vive_first"]
 separate = ["lib.vive#sample"]
 ''')
     source = '''extern c fn notify(fp:word, index:word) = *fp(_) void
-struct Counter n:word step:word=1
+record Counter repr C n:word step:word=1 derive copy forget
 
-private fn sample(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word)
+fn sample(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word)
   x := word(buffer[index])
-  guard x & 1
+  guard (x & 1) != 0
   state.n = ((x + bias) * scale + word(selected[0]) * factor) ^ ((mask.n << shift.n) + offset.n)
   mask.n ^= x
   shift.n += shift.step
   offset.n += step * offset.step
   return
 
-private fn observe(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word) -> value:word
+fn observe(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word) -> value:word
   state.n = 777
   sample(..)?
   return state.n
 
-fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> total:word
+pub fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> total:word
   sum := 0
   state mask shift offset := Counter(0), Counter(m), Counter(s), Counter(o)
   start := bias + word(data[0])
   for i in 0..count
-    if callback
+    if callback != 0
       notify(callback, i)?
-    if try observe(edit state mask shift offset, data, data[i,1], i, i+1, start, scale, factor, value)
+    if i >= data.len
+      sum += 1
+      continue
+    if try invoke observe(edit state mask shift offset, data, data[i,1], i, i+1, start, scale, factor, value)
       sum = sum + value
       drop value
     else
       sum = sum + 1
   return sum
 
-fn first(data:bytes) -> value:word
+pub fn first(data:bytes) -> value:word
   state mask shift offset := Counter(0), Counter(4), Counter(5), Counter(6)
   return observe(edit state mask shift offset, data, data, 0, 1, 1 + word(data[0]), 2, 3)?
 '''
     variant = source.replace("scale, factor,", "scale + i, factor + i,")
-    again = "fn again(" + variant.split("fn walk(", 1)[1].split("fn first(", 1)[0]
+    again = "pub fn again(" + variant.split("pub fn walk(", 1)[1].split("pub fn first(", 1)[0]
     again = again.replace("return sum", "return sum + 1")
     word = ctypes.c_uint64
     seq, child = bytes([19, 2, 17, 6, 3]), bytes([5, 31, 7])
