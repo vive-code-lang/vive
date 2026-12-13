@@ -24,7 +24,7 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
     return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
     let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2)
-    return (.condition (some (n != 0)),first)
+    return (.condition (some (← n.condition path tokens[i+2]!.toSite)),first)
   else if tokens[i+1]!.text == "else" then
     return (.condition none,i+2)
   else

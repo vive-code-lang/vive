@@ -56,7 +56,8 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     return .binding key value
   | "if" =>
     let n ← StaticWord.named books path (operands env tokens 2) tokens[0]!.toSite
-    return .rows (whenEnabled (n != 0)) (some (n != 0))
+    let b ← n.condition path tokens[2]!.toSite
+    return .rows (whenEnabled b) (some b)
   | "else" =>
     let _ ← Pass.finish (expect "<eof>") {path,tokens,pos := 2}
     let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous

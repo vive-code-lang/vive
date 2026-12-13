@@ -2,10 +2,29 @@
 import ctypes as c
 import unittest
 
-from caller import BYTE, Caller, NATIVE, WORD, observe
+from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_static_boolean_bindings(self):
+        source = """codes Mode = Wide=3
+pub fn caller(x:word) -> mask choice count:word
+  static wide := 1 < 2
+  static selected := if wide then true else false
+  static bits := maskof(Mode, Wide: selected)
+  static if selected || 7 / 0 == 1
+    count = 2
+  static else
+    count = 3
+  mask = bits
+  choice = if selected then x else 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 9) == (8, 9, 2)
+        for test in ("1", "true || 2", "if wide then true else 0"):
+            self.source.write_text(source.replace("selected || 7 / 0 == 1", test))
+            self.assert_rejected([VIVE, "check", self.source], "bool condition")
+
     def test_static_byte_literals(self):
         fn = self.export(r"""static codes Label columns message:bytes
   static marker := b"A\0é\xff"

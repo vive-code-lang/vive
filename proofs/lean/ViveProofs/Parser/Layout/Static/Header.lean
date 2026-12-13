@@ -4,7 +4,7 @@ import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Static.Binding
 
 /-! A binding supplies one token through its enclosing block.
-    A nonzero word condition selects the indented body. -/
+    A true Boolean condition selects the indented body. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (Directive read)
@@ -13,7 +13,8 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
   if Frame.FamilyDirective.operation ts i = "let" then
     ∃ key text, Binding (Thunk.pure (.ok codes.codes)) path ts i key text first ∧ kind = .family ⟨#[key],#[#[text]]⟩
   else if ts[i+1]!.text = "if" then
-    ∃ n, LineValue (Thunk.pure (.ok codes.codes)) path ts ts[i]!.toSite (i+2) n first ∧ kind = .condition (some (n != 0))
+    ∃ n, LineValue (Thunk.pure (.ok codes.codes)) path ts ts[i]!.toSite (i+2) n first ∧
+      n.boolean ∧ kind = .condition (some (n.number != 0))
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2
   else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
@@ -30,10 +31,10 @@ theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes pa
   simp only [if_neg (mt beq_iff_eq.mp bind_),if_neg bind_,pure_bind]
   by_cases cond : ts[i+1]!.text = "if"
   · simp only [beq_iff_eq,cond,↓reduceIte,bind_result,Prod.exists,atLine_iff,pure,Except.pure,
-      Except.ok.injEq,Prod.mk.injEq]
+      condition_iff,Except.ok.injEq,Prod.mk.injEq]
     constructor
-    · rintro ⟨n,_,v,rfl,rfl⟩; exact ⟨n,v,rfl⟩
-    · rintro ⟨n,v,rfl⟩; exact ⟨n,_,v,rfl,rfl⟩
+    · rintro ⟨n,_,v,_,⟨b,rfl⟩,rfl,rfl⟩; exact ⟨n,v,b,rfl⟩
+    · rintro ⟨n,v,b,rfl⟩; exact ⟨n,_,v,_,⟨b,rfl⟩,rfl,rfl⟩
   simp only [beq_iff_eq,cond,↓reduceIte,pure_bind]
   by_cases alt : ts[i+1]!.text = "else"
   · simp only [if_pos alt,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
