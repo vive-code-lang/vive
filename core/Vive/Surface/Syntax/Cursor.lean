@@ -84,13 +84,6 @@ def expect (spelling : String) : Parse Unit := do
     let t ← peek
     syntaxError t s!"expected {describe spelling}, found {describe t.text}"
 
-/-- A typed private place retains its hidden symbol in a declaration.
-    A label describes the callee and uses the fragment's original name. -/
-def Token.operandName (t : Token) : Token :=
-  match t.privateSpelling? t.text with
-  | some key => {t with text := key, role := .ordinary}
-  | none => t
-
 @[inline] def Parser.fieldLabel (spelling : Token → Token := id) (physical := false) : Parse Token := do
   let label := spelling (← take)
   if physical && label.text.front == '`' then return label.unquoted
@@ -206,11 +199,12 @@ def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Opt
   | ">>" => match depth with | d+2 => some d | _ => none
   | _ => if Identifier.valid word || word.front.isDigit || [",",".","-","["].contains word then some depth else none
 
-/-- Type arguments touch a name and end before a call or a member. -/
+/-- Read a private key in a type argument at its authored spelling.
+    The argument list must end before a call or a member. -/
 def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) : Option Nat :=
   if h : pos < tokens.size then
-    let word := tokens[pos].text
-    match Parser.angleDepth tokens[pos-1].text word depth inCount with
+    let word := tokens[pos].operandName.text
+    match Parser.angleDepth tokens[pos-1].operandName.text word depth inCount with
     | none => none
     | some 0 => if tokens[pos+1]?.any (fun t => t.text == "(" || t.text == ".") then some (pos+1) else none
     | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (if inCount then word != "]" else word == "[")
@@ -227,8 +221,8 @@ termination_by tokens.size - pos
 /-- Joining a type's tokens must not turn separate words into one integer. -/
 def Parser.splitNumber? (ts : Array Token) (first stop : Nat) : Option Token :=
   if first+1 < stop then
-    let next := ts[first+1]!
-    if ts[first]!.text.front.isDigit && (next.text.front.isAlphanum || next.text.front == '_') then
+    let next := ts[first+1]!.operandName
+    if ts[first]!.operandName.text.front.isDigit && (next.text.front.isAlphanum || next.text.front == '_') then
       some next
     else Parser.splitNumber? ts (first+1) stop
   else none
@@ -267,7 +261,7 @@ def typeSpelling : Except Token String → Parse String
 def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except Token String :=
   match resolve? with
   | some resolve => bindTypeNames resolve args
-  | none => .ok (String.join (args.map (·.callee.text)))
+  | none => .ok (String.join (args.map (·.callee.operandName.text)))
 
 /-- Form a specialized name from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison

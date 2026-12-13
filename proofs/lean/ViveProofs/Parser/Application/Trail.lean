@@ -3,21 +3,13 @@ import ViveProofs.Parser.Application
 import ViveProofs.Grammar.Angles
 import ViveProofs.Grammar.Lexer.Classes
 
-/-! The application lookahead over its exact raw token slice. A double
+/-! The application lookahead over the retained argument spellings. A double
     closer supplies two adjacent marks to the nested groups. -/
 namespace ViveProofs.Parser.Applications
 open Vive.Surface
 open Grammar.Angles (Mark)
 
 open Grammar.Lexical (vocabulary)
-
-def slice (ts : Array Token) (start stop : Nat) := (ts.toList.drop start).take (stop - start)
-
-theorem slice_cons (ts : Array Token) (here : start < ts.size) (nonempty : start < stop) :
-    slice ts start stop = ts[start] :: slice ts (start+1) stop := by
-  unfold slice
-  rw [List.drop_eq_getElem_cons (show start < ts.toList.length by simpa), show stop-start = (stop-(start+1))+1 by omega]
-  simp
 
 /-- Each type argument starts with a part after its opener or comma. -/
 def Separated (xs : List Token) :=
@@ -64,14 +56,14 @@ private theorem closed (step : Depth prior w d 0 inCount) (live : d > 0) :
     omega
 
 private theorem Look.trail (h : Look ts p d inCount stop) (live : d > 0) :
-    Trail (ts[p-1]'(by have := h.extent; omega)) d inCount (slice ts p stop) := by
+    Trail (ts[p-1]'(by have := h.extent; omega)).operandName d inCount (spellings ts p stop) := by
   induction h with
   | close i step _ =>
-    rw [slice_cons _ i (by omega)]
-    exact .next live step (by rw [closed step live]; simp [slice]; exact .done)
+    rw [spellings_cons _ i (by omega)]
+    exact .next live step (by rw [closed step live]; simp [spellings,slice]; exact .done)
   | next i step later ih =>
     have more := later.extent.1
-    rw [slice_cons _ i (by omega)]
+    rw [spellings_cons _ i (by omega)]
     exact .next live step (ih (by omega))
 
 def emit (t : Token) := if t.text = ">>" then [Mark.first t, .second t] else [.raw t]
@@ -195,17 +187,17 @@ private theorem Trail.parts (h : Trail prev d inCount ts) (sep : Separated (prev
         rcases part with ok | ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
       exact .atom item next
 
-theorem Candidate.trail (h : Candidate root s stop) (sep : Separated (slice s.tokens s.pos stop))
-    (numbers : Numbers (slice s.tokens s.pos stop)) :
-    ∃ start tail, marks (slice s.tokens s.pos stop) = .raw start :: tail ∧
+theorem Candidate.trail (h : Candidate root s stop) (sep : Separated (spellings s.tokens s.pos stop))
+    (numbers : Numbers (spellings s.tokens s.pos stop)) :
+    ∃ start tail, marks (spellings s.tokens s.pos stop) = .raw start :: tail ∧
       start.text = "<" ∧ TrailParts 1 false tail := by
   have range := h.extent
   have live : s.pos < s.tokens.size := by omega
-  have begin_ : s.tokens[s.pos].text = "<" := by simpa [token,live] using h.2.1
-  rw [slice_cons _ live range.1] at sep numbers ⊢
+  have begin_ := h.opener live
+  rw [spellings_cons _ live range.1] at sep numbers ⊢
   have walk := (h.2.2.1.trail (by decide)).parts sep (List.forall_mem_cons.mp numbers).2
   simp [ready,begin_,Pending] at walk
-  refine ⟨s.tokens[s.pos],_,?_,begin_,walk⟩
+  refine ⟨s.tokens[s.pos].operandName,_,?_,begin_,walk⟩
   simp [marks,emit,begin_]
 
 end ViveProofs.Parser.Applications

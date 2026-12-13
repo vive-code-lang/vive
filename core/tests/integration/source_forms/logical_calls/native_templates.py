@@ -200,6 +200,7 @@ pub fn caller() -> a b c:word
 type Lane<T> = T
 fn copy(n:word):word => n
 pub fragment Read(place x, place y, place z, syntax Shape)
+  guard Lane<Tag>.max.bits == 255
   x = Lane<Shape>.max.bits
   invoke copy(Lane<Tag>.bit_width, y)?
   Tag:Tag := Tag.max
@@ -214,6 +215,31 @@ pub fn caller() -> a b c:word
 """, [])
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
+
+    def test_fragment_counts_and_members_keep_catalog_origins(self):
+        provider = self.work / "provider.vive"
+        provider.write_text("""codes Tag = A=3 B=4
+pub fragment Read(place x, place y, place z, syntax Alias)
+  Tag:word := 9
+  A:word := 10
+  static expand key in [g]
+    guard sizeof<u8[Ta{key}.len]>() == 2
+  guard Tag::A in Tag::[A,B]
+  x = sizeof<u8[Tag.len]>()
+  y = sizeof<u8[Alias.len]>()
+  z = Tag +% A +% Alias::A
+""")
+        fn = self.export("""import provider (Read)
+codes Tag = A=7
+pub fn caller() -> a b c:word
+  expand Read(a, b, c, Tag)
+""", [])
+        self.assertEqual(observe(fn), (2, 1, 26))
+        self.check_framed("sourceProgram")
+        provider.write_text(provider.read_text().replace("codes Tag = A=3 B=4", "")
+                            .replace("  guard Tag::A in Tag::[A,B]", ""))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "'Tag' is not in the template's defining scope")
 
     def test_fragment_generated_names_keep_private_roots(self):
         (self.work / "provider.vive").write_text("""type Tag_a = u8

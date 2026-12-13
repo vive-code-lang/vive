@@ -2980,9 +2980,13 @@ or deliberately lazy expression. For `fragment F(syntax T, input:T)`
 the caller supplies the type. An eager input can name a compound
 type such as `row:T[count]` or `part:view<T>`. Supply `count` as an
 earlier static input. A literal type name belongs to the declaration,
-even inside an application or array. Runtime inputs and private places
-do not shadow these names. Substitution preserves grouping and private
-names through `..`. For example, with `syntax read`, the argument
+even inside an application or array. For example, `Lane<Tag>.max.bits`
+uses the declared type `Tag` even if a runtime input or private place
+shares its name. A catalog in `Tag::Member` or `u8[Tag.len]` follows
+the same rule inside `static expand`. If you pass `Tag` for `syntax Alias`,
+the count in `u8[Alias.len]` uses the caller's catalog. A place named
+`x4` leaves `0x4` intact, and `0 x4` remains two tokens. Substitution preserves
+grouping and private names through `..`. With `syntax read`, the argument
 `(next(edit counter)?)` changes the counter each time execution reaches
 a use of `read`. A skipped branch leaves the counter alone.
 

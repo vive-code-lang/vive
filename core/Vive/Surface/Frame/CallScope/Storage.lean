@@ -175,8 +175,10 @@ def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String :
   if root == spelling then return key
   return key ++ s.nominals.annotation (spelling.drop root.length)
 
-def typeName? (s : Callables) : Option TypeLookup :=
-  if s.definitions.isEmpty then none else some (Dimension.lookup s.nominals s.typeAt?)
+/-- Headers use indexed counts. The expanded body evaluates counts
+    after static substitution, while each token still has its owner. -/
+def typeName? (s : Callables) (bindCounts := Dimension.lookup s.nominals) : Option TypeLookup :=
+  if s.definitions.isEmpty then none else some (bindCounts s.typeAt?)
 
 end Callables
 

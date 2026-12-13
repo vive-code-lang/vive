@@ -85,8 +85,16 @@ pub record Grid cells:Tile[Width.len]
         assert observe(fn)[0] == 20
 
     def test_count_token_boundaries(self):
+        fragment = """fragment Read(place dst)
+  x4:word := 9
+  dst = sizeof<u8[0x4]>() +% x4
+pub fn caller() -> n:word
+  expand Read(n)
+"""
+        assert observe(self.export(fragment, []))[0] == 13
         file = self.work / "split.vive"
         for source in (
+            fragment.replace("0x4", "0 x4"),
             "pub fn caller(n:word):word => sizeof<u8[1 2]>() +% n",
             "type Row = u8[12+3]\npub fn caller(row:&array<u8,1 2+3>):word => row.len",
         ):

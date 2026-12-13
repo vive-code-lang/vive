@@ -190,10 +190,11 @@ where
       -- Within a subset, qualify bare names and leave list punctuation
       -- to the ordinary membership parser.
       let context := codes.atSite (subset.elim token.toSite Prod.snd)
+      let name := token.operandName.text
       let label := match subset with
-        | none => Codes.codeAt? token.text tokens i context
+        | none => Codes.codeAt? name tokens i context
         | some (family,_) =>
-          if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
+          if token.text == "," || token.text == "]" then none else some ⟨family,name,0,.ordinal⟩
       if let some ⟨name,member,extra,read⟩ := label then
         go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
           (← context.expand path result token name member read readCell)

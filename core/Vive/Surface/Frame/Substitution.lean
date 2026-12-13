@@ -87,7 +87,7 @@ structure Step where
   value? : Option (Nat × String) := none
 
 /-- Scan one token. A symbol or explicit {name} interpolation can name
-    a binding. Comments, quoted bytes and backtick strings are copied. -/
+    a binding. Copy numerals, comments, quoted bytes and backtick strings. -/
 def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none) : Step :=
   let c := s.get i
   let j := s.next i
@@ -98,6 +98,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
     let name := s.extract i stop
     if (name == "b" || name == "be") && s.get stop == '"' then {stop}
     else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx)).map (fun v => (name.length,v))⟩
+  else if c.isDigit then {stop := nameEnd s j}
   else if c == '{' then
     let stop := nameEnd s j
     let name := s.extract j stop

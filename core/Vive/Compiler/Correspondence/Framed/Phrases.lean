@@ -103,13 +103,14 @@ structure SyntaxContext where
   callable? : Token → Option Frame.Callable := fun _ => none
   views : Frame.Callables.InputViews := {}
   enclosingExit? : Option Frame.LogicalExits := none
+  typeName? : Option Surface.TypeLookup := views.calls.typeName?
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places,
    encoding? := ctx.views.shapes.encoding? ctx.views.calls,
-   typeName? := ctx.views.calls.typeName?, fieldNames := ctx.fieldNames,
+   typeName? := ctx.typeName?, fieldNames := ctx.fieldNames,
    scalarEndpoint? := ctx.scalarEndpoint?}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do

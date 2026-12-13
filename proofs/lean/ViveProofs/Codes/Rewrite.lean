@@ -16,7 +16,8 @@ open Vive.Surface (Site Token failAt)
   | _ => none
 
 def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? t.text codes <|> writtenLabel t.text 2 xs
+  let name := t.operandName.text
+  let ref ← CodeLabel.joined? name codes <|> writtenLabel name 2 xs
   if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
       && ref.read == .ordinal && Vive.Identifier.valid ref.member then
     if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
@@ -32,7 +33,7 @@ def reference (codes : Codes) (subset : Option (String × Site)) (t : Token) (ta
   match subset with
   | none => label (atRef codes subset t) t tail
   | some (family,_) =>
-    if t.text == "," || t.text == "]" then none else some ⟨family,t.text,0,.ordinal⟩
+    if t.text == "," || t.text == "]" then none else some ⟨family,t.operandName.text,0,.ordinal⟩
 
 def token (source : Token) (n : Nat) := {source with text := toString n}
 
@@ -59,7 +60,7 @@ private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
 termination_by ts.size - i
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :
-    Codes.codeAt? ts[i].text ts i codes = label codes ts[i] (ts.toList.drop (i+1)) := by
+    Codes.codeAt? ts[i].operandName.text ts i codes = label codes ts[i] (ts.toList.drop (i+1)) := by
   unfold Codes.codeAt? label
   rw [marker]
   simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_assoc]

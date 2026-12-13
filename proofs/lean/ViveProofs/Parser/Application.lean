@@ -42,10 +42,10 @@ def Follower (t : Option Token) : Prop :=
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
 inductive Look (ts : Array Token) : Nat → Nat → Bool → Nat → Prop
-  | close (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d 0 inCount)
+  | close (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d 0 inCount)
       (after : Follower ts[p+1]?) : Look ts p d inCount (p+1)
-  | next (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d (n+1) inCount)
-      (rest : Look ts (p+1) (n+1) (if inCount then ts[p].text != "]" else ts[p].text == "[") end_) : Look ts p d inCount end_
+  | next (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d (n+1) inCount)
+      (rest : Look ts (p+1) (n+1) (if inCount then ts[p].operandName.text != "]" else ts[p].operandName.text == "[") end_) : Look ts p d inCount end_
 
 private theorem follower_iff (x : Option Token) :
     x.any (fun t => t.text == "(" || t.text == ".") = true ↔ Follower x := by
@@ -85,8 +85,28 @@ theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size
     · simp [Follower,Array.getElem?_eq_none (Nat.le_of_not_gt last)] at after
   | next _ _ _ ih => exact ⟨by omega,ih.2⟩
 
-def words (ts : Array Token) (start stop : Nat) : List String :=
-  ((ts.toList.drop start).take (stop-start)).map (·.text)
+def slice (ts : Array Token) (start stop : Nat) := (ts.toList.drop start).take (stop - start)
+
+/-- Each argument retains the original spelling at its source site. -/
+def spellings (ts : Array Token) (start stop : Nat) :=
+  (slice ts start stop).map Token.operandName
+
+theorem spellings_sites (ts : Array Token) (start stop : Nat) :
+    (spellings ts start stop).map Token.toSite = (slice ts start stop).map Token.toSite := by
+  rw [spellings,List.map_map]
+  apply List.map_congr_left
+  intro t _
+  unfold Function.comp Token.operandName
+  repeat' first | split | rfl
+
+theorem spellings_cons (ts : Array Token) (here : start < ts.size) (nonempty : start < stop) :
+    spellings ts start stop = ts[start].operandName :: spellings ts (start+1) stop := by
+  unfold spellings slice
+  rw [List.drop_eq_getElem_cons (show start < ts.toList.length by simpa), show stop-start = (stop-(start+1))+1 by omega]
+  simp
+
+def words (ts : Array Token) (start stop : Nat) :=
+  (spellings ts start stop).map (·.text)
 
 /-- The opener touches the authored name. Generated tokens at the
     same site can share a column. No declarations affect this choice. -/
@@ -94,11 +114,14 @@ def Candidate (root : Token) (s : Cursor) (stop : Nat) :=
   (token s).line = root.line ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
     ((token s).column = root.endColumn ∨ (token s).column = root.column)
 
+theorem Candidate.opener (h : Candidate root s stop) (live : s.pos < s.tokens.size) :
+    s.tokens[s.pos].operandName.text = "<" := by
+  have raw : s.tokens[s.pos].text = "<" := by simpa [token,live] using h.2.1
+  rw [operandName_self _ (by rw [raw]; decide),raw]
+
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
-    words ts p stop = ts[p].text :: words ts (p+1) stop := by
-  unfold words
-  rw [List.drop_eq_getElem_cons (show p < ts.toList.length by simpa), show stop-p = (stop-(p+1))+1 by omega]
-  simp
+    words ts p stop = ts[p].operandName.text :: words ts (p+1) stop := by
+  simp only [words,spellings_cons ts here end_,List.map_cons]
 
 private def starts (w : String) := if w = "<" then 1 else 0
 private def ends (w : String) := if w = ">" then 1 else if w = ">>" then 2 else 0
@@ -123,7 +146,7 @@ private theorem Look.balance (h : Look ts p depth inCount stop) :
   induction h with
   | close here step _ =>
     rw [words_cons here (by omega)]
-    simpa [words,opens,closes] using step.counts
+    simpa [words,spellings,slice,opens,closes] using step.counts
   | next here step rest ih =>
     have more := rest.extent.1
     rw [words_cons here (by omega),opens_cons,closes_cons]
@@ -136,11 +159,11 @@ private theorem Look.before (h : Look ts p depth inCount stop) (positive : depth
   | @close p d dim here step _ =>
     have eq : p = i := by omega
     subst i
-    simpa [words,opens,closes]
+    simpa [words,spellings,slice,opens,closes]
   | @next p d n dim stop here step rest ih =>
     by_cases same : p = i
     · subst i
-      simpa [words,opens,closes]
+      simpa [words,spellings,slice,opens,closes]
     rw [words_cons here (by omega),opens_cons,closes_cons]
     have eq := step.counts
     have more := ih (by omega) (by omega) right
@@ -151,10 +174,10 @@ private theorem Look.before (h : Look ts p depth inCount stop) (positive : depth
 theorem Candidate.balanced (h : Candidate root s stop) :
     opens (words s.tokens s.pos stop) = closes (words s.tokens s.pos stop) ∧
       ∀ i, s.pos < i → i < stop → closes (words s.tokens s.pos i) < opens (words s.tokens s.pos i) := by
-  obtain ⟨_,start,tail,_⟩ := h
+  have tail := h.2.2.1
   have extent := tail.extent
   have pos : s.pos < s.tokens.size := by omega
-  have eq : s.tokens[s.pos].text = "<" := by simpa [token,pos] using start
+  have eq := h.opener pos
   constructor
   · rw [words_cons pos (by omega),eq,opens_cons,closes_cons]
     simpa [starts,ends] using tail.balance

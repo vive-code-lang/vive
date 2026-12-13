@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Grammar.Shapes
+import ViveProofs.Parser.Family.Grammar.Private
 
 /-! Project balanced type argument groups from the production lookahead
     to the named EBNF rule, with each shift used as two delimiters. -/
@@ -174,10 +175,10 @@ private theorem derivation (forms : Supplies g (argumentShapes marked)) {t : Tok
     expansion. Every split corresponds to the two closers of nested
     type argument lists. -/
 theorem Candidate.grammar (h : Candidate root s stop) (forms : ArgumentForms g)
-    (sep : Separated (slice s.tokens s.pos stop))
-    (numbers : Numbers (slice s.tokens s.pos stop)) :
-    Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) := by
-  let raw := slice s.tokens s.pos stop
+    (sep : Separated (spellings s.tokens s.pos stop))
+    (numbers : Numbers (spellings s.tokens s.pos stop)) :
+    Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (spellings s.tokens s.pos stop) := by
+  let raw := spellings s.tokens s.pos stop
   refine ⟨marks raw,expanded _,?_⟩
   obtain ⟨t,tail,shape,start,h⟩ := h.trail sep numbers
   rw [show marks raw = .raw t :: tail from shape]
@@ -185,7 +186,16 @@ theorem Candidate.grammar (h : Candidate root s stop) (forms : ArgumentForms g)
 
 theorem Candidate.lexed_grammar (h : Candidate root s stop) (forms : ArgumentForms g)
     (sep : Separated (slice s.tokens s.pos stop)) (source : lex path text line = .ok s.tokens) :
-    Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) :=
-  h.grammar forms sep (Numbers.located (Grammar.Lexer.lex_located source)).slice
+    Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) := by
+  have same : spellings s.tokens s.pos stop = slice s.tokens s.pos stop := by
+    unfold spellings
+    have plain : ∀ t ∈ slice s.tokens s.pos stop, t.operandName = id t := by
+      intro t mem
+      exact operandName_self _ (Family.private_inaccessible
+        (Grammar.Lexer.lex_member source (List.mem_of_mem_drop (List.mem_of_mem_take mem))))
+    simpa only [List.map_id] using List.map_congr_left plain
+  have numbers := (Numbers.located (Grammar.Lexer.lex_located source)).slice (p := s.pos) (stop := stop)
+  rw [←same] at sep numbers ⊢
+  exact h.grammar forms sep numbers
 
 end ViveProofs.Parser.Applications

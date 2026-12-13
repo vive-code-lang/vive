@@ -45,6 +45,7 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     let key := String.mk (c::name)
     if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
     else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier)) locals (width (c::cs))⟩
+  else if c.isDigit then ⟨c::name,none⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
       match interpolation env (String.mk name) q.embedded with
@@ -181,6 +182,8 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   split
   · dsimp only [name,more] at *
     split <;> simp [Segment.atByte,j,Nat.add_assoc]
+  split
+  · simp [Segment.atByte,j,name,Nat.add_assoc]
   split
   · dsimp only [name,more] at *
     split

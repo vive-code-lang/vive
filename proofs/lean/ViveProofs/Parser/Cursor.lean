@@ -10,6 +10,10 @@ namespace ViveProofs.Parser
 open Vive.Surface
 open scoped Pass.Recursion
 
+theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
+    t.operandName = t := by
+  simp [Token.operandName,Token.privateSpelling?,plain]
+
 def token (s : Cursor) (offset : Nat := 0) : Token :=
   (s.tokens[s.pos + offset]?).getD s.tokens.back!
 
@@ -113,8 +117,8 @@ end Span
 
 /-- A numeral ends at a type delimiter or operator, or at the end of the span. -/
 def WholeNumbers (ts : Array Token) (first stop : Nat) : Prop :=
-  ∀ i, first ≤ i → i+1 < stop → ts[i]!.text.front.isDigit →
-    ¬(ts[i+1]!.text.front.isAlphanum ∨ ts[i+1]!.text.front = '_')
+  ∀ i, first ≤ i → i+1 < stop → ts[i]!.operandName.text.front.isDigit →
+    ¬(ts[i+1]!.operandName.text.front.isAlphanum ∨ ts[i+1]!.operandName.text.front = '_')
 
 theorem splitNumber_iff (ts : Array Token) (first stop : Nat) :
     Parser.splitNumber? ts first stop = none ↔ WholeNumbers ts first stop := by

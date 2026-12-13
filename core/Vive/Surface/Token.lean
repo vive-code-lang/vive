@@ -133,6 +133,14 @@ def Token.privateSpelling? (t : Token) (name : String) : Option String :=
     | _ => none
   else none
 
+/-- Read a type, catalog member or named argument at its authored site.
+    A place with the same name keeps its private identity. -/
+@[inline] def Token.operandName (t : Token) : Token :=
+  if t.role matches .ordinary then t else
+  match t.privateSpelling? t.text with
+  | some key => {t with text := key, role := .ordinary}
+  | none => t
+
 /-- A qualified input and an imported callable can share a spelling.
     Recover the authored path when the parser selects a call. -/
 def Token.callee (t : Token) : Token :=

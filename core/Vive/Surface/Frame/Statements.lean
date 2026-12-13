@@ -288,7 +288,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
       path,tokens,placeNames := scope
       values?
       encoding? := shapes.encoding? calls
-      typeName? := calls.typeName?
+      typeName? := calls.typeName? (Dimension.declared codes)
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name

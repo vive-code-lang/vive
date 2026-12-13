@@ -109,7 +109,7 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
-    return (← substitute ts.toArray ts.length read).toList}
+    return (← substitute ts.toArray ts.length fun count => read (count.map Token.operandName)).toList}
 
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
   if env.isEmpty then {name?} else withCounts name? fun count =>
