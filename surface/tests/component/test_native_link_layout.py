@@ -11,8 +11,10 @@ from unittest.mock import patch
 from surface.tools import cli
 from surface.tools import native_library, native_link_layout
 
-SOURCE = ('module layout; pub domain N=0..9; '
-          'pub run(x:N)->N{return x;} pub other(x:N)->N{return x;}')
+SOURCE = '''pub domain N = 0..=9
+pub fn run(x:N):N => x
+pub fn other(x:N):N => x
+'''
 COMPACT_FLAGS = ['-Wl,--fatal-warnings', '-Wl,--strip-all', '-Wl,-z,noseparate-code']
 
 
@@ -29,7 +31,7 @@ class NativeLinkLayout(unittest.TestCase):
             args = SimpleNamespace(source=source, output=output, inputs='[]', source_map=None,
                 export_name=None, entry=None if grouped else 'run',
                 entries=['run', 'other'] if grouped else None,
-                core_library=None, calls='inline', opt=opt)
+                core_library=None, opt=opt)
             # Omission exercises callers using the pre-option namespace too.
             if layout is not None: args.link_layout = layout
 
@@ -65,7 +67,7 @@ class NativeLinkLayout(unittest.TestCase):
                 commands, manifest, _ = self.build(grouped=grouped)
                 cc, = [row for row in commands if row[0] == 'fixture-cc']
                 self.assert_layout(cc, '2', compact=False)
-                common = {'schema_version', 'status', 'format', 'library', 'header', 'calls',
+                common = {'schema_version', 'status', 'format', 'library', 'header',
                           'optimization', 'source_revision', 'files', 'transport'}
                 self.assertEqual(set(manifest), common | ({'entries'} if grouped else
                                  {'entry', 'symbol', 'api', 'fingerprint'}))
