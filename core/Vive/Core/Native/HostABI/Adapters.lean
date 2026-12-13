@@ -30,6 +30,7 @@ def Parameter.consumed (ty cpp name : String) : Parameter := .wrapped ty cpp nam
   | .range t i .. => [field (t ++ " *") s!"p{i}", field "size_t " s!"n{i}"]
 
 def Parameter.c := Parameter.physical (fun ty name => ty ++ name)
+private def Parameter.raw := Parameter.physical fun _ name => name
 
 /-- Use the same physical arguments for C declarations and dynamic clients. -/
 structure Prototype where
@@ -104,10 +105,6 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
     "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
     "}"] ++ extra ++ ["} }"] ++ entry ++ ["#endif",""])
 
-private def Parameter.raw : Parameter → List String
-  | .single _ n | .pointer _ n | .wrapped _ _ n _ | .reader _ _ n => [n]
-  | .range _ i .. => [s!"p{i}", s!"n{i}"]
-
 /-- A pointer publishes its pointee. A lender publishes the typed C++ value
     represented by the raw descriptor. -/
 private def Parameter.resultSlot? : Parameter → Option String
@@ -181,8 +178,7 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
     if loaned p then p.keys else
     match p with
     | .range _ i .. => [⟨descriptor i ++ " ",p.field,p.field⟩]
-    | .reader ty _ n => [⟨ty ++ " ",n,n⟩]
-    | .pointer ty n | .wrapped ty _ n _ | .single ty n => [⟨ty,n,n⟩]
+    | _ => p.physical fun ty name => ⟨ty,name,name⟩
   { symbol, abi, addresses, arguments, loans,
     fields := stored.map fun x => x.ty ++ x.name ++ ";",
     save := stored.map fun x => s!"  frame->{x.name} = {x.value};",
@@ -193,11 +189,12 @@ def frameImports (names : List String) :=
   "namespace detail { " ++ String.intercalate " " (names.map fun name => "using ::" ++ name ++ ";") ++ " }"
 
 /-- Generated units can include a package header from a host provider. -/
-def frameStorage (tag fields : String) :=
-  let guardName := "VV_FRAME_" ++ tag
-  String.intercalate "\n" [
-    "#ifndef " ++ guardName, "#define " ++ guardName,
-    "struct " ++ tag ++ " { " ++ fields ++ " };", "#endif"]
+private def frameDecl (key tag fields worker : String) :=
+  let guardName := "VV_FRAME_" ++ key
+  "#ifndef " ++ guardName ++ "\n#define " ++ guardName ++ "\nstruct " ++ tag ++
+    " { " ++ fields ++ " };\n" ++ worker ++ "#endif"
+
+def frameStorage (tag fields : String) := frameDecl tag tag fields ""
 
 namespace BoundFrame
 
@@ -216,32 +213,33 @@ def sameAddresses (b : BoundFrame) : Std.HashMap String String := Id.run do
 
 def tag (b : BoundFrame) := "vv_bound_" ++ b.symbol
 
-def storageDecl (tag : String) (fields : List String) :=
-  "struct " ++ tag ++ " { " ++ String.intercalate " " fields ++ " };"
-
 def storage (b : BoundFrame) := frameStorage b.tag (String.intercalate " " ("uintptr_t owner;" :: b.fields))
 
-def bindSignature (b : BoundFrame) :=
-  "bool vv_bind_" ++ b.symbol ++ "(" ++
-    cParameters (("struct " ++ b.tag ++ " *frame") :: b.addresses.flatMap Parameter.c) ++ ")"
+private def withFrame (entry frame : String) (args : List String) :=
+  args.foldl (fun s arg => s ++ ", " ++ arg) (entry ++ "(" ++ frame) ++ ")"
+
+private def signature (entry frame : String) (params : List Parameter) :=
+  withFrame ("bool " ++ entry) frame (params.flatMap Parameter.c)
+
+private def bindEntry (b : BoundFrame) := "vv_bind_" ++ b.symbol
+private def frameParam (b : BoundFrame) := "struct " ++ b.tag ++ " *frame"
+
+def bindSignature (b : BoundFrame) := signature b.bindEntry b.frameParam b.addresses
 
 def load (b : BoundFrame) (uses : String → Bool := fun _ => true) :=
   b.addresses.filterMap fun p =>
     if (p matches .range ..) || !uses p.field || b.loans.contains p.field then none
     else some s!"  {p.c.head!} = frame->{p.field};"
 
-private def signature (b : BoundFrame) (entry frame : String) :=
-  "bool " ++ entry ++ "(" ++ cParameters (frame :: b.arguments.flatMap Parameter.c) ++ ")"
-
 private def runEntry (b : BoundFrame) := "vv_run_" ++ b.symbol
-def runSignature (b : BoundFrame) := b.signature b.runEntry "const void *context"
+def runSignature (b : BoundFrame) := signature b.runEntry "const void *context" b.arguments
 
 def live (b : BoundFrame) : List String :=
   [s!"  const struct {b.tag} *frame = (const struct {b.tag} *)context;",
    "  if (frame->owner != (uintptr_t)frame) return false;"] ++ b.checks
 
 private def execution (b : BoundFrame) := "vv_exec_" ++ b.symbol
-def executeAs (b : BoundFrame) (name : String) := b.signature b.execution ("const struct " ++ b.tag ++ " *" ++ name)
+def executeAs (b : BoundFrame) (name : String) := signature b.execution ("const struct " ++ b.tag ++ " *" ++ name) b.arguments
 def executeSignature (b : BoundFrame) := b.executeAs "frame"
 
 def declareStorage (b : BoundFrame) (declared : Bool) :=
@@ -252,9 +250,7 @@ def declaration (b : BoundFrame) (declared := false) :=
 
 /-- An immutable frame confined to one activation. -/
 def localDecl (b : BoundFrame) :=
-  let guard := "VV_FRAME_" ++ b.symbol
-  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, storageDecl b.tag b.fields,
-    hidden b.executeSignature ++ ";", "#endif"]
+  frameDecl b.symbol b.tag (String.intercalate " " b.fields) (hidden b.executeSignature ++ ";\n")
 
 def stackValue (b : BoundFrame) (name : String) (actuals : List String) :=
   let init := b.addresses.zipWith (fun param arg => match param with
@@ -269,7 +265,7 @@ def temporary (b : BoundFrame) : List String :=
     ["  frame->owner = (uintptr_t)frame;"]
 
 def invoke (b : BoundFrame) (frame : String) (actuals : List String) :=
-  "  return " ++ b.execution ++ "(" ++ String.intercalate ", " (frame :: actuals) ++ ");\n}"
+  "  return " ++ withFrame b.execution frame actuals ++ ";\n}"
 
 def forward (b : BoundFrame) := b.invoke "frame" (b.arguments.flatMap Parameter.raw)
 
@@ -299,28 +295,26 @@ private def calls (b : BoundFrame) : List String :=
     "    if (!::vive::borrowed::bind(" ++ String.intercalate ", " bindings ++ ")) return false;",
     "  }", run, "}" ]
 
-private def cCall (b : BoundFrame) (retained : Bool) :=
-  let args := ("struct " ++ b.tag ++ " *frame") :: b.abi.flatMap Parameter.c
+private def cCalls (b : BoundFrame) :=
   let same := b.sameAddresses
-  let check := b.addresses.filter fun p => !retained || b.loans.contains p.field
-  let live := ("frame->owner == (uintptr_t)frame") :: check.map fun p => same[p.field]!
-  let name := if retained then "vv_call_retained_" else "vv_call_bound_"
-  let bind := String.intercalate ", " ("frame" :: b.addresses.flatMap Parameter.raw)
-  let run := String.intercalate ", " ("frame" :: b.arguments.flatMap Parameter.raw)
-  String.intercalate "\n" [
-    "static inline bool " ++ name ++ b.symbol ++ "(" ++ cParameters args ++ ") {",
-    "  if (!(" ++ String.intercalate " && " live ++ ")) {",
-    "    if (!vv_bind_" ++ b.symbol ++ "(" ++ bind ++ ")) return false;", "  }",
-    "  return " ++ b.runEntry ++ "(" ++ run ++ ");", "}"]
+  let params := withFrame b.symbol b.frameParam (b.abi.flatMap Parameter.c)
+  let bind := withFrame b.bindEntry "frame" (b.addresses.flatMap Parameter.raw)
+  let run := withFrame b.runEntry "frame" (b.arguments.flatMap Parameter.raw)
+  let call := fun name (watched : List Parameter) =>
+    let live := "frame->owner == (uintptr_t)frame" :: watched.map fun p => same[p.field]!
+    "static inline bool " ++ name ++ params ++ " {\n  if (!(" ++ String.intercalate " && " live ++
+      ")) {\n    if (!" ++ bind ++ ") return false;\n  }\n  return " ++ run ++ ";\n}"
+  call "vv_call_bound_" b.addresses ++ "\n" ++
+    if b.loans.isEmpty then "" else call "vv_call_retained_" (b.addresses.filter fun p => b.loans.contains p.field)
 
 def header (b : BoundFrame) (protectCancellation : Bool) :=
   let spec := noexceptFor protectCancellation
   let method := fun (name symbol : String) (params : List Parameter) (qualifier : String) =>
     "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ")" ++ qualifier ++ " {\n" ++
-    "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
-  let inputs := b.arguments.map fun p => match p with
-    | .range t .. => t ++ " (&)[]"
-    | .single ty _ | .pointer ty _ | .wrapped ty _ _ _ | .reader ty _ _ => ty.trim
+    "        return detail::" ++ withFrame symbol "&frame_" (params.flatMap Parameter.raw) ++ ";\n    }"
+  let inputs := b.arguments.flatMap fun p => match p with
+    | .range t .. => [t ++ " (&)[]"]
+    | _ => p.physical fun ty _ => ty.trim
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
     s!"#ifndef VV_BOUND_CALL_{b.symbol}",
@@ -328,17 +322,17 @@ def header (b : BoundFrame) (protectCancellation : Bool) :=
     b.storage, cLinkage (b.bindSignature ++ ";"),
     "#ifdef __cplusplus", "extern \"C\" " ++ b.runSignature ++ spec ++ ";",
     "#else", b.runSignature ++ ";", "#endif",
-    b.cCall false, if b.loans.isEmpty then "" else b.cCall true,
+    b.cCalls,
     "#ifdef __cplusplus", "extern \"C++\" { namespace vive {",
     "template<auto Entry> class bound_call;",
-    "namespace detail { struct bound_access; }", frameImports [b.tag, "vv_bind_" ++ b.symbol, b.runEntry],
+    "namespace detail { struct bound_access; }", frameImports [b.tag, b.bindEntry, b.runEntry],
     "template<> class bound_call<&" ++ b.symbol ++ "> {",
     "    friend struct detail::bound_access;",
     "    static constexpr auto run = &detail::" ++ b.runEntry ++ ";",
     "    detail::" ++ b.tag ++ " frame_{};",
     "public:", "    using vv_inputs = void(" ++ cParameters inputs ++ ");",
     "    void reset() noexcept { frame_.owner = 0; }",
-    method "bind" ("vv_bind_" ++ b.symbol) b.addresses " noexcept",
+    method "bind" b.bindEntry b.addresses " noexcept",
     method "operator()" b.runEntry b.arguments (" const" ++ spec),
     "};", "} }", "#endif", "#endif", ranges]
 
