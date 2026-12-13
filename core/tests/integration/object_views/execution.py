@@ -229,6 +229,11 @@ def record_fields(dll, probe):
         changed = data if expected is None else first + expected + bytes(8)
         copy_history(data, (index,), None if expected is None else -2, changed)
 
+    swap = probe('swap_pairs', word, word, word)
+    table = struct.pack('=4I', 1, 2, 3, 4)
+    swap(table * 2, (1, 1), 2, table + struct.pack('=4I', 2, 1, 4, 3))
+    swap(table, (1, 1), None, table)
+
     field_edit = probe('field_edit', word, word)
     entry = row + bytes(8)
     other = b'\x01' + entry[1:]
@@ -243,7 +248,8 @@ def record_fields(dll, probe):
     shift(src, (2,), 4, marked + marked + other + other)
     shift(src, (5,), None, src)
     shift(src, (0,), None, marked + marked + entry + other)
-    shift(entry + invalid + entry + other, (2,), None, entry + invalid + other + other)
+    padded = entry[:1] + b'\xcd' + entry[2:]
+    shift(entry + invalid + padded + other, (2,), None, entry + invalid + other[:1] + padded[1:] + other)
     for first, index, result, expected in [
         (entry, 0, 1, edited + other), (entry, 1, 2, entry + edited),
         (invalid, 0, None, invalid + other), (entry, 2, None, entry + other),

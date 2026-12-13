@@ -53,7 +53,7 @@ private theorem within {d : Proc} {entry row : Row} {xs : List Nat}
     have passed := state.slot k
     rw [hit] at passed
     obtain ⟨_,_,same⟩ := passed
-    exact ⟨idx,v,beq_iff_eq.mp permit,same.symm.trans live,covered⟩
+    exact ⟨idx,1,v,beq_iff_eq.mp permit,same.symm.trans live,by simpa using covered⟩
   next => contradiction
 
 private theorem installed (accepted : Allowed d entry row xs ws)

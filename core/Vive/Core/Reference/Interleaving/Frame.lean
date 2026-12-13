@@ -4,6 +4,7 @@ import Vive.Core.Reference.SlotRelation
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.Interleaving.Values
+import Vive.Core.Typing.Objects
 
 namespace Vive.Core.Reference.Interleaving
 
@@ -21,11 +22,14 @@ theorem WordHome.readable (h : WordHome.holds home v) :
   unfold holds at h
   split at h <;> first | exact .inl h | exact .inr h
 
+deriving instance Hashable for ObjectShape
+
 /-- An owner or loan carries its formal index across moves and
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
   | empty
   | scalar (kind : Scalar)
+  | decoded (shape : ObjectShape)
   | product (fields : List Scalar)
   | localRef (fields : Fields)
   | reference (i : Nat) (fields : Fields)
@@ -133,7 +137,7 @@ def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i 
   | .bytes => .bytes i false 1
   | .mutbytes => .bytes i true 1
   | .packedBytes w _ => .bytes i w 1
-  | .view _ t => .bytes i false (objectWidth records t)
+  | .view w t => .bytes i w (objectWidth records t)
   | .span => .words i .span
   | .owner => .words i .owner
   | .ref t => .reference i (fields t)
@@ -158,8 +162,13 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
     cases ty <;> first | contradiction | rfl
   · exact .inl rfl
 
-theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true 1) :
-    (q.decl.slots[i]!.ty.byteCarrier == .mutbytes) = true := by
+theorem grantWidth {row : Row} {i : Nat} (h : row[i]! = .bytes j true n) : widths row i = n := by
+  simp [widths,h,Cell.width]
+
+def editableAt (d : Proc) (i : Nat) := d.slots[i]!.ty.isExclusiveView
+
+theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : editableAt q.decl i := by
+  unfold editableAt
   have inside : i < (inputs p q).size := by
     by_cases h : i < (inputs p q).size
     · exact h
@@ -170,15 +179,16 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true 1) :
   rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
   simp only [Proc.slots,List.getElem_append_left arg]
   split at grant <;> try contradiction
-  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true 1) :
-      (ty.byteCarrier == .mutbytes) = true := by
+  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true n) :
+      ty.isExclusiveView := by
     cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> repeat' (first | contradiction | split at w)
-    all_goals simp_all [Ty.byteCarrier,Ty.bytesOf]
+    all_goals simp_all [Ty.isExclusiveView]
   exact fromKind grant
 
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
   | .empty => value = none
   | .scalar k => ∃ x, value = some x ∧ k.accepts x
+  | .decoded obj => ∃ v, value = some v ∧ ∃ data off, readObject obj data off = some v
   | .product ks => ∃ xs, value = some (.record xs) ∧ Entry.Values ks xs
   | .localRef fields => ∃ x, value = some (.reference x) ∧ fields.accepts x
   | .reference i fields => ∃ x, args[i]! = some (.reference x) ∧ value = args[i]! ∧ fields.accepts x
@@ -195,9 +205,7 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
 theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.present := by
   cases cell <;> simp only [holds] at h <;> simp [present]
   case empty => simp [h]
-  case scalar => obtain ⟨_,rfl,_⟩ := h; rfl
-  case product => obtain ⟨_,rfl,_⟩ := h; rfl
-  case localRef => obtain ⟨_,rfl,_⟩ := h; rfl
+  case scalar | product | decoded | localRef => obtain ⟨_,rfl,_⟩ := h; rfl
   case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
@@ -308,7 +316,7 @@ def reads (sizes : Widths) (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
   ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers (extent (sizes pos) v) r i
 
 def writes (row : Row) (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
-  ∃ (pos : Nat) (v : ByteView), row[pos]! = .bytes pos true 1 ∧ args[pos]! = some (.byteView v) ∧ covers v r i
+  ∃ (pos n : Nat) (v : ByteView), row[pos]! = .bytes pos true n ∧ args[pos]! = some (.byteView v) ∧ covers (extent n v) r i
 
 def Backed (sizes : Widths) (args : Slots) (m : Memory) : Prop :=
   ∀ (i : Nat) v, args[i]! = some (.byteView v) → valid m (extent (sizes i) v)

@@ -230,20 +230,29 @@ theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.objec
   · exact .inl same
   · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) ⟨region,lower,upper⟩ hit⟩
 
+theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = .ok i)
+    (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
+    let run := runOp policy s mem (.object (.project dst src index pr))
+    run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
+      ByteOrigin.Within (scale p pr.parent.layout.size) (scale v pr.layout.size) := by
+  simp only [runOp,objectOp,read,idx,bind,Except.bind,pure,Except.pure]
+  split
+  · exact .inl rfl
+  have bound := Nat.mul_le_mul_right pr.parent.layout.size (show i.toNat + 1 ≤ p.length by omega)
+  rw [Nat.add_mul,Nat.one_mul] at bound
+  split
+  · exact .inl rfl
+  · exact .inr ⟨_,rfl,rfl,by dsimp only [scale]; omega,by dsimp only [scale]; omega⟩
+
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
     out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
       v.region = p.region ∧ p.start ≤ v.start ∧ v.start + v.length * pr.layout.size ≤ p.start + p.length * pr.parent.layout.size := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
-  obtain ⟨idx,_,done⟩ := Result.bind_ok next
-  dsimp only at done
-  split at done
-  · cases done; exact .inl rfl
-  have bound := Nat.mul_le_mul_right pr.parent.layout.size (show idx.toNat + 1 ≤ p.length by omega)
-  split at done <;> cases done
-  · exact .inl rfl
-  · simp only [Nat.add_mul,Nat.one_mul] at bound
-    exact .inr ⟨p,_,read,rfl,rfl,by dsimp only; omega,by dsimp only; omega⟩
+  obtain ⟨_,idx,_⟩ := Result.bind_ok next
+  rcases projecting (dst := dst) (policy := policy) (mem := mem) read idx room with refused | ⟨v,success,within⟩
+  · cases raw.symm.trans refused; exact .inl rfl
+  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
 
 theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :

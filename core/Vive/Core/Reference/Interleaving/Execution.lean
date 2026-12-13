@@ -29,8 +29,10 @@ structure Prepared (c : Certificate p name) (args : Slots) (m : Memory) : Prop w
   exclusive : Exclusive c.widths c.proc.decl args
 
 theorem Prepared.apart {c : Certificate p name} (ok : Prepared c args m) :
-    Separated c.widths (inputs p c.proc) args :=
-  fun i j x y ne right => ok.exclusive i j x y ne (inputs_mutable right)
+    Separated c.widths (inputs p c.proc) args := by
+  intro i j n x y ne right
+  rw [←grantWidth right]
+  exact ok.exclusive i j x y ne (inputs_mutable right)
 
 structure Invariant (c : Certificate p name) (policy : RunPolicy) (args : Slots) (before : Memory)
     (task : Task) (now : Memory) : Prop where
@@ -103,7 +105,7 @@ theorem Invariant.shared {c : Certificate p name} (live : Invariant c policy arg
   intro source member v atSource r i byte
   cases List.mem_singleton.mp member
   apply live.memory.outside
-  rintro ⟨j,w,grant,actual,touched⟩
+  rintro ⟨j,_,w,grant,actual,touched⟩
   have diff : j ≠ k := by intro same; subst j; rw [shared] at grant; cases grant
   exact live.prepared.apart j k w v diff grant actual atSource r i touched byte
 

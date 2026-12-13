@@ -21,9 +21,9 @@ private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
 /-- Distinct live caller views cannot share a byte when one has exclusive
     access. Regions themselves can be shared. -/
 def ExclusivePair (sizes : Widths) (d : Proc) (s : Slots) (i j : Nat) : Prop :=
-  ∀ x y, i ≠ j → (d.slots[i]!.ty.byteCarrier == .mutbytes) = true →
+  ∀ x y, i ≠ j → editableAt d i →
     s[i]! = some (.byteView x) → s[j]! = some (.byteView y) →
-    ∀ r pos, covers x r pos → ¬covers (extent (sizes j) y) r pos
+    ∀ r pos, covers (extent (sizes i) x) r pos → ¬covers (extent (sizes j) y) r pos
 
 def Exclusive (sizes : Widths) (d : Proc) (s : Slots) : Prop := ∀ i j, ExclusivePair sizes d s i j
 
@@ -34,23 +34,24 @@ def Widths.passed (sizes : Widths) (xs : List Nat) (given : Widths) :=
   ∀ (i : Nat) (hi : i < xs.length), given i = sizes xs[i]
 
 private theorem disjoint {c : Arm p arm} (capture : c.captures d) (right : Parallel.Arm)
-    (same : Widths.passed sizes right.slots given)
+    (mine : Widths.passed sizes arm.slots c.widths) (same : Widths.passed sizes right.slots given)
     (separate : ∀ i ∈ arm.slots, ∀ j ∈ right.slots, i ≠ j)
     (allowed : ∀ i ∈ arm.slots, ∀ j ∈ right.slots, ExclusivePair sizes d s i j) :
     ∀ r i, c.writes s r i → ¬reads given (gather s right) r i := by
-  intro r i ⟨j,x,write,v,touched⟩ ⟨k,y,w,read⟩
+  intro r i ⟨j,n,x,write,v,touched⟩ ⟨k,y,w,read⟩
   obtain ⟨inside,hx⟩ := gather_origin v
   obtain ⟨other,hy⟩ := gather_origin w
-  have writable := (capture.2 ⟨j,inside⟩).2 write
+  have writable := (capture.2 ⟨j,inside⟩).2 (inputs_mutable write)
   have l := List.getElem_mem inside
   have r' := List.getElem_mem other
+  rw [←grantWidth write, show widths (inputs p c.proc) j = _ from mine j inside] at touched
   rw [same k other] at read
   exact allowed _ l _ r' x y (separate _ l _ r') writable hx hy r i touched read
 
 private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique : arm.slots.Nodup)
     (same : Widths.passed sizes arm.slots c.widths)
     (allowed : ExclusiveOn sizes d s arm.slots) : Separated c.widths (inputs p c.proc) (gather s arm) := by
-  intro i j x y different grant vx vy
+  intro i j n x y different grant vx vy
   obtain ⟨l,lx⟩ := gather_origin vx
   obtain ⟨r,ry⟩ := gather_origin vy
   have apart := List.pairwise_iff_getElem.mp unique
@@ -58,8 +59,8 @@ private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique 
     by_cases less : i < j
     · exact apart i j l r less
     · exact Ne.symm (apart j i r l (by omega))
-  rw [same j r]
-  exact allowed _ (List.getElem_mem l) _ (List.getElem_mem r) x y neq ((capture.2 ⟨i,l⟩).2 grant) lx ry
+  rw [←grantWidth grant, show widths (inputs p c.proc) i = _ from same i l,same j r]
+  exact allowed _ (List.getElem_mem l) _ (List.getElem_mem r) x y neq ((capture.2 ⟨i,l⟩).2 (inputs_mutable grant)) lx ry
 
 /-- Sibling separation follows from the caller's permissions and the
     checked capture map. There is no per-schedule hypothesis. -/
@@ -81,8 +82,8 @@ theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed sizes s m)
   exact ⟨left,right,fit _ ls,fit _ rs,
     separateInputs c.actuals.1 l ls fun i x j y => allowed i (lmem x) j (lmem y),
     separateInputs c.actuals.2 r rs fun i x j y => allowed i (rmem x) j (rmem y),
-    disjoint c.actuals.1 _ rs apart fun i x j y => allowed i (lmem x) j (rmem y),
-    disjoint c.actuals.2 _ ls (fun i hi j hj => Ne.symm (apart j hj i hi)) fun i x j y => allowed i (rmem x) j (lmem y)⟩
+    disjoint c.actuals.1 _ ls rs apart fun i x j y => allowed i (lmem x) j (rmem y),
+    disjoint c.actuals.2 _ rs ls (fun i hi j hj => Ne.symm (apart j hj i hi)) fun i x j y => allowed i (rmem x) j (lmem y)⟩
 
 /-- There is exactly one slot for each captured token. -/
 theorem Conserves.position (kept : Conserves entry row) (incoming : k ∈ tokens entry) :

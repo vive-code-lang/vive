@@ -33,8 +33,8 @@ theorem Frames.found {c : Worker p q} (stack : Frames c policy args base f input
 theorem Frames.rights {c : Worker p q} (stack : Frames c policy args base f input k current start ks ss) :
     Inherits base k := by
   induction stack with
-  | root => exact fun _ h => h
-  | call _ _ _ _ _ _ _ ih => exact fun i h => ih i (Scope.delegated h).1
+  | root => exact fun _ _ h => h
+  | call _ _ _ _ _ _ _ ih => exact fun i _ h => ih i (Scope.delegated h).1
 
 def Keeps (entry : Row) (args slots : Slots) :=
   ∃ row, Realizes args row slots ∧ Conserves entry row

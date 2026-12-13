@@ -9,29 +9,35 @@ open Entry
 open Scheduler (Activation Task World)
 
 def authorized (o : Origin) : Addresses :=
-  fun r i => ∃ (pos : Nat) (v : ByteView), (o.decl.slots[pos]!.ty.byteCarrier == .mutbytes) = true ∧
-    o.slots[pos]! = some (.byteView v) ∧ covers v r i
+  fun r i => ∃ (pos : Nat) (v : ByteView), editableAt o.decl pos ∧
+    o.slots[pos]! = some (.byteView v) ∧ covers (extent (o.sizes pos) v) r i
 
 theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,parents)))
     (windows : Windowed d row child.decl xs ws) (allowed : Permitted d row xs)
-    (fit : Fit [o] row slots) (write : writes (inputs p child) given r i) :
+    (input : Receives p child (rebase 1 row child.decl xs ws)) (fit : Fit [o] row slots) (write : writes (inputs p child) given r i) :
     authorized o r i := by
-  obtain ⟨j,v,right,live,whereAt⟩ := write
+  obtain ⟨j,width,v,right,live,whereAt⟩ := write
   rw [CallInventory.value_eq_join] at live
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
-  obtain ⟨edit,raw,_⟩ := windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)
-  obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
-    (fun _ hit pos => Nat.le_of_eq ((windows.units ⟨j,bound⟩ hit pos).trans raw))
+  have sized : width = strides row xs[j] := by
+    rw [←grantWidth right,input.widths]
+    exact rebase_width ⟨j,bound⟩
+  obtain ⟨edit,_,_⟩ := windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)
+  obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen (n := max 1 width)
+    (fun _ hit pos => Nat.le_trans (Nat.le_of_eq ((windows.units ⟨j,bound⟩ hit pos).trans sized.symm))
+      (Nat.le_max_right 1 width))
   obtain ⟨roots,w,n,shape,nonempty,below⟩ := fit.origin atSlot
   have grant := (allowed _ (List.getElem_mem bound) edit (by simp [shape,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
   obtain ⟨root,member⟩ := List.exists_mem_of_ne_nil roots nonempty
   obtain ⟨f,base,frame,held,within,allow⟩ := below root member
   cases List.mem_singleton.mp (List.mem_of_getElem? frame)
-  obtain ⟨mutable,one⟩ := allow writable
-  rw [one,extent_bytes] at within
-  exact ⟨_,base,mutable,held,whereAt.inside ((within.then (extent_contains n parent)).then part)⟩
+  have mutable := allow writable
+  simp only [strides,shape,Shape.width] at sized
+  rw [←sized] at within
+  simp only [ByteOrigin.extent_scale] at part
+  exact ⟨_,base,mutable,held,whereAt.inside (within.then part)⟩
 
 /-- A straight-line caller delegates to a complete certified graph.
     The caller may map the child's two answers onto either return. -/
@@ -140,7 +146,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid (Origin.en
       refine ⟨_,v,ran,?_,?_⟩
       · rw [same]; exact .refl
       rw [same]
-      refine .child (banks := #[]) child k rfl start (fun _ _ hit => writes_inside take windows allowed known hit) ?_
+      refine .child (banks := #[]) child k rfl start (fun _ _ hit => writes_inside take windows allowed input known hit) ?_
       intro tag out arrived
       obtain ⟨_,path,stop⟩ := arrived.path
       have done := History.call prior site take (procedure child.found) path stop

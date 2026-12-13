@@ -32,6 +32,7 @@ theorem Setup.runs {a : Activation} (rule : Setup row op next refuses)
       .ok (.active {a with frame := {a.frame with pc := if ok then y else n, slots := s},banks},w) := by
   cases rule
   case' data action => cases action
+  case' objects => cases ‹Projection _ _ _ _ _ _›
   all_goals simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,run,bind,Except.bind,pure,Except.pure]
 
 /-- Before the first fork, worker selection has no effect. Every step

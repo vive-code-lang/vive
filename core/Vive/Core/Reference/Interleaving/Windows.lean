@@ -6,14 +6,13 @@ import Vive.Core.Reference.WindowSeparation
 namespace Vive.Core.Reference.Interleaving.Entry
 
 def window (ws : List CallWindow) (j : Nat) := ws.find? (fun w => w.position == j)
-private def editable (d : Proc) (i : Nat) := d.slots[i]!.ty.byteCarrier == .mutbytes
 
 /-- Repeated actuals use the same window separation test as Core. -/
 def Windowed (caller : Proc) (row : Shapes) (callee : Proc) (xs : List Nat) (ws : List CallWindow) : Prop :=
   (ws.map (·.position)).Nodup ∧ xs.length = callee.args.length ∧
   (∀ w ∈ ws, w.position < xs.length ∧ row[xs[w.position]!]!.origin?.isSome = true ∧
     word row w.start = true ∧ word row w.count = true ∧ w.stride = strides row xs[w.position]!) ∧
-  ∀ i : Fin xs.length, editable callee i.val = true → editable caller xs[i] = true ∧ strides row xs[i] = 1 ∧
+  ∀ i : Fin xs.length, editableAt callee i.val = true → editableAt caller xs[i] = true ∧ 0 < strides row xs[i] ∧
     ∀ j : Fin xs.length, i.val ≠ j.val → xs[i] = xs[j] → windowsApart (window ws i.val) (window ws j.val) = true
 
 instance (d row f xs ws) : Decidable (Windowed d row f xs ws) := by unfold Windowed; infer_instance
@@ -80,13 +79,13 @@ theorem Frames.valid.issue (prior : Frames.valid o m) (fresh : Origin.valid f m)
     · cases List.mem_singleton.mp last; exact fresh
 
 private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
-  | some _, .bytes roots w n => .bytes ((frame,i)::roots) (w && editable d i) n
+  | some _, .bytes roots w n => .bytes ((frame,i)::roots) (w && editableAt d i) n
   | _, other => other
 
 def rebase (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) : Shapes :=
   Array.ofFn fun j : Fin xs.length => row[xs[j]]!.atWindow frame d j.val (window ws j.val)
 
-private theorem rebase_width (j : Fin xs.length) :
+theorem rebase_width (j : Fin xs.length) :
     strides (rebase frame row d xs ws) j.val = strides row xs[j] := by
   unfold strides
   rw [getElem!_pos (rebase frame row d xs ws) j.val (by simp [rebase,j.isLt])]
@@ -100,7 +99,7 @@ private inductive Received (s : Slots) : Option CallWindow → Option Value → 
 
 private theorem Received.shape {shape : Shape} (h : Received s win old new) (seen : Shape.holds o shape old)
     (cell : args[i]! = new) (picked : window ws i = win) (size : sizes i = shape.width)
-    (units : ∀ w, win = some w → w.stride = shape.width) (raw : editable d i = true → sizes i = 1) :
+    (units : ∀ w, win = some w → w.stride = shape.width) :
     (shape.atWindow o.length d i win).holds (issued o ⟨d,args,sizes⟩ ws) new := by
   cases h with
   | whole => exact seen.grow issued_grows
@@ -114,9 +113,7 @@ private theorem Received.shape {shape : Shape} (h : Received s win old new) (see
     · refine ⟨⟨d,args,sizes⟩,_,by simp [issued,someCut],cell,?_,?_⟩
       · change sizes i = n at size
         dsimp only; rw [size]; exact .refl _
-      · intro both
-        have write := (Bool.and_eq_true_iff.mp both).2
-        exact ⟨write,raw write⟩
+      · exact fun both => (Bool.and_eq_true_iff.mp both).2
     · obtain ⟨_,_,frame,held,extent,allow⟩ := narrow.2 pos earlier
       exact ⟨_,_,frame,held,extent,fun both => allow (Bool.and_eq_true_iff.mp both).1⟩
 
@@ -184,8 +181,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     · rw [getElem!_pos (rebase o.length row f xs ws) j (by simp [rebase,valid])]
       simp only [rebase,Array.getElem_ofFn]
       have size := rebase_width (frame := o.length) (d := f) (row := row) (ws := ws) ⟨j,valid⟩
-      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size (ok.advance ⟨j,valid⟩) fun edit =>
-        size.trans (ok.2.2.2 ⟨j,valid⟩ edit).2.1
+      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size (ok.advance ⟨j,valid⟩)
     · rw [getElem!_neg (rebase o.length row f xs ws) j (by simpa [rebase] using valid), getElem!_neg args j (by omega)]
       rfl
   · intro i v seen
@@ -207,20 +203,22 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     rw [show args[c.val]! = _ from vy] at right
     obtain ⟨l,hl,lx⟩ := left.parent
     obtain ⟨k,hk,ry⟩ := right.parent
-    obtain ⟨w,one,checked⟩ := ok.2.2.2 a edit
+    obtain ⟨w,positive,checked⟩ := ok.2.2.2 a edit
+    change covers (extent (strides (rebase o.length row f xs ws) a.val) x) r b at touchedX
+    rw [rebase_width a] at touchedX
     change covers (extent (strides (rebase o.length row f xs ws) c.val) y) r b at touchedY
     rw [rebase_width c] at touchedY
     have leftWidth := ok.advance a
     have rightWidth := ok.advance c
-    rw [one] at leftWidth
     by_cases same : xs[a] = xs[c]
-    · rw [←same,one,extent_bytes] at touchedY
+    · rw [←same] at touchedY
+      simp only [extent,Nat.max_eq_right (show 1 ≤ strides row xs[a] from positive),← ByteOrigin.extent_scale] at touchedX touchedY
       rw [same,hk] at hl
       cases hl
-      rw [←same,one] at rightWidth
+      rw [←same] at rightWidth
       exact lx.apart ry leftWidth rightWidth (checked c ne same) touchedX touchedY
     · exact base.2 _ (List.getElem_mem a.isLt) _ (List.getElem_mem c.isLt) l k same w hl hk _ _
-        (touchedX.inside (lx.within (fun w h => Nat.le_of_eq (leftWidth w h))))
+        (touchedX.inside (enclosed lx leftWidth))
         (touchedY.inside (enclosed ry rightWidth))
 
 def callShapes (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) :=

@@ -332,6 +332,19 @@ fn mark_pair(edit pairs:mutview<Pair>, i:word)
   pairs[i].right = 17
   guard i == 0
 
+fn swap_first(edit rows:mutview<Pair>)
+  row := rows[0]
+  rows[0] = Pair(row.right, row.left)
+
+fn swap_halves(edit pairs:mutview<Pair>, cut:word) !{spawn}
+  invoke parallel swap_first(edit pairs[..cut]) | swap_first(edit pairs[cut..])?
+
+pub fn swap_pairs(edit data:mutbytes, i cut:word):word !{spawn}
+  tables := byte_view_mut<PairRow>(data)?
+  pairs := edit tables[i][..]
+  invoke swap_halves(edit pairs, cut)?
+  return pairs.len
+
 fn edit_table(edit tables:array<PairRow,2>, i:word)
   mark_pair(edit tables[1], i)?
 

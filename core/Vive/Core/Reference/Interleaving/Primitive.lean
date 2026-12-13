@@ -1,22 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.DataSlots
-import Vive.Core.Reference.ObjectCodec.Scalar
+import Vive.Core.Reference.Interleaving.ObjectCells
 
 namespace Vive.Core.Reference.Interleaving
-
-private theorem scalarObject (typed : Scalar.ofType t = some k)
-    (read : readObject (.scalar t) data off = some v) : k.accepts v := by
-  rw [ObjectCodec.read_scalar] at read
-  obtain ⟨_,value,_⟩ := ObjectCodec.canonical read
-  cases value with
-  | boolean => cases typed; exact True.intro
-  | fp => contradiction
-  | @int d _ _ domain _ _ _ =>
-    have kind : k = Scalar.integer d := by
-      cases t <;> cases domain <;> cases typed <;> rfl
-    rw [kind]
-    unfold Scalar.integer integerValue
-    split <;> exact True.intro
 
 abbrev Edges := List (Bool × Row)
 
@@ -100,12 +86,15 @@ private theorem Realizes.target (h : Realizes args a s) (path : a[i]!.fields? = 
 def Cell.projected (c : Cell) (via : Bool) : Option Fields :=
   if via then c.fields? else c.data?.map Entry.Data.readable
 
-def Cell.localValue (c : Cell) := c matches .derived .. | .localRef ..
+def Cell.localValue (c : Cell) := c matches .derived .. | .localRef .. | .decoded ..
 
 private theorem Realizes.disposable (h : Realizes args a s) (disposable : a[i]!.localValue = true) :
     ∃ x, liveAt s i = .ok x ∧ Reference.release x m = m := by
   have cell := h.slot i
   cases eq : a[i]! <;> simp [eq,Cell.localValue] at disposable <;> rw [eq] at cell
+  case decoded =>
+    obtain ⟨_,here,_,_,loaded⟩ := cell
+    exact ⟨_,read here,decodedPassive loaded _⟩
   case localRef =>
     obtain ⟨_,hv,_⟩ := cell
     exact ⟨_,read hv,by simp [Reference.release]⟩
@@ -132,14 +121,19 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
       Rule entry a (.load d i x) [(true,a.set! d (.scalar .word)),(false,a)]
   | load (h : a[i]!.view? = some j) (idx : WordArg a x) :
       Rule entry a (.byteLoad d i x l) [(true,a.set! d (.scalar .word)),(false,a)]
-  | objectRead (h : a[i]!.view? = some j) (width : a[i]!.width = (ObjectShape.scalar t).layout.size)
-      (idx : WordArg a x) (typed : Scalar.ofType t = some k) :
-      Rule entry a (.object (.read d i x (.scalar t))) [(true,a.set! d (.scalar k)),(false,a)]
+  | objectRead (h : a[i]!.view? = some j) (width : a[i]!.width = shape.layout.size)
+      (idx : WordArg a x) (typed : ObjectShape.describes rs shape ty) :
+      Rule entry a (.object (.read d i x shape))
+        [(true,a.set! d (Cell.item shape (FrameOccupancy.Composition.layout rs ty))),(false,a)]
+  | objectWrite (h : a[i]! = .bytes j true shape.layout.size) (right : entry[j]! = .bytes j true shape.layout.size)
+      (idx : WordArg a x) (source : a[src]! = Cell.item shape (FrameOccupancy.Composition.layout rs ty))
+      (typed : ObjectShape.describes rs shape ty) (fit : Objects.fits rs shape (FrameOccupancy.Composition.layout rs ty)) :
+      Rule entry a (.object (.write i x src shape)) [(true,a),(false,a)]
   | store (h : a[i]! = .bytes j true 1) (right : entry[j]! = .bytes j true 1)
       (idx : WordArg a x) (value : WordArg a y) :
       Rule entry a (.byteStore i x y l) [(true,a),(false,a)]
 
-private def workerRule? (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
+private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
   | .scalar _ (.project i ⟨via,path⟩) =>
     match h : a[i]!.projected via with
     | some fields =>
@@ -163,12 +157,24 @@ private def workerRule? (entry a : Row) : (op : Op) → Option {e : Edges // Rul
     match h : a[i]!.view? with
     | some _ => if idx : WordArg a x then some ⟨_,.load h idx⟩ else none
     | _ => none
-  | .object (.read _ i x (.scalar t)) =>
-    match h : a[i]!.view?, typed : Scalar.ofType t with
-    | some _, some _ =>
-      if ready : a[i]!.width = (ObjectShape.scalar t).layout.size ∧ WordArg a x then
-        some ⟨_,.objectRead h ready.1 ready.2 typed⟩ else none
-    | _, _ => none
+  | .object (.read d i x shape) =>
+    match h : a[i]!.view? with
+    | some _ =>
+      if ready : a[i]!.width = shape.layout.size ∧ WordArg a x ∧
+          ObjectShape.describes p.records shape q.decl.slots[d]!.ty then
+        some ⟨_,.objectRead h ready.1 ready.2.1 ready.2.2⟩ else none
+    | none => none
+  | .object (.write i x src shape) =>
+    match h : a[i]! with
+    | .bytes j true w =>
+      let ty := q.decl.slots[src]!.ty
+      let kind := FrameOccupancy.Composition.layout p.records ty
+      if ok : w = shape.layout.size ∧ entry[j]! = .bytes j true w ∧ WordArg a x ∧
+          a[src]! = Cell.item shape kind ∧ ObjectShape.describes p.records shape ty ∧ Objects.fits p.records shape kind then
+        let ⟨width,right,idx,source,typed,fit⟩ := ok
+        some ⟨_,.objectWrite (width ▸ h) (width ▸ right) idx source typed fit⟩
+      else none
+    | _ => none
   | .byteStore i x y _ =>
     match h : a[i]! with
     | .bytes j true 1 => if ok : entry[j]! = .bytes j true 1 ∧ WordArg a x ∧ WordArg a y then
@@ -176,10 +182,10 @@ private def workerRule? (entry a : Row) : (op : Op) → Option {e : Edges // Rul
     | _ => none
   | _ => none
 
-def classify (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
+def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
   match Cell.slots.rule? a op with
   | some action => some ⟨_,.data action.property⟩
-  | none => workerRule? entry a op
+  | none => workerRule? p q entry a op
 
 private theorem target (h : liveAt slots i = .ok (.reference x)) :
     readPlace slots i ⟨true,[]⟩ = .ok x := by
@@ -213,16 +219,22 @@ private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.sh
       simp [atField,pure,Except.pure]
     simpa [PlacePath.extend,List.append_assoc] using ih next sub
 
+/-- The store instruction determines both the target slot and the
+    multiplier converting its element count to an occupied byte range. -/
+inductive StoresTo : Op → Nat → Nat → Prop
+  | byte : StoresTo (.byteStore i x y layout) i 1
+  | object : StoresTo (.object (.write i x src shape)) i shape.layout.size
+
 inductive Mutation (grants row : Row) (args : Slots) (m : Memory) : Op → Memory → Prop
   | refl : Mutation grants row args m op m
-  | write (target : row[i]! = .bytes j true 1) (permission : grants[j]! = .bytes j true 1)
-      (view : args[j]! = some (.byteView v)) (only : Confined (covers v) m n) :
-      Mutation grants row args m (.byteStore i x y layout) n
+  | write (store : StoresTo op i width) (target : row[i]! = .bytes j true width) (permission : grants[j]! = .bytes j true width)
+      (view : args[j]! = some (.byteView v)) (only : Confined (covers (extent width v)) m n) :
+      Mutation grants row args m op n
 
 theorem Mutation.confined (change : Mutation grants row args m op n) : Confined (writes grants args) m n := by
   cases change with
   | refl => exact .refl
-  | write _ grant view only => exact only.weaken fun _ _ hit => ⟨_,_,grant,view,hit⟩
+  | write _ _ grant view only => exact only.weaken fun _ _ hit => ⟨_,_,_,grant,view,hit⟩
 
 theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held : Backed sizes args m) :
     ∃ out row, runOp policy s m op = .ok out ∧ (out.ok,row) ∈ edges ∧
@@ -286,21 +298,26 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     · exact ⟨⟨false,s,m⟩,a,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     · exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word (v.wordAt m n.toNat l),rfl,True.intro⟩,.refl⟩
-  | @objectRead i j t x k d kind width idx typed =>
+  | @objectRead i j x rs shape ty d kind width idx typed =>
     obtain ⟨v,_,hv⟩ := h.view kind
     obtain ⟨n,hn⟩ := nums.word idx
     by_cases bad : n.toNat ≥ v.length
     · exact ⟨⟨false,s,m⟩,a,by simp [runOp,objectOp,hv,hn,bad,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
-    cases item : readObject (.scalar t) m.regions[v.region]! (v.start+n.toNat*(ObjectShape.scalar t).layout.size)
+    cases item : readObject shape m.regions[v.region]! (v.start+n.toNat*shape.layout.size)
     · exact ⟨⟨false,s,m⟩,a,by simp [runOp,objectOp,hv,hn,bad,item,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     · exact ⟨⟨true,_,m⟩,_,by simp [runOp,objectOp,hv,hn,bad,item,bind,Except.bind,pure,Except.pure] <;> rfl,
-        List.mem_cons_self,h.put d ⟨_,rfl,scalarObject typed item⟩,.refl⟩
+        List.mem_cons_self,h.put d (readItem typed item),.refl⟩
+  | @objectWrite i j x src shape rs ty kind right idx source typed fit =>
+    obtain ⟨v,desc,hv⟩ := h.view (i := i) (root := j) (by rw [kind]; rfl)
+    obtain ⟨_,hx⟩ := nums.word idx
+    obtain ⟨_,_,ran,only⟩ := writeItem (policy := policy) (mem := m) hv hx typed fit (source ▸ h.slot src)
+    exact ⟨_,a,ran,unchanged _,h,.write .object kind right desc only⟩
   | @store i j x y l kind right idx val =>
     obtain ⟨v,desc,hv⟩ := h.view (i := i) (root := j) (by rw [kind]; rfl)
     obtain ⟨_,hx⟩ := nums.word idx
     obtain ⟨_,hy⟩ := nums.word val
     have backed := (extent_contains _ _).backed (held j v desc)
     obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv backed hx hy
-    exact ⟨_,a,ran,unchanged _,h,.write kind right desc allowed⟩
+    exact ⟨_,a,ran,unchanged _,h,.write .byte kind right desc (by simpa using allowed)⟩
 
 end Vive.Core.Reference.Interleaving

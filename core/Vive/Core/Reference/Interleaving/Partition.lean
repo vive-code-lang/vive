@@ -23,8 +23,8 @@ theorem Conserves.joining (partition : Conserves input (a ++ b ++ parked))
 
 /-- A delegated permission exists in the parent and belongs to a token
     held by a mutable formal of the child. -/
-theorem Scope.delegated {parent : Scope} {name : String} (grant : (parent.child name q given).grants[k]! = .bytes k true 1) :
-    parent.grants[k]! = .bytes k true 1 ∧ k ∈ tokens given := by
+theorem Scope.delegated {parent : Scope} {name : String} (grant : (parent.child name q given).grants[k]! = .bytes k true n) :
+    parent.grants[k]! = .bytes k true n ∧ k ∈ tokens given := by
   have inside : k < (parent.child name q given).grants.size := by
     by_cases h : k < (parent.child name q given).grants.size
     · exact h
@@ -43,24 +43,24 @@ theorem Scope.delegated {parent : Scope} {name : String} (grant : (parent.child 
   cases atPos
   exact List.mem_filterMap.mpr ⟨_,List.getElem_mem _,tok⟩
 
-def Inherits (parent child : Scope) := ∀ k : Nat, child.grants[k]! = .bytes k true 1 → parent.grants[k]! = .bytes k true 1
+def Inherits (parent child : Scope) := ∀ (k : Nat) {n}, child.grants[k]! = .bytes k true n → parent.grants[k]! = .bytes k true n
 
-theorem Inherits.child : Inherits parent (parent.child name q row) := fun _ h => (Scope.delegated h).1
+theorem Inherits.child : Inherits parent (parent.child name q row) := fun _ _ h => (Scope.delegated h).1
 
 /-- Distinct descriptors need disjoint bytes precisely when one owns
     write access. It is enough to establish this once at the root. -/
 def Separated (sizes : Widths) (grants : Row) (args : Slots) :=
-  ∀ (i j : Nat) x y, i ≠ j → grants[i]! = .bytes i true 1 →
+  ∀ (i j : Nat) {n} x y, i ≠ j → grants[i]! = .bytes i true n →
     args[i]! = some (.byteView x) → args[j]! = some (.byteView y) →
-    ∀ r pos, covers x r pos → ¬covers (extent (sizes j) y) r pos
+    ∀ r pos, covers (extent n x) r pos → ¬covers (extent (sizes j) y) r pos
 
 theorem Separated.child {k : Scope} (ok : Separated sizes k.grants args) (inherit : Inherits k branch) :
-    Separated sizes branch.grants args := fun i j x y neq grant => ok i j x y neq (inherit i grant)
+    Separated sizes branch.grants args := fun i j _ x y neq grant => ok i j x y neq (inherit i grant)
 
 theorem Inherits.writes {child : Scope} (allowed : Inherits parent child) (v : writes child.grants args i j) :
     writes parent.grants args i j := by
-  obtain ⟨k,b,grant,src,atByte⟩ := v
-  exact ⟨k,b,allowed k grant,src,atByte⟩
+  obtain ⟨k,n,b,grant,src,atByte⟩ := v
+  exact ⟨k,n,b,allowed k grant,src,atByte⟩
 
 def Untouched (sizes : Widths) (origins : List Nat) (args : Slots) (before after : Memory) : Prop :=
   ∀ k ∈ origins, ∀ v, args[k]! = some (.byteView v) →
@@ -72,7 +72,7 @@ theorem Separated.others {parent : Scope} (safe : Separated sizes parent.grants 
     Untouched sizes siblings args before after := by
   intro j member v held r pos byte
   apply change.outside
-  rintro ⟨i,x,permission,hx,access⟩
+  rintro ⟨i,_,x,permission,hx,access⟩
   obtain ⟨authorised,inChild⟩ := Scope.delegated permission
   exact safe i j x v (others _ inChild _ member) authorised hx held r pos access byte
 

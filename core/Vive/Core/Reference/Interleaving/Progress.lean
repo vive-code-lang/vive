@@ -38,9 +38,9 @@ private theorem Frames.dormant {c : Worker p q} (stack : Frames c policy args ba
     access to their original regions without interference. -/
 inductive Access (sizes : Widths) (args : Slots) (m : Memory) : Task → Task → Memory → Prop
   | same : Access sizes args m before after m
-  | write (site : a.frame.proc.code[a.frame.pc]? = some (.step (.byteStore i x y width) yes no))
+  | write (site : a.frame.proc.code[a.frame.pc]? = some (.step op yes no)) (store : StoresTo op i width)
       (live : a.frame.slots[i]! = some (.byteView v)) (root : args[k]! = some (.byteView v))
-      (only : Confined (covers v) m n)
+      (only : Confined (covers (extent width v)) m n)
       (others : ∀ j ≠ k, Untouched sizes [j] args m n) (parked : Dormant sizes args a.stack m n) :
       Access sizes args m (.active a) (.active b) n
   | left (active : Access sizes args m l next n) (other : Retained sizes args (contents r) m n)
@@ -56,11 +56,11 @@ private theorem Mutation.access {a : Activation} (step : Mutation grant row args
     Access sizes args m (.active a) (.active b) n := by
   cases step with
   | refl => exact .same
-  | @write i j v n x y width target right view only =>
+  | @write i width j v n store target right view only =>
     have actual := seen.slot i
     rw [target] at actual
     obtain ⟨_,_,same⟩ := actual
-    refine .write site (same.trans view) view only ?_ parked
+    refine .write site store (same.trans view) view only ?_ parked
     intro k different t member other held r pos hit
     cases List.mem_singleton.mp member
     exact only.outside _ _ fun touched => apart _ _ v other (Ne.symm different) right view held r pos touched hit

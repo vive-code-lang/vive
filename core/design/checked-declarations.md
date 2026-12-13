@@ -1000,9 +1000,16 @@ Some queries establish stronger or more specific results.
   pieces. The caller keeps its complete descriptor while they run.
   In `weighted_pair`, both workers read the same packed bytes and
   `view<word>`. The proof protects every byte of each word, including
-  when another worker can write to a disjoint range. It follows typed
-  windows in setup and scalar object reads in a worker. An out-of-range
-  index or invalid scalar encoding refuses without changing the frame.
+  when another worker can write to a disjoint range.
+  In [`shift_entries`](../tests/integration/object_views/access.vive),
+  `dispatchEntry` follows the conversion from bytes to padded records
+  and the preparation of two mutable typed windows. The
+  [worker proof](../Vive/Core/Reference/Interleaving/ObjectCells.lean)
+  follows each decoded record and confines a store to the worker’s
+  byte range. An invalid field or index can refuse a read without
+  changing the frame. The other worker can still write. In
+  `swap_pairs`, the caller selects an inline array before launch.
+  Each worker reads and rebuilds a record using its scalar fields.
   `scheduledReturn` tracks caller obligations through the join.
   These individual readers can decline a program
   covered by the more general ownership proof.

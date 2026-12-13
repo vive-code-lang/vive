@@ -55,11 +55,11 @@ def Scope.proc (k : Scope) (p : Checked) (root : CheckedProc) :=
 
 def Scope.root (p : Checked) (q : CheckedProc) : Scope := ⟨none,inputs p q,inputs p q⟩
 
-/-- Retain a write permission only if the callee has a mutable byte
+/-- Retain a write permission only if the callee has a mutable view
     formal for that token. A read-only reborrow cannot regrant writing. -/
 def Scope.child (parent : Scope) (name : String) (callee : CheckedProc) (given : Row) : Scope :=
   let writes := (callee.decl.args.zip given.toList).filterMap fun (s,cell) =>
-    if s.ty.byteCarrier == .mutbytes then cell.token else none
+    if s.ty.isExclusiveView then cell.token else none
   ⟨some name,given,Array.ofFn fun j : Fin parent.grants.size =>
     if writes.contains j.val then parent.grants[j.val] else .empty⟩
 
@@ -176,7 +176,7 @@ private def analyze (p : Checked) (q : CheckedProc) (replies : Replies) (a : Poi
       none
     | _, .call .. => none
     | _, .fork rfl => (fork? p q a).map fun f => ⟨_,.fork f⟩
-    | op, .setup => (classify a.scope.grants a.row op).map fun rule => ⟨_,.step rule.property⟩
+    | op, .setup => (classify p q a.scope.grants a.row op).map fun rule => ⟨_,.step rule.property⟩
   | .ret ok => if h : Returns q.decl a.scope.input a.row ok then some ⟨_,.finish h⟩ else none
   | .fault => none
 

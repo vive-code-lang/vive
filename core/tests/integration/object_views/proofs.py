@@ -33,6 +33,8 @@ if __name__ == '__main__':
     for name in ('history_read', 'copy_cell', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)
     prove(SOURCE, 'copy_entry', 'renderedObjects')
-    prove(SOURCE, 'shift_entries', 'selectedLink', 'workerSeparation', 'renderedObjects')
+    for name in ('shift_entries', 'swap_pairs'):
+        prove(SOURCE, name, 'selectedLink', 'workerSeparation', 'renderedObjects',
+              'dispatchEntry', 'interleaving')
     with tempfile.TemporaryDirectory() as tmp:
         prove_indices(Path(tmp) / 'loans.vive')
