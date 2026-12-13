@@ -2809,6 +2809,7 @@ For instruction operands, a [`bytefields` declaration](../../core/spec/SPEC.md#p
 specifies a fixed extent and disjoint unsigned fields. Use `pub bytefields`
 to share the layout. An imported alias such as `Packet` gives
 `bytes.read value src Packet.kind ?` the declared offset and byte order.
+In a template, each layout name uses the scope of the token that supplied it.
 
 In `data[start()?,count][i] += delta`, Vive opens the window once,
 then reads and updates cell `i` inside it. Evaluate a separate read

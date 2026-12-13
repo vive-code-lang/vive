@@ -73,11 +73,12 @@ def instruction (current : Option Declaration) (file : Option String) (row : Row
   else lineTokens slice
   {number := row.number, content := .text words, file}
 
-def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) :=
+def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row)
+    (issue : Line → Except String Line := pure) :=
   let line := instruction s.current file row
   if s.current.isNone && row.slice.front.isWhitespace && !line.words.isEmpty then
     line.problem "start a declaration at column 1"
-  else s.add types line
+  else issue line >>= s.add types
 
 def State.finished (s : State) : Except String Module := do
   if let some d := s.current then

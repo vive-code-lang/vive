@@ -1032,6 +1032,8 @@ A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or m
 
 Omit `pub` to keep the layout local. After `import "wire.vive" (Header as Packet)`, use `Packet.kind` or `wire.Header.kind`. The same rule applies to `extent`. Use `pub import` to re-export the selected name. Two providers can define different layouts named `Header`. Each procedure uses the names in its own file.
 
+In a [fragment or family](../tests/integration/source_forms/logical_calls/packed.py), a literal layout name belongs to the template's defining file. A supplied layout name belongs to the file that supplied it. For `bytes.write dst Header.kind {layout}.extent ?`, the template selects the field and the argument selects the size written there.
+
 Each named access checks only the bytes it reads or writes. A one-byte view can supply `Header.kind`. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require `mutbytes`. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. [Executable field example](examples/named-byte-fields.vive)
 
 For linked typed storage sources with named layouts, the declaration query includes `byteLayouts`. Each entry gives its `name`, `sizeBytes` and `fields` in declaration order. Each field gives its `name`, source `layout`, `offsetBytes`, `widthBytes` and `byteOrder`. The byte order is `"little"` or `"big"` for multibyte fields and `null` for `u8`. The query omits `byteLayouts` when no layouts are declared.

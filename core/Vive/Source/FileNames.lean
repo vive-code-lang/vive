@@ -3,6 +3,7 @@ import Vive.Source.Exports
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Operands.Wire
 
 namespace Vive.Source
 
@@ -123,7 +124,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
 def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
   let declarations ← unit.declarations.mapM (names.linkDeclaration calls)
   let byteNames := names.nominals.fold (init := []) fun out label key =>
-    if (calls.typeOrigins.getD key []).any (·.words.head? == some "bytefields") then (label,key) :: out else out
+    if (calls.byteDeclaration? key).isSome then (label,key) :: out else out
   return {unit with declarations,byteNames? := some byteNames}
 
 end FileNames

@@ -55,7 +55,15 @@ termination_by stop+1-first
 def Plain (ctx : Context) (rows : List Row) :=
   ∀ r ∈ rows, Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()
 
-def Block (ctx : Context) (row : Row) (s t : Blocks.State) := s.read ctx.calls.nominals ctx.file row = .ok t
+def Block (ctx : Context) (row : Row) (s t : Blocks.State) :=
+  s.read ctx.calls.nominals ctx.file row (ctx.bindFields row s.current) = .ok t
+
+theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
+    s.read ctx.calls.nominals ctx.file r = .ok t := by
+  have same : ctx.bindFields r s.current = pure := by
+    funext x
+    simp [Context.bindFields,empty]
+  simpa only [Block,same] using step
 
 private def Lift (ctx : Context) (r : Row) (s t : State) := ∃ b, Block ctx r s.blocks b ∧ t = {s with blocks := b}
 

@@ -110,13 +110,13 @@ private theorem History.step (h : History types file seen s) (auth : Authored te
       subst ws
       exact (h.current _ cur proc).extended blank within
 
-private theorem History.read (h : History ctx.calls.nominals ctx.file seen s) (all : ∀r ∈ rows, Authored text r)
+private theorem History.read (h : History ctx.calls.nominals ctx.file seen s) (empty : ctx.sites = #[]) (all : ∀r ∈ rows, Authored text r)
     (run : Read (Block ctx) rows s t) : History ctx.calls.nominals ctx.file (seen ++ rows) t := by
   induction run generalizing seen with
   | done => simpa
   | more step _ ih =>
     simp only [List.forall_mem_cons] at all
-    simpa using ih (h.step all.1 step) all.2
+    simpa using ih (h.step all.1 (step.original empty)) all.2
 
 theorem named_region (physical : direct text) (cache : Original prepared?)
     (read : Vive.Source.parseCore text file imports prepared? = .ok m)
@@ -126,7 +126,8 @@ theorem named_region (physical : direct text) (cache : Original prepared?)
   obtain ⟨_,b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared?
   have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
-  exact ⟨rows,stop,doc,((init _).read (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
+  have empty : ctx.sites = #[] := by simp [ctx,scope,Vive.Source.bodyContext,cache.1]
+  exact ⟨rows,stop,doc,((init _).read empty (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
 
 end ViveProofs.CoreSyntax.File
 

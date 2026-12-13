@@ -89,6 +89,29 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
     else Surface.Frame.elaborateDeclaration ctx.calls state.blocks.shapes d
   return state.append ds
 
+/-- A raw instruction in a family has the same operand origins as an
+    indented body's tokens. Advance through the words already lexed,
+    including the label and opcode, to recover each operand's column. -/
+def Context.bindFields (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+    (line : Line) : Except String Line := do
+  if ctx.sites.isEmpty || !current.any (·.procedure.isSome) then return line
+  let (label,op :: args) := statement line.words | return line
+  unless Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
+  let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
+  let mut rest := row.slice
+  let mut column := 1
+  let mut tokens := #[]
+  for word in line.words do
+    let next := rest.trimLeft
+    column := column + (next.startPos.byteIdx - rest.startPos.byteIdx)
+    tokens := tokens.push ((Surface.Site.atPosition row.number column).token word)
+    column := column + word.length
+    rest := next.drop word.length
+  let head := if label.isSome then 2 else 1
+  let words ← (tokens.toList.drop head).mapM fun t => do return {t with text := ← calls.extentAt t}
+  let args ← calls.fieldArgs op words
+  return {line with content := .text (line.words.take head ++ args)}
+
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with
   | some .fileGroup =>
@@ -103,7 +126,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     return (state,extent)
   | none =>
     ctx.requirePlain row.number row.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindFields row state.blocks.current)
     return ({state with blocks},{})
   | some (.instructions decl) => ctx.instructions row state decl
   | some (.note n) => return (state,row.after.extent (afterNote row n))

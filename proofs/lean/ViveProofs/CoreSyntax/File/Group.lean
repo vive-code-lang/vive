@@ -59,14 +59,20 @@ theorem line_iff (auth : Authored text r) :
 def Margin (owner : Option Declaration) (r : Row) (words : List String) :=
   owner = none → r.slice.front.isWhitespace → words = []
 
-theorem readRow_iff (s : Blocks.State) :
-    s.read types file r = .ok t ↔
+theorem issueRow_iff (s : Blocks.State) :
+    s.read types file r issue = .ok t ↔
       Margin s.current r (Blocks.instruction s.current file r).words ∧
-        s.add types (Blocks.instruction s.current file r) = .ok t := by
+        (issue (Blocks.instruction s.current file r) >>= s.add types) = .ok t := by
   unfold Blocks.State.read Margin
   generalize Blocks.instruction s.current file r = line
   by_cases h : s.current = none <;> by_cases ind : r.slice.front.isWhitespace <;>
     by_cases empty : line.words = [] <;> simp [h,ind,empty,Line.problem]
+
+theorem readRow_iff (s : Blocks.State) :
+    s.read types file r = .ok t ↔
+      Margin s.current r (Blocks.instruction s.current file r).words ∧
+        s.add types (Blocks.instruction s.current file r) = .ok t :=
+  issueRow_iff s
 
 def Transition (file : Option String) (r : Row) (s z : Draft) :=
   ∃ ws, Words s.owner r ws ∧ Margin s.owner r ws ∧ Put (located file r ws) s z

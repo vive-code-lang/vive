@@ -1,11 +1,41 @@
 """Reads and writes through packed layouts and byte tables."""
 import ctypes as c
+import json
+import subprocess
 import unittest
 
 from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 
 class Packed(Caller):
+    def test_wire_layout_issuer(self):
+        wire = self.work / "wire.vive"
+        wire.write_text("""bytefields Header 8 tag:u8@1
+pub fragment Read place src syntax layout place first place last place size
+  bytes.read first src Header.tag ?
+  bytes.read last src {layout}.tag ?
+  set size Header.extent
+pub family Store name layout
+  pub proc {name} in dst:mutbytes ok = err =
+  first: bytes.write dst Header.tag {layout}.extent ?
+  second: bytes.write dst {layout}.tag Header.extent ?
+    return ok
+  end
+""")
+        fn = self.export("""import "wire.vive" (Read, Store)
+bytefields Header 7 tag:u8@0
+instantiate Store put Header
+pub fn caller(data:bytes) -> a b n:word
+  on fail return ..0
+  expand Read data Header a b n
+""", [BYTE, c.c_size_t])
+        assert observe(fn, (c.c_uint8 * 2)(1, 2), 2) == (2, 1, 8)
+        self.check_framed()
+        row = json.loads(subprocess.check_output([VIVE, "run", self.source, "put", "hex:0102"]))
+        assert row["status"] == "ok" and row["mutableBytes"] == [[8, 7]]
+        wire.write_text(wire.read_text().split("\n", 1)[1])
+        self.assert_rejected([VIVE, "check", self.source], "unknown byte layout 'Header'")
+
     def test_byte_table_window(self):
         class Bytes(c.Structure):
             _fields_ = [("data", BYTE), ("len", c.c_size_t)]

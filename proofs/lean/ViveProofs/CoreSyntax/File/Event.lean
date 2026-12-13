@@ -16,7 +16,8 @@ open Header (bind_iff)
 
 def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
   ∃ ws blocks, Words s.blocks.current r ws ∧ Margin s.blocks.current r ws ∧
-    s.blocks.add ctx.calls.nominals (located ctx.file r ws) = .ok blocks ∧ {s with blocks} = t
+    (ctx.bindFields r s.blocks.current (located ctx.file r ws) >>= s.blocks.add ctx.calls.nominals) = .ok blocks ∧
+      {s with blocks} = t
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
@@ -49,15 +50,16 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .metadata => t = s ∧ skip = {}
 
 private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
-    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r = .ok b ∧ {s with blocks := b} = t := by
+    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindFields r s.blocks.current) =
+      .ok b ∧ {s with blocks := b} = t := by
   constructor
   · rintro ⟨ws,b,lex,margin,run,eq⟩
     refine ⟨b,?_,eq⟩
-    rw [readRow_iff,(line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
+    rw [issueRow_iff,(line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
     exact ⟨margin,run⟩
   · rintro ⟨b,run,eq⟩
     obtain ⟨ws,lex,loc⟩ := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mp rfl
-    rw [readRow_iff,loc] at run
+    rw [issueRow_iff,loc] at run
     exact ⟨ws,b,lex,run.1,run.2,eq⟩
 
 private theorem logical_eq (auth : Authored text r) (ctx : Context) :

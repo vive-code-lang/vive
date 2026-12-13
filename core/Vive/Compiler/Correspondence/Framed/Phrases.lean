@@ -193,7 +193,7 @@ private def suffix (propagate := false) : Parse Suffix := do
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
 private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
-  let operand := Frame.readOperand cursor (fun _ => false)
+  let operand := Frame.readOperand ctx.views.calls cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
@@ -220,6 +220,9 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
 
 private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
+  if policy matches .primitive && Frame.Callables.byteAccess target.text then
+    let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
+    return ⟨policy,target.text,← ctx.views.calls.parseFields target.text operand,none⟩
   let known := if policy matches .primitive then none else ctx.callable? target.text
   let (args, selections?) ← callArguments ctx site known
   return ⟨policy, target.text, args, selections?⟩

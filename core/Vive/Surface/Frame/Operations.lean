@@ -153,7 +153,10 @@ def workerWords (row : String × List (Source.Formal × String)) := workerCut ro
 def primitiveOperation (start : Token) (op : String) : Compile (List String) := do
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
-  let raw ← primitiveOperands start op (← arguments)
+  let st ← get
+  let args ← if Callables.byteAccess op then syntaxP (st.calls.parseFields op (st.operand [",",")"]))
+    else arguments
+  let raw ← primitiveOperands start op args
   let hasScope := !(← get).logical.qualifier.isEmpty
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
   let words ← resolveOperands words

@@ -21,27 +21,24 @@ structure Inventory (known : Declaration → Prop) (s : State) : Prop where
 theorem Inventory.initial : Inventory known (File.initial file shapes) := ⟨by simp [File.initial],by simp [File.initial]⟩
 
 theorem Inventory.next (h : Inventory known s) (auth : Authored text r)
-    (publishes : ∀ d, Published types (headerAt file r) d → known d)
-    (next : s.read types file r = .ok t) : Inventory known t := by
-  unfold State.read at next
-  obtain ⟨ws,words,eq⟩ := (line_iff (current := s.current) (file := file) auth).mp rfl
-  rw [eq] at next
-  dsimp only at next
-  split at next
-  · cases next
+    (publishes : ∀ d, Published ctx.calls.nominals (headerAt ctx.file r) d → known d)
+    (next : File.Block ctx r s t) : Inventory known t := by
+  obtain ⟨line,issued,next⟩ := bind_ok ((issueRow_iff _).mp next).2
   unfold State.add at next
-  by_cases empty : ws = []
-  · simp only [located,Line.words,Instruction.words,empty,List.isEmpty_nil,if_true,pure,Except.pure,Except.ok.injEq] at next
+  by_cases empty : line.words.isEmpty
+  · simp only [empty,if_true,pure,Except.pure,Except.ok.injEq] at next
     subst t
     exact ⟨h.owner,h.result⟩
-  have full : (located file r ws).words.isEmpty = false := by change ws.isEmpty = false; simpa
-  simp only [full,Bool.false_eq_true,if_false] at next
+  simp only [if_neg empty] at next
   cases cur : s.current with
   | none =>
-    rw [cur] at words next
+    rw [cur] at issued next
+    simp [Vive.Source.Bodies.Context.bindFields] at issued
+    obtain ⟨ws,words,eq⟩ := (line_iff (current := none) (file := ctx.file) auth).mp (Except.ok.inj issued)
+    rw [eq] at next
     rw [←words.start] at next
     simp only [pure_bind,bind_pure] at next
-    obtain ⟨block,added⟩ := dispatch cur (line := headerAt file r) next
+    obtain ⟨block,added⟩ := dispatch cur (line := headerAt ctx.file r) next
     refine ⟨block,?_⟩
     intro d mem single
     rcases added d mem with m | pub
@@ -50,7 +47,7 @@ theorem Inventory.next (h : Inventory known s) (auth : Authored text r)
   | some active =>
     rw [cur] at next
     simp only [beq_iff_eq] at next
-    change (if ws = ["end"] then _ else _) = _ at next
+    change (if line.words = ["end"] then _ else _) = _ at next
     split at next
     · obtain ⟨_,done,eq⟩ := bind_ok next
       cases eq

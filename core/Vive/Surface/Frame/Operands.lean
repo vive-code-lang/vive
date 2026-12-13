@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Frame.Operands.Wire
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax
 
@@ -9,10 +10,14 @@ namespace Vive.Surface.Frame
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
-def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
+def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let site ← Surface.peek
   let word ← parseWord stops
   if cursor.hasPlace word then return word
+  if Core.ByteFields.isExtent word then
+    match calls.extentAt {site with text := word} with
+    | .ok bound => if bound != word then return bound
+    | .error why => syntaxError site why
   mapArgument (fun path => do
     let root := path.takeWhile (· != '.')
     if path != root then

@@ -160,7 +160,7 @@ def resolveOperands (words : List String) : Compile (List String) :=
     if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
 def State.operand (st : State) :=
-  readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
+  readOperand st.calls st.cursor fun root => st.types.contains root || st.bindings.contains root
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     (name : String) (member : NumericMember) : Option ScalarEndpoint :=
