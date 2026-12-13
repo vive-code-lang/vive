@@ -57,12 +57,16 @@ private theorem Walk.recorded (h : Walk path lines mask s xs t) (hit : (line,raw
       | other visible _ _ _ =>
         change (line,raw) ∈ s.record lines[s.pos]! at earlier
         unfold Vive.Surface.Frame.Collection.State.record at earlier
-        split at earlier
-        · rcases Array.mem_push.mp earlier with prev | eq
-          · exact .inl prev
-          · cases eq
-            exact .inr ⟨Nat.zero_lt_succ _,fwd,visible,by simp [live,getElem!_pos lines s.pos live]⟩
-        · exact .inl earlier
+        have origins (take : Bool) (mem : (line,raw) ∈
+            (if take then s.roles.push (s.pos+1,lines[s.pos]!) else s.roles)) :
+            (line,raw) ∈ s.roles ∨ (line,raw) = (s.pos+1,lines[s.pos]!) := by
+          split at mem
+          · exact Array.mem_push.mp mem
+          · exact .inl mem
+        rcases origins _ earlier with prev | eq
+        · exact .inl prev
+        · cases eq
+          exact .inr ⟨Nat.zero_lt_succ _,fwd,visible,by simp [live,getElem!_pos lines s.pos live]⟩
     · exact .inr last
 
 /-- Each retained role directive has a visible authored line
