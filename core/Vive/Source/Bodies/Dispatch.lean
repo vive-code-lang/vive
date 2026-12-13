@@ -47,8 +47,10 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
 /-- Locate a selector before the first row outside the instruction block. -/
 def instructionSelector? (header : Rows.Row) : Option Rows.Row :=
   let indent := AssemblyText.width header.slice
-  let (_,row) := Rows.seek header.slice.str (fun s =>
-    !AssemblyText.inside s indent || Surface.Frame.FamilyDirective.control s.trimLeft) header.after
+  let find := fun (r : Rows.Row) depth =>
+    if depth == 0 && (!AssemblyText.inside r.slice indent || Surface.Frame.FamilyDirective.control r.slice.trimLeft)
+    then none else some (AssemblyText.selectorDepth r.slice depth)
+  let (_,row) := Rows.seekBy header.slice.str find header.after (Rows.nesting header.slice 0)
   row.filter (fun r => AssemblyText.inside r.slice indent)
 
 def selectsInstructions (row : Substring) :=

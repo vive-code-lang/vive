@@ -10,12 +10,25 @@ open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyAssembly (Pick render schedule leafEnd?)
 
+private theorem seek_bounds (lines : Array String) (p step) (i d : Nat) (lo : i ≤ lines.size) :
+    i ≤ Vive.Surface.Frame.FamilyBody.seek lines p step i d ∧
+      Vive.Surface.Frame.FamilyBody.seek lines p step i d ≤ lines.size := by
+  rw [Vive.Surface.Frame.FamilyBody.seek]
+  split
+  next live =>
+    split
+    · omega
+    · have := seek_bounds lines p step (i+1) (step lines[i] d) live
+      omega
+  · omega
+termination_by lines.size-i
+
 theorem leaf_span (live : i < lines.size) (picked : leafEnd? lines i head = some stop) : i < stop ∧ stop ≤ lines.size := by
   simp [leafEnd?,guard] at picked
   split at picked <;> try contradiction
   split at picked <;> try contradiction
   cases picked
-  exact ⟨(Body.until_next lines _ _).order,(Body.until_next lines _ _).within live⟩
+  exact seek_bounds lines _ _ (i+1) _ live
 
 /-- The selected row is inside an authored block or supplies an
     unescaped machine row to its caller. Fragment calls take arguments. -/
@@ -23,7 +36,8 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
     Vive.Surface.Frame.FamilyAssembly.instruction d j ↔
       let line := d.body[j]!
       let row := line.toSubstring.trimLeft
-      ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧ row.front ≠ '|' ∧
+      j ∉ (Vive.Source.AssemblyText.templateRows d.body).operands ∧
+        ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧ row.front ≠ '|' ∧
         (j ∈ Vive.Source.AssemblyText.literalRows d.body ∨
          Vive.Surface.Frame.FamilyBody.content line ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
@@ -32,6 +46,8 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
     Vive.Source.AssemblyText.literalRows,Vive.Source.AssemblyText.TemplateRows.contains]
   by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
   · simp [pipe]
+  by_cases operand : (Vive.Source.AssemblyText.templateRows d.body).operands.contains j
+  · simp [operand,Std.HashSet.mem_iff_contains]
   split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
 
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=

@@ -4084,8 +4084,10 @@ A typed header derives these exits from the named inputs and fresh results.
 For example, `asm fn load src:bytes -> value:word` retains `src`
 on both exits and publishes `value` on success. Write `edit dst:mutbytes`
 for a writable view. Input groups, `places`, and a named `signature`
-follow ordinary `fn` syntax. The declaration ends with `end` after its
-target blocks. Use `asm proc` for an explicit frame.
+follow ordinary `fn` syntax. Parenthesized inputs and fragment arguments
+can span lines at any indentation. Template parameters retain their
+bindings on each line. The declaration ends with `end` after its target
+blocks. Use `asm proc` for an explicit frame.
 
 An `instructions` block spells one or more `|` members. Each
 line is indented past the header. Blank lines and whole-line `#` comments

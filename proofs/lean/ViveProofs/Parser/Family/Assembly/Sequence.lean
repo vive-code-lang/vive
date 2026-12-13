@@ -48,8 +48,8 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
     let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
-    let block := opens family.body i keep
-    let staged := directive line pad indent keep
+    let block := opens family i keep
+    let staged := !family.literal.val.operands.contains i && directive line pad indent keep
     if !block && !staged then
       before [p] (sequence u bindings (i+1) stop indent none keep)
     else if !block && pad != indent then
@@ -65,7 +65,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
         let part := copies (fun row =>
-          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.toList
+          sequence u (bindings.insertMany (Substitution.columns selection.names row)) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.toList
         before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
@@ -78,7 +78,7 @@ decreasing_by
     have earlier := FamilyBody.next_ge family.body FamilyBody.content (resume family i)
     have later := (boundary family pad first).property
     dsimp only [pad,line,first,family] at earlier later
-    omega
+    first | omega | split <;> omega
 
 private theorem prependNone (out : Array β) (r : Rows β) :
     before out.toList r = before out.toList (before [] r) := by
@@ -97,7 +97,7 @@ theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
   case case2 => rfl
   case case4 => simp [before,Except.map,pure,Except.pure]
   case case3 env i stop indent out previous keep live family line pad block staged guard same ih1 ih2 ih3 =>
-    cases hit : FamilyAssembly.request (opens u.family.body i keep) u env i previous with
+    cases hit : FamilyAssembly.request (opens u.family i keep) u env i previous with
     | error msg => rfl
     | ok d =>
       cases d with

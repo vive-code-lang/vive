@@ -11,7 +11,8 @@ pub asm fragment NarrowLane(width)
   instructions width spare:%r[8..10]
     movq $(8 | 0), @width /* width */
     0: movq @width, @spare
-    expand IncludeBits width
+    expand IncludeBits(
+width)
       static if width != 0
         movq @spare, %[width]
 

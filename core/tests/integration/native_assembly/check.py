@@ -109,7 +109,8 @@ instantiate Store CopyTo
 """
     supplied = "asm fragment Block\n  instructions\n    ..body\n" + selection.replace(
         "    instructions\n", "    expand Block\n")
-    loop = supplied.replace("family Store copy", "static for copy in [CopyTo]").replace("instantiate Store CopyTo\n", "")
+    loop = supplied.replace("family Store copy", "static for copy T in [CopyTo word]").replace(
+        "instantiate Store CopyTo\n", "").replace("put:Write", "put(edit dst:Area,\n      src:T) -> answer:word")
     for declarations in (direct, selection, supplied, loop):
         source.write_text(physical[:physical.index("asm")] + declarations + physical[physical.index("pub fn apply"):])
         assert subprocess.check_output(command) == typed

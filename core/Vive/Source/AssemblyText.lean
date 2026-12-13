@@ -2,6 +2,7 @@
 import Vive.Source.Line
 import Vive.Source.AssemblyRoles
 import Vive.Source.Rows.Indented
+import Vive.Surface.Frame.Family.Directive
 
 /-! Literal rows share the ordinary GNU template and operand checks.
     An explicit pipe keeps the author's template spelling. -/
@@ -69,6 +70,11 @@ def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Arr
   if roles.clobbers.isEmpty then out
   else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
 
+/-- Only source selections and calls open a group among literal instructions. -/
+def selectorDepth (row : Substring) (depth : Nat) :=
+  if depth != 0 || Surface.Frame.FamilyDirective.invokes row || Surface.Frame.FamilyDirective.control row.trimLeft
+  then Rows.nesting row depth else 0
+
 structure TemplateRows where
   instructions : Std.HashSet Nat := {}
   operands : Std.HashSet Nat := {}
@@ -92,7 +98,7 @@ def templateRows (rows : Array String) : TemplateRows := Id.run do
       if (left.drop 1).front != '>' then found := {found with instructions := found.instructions.insert i}
     else if nested then
       if !blank row then found := {found with instructions := found.instructions.insert i}
-      if (left.takeWhile fun c => !c.isWhitespace).toString == "expand" then depth := Rows.nesting row 0
+      depth := selectorDepth row 0
     else match header? row with
     | none => depth := Rows.nesting row 0
     | some fields =>

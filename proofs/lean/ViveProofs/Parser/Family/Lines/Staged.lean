@@ -90,7 +90,7 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
   case case2 => intro _ ps eq; cases eq
   case case3 env i stop indent previous keep live family line pad block staged guard same ih1 ih2 ih3 =>
     intro valid
-    cases hit : Vive.Surface.Frame.FamilyAssembly.request (Vive.Surface.Frame.FamilyAssembly.opens u.family.body i keep) u env i previous with
+    cases hit : Vive.Surface.Frame.FamilyAssembly.request (Vive.Surface.Frame.FamilyAssembly.opens u.family i keep) u env i previous with
     | error msg => intro ps eq; cases eq
     | ok d =>
       have good : DirectiveValues d := by
