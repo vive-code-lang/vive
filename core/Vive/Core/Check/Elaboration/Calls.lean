@@ -196,7 +196,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
     (matchResults : Std.HashSet String) (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
   let (name,spelled) ← readTarget d.params line spec
-  let callee ← (scope.resolveCall d.layoutSite name).mapError (calleeIssue p scope d name)
+  let callee ← (scope.resolveAt d.layoutSite line.issuedIn name).mapError (calleeIssue p scope d name)
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let (b,boundNames) ← bindNames p.records frames callee line b tokens
   let operands ← frames.operands b boundNames

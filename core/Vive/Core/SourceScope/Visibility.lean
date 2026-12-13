@@ -296,4 +296,31 @@ theorem grants_issued {q : Proc} (permit : q.grants site) :
     q.isPrivate ∧ q.peer? = some site.file ∧ site.issuedIn = some site.file ∧ q.issuedIn = some q.origin := by
   simpa only [Proc.grants,Proc.layoutSite,LayoutSite.grants,Bool.and_eq_true,beq_iff_eq,and_assoc] using permit
 
+theorem resolveAt_private {s : ProcedureScope} (hit : s.resolveAt site (some file) n = .ok q) :
+    q.origin = file ∧ q.isPrivate ∧
+      (s.resolve file n = .ok q ∨ (q ∈ s.procs ∧ q.name = n ++ "@" ++ file)) := by
+  let owns := fun (p : Proc) => p.isPrivate && p.origin == file
+  let linked := fun (p : Proc) => p.name == n ++ "@" ++ file && owns p
+  have chosen : ((s.locals[(file,n)]?).filter owns <|> s.procs.find? linked) = some q := by
+    unfold resolveAt at hit
+    dsimp only at hit
+    split at hit
+    · cases Except.ok.inj hit; assumption
+    · cases hit
+  cases local_ : (s.locals[(file,n)]?).filter owns with
+  | none =>
+    have h : s.procs.find? linked = some q := by simpa [local_] using chosen
+    have both := List.find?_some h
+    simp only [linked,owns,Bool.and_eq_true,beq_iff_eq] at both
+    exact ⟨both.2.2,both.2.1,.inr ⟨List.mem_of_find?_eq_some h,both.1⟩⟩
+  | some p =>
+    have eq : p = q := by simpa [local_] using chosen
+    subst p
+    cases get : s.locals[(file,n)]? with
+    | none => simp [get] at local_
+    | some found =>
+      simp [get,Option.filter,owns] at local_
+      obtain ⟨⟨private_,origin⟩,rfl⟩ := local_
+      exact ⟨origin,private_,.inl (by simp [resolve,get,pure,Except.pure])⟩
+
 end Vive.Core.ProcedureScope

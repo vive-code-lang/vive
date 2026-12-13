@@ -122,6 +122,32 @@ pub fn answer(..Params) -> result:word
     assert result.returncode == 1 and "unknown declaration family 'Send'" in result.stderr, result
 
 
+def typed_helper_paths(work):
+    provider = work / "provider.vive"
+    provider.write_text("""fn step(n:word) -> result:word
+  return n +% 2
+pub fragment Add(place item, syntax worker=step)
+  expand Both(item, worker)
+fragment Both(place dst, syntax f)
+  dst = step(f(dst)?)?
+""")
+    (work / "bridge.vive").write_text("pub import provider (Add as Go)\n")
+    client = work / "client.vive"
+    client.write_text("""import bridge (Go)
+fn step(n:word) -> result:word
+  return n +% 8
+pub fn score(n:word) -> answer:word
+  x := n
+  expand Go(x)
+  expand Go(x, step)
+  return x
+""")
+    run_native_and_reference(work, client, "score", [(4, 18)])
+    provider.write_text(provider.read_text().replace("fn step(", "fn other("))
+    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert error.returncode == 1 and "'step' is not in the template" in error.stderr, error
+
+
 def typed_receivers(work):
     (work / "box.vive").write_text("""pub record Box value:word derive copy forget
 pub fn Box_read(row:Box) -> n:word
@@ -483,6 +509,7 @@ if __name__ == '__main__':
         shared_providers(work)
         typed_path_scopes(work)
         typed_template_paths(work)
+        typed_helper_paths(work)
         typed_receivers(work)
         typed_catalogs(work)
         imported_marker_names(work)

@@ -149,7 +149,7 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
 
 private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
   let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
-  let op ← callTarget target
+  let op ← callAt target
   if !(policy matches .primitive) then
     return (start.toSite, ← invocation start op policy worker callArgs)
   if op == "call" || op.startsWith "call." then

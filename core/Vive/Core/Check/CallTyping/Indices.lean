@@ -78,7 +78,7 @@ theorem Scope.inherited (base : ∀ x ∈ xs, Bounds (Homes.cells d) x) (pref : 
     effective call satisfies the argument rule and the emitted operand
     indices all fall within the final frame. -/
 structure Origin (p : Program) (scope : ProcedureScope) (ms : MethodLookup) (g : Env) (op : Op) : Prop where
-  signature : ∃ token req rs f ts args ws, scope.resolveCall g.caller.layoutSite token = .ok req ∧
+  signature : ∃ issuer token req rs f ts args ws, scope.resolveAt g.caller.layoutSite issuer token = .ok req ∧
     Destination p ms req rs f ts ∧ op = .call f.name ts args ws ∧ Application g f ts args ws ∧
     (∀ i ∈ args, i < g.slots.size)
   indices : OperandScope.Indices g op
@@ -93,6 +93,6 @@ theorem Issued.origin (h : Issued p scope ms d d stored op) (kept : stored <+: H
   have match_ := Scope.inherited limits pref records (params.trans types).symm (origin.trans (congrArg LayoutSite.file owner)).symm
   obtain ⟨args,words⟩ := bounds (g := g) (fun x hx => (limits x hx).extend pref)
   rw [owner] at read
-  exact ⟨⟨_,_,_,f,ts,_,_,read,target,rfl,checks.application seq match_,args⟩,visits args words⟩
+  exact ⟨⟨_,_,_,_,f,ts,_,_,read,target,rfl,checks.application seq match_,args⟩,visits args words⟩
 
 end Vive.Core.Check.CallTyping

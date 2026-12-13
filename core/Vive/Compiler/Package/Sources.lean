@@ -89,9 +89,8 @@ private def collectTemplates (files : Source.Files) (origin : String → String)
     let sourceSite? := d.sourceSite?.map fun (p,col) => (origin p,col)
     (names.own.templates[name]!,{d with file,sourceSite?}) :: rows
   if defs.isEmpty then return {out with templates}
-  let methods := Surface.Package.fileMethods files path (files.preparedFrames.getD path {})
-  let own := {names.own with inherent := names.inherent}.indexMethods
-  let scope := {names.toFileExports with inherent := own.inherent, methods}
+  let calls := (files.frameImports.getD path {}).calls
+  let scope := names.definition (calls.withLocals (files.preparedFrames.getD path {}).scope.calls)
   return {out with templates,templateBindings := (file,scope) :: out.templateBindings}
 
 /-- An editor replays the exact expanded headers and lexical scope used

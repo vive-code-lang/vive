@@ -61,10 +61,13 @@ def workerCut (target : String) (places : List String) :=
 structure CallHead where
   start : Token
   policy : CallPrefix
-  target : String
+  target : Token
 
 def CallHead.read (worker := false) : Parse CallHead := do
-  return ⟨← Surface.peek, ← CallPrefix.parse worker, ← declaredWord ["("]⟩
+  let start ← Surface.peek
+  let policy ← CallPrefix.parse worker
+  let t ← Surface.peek
+  return ⟨start, policy, {t with text := ← declaredWord ["("]}⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with

@@ -226,8 +226,8 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
   let ⟨site,policy,target⟩ ← Frame.CallHead.read
-  let (args, selections?) ← callArguments ctx site target
-  return ⟨policy, target, args, selections?⟩
+  let (args, selections?) ← callArguments ctx site target.text
+  return ⟨policy, target.text, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx

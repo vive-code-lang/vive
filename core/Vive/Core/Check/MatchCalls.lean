@@ -69,7 +69,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
         | ["else",label] => pure ["else",label]
         | _ => throw "expected 'else label' before the case list"
       let (target,spelled) ← Elaboration.readTarget d.params line spec
-      let callee ← scope.resolveCall d.layoutSite target
+      let callee ← scope.resolveAt d.layoutSite line.issuedIn target
       let [result] := callee.args.filterMap (variantResult? records callee)
         | throw "match call requires one fresh variant result"
       let position := callee.args.findIdx (·.name == result.slot.name)

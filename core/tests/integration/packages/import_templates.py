@@ -75,11 +75,15 @@ def archive_fragments(work):
     lib = package(work, "counter", """pub fragment Update(place dst, syntax operation=Increment)
   expand operation dst
 fragment Increment(place dst)
-  dst +%= 1
+  dst = step(dst)?
+fn step(n:word) -> answer:word
+  return n +% 1
 """)
     app = package(work, "ledger", """import counter
 fragment Increment(place dst)
-  dst +%= 10
+  dst = step(dst)?
+fn step(n:word) -> answer:word
+  return n +% 10
 pub fn main() -> result:word
   total := 0
   expand counter.Update(total)
