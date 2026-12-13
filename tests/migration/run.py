@@ -26,6 +26,7 @@ OUTCOMES = {
     "empty_frames": 17,
     "lanes": 5,
     "lengths": 1212,
+    "loans": 10,
     "maps": 258,
     "numbers": 260,
     "packed": 3082,
