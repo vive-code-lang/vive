@@ -997,7 +997,9 @@ For a live `slice<T>` formal, `data[first,count]` opens a temporary
 `slice.open` loan from any parent accepted by that operation. Both
 bounds count elements. Each argument gets its own descriptor. A range
 outside the parent takes the call's refusal edge before entering the
-callee. The temporary descriptor cannot anchor a result.
+callee. A returned loan retains the backing through its last use.
+It may leave the caller only through a declared origin.
+[Returned slice loans](../tests/integration/source_forms/logical_calls/windows.py) ·
 [Shared slice windows](../tests/integration/object_providers/provider.vive)
 
 Distinct fields of an editable record can lend their arrays in the same

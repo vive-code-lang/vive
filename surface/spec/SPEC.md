@@ -4901,7 +4901,11 @@ read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.
 The caller evaluates the bounds in argument order, opens each range
 with `slice.open` and propagates refusal before entry if any range
-is invalid. The slices share the parent's storage.
+is invalid. The slices share the parent's storage. A result borrowed
+from one of these slices keeps its backing live through the result's
+last use. For example, `return select(rows[i..])?` can forward a
+reference to the first element of the suffix as `&T@rows`.
+[Forwarding a slice loan](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a complete, visible record, `a == b` compares corresponding fields
 in declaration order. `a != b` negates that result. Both operands MUST

@@ -314,17 +314,35 @@ pub fn caller seed -> marked forwarded result
         assert observe(fn, 7) == (3, 5, 356)
         self.check_framed()
 
-        # A temporary descriptor lasts for this call, with ordinary alias checks.
+        # A returned child keeps the original backing live across both calls.
         path = self.work / "loan.vive"
         declarations = """places: word
 fn select rows:word[] -> result:&word@rows
   result = &rows[0]
 fn edit_and_read(edit owner:buffer<word>, rows:word[]):word => rows.len
-pub fn caller(n:word):word
+"""
+        fn = self.export(declarations + """fn suffix(rows:word[], i:word) -> item:&word
+  return select(rows[i..])?
+pub fn caller(n:word) -> before after count:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 2 ?
+  first := 11
+  second := 17
+  buffer.put rows first ?
+  buffer.put rows second ?
+  item := suffix(rows, n)?
+  old := word(item)
+  rows[0] = old + 1
+  return old, rows[0], rows.len
+""", [WORD])
+        assert observe(fn, 1) == (17, 18, 2)
+        self.check_framed("sourceOwnership")
+
+        declarations += """pub fn caller(n:word):word
   using rows:buffer<word> := ..0
 """
         for body, reason in [
-            ("  item := select(rows)?\n  return word(item)", "cannot escape the call"),
+            ("  item := select(rows)?\n  rows[0] = 7\n  return word(item)", "live read span or reference"),
             ("  return edit_and_read(edit rows, rows)?", "live read span or reference"),
         ]:
             path.write_text(declarations + body + "\n")

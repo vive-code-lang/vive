@@ -59,7 +59,7 @@ structure CallArgs where
   {args with names := args.names.push name, actuals := args.actuals.push (slot,window)}
 
 /-- Choose a descriptor for this place. Resolving the generated loan
-    checks access and layout once for all its operands. -/
+    checks the access mode and layout of the backing storage. -/
 private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
   if PlaceOperands.lendsRange src dst then some .elements
   else if w.isNone && src.wholeView dst then some .place
@@ -82,7 +82,7 @@ abbrev Operand.Storage : Operand → Type
 
 /-- Decide how to pass one operand before changing the caller's frame. -/
 @[inline] private def selectStorage (records : List Record) (callee : Proc) (name : String) (types : List Ty)
-    (roots : Thunk (Std.HashSet String)) (last : Thunk (Std.HashMap Nat Nat))
+    (last : Thunk (Std.HashMap Nat Nat))
     (slots : Array Slot) (formal : Slot) (pos : Nat) : (operand : Operand) → Result operand.Storage
   | .discard => do
     let ty := formal.ty.subst (callee.params.zip types)
@@ -95,8 +95,6 @@ abbrev Operand.Storage : Operand → Type
     if freshViewResult formal w && ResultSlots.overridden last.get i pos then return .shadow src
     let ty := loanType callee types src formal w
     if let some (first,count) := rangeBounds? slots src.ty ty w formal.live then
-      if roots.get.contains formal.name then
-        throw s!"slice loan to '{name}.{formal.name}' cannot escape the call"
       return .range src ty first count
     if src.ty.isWindow then
       if w.isSome then return .direct (← projectionStride records ty)
@@ -146,16 +144,14 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
       else args
     shared.push (shared.builder.slots[j]!.name ++ n.drop src.name.length) j (projection w stride)
 
-/-- Materialize the typed operands in formal order. Temporary descriptors
-    and unused results belong to this invocation. -/
+/-- Materialize operands in formal order. Ranges of one view share
+    a descriptor for separation checks. Returned children keep their
+    lenders live through the ordinary loan analysis. -/
 def materializeArgs (records : List Record) (callee : Proc) (name : String) (types : List Ty)
     (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs :=
-  -- Windows of one lender must share a descriptor for separation checks.
-  let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
-    fun seen arg => arg.roots.foldl (·.insert ·) seen
   let last := deferredIndex fun _ => ResultSlots.latest viewOutput (operands.zip callee.args).zipIdx
   Analysis.Indexed.foldPairsM operands callee.args {builder := b} fun args pos operand formal => do
-    let mode ← selectStorage records callee name types roots last args.builder.slots formal pos operand
+    let mode ← selectStorage records callee name types last args.builder.slots formal pos operand
     return args.issue line pc edge pos operand mode
 
 /-- Match-bound results use the names of the materialized lenders. -/
