@@ -1,4 +1,4 @@
-proc replace_child<T> in child:mutslice<T> at:word item:T ok = err =
+pub proc replace_child<T>(child:mutslice<T>, at:word, item:T) ok = err =
   slice.exchange child at item ?
   return ok
 end

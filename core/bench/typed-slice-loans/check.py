@@ -50,10 +50,11 @@ def main():
         helper, entry = (("halves.vive", "edit_lexical_halves") if args.client == "direct"
                          else ("forward_pair.vive", "edit_forwarded_halves"))
         source = out / "witness.vive"
-        imports = (HERE / "owned_halves.vive", HERE / "lexical" / helper)
-        source.write_text(SOURCE.read_text().replace("import owned_halves.vive",
-            "\n".join("import " + os.path.relpath(path, out) for path in imports))
-            .replace("call edit_owned_halves<Duty>", f"call {entry}<Duty>"))
+        owned = os.path.relpath(HERE / "owned_halves.vive", out)
+        selected = os.path.relpath(HERE / "lexical" / helper, out)
+        base = SOURCE.read_text().replace('"owned_halves.vive"', f'"{owned}"')
+        source.write_text(f'import "{selected}" ({entry})\n' +
+                          base.replace("call edit_owned_halves<Duty>", f"call {entry}<Duty>"))
     cc = os.environ.get("CC", "cc")
     rust = os.environ.get("RUSTC", "rustc")
     run = lambda argv, **kw: sp.run(argv, check=True, capture_output=True, **kw)

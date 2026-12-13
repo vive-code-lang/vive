@@ -31,15 +31,17 @@ def encode(rows):
 
 source = out / "witness.vive"
 base = here.parent / "witness.vive"
-imports = [here.parent / "owned_halves.vive", here / "swaps.vive"]
+owned = os.path.relpath(here.parent / "owned_halves.vive", out)
+body = base.read_text().replace('"owned_halves.vive"', f'"{owned}"')
 if options.nested:
-    imports.append(here/"nested_splits.vive")
     fixture=(here/"swap_witness.vive.in").read_text().replace("swap_witness",entry).replace("mutate_halves","nested_halves")
 else:
     fixture=(here/(entry+".vive.in")).read_text()
-source.write_text(base.read_text().replace("import owned_halves.vive",
-    "\n".join("import "+os.path.relpath(p,out) for p in imports))
-    + "\n" + fixture)
+if not options.range:
+    module, role = ("nested_splits", "nested_halves") if options.nested else ("swaps", "mutate_halves")
+    selected = os.path.relpath(here / (module + ".vive"), out)
+    body = f'import "{selected}" ({role})\n' + body
+source.write_text(body + "\n" + fixture)
 front = run([bins/"vive","check",source]).strip()
 negative = here / ("borrowed_reverse.vive" if options.range else "shared_swap.vive")
 diagnostic = "has a live read span or reference" if options.range else "expected an exclusive slice parameter"

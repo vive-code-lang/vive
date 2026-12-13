@@ -1,12 +1,12 @@
-import ../../../std/slice_rotate.vive
+import std.slice_rotate (slice_rotate_left_mut, slice_rotate_right_mut)
 
-private proc reverse_parts<T> in left:mutslice<T> right:mutslice<T> ok = err =
+proc reverse_parts<T>(left:mutslice<T>, right:mutslice<T>) ok = err =
   slice.reverse left ?
   slice.reverse right ?
   return ok
 end
 
-private proc swap_after_reverse<T> in left:mutslice<T> right:mutslice<T> j:word status:word ok = err =
+proc swap_after_reverse<T>(left:mutslice<T>, right:mutslice<T>, j:word, status:word) ok = err =
   slice.reverse left ?
   slice.swap right 0 j else refused
   set status 0
@@ -16,7 +16,7 @@ refused:
   return err
 end
 
-private proc split_right_again<T> in left:mutslice<T> right:mutslice<T> j:word status:word ok = err =
+proc split_right_again<T>(left:mutslice<T>, right:mutslice<T>, j:word, status:word) ok = err =
   slice.reverse left ?
   split.call reverse_parts<T> right j else refused
   set status 0
@@ -26,7 +26,7 @@ refused:
   return err
 end
 
-private proc keep_first<T> in first:mutslice<T> rest:mutslice<T> j:word status:word ok = err =
+proc keep_first<T>(first:mutslice<T>, rest:mutslice<T>, j:word, status:word) ok = err =
   slice.reverse rest ?
   slice.swap first 0 j else refused
   set status 0
@@ -36,12 +36,12 @@ refused:
   return err
 end
 
-private proc keep_last<T> in rest:mutslice<T> last:mutslice<T> j:word status:word ok = err =
+proc keep_last<T>(rest:mutslice<T>, last:mutslice<T>, j:word, status:word) ok = err =
   call keep_first<T> last rest j status ?
   return ok
 end
 
-private proc nested_parent<T> in child:mutslice<T> cut:word j:word action:word status:word ok = err =
+proc nested_parent<T>(child:mutslice<T>, cut:word, j:word, action:word, status:word) ok = err =
   locals n:word end:word
   set status 2
   eq action 0 -> parts partial
@@ -87,7 +87,7 @@ refused:
   return err
 end
 
-proc nested_halves<T> in left:mutslice<T> right:mutslice<T> cut:word j:word mode:word status:word ok = err =
+pub proc nested_halves<T>(left:mutslice<T>, right:mutslice<T>, cut:word, j:word, mode:word, status:word) ok = err =
   locals chosen:word action:word
   and chosen mode 1
   shr action mode 1

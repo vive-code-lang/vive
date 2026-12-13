@@ -1,4 +1,4 @@
-proc wrong_swap in child:mutslice<word> view:slice<word> ok = err =
+pub proc wrong_swap(child:mutslice<word>, view:slice<word>) ok = err =
   slice.swap view 0 0 ?
   return ok
 end

@@ -1,10 +1,10 @@
-private proc exchange_next<T> in left:mutslice<T> right:mutslice<T> val index:word replacement:T ok = err =
+proc exchange_next<T>(left:mutslice<T>, right:mutslice<T>, val index:word, replacement:T) ok = err =
   add index index 1
   slice.exchange right index replacement ?
   return ok
 end
 
-proc observe_value_input in cut:word index:word replacement:word out?:word ok = out err =
+pub proc observe_value_input(cut:word, index:word, replacement:word, out?:word) ok = out err =
   locals root:buffer<word> cell:word
   buffer.init root 3 ?
   set cell 10

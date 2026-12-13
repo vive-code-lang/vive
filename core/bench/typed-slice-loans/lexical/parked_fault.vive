@@ -1,13 +1,13 @@
-import ../../../std/owned_vector.vive
+import std.owned_vector (Vector)
 
 resource ParkedDuty payload:owner
 
-private proc crash in left:mutslice<ParkedDuty> right:mutslice<ParkedDuty> ok = err =
+proc crash(left:mutslice<ParkedDuty>, right:mutslice<ParkedDuty>) ok = err =
   fault
 end
 
 # No ordinary argument besides the parked buffer owns a mandatory duty.
-proc strand_duty in root:Vector<ParkedDuty> mid:word ok = err =
+pub proc strand_duty(root:Vector<ParkedDuty>, mid:word) ok = err =
   split.call crash root mid -> done refused
 done:
   return ok

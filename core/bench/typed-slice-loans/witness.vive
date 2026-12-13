@@ -1,8 +1,10 @@
-import owned_halves.vive
+import "owned_halves.vive" (edit_owned_halves, mix_owned_halves)
+import std.owned_vector (Vector)
+import std.vector_transfer (vector_split_off)
 
-resource Duty tag:word payload:owner
+pub resource Duty tag:word payload:owner
 
-private proc make_duty in tag:word d?:Duty ok = d err =
+proc make_duty(tag:word, d?:Duty) ok = d err =
   locals id:word tail:word payload:owner
   xor tail tag 90
   owner.from payload tag tail ?
@@ -11,7 +13,7 @@ private proc make_duty in tag:word d?:Duty ok = d err =
   return ok
 end
 
-private proc observe in d:Duty index:word ordinal:word result:word ok index ordinal result err index ordinal result
+proc observe(d:Duty, index:word, ordinal:word, result:word) ok index ordinal result err index ordinal result
   locals tag:word payload:owner stored:word tail:word expected:word
   unpack d tag payload
   owner.load stored payload 0 else invalid
@@ -27,14 +29,14 @@ invalid:
   return err
 end
 
-private proc release_duty in d:Duty ok - err -
+proc release_duty(d:Duty) ok - err -
   locals tag:word payload:owner
   unpack d tag payload
   drop payload
   return ok
 end
 
-private proc release_all in root:Vector<Duty> ok - err -
+proc release_all(root:Vector<Duty>) ok - err -
   locals item:Duty
 next:
   buffer.take root item else empty
@@ -45,7 +47,7 @@ done:
   return ok
 end
 
-private proc build_four in root?:Vector<Duty> ok root err -
+proc build_four(root?:Vector<Duty>) ok root err -
   locals item:Duty i:word tag:word
   buffer.init root 4 ?
   set i 0
@@ -66,7 +68,7 @@ failed:
   return err
 end
 
-private proc observe_backing in root:Vector<Duty> end:word ordinal:word result:word ok end ordinal result err end ordinal result
+proc observe_backing(root:Vector<Duty>, end:word, ordinal:word, result:word) ok end ordinal result err end ordinal result
   locals item:Duty
 take:
   buffer.take root item else empty
@@ -84,7 +86,7 @@ end
 
 # Ordinals 0..3 expose final backing order, 4..5 the two displaced or
 # unconsumed replacements, and 6 the operation outcome.
-proc witness in mid:word li:word ri:word selector:word out?:word ok = out err =
+pub proc witness(mid:word, li:word, ri:word, selector:word, out?:word) ok = out err =
   locals root:Vector<Duty> first:Duty second:Duty tag:word result:word status:word slot:word ordinal:word reverse:word
   and ordinal selector 7
   shr reverse selector 3
@@ -117,7 +119,7 @@ failed:
 end
 
 # Same-shaped owning halves can legally be joined to the other backing.
-proc mixed_witness in ordinal:word out?:word ok = out err =
+pub proc mixed_witness(ordinal:word, out?:word) ok = out err =
   locals a:Vector<Duty> b:Vector<Duty> cut:word end:word result:word
   call build_four a ?
   set cut 2

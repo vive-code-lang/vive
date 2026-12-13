@@ -1,4 +1,4 @@
-proc swap_witness in cut:word i:word j:word selector:word out?:word ok = out err =
+pub proc swap_witness(cut:word, i:word, j:word, selector:word, out?:word) ok = out err =
   locals root:Vector<Duty> ordinal:word mode:word status:word end:word result:word
   call build_four root ?
   and ordinal selector 7

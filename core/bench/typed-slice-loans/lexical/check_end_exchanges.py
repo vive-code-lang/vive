@@ -22,9 +22,11 @@ def qualify(out):
     out.mkdir();bins=CORE/'.lake/build/bin'
     src=out/'ends.vive'
     base=(HERE.parent/'witness.vive').read_text()
-    imports=[HERE.parent/'owned_halves.vive',HERE/'end_exchanges.vive']
-    src.write_text(base.replace('import owned_halves.vive','\n'.join('import '+os.path.relpath(p,out) for p in imports))
-                  .replace('call edit_owned_halves<Duty>','call edit_child_end<Duty>'))
+    owned = os.path.relpath(HERE.parent / "owned_halves.vive", out)
+    selected = os.path.relpath(HERE / "end_exchanges.vive", out)
+    base = base.replace('"owned_halves.vive"', f'"{owned}"')
+    src.write_text(f'import "{selected}" (edit_child_end)\n' +
+                   base.replace('call edit_owned_halves<Duty>', 'call edit_child_end<Duty>'))
     (out/'unit.c').write_text(run([bins/'nativeC','export',src,'witness','vive_shift']))
     rust=os.environ['RUSTC'];version=run([rust,'--version']).strip();assert version.startswith('rustc 1.88.0 ')
     stock=out/'stock';run([rust,'--edition=2021','-O',HERE/'end_exchange_stock.rs','-o',stock])

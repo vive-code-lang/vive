@@ -16,9 +16,9 @@ def run(args):
 
 def checked_objects(out, core, library, inputs, cc):
     template=(inputs/'rotation_cost.vive.in').read_text()
-    program='import '+os.path.relpath(library,out)+'\n'
+    program=f'import "{os.path.relpath(library,out)}" (slice_rotate_left_mut, slice_rotate_right_mut)\n'
     program+='''extern c proc mark = rotation_meter in active:word ok = err =
-private proc rotate_suffix<T> in left:mutslice<T> right:mutslice<T> amount:word direction:word ok = err =
+proc rotate_suffix<T>(left:mutslice<T>, right:mutslice<T>, amount:word, direction:word) ok = err =
   eq direction 0 -> forward backward
 forward:
   call slice_rotate_left_mut<T> right amount ?

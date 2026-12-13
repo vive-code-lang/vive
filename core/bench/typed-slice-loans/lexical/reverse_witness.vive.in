@@ -1,4 +1,4 @@
-proc reverse_witness in first:word count:word unused:word ordinal:word out?:word ok = out err =
+pub proc reverse_witness(first:word, count:word, unused:word, ordinal:word, out?:word) ok = out err =
   locals root:Vector<Duty> status:word end:word result:word
   call build_four root ?
   set status 1

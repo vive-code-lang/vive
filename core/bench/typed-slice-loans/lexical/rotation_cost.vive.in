@@ -1,4 +1,4 @@
-proc rotate_KIND in n:word outer:word amount:word direction:word result?:word ok = result err =
+pub proc rotate_KIND(n:word, outer:word, amount:word, direction:word, result?:word) ok = result err =
   locals root:buffer<TYPE> i:word item:TYPE value:word h:word gate:word
   buffer.init root n ?
   set i 0

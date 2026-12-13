@@ -1,9 +1,9 @@
-import ../../../std/mutable_slice.vive
+import std.mutable_slice (slice_reverse_mut)
 
-private foreign trusted nounwind proc tick c reverse_start in mark:word ok = err =
-private foreign trusted nounwind proc tock c reverse_stop in mark:word ok = err =
+extern c proc tick = reverse_start in mark:word ok = err =
+extern c proc tock = reverse_stop in mark:word ok = err =
 
-private proc reverse_parts<T> in left:mutslice<T> right:mutslice<T> both:word ok = err =
+proc reverse_parts<T>(left:mutslice<T>, right:mutslice<T>, both:word) ok = err =
   call slice_reverse_mut<T> left ?
   eq both 0 -> done other
 other:
@@ -12,7 +12,7 @@ done:
   return ok
 end
 
-proc reverse_words in n:word cut:word both:word result?:word ok = result err =
+pub proc reverse_words(n:word, cut:word, both:word, result?:word) ok = result err =
   locals root:buffer<word> i:word item:word h:word
   buffer.init root n ?
   set i 0
@@ -46,7 +46,7 @@ failed:
   return err
 end
 
-proc reverse_boxes in n:word cut:word both:word result?:word ok = result err =
+pub proc reverse_boxes(n:word, cut:word, both:word, result?:word) ok = result err =
   locals root:buffer<owner> i:word item:owner tag:word h:word
   buffer.init root n ?
   set i 0
@@ -83,7 +83,7 @@ failed:
   return err
 end
 
-proc reverse_sized_boxes in n:word cut:word both:word result?:word ok = result err =
+pub proc reverse_sized_boxes(n:word, cut:word, both:word, result?:word) ok = result err =
   locals root:buffer<owner> i:word item:owner tag:word width:word last:word h:word
   buffer.init root n ?
   set i 0

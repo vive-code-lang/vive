@@ -1,4 +1,4 @@
-proc range_KIND in n:word first:word count:word out:mutbytes written?:word ok = written err =
+pub proc range_KIND(n:word, first:word, count:word, out:mutbytes, written?:word) ok = written err =
   locals root:buffer<TYPE> item:TYPE i:word tag:word other:word at:word status:word
   buffer.init root n ?
   set i 0

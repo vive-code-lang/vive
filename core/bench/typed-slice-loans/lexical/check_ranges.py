@@ -22,7 +22,7 @@ def program(kind,ty,make,read):
 source=out/"ranges.vive"
 source.write_text(program("words","word","mul item i 5\n  add item item 7","set tag item")+"\n"+
                   program("owners","owner","and tag i 3\n  xor other tag 90\n  owner.from item tag other else bad","owner.load tag item 0 else bad_item"))
-entry = """proc range_frame in kind:word n:word first:word count:word out:mutbytes written?:word ok = written err =
+entry = """pub proc range_frame(kind:word, n:word, first:word, count:word, out:mutbytes, written?:word) ok = written err =
   eq kind 0 -> words owners
 words:
   call range_words n first count out written ?
