@@ -52,8 +52,8 @@ variable {p : Admitted} {c : Contents}
 theorem Producer.original (h : Producer r deps c p inc)
     (run : Returned (admitSources r deps c.previous.toList overlay) u p v) (prior : Memo.Frozen c)
     (mem : row ∈ publication p.product c inc) : Original (.ofList c.previous.toList) h.job.batch row := by
-  have made : (Memo.job r deps p).produce c.previous.toList (Memo.refinement p) = .ok p.product := Loader.admitted_product run
-  obtain ⟨j,prepare,rows⟩ := producer prior ordinary Packages.Memo.ordinary made
+  have made : (Memo.job r deps p).produce c.previous.toList = .ok p.product := Loader.admitted_product run
+  obtain ⟨j,prepare,rows⟩ := producer prior made
   cases Except.ok.inj (prepare.symm.trans h.source)
   exact rows _ mem
 

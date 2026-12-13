@@ -52,7 +52,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
   let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
-    prepared.origins prepared.hidden (fun p _ => pure p) {} (r.dataSymbols.getD [])
+    prepared.origins prepared.hidden (r.dataSymbols.getD [])
     dep source headers summaries
   let report := nominalDiagnostic prepared.scope
   let result ← match openTables? with

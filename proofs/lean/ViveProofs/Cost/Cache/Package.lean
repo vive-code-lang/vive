@@ -30,10 +30,10 @@ private theorem depends_eq {rs ts : List Row} (h : rs.map report = ts.map report
   simpa only [List.map_map,map] using congrArg (List.map depends) h
 
 /-- The production package result agrees with a fresh build. The
-    equality covers declaration resolution, admission, refinement and publication
+    equality covers declaration resolution, admission and publication
     failures, the complete typed image and its dependency report. -/
-theorem replay (h : Eligible r prev) (f : Refine) :
-    (r.produce prev f).map result = (r.produce [] f).map result := by
+theorem replay (h : Eligible r prev) :
+    (r.produce prev).map result = (r.produce []).map result := by
   unfold Request.produce admit
   apply common
   intro combined input
@@ -41,7 +41,7 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   rintro ⟨source_,headers⟩ decls
   apply common
   intro env dep
-  let c : SourceContext := ⟨r.identity,preparedSource source_.program combined r.dataSymbols r.origins r.edits,env,r.memoRecords⟩
+  let c : SourceContext := ⟨r.identity,preparedSource source_.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
   have context_ : r.context = .ok c := by
     unfold Request.context
     rw [input]; simp only [bind,Except.bind]
@@ -49,7 +49,7 @@ theorem replay (h : Eligible r prev) (f : Refine) :
     rfl
   dsimp only
   rw [map_bind,map_bind]
-  apply follow (snapshot (h.valid context_) f)
+  apply follow (snapshot (h.valid context_))
   rintro ⟨checked_,selected,req,rs,slices⟩ ⟨_,_,_,ts,_⟩ eq
   simp only [unmarked,Snapshot.mk.injEq] at eq
   obtain ⟨rfl,rfl,rfl,same,rfl⟩ := eq
@@ -66,37 +66,37 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   unfold depends at refs
   simp only [pure,Except.pure,Except.map,result,refs]
 
-theorem reproducible (h : History r prev) (f : Refine) :
-    (r.produce prev f).map result = (r.produce [] f).map result :=
-  replay h.eligible f
+theorem reproducible (h : History r prev) :
+    (r.produce prev).map result = (r.produce []).map result :=
+  replay h.eligible
 
-theorem builds (a : History r xs) (b : History r ys) (f : Refine) :
-    (r.produce xs f).map result = (r.produce ys f).map result :=
-  (reproducible a f).trans (reproducible b f).symm
+theorem builds (a : History r xs) (b : History r ys) :
+    (r.produce xs).map result = (r.produce ys).map result :=
+  (reproducible a).trans (reproducible b).symm
 
-theorem regenerate (history : History r prev) (cold : r.produce [] f = .ok product) :
-    ∃ replay, r.produce prev f = .ok replay ∧ result replay = result product := by
-  have same := reproducible history f
+theorem regenerate (history : History r prev) (cold : r.produce [] = .ok product) :
+    ∃ replay, r.produce prev = .ok replay ∧ result replay = result product := by
+  have same := reproducible history
   rw [cold] at same
-  cases hit : r.produce prev f with
+  cases hit : r.produce prev with
   | error _ => rw [hit] at same; contradiction
   | ok v => rw [hit] at same; exact ⟨v,rfl,Except.ok.inj same⟩
 
 theorem diagnostic (history : History r prev) :
-    r.produce prev f = .error msg ↔ r.produce [] f = .error msg := by
-  have same := reproducible history f
-  cases a : r.produce prev f <;> cases b : r.produce [] f <;> simp_all [Except.map]
+    r.produce prev = .error msg ↔ r.produce [] = .error msg := by
+  have same := reproducible history
+  cases a : r.produce prev <;> cases b : r.produce [] <;> simp_all [Except.map]
 
 /-- Feed any subset or permutation of an accepted package's previous
     entries back through the same production entry point. The semantic
     result is the same, including the complete typed image. -/
-theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins hidden (edits := edits) (dataSymbols := symbols) = .ok product)
+theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins hidden (dataSymbols := symbols) = .ok product)
     (retained_ : ∀ pair ∈ prev, pair ∈ product.cache) :
-    ∃ replay, admit identity modules deps {rows := prev} origins hidden (edits := edits) (dataSymbols := symbols) = .ok replay ∧
+    ∃ replay, admit identity modules deps {rows := prev} origins hidden (dataSymbols := symbols) = .ok replay ∧
       replay.image = product.image ∧ result replay = result product := by
-  let r : Request := ⟨identity,modules,deps,origins,hidden,edits,none,symbols⟩
-  have start : r.produce [] plain = .ok product := cold
-  have history : History r prev := (History.publish .empty plain_keeps start).retain retained_
+  let r : Request := ⟨identity,modules,deps,origins,hidden,none,symbols⟩
+  have start : r.produce [] = .ok product := cold
+  have history : History r prev := (History.publish .empty start).retain retained_
   obtain ⟨q,success,eq⟩ := regenerate history start
   have image := congrArg AdmissionReport.image eq
   exact ⟨q,success,image,eq⟩
@@ -104,8 +104,8 @@ theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins 
 /-- Recheck against the current package after an implementation edit.
     The edit can change the new product; a fresh run on the edited input
     yields the same result as the incremental run using prior rows. -/
-theorem edited {q : Request} (old : History r prev) (same : r.descriptor = q.descriptor) (f : Refine) :
-    (q.produce prev f).map result = (q.produce [] f).map result :=
-  reproducible (old.edit same) f
+theorem edited {q : Request} (old : History r prev) (same : r.descriptor = q.descriptor) :
+    (q.produce prev).map result = (q.produce []).map result :=
+  reproducible (old.edit same)
 
 end ViveProofs.Cost.Cache

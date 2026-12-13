@@ -39,7 +39,7 @@ theorem source_receipt {c : Contents} {p : Admitted} (headers : Dependencies dep
     (run : Returned (admitSources req deps c.previous.toList overlay) u p v) :
     ∃ j, (Memo.job req deps p).prepare = .ok j ∧
       ((inspect req deps c p inc).isOk ↔ Printed j ∧ Labels (Memo.publication p.product c inc) inc) := by
-  have made : (Memo.job req deps p).produce c.previous.toList (Memo.refinement p) = .ok p.product :=
+  have made : (Memo.job req deps p).produce c.previous.toList = .ok p.product :=
     Loader.admitted_product run
   obtain ⟨j,_,ok,_⟩ := Cost.Cache.written made
   exact ⟨j,ok,certify_published headers ok⟩

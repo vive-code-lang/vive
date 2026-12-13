@@ -21,18 +21,17 @@ def Supplies (us : List Image) := ∀ u ∈ us, Offered u
 private theorem marked (good : Concrete d) (private_ : Bool) : Concrete (Publication.mark private_ d) := by
   cases private_ <;> exact good
 
-theorem issued (preserved : Codec.Issued.Preserves f)
-    (run : admit identity modules deps old origins hidden f edits symbols = .ok p) : Offered p.image := by
+theorem issued (run : admit identity modules deps old origins hidden symbols = .ok p) : Offered p.image := by
   obtain ⟨_,_,_,_,_,_,_,read,_,_,ok,rows⟩ := Publication.admitted run
   intro m mem
   obtain ⟨r,declared,desc⟩ := rows.fromSource m mem
-  obtain ⟨bare,family⟩ := Codec.Issued.checked (Codec.Issued.authored read) preserved ok declared
+  obtain ⟨bare,family⟩ := Codec.Issued.checked (Codec.Issued.authored read) ok declared
   unfold Supports
   rw [desc.body]
   exact marked ⟨separate bare,family⟩ _
 
 theorem source (ok : Returned (admitSources r deps old overlay) u p v) : Offered p.product.image :=
-  issued Codec.Issued.ordinary (Loader.admitted_product ok)
+  issued (Loader.admitted_product ok)
 
 theorem wire (h : Offered u) : Offered (image u) := by
   intro _ mem
