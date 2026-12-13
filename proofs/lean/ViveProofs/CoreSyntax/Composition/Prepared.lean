@@ -30,11 +30,15 @@ structure Prepared (r : Reference s c) (path text : String) (deps : TemplateScop
   expansion : Preparation path text deps out codes
   certificate : Certificate r path (generated text out) ⟨types,.prepared⟩
 
-theorem Prepared.actual (cert : Prepared r path text deps types codes)
-    (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) : cert.out = frame.expansion := by
+theorem Preparation.actual (expansion : Preparation path text deps out codes)
+    (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) : out = frame.expansion := by
   have same : expandFrame (some path) text deps codes = .ok frame.expansion := by
     rcases Headers.prepareFrame_iff.mp cached with ⟨h,_,_,_,_,rfl⟩ | ⟨_,_,h,_,rfl⟩ <;> exact h
-  exact Except.ok.inj ((preparation_iff.mpr cert.expansion).symm.trans same)
+  exact Except.ok.inj ((preparation_iff.mpr expansion).symm.trans same)
+
+theorem Prepared.actual (cert : Prepared r path text deps types codes)
+    (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) : cert.out = frame.expansion :=
+  cert.expansion.actual cached
 
 theorem Prepared.compiler (cert : Prepared r path text deps types codes)
     (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) :
@@ -71,5 +75,70 @@ theorem Reference.prepare_iff (r : Reference s c) :
       cases read : r.read path (generated text out) ⟨types,.prepared⟩ with
       | error _ => rw [read] at found; cases found
       | ok _ => rfl
+
+/-- An uninstantiated fragment library can expand to comments or whitespace.
+    Without an expansion the input must derive as a prepared program. -/
+def Emitted (r : Reference s c) (path text : String) (types : TypeScope) (out : Option Expansion) :=
+  Program r.rules r.storage.rules path (generated text out) ⟨types,.prepared⟩ ∨
+    out.isSome ∧ Trivia path (generated text out)
+
+structure CheckedModule (r : Reference s c) (path text : String)
+    (deps : TemplateScope) (types : TypeScope) (codes : Codes) where
+  original : Certificate r path text {types}
+  out : Option Expansion
+  expansion : Preparation path text deps out codes
+  emitted : Emitted r path text types out
+
+theorem CheckedModule.compiler (cert : CheckedModule r path text deps types codes)
+    (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) :
+    cert.out = frame.expansion ∧ Program r.rules r.storage.rules path text {types} ∧
+      Emitted r path text types frame.expansion := by
+  have same := cert.expansion.actual cached
+  exact ⟨same,cert.original.program,same ▸ cert.emitted⟩
+
+def Reference.readModule (r : Reference s c) (path text : String)
+    (deps : TemplateScope := {}) (types : TypeScope := {}) (codes : Codes := {}) :
+    Result (CheckedModule r path text deps types codes) := do
+  let original ← r.read path text {types}
+  match ok : expandFrame (some path) text deps codes with
+  | .error reason => .error reason
+  | .ok out =>
+    let body := generated text out
+    match r.read path body ⟨types,.prepared⟩ with
+    | .ok cert => return ⟨original,out,preparation_iff.mp ok,.inl cert.program⟩
+    | .error reason =>
+      if h : out.isSome ∧ Trivia path body then return ⟨original,out,preparation_iff.mp ok,.inr h⟩
+      else .error reason
+
+theorem Reference.readModule_iff (r : Reference s c) :
+    (r.readModule path text deps types codes).isOk ↔
+      Program r.rules r.storage.rules path text {types} ∧
+        ∃ out, Preparation path text deps out codes ∧ Emitted r path text types out := by
+  constructor
+  · intro ok
+    cases e : r.readModule path text deps types codes with
+    | error _ => rw [e] at ok; cases ok
+    | ok x => exact ⟨x.original.program,x.out,x.expansion,x.emitted⟩
+  · rintro ⟨raw,out,expanded,valid⟩
+    have first := r.read_iff.mpr raw
+    unfold readModule
+    cases read : r.read path text {types} with
+    | error _ => rw [read] at first; cases first
+    | ok original =>
+      have ok := preparation_iff.mpr expanded
+      split
+      · rename_i _ bad; rw [ok] at bad; cases bad
+      · rename_i result parsed
+        cases Except.ok.inj (parsed.symm.trans ok)
+        simp only [bind, Except.bind]
+        cases body : r.read path (generated text out) ⟨types,.prepared⟩ with
+        | ok _ => rfl
+        | error _ =>
+          rcases valid with found|empty
+          · have nonempty := r.read_iff.mpr found
+            rw [body] at nonempty
+            cases nonempty
+          · simp [empty]
+            rfl
 
 end ViveProofs.CoreSyntax.Composition

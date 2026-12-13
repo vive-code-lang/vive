@@ -780,6 +780,12 @@ logical and physical declarations derive at their emitted positions. `Assembly.o
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 
+`Reference.readModule_iff` requires a complete original program.
+Its compiler input must also derive as a prepared program, unless
+an actual expansion leaves only lexical trivia. This covers an
+uninstantiated fragment library. `CheckedModule.compiler` identifies
+the full expansion, including its source map, for the same imports.
+
 `Physical.Maps.header_iff` and `spec_iff` characterize the map name,
 mapper, layouts, direction, context and spawn permission. `linked`
 locates each generated worker in the linked program. `Published.formals`
