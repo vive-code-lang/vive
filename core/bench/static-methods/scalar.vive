@@ -1,11 +1,11 @@
-record Other
+pub record Other
 
-private proc mix<A,B> in x:word out?:word ok = out err =
+proc mix<A,B> in x:word out?:word ok = out err =
   set out x
   return ok
 end
 
-private proc mix_word in x:word out?:word ok = out err =
+proc mix_word in x:word out?:word ok = out err =
   eq x 0 -> refused ready
 ready:
   xor out x 91
@@ -16,17 +16,17 @@ end
 
 bind mix<word,word> mix_word
 
-private proc forward<T> in x:word out?:word ok = out err =
+proc forward<T> in x:word out?:word ok = out err =
   call mix<word,T> x out ?
   return ok
 end
 
-proc scalar_word in x:word out?:word ok = out err =
+pub proc scalar_word in x:word out?:word ok = out err =
   call forward<word> x out ?
   return ok
 end
 
-proc scalar_other in x:word out?:word ok = out err =
+pub proc scalar_other in x:word out?:word ok = out err =
   call forward<Other> x out ?
   return ok
 end

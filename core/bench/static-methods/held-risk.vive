@@ -1,8 +1,8 @@
-import callbacks.vive
+import "callbacks.vive" (Risk, hold)
 
-resource Receipt id:word
+pub resource Receipt id:word
 
-proc rejected in receipt:Receipt policy:ref<Risk> value?:word ok = value err =
+pub proc rejected in receipt:Receipt policy:ref<Risk> value?:word ok = value err =
   call hold receipt policy value ?
   return ok
 end

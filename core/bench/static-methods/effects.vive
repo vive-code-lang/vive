@@ -1,18 +1,18 @@
-import callbacks.vive
+pub import "callbacks.vive" (Fast, Risk, digest, forwarded, hold)
 
-resource Ticket id:word
+pub resource Ticket id:word
 
-proc safe_use in ticket:Ticket policy:ref<Fast> value?:word ok = value err =
+pub proc safe_use in ticket:Ticket policy:ref<Fast> value?:word ok = value err =
   call forwarded policy value ?
   return ok
 end
 
-proc hold_ticket<P> in ticket:Ticket policy:ref<P> value?:word ok = value err =
+pub proc hold_ticket<P> in ticket:Ticket policy:ref<P> value?:word ok = value err =
   call forwarded policy value ?
   return ok
 end
 
-proc held_value in val mode:word val id:word out?:word ok = out err =
+pub proc held_value in val mode:word val id:word out?:word ok = out err =
   locals n:word ticket:Ticket start:word selected:Fast loan:ref<Fast> value:word
   set n id
   pack ticket n
@@ -40,7 +40,7 @@ refused:
   return err
 end
 
-private proc worker in x:word out?:word ok = out err =
+proc worker in x:word out?:word ok = out err =
   locals retained:word p:Fast borrow:ref<Fast>
   set retained x
   pack p retained
@@ -54,11 +54,11 @@ refused:
   drop p
   return err
 end
-private proc idle in x:word out?:word ok = out err =
+proc idle in x:word out?:word ok = out err =
   set out x
   return ok
 end
-proc workers in x:word y:word a?:word b?:word ok = a b err =
+pub proc workers in x:word y:word a?:word b?:word ok = a b err = !{spawn}
   locals left:word right:word
   parallel worker x left | idle y right -> ok fail fail fail fail
 ok:
@@ -69,14 +69,14 @@ fail:
   return err
 end
 
-proc worker_sum in x:word y:word sum?:word ok = sum err =
+pub proc worker_sum in x:word y:word sum?:word ok = sum err = !{spawn}
   locals a:word b:word
   call workers x y a b ?
   add sum a b
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals generic:word fixed:word
   call held_value 0 41 generic ?
   call held_value 1 41 fixed ?

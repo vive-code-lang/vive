@@ -1,8 +1,8 @@
-import default.vive
+pub import "default.vive" (score, via)
 
-record Stamp rank:word
+pub record Stamp rank:word
 
-proc word_score_entry in key:word salt:word out?:word ok = out err =
+pub proc word_score_entry in key:word salt:word out?:word ok = out err =
   locals view:ref<word>
   ref.local view key
   call via view salt out else refused
@@ -13,7 +13,7 @@ refused:
   return err
 end
 
-proc stamp_score_entry in key:word salt:word out?:word ok = out err =
+pub proc stamp_score_entry in key:word salt:word out?:word ok = out err =
   locals item:Stamp copy:word view:ref<Stamp>
   set copy key
   pack item copy

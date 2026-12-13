@@ -1,2 +1,3 @@
-import asc.vive
-import desc.vive
+pub import "asc.vive" (Ascending, scan_ascending)
+pub import "desc.vive" (Descending, scan_descending)
+pub import std.slice_order_by (compare_by)

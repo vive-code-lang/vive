@@ -117,7 +117,7 @@ def main():
         effects = (HERE / "effects.vive").read_text()
         callbacks = (HERE / "callbacks.vive").read_text()
         fallback = callbacks.replace("method digest", "proc digest").replace(
-            "\n\nprivate proc fast", "\n  set out 7\n  return ok\nend\n\nprivate proc fast", 1
+            "\n\nproc fast", "\n  set out 7\n  return ok\nend\n\nproc fast", 1
         ).replace("bind digest<Fast> fast\n", "")
         source = temp / "refusal.vive"
         for policies in (callbacks, fallback):
@@ -134,7 +134,7 @@ def main():
 
         # A non-faulting selection only discharges cleanup at that call site.
         explicit_drop = effects + """
-proc dispose_after<P,T> in item:T policy:ref<P> out?:word ok policy out err policy
+pub proc dispose_after<P,T> in item:T policy:ref<P> out?:word ok policy out err policy
   call forwarded policy out else refused
   drop item
   return ok
@@ -206,12 +206,13 @@ end
             refused(tools, source, diagnostic)
         library = temp / "owner.vive"
         library.write_text(ordinary)
-        source.write_text("import owner.vive\nbind score<word> outside\n")
+        source.write_text('import "owner.vive" (score)\nbind score<word> outside\n')
         refused(tools, source, "only the defining module")
         outside = temp / "implementation.vive"
-        outside.write_text("proc external in key:ref<word> salt:word out?:word ok = out err =\n"
+        outside.write_text("pub proc external in key:ref<word> salt:word out?:word ok = out err =\n"
                            "  set out salt\n  return ok\nend\n")
-        source.write_text("import implementation.vive\n" + ordinary.replace("score<word> word_score", "score<word> external"))
+        source.write_text('import "implementation.vive" (external)\n'
+                          + ordinary.replace("score<word> word_score", "score<word> external"))
         refused(tools, source, "must be defined in its module")
         loan = ("proc pick<T> in left:ref<T> right:ref<T> view?:ref<T>@left ok = view err =\n"
                 "  return err\nend\nproc first in a:ref<word> b:ref<word> view?:ref<word>@a ok = view err =\n"
@@ -229,8 +230,7 @@ end
         source.write_text(pair.replace("bind visit_siblings<ExchangeState,word> firsts", ""))
         refused(tools, source, "no implementation for 'visit_siblings<ExchangeState,word>'")
         source = temp / "outside.vive"
-        ordering = os.path.relpath(CORE / "std/ordering.vive", temp)
-        source.write_text(f"import {ordering}\nproc fabricate in tag:word out?:Ordering ok out err tag\n"
+        source.write_text("import std.ordering (Ordering)\nproc fabricate in tag:word out?:Ordering ok out err tag\n"
                           "  pack out tag\n  return ok\nend\n")
         result = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
         assert result.returncode == 1 and "private to its module" in result.stderr, result.stderr

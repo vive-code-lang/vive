@@ -1,6 +1,6 @@
-record Other
+pub record Other
 
-private proc edit_item<K> in item:word halt:word ok = err =
+proc edit_item<K> in item:word halt:word ok = err =
   add item item 1
   eq halt 1 -> refused done
 done:
@@ -9,7 +9,7 @@ refused:
   return err
 end
 
-private proc edit_word in item:word halt:word ok = err =
+proc edit_word in item:word halt:word ok = err =
   add item item 9
   eq halt 1 -> refused done
 done:
@@ -19,23 +19,23 @@ refused:
 end
 bind edit_item<word> edit_word
 
-private proc visit<K> in child:mutslice<word> index:word halt:word ok = err =
+proc visit<K> in child:mutslice<word> index:word halt:word ok = err =
   edit.call edit_item<K> child index halt ?
   return ok
 end
 
-proc choose<K> in left:mutslice<word> right:mutslice<word> index:word halt:word ok = err =
+pub proc choose<K> in left:mutslice<word> right:mutslice<word> index:word halt:word ok = err =
   call visit<K> left index halt ?
   return ok
 end
 
-private proc choose_word in left:mutslice<word> right:mutslice<word> index:word halt:word ok = err =
+proc choose_word in left:mutslice<word> right:mutslice<word> index:word halt:word ok = err =
   call visit<word> right index halt ?
   return ok
 end
 bind choose<word> choose_word
 
-private proc check<K> in cut:word index:word halt:word out?:word ok = out err =
+proc check<K> in cut:word index:word halt:word out?:word ok = out err =
   locals data:buffer<word> item:word code:word
   buffer.init data 2 ?
   set item 11
@@ -65,12 +65,12 @@ bad:
   return err
 end
 
-proc resident_word in cut:word index:word halt:word out?:word ok = out err =
+pub proc resident_word in cut:word index:word halt:word out?:word ok = out err =
   call check<word> cut index halt out ?
   return ok
 end
 
-proc resident_other in cut:word index:word halt:word out?:word ok = out err =
+pub proc resident_other in cut:word index:word halt:word out?:word ok = out err =
   call check<Other> cut index halt out ?
   return ok
 end

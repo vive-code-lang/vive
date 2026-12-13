@@ -1,7 +1,9 @@
-import scan.vive
+import "scan.vive" (scan_with)
+import std.slice_order_by (compare_by)
+import std.ordering (Ordering, order_words)
 
-private record Ascending pivot:word reject:word
-private proc rank in policy:ref<Ascending> previous:ref<word> item:ref<word> order?:Ordering ok = order err =
+pub opaque record Ascending pivot:word reject:word
+proc rank in policy:ref<Ascending> previous:ref<word> item:ref<word> order?:Ordering ok = order err =
   locals a:word b:word pivot:word reject:word
   ref.word a previous
   ref.word b item
@@ -19,7 +21,7 @@ end
 
 bind compare_by<Ascending,word> rank
 
-proc scan_ascending in count:word a:word b:word c:word pivot:word reject:word out?:word ok = out err =
+pub proc scan_ascending in count:word a:word b:word c:word pivot:word reject:word out?:word ok = out err =
   locals state:Ascending policy:ref<Ascending> p:word q:word
   set p pivot
   set q reject

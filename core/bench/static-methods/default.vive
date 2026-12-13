@@ -1,9 +1,9 @@
-proc score<K:ord> in key:ref<K> salt:word out?:word ok = out err =
+pub proc score<K:ord> in key:ref<K> salt:word out?:word ok = out err =
   set out salt
   return ok
 end
 
-private proc word_score in key:ref<word> salt:word out?:word ok = out err =
+proc word_score in key:ref<word> salt:word out?:word ok = out err =
   locals value:word
   ref.word value key
   eq value 0 -> refused ready
@@ -16,7 +16,7 @@ end
 
 bind score<word> word_score
 
-proc via<K:ord> in key:ref<K> salt:word out?:word ok = out err =
+pub proc via<K:ord> in key:ref<K> salt:word out?:word ok = out err =
   call score key salt out ?
   return ok
 end

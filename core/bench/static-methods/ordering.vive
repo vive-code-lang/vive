@@ -1,8 +1,8 @@
-import ../../std/ordering.vive
+import std.ordering (Ordering, order_refs, order_code, order_less, order_equal, order_greater)
 
-private record Pair major:word minor:word
+pub opaque record Pair major:word minor:word
 
-proc compare_pair in val a:word val b:word val c:word val d:word result?:word ok result err -
+pub proc compare_pair in val a:word val b:word val c:word val d:word result?:word ok result err -
   locals left:Pair right:Pair first:ref<Pair> second:ref<Pair> order:Ordering
   pack left a b
   pack right c d
@@ -23,7 +23,7 @@ declined:
   return err
 end
 
-proc constant_order in which:word result?:word ok = result err =
+pub proc constant_order in which:word result?:word ok = result err =
   locals order:Ordering
   eq which 0 -> less rest
 rest:
