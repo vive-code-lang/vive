@@ -109,7 +109,11 @@ theorem Issued.separates {pc : Nat} {r : ReadMap} (made : Issued q c t) (links :
   constructor
   · rcases made.exclusiveReads legal.1 passed with ret | ok
     · exact .inl ((Allocated.restore _ _).trans ret)
-    exact .inr (fun h mem exclusive a src => ok h mem exclusive a (sub src))
+    right
+    intro h mem exclusive a src role parent
+    have allowed := ok h mem exclusive a (sub src) role parent
+    unfold Op.projectsApart at allowed
+    split at allowed <;> first | exact allowed | contradiction
   rcases checked_places (plan:=plan) made links (made.form_iff.mp legal) passed with part | none_ | sites
   · exact .inl ((Allocated.preserved r op).partition.trans part)
   · exact .inr (.inl none_)

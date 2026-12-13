@@ -32,7 +32,7 @@ def places (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : R
   | none => .ok ()
 
 def barrier (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (xs : List Nat) : CheckedStep Unit :=
-  match xs.findSome? (loans.exclusiveRoot? c.places op) with
+  match xs.findSome? (loans.exclusiveRoot? c.places c.slots s op) with
   | none => .ok ()
   | some i => .error (window c pc s i)
 
@@ -43,7 +43,7 @@ def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : C
 
 private def checkOne (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (src : Nat) (_ : Unit) :
     Result (ForInStep Unit) := do
-  if let some i := loans.exclusiveRoot? c.places op src then
+  if let some i := loans.exclusiveRoot? c.places c.slots s op src then
     c.scope.decl.atInstruction pc (throw ((window c pc s i).text c.scope.decl))
   return .yield ()
 
@@ -54,22 +54,23 @@ private theorem scan (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op
   | cons i xs ih =>
     rw [List.forIn_cons]
     simp only [barrier,List.findSome?_cons,checkOne]
-    cases loans.exclusiveRoot? c.places op i
+    cases loans.exclusiveRoot? c.places c.slots s op i
     · exact ih
     · rfl
 
-theorem reported {loans : PlaceLoans} (hit : loans.exclusiveRoot? sites op src = some root) :
+theorem reported {loans : PlaceLoans} (hit : loans.exclusiveRoot? sites slots s op src = some root) :
     loans.mutableRoots.contains root ∧ (src = root ∨ ∃ ps, sites = some ps ∧ ps.inspects op src root) := by
   unfold PlaceLoans.exclusiveRoot? at hit
   split at hit
-  · cases hit; exact ⟨by assumption,.inl rfl⟩
+  · rename_i held; cases hit; exact ⟨(Bool.and_eq_true_iff.mp held).1,.inl rfl⟩
   cases sites with
   | none => contradiction
   | some ps =>
     simp only [Option.bind] at hit
     split at hit <;> try contradiction
+    have selected := List.find?_some hit
     exact ⟨Std.HashMap.mem_iff_contains.mp (Std.HashMap.mem_keys.mp (List.mem_of_find?_eq_some hit)),
-      .inr ⟨ps,rfl,List.find?_some hit⟩⟩
+      .inr ⟨ps,rfl,(Bool.and_eq_true_iff.mp selected).2⟩⟩
 
 private theorem guard_ (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     (if !loans.mutableRoots.isEmpty && guarded op then forIn (inspectionInputs op) () (checkOne c pc s loans op) else .ok ()) =
@@ -79,9 +80,9 @@ private theorem guard_ (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (
     split
     · exact scan ..
     · rfl
-  have absent : (inspectionInputs op).findSome? (loans.exclusiveRoot? c.places op) = none := by
+  have absent : (inspectionInputs op).findSome? (loans.exclusiveRoot? c.places c.slots s op) = none := by
     refine List.findSome?_eq_none_iff.mpr fun src _ => ?_
-    cases h : loans.exclusiveRoot? c.places op src
+    cases h : loans.exclusiveRoot? c.places c.slots s op src
     · rfl
     have has := (reported h).1
     rw [Std.HashMap.contains_of_isEmpty empty] at has
