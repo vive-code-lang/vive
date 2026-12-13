@@ -1419,18 +1419,25 @@ To require a whole byte window up front, open it before the loop.
 In sparse storage a vacant index refuses. For records decoded from a
 byte view, use the copy form because there is no typed object to borrow.
 
-Import `std/byte_ranges.vive` to select corresponding rows from pitched
-byte views. Give `ByteWindows` the row count and index. Each indented
-entry supplies the child type, child name, parent, first byte, width
-in bytes and signed byte pitch.
+Use [`ByteWindows`](../core/std/byte_ranges.vive) to read and write
+corresponding rows in byte views. Give it the row count and index.
+Each entry names the child type, child, parent, first byte, row width
+in bytes and pitch. The pitch is a word encoding a signed byte
+displacement. Here `pitch.bits` lets the source rows run backward,
+and the destination rows are contiguous.
 
+<!-- vive:check -->
 ```vive
-for i in ..rows
-  expand ByteWindows rows i
-    bytes src inputs start width pitch,
-    mutbytes dst outputs 0 width width
-  for j in ..width
-    dst[j] = src[j]
+import std.byte_ranges (ByteWindows)
+
+pub fn copy_rows(inputs:bytes, edit outputs:mutbytes, rows start width:word, pitch:i64)
+  step := pitch.bits
+  for i in ..rows
+    expand ByteWindows rows i
+      bytes src inputs start width step,
+      mutbytes dst outputs 0 width width
+    for j in ..width
+      dst[j] = src[j]
 ```
 
 Each entry opens a [strided window](../core/spec/SPEC.md#byte-windows-and-call-arguments)
@@ -2382,20 +2389,29 @@ it uses the value saved when the fragment started. In both templates,
 above, `instantiate Step(..)` would use 1 on every selected row.
 Pass `instantiate Step(.., amount)` to use the row’s amount.
 
-Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
-`Cases` inside a procedure. With one column, give its name and the
-value to match. With several columns, name the key last.
+Use [`Cases`](../core/std/catalog_rows.vive) to test a value against
+a table. With one column, give its name and the value to match.
+With several columns, name the key last.
 
+<!-- vive:check -->
 ```vive
-Cases [8 16 32] bits width
-  bytes = bits / 8
+import std.catalog_rows (Cases)
 
-Cases [1 7, 3 7] (weight, tag) code tag
-  total += weight
+pub fn cell_bytes(width:word):word
+  expand Cases [8 16 32] bits width
+    return bits / 8
+  fail
+
+pub fn bonus(code:word):word
+  total := 0
+  expand Cases [1 7, 3 7] (weight, tag) code tag
+    total += weight
+  return total
 ```
 
-For `code == 7` the second example adds both weights. Each row tests
-the current operands, including changes made by a preceding row.
+`cell_bytes` returns at the first match and refuses an unknown width.
+`bonus(7)?` adds both weights and returns 4. Each row tests the
+current operands, including changes made by earlier rows.
 
 You can also use `static else` and `static name := value` in the loop or at the
 declaration margin inside a family. Bindings and arithmetic mode changes
