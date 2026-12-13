@@ -6,17 +6,17 @@ pub fragment FoldItems syntax values syntax seed syntax combine local value
     seed .= combine(value)?
 
 pub family ViewFold name Item State combine width=0
-  static if width
+  static if width != 0
     fn {name}_chunk(values:view<Item>, val seed:State):State
       expand FoldItems values seed combine
       return seed
     fn name(values:view<Item>, val seed:State):State
-      values.len == width => {name}_chunk(values[..width], seed)?
+      if values.len == width return {name}_chunk(values[..width], seed)?
       pos:word := 0
       while values.len - pos >= width
         seed = {name}_chunk(values[pos,width], seed)?
         pos += width
-      {name}_chunk(values[pos..], seed)?
+      return {name}_chunk(values[pos..], seed)?
   static else
     fn name(values:view<Item>, val seed:State):State
       expand FoldItems values seed combine

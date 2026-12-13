@@ -68,14 +68,11 @@ def record_templates(tmp):
     api.mkdir()
     app.mkdir()
     rows = api / 'rows.vive'
-    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="schema"\nversion="1"\ntemplates=["schema.vive"]\n')
-    (api / 'schema.vive').write_text('pub imports rows\n')
-    rows.write_text('''record Columns<T> first last:T derive copy forget
-fn word_stride<T>(row:view<T>) -> wide:word
-  width = 8
-  if row.stride >= width return 1
-  return 0
-pub fragment CountColumns total order local col position
+    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="schema"\nversion="1"\nsources=["schema.vive"]\n')
+    (api / 'schema.vive').write_text('pub import rows (Columns, CountColumns, word_stride)\n')
+    rows.write_text('''pub record Columns<T> first last:T derive copy forget
+pub fn word_stride<T>(row:view<T>):bool => row.stride >= 8
+pub fragment CountColumns place total syntax order local col position
   static for (col, position) in order
     total += position + 1
 ''')
@@ -198,7 +195,7 @@ edit_rows = "vive_edit_rows"
         assert edit(count, ctypes.byref(result)) and result.value == value
         assert invoke(app, cache, 'run', '--entry', 'edit_rows', '--inputs', str(count))['result'] == value
     with (app / 'lib.vive').open('a') as source:
-        source.write('\nfn float_difference(a b:slice<f32>) -> v:word = different(a,b)?\n')
+        source.write('\nfn float_difference(a b:slice<f32>):bool => different(a,b)?\n')
     invoke(app, cache, 'check', error="'f32' is not an integer type")
 
 
@@ -283,7 +280,7 @@ pub fn position():word
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
     assert score() == 49 and position() == 13
     maximum = (1 << 64) - 1
-    assert invoke(app, cache, 'run', '--entry', 'score', '--inputs', str(maximum))['result'] == maximum
+    assert int(invoke(app, cache, 'run', '--entry', 'score', '--inputs', str(maximum))['result']) == maximum
 
 
 if __name__ == "__main__":

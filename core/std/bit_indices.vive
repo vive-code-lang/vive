@@ -13,7 +13,7 @@ pub fragment EachBit syntax index pending:word
 
 # The current bit stays set throughout the body. Advancing consumes it.
 pub fragment ScanBits syntax index syntax pending
-  while pending
+  while pending != 0
     ctz index pending
     ..body
     pending &= pending -% 1

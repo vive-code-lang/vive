@@ -1,15 +1,25 @@
+import schema (Columns, CountColumns, word_stride)
+import std.acquire (Acquire, AcquireEmpty, ReserveSlots, ReserveTo)
+import std.bit_indices (EachBit, ScanBits, clear_low_bit, has_single_bit, low_bit, low_mask, wrapping_low_mask)
+import std.partition_point (PartitionRange)
+import std.record_fields (CopyFields, EqualFields, FillFields, SaveFields, VisitFields, VisitLabels)
+import std.segments (Append, Chunks, ClipBlock, Fill, FillRange, Grid, Offsets, OffsetsFrom, Segments)
+import std.strided_range (IndexedRowRuns)
+import std.view_fold (ViewFold)
 places: word
 type Metric = word
 record Bounds low:u8 high:u16 derive copy forget
 
-fn boundary(first stop key) -> found
+pub fn boundary(first stop key) -> found
+  let before pos:word
   expand PartitionRange(pos, first, stop, before)
     before = pos < key
   return pos
 
-fn offset_sum(count) -> result
-  pitch = 1
-  total = 0
+pub fn offset_sum(count) -> result
+  let at pos:word
+  pitch := 1
+  total := 0
   expand Offsets i pos count pitch
     total += pos
     pitch++
@@ -17,36 +27,38 @@ fn offset_sum(count) -> result
     total = at
   return total
 
-fn row_order() -> word
-  let offsets:i64[3] = .(0, -1, -2)
+pub fn row_order():word
+  let col pos:word
+  offsets:i64[3] := .(0, -1, -2)
   order := 0
   expand IndexedRowRuns offsets 2 2 3 3 1 row col pos
     order = order * 10 + pos
   return order
 
-fn block_samples(first stride width count) -> live
+pub fn block_samples(first stride width count) -> live
   expand ClipBlock live first stride width count
   return live
 
-fn grid_sum(rows cols stop) -> result
-  left = cols
-  total = 0
+pub fn grid_sum(rows cols stop) -> result
+  left := cols
+  total := 0
   expand Grid row col rows left
     if row == 1 && col == stop return total
     total += row * 10 + col
     if col == 0 then left--
   return total
 
-fn fill_cells edit dst:mutbytes first stop -> count
+pub fn fill_cells edit dst:mutbytes first stop -> count
   expand Fill dst first 23
   expand FillRange dst first stop 37
-  used = stop
+  used := stop
   on fail goto finish
   expand Append dst used 41
   finish:
   return used
 
-fn partial_start(length width) -> start
+pub fn partial_start(length width) -> start
+  let count first:word
   expand Chunks(length, width, first, count)
     if count < width return first
   return length
@@ -57,15 +69,15 @@ record Position<T> x y:T derive forget
 record Samples kind:u8 values:array<i64,5> flags:array<u8,3> origin:Position<i16> derive forget
 instantiate EqualFields(same_samples, Samples, Samples)
 
-private fn different<T>(a b:slice<T>) -> unequal = a != b
+fn different<T>(a b:slice<T>):bool => a != b
 
-private fn next_origin(edit order, digit) -> point:Position<i16>
+fn next_origin(edit order, digit) -> point:Position<i16>
   order = order * 10 + digit
   return Position<i16>(i16(digit), 0)
 
-fn compare_samples(i) -> same
-  let a:Samples = Samples(3, ..0)
-  let b:Samples = Samples(3, ..0)
+pub fn compare_samples(i) -> same
+  a:Samples := Samples(3, ..0)
+  b:Samples := Samples(3, ..0)
   a.values[4] = -1
   if i != 0
     b.values[4] = -1
@@ -77,11 +89,11 @@ fn compare_samples(i) -> same
   slice.open middle a.values 1 3 ?
   guard !different(middle, a.values[0,3])?
   drop(middle)
-  whole = a == b
+  whole := word(a == b)
   guard whole == same_samples(&a, &b)?
   b.origin.y = -1
   guard a.origin != b.origin
-  order = 0
+  order := 0
   guard next_origin(edit order, 1)? != next_origin(edit order, 2)?
   guard order == 12
   return whole
@@ -89,11 +101,11 @@ fn compare_samples(i) -> same
 instantiate ViewFold highest i16 i16 max
 
 # A packed matrix with three rows. Keep the highest item in each row.
-fn row_peaks(extra) -> result
-  let shape:array<u32,3> = ..0
+pub fn row_peaks(extra) -> result
+  shape:array<u32,3> := ..0
   shape[0] = 2
   shape[2] = u32(2 + extra)
-  let data:array<i16,4> = ..0
+  data:array<i16,4> := ..0
   data[0] = -12
   data[1] = 3
   data[3] = 7
@@ -107,28 +119,28 @@ fn row_peaks(extra) -> result
 
 record Cell repr C stamp:u32 derive copy forget
 
-private fn append_digit(prefix, row:Cell) -> value
+fn append_digit(prefix, row:Cell) -> value
   guard row.stamp < 10
   return prefix * 10 + word(row.stamp)
 
 instantiate ViewFold digits Cell word append_digit 2
 
-fn read_digits(count) -> value
-  let rows:array<Cell,3> = ..0
+pub fn read_digits(count) -> value
+  rows:array<Cell,3> := ..0
   rows[0] = Cell(4)
   rows[1] = Cell(8)
   rows[2] = Cell(17)
   return digits(rows[0,count], 2)?
 
-private fn fill<T>(edit rows:mutview<T>, value:T)
+fn fill<T>(edit rows:mutview<T>, value:T)
   for i in 0..rows.len
     rows[i] = value
 
-private fn stamp(edit rows:mutview<Cell>)
+fn stamp(edit rows:mutview<Cell>)
   fill(edit rows[0,rows.len], Cell(9))?
   guard rows.len == 1
 
-fn edit_rows(count) -> result
+pub fn edit_rows(count) -> result
   let rows:buffer<Cell>
   expand Acquire(buffer.init, rows, 0)
   expand ReserveTo(rows, 3)
@@ -139,8 +151,9 @@ fn edit_rows(count) -> result
   guard rows.capacity == 6
   ok := 0
   if count < rows.len
-    if try stamp(edit rows[1,count])
-      ok = 100
+    if count < rows.len
+      if try invoke stamp(edit rows[1,count])
+        ok = 100
   first := edit rows[0,1]
   first[0].stamp = 3
   total := ok + word(rows[0].stamp) + word(rows[1].stamp) + word(rows[2].stamp)
@@ -150,12 +163,12 @@ fn edit_rows(count) -> result
 fn emit(label:bytes, value:Metric)
   guard value == label[0]
 
-fn observation(sample) -> result
+pub fn observation(sample) -> result
   input := Bounds(108, 0)
   high := u16(sample)
   expand SaveFields input [high]
   start, count := 2, 4
-  let batch:Batch<Bounds> = Batch(start, ..0, count)
+  batch:Batch<Bounds> := Batch(start, ..0, count)
   row := batch.rows[batch.start]
   guard row.low == 0, row.high == 0, batch.count == 4
   field := 1
@@ -172,7 +185,8 @@ fn observation(sample) -> result
 
 record Selection<T> indices:buffer<word> rows:slots<T>
 
-private fn select_rows<T>(mask limit) -> result:Selection<T>
+fn select_rows<T>(mask limit) -> result:Selection<T>
+  let i:word
   let ..result
   expand AcquireEmpty(Selection)
   buffer.reserve indices limit ?
@@ -181,7 +195,7 @@ private fn select_rows<T>(mask limit) -> result:Selection<T>
     buffer.put indices i ?
   pack result ..
 
-fn selected(mask limit) -> order
+pub fn selected(mask limit) -> order
   selection := select_rows<u8>(mask, limit)?
   on fail drop(selection)
   for i in selection.indices
@@ -194,11 +208,12 @@ fn selected(mask limit) -> order
   drop selection
   return acc
 
-fn bit_window(mask start limit) -> first rest single
-  live = mask & (word.max ^ wrapping_low_mask(start)) & low_mask(limit)
+pub fn bit_window(mask start limit) -> first rest single
+  live := mask & (word.max ^ wrapping_low_mask(start)) & low_mask(limit)
   return low_bit(live), clear_low_bit(live), has_single_bit(live)
 
-fn pending_from(mask first) -> pending
+pub fn pending_from(mask first) -> pending
+  let i:word
   pending = mask
   expand ScanBits(i, pending)
     if i >= first break
