@@ -139,6 +139,38 @@ can remain live across all three queries.
 
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
+### Filter keys in place
+
+A `members.Filter<K>` owns the set during a predicate walk. Each
+`filter_next` transfers the cursor into a `members.Probe<K>`. Call
+`filter_item(&probe)` to borrow the key, or pass an existing shared
+view of the probe directly. End that loan before moving the probe
+into `filter_keep` or `filter_take`. Both give back the cursor.
+`filter_take` also gives you the original key.
+
+This function transfers the first owner with at least `minimum` words.
+It closes the cursor on either exit. On a miss, every key stays in
+the set.
+
+<!-- vive:check -->
+```vive
+import std.set as members
+
+pub fn take_large(edit set:members.Set<owner>, minimum:word) -> key:owner
+  scan := members.filter(move set)
+  while try invoke members.filter_next(scan, probe)
+    if members.filter_item(&probe).len >= minimum
+      scan, key = members.filter_take(move probe)
+      set = members.filter_close(move scan)
+      return
+    scan = members.filter_keep(move probe)
+  set = members.filter_close(move scan)
+  fail
+```
+
+The [filter workload](../bench/hash-filter/README.md) exercises partial
+extraction, retained addresses and reuse of the vacant slots.
+
 ## Borrow keys or values
 
 Call `table.keys(view)` or `table.values(view)` to walk one field of

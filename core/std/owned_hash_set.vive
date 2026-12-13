@@ -304,61 +304,40 @@ pub opaque record HashSetProbe<K> scan:HashSetFilter<K> slot link_cell:word
 namespace set
   arithmetic wrapping
   pub fn filter<K> take set -> scan ! set
-    unpack set ..
-    live := cells.len
-    bucket := mask + 1
-    select.nz bucket live 0 bucket
+    bucket := if set.cells.len == 0 then set.mask + 1 else 0
     pred := bucket
-    pack set ..
     pack scan ..
 
   pub fn filter_next<K> take scan -> probe ! scan
-    let link
-    unpack scan ..
-    unpack set ..
-    dirs := mask + 1
-    seek:
-    guard bucket < dirs else exhausted
-    owner.load link meta pred else broken
-    if link == 0
-      bucket++
-      pred = bucket
-      goto seek
-    slot := link - 1
-    link_cell := dirs + slot
-    static for source in [set, scan, probe]
-      pack source ..
-    return
-    exhausted:
-    pack set ..
-    pack scan ..
-    fail
-    broken:
-    fault()
+    with move scan as ..
+      let link
+      dirs := set.mask + 1
+      using meta := &set.meta
+        while true
+          guard bucket < dirs
+          if !try ref.load(link, meta, pred) then fault()
+          if link != 0 break
+          bucket++
+          pred = bucket
+      slot := link - 1
+      link_cell := dirs + slot
+      pack scan ..
+      pack probe ..
 
-  pub fn filter_item<K>(edit probe:&HashSetProbe<K>) -> item:&K
-    let at
-    scan := &probe.scan
-    set := &scan.set
-    cells := &set.cells
-    at = probe.slot
-    if try slots.borrow(item, cells, at) return
-    fault()
+  pub fn filter_item<K>(probe:&HashSetProbe<K>) -> item:&K@probe
+    cells := &probe.scan.set.cells
+    at := probe.slot
+    if !try slots.borrow(item, cells, at) then fault()
 
   pub fn filter_keep<K> take probe -> scan ! scan
     unpack probe ..
-    unpack scan ..
-    pack scan .. link_cell
+    scan.pred = link_cell
 
   pub fn filter_take<K> take probe -> scan, item ! probe
-    let set, cells, meta, mask top free bucket pred slot link_cell
-    static for source in [probe, scan, set]
-      unpack source ..
-    if try invoke unlink_at(.., item)
-      pack set ..
-      pack scan ..
-      return
-    fault()
+    unpack probe ..
+    with edit scan as ..
+      with edit set as ..
+        if !try invoke unlink_at(.., item) then fault()
 
   pub fn filter_close<K> take scan -> set ! set
     unpack scan ..
