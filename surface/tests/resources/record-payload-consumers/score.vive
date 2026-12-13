@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../compound-failure-scopes/provider.vive" as p (Lease)
+import std.result (Result)
+
+pub domain Gate = 0..=1
+pub domain Mode = 0..=2
+pub domain Score = 0..=999
+pub domain Code = 0..=63
+domain Positive = 2..=9
+domain Done = 0
+record Pair left right:Positive derive copy forget
+variant Choice = Have pair:Pair | Short code:Positive derive copy forget
+pub type Reply = Result<Score,Code>
+
+fn result_value(gate:Gate):Result<Pair,Code>
+  original:Result<Pair,Code> := if gate == 0 then Ok(Pair(2, 9)) else Err(0)
+  saved := original
+  original = Err(3)
+  return saved
+
+fn named_value(gate:Gate):Choice
+  original:Choice := if gate == 0 then Have(Pair(2, 9)) else Short(7)
+  saved := original
+  original = Short(9)
+  return saved
+
+fn left(pair:Pair, mode:Mode):Score
+  gate:Gate := if mode == 1 then 1 else 0
+  checked := Done(gate)
+  return Score(pair.left)*10 + Score(pair.right)
+
+fn right(score:Score, mode:Mode):Score
+  gate:Gate := if mode == 2 then 1 else 0
+  checked := Done(gate)
+  return score
+
+fn close(take lease:Lease, prior:Reply):Reply
+  if try invoke p.finish(lease, data)
+    done := Done(data)
+  else
+    code := Code(data)
+    if prior.tag == 0 return Err(code)
+  return prior
+
+fn inner(gate:Gate, mode:Mode, named:bool):Reply
+  if try invoke p.open_b(b, data)
+    on fail invoke p.finish(b, unused) either
+    let total:Score
+    if named
+      picked:Score := match named_value(gate)?
+        Have(pair) => left(pair, mode)?
+        Short(code) => right(Score(code)*10 + 3, mode)?
+      total = picked
+    else
+      picked:Score := match result_value(gate)?
+        Ok(pair) => left(pair, mode)?
+        Err(code) => right(17 + Score(code), mode)?
+      total = picked
+    prior:Reply := Ok(total)
+    on fail fail
+    return close(move b, prior)?
+  return Err(Code(data))
+
+pub fn run(gate:Gate, mode:Mode, named manual:bool):Reply
+  if try invoke p.open_a(a, data)
+    on fail invoke p.finish(a, unused) either
+    prior := inner(gate, mode, named)?
+    on fail fail
+    if manual
+      last := close(move a, Ok(0))?
+      if prior.tag == 0 && last.tag != 0 return last
+      return prior
+    return close(move a, prior)?
+  return Err(Code(data))

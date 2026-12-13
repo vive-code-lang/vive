@@ -1,59 +1,58 @@
-"""Record-bearing library results compose with checked resource-site matches."""
-import hashlib
+"""Lazy selection of a record payload must settle both live leases."""
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.compound_scopes import SOURCE, compare, native_observer
+from surface.tests.fixtures.packages import workspace
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/record-payload-consumers'
+HERE = SOURCE.parent / 'record-payload-consumers'
 
 
-class RecordPayloadConsumers(CoreTestCase):
-    def test_library_consumer_actors_preserve_exact_APIs_and_Core(self):
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for shape in ('result', 'named'):
-                for treatment in ('control', 'candidate'):
-                    checked = load(PACKET / f'{shape}-{treatment}.vive', library)
-                    for entry, literal in apis[shape].items():
-                        expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                            literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                        with self.subTest(shape=shape, treatment=treatment, entry=entry):
-                            self.assertEqual(checked.api(entry), expected)
-                            for mode in ('inline', 'shared'):
-                                core, mapping = export(checked, entry, calls=mode)
-                                self.assertTrue(mapping)
-                                target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
-                                target.write_text(core)
-                                self.core_admits(target)
+def statement_selection(text):
+    """Use statement matches instead of the two value matches in the worker."""
+    lines = text.splitlines()
+    for method in ('named_value', 'result_value'):
+        at = lines.index(f'      picked:Score := match {method}(gate)?')
+        arms = [arm.replace(' => ', ' => total = ') for arm in lines[at + 1:at + 3]]
+        lines[at:at + 4] = [f'      match {method}(gate)?', *arms]
+    return '\n'.join(lines) + '\n'
 
-    def test_owning_nominal_effect_and_context_boundaries_remain_checked(self):
-        fences = json.loads((PACKET / 'FENCES.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            libraries = {'surface/tests/resources/stack-four/library.vive': library}
-            for row in fences['rows']:
-                if row['provider'] not in libraries:
-                    libraries[row['provider']] = self.provider(ROOT / row['provider'], directory)
-                library = libraries[row['provider']]
-                with self.subTest(case=row['id']):
-                    path = directory / (row['id'] + '.vive')
-                    load(path, library, source=row['control'])
-                    if row['id'] == 'transitive-library-effect-remains-excluded':
-                        load(path, library, source=row['candidate'])
-                        continue
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, library, source=row['candidate'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
-                    if row.get('expected_message'):
-                        self.assertIn(row['expected_message'], caught.exception.message)
 
-if __name__ == '__main__':
-    unittest.main()
+def observers(shape):
+    named = 'true' if shape == 'named' else 'false'
+    # The existing two-file observer calls selectors 3 and 4.
+    return ''.join(f'''
+pub fn observe_{selector}(gate:Gate, mode:Mode) -> tag payload:word
+  match run(gate, mode, {named}, {manual})?
+    Ok(n) => return 0, word(n)
+    Err(e) => return 1, word(e)
+''' for selector, manual in [('keep', 'false'), ('replace', 'true')])
+
+
+class RecordPayloadConsumers(unittest.TestCase):
+    def test_selected_payload_and_original_cleanup_transcript(self):
+        cases = json.loads((HERE / 'CASES.json').read_text())['rows']
+        client = (HERE / 'score.vive').read_text().replace('../compound-failure-scopes/', '')
+        for shape in ('result', 'named'):
+            for source in (client, statement_selection(client)):
+                with workspace() as work:
+                    path, provider = work / 'score.vive', work / 'provider.vive'
+                    provider.write_bytes((SOURCE / provider.name).read_bytes())
+                    path.write_text(source + observers(shape))
+                    binary = native_observer(work, path, provider)
+                    for row in cases:
+                        if row['shape'] != shape:
+                            continue
+                        with self.subTest(row=row['id'], expression=source == client):
+                            policy = 'keep' if row['entry'] == 'run_keep' else 'replace'
+                            expected = dict(row['expected'])
+                            expected['status'] = 'returned' if expected.pop('returned') else 'trap'
+                            compare(self, path, binary, row, policy, expected)
+
+    def test_owning_payload_cannot_be_copied(self):
+        source = '''import "../compound-failure-scopes/provider.vive" (Lease)
+record Pair lease:Lease derive copy forget
+'''
+        with self.assertRaisesRegex(Diagnostic, 'derive copy'):
+            request('check', path=HERE / 'score.vive', source=source)
