@@ -1,59 +1,37 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.KeySort.Merge.Choose
+import ViveProofs.Libraries.Resident.KeySort.Compare
+import ViveProofs.Libraries.Resident.Stable.Merge.Loop
 
-namespace ViveProofs.Libraries.Resident.KeySort
+namespace ViveProofs.Libraries.Resident.KeySort.Merge
 
 open Vive.Core Reference Library IndexedSort
+open Stable
 
-namespace Merge
+structure Layout (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) where
+  cmp : Target p
+  body : Body q (IndexMerge.code false cmp.name) 6
+  compare : Compare.Layout p cmp.proc plan
 
-open Stable (Indices Pair Progress Run)
+def inspect (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) : Option (Layout p q plan) := do
+  let c ← target p q 8
+  return ⟨c,(← body? q (IndexMerge.code false c.name) 6).down,← Compare.inspect p c.proc plan⟩
 
-variable {p : Checked} {q : CheckedProc} {v : Rows} {src dst : Indices}
-  {lo mid hi i j k : Nat} {pol : RunPolicy} {m : Memory}
-  (g : Layout p q v.plan) (h : Valid v src lo mid hi) (fits : hi ≤ dst.size)
-  (here : Gathering v src dst lo mid hi i j k) (more : More v src p pol q m lo mid hi (k+1))
+def reader (v : Rows) : IndexMerge.Reader false :=
+  ⟨v.slot,none,v.order,v.values,v.n,v.sized,False⟩
 
-include g h in
-private theorem loop (k : Nat) : More v src p pol q m lo mid hi k := by
-  intro i j dst fits here s
-  have mid_ := Nat.lt_of_le_of_lt h.pair.hi h.sized
-  have right_ := Nat.lt_of_le_of_lt here.j_high h.sized
-  have step (_ : k < hi) : More v src p pol q m lo mid hi (k+1) := loop (k+1)
-  refine At.lt (g.body.site 4) (Nat.lt_of_le_of_lt here.i_high mid_) mid_ rfl rfl ?_ ?_
-  · intro a
-    have next := step (here.room (.inl a))
-    refine At.lt (g.body.site 5) right_ h.sized rfl rfl ?_ ?_
-    · intro b
-      exact both g h fits here next a b s
-    · intro no
-      have low := Nat.lt_of_lt_of_le a h.pair.hi
-      refine Indices.load (g.body.site 10) src rfl rfl (Nat.lt_of_lt_of_le low h.input) (Nat.lt_trans low h.sized) ?_
-      exact left g h fits here next a (by intro b; omega) s
-  · intro no
-    refine At.lt (g.body.site 15) right_ h.sized rfl rfl ?_ ?_
-    · intro b
-      have next := step (here.room (.inr b))
-      refine Indices.load (g.body.site 16) src rfl rfl (Nat.lt_of_lt_of_le b h.input) (Nat.lt_trans b h.sized) ?_
-      exact right g h fits here next b (by intro a; omega) s
-    · intro done
-      have full := here.done ⟨by omega,by omega⟩
-      exact At.finish (g.body.site 21) (args v src dst lo mid hi) rfl ⟨dst,rfl,rfl,rfl,.refl,full⟩
-termination_by hi-k
+abbrev args (v : Rows) := IndexMerge.args (reader v)
+abbrev Valid (v : Rows) := IndexMerge.Valid (reader v)
 
-include g h fits in
-theorem worker : ∃ fuel ys, Returns p pol fuel (Machine.frame q (args v src dst lo mid hi)) m true
-    (args v src ys lo mid hi) m ∧ Indices.Changed lo hi dst ys ∧ Run v.positions ys.map lo hi := by
-  have out : Produces p pol (Machine.frame q (args v src dst lo mid hi)) m (result v src dst lo mid hi m) := by
-    refine Produces.start g.body (n := 12) (s := base v src dst lo mid hi Bank.empty) ?_ rfl
-    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
-    refine At.set (g.body.site 1) mid.toUInt64 rfl ?_
-    refine At.set (g.body.site 2) lo.toUInt64 rfl ?_
-    refine At.set (g.body.site 3) 1 rfl ?_
-    exact At.rebase (loop g h lo lo mid dst fits (Progress.initial h.pair)) rfl
-  obtain ⟨n,_,_,_,ran,ys,rfl,rfl,rfl,post⟩ := out
-  exact ⟨n,ys,ran,post⟩
+theorem worker {v : Rows} (g : Layout p q v.plan) (h : Valid v src lo mid hi) (fits : hi ≤ dst.size) :
+    ∃ fuel ys, Returns p pol fuel (Machine.frame q (args v src dst lo mid hi)) m true
+      (args v src ys lo mid hi) m ∧ Indices.Changed lo hi dst ys ∧ Run v.positions ys.map lo hi := by
+  have cmp : IndexMerge.Compares (reader v) p g.cmp.proc pol m := by
+    intro i j a b r
+    obtain ⟨fuel,rank,run,post⟩ := Compare.worker (pol := pol) (m := m) (v := v) g.compare a b (word r)
+    exact ⟨fuel,some rank,run,post⟩
+  obtain ⟨fuel,ok,ys,ran,post⟩ := IndexMerge.worker g.body h fits cmp
+  cases ok
+  · exact (post.refused rfl).elim
+  · exact ⟨fuel,ys,ran,post.changed,post.run_ rfl⟩
 
-end Merge
-
-end ViveProofs.Libraries.Resident.KeySort
+end ViveProofs.Libraries.Resident.KeySort.Merge

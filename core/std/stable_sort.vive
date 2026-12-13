@@ -18,7 +18,7 @@ arithmetic wrapping
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
-fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
+pub fragment IndexedMerge place src place dst place first place middle place end syntax left syntax right syntax order
   i, j, out, order := first, middle, first, 1
   next:
   let left right
@@ -26,7 +26,7 @@ fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
     if j < end
       left = src[i]?
       right = src[j]?
-      invoke sort_compare vec left right order ?
+      ..body
       guard order <= 1 -> write_left, write_right
     left = src[i]?
     write_left:
@@ -43,21 +43,28 @@ fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
   goto next
   done:
 
+fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
+  expand IndexedMerge ..
+    invoke sort_compare vec left right order ?
+
 # Given p[dest] = source, swap along each cycle and mark visited edges as
 # fixed points. A cycle of k elements takes k-1 swaps.
-fn sort_permute<K,V> edit vec edit p:owner n
+pub fragment IndexedPermute syntax exchange syntax child place p place n
   first := 0
   while first < n
     at := first
     cycle:
     source := p[at]?
     if source != first
-      buffer.swap vec at source ?
+      exchange child at source ?
       p[at] = at
       at = source
       goto cycle
     p[at] = at
     first++
+
+fn sort_permute<K,V> edit vec edit p:owner n
+  expand IndexedPermute buffer.swap vec ..
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.

@@ -381,6 +381,21 @@ The sort works in place and may reorder equal elements. Import
 zero-based rank `n` at that index. Elements on either side need not
 be sorted. Both imports use the same vector type and ordering.
 
+For key-value rows, [stable_sort](stable_sort.vive) provides
+`vector_stable_sort_by_key(edit rows)?`. To keep the rows in place,
+use `using p := vector_key_permutation(rows)?`. Each `p[i]` is the
+original position of the row that belongs at sorted position `i`.
+
+The vector and [slice](slice_stable_by.vive) sorters share two fragments
+from this module. `expand IndexedMerge ..` merges sorted runs
+`src[first..middle]` and `src[middle..end]` into the corresponding
+range of `dst`. Its body compares the original positions `left` and
+`right` and writes 0, 1 or 2 to the live word `order`. Ties go left.
+A refused comparison can leave a partially written range in `dst`.
+`expand IndexedPermute buffer.swap vec ..` applies a permutation
+`p` of the first `n` positions, then leaves `p[i] == i` for each
+of those positions. A slice sorter supplies `slice.swap` and its child.
+
 ## Borrowed elements
 
 `vector_get` takes a `&Vector<T>` and an index. It returns a `&T` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)

@@ -1,6 +1,6 @@
 import std.swap (Swap, swap)
 import std.slice_child_order (slice_order_code_at, slice_view_order_code_at)
-import std.stable_sort (vector_key_permutation, vector_key_run_direction)
+import std.stable_sort (IndexedMerge, IndexedPermute, vector_key_permutation, vector_key_run_direction)
 import std.key_value (KeyValue)
 import std.owned_vector (Vector)
 
@@ -119,37 +119,10 @@ namespace stable
         return i, back
     return end, 0
 
-  # Merge original positions through one shared view; equal keys take the
-  # left input first. No element moves while comparison can still refuse.
-  fn merge_indices<P,T> data policy edit src dst:owner val first middle end
-    let order
-    i, j, out := first, middle, first
-    next:
-    let left right
-    if i < middle
-      if j < end
-        left = src[i]?
-        right = src[j]?
-        invoke slice_view_order_code_at .. left right order ?
-        if order != 2
-          drop(order)
-          goto write_left
-        drop(order)
-        goto write_right
-      left = src[i]?
-      write_left:
-      dst[out] = left
-      out++
-      i++
-      goto next
-    guard j < end else done
-    right = src[j]?
-    write_right:
-    dst[out] = right
-    out++
-    j++
-    goto next
-    done:
+  fn merge_indices<P,T> data policy, src:owner edit dst:owner, first middle end
+    expand IndexedMerge ..
+      drop(order)
+      invoke slice_view_order_code_at .. left right order ?
 
   fn run_indices edit p val first end backward
     i := first
@@ -185,20 +158,8 @@ namespace stable
       width += width
       goto pass
 
-  # The plan maps destination to source. A cycle of k owners takes k-1 swaps.
   fn apply<T> edit child p val n
-    first := 0
-    while first < n
-      at := first
-      cycle:
-      source := p[at]?
-      if source != first
-        slice.swap child at source ?
-        p[at] = at
-        at = source
-        goto cycle
-      p[at] = at
-      first += 1
+    expand IndexedPermute slice.swap child ..
 
 namespace
   arithmetic wrapping
