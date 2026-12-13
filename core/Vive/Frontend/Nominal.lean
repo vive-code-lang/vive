@@ -104,7 +104,7 @@ def attributes (resolve : Resolve) (r : RecordSource) (members : Vive.Source.Rec
 
 def common (r : RecordSource) (a : Attributes) (fields : List Field) : Record :=
   {name := r.name,params := r.params,fields,origin := r.origin,isPrivate := r.isPrivate,
-   anchor := a.anchor,anchorField := a.anchorField,pairedFields := a.pairedFields,derives := a.derives,
+   mobile := r.mobile,anchor := a.anchor,anchorField := a.anchorField,pairedFields := a.pairedFields,derives := a.derives,
    emptyValue? := r.emptyValue?}
 
 def readField (resolve : Resolve) (r : RecordSource) (token : String) : Result Slot := do
@@ -138,7 +138,7 @@ def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
     isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
     disposer := m.disposer,
     allocator := m.allocator.map (fun (allocate,release) => {allocate,release}),
-    alignment := a.alignment, reprC := m.reprC, readableFields := readable, mobile := r.mobile,
+    alignment := a.alignment, reprC := m.reprC, readableFields := readable,
     issuedIn := r.issuedIn, peer := m.peer.map (Vive.Source.peerPath r.origin)}
 
 abbrev Arm := String × List Slot

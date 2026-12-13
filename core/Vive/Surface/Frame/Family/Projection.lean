@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
-import Vive.Source.LocalNames
+import Vive.Source.Headers.Nominal
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -55,9 +55,11 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
       continue
     if variantHead row.toSubstring then
-      let words := Source.tokens row
-      let name := ((Source.recordModifiers words).2.2[1]!.splitOn "<").head!
-      let updated := next.groups.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
+      let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
+      let text := String.intercalate "\n" (lines.extract i stop).toList
+      let d ← (Source.Headers.indentedProduct path text (i+1) none).mapError (expanded.locateError (some path))
+      let name := (TypeNames.declared? d).get!
+      let updated := next.groups.includeVariant (expanded.locate d.header) (next.typePrefix ++ ·)
       next := {next with groups := localCode updated next.typePrefix name}
       continue
     unless Source.RowHead.begins row.toSubstring ["codes"] do continue

@@ -5055,26 +5055,24 @@ A record contains all its fields at once. A sum contains the fields of one selec
 In a typed procedure, write `record` for a product and `variant` for a choice of cases. The store example declares an item with a revision and a generic payload. A change either supplies a replacement item or requests deletion. [Typed store](../../core/tests/integration/typed_modules/store.vive)
 
 ```vive
-pub record Item<T> {
-  revision:word;
-  payload:T;
-}
+pub record Item<T>
+  revision:word
+  payload:T
 
-pub variant Change<T> {
-  Set(item:Item<T>),
+pub variant Change<T>
+  Set item:Item<T>
   Delete
-}
 ```
+
+You can also put the cases on one line after `=`, as in `pub variant Change<T> = Set item:Item<T> | Delete`. Both forms number Set as 0 and Delete as 1. The case order also governs static iteration. Any trailing group of payload names takes the current `places:` type. Put `derive` after the last case.
 
 Supply each field once in declaration order. Here `Item<owner>` carries one owner in its payload. In the store's `round_trip` procedure, `Set(move item)` takes the entire item. Matching `event` transfers the item to `replacement` in the `Set` arm. The `Delete` arm has no payload to transfer.
 
 ```vive
-let event:Change<owner>;
-event = Set(move item);
-match event {
-  Set(replacement) => { item = move replacement; }
-  Delete => { goto no_value; }
-}
+event:Change<owner> := Set(move item)
+match event
+  Set(replacement) => item = move replacement
+  Delete => goto no_value
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)
@@ -5279,7 +5277,7 @@ A total `fork` has no ordinary unstarted continuation. The Reference interpreter
 - **Lend a view.** The parent may lend live word spans, byte views, shared references and slices through the join. Overlapping readers are allowed. For example, two local references can borrow the same shareable record, or a helper can read a slice and an element of the same vector. Neither worker may edit or take the shared place. Both loans can end on the unstarted path. A writable byte range must be disjoint from the other arm's accesses. [Two readers of one record](../../core/std/tests/sync/results.vive)
 - **Move an owner.** Each transfer needs its own argument slot and a mobile value. A closure can move when all its captures are mobile. Captured places undergo the same checks as explicit arguments. [Resource transfer examples](../../core/bench/concurrency/mobile-buffer/README.md)
 
-For shared references and slices, `sharedElement` requires every reachable field and element to support shared reads. For transfers, Core checks mobility throughout the representation. Both checks follow fields of records and variants and elements of arrays, cells, buffers and sparse slots. A private type or resource opts into immutable access with `derive share` and transfer with `mobile`. Core still checks its fields. A type parameter with no resident field introduces no requirement. Opaque host storage, custom allocators, untyped owners and anchored positions are ineligible for shared reads.
+For shared references and slices, `sharedElement` requires every reachable field and element to support shared reads. For transfers, Core checks mobility throughout the representation. Both checks follow fields of records and variants and elements of arrays, cells, buffers and sparse slots. A resource or a type with restricted construction opts into immutable access with `derive share` and transfer with `mobile`. For example, `pub sealed mobile variant Reply<T> = Empty | Ready value:T` is transferable only when `T` permits transfer. `pub opaque mobile variant` also keeps case inspection in the defining file. Core still checks its fields. A type parameter with no resident field introduces no requirement. Opaque host storage, custom allocators, untyped owners and anchored positions are ineligible for shared reads.
 
 Two byte windows can address disjoint payloads while using the same descriptor, which carries one auxiliary stack of saved words. Every worker receiving that descriptor and every selected callee must leave its stack untouched, including during save, restore, move and bulk cleanup. A worker may use its own private stack. A generic call can publish a `sharedBank` requirement for each shared argument. Core checks it at instantiation. A separately compiled worker reports which argument positions can have their stacks changed.
 

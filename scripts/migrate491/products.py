@@ -52,6 +52,14 @@ def rewrite(src):
                 src.replace(head.start, head.end, modifier)
         else:
             src.replace(head.start, head.start, "pub ")
+        if kind.text == "variant" and not any(t.text == "=" for t in row):
+            end = name_end(row[k+1:])
+            for marker in ("anchored", "via"):
+                rest = [t for t in row if t.start > end]
+                if not rest or rest[0].text != marker:
+                    break
+                end = name_end(rest[1:])
+            src.replace(end, end, " =")
         if kind.text != "struct":
             continue
         src.replace(kind.start, kind.end, "record")

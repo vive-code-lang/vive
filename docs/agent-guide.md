@@ -853,7 +853,9 @@ Only its defining module constructs or unpacks a `resource`. Containers holding 
 
 ```vive
 imports std/box
-private variant Chain = Empty | Node key:word rest:Box<Chain>
+opaque variant Chain
+  Empty
+  Node key:word rest:Box<Chain>
 
 fn newest(n:word): word
   using chain:Chain := Empty()
@@ -1454,7 +1456,7 @@ pub fn norm(a b:word):word
 
 `norm(3,4)` returns 25. Both workers join before the selected arm runs. Only `unstarted` keeps both incoming frames untouched. A worker can refuse after an edit.
 
-**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
+**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 
 ## 13. Write braced value functions
 
