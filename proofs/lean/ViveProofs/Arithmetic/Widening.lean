@@ -78,6 +78,56 @@ theorem integer_operands {m : Type → Type} [Monad m] [LawfulMonad m] (shapes :
     | none => exact .inl (by simp)
     | some d => exact .inr ⟨a,b,d,rfl,rfl,.inr ⟨k,by simp⟩⟩
 
+/-- An implicit promotion between integers preserves signedness and
+    never crosses a nominal type boundary. -/
+theorem implicit_widening (shapes : RecordShapes)
+    (allowed : (shapes.widening? u v).isSome)
+    (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
+    (left : a.intDomain? = some x) (right : b.intDomain? = some y) :
+    x.rep.signed = y.rep.signed ∧ x.rep.bits ≤ y.rep.bits ∧
+    y.lo ≤ x.lo ∧ x.hi ≤ y.hi ∧ x ≠ y ∧
+    (∀ i, a = .integer i ∨ b = .integer i → i.name? = none) := by
+  unfold RecordShapes.widening? RecordShapes.integerFit scalarFit at allowed
+  simp only [source,target,left,right,Id.run,pure,bind] at allowed
+  repeat' split at allowed <;> try contradiction
+  rename_i _ _ anon _ _ _ bounds eligible
+  simp at eligible anon
+  refine ⟨eligible.1.1,eligible.1.2,bounds.1,bounds.2,eligible.2,?_⟩
+  intro i hit
+  have unnamed : i.name?.isSome = false := by
+    rcases hit with rfl | rfl
+    · exact anon.1
+    · exact anon.2
+  simpa using unnamed
+
+private theorem same_domain (x y : IntDomain) (s : x.rep.signed = y.rep.signed)
+    (w : x.rep.bits = y.rep.bits) (lo : x.lo = y.lo) (hi : x.hi = y.hi) : x = y := by
+  obtain ⟨⟨a,m⟩,l,r⟩ := x
+  obtain ⟨⟨b,n⟩,i,j⟩ := y
+  cases m <;> cases n <;> simp_all [IntRep.bits,IR.WordWidth.bits]
+
+/-- If two supplied integer types can each receive every argument,
+    they denote the same type. Aliases can give it different spellings. -/
+theorem integer_peer_unique (shapes : RecordShapes) (names : List String)
+    (us : u ∈ names) (vs : v ∈ names)
+    (uAll : ∀ n ∈ names, shapes.integerFit (some n) (some u) ≠ .checked)
+    (vAll : ∀ n ∈ names, shapes.integerFit (some n) (some v) ≠ .checked)
+    (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
+    (left : a.intDomain? = some x) (right : b.intDomain? = some y) : a = b := by
+  cases f : shapes.integerFit (some u) (some v) with
+  | checked => exact (vAll u us f).elim
+  | identity => exact identity_exact shapes f source target left right
+  | wider d =>
+    cases g : shapes.integerFit (some v) (some u) with
+    | checked => exact (uAll v vs g).elim
+    | identity => exact (identity_exact shapes g target source right left).symm
+    | wider e =>
+      obtain ⟨sgn,w,lo,hi,ne,_⟩ := implicit_widening shapes
+        (by simp [RecordShapes.widening?,f,IntegerFit.promotion?]) source target left right
+      obtain ⟨_,z,h,k,_⟩ := implicit_widening shapes
+        (by simp [RecordShapes.widening?,g,IntegerFit.promotion?]) target source right left
+      exact (ne (same_domain x y sgn (by omega) (by omega) (by omega))).elim
+
 private theorem widening_contains (shapes : RecordShapes)
     (allowed : (shapes.integerFit (some u) (some v) explicit).promotion? = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)

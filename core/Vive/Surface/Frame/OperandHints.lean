@@ -7,8 +7,8 @@ import Vive.Surface.Frame.ConstructorShape
 /-! Operand types before evaluation, shared by calls and constructors. -/
 namespace Vive.Surface.Frame
 
-/-- A place has a declared type before evaluation. Other operands can
-    supply their ordinary expression type if no place fixes the context. -/
+/-- Read the declared type of a place or the ordinary type of an
+    expression without evaluating its value. -/
 structure OperandHints (m : Type → Type) (α : Type) where
   calls : Callables
   shapes : RecordShapes
@@ -82,6 +82,7 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
       let .ok (some c) := h.calls.lookup (← h.target t) | return .typed
       let some selected := h.calls.resultInputs? h.groups c args | return .typed
       peers := selected
+    if peers.isEmpty && args.any (fun x => (h.declared x).isSome) then return .typed
     let mut k := Evidence.literal
     for x in args do
       let use := peers.headD true
@@ -208,22 +209,84 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
   let fields ← liftM <| specializeFields bindings fields (hints.shapes.fieldNames c.shape)
   return (ty,values.zip (fields.map Prod.snd))
 
-/-- Inspect the peers of a contextual input only for parameters
-    that declared places and destinations left open. -/
-def OperandHints.nestedHints {m : Type → Type} [Monad m] (h : OperandHints m α)
+/-- Group operands by bare parameter. A structured occurrence or an
+    interface receiver needs the full structural inference rule. -/
+private def Callables.peerGroups (s : Callables) (c : Callable) (params : List String)
+    (inputs : List (Source.Formal × α)) : List (String × List (Source.Formal × α)) := Id.run do
+  if c.frame.member.isSome then return []
+  if let [p] := params then
+    if inputs.all (fun pair => pair.1.type == some p) then return [(p,inputs)]
+  let mut groups := Std.HashMap.ofList (params.map fun p => (p,[]))
+  for pair in inputs do
+    let some ty := pair.1.type | continue
+    let some t := if groups.contains ty then some (.var ty) else s.formalType? c ty | return []
+    if let .var p := t then
+      if let some peers := groups[p]? then groups := groups.insert p (pair :: peers)
+    else
+      for (p,_) in Core.TypeGrowth.variables t do groups := groups.erase p
+  return params.filterMap fun p => groups[p]?.map fun peers => (p,peers.reverse)
+
+/-- Typed values determine the specialization before the destination can
+    constrain a literal. Check each input against the selected type,
+    since two restricted ranges may share a wider third peer. -/
+private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (c : Callable) (param : String)
+    (peers : List (Source.Formal × α)) : m (Option (String × List String)) := do
+  let mut selected := none
+  let mut types := []
+  let mut hints := []
+  for (f,x) in peers do
+    unless c.mode f matches .read | .value do return none
+    let ty ← match h.declared (h.term x) with
+      | some t => pure t
+      | none => do
+        let e := h.term x
+        -- Unconstrained integers default to word or i64. Every other
+        -- integer result carries a type from within the expression.
+        let ty? ← if c.declaredBounds.contains (.integer,param) && !contextualInteger e
+          then some <$> h.ordinary x else pure none
+        if ty?.all (fun ty => ty == "word" || ty == "i64") then
+          unless (← h.evidence e) matches .typed do
+            hints := f.name :: hints
+            continue
+        ty?.elim (h.ordinary x) pure
+    types := (f.name,ty) :: types
+    if some ty == selected then continue
+    unless h.shapes.isInteger ty do return none
+    if selected.all (fun a => (h.shapes.widening? a ty).isSome) then selected := some ty
+  let some t := selected | return none
+  for (name,ty) in types do
+    if ty == t then continue
+    match h.shapes.integerFit (some ty) (some t) with
+    | .identity => pure ()
+    | .wider _ => hints := name :: hints
+    | .checked => liftM (.error s!"'{param}' matches both '{t}' and '{ty}'. Convert the operands to one integer type." : Except String Unit)
+  return some (t,hints)
+
+/-- Integer inputs fix their specialization before destinations.
+    Other computed peers supply evidence only for open parameters. -/
+def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except String) m] (h : OperandHints m α)
     (c : Callable) (args : List α) (results : List (Option String)) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
-  unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return {}
+  if (inputs matches [_]) && results.all Option.isNone then return {}
   let mut known := #[]
+  let mut hints := {}
+  for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
+    let some (first,_) := peers.head? | continue
+    if let some (t,names) ← h.integerPeer? c param peers then
+      known := known.push (first,t)
+      for name in names do hints := hints.insert name t
+  if known.size == c.typeParams.length then return hints
+  unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do
     if let some ty := h.declared (h.term x) then known := known.push (f,ty)
   for (f,ty?) in c.successResults.zip results do
     if let some ty := ty? then known := known.push (f,ty)
   -- A lone input without a destination has no peer.
-  if known.isEmpty && (inputs matches [_]) then return {}
+  if known.isEmpty && (inputs matches [_]) then return hints
   let mut resolved := c
   unless known.isEmpty do
-    let .ok instance_ := h.calls.inferStorage c known | return {}
+    let .ok instance_ := h.calls.inferStorage c known | return hints
     resolved := instance_
   unless resolved.typeParams.isEmpty do
     let mut p := {}
@@ -235,31 +298,18 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] (h : OperandHints m �
       for (f,x) in p.computed do
         if f.type.any (needsTypeArgument wanted) && (h.declared (h.term x)).isNone then
           known := known.push (f, ← h.ordinary x)
-      let .ok instance_ := h.calls.inferStorage c known | return {}
+      let .ok instance_ := h.calls.inferStorage c known | return hints
       resolved := instance_
-  let mut hints := {}
   for (f,x) in resolved.inputs.zip args do
-    if resolved.needsContext h.shapes f (h.term x) then
+    if !hints.contains f.name && resolved.needsContext h.shapes f (h.term x) then
       if let some ty := resolved.inputHint f then hints := hints.insert f.name ty
   return hints
 
-/-- A bare parameter shared with the result follows the same peer
-    precedence as a row. A structured use of it needs full inference. -/
 private def Callables.resultPeers? (s : Callables) (c : Callable) (inputs : List (Source.Formal × α)) :
-    Option (String × List α) := do
-  guard c.frame.member.isNone
+    Option (String × List (Source.Formal × α)) := do
   let [out] := c.successResults | none
   let .var param ← out.type.bind (s.formalType? c) | none
-  let mut peers := #[]
-  for (f,x) in inputs do
-    unless f.type == out.type do
-      let some ty := f.type | continue
-      let t ← s.formalType? c ty
-      unless t == .var param do
-        guard (!t.anyTerm (· == .var param))
-        continue
-    peers := peers.push x
-  return (param,peers.toList)
+  (s.peerGroups c [param] inputs).head?
 
 /-- Inspect a producer's result before evaluating its operands.
     Contextual literals can take their type from a later operand. -/
@@ -269,7 +319,9 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
   unless c.typeParams.isEmpty do
     let inputs := c.inputs.zip (← arguments)
     if let some (param,peers) := h.calls.resultPeers? c inputs then
-      if let first :: rest ← h.peerTypes peers then
+      if peers matches _ :: _ :: _ then
+        if let some (t,_) ← h.integerPeer? c param peers then return some t
+      if let first :: rest ← h.peerTypes (peers.map Prod.snd) then
         let first := unanchored first
         for next in rest do
           unless h.calls.inlineResult first (unanchored next) do

@@ -188,6 +188,21 @@ pub fn caller(x k:u8) -> mask stride wrapped:word
         assert observe(fn, 1, 8) == (254, 256, 1)
         self.check_framed()
 
+    def test_integer_call_uses_typed_inputs_before_the_destination(self):
+        source = """type Number<T> = T
+fn sum<T:integer>(a:Number<T>, b:T):T => a +% b
+pub fn caller(x:u8, y:u16) -> narrow wide nested:word
+  return sum(u8(x), 1)?, sum(x, y)?, sum(sum(u8(x), 1)?, y)?
+"""
+        fn = self.export(source, [c.c_uint8, c.c_uint16])
+        assert observe(fn, 255, 1) == (0, 256, 1)
+        assert observe(fn, 4, 65535) == (5, 3, 4)
+        self.check_framed()
+        for bad in [source.replace("y:u16", "y:i16"),
+                    "domain Byte = u8\n" + source.replace("x:u8", "x:Byte")]:
+            self.source.write_text(bad)
+            self.assert_rejected([VIVE, "check", self.source], "Convert the operands to one integer type")
+
     def test_trapping_numeric_checks(self):
         fn = self.export("""fn nonzero(x:word):word
   guard x != 0

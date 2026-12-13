@@ -506,6 +506,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
     let results ← match dests with
       | some ds => ds.toList.mapM Destination.expectedType
       | none => pure [expected]
+    letI := operandLift t
     (operandHints (← get) (bindingHint true)).nestedHints callee args.toList results
   else pure {}
   -- A result may borrow a later input, so evaluate all supplied actuals

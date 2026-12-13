@@ -39,13 +39,17 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     let arg := if mode.isEmpty then recv else Expr.unary (t.toSite.token mode) recv
     ⟨token, #[arg] ++ args, c⟩
 
-def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
+@[inline] private def resolveAt? (t : Token) (args : Array Expr) (expression : Bool)
+    (resolve : Compile String) : Compile (Option ResolvedCall) := do
   if t.isIntrinsic || t.isConstructor || contextualConstructor t.text then return none
   if t.isReceiver || t.indexedMethod?.isSome then return ← receiverCall? t args
-  let token := targetToken t (← callAt t)
+  let token := targetToken t (← resolve)
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
   return (← lookupCall token expression).map fun c => ⟨token, args, c⟩
+
+def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) :=
+  resolveAt? t args expression (callAt t)
 
 def expressionCall? (expr : Expr) (scalar := true) : Compile (Option ResolvedCall) :=
   match expr with
@@ -212,7 +216,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let .fromBits ty := t.role then return ty
     if let some ty ← numericConstructor? resolved then return ty
     if projecting then
-      if let some call ← resolveCall? t args then
+      if let some call ← resolveAt? t args true (pure target) then
         let hints := operandHints (← get) bindingType
         let result ←
           letI := operandLift t
@@ -229,7 +233,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if t.text == "[]" then return ← arrayType (bindingHint true) t args
     if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t none then
       if record.tag.isSome then
-        if (← resolveCall? t args).isSome then return "word"
+        if (← resolveAt? t args true (pure target)).isSome then return "word"
       if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
       return ty
   | .unary op arg =>

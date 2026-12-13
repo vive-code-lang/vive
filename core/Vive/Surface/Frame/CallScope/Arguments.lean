@@ -12,6 +12,7 @@ namespace Vive.Surface.Frame
 
 partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.run do
   if params.isEmpty then return false
+  if params.contains ty then return true
   let .ok (name,args) := Core.typeApplication ty | return false
   return params.contains name || args.any (needsTypeArgument params)
 

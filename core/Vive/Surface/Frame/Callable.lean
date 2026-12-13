@@ -109,7 +109,9 @@ def captureMode (c : Callable) (f : Source.Formal) :=
   | .frame => CallMode.edit
   | other => other
 
-def inputs (c : Callable) := c.frame.formals.filter (·.live)
+def inputs (c : Callable) := c.frame.entry.filterMap fun
+  | .slot f => if f.live then some f else none
+  | _ => none
 
 /-- Logical results follow source order, including returned taken inputs.
     Physical results expose newly live places in frame order. -/
@@ -222,7 +224,8 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   let mut bindings := []
   for (formal,actual) in evidence do
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
-    let .ok f := scope.resolve c.typeParams (unanchored declared) | continue
+    let .ok f := if c.typeParams.contains declared then .ok (.var declared)
+      else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
     -- A nominal spelling may denote an array or buffer that lends its elements.
     if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then

@@ -701,6 +701,12 @@ A direct call to a fixed local implementation with a nonempty body and no `retur
 
 #### Preparing and transferring arguments
 
+For a bare generic integer input, Surface can widen a read or value
+argument to the common type selected by the typed operands. It evaluates
+a fixed-width expression at its own width before promotion. The Core
+call still binds each occurrence of a parameter to the same actual type.
+An edit, transfer, loan or interface receiver retains its declared type.
+
 A Surface call evaluates arguments in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
 
 An owning value, including a nested call result or constructed alternative, moves as its checked nominal place. The caller retains temporary custody until all arguments are ready. Public visibility leaves provider and finalizer authority with the defining module. [Owning result rules](../../surface/spec/SPEC.md#s-module-012)

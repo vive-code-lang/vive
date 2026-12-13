@@ -1068,8 +1068,22 @@ that default. Rows and nested generic calls can inherit a peer's type.
 For a nested call, only inputs whose types share an open parameter
 with the result can constrain that parameter. Resolve transparent aliases,
 expand input groups and apply named overrides before identifying those
-inputs. A replaced group member contributes no type information. If
-the result and its corresponding inputs use a bare parameter, declared
+inputs. A replaced group member contributes no type information.
+
+In an ordinary generic function, a parameter can be the complete type
+of one or more read or value inputs, including through transparent aliases.
+If these are its only uses among the inputs, typed integer arguments
+select a supplied type that can receive every typed argument by identity
+or lossless widening. The selection respects nominal identity and
+signedness. It constrains literal expressions before the destination.
+An explicit type argument fixes the specialization.
+
+For `fn sum<T:integer>(a b:T):T => a +% b`,
+`word(sum(u8(255), 1)?)` returns 0.
+`sum(u8(255), u16(1))?` and `sum<word>(u8(255), 1)?` return 256.
+[Integer call examples](../../core/tests/integration/source_forms/logical_calls/scalars.py) · [Uniqueness of a common integer type](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+
+For other bare parameters shared by the result and its inputs, declared
 places take priority over computed inputs. Peers at the chosen priority
 must agree on the type.
 With `fn first<T>(a b:T) -> value:T => a`,
