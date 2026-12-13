@@ -2,7 +2,7 @@
 from functools import cache
 from importlib import import_module
 from pathlib import Path
-import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -39,8 +39,11 @@ if __name__ == "__main__":
             "  compact.finish vec cur\n  return ok\nend\n")
         client = root / "bench/compact-finish"
         client.mkdir(parents=True)
-        for source in HERE.glob("*.vive"):
-            shutil.copy2(source, client / source.name)
+        # The previous compiler reads the original file imports from the measured client.
+        revision = "64a3b7d36831e3ad85fdfc27898e0bdde996274b"
+        for name in ("workload.vive", "finish_words.vive", "finish_owners.vive"):
+            original = f"{revision}:core/bench/compact-finish/{name}"
+            (client / name).write_bytes(subprocess.check_output(["git", "show", original], cwd=HERE))
         workloads = [(kind, HERE, "controls", range(4), client / f"{kind}.vive")
                      for kind in ("finish_words", "finish_owners")]
         for kind in ("dedup_words", "dedup_owners"):

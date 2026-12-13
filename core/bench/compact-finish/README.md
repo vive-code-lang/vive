@@ -2,7 +2,7 @@
 
 Each workload fills a reserved vector with consecutive words or independently allocated two-word owners. It removes the first zero, one-quarter, one-half, or all of the elements. It finishes the cursor, pops the survivors from the back, folds their values into an order-sensitive digest, and frees the buffer. Rust uses `Vec::drain` and C++ uses `vector::erase` over the same prefix. Empty and fully removed prefixes distinguish the constant-time close cases from finishes that must move a suffix.
 
-The previous Vive arm compiles the same client against the old `compact.finish` instruction, exposed through a one-instruction wrapper. The suite also compares the existing adjacent-deduplication clients against their previous versions. Those clients normally finish with no unread elements.
+The previous Vive arm reads the original clients from Git revision `64a3b7d` and compiles them against the old `compact.finish` instruction, exposed through a one-instruction wrapper. The suite also compares the existing adjacent-deduplication clients against their previous versions. Those clients normally finish with no unread elements.
 
 From a built Core checkout, supply the parent checkout containing the old instruction and its built compiler.
 

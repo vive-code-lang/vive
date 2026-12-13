@@ -1,6 +1,6 @@
-import ../../std/compaction.vive
+import std.compaction (compact_finish)
 
-private proc prefix in n:word mode:word count?:word ok = count err =
+proc prefix in n:word mode:word count?:word ok = count err =
   eq mode 3 -> all fraction
 all:
   set count n
@@ -11,7 +11,7 @@ fraction:
   return ok
 end
 
-proc remove_prefix<T> in vec:buffer<T> n:word mode:word ok = err =
+pub proc remove_prefix<T> in vec:buffer<T> n:word mode:word ok = err =
   locals cur:compact<T> item:T left:word
   call prefix n mode left else refused
   compact.open cur vec

@@ -1,9 +1,10 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_from_vector, heap_peek, heap_pop)
+import std.owned_vector (Vector, vector_get)
 
 resource PeekPending ticket:word
 
 # Forward a projected result on the error exit.
-private proc lookup_inverted<T> in view:ref<Vector<T>> index:word value?:ref<T>@view ok view index err view index value
+proc lookup_inverted<T> in view:ref<Vector<T>> index:word value?:ref<T>@view ok view index err view index value
   call vector_get<T> view index value -> hit miss
 hit:
   return err
@@ -11,7 +12,7 @@ miss:
   return ok
 end
 
-private proc fold_pair in view:ref<owner> h:word ok = err =
+proc fold_pair in view:ref<owner> h:word ok = err =
   locals rank:word check:word
   ref.load rank view 0 else bad
   ref.load check view 1 else bad
@@ -24,7 +25,7 @@ bad:
   return err
 end
 
-proc projections in n:word index:word mode:word result?:word ok n index mode result err n index mode
+pub proc projections in n:word index:word mode:word result?:word ok n index mode result err n index mode
   locals vec:Vector<owner> heap:BinaryHeap<owner> view:ref<Vector<owner>> heap_view:ref<BinaryHeap<owner>> first:ref<owner> second:ref<owner> item:owner pending:PeekPending i:word check:word token:word
   buffer.init vec n else refused
   set result 7
