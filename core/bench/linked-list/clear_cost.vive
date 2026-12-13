@@ -1,8 +1,9 @@
-import payload.vive
+import payload (list_fill, list_pop_fold)
+import std.linked_list (LinkedList, list_clear, list_init, list_is_empty, list_release_empty)
 
-private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+extern c proc meter = text_meter in active:word sample:word ok = err =
 
-proc clear_region in n:word mode:word holes:word result?:word ok = result err =
+pub proc clear_region in n:word mode:word holes:word result?:word ok = result err =
   locals list:LinkedList<owner> root:ref<LinkedList<owner>> cap:word half:word i:word end:word back:word h:word empty:word
   add cap n 1
   call list_init<owner> list cap else refused

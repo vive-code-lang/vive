@@ -1,6 +1,6 @@
-import ../../std/linked_list.vive
+import std.linked_list (LinkedList, ListCursor, ListVisit, list_cursor, list_cursor_close, list_cursor_open, list_cursor_step, list_pop_back, list_pop_front, list_push_back, list_push_front, list_visit_close)
 
-private proc list_add in list:LinkedList<owner> id:word front:word ok = err =
+proc list_add in list:LinkedList<owner> id:word front:word ok = err =
   locals data:owner other:word
   xor other id 90
   owner.from data id other else refused
@@ -17,7 +17,7 @@ refused:
   return err
 end
 
-proc list_fill in list:LinkedList<owner> first:word end:word mode:word ok = err =
+pub proc list_fill in list:LinkedList<owner> first:word end:word mode:word ok = err =
   locals i:word front:word
   set i first
 again:
@@ -32,7 +32,7 @@ refused:
   return err
 end
 
-private proc list_observe in data:owner h:word modify:word ok = err =
+proc list_observe in data:owner h:word modify:word ok = err =
   locals id:word other:word
   owner.load id data 0 else invalid
   owner.load other data 1 else invalid
@@ -50,7 +50,7 @@ invalid:
   return err
 end
 
-proc list_pop_fold in list:LinkedList<owner> back:word h:word ok = err =
+pub proc list_pop_fold in list:LinkedList<owner> back:word h:word ok = err =
   locals data:owner modify:word
   eq back 0 -> front last
 front:
@@ -68,7 +68,7 @@ absent:
   return err
 end
 
-proc list_scan in list:LinkedList<owner> reverse:word h:word ok = err =
+pub proc list_scan in list:LinkedList<owner> reverse:word h:word ok = err =
   locals cur:ListCursor<owner> visit:ListVisit<owner> data:owner modify:word
   call list_cursor<owner> list reverse cur else refused
   set modify 1
@@ -88,7 +88,7 @@ refused:
   return err
 end
 
-proc list_front_fold in list:LinkedList<owner> h:word ok = err =
+pub proc list_front_fold in list:LinkedList<owner> h:word ok = err =
   locals cur:ListCursor<owner> visit:ListVisit<owner> data:owner forward:word modify:word
   set forward 0
   call list_cursor<owner> list forward cur else refused

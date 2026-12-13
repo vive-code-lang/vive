@@ -1,8 +1,8 @@
-import ../../std/linked_list.vive
+import std.linked_list (LinkedList, ListCursor, ListVisit, list_append, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_release_empty, list_split_off, list_visit_close)
 
-resource ListPending data:owner
+pub resource ListPending data:owner
 
-private proc make_item in id:word item?:ListPending ok id item err id
+proc make_item in id:word item?:ListPending ok id item err id
   locals data:owner check:word
   xor check id 90
   owner.from data id check else refused
@@ -12,7 +12,7 @@ refused:
   return err
 end
 
-private proc pending_id in item:ListPending id?:word ok item id err item
+proc pending_id in item:ListPending id?:word ok item id err item
   locals view:ref<ListPending> data:ref<owner>
   ref.local view item
   ref.field data view data
@@ -26,7 +26,7 @@ invalid:
   return err
 end
 
-private proc settle in item:ListPending h:word ok h err h
+proc settle in item:ListPending h:word ok h err h
   locals data:owner id:word check:word
   unpack item data
   owner.load id data 0 else free
@@ -40,7 +40,7 @@ free:
   return ok
 end
 
-private proc drain in list:LinkedList<ListPending> h:word ok h err h
+proc drain in list:LinkedList<ListPending> h:word ok h err h
   locals item:ListPending
 again:
   call list_pop_front<ListPending> list item else empty
@@ -51,7 +51,7 @@ empty:
   return ok
 end
 
-private proc inspect in cur:ListCursor<ListPending> id:word ok = err =
+proc inspect in cur:ListCursor<ListPending> id:word ok = err =
   locals view:ref<ListCursor<ListPending>> held:ref<ListPending> words:ref<owner> read:word visit:ListVisit<ListPending> item:ListPending data:word
   ref.local view cur
   call list_cursor_current<ListPending> view held else ghost
@@ -79,7 +79,7 @@ absent:
   return err
 end
 
-proc list_custody in mode:word result?:word ok mode result err mode
+pub proc list_custody in mode:word result?:word ok mode result err mode
   locals list:LinkedList<ListPending> suffix:LinkedList<ListPending> cur:ListCursor<ListPending> item:ListPending cap:word i:word id:word h:word direction:word before:word n:word at:word flag:word m:word
   set cap 4
   call list_init<ListPending> list cap else refused

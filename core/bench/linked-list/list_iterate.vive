@@ -1,7 +1,8 @@
-import payload.vive
-import ../../std/list_into_iter.vive
+import payload (list_fill)
+import std.linked_list (LinkedList, ListIter, list_init, list_iter, list_iter_len, list_iter_next, list_iter_next_back, list_len, list_pop_back, list_pop_front, list_push_back)
+import std.list_into_iter (ListIntoIter, list_into_iter, list_into_len, list_into_next, list_into_next_back, list_into_remaining)
 
-private proc observe in data:ref<owner> left:word h:word ok = err =
+proc observe in data:ref<owner> left:word h:word ok = err =
   locals id:word guard:word
   ref.load id data 0 ?
   ref.load guard data 1 ?
@@ -14,7 +15,7 @@ private proc observe in data:ref<owner> left:word h:word ok = err =
   return ok
 end
 
-private proc held in item:owner left:word h:word ok left h err left h
+proc held in item:owner left:word h:word ok left h err left h
   locals view:ref<owner>
   ref.local view item
   call observe view left h else bad
@@ -27,7 +28,7 @@ bad:
   return err
 end
 
-private proc read_pass in view:ref<LinkedList<owner>> mixed:word h:word ok = err =
+proc read_pass in view:ref<LinkedList<owner>> mixed:word h:word ok = err =
   locals iter:ListIter<owner>@view item:ref<owner> i:word side:word left:word
   call list_iter<owner> view iter ?
   set i 0
@@ -52,7 +53,7 @@ bad:
   fault
 end
 
-private proc consume in list:LinkedList<owner> n:word mode:word h:word ok n mode h err n mode h
+proc consume in list:LinkedList<owner> n:word mode:word h:word ok n mode h err n mode h
   locals iter:ListIntoIter<owner> item:owner i:word count:word side:word left:word
   call list_into_iter<owner> list iter else bad_list
   shr count n 2
@@ -100,7 +101,7 @@ bad_list:
   return err
 end
 
-proc list_iterate_run in n:word mode:word result?:word ok = result err =
+pub proc list_iterate_run in n:word mode:word result?:word ok = result err =
   locals list:LinkedList<owner> view:ref<LinkedList<owner>> item:owner zero:word turns:word h:word mixed:word passes:word
   set zero 0
   call list_init<owner> list n ?

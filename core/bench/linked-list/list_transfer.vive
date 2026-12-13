@@ -1,6 +1,7 @@
-import payload.vive
+import payload (list_fill, list_front_fold, list_pop_fold)
+import std.linked_list (LinkedList, list_append, list_init, list_len, list_release_empty, list_split_off)
 
-proc list_transfer_run in n:word mode:word result?:word ok = result err =
+pub proc list_transfer_run in n:word mode:word result?:word ok = result err =
   locals list:LinkedList<owner> suffix:LinkedList<owner> zero:word straight:word h:word at:word fourth:word i:word size:word
   set zero 0
   call list_init<owner> list zero else refused
