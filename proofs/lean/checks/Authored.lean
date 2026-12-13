@@ -7,7 +7,7 @@ import ViveProofs.Libraries.Resident.Cached.Capture
 open ViveProofs.Libraries.Authored
 
 private def libraries : List String :=
-  ["byte_io", "byte_plane", "vector_transfer", "fixed_rows", "deque_iter_mut", "deque_mut_slices",
+  ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "fixed_rows", "deque_iter_mut", "deque_mut_slices",
    "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
    "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "slice_clone",
    "compaction", "vector_retain", "slice_fill", "utf16_unit", "utf8_scalar", "byte_buffer",

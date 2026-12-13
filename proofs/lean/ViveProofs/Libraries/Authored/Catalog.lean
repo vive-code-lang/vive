@@ -20,6 +20,7 @@ import ViveProofs.Libraries.Authored.Catalog.UTF16
 import ViveProofs.Libraries.Authored.Catalog.Unicode
 import ViveProofs.Libraries.Authored.Catalog.Characters
 import ViveProofs.Libraries.Authored.Catalog.ByteConstruction
+import ViveProofs.Libraries.Authored.Catalog.ByteTransfer
 import ViveProofs.Libraries.Authored.Catalog.TextViews
 import ViveProofs.Libraries.Authored.Catalog.Boundaries
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
@@ -71,7 +72,7 @@ private def families : List Registry :=
    Catalog.FixedRows.registry,
    Catalog.Boundaries.registry,
    Catalog.TextViews.registry,
-   Catalog.ByteConstruction.registry,
+   Catalog.ByteConstruction.registry, Catalog.ByteTransfer.registry,
    Catalog.Characters.registry,
    Catalog.Unicode.registry,
    Catalog.UTF16.registry,

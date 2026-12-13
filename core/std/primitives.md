@@ -228,6 +228,15 @@ even when the ranges overlap. Both functions check the full ranges before
 writing. A zero count permits an offset at the end of either view.
 [Copy](byte_copy.vive) · [Move](byte_ranges.vive) · [Guarded tests](../bench/byte-ranges/README.md)
 
+The [copy](../Vive/Core/Reference/Library/ByteCopy/Transfer/Model.lean)
+and [window](../Vive/Core/Reference/Library/ByteCopy/Window/Model.lean)
+models require backed, separated views with word-sized lengths and a
+writable destination. They allow distinct windows of one allocation.
+The selected Reference bounds are $16+8n$ for `byte_copy`, $15+8n$
+for `byte_copy_range` and $11+8n$ for the identity map `byte_copy_bulk`.
+Here $n$ is the number of bytes copied, zero on refusal. These bounds
+cover the checked calls and both scalar paths.
+
 ## Continue a checksum
 
 Use `import std.crc32 (crc32_ieee_update)`. Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The caller chooses the initial register and final XOR. For a custom loop, `crc32_ieee_step8` applies eight reflected shifts with polynomial `0xedb88320` to a word, including values above 255. For the unreflected IEEE polynomial, `crc32_ieee_msb_entry` computes the contribution of the low eight bits. Ogg and FFV1 combine that contribution with the previous register shifted left by eight. [CRC32](crc32.vive) · [Step functions](crc32_step.vive) · [Split checksums](../bench/bit-reader/check_le.py)
