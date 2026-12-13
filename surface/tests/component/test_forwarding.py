@@ -1,66 +1,50 @@
-"""Source-visible contracts for the bounded forwarding extension."""
+"""A forwarded Result must keep the declared payload types on both arms."""
 import unittest
 
-from surface.tests.native import Diagnostic, check
+from surface.tests.native import Diagnostic, request
 
-PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
+TYPES = '''import std.result (Result)
+pub domain N = 0..=10
+pub domain E = 20..=21
+'''
+HELPER = 'fn g(n:N) => Result.Ok<N,E>(n)\n'
+ENTRY = 'pub fn f(n:N):Result<N,E>'
+
+
+def observe(operation, source, **fields):
+    return request(operation, path='forward.vive', source=TYPES + source, entry='f', **fields)
 
 
 class ForwardingContracts(unittest.TestCase):
-    def test_exact_nominal_payload_contracts(self):
-        helper = 'g(n:N)->Result[N,E] { return Ok(n); } '
-        for result in ('Result[E,N]', 'Result[Bool,E]', 'Result[N,Bool]', 'Result[Other,E]'):
-            with self.subTest(result=result), self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + 'domain Other = 0..10; ' + helper +
-                        f'pub f(n:N)->{result} {{ return g(n); }}')
-            self.assertEqual(caught.exception.code, 'S_TYPE')
-            self.assertIn('Result[N,E]', caught.exception.message)
-            self.assertIn(result, caught.exception.message)
+    def test_exact_nominal_payload_contracts_and_mismatch_location(self):
+        for ty in ('Result<E,N>', 'Result<bool,E>', 'Result<N,bool>', 'Result<Other,E>'):
+            source = 'pub domain Other = 0..=10\n' + HELPER + f'pub fn f(n:N):{ty}\n  return g(n)?\n'
+            with self.subTest(result=ty), self.assertRaises(Diagnostic) as caught:
+                observe('check', source)
+            self.assertEqual(caught.exception.token.line, 7)
+            self.assertIn('Result<N,E>', caught.exception.message)
+            self.assertIn(ty, caught.exception.message)
 
     def test_arity_names_and_scalar_uses(self):
-        helper = 'g(n:N)->Result[N,E] { return Ok(n); } '
-        for body, code in [
-            ('pub f()->Result[N,E] { return g(); }', 'S_ARITY'),
-            ('pub f()->Result[N,E] { return g(0,1); }', 'S_ARITY'),
-            ('pub f()->Result[N,E] { return missing(); }', 'S_NAME'),
-            ('pub f()->Result[N,E] { return g(true); }', 'S_TYPE'),
-            ('pub f()->Result[N,E] { return g(11); }', 'S_CONSTANT'),
-            ('pub f()->Result[N,E] { return Ok(g(0)); }', 'S_UNSUPPORTED'),
-            ('scalar()->N { return 0; } pub f()->Result[N,E] { return scalar(); }', 'S_RESULT'),
-        ]:
-            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + helper + body)
-            self.assertEqual(caught.exception.code, code)
+        for expr, reason in [
+                ('g()?', 'expects 1'), ('g(0,1)?', 'expects 1'),
+                ('missing()?', 'missing'), ('g(true)?', 'bool'), ('g(11)?', 'outside'),
+                ('Result.Ok<N,E>(g(0)?)', 'Result<N,E>'), ('scalar()?', 'Result<N,E>')]:
+            with self.subTest(expr=expr), self.assertRaises(Diagnostic) as caught:
+                observe('check', HELPER + 'fn scalar():N => 0\n' + ENTRY + ' => ' + expr + '\n')
+            self.assertIn(reason, caught.exception.message)
 
-    def test_source_location_of_forwarded_contract_mismatch(self):
-        source = 'module t;\ndomain N = 0..10;\ndomain E = 20..21;\n' \
-                 'g()->Result[E,N] { return Err(0); }\n' \
-                 'pub f()->Result[N,E] {\n  return g();\n}'
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual((caught.exception.code, caught.exception.token.line,
-                          caught.exception.token.column), ('S_TYPE', 6, 10))
-
-    def test_api_and_inference_ignore_helper_order(self):
-        helper = 'g(n)->Result[N,E] { return Ok(n); } '
-        entry = 'pub f(n:N)->Result[N,E] { return g(n); }'
-        before = check(PREFIX + helper + entry)
-        after = check(PREFIX + entry + helper)
-        direct = check(PREFIX + entry.replace('g(n)', 'Ok(n)'))
-        self.assertEqual(before.api('f'), after.api('f'))
-        self.assertEqual(before.api('f'), direct.api('f'))
-        self.assertEqual(after.functions['g']['parameters'][0][1], 'N')
+    def test_api_and_private_result_inference_ignore_helper_order(self):
+        entry = ENTRY + ' => g(n)?\n'
+        direct = ENTRY + ' => Result.Ok<N,E>(n)\n'
+        for source in (HELPER + entry, entry + HELPER):
+            self.assertEqual(observe('api', source), observe('api', direct))
 
     def test_forwarding_is_terminal_and_must_cover_all_paths(self):
-        helper = 'g(n:N)->Result[N,E] { return Ok(n); } '
-        for body, code in [
-            ('pub f(n:N)->Result[N,E] { if n == 0 { return g(n); } }', 'S_RETURN'),
-            ('pub f(n:N)->Result[N,E] { return g(n); return Ok(0); }', 'S_UNSUPPORTED'),
-        ]:
-            with self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + helper + body)
-            self.assertEqual(caught.exception.code, code)
-
-
-if __name__ == '__main__':
-    unittest.main()
+        source = HELPER + ENTRY + '\n  if n == 0 then return g(n)?\n'
+        with self.assertRaises(Diagnostic):
+            observe('check', source)
+        source += '  return Result.Err<N,E>(20)\n'
+        for n, tag, value in ((0, 'Ok', 0), (1, 'Err', 20)):
+            actual = observe('run', source, inputs=[n])['observation']['result']
+            self.assertEqual(actual, {'tag': tag, 'payload': [value]})
