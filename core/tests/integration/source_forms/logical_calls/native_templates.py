@@ -359,8 +359,8 @@ fn caller -> item count score:word
         assert observe(fn) == (2, 3, 7)
 
     def test_inner_static_binders(self):
-        fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
-fn caller(i:word) -> total arguments saved:word
+        fn = self.export("""fn pair(x y:word):word => x *% 10 +% y
+pub fn caller(i:word) -> total arguments saved:word
   acc := 0
   static for n in [i]
     static for n in ..2
@@ -533,22 +533,20 @@ fn caller -> :word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Role::Wide")
 
     def test_conditional_masks(self):
-        source = """places: word
-codes Signal
-  Read=2 Write=8 Last=63
-end
-private fn exchange(edit data:mutbytes, x) -> previous
-  before = data[0]
+        source = """codes Signal = Read=2 Write=8 Last=63
+fn exchange(edit data:mutbytes, x:word):word
+  before := data[0]
   data[0] = x
   return before
-fragment Latch(dst, input:expr) local Last
+fragment Latch(place dst, input, place data) local Last
   Last:word := input
-  dst = maskof(Signal Read Last: Last, # )
-    Read: exchange(edit data, input +% 1)?)
-fn caller(edit data:mutbytes, Read) -> selected latched seen
-  mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
-    Write: data[0], Last: data[1])
-  expand Latch again Read
+  dst = maskof(Signal, Read, Last: Last != 0, # )
+    Read: exchange(edit data, input +% 1)? != 0)
+pub fn caller(edit data:mutbytes, Read:word) -> selected latched seen:word
+  mask := maskof(Signal, Read: exchange(edit data, Read)? != 0, /* ( */
+    Write: data[0] != 0, Last: data[1] != 0)
+  again := 0
+  expand Latch(again, Read, data)
   return mask, again, data[0]
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD])
@@ -563,8 +561,8 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
         assert data[0] == 9
         file = self.source
         for text, reason in [
-            (source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"), "Signal::Last"),
-            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:15:5:"),
+            (source.replace("Last=63", "Last=64").replace("Last: data[1] != 0", "Last: false"), "Signal::Last"),
+            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:12:5:"),
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], reason)
@@ -583,13 +581,12 @@ pub fn caller(x:word) -> lo hi sum:word
         assert observe(fn, 7) == (7, 8, 51)
 
     def test_static_rows(self):
-        fn = self.export("""places: word
-fn caller(val x) -> first second total
-  static for dst cell bias in [
+        fn = self.export("""pub fn caller(x:word) -> first second total:word
+  static expand dst cell bias in [
     a x 1,
     b a 2,
   ]
-    dst = cell +% bias
+    dst := cell +% bias
   return a, b, a +% b
 """, [WORD])
         for x in (0, 5, 2**64-1):
@@ -598,22 +595,23 @@ fn caller(val x) -> first second total
     def test_instruction_names(self):
         fn = self.export("""places: word
 signature update edit acc, x
-private fn fold: update
+fn fold: update
   acc +%= x
-private fn touch x: word -> y ! y
+fn touch(x:word) -> y ! y
   y = 19
   guard x != 0
   y = x
-private fn select(x) => x != 0
-fn caller(x) -> packed acc accepted
-  select = select(x)?
-  lo, high, acc, accepted = 0, 0, 1, 0
+fn select(x):word => x != 0
+pub fn caller(x) -> packed acc accepted
+  select := select(x)?
+  lo high:word := 0
+  acc = 1
   static for (dst, factor) in [(lo, 2), (high, 3)]
     select.nz dst select factor 1
   pack:
   packed = lo *% 10 +% high
-  invoke fold acc packed ?
-  touch x y else refusal
+  invoke fold(edit acc, packed) ?
+  invoke touch x y else refusal
   accepted = y
   return
   refusal:
@@ -668,18 +666,15 @@ pub fn caller(tag:word) -> op relation strict:word
         assert observe(fn, 1) == (1, 0, 0)
 
     def test_static_match_calls(self):
-        fn = self.export("""codes Op
-  cheap costly
-end
-places: word
+        fn = self.export("""codes Op = cheap costly
 static for name in [cheap, costly]
-  private fn score_{name}(x) -> y = x + Op::name
-fn caller(code) -> tag value okbit
+  fn score_{name}(x:word):word => x + Op::{name}
+pub fn caller(code:word) -> tag value okbit:word
   static for name in [
     cheap, costly
   ]
-    if Op::name == code
-      v = score_{name}(42)?
+    if Op::{name} == code
+      v := score_{name}(42)?
       return code, v, 1
   fail
 """, [WORD])
