@@ -19,7 +19,7 @@ def Body.callAt (body : Body) (pc : Nat) :=
     use the same interned descriptor as call arguments. -/
 def byteLiteralOperands (line : Line) : List Nat :=
   let views := match line.words.head? with
-    | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" => [2]
+    | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" | some "borrow.place" => [2]
     | some "bytes.equal" => [2,3]
     | _ => []
   views.filter fun i => line.words[i]?.any ByteLiterals.quoted

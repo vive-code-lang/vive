@@ -37,6 +37,11 @@ pub fn peek(x:bytes)
   saved := x[..]
   saved[0] = 3
 """,
+            """pub fn overwrite()
+  let dst:mutbytes
+  dst = "ab"
+  dst[0] = 3
+""",
             """pub fn rebind(edit x:mutbytes)
   x = x
 """,
