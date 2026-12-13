@@ -81,6 +81,20 @@ fn caller(n:i32, v:u8) -> total byte wide:word
         assert observe(fn, 65535, 255) == (65536, 0, 256)
         self.check_framed()
 
+    def test_word_alias_read_before_edit(self):
+        fn = self.export("""record Word value:word derive forget
+type Count = word
+fn tick(edit state:word):word
+  state += 1
+  return state
+pub fn caller(n:word) -> sum original current:word
+  w := Word(n)
+  state := w.value
+  return Count(state) + tick(edit state)?, w.value, state
+""", [WORD])
+        assert observe(fn, 4) == (9, 4, 5)
+        self.check_framed()
+
     def test_integer_choices(self):
         fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
 fn caller(flag:word) -> wide small ok:word

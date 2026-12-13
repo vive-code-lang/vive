@@ -109,7 +109,7 @@ family Select operation
     tag = Kind::Small
     let Kind:Size
     pack Kind tag
-    return Word(Kind.Large)
+    return word(Kind.Large)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Pieces) {

@@ -496,14 +496,6 @@ def projection (e : Expr) (target : Option String) : Read String := do
 
 abbrev mayWrite := Surface.Frame.mayEdit
 
-private def aliasesPlace : Expr → Bool
-  | .name t => !t.isDecimal
-  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
-  | .field .. => true
-  | .propagate _ a => aliasesPlace a
-  | .call n _ => Surface.Frame.wordConstructor n.text
-  | _ => false
-
 def Context.isScalar (c : Context) (ty : String) : Bool :=
   c.source.environment.shapes.isScalar ty (c.source.body.logical.bind (·.floatParam))
 
@@ -545,10 +537,11 @@ def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := d
     validator checks stability over the entire intervening expression. -/
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
   let start := (← get).program.commands.size
-  if needed && aliasesPlace e then
+  let ctx ← read
+  if needed && Id.run (ctx.source.environment.shapes.namesScalar (pure ∘ resolveTarget ctx) e) then
     if let some ty ← scalarType? src then
       let saved ← temporary ty
-      effect e.site (if (← read).source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
+      effect e.site (if ctx.source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
 

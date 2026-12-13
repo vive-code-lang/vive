@@ -105,8 +105,6 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
   let ty ← typeFor e
   return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
 
-def wordConstructor (name : String) := name == "Word" || name == "word"
-
 def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=
   match shapes.scalar? ty with
   | some (.fp p) => some p
@@ -118,8 +116,11 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (bound : String → m Bool) (name : String) : m (Option String) := do
-  let ty := if shapes.fixedInteger name then some name
-    else shapes.floatName? name <|> if wordConstructor name then some "word" else none
+  let ty := match shapes.scalar? name with
+    | some (.integer _) | some .octet => some name
+    | some (.fp p) => some p.spelling
+    | some .word => some "word"
+    | _ => none
   if ty.isSome && (← bound name) then return none
   return ty
 
