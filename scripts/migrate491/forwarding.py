@@ -1,0 +1,102 @@
+"""Make draft captures and transfers explicit in declaration order."""
+from collections import defaultdict
+
+
+def _frame_gap(tokens, start, projected):
+    # Physical operands omit their sites. Skip windows and nested calls.
+    stack = []
+    for i in range(start, len(tokens)):
+        text = tokens[i].text
+        if not stack and tokens[i].line != tokens[start].line:
+            break
+        if text in ("(", "["):
+            stack.append(text)
+        elif text in (")", "]"):
+            stack.pop()
+        elif text == ".." and stack in ([], ["("]) and tokens[i].start not in projected:
+            return i, bool(stack)
+    raise ValueError("locate the forwarded frame inputs")
+
+
+def _after_override(tokens, i, name):
+    if tokens[i].text == ",":
+        i += 1
+    start = i
+    while tokens[i].text != ":" and tokens[i].line == tokens[start].line:
+        i += 1
+    if "".join(t.text.strip("`") for t in tokens[start:i]) != name:
+        raise ValueError(f"locate the override for {name}")
+    i += 1
+    depth = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if not depth and t.text in (",", ")"):
+            break
+        # A spaced group can contain another simple operand after this one.
+        if not depth and i > start and t.start > tokens[i - 1].end:
+            prev = tokens[i - 1].text
+            if prev not in ("edit", "move", "if", "in", "then", "else") and t.text not in ("in", "then", "else"):
+                if (prev[-1].isalnum() or prev in (")", "]", "?")) and t.text[0].isalnum():
+                    break
+        if t.text in ("(", "[", "{"):
+            depth += 1
+        elif t.text in (")", "]", "}"):
+            depth -= 1
+        i += 1
+    return i
+
+
+def _plan(tokens, index, projected, offset, kind, roles):
+    if kind != "mixed" and not any(value for _, value in roles):
+        return ()
+    i = index[offset]
+    parens = True
+    if kind == "frame":
+        i, parens = _frame_gap(tokens, i, projected)
+    if tokens[i].text != "..":
+        raise ValueError("locate the authored argument range")
+    i += 1
+    if kind in ("mixed", "fields"):
+        i += 1
+        while tokens[i].text == ".":
+            i += 2
+    if kind == "scope" and all(value and value.startswith("move ") for _, value in roles):
+        return ((offset, tokens[i - 1].end, "move " + " ".join(name for name, _ in roles)),)
+    edits = []
+    if kind == "mixed":
+        if tokens[i].text != "..":
+            raise ValueError("locate the lexical fallback after the source")
+        edits.append((tokens[i - 1].end, tokens[i].end, ""))
+        i += 1
+
+    # Null keeps the inferred role. An empty string marks a written override.
+    last = max((j for j, (_, value) in enumerate(roles) if value), default=-1)
+    for name, value in roles[:last + 1]:
+        if value == "":
+            i = _after_override(tokens, i, name)
+        elif value:
+            pos = tokens[i - 1].end
+            text = f", {name}: {value}" if parens else f" {name}:{value}"
+            edits.append((pos, pos, text))
+    return tuple(edits)
+
+
+def rewrite(src):
+    sites = defaultdict(set)
+    projected = set()
+    for offset, (kind, roles) in src.trace("forwarding"):
+        sites[offset].add((kind, tuple(map(tuple, roles))))
+        if kind in ("mixed", "fields"):
+            projected.add(offset)
+    index = {t.start: i for i, t in enumerate(src.tokens)}
+    for offset, alternatives in sites.items():
+        try:
+            plans = {_plan(src.tokens, index, projected, offset, kind, roles) for kind, roles in alternatives}
+            if len(plans) != 1:
+                raise ValueError("forwarded operands differ across expansions")
+            for edit in plans.pop():
+                src.replace(*edit)
+        except (KeyError, IndexError):
+            src.review(offset, "spell out the generated argument range")
+        except ValueError as exc:
+            src.review(offset, str(exc))
