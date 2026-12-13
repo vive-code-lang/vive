@@ -17,10 +17,10 @@ def prove_indices(probe):
     for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
         probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor
-private fn next(edit n:word) -> i:word
+fn next(edit n:word) -> i:word
   n += 1
   return 0
-fn read_one(edit r:Reader) -> value:word
+pub fn read_one(edit r:Reader) -> value:word
   place c = r.cursor
   return r.rows[c.at][{index}]
 """)

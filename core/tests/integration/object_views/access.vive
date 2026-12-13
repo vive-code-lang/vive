@@ -1,21 +1,21 @@
-import ../../../std/view_sort.vive
-import ../../../std/byte_views.vive
-import ../../../std/acquire.vive
+import std.view_sort (view_heap_move_equal, view_median_index, view_sort_unstable)
+import std.byte_views (ByteRows, ByteRowsMut, byte_split_mut, byte_view, byte_view_mut, byte_views_mut, view_bytes, view_bytes_mut)
+import std.acquire (EmptySlice)
 
-record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
+pub record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
-type Writable<T> = mutview<T>
-type Readings = bytes<u24be>
+pub type Writable<T> = mutview<T>
+pub type Readings = bytes<u24be>
 
-private fn reading<T>(data:Readings, i:word, context:T) -> v:word = data[i]
+fn reading<T>(data:Readings, i:word, context:T) -> v:word => data[i]
 
-private record ReadingPos anchored mutbytes<u24be> index:word
+pub opaque record ReadingPos anchored mutbytes<u24be> index:word
 
-private fn write_reading(edit data:mutbytes<u24be>, take pos:ReadingPos@data, value:word)
+fn write_reading(edit data:mutbytes<u24be>, take pos:ReadingPos@data, value:word)
   unpack pos ..
   data[index] = value
 
-fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previous:word
+pub fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previous:word
   prior := reading(data[start,count], i, 0)?
   let pos:ReadingPos@data
   index := start + i
@@ -23,7 +23,7 @@ fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previ
   write_reading(edit data, move pos, value)?
   return prior
 
-fn readings_total(data:mutbytes) -> n:word
+pub fn readings_total(data:mutbytes) -> n:word
   readings := data.u24be
   total := 0
   for i in readings.len * readings.stride..readings.bytes.len
@@ -34,27 +34,27 @@ fn readings_total(data:mutbytes) -> n:word
     total += value
   return total
 
-fn copy_float(edit data:mutbytes<f32le>, i:word) -> n:word
+pub fn copy_float(edit data:mutbytes<f32le>, i:word) -> n:word
   value := data[i]
   data[0] = value
   return value.bits
 
-fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+pub fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
   view.open rows data first count ?
 
-private fn same_window<T>(a b:view<T>) -> same:word = a == b
+fn same_window<T>(a b:view<T>) -> same:word => a == b
 
-fn has_marker(data:mutbytes) -> same:word = "X\0" == data[..2]
+pub fn has_marker(data:mutbytes) -> same:word => "X\0" == data[..2]
 
-fn is_suffix(data:mutbytes) -> same:word
+pub fn is_suffix(data:mutbytes) -> same:word
   size := "é.\0".len
   return data == "é.\0"[size - data.len..]
 
-fn label_mask(label:mutbytes) -> mask:word
-  let row:u8[3] = ..0
+pub fn label_mask(label:mutbytes) -> mask:word
+  row:u8[3] := ..0
   row[0] = 65
   row[2] = 66
-  flags := row == label
+  flags := word(row == label)
   if label == row[..] then flags |= 2
   if row[..0] == label then flags |= 4
   letters := edit row[0,3]
@@ -64,15 +64,15 @@ fn label_mask(label:mutbytes) -> mask:word
   if row != label then flags |= 16
   return flags
 
-fn same_samples(data:mutbytes, count first size:word) -> same:word
+pub fn same_samples(data:mutbytes, count first size:word) -> same:word
   rows := byte_view<i16>(data)?
   left := rows[..count]
   right := rows[first, size]
   return same_window(left, right)?
 
-fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
+pub fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   let old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
-  rows = project<Sample>(data, offset, count)?
+  rows := project<Sample>(data, offset, count)?
   old = rows[0]
   int.cast reading x ?
   array.fill samples x
@@ -80,11 +80,11 @@ fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   view.write rows 0 next ?
   return old.history[1]
 
-private fn item_at<T>(data:view<T>, index:word) -> result:T
+fn item_at<T>(data:view<T>, index:word) -> result:T
   view.read result data index ?
 
-fn latest(n:word) -> result:word
-  let values:array<u32,2> = ..0
+pub fn latest(n:word) -> result:word
+  values:array<u32,2> := ..0
   values[1] = 31
   expand EmptySlice(row, u32)
   for i in 0..n
@@ -93,7 +93,7 @@ fn latest(n:word) -> result:word
   if row.len == 0 return 17
   return word(item_at(row, 0)?)
 
-fn read_pair(i:word) -> result:word
+pub fn read_pair(i:word) -> result:word
   let values:array<word,3>, pair:slice<word>
   array.fill values i
   values[1] = 17
@@ -103,17 +103,17 @@ fn read_pair(i:word) -> result:word
     return
   result = item_at(pair, 0)?
 
-fn increment(data:mutview<i32>, index:word) -> result:i32
-  previous = item_at(data, index)?
+pub fn increment(data:mutview<i32>, index:word) -> result:i32
+  previous := item_at(data, index)?
   value := previous + 1
   data[index] = value
   return value
 
-private fn matching_row<T>(keys values:view<T>, i:word) -> row:view<T>@values
+fn matching_row<T>(keys values:view<T>, i:word) -> row:view<T>@values
   guard keys.len == values.len
   return values[i,1]?
 
-fn advance_row(data:mutbytes) -> result:i32
+pub fn advance_row(data:mutbytes) -> result:i32
   rows := project<i32>(data, 0, 2)?
   item := matching_row(rows, rows, word(increment(rows, 0)?))?
   value := item[0]
@@ -121,19 +121,19 @@ fn advance_row(data:mutbytes) -> result:i32
   rows[1] = 0
   return value
 
-fn length(data:bytes, offset:word, count:word) -> n:word
+pub fn length(data:bytes, offset:word, count:word) -> n:word
   let elements:view<u64>
   view.open elements data offset count ?
   return elements.len
 
-record Entry repr C row:Sample stamp:word derive copy forget
+pub record Entry repr C row:Sample stamp:word derive copy forget
 
-private proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out err =
+proc singleton<T> in rows:mutview<T> index:word out?:mutview<T>@rows ok = out err =
   view.project out rows index ?
   return ok
 end
 
-proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
+pub proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
   locals rows:mutview<Entry> history:mutview<i16> one:mutview<i16> cell:view<i16> value:i16
   view.open rows data 0 2 ?
   view.project history rows index row history ?
@@ -148,37 +148,37 @@ proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
   return ok
 end
 
-private fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
+fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
   return rows[index].stamp
 
-private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
+fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
   guard row_stamp(rows, index)? == 0
   index = index + 1
   stamp = 42
 
-fn field_edit(data:mutbytes, val index:word) -> out:word
+pub fn field_edit(data:mutbytes, val index:word) -> out:word
   let rows:mutview<Entry>
   view.open rows data 0 2 ?
   rows[index].stamp = touch(rows, edit index)?
   out = index
 
-record Batch repr C entries:array<Entry,2> derive copy forget
+pub record Batch repr C entries:array<Entry,2> derive copy forget
 
-private fn column(edit index:word, inner:word) -> n:word
+fn column(edit index:word, inner:word) -> n:word
   n = inner
   index = index +% 1
 
-private fn change(rows:mutview<Batch>, edit index:word) -> value:word
+fn change(rows:mutview<Batch>, edit index:word) -> value:word
   rows[0].entries[1].row.history[0] = 9
   index = index +% 1
   value = 42
 
-private fn rewrite(rows:mutview<Batch>, inner:word) -> column:word
+fn rewrite(rows:mutview<Batch>, inner:word) -> column:word
   rows[0].entries[inner].stamp = 17
   return inner
 
-fn history_read(data:mutbytes, row inner:word) -> result:word
+pub fn history_read(data:mutbytes, row inner:word) -> result:word
   let batches:view<Batch>
   view.open batches data 0 1 ?
   steps := 0
@@ -186,154 +186,154 @@ fn history_read(data:mutbytes, row inner:word) -> result:word
   value := item_at(batches[column(edit steps, row)?].entries[column(edit steps, inner)?].row.history[..], column(edit steps, 1)?)?
   return steps + word(value == -2)
 
-fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
+pub fn nested_edit(data:mutbytes, val index:word, inner:word) -> out:word
   let rows:mutview<Batch>
   view.open rows data 0 1 ?
   rows[index].entries[column(edit index, inner)?].stamp = change(rows, edit index)?
   guard rows[0].entries[rewrite(rows, inner)?].stamp == 42
   out = index +% rows[0].entries[inner].stamp
 
-fn accumulate(data:mutbytes, val index:word, inner:word) -> out:word
+pub fn accumulate(data:mutbytes, val index:word, inner:word) -> out:word
   let rows:mutview<Batch>
   view.open rows data 0 1 ?
   rows[index].entries[column(edit index, inner)?].stamp += change(rows, edit index)?
   rows[0].entries[inner].row.history[1] += 1
   out = index
 
-fn update_batch(edit batch:Batch, index:word) -> old:word
-  original = batch.entries[index]
-  item = original
+pub fn update_batch(edit batch:Batch, index:word) -> old:word
+  original := batch.entries[index]
+  item := original
   item.stamp +%= 1
   batch.entries[index] = item
   batch.entries[index].row.on = batch.entries[1].row.on
   guard item.stamp == original.stamp +% 1
   old = original.stamp
 
-private fn update_sample(edit item:Sample, edit seen:word, mode:word)
+fn update_sample(edit item:Sample, edit seen:word, mode:word)
   item.on = true
   seen = 1
   if mode == 2
     fault()
   guard mode == 0
 
-fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
+pub fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
   let rows:mutview<Sample>
   view.open rows data 0 1 ?
-  visits = 0
+  visits := 0
   edit.call(update_sample, rows, index, visits, mode) else declined
   return visits
   declined:
   return visits + 2
 
-record Event repr C
+pub record Event repr C
   order page line:u32
   stamp:range<0,8000000000>
   derive copy forget
-type Row = Event
+pub type Row = Event
 
-fn order_rows(edit data:mutbytes, count:word) -> result:word
+pub fn order_rows(edit data:mutbytes, count:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
   view_sort_unstable(edit rows)?
   return rows.len
 
-fn middle_key(edit data:mutbytes, first mid last:word) -> :word
+pub fn middle_key(edit data:mutbytes, first mid last:word):word
   let rows:view<Row>
   view.open rows data 0 3 ?
   return view_median_index(rows first mid last)?
 
-fn order_ties(edit data:mutbytes, count first end:word) -> result:word
+pub fn order_ties(edit data:mutbytes, count first end:word) -> result:word
   let rows:mutview<Row>
   view.open rows data 0 count ?
   view_heap_move_equal(edit rows[first, end -% first])?
   return rows.len
 
-private fn copy_pair(edit dst:mutbytes, src:bytes)
-  dst.u16le[0] = src.u16le[0]
+fn copy_pair(edit dst:mutbytes, src:bytes)
+  dst.u16le[@0] = src.u16le[@0]
 
-fn mirror(edit data:mutbytes, i:word) -> count:word
+pub fn mirror(edit data:mutbytes, i:word) -> count:word
   let rows:mutview<Sample>, before:bytes, both:mutbytes
   view.open rows data 0 2 ?
   view.project before rows i history ?
-  size = before.len
+  size := before.len
   drop before
   view.project both rows i history ?
   invoke copy_pair both[0,2] both[2,2] ?
   return size
 
-record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
+pub record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
 
-fn snapshot(edit data:mutbytes, i:word) -> sample:i16 = set_sample(byte_view_mut(data)?, i)?
+pub fn snapshot(edit data:mutbytes, i:word) -> sample:i16 => set_sample(byte_view_mut(data)?, i)?
 
-private fn set_sample(rows:mutview<FrameRow>, i:word) -> sample:i16
-  before = rows[i]
+fn set_sample(rows:mutview<FrameRow>, i:word) -> sample:i16
+  before := rows[i]
   rows[i].samples[1] = 9
   return before.samples[1]
 
-fn copy_frames(rows:mutview<FrameRow>, source:slice<FrameRow>, dest first count:word)
+pub fn copy_frames(rows:mutview<FrameRow>, source:slice<FrameRow>, dest first count:word)
   input := source[first,count]
   output := edit rows[dest,count]
   for i in 0..count
     output[i] = input[i]
 
-record Pair repr C left:u32 right:u32 derive copy forget
-type PairRow = array<Pair,2>
+pub record Pair repr C left:u32 right:u32 derive copy forget
+pub type PairRow = array<Pair,2>
 
-private fn mark_pair(edit pairs:mutview<Pair>, i:word)
+fn mark_pair(edit pairs:mutview<Pair>, i:word)
   pairs[i].right = 17
   guard i == 0
 
-private fn edit_table(edit tables:array<PairRow,2>, i:word)
+fn edit_table(edit tables:array<PairRow,2>, i:word)
   mark_pair(edit tables[1], i)?
 
-fn edit_pairs(i:word) -> result:word
+pub fn edit_pairs(i:word) -> result:word
   let row:PairRow, tables:array<PairRow,2>
-  item = Pair(3,5)
+  item := Pair(3,5)
   array.fill row item
   array.fill tables row
   if try invoke edit_table(tables, i)
-    chosen = item_at(tables[1][0], 0)?
+    chosen := item_at(tables[1][0], 0)?
     return word(chosen.right)
-  first = item_at(row, 1)?
-  last = item_at<PairRow>(tables[1], 0)?
+  first := item_at(row, 1)?
+  last := item_at<PairRow>(tables[1], 0)?
   return word(first.right) + word(last[1].right)
 
-fn copy_pairs(dst:mutview<Pair>, src:slice<Pair>, first stop:word)
+pub fn copy_pairs(dst:mutview<Pair>, src:slice<Pair>, first stop:word)
   for i in first..stop
     dst[i] = src[i]
 
-fn copy_values(dst:mutview<u32>, src:view<u32>, count:word) -> result:u32
-  last = u32(0)
+pub fn copy_values(dst:mutview<u32>, src:view<u32>, count:word) -> result:u32
+  last := u32(0)
   for i in 0..count
     last = src[i]
     view.write dst i last ?
   return last
 
-fn copy_digits(dst:mutview<range<0,9>>, src:view<range<0,9>>, count:word)
+pub fn copy_digits(dst:mutview<range<0,9>>, src:view<range<0,9>>, count:word)
   for i in 0..count
     dst[i] = src[i]
 
-fn copy_span(dst:mutview<u32>, src:view<u32>, count:word)
+pub fn copy_span(dst:mutview<u32>, src:view<u32>, count:word)
   view.open input src 1 count ?
   view.open output dst 2 count ?
   for i in 0..count
     output[i] = input[i]
 
-fn fill_window(dst:mutview<u32>)
+pub fn fill_window(dst:mutview<u32>)
   for i in 1..19
     dst[i] = 0xa5c30719
 
-fn fill_pairs(dst:mutview<Pair>, first stop:word)
+pub fn fill_pairs(dst:mutview<Pair>, first stop:word)
   let item:Pair
   item = Pair(0xabababab,0xabababab)
   for i in first..stop
     dst[i] = item
 
-record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
+pub record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
 
-private fn byte_size(data:bytes) -> n:word = data.len
+fn byte_size(data:bytes) -> n:word => data.len
 
-fn shift_packet(edit raw:mutbytes, offset:word) -> result:word
+pub fn shift_packet(edit raw:mutbytes, offset:word) -> result:word
   let packets:view<Packet>
   view.open packets raw 0 1 ?
   first := packets[0]
@@ -345,7 +345,7 @@ fn shift_packet(edit raw:mutbytes, offset:word) -> result:word
   output[0] = Packet(data first.tags first.id)
   return word(first.data[0])
 
-fn byte_windows(edit data:mutbytes, first count:word) -> size:word
+pub fn byte_windows(edit data:mutbytes, first count:word) -> size:word
   rows := byte_view_mut<Packet>(data)?
   n := byte_size(view_bytes(rows)?)?
   let part:mutbytes
@@ -358,7 +358,7 @@ fn byte_windows(edit data:mutbytes, first count:word) -> size:word
     whole[0] = 5
   return n
 
-fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
+pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
   tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?
   if tags.len > 0
     tags[tags.len - 1] = 17
@@ -366,7 +366,7 @@ fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
     values[0] = 42
   return tags.len + values.len
 
-fn mark_payload(edit data:mutbytes, size:word) -> count:word
+pub fn mark_payload(edit data:mutbytes, size:word) -> count:word
   header, body := byte_split_mut(edit data, size)?
   tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?
   header[0] = 23
@@ -374,7 +374,7 @@ fn mark_payload(edit data:mutbytes, size:word) -> count:word
   values[0] = 5
   return header.len
 
-fn spread_rows(edit data:mutbytes, width pitch:word) -> :word
+pub fn spread_rows(edit data:mutbytes, width pitch:word):word
   src dst := byte_split_mut(edit data, data.len / 2)?
   expand ByteRows packed src 0 width width 3
   expand ByteRowsMut row dst 0 width pitch 3
@@ -383,29 +383,29 @@ fn spread_rows(edit data:mutbytes, width pitch:word) -> :word
       row{j}[i] = packed{j}[i]
   return row0.len + row1.len + row2.len
 
-fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
+pub fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
   static for i in [0,1,2,3,4,5,6,7]
     static for j in [0,1,2]
       rows[i].data[j] = columns[j]
 
-private fn mark(edit data:mutview<u32>, edit tags:mutbytes, i:word)
+fn mark(edit data:mutview<u32>, edit tags:mutbytes, i:word)
   data[i] = u32(0x87654321)
   tags[i] = 9
 
-private fn marked(data:view<u32>, tags:bytes, i:word)
+fn marked(data:view<u32>, tags:bytes, i:word)
   guard data[i] == 0x87654321, tags[i] == 9
 
-private fn shade(edit tags:mutbytes)
+fn shade(edit tags:mutbytes)
   for j in 0..tags.len
     tags[j] = 7
 
-private fill_field(edit data:mutview<u32>, i:word)
+fn fill_field(edit data:mutview<u32>, i:word)
   data[0] = u32(81)
   if i == 1
     fault()
   data[i] = u32(93)
 
-fn field_windows(edit raw:mutbytes, row i:word) -> result:word
+pub fn field_windows(edit raw:mutbytes, row i:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?
   values := edit packets[row].data[..]
@@ -415,68 +415,68 @@ fn field_windows(edit raw:mutbytes, row i:word) -> result:word
   data := packets[row].data[..]
   return word(data[i])
 
-fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
+pub fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?
   fill_field(edit packets[row].data, i)?
   return 0
 
-fn mark_split(edit raw:mutbytes, i:word) -> result:word
+pub fn mark_split(edit raw:mutbytes, i:word) -> result:word
   a, b := byte_views_mut<Packet,Packet>(edit raw, 1, sizeof<Packet>()?, 1)?
   mark(edit a[0].data[..], edit b[0].tags, i)?
   return word(a[0].data[i])
 
-private fn mark_packet(edit packet:Packet, i n:word)
+fn mark_packet(edit packet:Packet, i n:word)
   mark(edit packet.data, edit packet.tags, i)?
   marked(packet.data, packet.tags, i)?
   shade(edit packet.tags[0,n])?
 
-fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
+pub fn packet_edit(edit raw:mutbytes, i n:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 1 ?
-  packet = packets[0]
-  if try mark_packet(packet, i, n)
+  packet := packets[0]
+  if try invoke mark_packet(packet, i, n)
     packets[0] = packet
     return 1
   packets[0] = packet
   return 0
 
-private fn advance_cut(edit cut:word) -> count:word
+fn advance_cut(edit cut:word) -> count:word
   cut = cut + 1
   return 1
 
-private fn copy_first(before:word, left:bytes, edit right:mutbytes)
+fn copy_first(before:word, left:bytes, edit right:mutbytes)
   guard left.len == before
   right[0] = left[0]
 
-fn adjacent(edit data:mutbytes, n:word) -> next:word
-  cut = n
+pub fn adjacent(edit data:mutbytes, n:word) -> next:word
+  cut := n
   copy_first(cut, data[0..cut], edit data[cut,advance_cut(edit cut)?])?
   return cut
 
-private fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)
+fn copy_last(before:Readings, edit dst:mutbytes<u24be>, after:Readings)
   guard after.len == before.len + 1
   dst[0] = after[before.len]
 
-fn append_reading(edit data:mutbytes<u24be>, n:word) -> next:word
+pub fn append_reading(edit data:mutbytes<u24be>, n:word) -> next:word
   values := "abcdef".u24be
   cut := n
   copy_last(data[..cut], edit data[cut,advance_cut(edit cut)?], values[..cut])?
   return cut
 
-fn bump_reading(edit data:mutbytes<u24be>) -> advances:word
+pub fn bump_reading(edit data:mutbytes<u24be>) -> advances:word
   cut := 0
   data[advance_cut(edit cut)?,2][cut] += advance_cut(edit cut)?
   return cut
 
-type PacketBytes = mutbytes
-private fn mark_last(edit words:mutbytes<u24be>) -> size:word
+pub type PacketBytes = mutbytes
+fn mark_last(edit words:mutbytes<u24be>) -> size:word
   raw := edit words.bytes
   if raw.len != 0
     raw[raw.len - 1] = 255
   return raw.len
 
-fn mark_readings(edit data:PacketBytes, include_tail:word) -> size:word
+pub fn mark_readings(edit data:PacketBytes, include_tail:word) -> size:word
   if include_tail != 0
     return mark_last(edit data.u24be)?
   return mark_last(edit data.u24be[..])?

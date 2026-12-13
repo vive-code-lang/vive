@@ -3,19 +3,19 @@
 Use `ref<T>` for one initialized object and `slice<T>` for a sequence of them. Use `view<T>` or `mutview<T>` when the caller owns bytes and you want to access them with [T’s native layout](../objects/README.md#native-objects). Opening a view borrows the region in place. The following helper returns a mutable view whose lifetime is tied to `data`. [Source](access.vive)
 
 ```vive
-type Writable<T> = mutview<T>
+pub type Writable<T> = mutview<T>
 
-fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+pub fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
   view.open rows data first count ?
 ```
 
-Use `rows = project<Sample>(data, offset, count)?` to bind the returned
+Use `rows := project<Sample>(data, offset, count)?` to bind the returned
 view. Its type comes from the specialized signature. The successful call
 ties `rows` to the actual input, including through a type alias.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
-To sort a mutable view in place, import `std/view_sort.vive` and call
+To sort a mutable view in place, write `import std.view_sort (view_sort_unstable)` and call
 `view_sort_unstable(edit rows)?`. Equal values may change places. The
 sorter keeps the incoming key across comparisons and completes each
 exchange before reading another record. If a field is invalid, the call
@@ -43,9 +43,11 @@ overlap. Comparing two empty windows returns true. The generic helper
 requires both `integer(T)` and `bytePlain(T)` at every call.
 
 ```vive
-private fn same_window<T>(a b:view<T>) -> same:word = a == b
+import std.byte_views (byte_view)
 
-fn same_samples(data:mutbytes, count first size:word) -> same:word
+fn same_window<T>(a b:view<T>) -> same:word => a == b
+
+pub fn same_samples(data:mutbytes, count first size:word) -> same:word
   rows := byte_view<i16>(data)?
   left := rows[..count]
   right := rows[first, size]
@@ -106,6 +108,10 @@ An inline array can also supply a view for the duration of a call. In
 `mutview<u32>` and `mutbytes`. With index 2, the word write succeeds,
 the byte write refuses, and the caller sees the changed word. The caller
 can also lend a byte window such as `packet.tags[0,n]`.
+
+If a `mutbytes` parameter returns a window into a fixed byte array, the
+array stays borrowed through the window’s last use. End the window before
+editing the array again.
 
 The native worker borrows the storage of the two editable fields. The
 Reference interpreter models the same call using temporary byte regions.
@@ -225,7 +231,7 @@ read one element into a local, edit it and assign it back.
 
 ## Borrow two writable regions
 
-Import [`byte_views.vive`](../../../std/byte_views.vive) to borrow two
+Write [`import std.byte_views (byte_views_mut)`](../../../std/byte_views.vive) to borrow two
 parts of one allocation in a single call. [`mark_regions`](access.vive)
 uses a table of 32-bit tags followed by a table of 64-bit values.
 
@@ -316,7 +322,7 @@ bytes per field. The converter changes the byte order of each complete
 ```vive
 type Samples = bytes<u24be>
 
-fn transcode edit dst:mutbytes<u24le> samples:Samples
+pub fn transcode(edit dst:mutbytes<u24le>, samples:Samples)
   for i, value in samples
     dst[i] = value
   for i in samples.len * samples.stride..samples.bytes.len

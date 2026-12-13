@@ -8,7 +8,7 @@ from check import PACKED, VIVE
 
 def loans(check):
     fields = """record Row repr C x:array<u32,2> y:array<u32,2> derive copy forget
-private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
+fn update(edit a:mutview<u32>, edit b:mutview<u32>)
   a[0] = 3
   b[0] = 4
 fn both(edit row:Row)
@@ -25,7 +25,7 @@ fn length(edit data:mutbytes) -> n:word
   invoke borrow data child ?
   return child.len
 """
-    window = '''private fn change(edit view:mutbytes)
+    window = '''fn change(edit view:mutbytes)
   view[0] = 9
 fn caller(edit data:mutbytes)
   change(edit data[0,1])?
@@ -33,11 +33,11 @@ fn caller(edit data:mutbytes)
     ambiguous = """record T repr C n:word derive copy forget
 fn borrow<R>(data:bytes) -> rows:view<R>@data
   view.open rows data 0 1 ?
-fn count<T>(rows:view<T>) -> n:word = rows.len
-fn run(data:bytes) -> n:word = count(borrow(data)?)?
+fn count<T>(rows:view<T>) -> n:word => rows.len
+fn run(data:bytes) -> n:word => count(borrow(data)?)?
 """
-    slice_loan = """fn count(data:view<word>) -> n:word = data.len
-fn caller(data:slice<word>) -> n:word = count(data)?
+    slice_loan = """fn count(data:view<word>) -> n:word => data.len
+fn caller(data:slice<word>) -> n:word => count(data)?
 """
     forward = """type Item<T> = Row<T>
 record Row<T> repr C amount:T derive copy forget
@@ -47,6 +47,7 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
 """
     carrier = ("type Items = Writable<Item<word>>\ntype Writable<T> = mutview<T>\n"
                + forward.replace("mutview<Item<word>>", "Items"))
+    array_loan = escape.replace('edit data:mutbytes', 'edit data:array<u8,2>')
     packed = PACKED.read_text()
     for text, accepted in ((fields, True), (escape, True), (window, True), (forward, True), (carrier, True),
                            (packed, True), (packed.replace('2,2', '1,2'), False),
@@ -60,18 +61,20 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
                            (mixed, True), (mixed.replace('row.y', 'row.x'), False),
                            (fields.replace('edit row:Row', 'row:ref<Row>'), False),
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
-                           (escape.replace('edit data:mutbytes', 'edit data:array<u8,2>'), False)):
+                           (array_loan, True)):
         check(text, accepted)
+    check(array_loan.replace('return child.len', 'data[0] = 7\n  return child[0]'),
+          False, 'live mutable window')
 
 
 def layouts(check):
     def reject(text, *messages):
         check(text, False, *messages)
 
-    reject("""fn use<T>(data:bytes<u16le>, x:T) -> n:word = data[0]
-fn test(data:bytes<u16be>) -> n:word = use(data[..1], 0)?
+    reject("""fn use<T>(data:bytes<u16le>, x:T) -> n:word => data[0]
+fn test(data:bytes<u16be>) -> n:word => use(data[..1], 0)?
 """, 'bytes<u16le>', 'bytes<u16be>')
-    reject("""private record Position anchored mutbytes<u16le> index:word
+    reject("""opaque record Position anchored mutbytes<u16le> index:word
 fn skip(edit data:mutbytes<u16le>, pos:Position@data)
   clear(edit data)?
 fn clear(edit data:mutbytes<u16le>)
@@ -82,7 +85,7 @@ fn clear(edit data:mutbytes<u16le>)
   view.open child rows 0 1 ?
   child[0] = 9
 """, 'mutable parent')
-    reject("""private fn copy_first(src:view<u32>, dst:mutview<u32>)
+    reject("""fn copy_first(src:view<u32>, dst:mutview<u32>)
   dst[0] = src[0]
 fn overlap(rows:mutview<u32>)
   copy_first(rows, rows)?
@@ -95,7 +98,7 @@ fn raw(edit rows:mutview<Row>)
   dst[0] = 9
 """, 'unrestricted fields and no padding')
     # Both integers admit every bit pattern. Their combination can still have padding.
-    pair = """imports std/byte_views
+    pair = """import std.byte_views (view_bytes)
 record Pair<T> repr C first:T second:u32 derive copy forget
 fn raw<T>(rows:view<Pair<T>>) -> data:bytes@rows
   return view_bytes(rows)?
@@ -128,10 +131,10 @@ end
                         ('view<range<-1,1>>', 'view<range<-1,1>>'), ('view<u16>', 'view<i16>'),
                         ('i8[]', 'bytes'), ('bytes', 'u16[2]'), ('mutbytes', 'view<Padded>')]:
         reject('record Padded repr C a:u8 b:word derive copy forget\n'
-               f'fn different(a:{left}, b:{right}) -> result:word = a != b\n', 'same unrestricted integer type')
+               f'fn different(a:{left}, b:{right}) -> result:word => a != b\n', 'same unrestricted integer type')
     for elem, reason in [('f64', 'not an integer'), ('range<-1,1>', 'unrestricted fields')]:
-        reject('fn different<T>(a b:view<T>) -> result:word = a != b\n'
-               f'fn test(a b:view<{elem}>) -> result:word = different(a,b)?\n', reason)
+        reject('fn different<T>(a b:view<T>) -> result:word => a != b\n'
+               f'fn test(a b:view<{elem}>) -> result:word => different(a,b)?\n', reason)
 
 
 def main():

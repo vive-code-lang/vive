@@ -17,8 +17,8 @@ pub fragment Acquire syntax init syntax target syntax arg
 
 # Start with a local loan that can be replaced as input arrives.
 pub fragment EmptySlice syntax name syntax T local base
-  let name:T[], base:array<T,1> = ..0
-  slice.open name base 0 0 ?
+  base:T[1] := ..0
+  name:T[] := base[..0]
 
 # Reserve an absolute element count. A wrapped double is below the request.
 pub fragment ReserveCapacity syntax kind syntax rows syntax count local room

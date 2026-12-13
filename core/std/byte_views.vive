@@ -28,9 +28,9 @@ pub fragment ByteRows syntax prefix syntax data first:word width:word pitch:word
 # Split only the remaining suffix. The prefix check enforces width <= pitch.
 pub fragment ByteRowsMut syntax prefix syntax data first:word width:word pitch:word syntax count local {tail} {head} origin step
   static expand {i} in ..count
-    static if !{i}
-      origin := if width then first else 0
-      step := if width then pitch else 0
+    static if {i} == 0
+      origin := if width != 0 then first else 0
+      step := if width != 0 then pitch else 0
       {tail}{i} := edit data[origin..]
     static if {i} + 1 < count
       static next := {i} + 1
