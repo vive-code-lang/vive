@@ -1,4 +1,30 @@
-# Proposed std.vector
+# Word operations on a typed vector
+
+The [client](typed.vive) uses [std.vector](../../../../core/std/vector.vive)
+for element transfers and a shared index for `split_off`. Run the
+independent histories from the repository root.
+
+```sh
+(cd core && lake build vive collectionCases declarations)
+python3 -m unittest surface.tests.component.test_std_vector \
+  surface.tests.component.test_std_vector_mutations \
+  surface.tests.component.test_vector_capacity \
+  surface.tests.component.test_vector_indexed_read \
+  surface.tests.component.test_vector_replace
+```
+
+The [split cases](CASES.json) cover both ends, interior positions, denied
+storage and a fault with both owners live. The [edit cases](../vector-edits/CASES.json)
+record a bit for each successful check. The worker returns the complete
+mask after observing the same contents, length, capacity and refusals.
+The tests also replay [capacity](../vector-capacity/CASES.json),
+[shrink](../vector-shrink/CASES.json), [shared reads](../vector-views/CASES.json),
+[indexed reads](../vector-get/CASES.json), [replacement](../vector-replace/CASES.json)
+and [insertion and removal](../vector-mutations/CASES.json). Copied words
+survive a later edit. A denied insertion returns the offered element.
+
+## Draft std.vector proposal
+
 
 Source-only stdlib draft; no new compiler profile, target, prepare, build, tracked
 edit, Git mutation or board/network action. Root validates every binding against

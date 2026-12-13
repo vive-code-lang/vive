@@ -1,144 +1,17 @@
-"""The maintained word-vector library uses existing checked owner bindings."""
-import json
-from pathlib import Path
-import shutil
-import tempfile
-import unittest
-
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase, collection_rows
-
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/stdlib/vector'
-EDITS = ROOT / 'surface/tests/stdlib/vector-edits'
-LIBRARY = ROOT / 'surface/std/vector.vive'
+"""A split transfers an independent suffix and preserves the prefix on refusal."""
+from surface.tests.fixtures.vector import VectorCases
 
 
-def edited(text, edits):
-    for item in edits:
-        if text.count(item['old']) != item['count']:
-            raise AssertionError('frozen edit occurrence count differs')
-        text = text.replace(item['old'], item['new'])
-    return text
+class StandardVector(VectorCases):
+    def test_split_failures_and_guard_cleanup(self):
+        self.replay('vector', 'split')
 
+    def test_swap_clear_and_truncate_on_populated_buffers(self):
+        self.replay('vector-edits', 'edits')
 
-class StandardVector(CoreTestCase):
-    def test_public_library_preserves_vendored_contracts_and_bindings(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
-            current = load(LIBRARY, provider)
-            frozen = load(PACKET / 'std/vector.vive', provider)
-            api = current.api()
-            self.assertEqual(api['domains'], frozen.api()['domains'])
-            for name, signature in frozen.api()['functions'].items():
-                self.assertEqual(api['functions'][name], signature)
-            providers = current.observation['providers']
-            for name, binding in frozen.observation['providers'].items():
-                self.assertEqual(providers[name], binding)
-            self.assertEqual(providers['dedup']['callee'], 'vector_dedup<word>')
-            self.assertEqual(providers['resize']['callee'], 'vector_resize_words')
-            self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'swap', 'clear', 'truncate', 'dedup', 'resize', 'replace', 'contains', 'is_empty'})
-            for name in ('Count', 'Value'):
-                self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
-            self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
-            self.assertEqual(api['functions']['split_off']['result'],
-                {'Result': ['std.vector.Vector', 'std.vector.Refused']})
-            self.assertEqual(api['functions']['release']['access'], {'vec': 'take'})
-            for name in ('len', 'capacity'):
-                self.assertEqual(api['functions'][name]['access'], {'vec': 'view'})
-                self.assertEqual(api['functions'][name]['result'],
-                    {'Result': ['std.vector.Count', 'std.vector.Refused']})
-            self.assertEqual(api['functions']['get']['access'], {'vec': 'view'})
-            self.assertEqual(api['functions']['get']['result'],
-                {'Result': ['std.vector.Value', 'std.vector.Empty']})
-            self.assertTrue(api['functions']['append']['surface_only'])
-
-
-    def test_edit_verbs_swap_clear_and_truncate_keep_their_contracts(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
-            module = load(LIBRARY, provider)
-            expected = {
-                'swap': ('vector_swap<word>', [0,1,2], [['vec','std.vector.Vector'], ['i','std.vector.Count'], ['j','std.vector.Count']]),
-                'clear': ('vector_clear<word>', [0], [['vec','std.vector.Vector']]),
-                'truncate': ('vector_truncate<word>', [0,1], [['vec','std.vector.Vector'], ['length','std.vector.Count']]),
-            }
-            for name, (callee, inputs, parameters) in expected.items():
-                fn = module.api(name)['functions'][name]
-                self.assertEqual(fn['parameters'], parameters)
-                self.assertEqual(fn['access'], {'vec':'edit'})
-                self.assertEqual(fn['result'], {'Result':['std.vector.Done','std.vector.Refused']})
-                self.assertTrue(fn['surface_only'])
-                plan = module.observation['providers'][name]
-                self.assertEqual(plan['callee'], callee)
-                self.assertEqual(plan['inputs'], inputs)
-                self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
-                self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
-                for formal in plan['formals']:
-                    self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
-                with self.assertRaises(Diagnostic) as caught:
-                    export(module, name)
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
-            cases = json.loads((EDITS/'CASES.json').read_text())
-            rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
-                     'elements_held':0, 'fault':None} for case in cases]
-            with tempfile.TemporaryDirectory(dir=Path(temporary)) as work:
-                root = Path(work)
-                (root/'std').mkdir()
-                shutil.copy2(LIBRARY, root/'std/vector.vive')
-                shutil.copy2(EDITS/'application.vive', root/'application.vive')
-                checked = load(root/'application.vive', provider)
-                for mode in ('inline','shared'):
-                    with self.subTest(calls=mode):
-                        core, mapping = export(checked, 'run', calls=mode)
-                        self.assertTrue(mapping)
-                        self.assertIn('call vector_swap<word> ', core)
-                        self.assertIn('call vector_clear<word> ', core)
-                        self.assertIn('call vector_truncate<word> ', core)
-                        target = Path(temporary)/('edits-'+mode+'.vive')
-                        target.write_text(core)
-                        self.core_admits(target)
-                        self.assertEqual(collection_rows(target, cases), rows)
-
-    def test_split_application_emits_admitted_Core_in_both_modes(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
-            checked = load(PACKET / 'application.vive', provider)
-            self.assertEqual(checked.api('run')['domains']['vector_split_client.Index'],
-                [0, '18446744073709551615'])
-            for mode in ('inline', 'shared'):
-                core, mapping = export(checked, 'run', calls=mode)
-                self.assertTrue(mapping)
-                target = directory / (mode + '.vive')
-                target.write_text(core)
-                self.core_admits(target)
-
-    def test_nominal_private_provider_and_native_entry_boundaries(self):
-        fences = json.loads((PACKET / 'FENCES.json').read_text())
-        base = (PACKET / 'application.vive').read_text()
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            shutil.copytree(PACKET / 'std', directory / 'std')
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
-            for row in fences['refusals']:
-                with self.subTest(case=row['id']):
-                    path = directory / (row['id'] + '.vive')
-                    checked = load(path, provider, source=edited(base, row['control_edits']))
-                    if row['id'] == 'native-owner-entry':
-                        export(checked, 'run')
-                        owner = load(LIBRARY, provider)
-                        with self.assertRaises(Diagnostic) as caught:
-                            export(owner, 'append')
-                    elif row['id'] == 'missing-checked-library':
-                        with self.assertRaises(Diagnostic) as caught:
-                            load(path, source=base)
-                    else:
-                        with self.assertRaises(Diagnostic) as caught:
-                            load(path, provider, source=edited(base, row['candidate_edits']))
-                    self.assertEqual(caught.exception.code, row['expected_code'])
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_transfer_grants_match_two_distinct_vectors(self):
+        self.refuses('fn wrong(edit vec:buffer<word>)\n  v.append(edit vec, edit vec)?',
+                     'duplicate slot')
+        self.refuses('fn wrong(edit vec:buffer<word>, edit other:buffer<u8>)\n  v.append(edit vec, edit other)?',
+                     "matches both 'word' and 'u8'")
+        self.refuses('import std.vector_transfer (move_reserved)', "does not export 'move_reserved'")
