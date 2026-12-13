@@ -8,26 +8,23 @@ pub fn word_identity(element)
 
 # Left-align the last count bytes in a word, for 0 < count < 8.
 # Two overlapping loads cover a view shorter than eight bytes.
-pub fragment ByteSuffix syntax src count syntax lane
+pub fragment ByteSuffix place src count place lane local ..
   if src.len >= 8
     lane = src.u64be[@src.len - 8]
   else
     lane = src[0]
     static for width format in [2 u16be, 4 u32be]
       if src.len >= width
-        last = src.len - width
-        high = src.{format}[@0]
+        last := src.len - width
+        high := src.{format}[0]
         lane = (high <<% (8 * last)) | src.{format}[@last]
   lane <<%= (8 -% count) *% 8
 
 # Read up to eight bytes as a left-aligned big-endian word.
 pub fn byte_prefix_word(src:bytes, index):word
-  let high lane:word
   size := src.len
   guard index < size
-  let last:word
-  if size >= 8
-    last = size - 8
-    if index <= last return src.u64be[@index]
+  if size >= 8 && index <= size - 8 return src.u64be[@index]
+  let lane:word
   expand ByteSuffix(src, size -% index, lane)
   return lane
