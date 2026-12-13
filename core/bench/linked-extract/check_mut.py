@@ -13,10 +13,7 @@ core = here.parents[1]
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer/".lake/build/bin"
-source = out/"mutable.vive"
-imports = ("import std.linked_list (ListIterMut, ListIterMutVisit, list_iter_mut, list_iter_mut_close, "
-           "list_iter_mut_len, list_iter_mut_next, list_iter_mut_next_back, list_iter_mut_put)\n")
-source.write_text(imports + (here/"held.vive").read_text() + "\n" + (here/"mut_walk.vive.in").read_text())
+source = here / "mutable.vive"
 checked = run([bins/"vive","check",source]).strip()
 (out/"unit.c").write_text(run([bins/"nativeC","export",source,"mut_iter_case","vive_list_mut_case"]))
 for name, flags in (("release",["-O3"]),("fatal",["-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all"])):
@@ -99,22 +96,27 @@ with (out/"histories.tsv").open("w") as raw:
                 if n==5 and j in (0,4):
                     refs.append((*case,ids[j],1,len(frame)-2,*frame[2:]))
 results["reference"] = reference(issuer, source, "mut_iter_case", out, refs)
-borrowed = """proc bad in list:LinkedList<word> iter?:ListIterMut<word> ok iter err list
-  locals loan:ref<LinkedList<word>>
-  ref.local loan list
-  call list_iter_mut<word> list iter ?
-  drop loan
-  return ok
-end
-"""
-rejects=[
-    ("unsettled","proc bad in held:ListIterMutVisit<owner> ok - err -\n  drop held\n  return ok\nend\n","no implicit disposer"),
-    ("reuse","proc bad in iter:ListIterMut<owner> ok = err =\n  locals h:ListIterMutVisit<owner> v:owner h2:ListIterMutVisit<owner> v2:owner\n  call list_iter_mut_next<owner> iter h v else empty\n  call list_iter_mut_next_back<owner> iter h2 v2 -> lost lost\nlost:\n  fault\nempty:\n  return err\nend\n","not definitely live"),
-    ("borrow", borrowed, "live read span or reference")]
+imports = ("import std.linked_list (LinkedList, ListIterMut, ListIterMutVisit, list_iter_mut, "
+           "list_iter_mut_next, list_iter_mut_next_back)\n")
+rejects = [
+    ("unsettled", """fn bad take held:ListIterMutVisit<owner>
+  drop held
+""", "no implicit disposer"),
+    ("reuse", """fn bad edit iter:ListIterMut<owner>
+  if !try invoke list_iter_mut_next(move iter, held, item) fail
+  invoke list_iter_mut_next_back(move iter, other, next) -> lost, lost
+  lost:
+  fault()
+""", "not definitely live"),
+    ("borrow", """fn bad take list:LinkedList<word> -> iter:ListIterMut<word> ! list
+  using loan := &list
+  return list_iter_mut(move list)?
+""", "live read span or reference"),
+]
 for name,body,reason in rejects:
     path=out/(name+".vive")
-    path.write_text(imports + "import std.linked_list (LinkedList)\n" + body)
-    for tool,args in ((bins/"vive",["check",path]),(bins/"nativeC",["export",path,"bad","bad"])):
+    path.write_text(imports + body)
+    for tool,args in ((bins/"vive",["check",path]),(bins/"nativeC",["export",path,"bad","vive_bad"])):
         result=subprocess.run([tool,*args],capture_output=True,text=True)
         assert result.returncode and reason in result.stderr.partition(": ")[2],(name,result.stderr)
         (out/(name+"-"+tool.name+".stderr")).write_text(result.stderr)

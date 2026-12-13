@@ -78,20 +78,18 @@ for index, (case, row, expected) in enumerate(zip(fail_cases, denied, fail_expec
         references.append((*case,0,len(image),*image))
 observed = reference(issuer, src, "extract_case", out, references)
 
-borrowed = """import std.linked_list (ListVisit, ListExtractIf, list_extract_take)
-resource Ticket payload:owner
-proc extract_case in visit:ListVisit<Ticket> scan?:ListExtractIf<Ticket> ok scan err visit
-  locals loan:ref<ListVisit<Ticket>>
-  ref.local loan visit
-  call list_extract_take<Ticket> visit scan ?
-  drop loan
-  return ok
-end
-"""
 refusals = {}
 for name, text, reason in (
-    ("lost-ticket", "resource Ticket payload:owner\nproc extract_case in item:Ticket ok - err -\n  drop item\n  return ok\nend\n", "disposer"),
-    ("borrowed-visit", borrowed, "live read span or reference"),
+    ("lost-ticket", """resource Ticket payload:owner
+fn extract_case take item:Ticket
+  drop item
+""", "disposer"),
+    ("borrowed-visit", """import std.linked_list (ListVisit, ListExtractIf, list_extract_take)
+resource Ticket payload:owner
+fn extract_case take visit:ListVisit<Ticket> -> scan:ListExtractIf<Ticket> ! visit
+  using loan := &visit
+  return list_extract_take(move visit)?
+""", "live read span or reference"),
 ):
     path = out/(name+".vive")
     path.write_text(text)

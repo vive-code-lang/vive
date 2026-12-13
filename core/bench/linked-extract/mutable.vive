@@ -1,0 +1,60 @@
+import "tickets.vive" (Ticket, Tickets, build_list, emit, make_ticket, mutate, settle_list, settle_ticket, survivors, ticket_tag)
+import std.linked_list (
+  ListIterMutVisit, list_iter_mut, list_iter_mut_close, list_iter_mut_len, list_iter_mut_next,
+  list_iter_mut_next_back, list_iter_mut_put, list_release_empty
+)
+
+places: word
+arithmetic wrapping
+
+fn walk edit list:Tickets edit out:mutbytes edit pos, n mask replace limit -> completed
+  iter := list_iter_mut(move list)?
+  i := 0
+  let held:ListIterMutVisit<Ticket>, item:Ticket
+  while true
+    if !try invoke list_iter_mut_len(&iter, left) goto bad_iter
+    if left != n - i goto bad_iter
+    if i == limit break
+    if ((mask >> i) & 1) == 0
+      if !try invoke list_iter_mut_next(move iter, held, item) goto exhausted
+    else
+      if !try invoke list_iter_mut_next_back(move iter, held, item) goto exhausted
+    let old
+    if replace == 0
+      if !try invoke mutate(edit item, i, old changed) goto bad_held
+    else
+      if !try invoke ticket_tag(&item, old) goto bad_held
+      if !try invoke make_ticket(old, incoming)
+        restore:
+        invoke list_iter_mut_put held item iter else restore
+        break
+      settle_ticket(move item)
+      item = move incoming
+    if !try emit(edit out pos, 1, old) goto bad_held
+    drop old
+    if !try invoke list_iter_mut_put(move held item, iter) goto bad_held
+    i++
+    continue
+    # Once exhausted, both ends must stay empty.
+    exhausted:
+    if left != 0 goto bad_iter
+    if try invoke list_iter_mut_next(move iter, held, item) goto bad_held
+    if try invoke list_iter_mut_next_back(move iter, held, item) goto bad_held
+    break
+  invoke list_iter_mut_close iter list else bad_iter
+  return i
+  bad_held:
+  invoke list_iter_mut_put held item iter else bad_held
+  bad_iter:
+  invoke list_iter_mut_close iter list else bad_iter
+  fail
+
+pub fn mut_iter_case edit out:mutbytes, n layout mask replace limit -> result
+  pos := 0
+  list := build_list(..)?
+  on fail settle_list(move list)
+  completed := walk(edit list out pos, n, mask, replace, limit)?
+  emit(edit out pos, 2, completed)?
+  survivors(edit list out pos)?
+  list_release_empty(move list)?
+  return pos

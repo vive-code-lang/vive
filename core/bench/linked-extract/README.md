@@ -2,6 +2,11 @@
 
 The caller walks the original nodes from front to back. Every predicate visit owns one element until the caller restores it or extracts it. Closing the walk leaves unvisited nodes in place. The Rust 1.88 oracle calls `LinkedList::extract_if` on boxed tickets, records the input address of every original payload and catches a panic after a predicate mutation. The native caller writes the visited, extracted and surviving values in order. Its allocator checks original pointer identity and payload bits at each release. [Rust caller](stock.rs) · [Vive caller](held.vive) · [Native and Reference replay](check.py)
 
+The [extractor](held.vive) and [mutable iterator](mutable.vive) share
+[setup and ticket disposal](tickets.vive). A denied replacement restores
+the original resident before closing. Both probes record the survivors
+in list order.
+
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run both the extraction and mutable iteration probes.
 
 ```sh
@@ -24,7 +29,7 @@ The source was `1883e4d5`, issued with `1edbd3ab`. There were eight admitted pai
 
 ## Double-ended mutable iteration
 
-A mutable walk consumes the list and tracks both endpoints and an exact remaining length. A visit owns one element. The caller can edit it or supply a replacement, then restore it to the vacated slot before advancing from either end. Closing early returns the whole list. Rust permits several distinct mutable references to remain live at once. [Checked operations](../../std/linked_list.vive) · [Vive caller](mut_walk.vive.in) · [Rust caller](mut_stock.rs)
+A mutable walk consumes the list and tracks both endpoints and an exact remaining length. A visit owns one element. The caller can edit it or supply a replacement, then restore it to the vacated slot before advancing from either end. Closing early returns the whole list. Rust permits several distinct mutable references to remain live at once. [Checked operations](../../std/linked_list.vive) · [Vive caller](mutable.vive) · [Rust caller](mut_stock.rs)
 
 Source `76dd2220` and compiler `36fcf7a4` agree with Rust 1.88 in 840 histories, observing 12,024 final residents and 3,060 distinct, byte-identical replacements. All 198 denied replacements return exactly the original identities and image of stopping before that visit. Another 90 setup denials release the live prefix. The reference interpreter matched 74 complete frames. The checker and native exporter both reject losing an unsettled visit, advancing the suspended iterator twice and moving a shared list. The original extraction suite also passes with the shared replay helpers. [Qualification](check_mut.py)
 

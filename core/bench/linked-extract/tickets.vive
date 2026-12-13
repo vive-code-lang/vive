@@ -1,0 +1,59 @@
+import std.linked_list (LinkedList, list_init, list_pop_front, list_push_back, list_push_front, list_release_empty)
+
+# Every original and replacement has a distinct mandatory allocation.
+pub resource Ticket payload:owner
+pub type Tickets = LinkedList<Ticket>
+
+places: word
+arithmetic wrapping
+
+pub fn make_ticket tag -> item:Ticket => .(owner.from(tag, tag ^ 90)?)
+
+pub fn settle_ticket take item:Ticket
+  unpack item ..
+  drop payload
+
+pub fn ticket_tag item:&Ticket -> tag => item.payload[0]
+
+pub fn mutate edit item:Ticket, ordinal -> old changed
+  with edit item as ..
+    tag := payload[0]
+    next := tag + 256 + ordinal
+    payload[0] = next
+    payload[1] = next ^ 90
+    return tag, next
+
+pub fn emit edit out:mutbytes edit pos, kind value
+  out.u64le[pos] = (kind << 16) | value
+  pos++
+
+pub fn settle_list take list:Tickets
+  while true
+    while try invoke list_pop_front(edit list, item)
+      settle_ticket(move item)
+    if try list_release_empty(move list) return
+
+fn push edit list:Tickets take item:Ticket, front:bool
+  on fail settle_ticket(move item)
+  if front
+    list_push_front(edit list, move item)?
+  else
+    list_push_back(edit list, move item)?
+
+pub fn build_list n layout -> list:Tickets
+  list = list_init<Ticket>(n + 1)?
+  on fail settle_list(move list)
+  for i in ..n
+    push(edit list, make_ticket(i + 1)?, layout == 1 && (i & 1) == 1)?
+  if layout == 2
+    if try invoke list_pop_front(edit list, item)
+      push(edit list, move item, false)?
+
+pub fn add_marker edit list:Tickets
+  push(edit list, make_ticket(60000)?, false)?
+
+pub fn survivors edit list:Tickets edit out:mutbytes edit pos
+  while try invoke list_pop_front(edit list, item)
+    on fail settle_ticket(move item)
+    emit(edit out pos, 4, ticket_tag(&item)?)?
+    settle_ticket(move item)
