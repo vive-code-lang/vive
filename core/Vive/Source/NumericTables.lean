@@ -27,10 +27,6 @@ def header (row : Rows.Row) (line : Line) : Except String Declaration := do
     | line.problem "expected indented table columns"
   return {decl with body := #[⟨schema.number,lineTokens schema.slice,line.file,1⟩]}
 
-/-- Leave the next declaration for the header pass. -/
-def stop (text : String) (start : Rows.Cursor) :=
-  (Rows.seek text Rows.topLevel start).1
-
 private def columns (decl : Declaration) : Except String (Array Column) := do
   let ["table",name] := decl.words | do
     let ["table",name,ty] := decl.words | decl.header.problem "expected a table name and type"

@@ -337,7 +337,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     return (next,.group r.after ds)
   if numericTableHead slice then
     let (next,ds) ← ctx.numeric s r
-    return (next,.group (NumericTables.stop slice.str r.after) ds)
+    return (next,.group (Rows.endIndented slice.str r.after) ds)
   if codesHead slice then
     let (stop,d) ← codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
     let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := s.columnTypes.annotate d.body}

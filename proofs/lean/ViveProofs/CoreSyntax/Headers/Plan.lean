@@ -28,7 +28,7 @@ theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented 
   simp only [boundary,endIndented,tail.seek_eq]
 
 def NumericGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  stop = Vive.Source.NumericTables.stop text r.after ∧ ctx.numeric s r = .ok (t,ds)
+  stop = boundary text r ∧ ctx.numeric s r = .ok (t,ds)
 
 theorem numeric_header_size (h : Vive.Source.NumericTables.header r line = .ok d) : d.body.size ≤ 1 := by
   unfold Vive.Source.NumericTables.header at h
@@ -126,7 +126,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨ds,decl,rfl⟩
     · rintro ⟨ds,decl,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
-  · simp only [row.source,NumericGroup,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  · simp only [row.source,NumericGroup,boundary_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
@@ -172,7 +172,7 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
 theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt text r.after) : CursorAt text stop := by
   rcases h.group.2 with ⟨_,rfl,_⟩ | ⟨_,eq,_⟩ | ⟨_,d,rows,_⟩ | ⟨_,eq,_⟩
   · exact cur
-  · rw [eq]; exact cur.seekBy _ _
+  · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
   · exact rows.resume cur
   · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
 
