@@ -35,7 +35,7 @@ To check the linked Core procedures and inspect the public contract, run both co
 ```
 
 The function borrows a `span` of words and returns a `Report` with two cases.
-`match try binary_search(edit input, key)` binds the first equal index on
+`match try binary_search(input, key)` binds the first equal index on
 success or the insertion index on refusal. Only a hit needs an upper bound.
 
 The [vector client](stdlib/vector.vive) binds its owner with

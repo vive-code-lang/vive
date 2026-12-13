@@ -115,7 +115,7 @@ class ProviderStageTests(unittest.TestCase):
 
     def test_provider_and_client_keep_separate_installed_and_quoted_names(self):
         self.provider.write_text('import std.search\n'
-                                 'pub fn bound(data:span, key:word):word => search.upper_bound(edit data,key)?\n')
+                                 'pub fn bound(data:span, key:word):word => search.upper_bound(data,key)?\n')
         (self.source / 'std').mkdir()
         local = self.source / 'std/search.vive'
         local.write_text('pub fn offset():word => 7\n')
@@ -123,7 +123,7 @@ class ProviderStageTests(unittest.TestCase):
         entry.write_text('import std.search, std.words\nimport "std/search.vive" as local\n'
                          'import proc bound\n'
                          'pub fn both(data:span, key:word):word\n'
-                         '  lo := search.lower_bound(edit data,key)?\n'
+                         '  lo := search.lower_bound(data,key)?\n'
                          '  return lo + bound(data,key)? + local.offset()? + words.total(data)?\n')
         original, plan = self.prepare_client(entry, self.provider, 'both')
         local.write_text('pub fn offset():word => 11\n')
