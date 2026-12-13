@@ -3,139 +3,109 @@ import std.utf8_view (Utf8Str, utf8_str_as_bytes, utf8_str_get, utf8_str_len, ut
 import std.utf8 (Utf8String)
 import std.word_byte_lanes (word_byte_equal_lanes)
 
-# Hay is the unconsumed view. A fresh empty separator matches its edge;
-# later empty separators advance by one scalar. State 2 is fused.
-pub opaque record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width key reverse kind remaining state pending:word
+# The first empty separator matches the edge of the unconsumed view.
+# Later ones advance by one scalar. Traversal ends when remaining is zero.
+pub opaque record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width key reverse kind remaining:word started:bool pending:word
 
 places: word
 
 places iter:Utf8Split@text&pat
 places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
-fn open_split text view pat needle val backward policy limit -> iter
-  let hay:Utf8Str@text, pattern:Utf8Str@pat, size width
-  invoke utf8_str_len .. ?
-  let key:word
+signature Inputs text view pat needle
+
+fn open_split ..Inputs val backward policy limit -> iter
+  size := utf8_str_len(text, view)?
+  let width key
   if limit <= 1
-    invoke utf8_str_len pat needle width ?
+    width = utf8_str_len(pat, needle)?
     key = 0
-    goto borrow
-  invoke utf8_str_pattern_key pat needle width key ?
-  borrow:
-  invoke utf8_str_get text view 0 size hay ?
-  let kind pending remaining reverse state:word
-  if try invoke utf8_str_get(pat, needle, 0, width, pattern)
-    reverse, kind, remaining, state, pending = backward, policy, limit, 0, 0
-    pack iter ..
-    return
-  drop(hay)
-  fail
+  else
+    width, key = utf8_str_pattern_key(pat, needle)?
+  using on fail hay := utf8_str_get(text, view, 0, size)?
+  pattern := utf8_str_get(pat, needle, 0, width)?
+  return Utf8Split(move hay, move pattern, width, key, backward, policy, limit, false, 0)
 
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
-signature str_signature text view pat needle -> iter
 static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind}: str_signature
-    invoke open_split text view pat needle backward 0 word.max iter?
-
-signature str_signatures text view pat needle val limit -> iter
-static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind}n: str_signatures
-    invoke open_split text view pat needle backward 0 limit iter?
+  pub fn utf8_str_{kind} ..Inputs -> iter
+    return open_split(.., backward, 0, word.max)?
 
 static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind}_terminator: str_signature
-    invoke open_split text view pat needle backward 1 word.max iter?
+  pub fn utf8_str_{kind}n ..Inputs val limit -> iter
+    return open_split(.., backward, 0, limit)?
 
-pub fn utf8_str_split_inclusive: str_signature
-  invoke open_split .. 0 2 word.max iter ?
+static for kind backward in Utf8Splits
+  pub fn utf8_str_{kind}_terminator ..Inputs -> iter
+    return open_split(.., backward, 1, word.max)?
 
-# A high bit identifies a separator in this exact eight-byte window. After
-# yielding it, shift the remaining hits to the beginning of the next view.
-fn front_ascii_hits text edit hay:Utf8Str@text val key pending -> at rest
-  let octets:u8[], value
-  let mask:word
-  if pending != 0
-    mask = pending
-    goto hit
-  invoke utf8_str_as_bytes text hay octets ?
-  slice.read value octets 0 u64be else short
-  drop(octets)
-  repeated := key *% 0x0101010101010101
-  invoke word_byte_equal_lanes .. ?
-  guard mask != 0 else absent
-  hit:
-  clz shift mask
-  at = shift >> 3
-  mask <<%= shift
-  rest = mask <<% 8
-  return
-  short:
-  drop(octets)
-  absent:
-  fail
+pub fn utf8_str_split_inclusive ..Inputs -> iter
+  return open_split(.., 0, 2, word.max)?
 
-pub fn utf8_split_next text pat edit iter -> item:Utf8Str@text
-  let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest
-  let edge at after:word
-  with edit iter as ..
-    next:
-    on fail goto exhausted
-    guard state != 2, remaining != 0
-    guard remaining != 1 else tail
+# Discard the separator's lane and align the cached hits with the next view.
+fn front_ascii_hits text, hay:Utf8Str@text val key pending -> at rest
+  mask := pending
+  if mask == 0
+    using octets := utf8_str_as_bytes(text, hay)?
+    value := octets.u64be[0]
+    mask = word_byte_equal_lanes(value, key *% 0x0101010101010101)?
+    guard mask != 0
+  shift := clz(mask)
+  return shift >> 3, (mask <<% shift) <<% 8
+
+pub fn utf8_split_next text pat edit ..iter -> item:Utf8Str@text
+  guard remaining != 0
+  on fail
+    remaining = 0
+  while remaining != 1
+    let at
     if width == 0
-      invoke utf8_str_len text hay size ?
-      select.nz edge reverse size 0
-      drop(size)
-      if state == 0
+      edge := if reverse == 0 then 0 else utf8_str_len(text, hay)?
+      if !started
         at = edge
-        goto matched
-      invoke utf8_str_step_boundary text hay edge reverse at -> matched, tail
-    if width == 1
-      guard reverse == 0 else one_octet
-      invoke front_ascii_hits .. else one_octet
-      pending = rest
-      drop(rest)
-      after = at +% 1
-      invoke utf8_str_take_split text hay at after .. -> placed, exhausted
-      one_octet:
+      else
+        invoke utf8_str_step_boundary text hay edge reverse at else tail
+    else if width == 1
+      if reverse == 0
+        let rest
+        if try invoke front_ascii_hits(text, hay, key, pending, at, rest)
+          pending = rest
+          drop(rest)
+          item = utf8_str_take_split(text, edit hay, at, at +% 1, 0, kind)?
+          goto placed
       pending = 0
-      invoke utf8_str_take_ascii_segment text hay key .. -> placed, tail
-    guard width >= 3, width <= 8 else literal
-    invoke utf8_str_short_edge text hay .. at -> matched, literal
-    literal:
-    if reverse == 0
-      invoke utf8_str_find text hay pat pattern at -> matched, tail
-    invoke utf8_str_rfind text hay pat pattern at -> matched, tail
+      invoke utf8_str_take_ascii_segment text hay key reverse kind at item -> placed, tail
+    else
+      if width in 3..9
+        if try invoke utf8_str_short_edge(text, hay, width, key, reverse, at)
+          goto matched
+      if reverse == 0
+        invoke utf8_str_find text hay pat pattern at else tail
+      else
+        invoke utf8_str_rfind text hay pat pattern at else tail
     matched:
-    after = at +% width
-    invoke utf8_str_take_split text hay at after .. ?
+    item = utf8_str_take_split(text, edit hay, at, at +% width, reverse, kind)?
     placed:
-    guard reverse != 0, kind == 1, state == 0 else emit
-    if try invoke utf8_str_len(text, item, size)
-      guard size == 0 -> skip, emit
-    drop(item)
-    goto exhausted
-    skip:
-    drop item, at, size
-    state = 1
-    goto next
-    emit:
-    state = 1
+    # Reverse terminator splits skip one empty segment at the trailing edge.
+    if reverse != 0 && kind == 1 && !started
+      let size
+      using on fail item
+        size = utf8_str_len(text, item)?
+      if size == 0
+        drop(item, at)
+        started = true
+        continue
+    started = true
     remaining -%= 1
-    goto ready
-    tail:
-    invoke utf8_str_len text hay size ?
-    guard size == 0 else final
-    if reverse == 0
-      guard kind == 0 -> final, exhausted
-    guard kind == 1 else final
-    guard state != 0
-    final:
-    invoke utf8_str_get text hay 0 size item ?
-    state = 2
-    ready:
     return
-    exhausted:
-    state = 2
-    fail
+
+  tail:
+  size := utf8_str_len(text, hay)?
+  if size == 0
+    if reverse == 0
+      guard kind == 0
+    else
+      guard kind != 1 || started
+  item = utf8_str_get(text, hay, 0, size)?
+  remaining = 0
