@@ -1,0 +1,30 @@
+--- a/core/Vive/Surface/Frame/Emit.lean
++++ b/core/Vive/Surface/Frame/Emit.lean
+@@ -212,6 +212,27 @@
+     private name receives fresh storage, like a block-local shadow. -/
+ def implicitLocal (n : Token) (dst ty : String) : Compile String := do
+   let place ← if privateName n.text then fresh else pure dst
++  let s ← get
++  let earlier := s.lines.any fun line => line.words.contains place
++  let mut escapes := false
++  if s.nested then
++    let ts := s.cursor.tokens
++    let mut depth := 0
++    for i in [s.cursor.pos:ts.size] do
++      if ts[i]!.text == "}" && depth == 0 then
++        escapes := (ts.extract (i+1) ts.size).any fun t => t.text == n.text || (t.text == ".." && !privateName n.text)
++        break
++      if ts[i]!.text == "{" then depth := depth + 1
++      if ts[i]!.text == "}" then depth := depth - 1
++  let header := s.logical.get!.declaration
++  let site := Lean.toJson (s.cursor.path,n.line,n.column)
++  let owner := Lean.toJson (s.cursor.path,header.number,header.column)
++  let payload := Lean.Json.mkObj [
++    ("name",Lean.toJson n.text),("type",Lean.toJson ty),
++    ("shared",Lean.toJson (earlier || escapes)),
++    ("site",site)]
++  let target := if privateName n.text then site else owner
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "assignments",target,payload]).compress)
+   localSlot place ty
+   modify fun s => {s with
+     newlyDeclared := place :: s.newlyDeclared
