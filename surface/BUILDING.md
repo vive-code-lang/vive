@@ -307,25 +307,23 @@ With the [installed compiler](../python/README.md#look-up-a-call), run
 `vive signature FILE --entry NAME` to see the inputs, outcomes and
 call forms. Use `./vive signature` in a checkout.
 
-Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
+Use `api` for a module's public contract. Use `signature` in the caller's
+file to include private helpers and imports. It reads headers before
+lowering the body, so it works while you are writing the caller.
+[File query example](README.md#find-how-to-call-a-procedure)
 
-For value functions, the file query uses local type names and the shortest
-visible qualifier for imported types. In [the module fixture](tests/modules/fixtures/entry.vive),
-`again.bump` takes `u.N` and returns `Result[u.N,u.E]`. Both imports name the
-same module. The value API and structured context retain qualified nominal
-identities. If the caller has no visible spelling for a type, the signature
-also keeps that identity.
+For `fn`, the `parameters`, `success` and `failure` lists show
+`&T`, `T[]` and `T[N]` as you would write them. The `frame` shows the
+Core slot types and live places on each exit. To see how an imported
+call borrows a result, query it from [the reader](../core/tests/integration/typed_modules/reader.vive).
 
-A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
-value functions and logical procedures in the same file. Run
-`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
-`round(x)` with its checked `Temp` input and result, and `y := next(x)?` with
-its logical `word` places. Use the visible qualifier for an imported name.
-For example, in [the reader](../core/tests/integration/typed_modules/reader.vive),
-query `--entry db.round_trip`. Internal linker symbols are omitted.
-A query for `db.read_hit` shows `ref<db.Index<T>>` and `db.Hit<T>@map`.
-For place procedures, `signature`, `context` and the editor use the
-shortest visible type alias and keep the declared lender, here `map`.
+```sh
+./vive signature core/tests/integration/typed_modules/reader.vive --entry db.read_hit
+```
+
+The inputs are `map:&db.Index<T>` and `take hit:db.Hit<T>@map`.
+The first success result is `value:&T@map`. The signature, context
+and editor use the shortest visible type alias and keep the lender.
 If only a dependency imports the type, these queries show its declaring
 module. Import that module to name the type in an annotation.
 
@@ -424,7 +422,7 @@ The reference call returns `{"status":"ok","result":2}`. A package query
 accepts the source directory or the root `.vpkg` archive. Ask for a generic
 procedure by name, without type arguments. For the [map provider](../core/std/map.md#import-the-module),
 `./vive signature store.vpkg --entry store.payload` shows type parameter
-`T` and result `value:ref<T>@map`. For a procedure declared at package
+`T` and result `value:&T@map`. For a procedure declared at package
 scope, use its plain name even if the package also has named modules.
 The query also describes public logical calls and
 [published templates](../core/design/packages.md#publish-source-templates).

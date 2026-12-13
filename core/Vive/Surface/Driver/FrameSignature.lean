@@ -53,6 +53,27 @@ private def display (paths : Paths) (name ty : String) :=
 private def slot (paths : Paths) (f : Source.Formal) :=
   display paths f.name (f.type.getD "?")
 
+/-- Keep the caller's type aliases and lenders while spelling structural
+    loans and dimensions as in an ordinary function. -/
+private def logicalType (ty : String) : String := Id.run do
+  unless ty.contains '<' do return ty
+  let t := ty.takeWhile (· != '@')
+  return render t.length t ++ ty.drop t.length
+where
+  render : Nat → String → String
+    | 0, s => s
+    | fuel+1, s => Id.run do
+      if s.back != '>' then return s
+      let head := s.takeWhile (· != '<')
+      let .ok args := Core.TypeExpr.applicationArgs s head | return s
+      let args := args.map (render fuel)
+      match head, args with
+      | "ref", [t] => return "&" ++ t
+      | "slice", [t] => return t ++ "[]"
+      | "array", [t,n] => if n != "prefix" then return t ++ "[" ++ n ++ "]"
+      | _, _ => pure ()
+      return head ++ "<" ++ ",".intercalate args ++ ">"
+
 private def entryText (paths : Paths) (physical : Bool) : Source.Field → String
   | .slot f =>
     let (name,ty) := slot paths f
@@ -123,6 +144,9 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let c := if types.isEmpty then c else {c with frame := types.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
+  let visible := fun f =>
+    let (name,ty) := slot paths f
+    (name,if c.logical then logicalType ty else ty)
   { name := target
     kind := if words.head? == some "extern" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
@@ -132,38 +156,38 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     typeParams := c.typeParams
     effects := if c.frame.spawn? == some true then ["spawn"] else []
     parameters := c.inputs.map fun f =>
-      let (name,ty) := slot paths f
+      let (name,ty) := visible f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
-    success := c.successResults.map (slot paths)
-    failure := c.failureResults.map (slot paths)
+    success := c.successResults.map visible
+    failure := c.failureResults.map visible
     callTemplates := templates target c paths defaults
     physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths (!c.logical)),
       (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
-private def templateParameter (f : TemplateFormal) : Json :=
+private def templateParameter (spell : String → String) (f : TemplateFormal) : Json :=
   let (mode,ty) := match f.input with
     | .text => ("syntax",none)
     | .capture .place => ("place",none)
     | .capture .constant => ("static",none)
     | .capture (.value ty) => ("value",ty.map Subtype.val)
   Json.mkObj <| [("name", toJson f.key), ("mode", toJson mode)] ++
-    ty.toList.map (fun t => ("type",toJson t)) ++
+    ty.toList.map (fun t => ("type",toJson (spell t))) ++
     f.default?.toList.map (fun v => ("default",toJson v))
 
-private def groupParameters (inputs : PublishedInputs) (types : TypeNames) : Array Json :=
+private def groupParameters (inputs : PublishedInputs) (types : TypeNames) (spell : String → String) : Array Json :=
   let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
     let (name,ty) := display paths p.name (types.resolve (Logical.Schema.resolveType known p))
-    let param : SignatureParameter := ⟨name,ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
+    let param : SignatureParameter := ⟨name,spell ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     match p.opening?.map PlaceBinding.names with
     | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)
     | _ => param.report
 
-def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) : Json :=
+def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id) : Json :=
   let (kind,params) := match f.inputs? with
-    | some inputs => ("signature",groupParameters inputs types)
-    | none => (if f.statements then "fragment" else "family",f.parameters.map templateParameter)
+    | some inputs => ("signature",groupParameters inputs types spell)
+    | none => (if f.statements then "fragment" else "family",f.parameters.map (templateParameter spell))
   Json.mkObj [
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
@@ -190,7 +214,7 @@ def TemplateInfo.report (row : TemplateInfo) : Json :=
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
-  (templateSchema f row.types).mergeObj <| Json.mkObj [
+  (templateSchema f row.types logicalType).mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]

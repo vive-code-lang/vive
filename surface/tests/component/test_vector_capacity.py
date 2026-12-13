@@ -9,7 +9,7 @@ from surface.tests.native import Diagnostic, export, load
 from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
-CORE = ROOT/'core/std/vector_transfer.vive'
+CORE = ROOT/'core/std/owned_vector.vive'
 LIBRARY = ROOT/'surface/std/vector.vive'
 
 
@@ -26,7 +26,7 @@ class VectorCapacity(CoreTestCase):
             self.assertTrue(row['public'])
             self.assertEqual(row['type_params'], [])
             self.assertEqual(row['parameters'],
-                             [{'type': 'ref<Vector<word>>', 'name': 'vec', 'mode': 'read'}])
+                             [{'type': '&Vector<word>', 'name': 'vec', 'mode': 'read'}])
             self.assertEqual(row['success'], [{'type': 'word', 'name': 'size'}])
             self.assertEqual(row['failure'], [])
             self.assertEqual(row['frame'],

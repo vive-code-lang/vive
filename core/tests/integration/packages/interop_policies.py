@@ -104,7 +104,7 @@ packets={path="../lib"}
     api.write_text('pub fn unused():word\n')
     manifest.write_text(original + '\n[providers]\n"interface.vive" = "selected.vive"\n')
     signature, = invoke(p, cache, 'signature', '--entry', 'packet.lend')['signatures']
-    assert signature['success'][0]['type'] == 'ref<word>@input'
+    assert signature['success'][0]['type'] == '&word@input'
     selected.write_text(selected.read_text().replace('@input', '@src'))
     invoke(p, cache, 'check', error="unknown borrow source 'src'")
 

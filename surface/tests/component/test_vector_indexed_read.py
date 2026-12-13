@@ -10,7 +10,7 @@ from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
-CORE = ROOT/'core/std/vector_transfer.vive'
+CORE = ROOT/'core/std/owned_vector.vive'
 HEADER = '''module indexed_read;
 pub domain Count=0..4;
 pub domain Value=0..255;
@@ -59,7 +59,7 @@ class VectorIndexedRead(ProviderTestCase):
         self.assertTrue(row['public'])
         self.assertEqual(row['type_params'], [])
         self.assertEqual(row['parameters'],
-                         [{'name': 'vec', 'type': 'ref<Vector<word>>', 'mode': 'read'},
+                         [{'name': 'vec', 'type': '&Vector<word>', 'mode': 'read'},
                           {'name': 'index', 'type': 'word', 'mode': 'read'}])
         self.assertEqual(row['success'], [{'name': 'value', 'type': 'word'}])
         self.assertEqual(row['failure'], [])

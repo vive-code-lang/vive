@@ -200,11 +200,11 @@ class ContextFormats(unittest.TestCase):
         path = ROOT/'core/tests/integration/typed_modules/reader.vive'
         signature, = request('signature', path=path, entry='db.read_hit')['signatures']
         types = [p['type'] for p in signature['parameters']]
-        self.assertEqual(types, ['ref<db.Index<T>>', 'db.Hit<T>@map'])
+        self.assertEqual(types, ['&db.Index<T>', 'db.Hit<T>@map'])
         selected = context.inspect(path, 'db.read_hit')
         row = selected['functions'][selected['entry']]
         self.assertEqual([p[1] for p in row['parameters']], types)
-        self.assertEqual(row['success'][0], ['value', 'ref<T>@map'])
+        self.assertEqual(row['success'][0], ['value', '&T@map'])
 
     def test_dependencies_cross_value_and_place_calls_in_both_directions(self):
         path = ROOT/'core/tests/integration/typed_modules/mixed.vive'

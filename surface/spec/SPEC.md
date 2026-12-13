@@ -6356,14 +6356,13 @@ Adapter selection for an exclusive slice or resident edit reports a missing proc
 
 The CLI must distinguish syntax, type and admission errors, unsupported capabilities, Reference limits, runtime outcomes and host failures. Use `./surface/vive` for standalone Surface modules and `./vive` for project directories. The [build guide](../BUILDING.md) lists the commands for each source form.
 
-Use `surface/vive signature FILE` to list visible calls, or add
-`--entry NAME` to inspect one. A scalar module query uses its checked
-module. A value signature spells each nominal type with its local name
-or the shortest visible import qualifier. If neither is available, it
-keeps the qualified identity. The value API and structured context
-keep qualified nominal identities. A framed query resolves the
-declaration headers and reports both
-logical results and the physical frame. For named places, the query
+Use `./vive signature FILE` to list visible calls, or add
+`--entry NAME` to inspect one. It resolves the declaration headers.
+Each nominal type uses its local name or the shortest visible import
+qualifier. If neither is available, it keeps the qualified identity.
+Logical inputs and results use `&T`, `T[]` and `T[N]` with their
+declared lenders. The `frame` lists the physical slot types and exit
+masks. Package signatures follow the same spelling. For named places, the query
 shows a `binding` with fresh locals and an `assignment` to existing
 places, or a `statement` when there are no success results. These
 forms propagate refusal. The `explicit` form supplies the entire

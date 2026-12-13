@@ -73,6 +73,20 @@ def check_files(vive, paths, files, result):
         compare_signatures(src, response["result"]["signatures"])
 
 
+def frame_roles(signature, roles):
+    """Use each role's declared slot type, including its loan origins.
+
+    The logical lists spell a reference or dimension as the caller writes
+    it. The frame already supplies the draft's explicit type application.
+    """
+    types = {}
+    for entry in signature.get("frame", {}).get("entry", ()):
+        slot, colon, ty = entry.partition(":")
+        if colon:
+            types[slot.rsplit(" ", 1)[-1].removesuffix("?")] = ty
+    return [dict(role, type=types.get(role["name"], role["type"])) for role in roles]
+
+
 def compare_signatures(src, signatures, prefix=""):
     visible = {s["name"]: s for s in signatures if s["public"] and s["scope"] != "imported"}
     module = None
@@ -104,8 +118,8 @@ def compare_signatures(src, signatures, prefix=""):
             if expected == actual:
                 continue
             names = getattr(src, "dependency_names", {})
-            if names and field in ("parameters", "success", "failure") and actual is not None:
-                if same_roles(expected, actual, names, old["type_params"]):
+            if field in ("parameters", "success", "failure") and actual is not None:
+                if same_roles(expected, frame_roles(new, actual), names, old["type_params"]):
                     continue
             src.review(pos, f"{name} changed {field} from {expected} to {actual}")
 
