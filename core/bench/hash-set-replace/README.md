@@ -2,6 +2,8 @@
 
 `set_replace` returns `None` on insertion or `Some(old)` after installing an equal key in the original dense slot. The refusal exit returns the offered key. Replacement and insertion use the same vacancy, free list and growth path. [Library](../../std/owned_hash_set.vive)
 
+The [allocation check](measure.py) counts the directory and dense key slots separately. In the growth workload (mode 6), the filled set allocates a new directory and resizes its slot store. Rust allocates a second table. The check also counts the individual key allocations for both implementations.
+
 ## Earlier qualification
 
 Both GCC 13 and Clang 18 sanitizer runs checked 1,131 stock Rust cases and 1,211 native allocation histories against a slot model, including 97 Reference executions each. Native hooks identified 8,480 original payload allocations and 19,815 table-slot transitions per host. An independently allocated but equal key returned the original allocation rather than a clone. Six refused growth attempts returned the caller's candidate with the table unchanged. A Lean proof follows the actual Reference take and put through the occupied slot; it preserves every other read and allocator memory. [Checked client](probe.vive) · [Rust oracle](stock.rs) · [Lean proof](Replace.lean)

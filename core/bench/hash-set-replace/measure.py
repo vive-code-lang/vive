@@ -23,8 +23,11 @@ def model(n,mode):
 
 
 def storage(_n,mode,arm):
-    rounds=2 if mode==6 else 1
-    return (2*rounds if arm=='vive' else rounds),0
+    growth = int(mode == 6)
+    if arm == "vive":
+        # Dense growth allocates a new directory and resizes the key slots.
+        return 2 + growth, growth
+    return 1 + growth, 0
 
 
 if __name__=="__main__":
