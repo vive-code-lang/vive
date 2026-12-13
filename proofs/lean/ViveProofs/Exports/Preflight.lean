@@ -63,7 +63,7 @@ private theorem checks (fit : InRange d.rep n) (ok : Representable d)
   simp only [IntDomain.contains, Bool.and_eq_true, decide_eq_true_eq]
   split <;> split <;> first | rfl | omega | (split <;> first | rfl | omega)
 
-private theorem all_checks (rows : List (IntDomain × Nat)) (xs : List Int)
+theorem interval_checks (rows : List (IntDomain × Nat)) (xs : List Int)
     (ready : ∀ row ∈ rows, ∃ n, xs[row.2]? = some n ∧ InRange row.1.rep n ∧
       Representable row.1 ∧ Eval get (.load (.temp row.2)) (.fixed row.1.rep) n) :
     admitted get (rows.flatMap fun (d,i) => tests i d) =
@@ -90,7 +90,7 @@ theorem input_at {i : Nat} (got : img.inputs[i]? = some d) :
 theorem preflight_correct (bound : Carriers img.inputs xs) :
     admitted (img.adapter.lookup xs) img.adapter.checks = some (valid img.inputs xs) := by
   rw [img.shape.checks]
-  apply all_checks
+  apply interval_checks
   rintro ⟨d,i⟩ member
   have hit := List.mem_zipIdx_iff_getElem?.mp member
   obtain ⟨v, found, ty⟩ := input_at img hit

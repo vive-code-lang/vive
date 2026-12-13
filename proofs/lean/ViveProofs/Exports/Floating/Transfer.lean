@@ -41,11 +41,19 @@ theorem same_modes {a b : Proc} (pin : SameParameters a b) : a.args.map Slot.liv
 theorem source_modes (c : Artifact source name product) : Modes c.original.decl c.call.arity :=
   (same_modes c.parameters).trans c.call.signature.modes
 
-theorem accepted_of {a b : Proc} {n : Nat} (same : SameParameters a b) (h : Accepted a n xs) : Accepted b n xs := by
+theorem same_types {a b : Proc} (same : SameParameters a b) (n : Nat) : parameters a n = parameters b n := by
   have types := congrArg (fun ts => (ts.take n).map Prod.fst) same
-  have eq : parameters a n = parameters b n := by
-    simpa [parameters, key, List.map_take, List.map_map, Function.comp_def] using types
-  exact h.trans eq
+  simpa [parameters, key, List.map_take, List.map_map, Function.comp_def] using types
+
+theorem accepted_of {a b : Proc} {n : Nat} (same : SameParameters a b) (h : Accepted a n xs) : Accepted b n xs := by
+  change Offered (parameters b n) xs
+  rwa [←same_types same n]
+
+theorem source_outside (offered : Payloads (parameters c.original.decl c.call.arity) xs)
+    (bad : within (parameters c.original.decl c.call.arity) xs = false) :
+    run c.call ctrl platform xs dst caller fuel = .returned false caller := by
+  rw [same_types c.parameters] at offered bad
+  exact outside offered bad
 
 theorem Legal.target (h : Legal c xs) : Arguments c.call xs :=
   accepted_of c.parameters h

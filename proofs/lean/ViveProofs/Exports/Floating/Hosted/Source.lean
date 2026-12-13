@@ -37,14 +37,15 @@ def Emitted (output : Result Vive.C.Export) (text : String) (ctrl : Bool) (env :
     (platform : Vive.C.Floating.Platform) (xs : List Datum) (dst : Nat) (caller : Vive.C.Scalar.Store)
     (state : σ) (out : Vive.C.Scalar.Status) (final : σ) :=
   ∃ prod, output = .ok prod ∧ text ∈ prod.unit.definitions ∧
-    Vive.C.Floating.Hosted.publicCall prod.unit.definitions text ctrl platform env.toServices (actuals xs) dst caller state out final
+    ∃ adapter, Vive.C.Floating.Parser.parseAdapter text = some adapter ∧
+      Vive.C.Floating.Hosted.publicCall prod.unit.definitions text ctrl platform env.toServices (actuals adapter.call.inputs xs) dst caller state out final
 
 theorem issued_iff (cert : IssuedExport graph name output) (legal : Legal cert.call xs) (ready : Ready cert.call dst caller)
     (model : Compatible cert.call.image platform) {env : Environment graph σ} :
     Emitted output cert.call.text ctrl env platform xs dst caller state out final ↔
       SourceResult graph name cert.call.arity policy env mem xs dst caller (cert.call.adapter.permits ctrl) state out final := by
   unfold Emitted SourceResult
-  simp only [cert.emitted,cert.call.image.selected,Except.ok.injEq,Option.some.injEq,exists_eq_left',cert.call.member,true_and]
+  simp only [cert.emitted,cert.call.parsed,cert.call.image.selected,Except.ok.injEq,Option.some.injEq,exists_eq_left',cert.call.member,true_and]
   exact public_iff legal ready model
 
 variable (c : File files name req)

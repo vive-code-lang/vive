@@ -43,7 +43,9 @@ theorem Staged.unique (x : Staged i out ok a) (y : Staged i out ok b) : a = b :=
 
 def publish (caller : Store) (dst : Nat) : Option Datum → Store
   | none => caller
-  | some x => put caller dst ⟨x.carrier, some x.bits, true⟩
+  | some x =>
+    let t := ((caller dst).map (·.ty)).getD x.carrier
+    put caller dst ⟨t, some (x.encoded t).val, true⟩
 
 def reports (caller : Store) (dst : Nat) (v : Option Datum) := Status.returned v.isSome (publish caller dst v)
 
@@ -52,11 +54,15 @@ abbrev Ready (c : Public p root product links) (dst : Nat) (caller : Store) := W
 theorem preserves (v : Option Datum) (other : j ≠ dst) : publish caller dst v j = caller j := by
   cases v <;> simp [publish, put, other, Ne.symm other]
 
-theorem observes (v : Datum) : publish caller dst (some v) dst = some ⟨v.carrier, some v.bits, true⟩ := by
-  simp [publish, put]
+theorem observes (ready : Ready c dst caller) (x : Datum) :
+    publish caller dst (some x) dst =
+      some ⟨c.adapter.call.result, some (x.encoded c.adapter.call.result).val, true⟩ := by
+  obtain ⟨_,target⟩ := ready
+  simp [publish,put,target]
 
 theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.arity]! = some x.value) :
-    ∃ cell, state c.arity = some cell ∧ cell.ty = x.carrier ∧ cell.contents = some (x.bits : Int) := by
+    let t := c.adapter.call.result
+    state c.arity = some ⟨t, some (x.encoded t).val, true⟩ ∧ (x.encoded t).ty = t := by
   rw [CallInventory.value_eq_join] at slot
   have inside : c.arity < c.image.root.worker.params.length := by
     rw [Renderer.Floating.Group.count]
@@ -64,25 +70,23 @@ theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.a
   have param := getElem?_pos c.image.root.worker.params c.arity inside
   obtain ⟨bits,value,rep⟩ := here.parameter param
   have actual := Option.join_eq_some.mp slot
-  obtain ⟨_,holds⟩ := rep x.value _ actual x.rep
-  have decl : c.image.proc.decl.slots[c.arity]? = some c.result := by
-    rw [Proc.slots,List.getElem?_append_left (List.getElem?_eq_some_iff.mp c.signature.last).1]
-    exact c.signature.last
-  obtain ⟨y,kind,equal,_⟩ := represented (Renderer.Floating.Flow.shapedAt here.physical decl actual) c.carrier
   have ty := Renderer.Floating.Group.declared param c.signature.last
-  rw [←kind,Datum.value_inj y x equal,x.mixedKind] at ty
+  rw [c.carrier] at ty
   have same := (Option.some.inj ty).symm
-  simp [same,Renderer.Floating.Flow.physical] at holds
-  exact ⟨_,value,same,holds⟩
+  rw [same] at value rep
+  obtain ⟨kind,holds⟩ := rep x.value _ actual x.rep
+  exact ⟨by rw [value,holds]; rfl,kind.symm⟩
 
 theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)
-    (slot : out[c.arity]! = some x.value) (carrier : x.carrier = c.adapter.call.result) :
+    (slot : out[c.arity]! = some x.value) :
     c.adapter.call.publish dst caller state = some (publish caller dst (some x)) := by
-  obtain ⟨cell, value, type, holds⟩ := carried here x slot
+  obtain ⟨value,kind⟩ := carried here x slot
   obtain ⟨old, target⟩ := ready
   change state c.adapter.call.inputs.length = _ at value
-  have same := Renderer.convert_id x.fits
-  simp [Vive.C.Scalar.Adapter.publish, value, type, holds, target, ← carrier, same, publish, guard]
+  have fit : (x.encoded c.adapter.call.result).ty.Fits (x.encoded c.adapter.call.result).val :=
+    Renderer.Floating.Flow.physical_fits x.rep
+  rw [kind] at fit
+  simp [Vive.C.Scalar.Adapter.publish,value,target,Renderer.convert_id fit,publish,guard]
 
 theorem forwarded (ready : Ready c dst caller) (here : AtRoot c.image pc out state)
     (shape : Typed.Parameters p.records c.image.proc.decl (c.image.proc.decl.liveOnExit ok) out) :
@@ -91,9 +95,9 @@ theorem forwarded (ready : Ready c dst caller) (here : AtRoot c.image pc out sta
   | false => exact ⟨none, .refusal, rfl⟩
   | true =>
     obtain ⟨value, held, typed⟩ := (shape _ _ c.signature.last).get c.signature.published
-    obtain ⟨x, _, rfl, layout⟩ := represented typed c.carrier
+    obtain ⟨x,rfl⟩ := represented typed c.carrier
     refine ⟨some x, .value x held, ?_⟩
-    rw [Vive.C.Scalar.Adapter.finish, publishes ready here x held layout]
+    rw [Vive.C.Scalar.Adapter.finish, publishes ready here x held]
     rfl
 
 end ViveProofs.Exports.Floating

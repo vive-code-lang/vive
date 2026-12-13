@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Export
+import Vive.Core.Native.ScalarC.Export
 import Vive.C.Floating.Adapter
 import Vive.Core.Native.FloatingC.Group.Budget
 
@@ -42,6 +42,19 @@ abbrev Instance (w : Wrapper u) (p : Checked) (name : String) (links : Group.Lin
 def instanceOf (w : Wrapper u) (p : Checked) (root : String) : Result (Instance w p root) :=
   Group.inspect p root w.adapter.call.target u.unit
 
+def parameters (d : Proc) (n : Nat) := (d.args.take n).map (·.ty)
+
+/-- Retain public argument positions across interleaved IEEE values. -/
+def intervals (types : List Ty) : List (IntDomain × Nat) :=
+  types.zipIdx.filterMap fun (t,i) =>
+    match t with
+    | .integer d => some (d.storage,i)
+    | _ => none
+
+abbrev Preflight (types : List Ty) (checks : List Vive.C.Scalar.Expr) :=
+  (∀ row ∈ intervals types, ScalarC.Workers.ValidDomain row.1) ∧
+    checks = (intervals types).flatMap fun (d,i) => ScalarC.tests i d
+
 structure Signature (q : Proc) (arity : Nat) (result : Slot) : Prop where
   modes : q.args.map Slot.live = List.replicate arity true ++ [false]
   last : q.args[arity]? = some result
@@ -50,16 +63,16 @@ structure Signature (q : Proc) (arity : Nat) (result : Slot) : Prop where
 structure Public (p : Checked) (root : String) (u : C.Export) (links : Group.Links p u.unit := Group.Connects) extends Wrapper u where
   image : Instance toWrapper p root links
   called : adapter.call.Calls image.worker
-  checks : adapter.call.checks = []
+  checks : Preflight (parameters image.proc.decl toWrapper.arity) adapter.call.checks
   guarded : adapter.strict ∨ image.primitives.isEmpty
   result : Slot
-  carrier : Workers.storage result.ty = some adapter.call.result
+  carrier : Flow.storage result.ty = some adapter.call.result
   signature : Signature image.proc.decl toWrapper.arity result
 
 def Wrapper.attach (w : Wrapper u) (image : Instance w p root links) : Result (Public p root u links) := do
   let some ⟨res, here⟩ := (image.proc.decl.args[w.arity]?).attach | throw "missing mixed scalar output"
-  if h : w.adapter.call.Calls image.worker ∧ w.adapter.call.checks = [] ∧
-      (w.adapter.strict ∨ image.primitives.isEmpty) ∧ Workers.storage res.ty = some w.adapter.call.result then
+  if h : w.adapter.call.Calls image.worker ∧ Preflight (parameters image.proc.decl w.arity) w.adapter.call.checks ∧
+      (w.adapter.strict ∨ image.primitives.isEmpty) ∧ Flow.storage res.ty = some w.adapter.call.result then
     if modes : image.proc.decl.args.map Slot.live = List.replicate w.arity true ++ [false] ∧ image.proc.decl.liveOnExit true res then
       return ⟨w, image, h.1, h.2.1, h.2.2.1, res, h.2.2.2, ⟨modes.1, here, modes.2⟩⟩
     else throw "expected live inputs and one published result"
@@ -68,8 +81,6 @@ def Wrapper.attach (w : Wrapper u) (image : Instance w p root links) : Result (P
 def inspect (p : Checked) (root : String) (u : C.Export) : Result (Public p root u) := do
   let some w := locate? u | throw "missing mixed scalar public definition"
   w.attach (← instanceOf w p root)
-
-def parameters (d : Proc) (n : Nat) := (d.args.take n).map (·.ty)
 
 structure Binding (c : Public p root product) (profile : C.Floating.Header.Profile) (text : String) where
   worker : c.image.Binding profile text

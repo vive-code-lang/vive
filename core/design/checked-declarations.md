@@ -1062,6 +1062,18 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedHandshake`, `renderedTaskPair`, `renderedMutexEdit` | Do the [cancellation handshake](../std/tests/sync/stop.vive), [task pair](../std/tests/sync/tasks.vive) or [mutex edit](../std/tests/sync/lock.vive) have the same observable outcomes in the source and C models? Read the scheduler and allocation assumptions for each claim. |
 | `nativeCancellation` | Does the C entry disable pthread cancellation through acquisition, the worker call, cleanup and publication? The [restoration proof](../../proofs/lean/ViveProofs/Protocols/Native.lean) assumes the runtime implements these operations and that workers, callbacks and cleanup preserve the mask. |
 
+For a [mixed integer and IEEE export](../tests/integration/integers/precisions.vive),
+try `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
+When `renderedExport` is proved for a single scalar result, the
+[wrapper proof](../../proofs/lean/ViveProofs/Exports/Floating/Source.lean)
+relates the public C result to the selected source. It uses the declared
+width and signedness of each integer object. In this example the
+three guards test the two interval bounds and IEEE controls. A failed
+[interval check](../../proofs/lean/ViveProofs/Exports/Floating/Preflight.lean)
+leaves the caller's storage unchanged. The destination must be writable
+and have the declared C type. Read the listed assumptions about the
+numerical primitives, runtime and C toolchain.
+
 `renderedObjects`, the callback reports and the synchronization reports
 can include a `stage` field. `export` means the public C translation
 unit. `lowering` means worker code rendered before public export.

@@ -76,10 +76,12 @@ private def describe (a : Artifact graph root action) : Value :=
   let budget := w.budget?
   let forward := budget.isSome
   let strict := a.call.adapter.strict
+  let checks := a.call.adapter.call.checks.length
   let common := !a.path.isDirect && !a.call.image.singleResult && a.common?.isSome
   let (more, claims) := postconditions a
   let (laws, details) := formula a
   let names := ["source_iff", "group_reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
+    (if checks == 0 then [] else ["range_test", "source_outside"]) ++
     (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more ++ laws ++ (if common then ["optimized_iff"] else [])
   let facts := [
     "The public C wrapper and its entire private call group parse from the same emitted unit",
@@ -88,6 +90,7 @@ private def describe (a : Artifact graph root action) : Value :=
     "A successful call writes its typed result bits to the destination. Refusal preserves all caller storage",
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
+    (if checks == 0 then [] else ["The declared integer intervals are checked before any worker call. An out-of-domain input preserves all caller storage"]) ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
     (if a.stable then budget.toList.map fun steps =>
       s!"Every legal invocation terminates within {steps.val} labeled worker steps, including calls and returns" else []) ++ claims ++ details ++
@@ -101,11 +104,11 @@ private def describe (a : Artifact graph root action) : Value :=
   let path := if a.path.isDirect then "direct" else "optimized"
   counted (withField base "comparison" (encode path))
     [("blocks", encode (w.members.map (·.pcs.length)).sum), ("workers", encode w.members.length), ("inputs", encode a.call.arity),
-     ("guards", encode (if strict then 1 else 0)), ("primitives", encode ops), ("forward", encode forward)]
+     ("guards", encode (checks + if strict then 1 else 0)), ("primitives", encode ops), ("forward", encode forward)]
 
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
-  guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
+  guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Flow.storage s.ty).isSome))
   if let some report := mixedPublic? graph q.decl.name public_ optimized then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a

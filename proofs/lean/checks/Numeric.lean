@@ -173,12 +173,34 @@ run_cmd do
   let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
     "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n" ++
     "pub fn too_large():u8\n  k:word := 256\n  return u8(k)?\n"
+  let mixed := {texts := [("mixed.vive",src)] : Vive.Source.Files}
   for root in ["scaled", "roundtrip", "too_large"] do
-    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("mixed.vive",src)]} root)
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile mixed root)
+  for root in ["scaled", "roundtrip"] do
+    discard <| IO.ofExcept (ViveProofs.Exports.Floating.certifyFile mixed root {symbol := "vive_" ++ root})
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   for root in ["integer64", "temperature32"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile integer root)
   IO.println "Certified exact checked truncation, signed addition with a word shift count and an octet round trip."
+
+open ViveProofs.Exports.Floating in
+run_cmd do
+  let src := "type Offset = range<-20,100,i8>\n" ++
+    "pub fn shift(x:f32, n:Offset):i8 => i8(x + f32(n))?\n"
+  let f ← IO.ofExcept (certifyFile {texts := [("shift.vive",src)]} "shift" {symbol := "vive_shift"})
+  let a := f.artifact
+  let caller : Vive.C.Scalar.Store := fun _ => some ⟨a.call.adapter.call.result,some 127,true⟩
+  for (offset,want) in ([(-20,some (-21)),(-21,none),(101,none)] : List (Int × Option Int)) do
+    let xs := [Datum.fp .binary32 0xbfa00000, .word (Vive.Core.intWord offset)]
+    let .returned ok out := run a.call true ViveProofs.Renderer.Floating.canonical xs 0 caller 64
+      | throwError "mixed interval wrapper did not return"
+    unless ok == want.isSome && (out 0).bind (·.contents) == some (want.getD 127) do
+      throwError "wrong public result for offset {offset}"
+  let ds := a.product.unit.definitions.map (·.replace "(x1) > UINT64_C(100)" "(x0) > UINT64_C(100)")
+  let corrupt := {a.product with unit := {a.product.unit with definitions := ds}}
+  if (Vive.Core.Native.FloatingC.Export.inspect a.target "shift" corrupt).isOk then
+    throwError "accepted a range check on the wrong public input"
+  IO.println "Certified signed public inputs, guarded intervals and narrow mixed results."
 
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling

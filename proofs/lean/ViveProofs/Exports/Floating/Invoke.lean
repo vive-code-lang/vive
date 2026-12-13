@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Floating.Arguments
+import ViveProofs.Exports.Floating.Preflight
 import ViveProofs.Exports.Floating.Publication
 
 /-!
@@ -38,14 +38,20 @@ abbrev Arguments (c : Public p root product) := Accepted c.image.proc.decl c.ari
 
 def run (c : Public p root product) (control : Bool) (host : Platform) (xs : List Datum)
     (dst : Nat) (caller : Store) (fuel : Nat) :=
-  Vive.C.Floating.Program.export_ product.unit.definitions c.text control host (actuals xs) dst caller fuel
+  Vive.C.Floating.Program.export_ product.unit.definitions c.text control host (actuals c.adapter.call.inputs xs) dst caller fuel
 
 theorem equation (valid : Arguments c xs) :
     run c ctrl platform xs dst caller fuel =
       if c.adapter.permits ctrl then c.adapter.call.finish dst caller (observe c.image platform (slots xs) fuel)
       else .returned false caller := by
   simp only [run, observe, Vive.C.Floating.Program.export_, c.parsed, c.image.resolved,
-    Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, c.checks, Vive.C.Scalar.admitted, prepared c valid]
+    Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, range_pass valid, prepared c valid]
+
+theorem outside (h : Payloads (parameters c.image.proc.decl c.arity) xs)
+    (bad : within (parameters c.image.proc.decl c.arity) xs = false) :
+    run c ctrl platform xs dst caller fuel = .returned false caller := by
+  simp only [run,Vive.C.Floating.Program.export_,c.parsed,c.image.resolved,Vive.C.Floating.Program.invoke,
+    Vive.C.Scalar.Adapter.start,if_pos c.called,range_test h,bad,ite_self]
 
 theorem refused (h : ¬Admitted c ctrl) : run c ctrl platform xs dst caller fuel = .returned false caller := by
   simp only [run,Vive.C.Floating.Program.export_,c.parsed,Vive.C.Floating.Program.invoke,if_neg h]

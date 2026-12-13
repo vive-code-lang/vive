@@ -59,6 +59,7 @@ theorem arity {schema : Schema n} (form : Verified source c.original schema) : c
 theorem typed {schema : Schema n} (form : Verified source c.original schema)
     (kinds : xs.map Datum.ty = List.replicate n schema.input) : Legal c xs := by
   have key := congrArg (fun ts => (ts.take n).map Prod.fst) form.interface
+  apply Offered.ofTypes
   change xs.map Datum.ty = parameters c.original.decl c.call.arity
   rw [arity form, kinds]
   simpa [parameters, Vive.Compiler.Correspondence.Conversion.parameter, List.map_take, List.map_map,
