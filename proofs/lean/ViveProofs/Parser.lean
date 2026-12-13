@@ -37,9 +37,11 @@ a located diagnostic on the input path.
 locations. `reads_identifier` also admits keyword spellings, quoted names
 and lexical places in selections.
 
-`Logical.lexed_value_iff` equates the expression reader at every
-precedence floor with the inductive grammar `Phrase`. It covers ownership
-operators, rest arguments, conditionals, specialized calls and membership.
+`power_priority` proves the independent table applies to every token
+spelling, including those supplied by expansion. At every precedence floor,
+`Logical.value_iff` equates the reader with the inductive grammar `Phrase`.
+This covers ownership operators, rest arguments, conditionals,
+specialized calls and membership.
 `Applications.Candidate.balanced` fixes the angle depth of every prefix
 of an attached specialization. `Decimals.iff` relates numeric tokens
 to the FLOAT grammar class.
@@ -50,7 +52,7 @@ with marked angle closers under the lexical conditions in `LexicalInput`.
 returns the scan, AST and complete derivation.
 
 `Layout.body_iff` characterizes both physical and inline logical
-bodies. The physical case starts from the mixed scalar scan.
+bodies. The physical case starts from the scalar scan.
 `Layout.Calls.place_iff` derives the exact normalization of whitespace
 call operands. `Calls.preservation` keeps every original token in
 order and locates each inserted delimiter at an original site.

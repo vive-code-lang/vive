@@ -14,14 +14,14 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
-open CoreSyntax.Headers.Prefix (Phrase copied)
+open CoreSyntax.Headers
 open Vive.Surface.Frame (hasCodeLookup)
 def LookupRow (line : String) :=
-  (Phrase line.toList ["codes"] ∨ Phrase line.toList ["pub","codes"]) ∧
+  (Prefix.Phrase line.toList ["codes"] ∨ Prefix.Phrase line.toList ["pub","codes"]) ∧
     "lookup" ∈ (Vive.Source.codeParts (Vive.Source.catalogWords line.toSubstring)).1.drop 2
 
 theorem lookup_row {line : String} : hasCodeLookup line.toSubstring ↔ LookupRow line := by
-  simp only [hasCodeLookup,LookupRow,Vive.Source.codesHead,Bool.and_eq_true,Bool.or_eq_true,copied,List.contains_iff_mem]
+  simp only [hasCodeLookup,LookupRow,Vive.Source.codesHead,Bool.and_eq_true,Bool.or_eq_true,Prefix.copied,List.contains_iff_mem]
 
 noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) : Kind := by
   classical

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.CodeScope
-import ViveProofs.Parser.Logical.Layer
+import ViveProofs.Parser.Expression
 
 namespace ViveProofs.Parser.Layout.CodeScope
 open Vive
@@ -46,7 +46,7 @@ theorem computed_iff : Frame.Dimension.fold length? e = some w ↔ Constant leng
 
 theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)) :
     ∃ stem start e t w, Formula.head? ts i = some (stem,start) ∧
-      Logical.Layer ReadExpr 1 {path:="",tokens:=ts,pos:=start} e t Logical.weight ∧
+      Phrase 1 {path:="",tokens:=ts,pos:=start} e t ∧
       (token t).text = "}" ∧ Constant (Formula.length? groups) e w ∧
       0 ≤ w ∧ w < UInt64.size ∧ name = stem ++ toString w ∧ width = (advance t).pos - (i+1) := by
   unfold Formula.splice at hit
@@ -64,7 +64,7 @@ theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)
           change Reads (expression 1 >>= fun x => expect "}" >>= fun _ => pure x) _ _ _ at read
           simp [and_assoc,exists_and_left] at read
           obtain ⟨_,u,parsed,close,rfl,rfl⟩ := read
-          have h := (Logical.layerAt_iff (score := Logical.weight) (fun _ _ => rfl)).mp parsed
+          have h := phrase_iff.mp parsed
           simp only [Bool.and_eq_true,decide_eq_true_eq] at fit
           exact ⟨_,_,_,u,n,hs,h,close,computed_iff.mp eval,fit.1,fit.2,rfl,rfl⟩
         · contradiction

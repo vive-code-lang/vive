@@ -15,9 +15,9 @@ def ownership (s : Cursor) : Bool :=
   let next := (token s 1).text
   (word == "&" && next != "(") || ((word == "edit" || word == "move") && transferOperand next)
 
-def Layer (child : ExprRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) (score := level) :=
+def Layer (child : ExprRule) (m : Nat) (s : Cursor) (e : Expr) (t : Cursor) :=
   if ownership s then ∃ x, child 12 (advance s) x t ∧ e = .unary (token s) x
-  else ∃ x u, Atom child s x u ∧ ChainAt score child m false x u e t
+  else ∃ x u, Atom child s x u ∧ Tail child m false x u e t
 
 theorem layer_lifts (f : Substitution child other lo hi) (m) :
     Lifts (Layer child m) (Layer other m) lo hi := by
@@ -31,14 +31,7 @@ theorem layer_lifts (f : Substitution child other lo hi) (m) :
     obtain ⟨x,u,base,rest⟩ := h
     exact (atom_lifts f base).seq (tail_lifts f rest) fun term path => ⟨x,u,term,path⟩
 
-private theorem head_span (h : Head ReadExpr w s x t) : Span s t :=
-  forward.primary _ _ _ _ _ (head_iff.mpr h)
-
-private theorem suffix_span (h : Suffix ReadExpr x s y t) : Span s t :=
-  forward.postfixes _ _ _ _ (postfix_iff.mpr h)
-
-theorem layerAt_iff (source : Weighs score s.tokens) :
-    ReadExpr m s e t ↔ Layer ReadExpr m s e t score := by
+theorem layer_iff : ReadExpr m s e t ↔ Layer ReadExpr m s e t := by
   rw [ReadExpr,expression]
   simp only [reads_bind,reads_peek,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
   unfold Layer
@@ -49,15 +42,9 @@ theorem layerAt_iff (source : Weighs score s.tokens) :
   · simp only [reads_bind,head_iff,postfix_iff,pure_bind]
     constructor
     · rintro ⟨x,u,first,y,v,next,rest⟩
-      have same := ((head_span first).trans (suffix_span next)).tokens
-      exact ⟨y,v,⟨x,u,first,next⟩,(operatorsAt_iff (same.symm ▸ source)).mp rest⟩
+      exact ⟨y,v,⟨x,u,first,next⟩,operators_iff.mp rest⟩
     · rintro ⟨y,v,⟨x,u,first,next⟩,rest⟩
-      have same := ((head_span first).trans (suffix_span next)).tokens
-      exact ⟨x,u,first,y,v,next,(operatorsAt_iff (same.symm ▸ source)).mpr rest⟩
-
-theorem layer_iff (source : Ranked s.tokens) :
-    ReadExpr m s e t ↔ Layer ReadExpr m s e t :=
-  layerAt_iff (rankedWeight source)
+      exact ⟨x,u,first,y,v,next,operators_iff.mpr rest⟩
 
 end Logical
 end ViveProofs.Parser

@@ -96,7 +96,7 @@ def certify (forms : Schema g) (path text : String) (line : Nat := 1) : Except S
       if full : stop.pos+1 = ts.size then
         if ok : eligible s then
           .ok ⟨ts,Grammar.Lexer.lex_ok_iff.mp input,expr,stop,read,full,
-            (lexed_value_iff (s := s) input).mp read,
+            value_iff.mp read,
             source_syntax forms input (eligibility ok) read full⟩
         else .error "expected physical names, byte literals and separated type arguments"
       else .error "tokens remain after the logical value"

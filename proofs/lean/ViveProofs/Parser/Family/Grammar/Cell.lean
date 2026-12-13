@@ -98,7 +98,7 @@ theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Synta
   split at h
   · exact (value valid src h).grant (valid.forms _ _ (by simp [named]))
   · rename_i active
-    rw [src.ranked.at] at active
+    rw [power_priority] at active
     rw [←h.2.2]
     have ops : Grammar.Supplies g ValueShapes.operators := fun n r mem => valid.forms n r (by simp [named,mem])
     have op : Syntax g (ref "infix-op") s (advance s) :=

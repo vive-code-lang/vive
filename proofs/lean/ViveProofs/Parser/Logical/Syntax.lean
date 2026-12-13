@@ -117,19 +117,19 @@ open Vive.Surface
 
 /-- Projection of a located AST includes precisely the tokens the
     production reader consumed. -/
-theorem value_syntax (forms : Supplies g shapes) (input : Ranked s.tokens) (scope : Scope g s)
+theorem value_syntax (forms : Supplies g shapes) (scope : Scope g s)
     (low : 0 < m) (read : ReadExpr m s e t) :
     AngleSyntax g (.ref "logical-value") s t := by
-  have tree := (phrase_iff input).mp read
+  have tree := phrase_iff.mp read
   exact ((Shapes.phrase forms).chain m low scope tree).2.syntax forms
 
-/-- A mixed source with valid name, byte and argument spellings
+/-- Source with valid name, byte and argument spellings
     derives the expression grammar checked by the shape certificates. -/
 theorem lex_syntax (forms : Supplies g shapes) (args : Applications.ArgumentForms g)
     (source : lex path text line = .ok s.tokens)
     (lexical : LexicalInput s) (low : 0 < m)
     (read : ReadExpr m s e t) : AngleSyntax g (.ref "logical-value") s t := by
   have scope : Scope g s := Scope.of_lex source lexical args
-  exact value_syntax forms (lex_ranked source) scope low read
+  exact value_syntax forms scope low read
 
 end ViveProofs.Parser.Logical

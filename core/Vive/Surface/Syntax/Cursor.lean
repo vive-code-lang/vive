@@ -124,15 +124,16 @@ def reference : Parse Token := do
   return {start with text := ← referenceFields start.text}
 
 def Parser.power (s : String) : Nat :=
-  if s == "<<%" || s == ">>%" then 9 else if s.utf8ByteSize > 2 then 0 else
+  if s.utf8ByteSize > 3 then 0 else
   match s.front with
-  | '|' => if s == "||" then 1 else 6
-  | '&' => if s == "&&" then 2 else 8
-  | '=' | '!' => if s == "==" || s == "!=" then 4 else 0
-  | '<' | '>' => if s == "<<" || s == ">>" then 9 else 4
-  | '^' => 7
-  | '+' | '-' => if s == "->" then 0 else 10
-  | '*' | '/' | '%' => 11
+  | '|' => match s with | "|" => 6 | "||" => 1 | _ => 0
+  | '&' => match s with | "&" => 8 | "&&" => 2 | _ => 0
+  | '=' | '!' => match s with | "==" | "!=" => 4 | _ => 0
+  | '<' => match s with | "<" | "<=" => 4 | "<<" | "<<%" => 9 | _ => 0
+  | '>' => match s with | ">" | ">=" => 4 | ">>" | ">>%" => 9 | _ => 0
+  | '^' => match s with | "^" => 7 | _ => 0
+  | '+' | '-' => match s with | "+" | "-" | "+%" | "-%" => 10 | _ => 0
+  | '*' | '/' | '%' => match s with | "*" | "/" | "%" | "*%" => 11 | _ => 0
   | _ => 0
 
 def number (t : Token) : Parse Nat := do

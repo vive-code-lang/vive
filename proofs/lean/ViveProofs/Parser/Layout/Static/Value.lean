@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Expression
-import ViveProofs.Parser.Logical.Layer
+import ViveProofs.Parser.Expression
 import ViveProofs.Parser.Family.Table
 
 /-! Conditional and membership expressions use ordinary logical
@@ -14,15 +14,14 @@ def input (path : String) (ts : Array Token) (site : Site) : Cursor :=
    scalarEndpoint? := Frame.StaticWord.scalarEndpoint?}
 
 def Term (s : Cursor) (e : Expr) :=
-  ∃ t, Logical.Layer ReadExpr 1 s e t Logical.weight ∧ (token t).text = "<eof>"
+  ∃ t, Phrase 1 s e t ∧ (token t).text = "<eof>"
 
 private theorem term_iff :
     (∃ t, Pass.finish (expression <* expect "<eof>") s = .ok (e,t)) ↔ Term s e := by
-  have parsed (u : Cursor) := Logical.layerAt_iff (t:=u) (m:=1) (score:=Logical.weight) (s:=s) (e:=e) (fun _ _ => rfl)
   simp only [Family.end_check, Term]
   constructor
-  · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,(parsed _).mp raw,end_⟩
-  · rintro ⟨u,expr,end_⟩; exact ⟨_,u,(parsed _).mpr expr,end_,rfl⟩
+  · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,phrase_iff.mp raw,end_⟩
+  · rintro ⟨u,expr,end_⟩; exact ⟨_,u,phrase_iff.mpr expr,end_,rfl⟩
 
 def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Constant) :=
   ∃ source, Term (input path ts site) source ∧
