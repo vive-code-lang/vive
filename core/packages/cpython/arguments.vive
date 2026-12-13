@@ -71,15 +71,15 @@ pub fn PyKeywords_bind(edit keys:PyKeywords, kw duplicate, name:bytes):PyRef
   return move matched
 
 # Finish matching before the caller converts any of the bound values.
-pub fragment PyArguments args kw syntax Names syntax required=Names.len syntax positional=Names.len syntax unnamed=0 syntax slot=field local n keys {pin}
+pub fragment PyArguments args kw syntax Names syntax required=Names.len syntax positional=Names.len syntax unnamed=0 syntax slot={field} local n keys {pin}
   n := py_args_count(args)?
   guard n <= positional && (kw != 0 || n >= required)
   using keys := py_keywords(kw)?
-  static expand i, field in Names
-    {pin}{i}:PyRef := if i >= unnamed && keys.remaining != 0 then keys.bind(kw, i < n, nameof(Names Names::{field}))? else py_adopt()?
+  static expand {i}, {field} in Names
+    {pin}{i}:PyRef := if {i} >= unnamed && keys.remaining != 0 then keys.bind(kw, {i} < n, nameof(Names Names::{field}))? else py_adopt()?
     using {pin}{i}
-    slot := if i < n then py_args_item(args i)? else {pin}{i}.handle
-    guard slot != 0 || i >= required
+    slot := if {i} < n then py_args_item(args {i})? else {pin}{i}.handle
+    guard slot != 0 || {i} >= required
   guard keys.remaining == 0
 
 # The target signature selects each conversion independently.
