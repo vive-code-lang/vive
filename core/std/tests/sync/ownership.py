@@ -1,5 +1,4 @@
 """Check captures, auxiliary banks and linear destination tickets."""
-import os
 
 from check import HERE, check_source, replay
 
@@ -11,47 +10,46 @@ def admission(work):
     # The workers run concurrently even though the flow graph checks one first.
     for arms in ("read(a)|write(p)", "write(p) | read(a)"):
         check_source(path, f"""record Point x:word
-private fn read(p:ref<Point>)
-  x = p.x
-private fn write(edit p:Point)
+fn read(p:ref<Point>)
+  x := p.x
+fn write(edit p:Point)
   p.x = 1
 fn update(edit p:Point)
-  a = &p
+  a := &p
   invoke parallel {arms} ?
 """, "live read")
-    imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
+    imports = """import std.tasks (Task, IndependentTask, TaskResult, task_pair, task_group)
+import std.sync (Cancellation, Shared, SharedGuard, SharedEdit, shared_with, atomic_new, atomic_load, atomic_release)
+"""
     # A local provider is legal outside a worker. Only the specialization
     # that actually dispatches to it should lose permission to launch.
     body = """
 record Local value:word
-extern c affinity() = vv_affinity
-private fn local_only(take job:Local, edit token:Cancellation) -> n:word ! e:word
-  affinity() either
+extern c fn affinity() = vv_affinity
+fn local_only(take job:Local, edit token:Cancellation) -> n:word ! e:word
+  invoke affinity() either
   drop(job)
   return 0
-impl Task for Local
-  type Value = word
-  type Error = word
+impl Task<word,word> for Local
   run = local_only
 """
     check_source(path, imports + body)
     for program, reason in [
-        (body.replace("extern c affinity", "extern c threadsafe affinity")
+        (body.replace("extern c fn affinity", "extern c threadsafe fn affinity")
              .replace("impl Task", "impl IndependentTask").replace(", edit token:Cancellation", "") + """
 fn batch(edit token:Cancellation, edit jobs:buffer<Local>) -> out:slots<TaskResult<word,word>>
   invoke task_group<Local,word,word> token jobs 4 out ?
 """, "isolat"),
         ("""
 record Ctx n:word
-private fn helper(edit value:word)
-  atomic_new 0 atom ?
-  atomic_load atom next either
+fn helper(edit value:word)
+  invoke atomic_new 0 atom ?
+  invoke atomic_load atom next either
   value = next
-  atomic_release atom either
-private fn nested(edit context:Ctx, edit value:word)
+  invoke atomic_release atom either
+fn nested(edit context:Ctx, edit value:word)
   helper(edit value)?
-impl SharedEdit for Ctx
-  type Value = word
+impl SharedEdit<word> for Ctx
   apply = nested
 fn update(edit s:Shared<word>, edit context:Ctx)
   shared_with(edit s, edit context)?
@@ -82,29 +80,29 @@ def shared_banks(work):
     ]:
         check_source(path, f"""record Shared
 record Private
-method worker<T> in view:{ty} ok = err =
-private proc local in view:{ty} ok = err =
+method worker<T>(view:{ty}) ok = err =
+proc local(view:{ty}) ok = err =
   locals scratch:word
   save scratch 7
   return ok
 end
-private proc shared in view:{ty} ok = err =
+proc shared(view:{ty}) ok = err =
   locals scratch:word
   {operation}
   return ok
 end
 bind worker<Shared> shared
 bind worker<Private> local
-private proc dispatch<T> in a:{ty} b:{ty} ok = err =
+proc dispatch<T>(a:{ty} b:{ty}) ok = err =
   parallel worker<T> a | worker<T> b -> done done done done done
 done:
   return ok
 end
-proc forward<T> in x:{ty} ok = err =
+proc forward<T>(x:{ty}) ok = err =
   call.isolated dispatch<T> {actuals} ?
   return ok
 end
-proc root in x:{ty} ok = err =
+proc root(x:{ty}) ok = err =
   save x 19
   call forward<{policy}> x ?
   return ok
@@ -122,7 +120,7 @@ def destinations(work):
         (source.read_text().replace("slots.fill@out", "slots.cancel@out"), "outside the permitted resources"),
         (take + "  slots.cancel b dst", "different arena view"),
         (helper + take + "  invoke close(b,dst) either", "different view"),
-        (take + "  slots.cancel a dst\n  item = 1\n  slots.fill a dst item", "not definitely live"),
+        (take + "  slots.cancel a dst\n  item := 1\n  slots.fill a dst item", "not definitely live"),
         (take + "  let other:destination<word>@a\n  dup other dst", "copying"),
         (take + "  drop(dst)", "no implicit disposer"),
         (take + "  return", "must be vacant"),
