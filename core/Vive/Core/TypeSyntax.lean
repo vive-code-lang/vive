@@ -14,29 +14,29 @@ inductive TypeExpr where
 namespace TypeExpr
 
 /-- Commas separate arguments only in the current pair of angle brackets.
-    The cursor slices each complete spelling once, including nested brackets. -/
+    Collect completed arguments in reverse order and attach the last one at the end. -/
 def arguments (source : String) (start : String.Pos := 0) (stop : String.Pos := source.endPos) :
     Result (List String) :=
-  scan start start 0 #[]
+  scan start start 0 []
 where
-  scan (first i : String.Pos) (depth : Nat) (args : Array String) : Result (List String) :=
+  scan (first i : String.Pos) (depth : Nat) (rev : List String) : Result (List String) :=
     if inside : i.byteIdx < stop.byteIdx then
       let c := Text.scalarAt source i.byteIdx
       let j : String.Pos := ⟨i.byteIdx + inline c.utf8Size⟩
       if c == ',' && depth == 0 then
         let part := (source.extract first i).trim
         if part.isEmpty then throw "expected a type argument before ','"
-        else scan j j 0 (args.push part)
-      else if c == '<' then scan first j (depth + 1) args
+        else scan j j 0 (part :: rev)
+      else if c == '<' then scan first j (depth + 1) rev
       else if c == '>' then
         if depth == 0 then throw "unexpected '>' in type arguments"
-        else scan first j (depth - 1) args
-      else scan first j depth args
+        else scan first j (depth - 1) rev
+      else scan first j depth rev
     else do
       unless depth == 0 do throw "unterminated type argument"
       let part := (source.extract first i).trim
       if part.isEmpty then throw "expected a type argument"
-      return (args.push part).toList
+      return rev.reverseAux [part]
   termination_by stop.byteIdx - i.byteIdx
   decreasing_by all_goals
     exact Nat.sub_lt_sub_left inside (Nat.lt_add_of_pos_right (Text.scalarAt source i.byteIdx).utf8Size_pos)

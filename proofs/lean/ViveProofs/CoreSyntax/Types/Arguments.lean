@@ -122,14 +122,14 @@ private theorem Shift.exists_next (cut : ¬(c = ',' ∧ d = 0)) (bad : ¬(c = '>
 private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
     (pos : i = start + Text.width before) (limit : stop = i + Text.width xs) :
     arguments.scan s ⟨stop⟩ ⟨start⟩ ⟨i⟩ d args = .ok vals ↔
-      ∃ names, Parts d before xs names ∧ vals = args.toList ++ names := by
+      ∃ names, Parts d before xs names ∧ vals = args.reverse ++ names := by
   induction xs generalizing args d before start i with
   | nil =>
     have end_ : ¬i < stop := by simp [limit]
     have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
     rw [arguments.scan.eq_1,dif_neg end_,value]
     by_cases zero : d = 0 <;> cases full : (String.mk before).trim.isEmpty <;>
-      simp [and_assoc,Parts.nil_iff,trimmed,zero,full,pure,Except.pure,bind,Except.bind,throw,throwThe]
+      simp [and_assoc,Parts.nil_iff,trimmed,zero,full,List.reverseAux_eq,pure,Except.pure,bind,Except.bind,throw,throwThe]
     exact eq_comm
   | cons c xs ih =>
     have inside : i < stop := by rw [limit,Text.width_cons]; have := c.utf8Size_pos; omega
@@ -139,7 +139,7 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
     · obtain ⟨rfl,rfl⟩ := cut
       have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
       rw [arguments.scan.eq_1,dif_pos inside,cur.scalarAt,value]
-      have next := ih (before := []) (args := args.push (String.mk before).trim) (d := 0)
+      have next := ih (before := []) (args := (String.mk before).trim :: args) (d := 0)
         cur.tail (by simp) end_
       cases full : (String.mk before).trim.isEmpty <;>
         simp [and_assoc,full,Parts.comma,trimmed,next,throw,List.append_assoc]
