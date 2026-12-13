@@ -101,6 +101,12 @@ pub fn split_marks(edit bytes:mutbytes, cut:word):word !{spawn}
     err, err => return 0
     unstarted => return 4
 
+fn copy_head(edit dst:mutbytes, source:bytes)
+  dst[0] = source[0]
+
+pub fn distribute(edit dst:mutbytes, source:bytes, cut:word) !{spawn}
+  invoke parallel copy_head(edit dst[..cut], source) | copy_head(edit dst[cut..], source)?
+
 mobile record Paint code:u8 derive copy
 
 fn paint_left(val color:Paint, edit dst:mutbytes):word

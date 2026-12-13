@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Rights
 import Vive.Core.Reference.Interleaving.Windows
+import Vive.Core.Reference.Interleaving.WindowSources
 import Vive.Core.CallTargets
 
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -15,33 +16,81 @@ def Windows (xs : List Nat) (ws : List CallWindow) :=
 
 instance (xs ws) : Decidable (Windows xs ws) := by unfold Windows; infer_instance
 
+structure InputRange where
+  slot : Nat
+  size : Nat
+  window? : Option CallWindow
+
 /-- Distinct inputs inherit the caller's separation. For a repeated
     actual, separation comes from the same preflight operands as Core. -/
-def Division (rs : List Record) (q f : CheckedProc) (xs : List Nat) (ws : List CallWindow)
-    (g : CheckedProc) (ys : List Nat) (vs : List CallWindow) (cross : Bool) :=
-  ∀ (i : Fin xs.length) (j : Fin ys.length), (cross = true ∨ i.val ≠ j.val) → Incompatible f i g j →
-    if xs[i] = ys[j] then width rs f.decl i = 1 ∧ width rs g.decl j = 1 ∧
-      windowsApart (Entry.window ws i) (Entry.window vs j) = true
-    else Incompatible q xs[i] q ys[j] = true ∧
-      width rs f.decl i = width rs q.decl xs[i] ∧ width rs g.decl j = width rs q.decl ys[j]
+def InputRange.apart (x y : InputRange) (rs : List Record) (q : CheckedProc) :=
+  if x.slot = y.slot then x.size = 1 ∧ y.size = 1 ∧ windowsApart x.window? y.window? = true
+  else Incompatible q x.slot q y.slot = true ∧ x.size = width rs q.decl x.slot ∧ y.size = width rs q.decl y.slot
 
-instance (rs q f xs ws g ys vs cross) : Decidable (Division rs q f xs ws g ys vs cross) := by
-  unfold Division; infer_instance
+instance (x y rs q) : Decidable (InputRange.apart x y rs q) := by unfold InputRange.apart; infer_instance
 
-def Gates (rs : List Record) (q : CheckedProc) (gate : Parallel.Site) (left right : CheckedProc) : Prop :=
-  Division rs q left gate.left.slots [] right gate.right.slots [] true ∧
-  Division rs q right gate.right.slots [] left gate.left.slots [] true
+abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 
-instance (rs q gate l r) : Decidable (Gates rs q gate l r) := by unfold Gates; infer_instance
+/-- The same sources can be compared within one call or between
+    sibling frames. Only conflicts require both sources to be known. -/
+def Division (rs : List Record) (q f : CheckedProc) (xs : InputRanges n)
+    (g : CheckedProc) (ys : InputRanges m) (cross : Bool) :=
+  ∀ (i : Fin n) (j : Fin m), (cross = true ∨ i.val ≠ j.val) → Incompatible f i g j →
+    (xs i).any fun a => (ys j).any fun b => decide (a.apart b rs q)
+
+instance (rs q f g cross) (xs : InputRanges n) (ys : InputRanges m) :
+    Decidable (Division rs q f xs g ys cross) := by unfold Division; infer_instance
+
+def callRanges (rs : List Record) (f : CheckedProc) (xs : List Nat) (ws : List CallWindow) : InputRanges xs.length :=
+  fun i => some ⟨xs[i],width rs f.decl i,Entry.window ws i⟩
+
+abbrev Selections (rs : List Record) (q child : CheckedProc) (xs : List Nat) (ws : List CallWindow) :=
+  let inputs := callRanges rs child xs ws
+  Division rs q child inputs child inputs false
+
+abbrev Carrier := Nat → Nat → Option InputRange
+
+def incoming (p : Checked) (parent : CheckedProc) : Carrier := fun slot size =>
+  (incomingSlot? p parent slot).map fun src => ⟨src,size,none⟩
+
+/-- Resolve unchanged descriptors before following returned grants. -/
+def returnedGrants (p : Checked) (parent child : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier :=
+  fun slot size => incoming p parent slot size <|>
+    (windowSource? p child xs ws slot size).map fun src =>
+      ⟨xs[src]!,width p.records child.decl src,Entry.window ws src⟩
+
+def Carrier.worker (source : Carrier) (rs : List Record) (f : CheckedProc) (arm : Parallel.Arm) :
+    InputRanges arm.slots.length := fun i => source arm.slots[i] (width rs f.decl i)
+
+abbrev Gates (source : Carrier) (rs : List Record) (q : CheckedProc) (gate : Parallel.Site) (l r : CheckedProc) :=
+  let x := source.worker rs l gate.left
+  let y := source.worker rs r gate.right
+  Division rs q l x r y true ∧ Division rs q r y l x true
+
+def windowGrants (p : Checked) (parent : CheckedProc) (gate : Parallel.Site) (l r child : CheckedProc)
+    (xs : List Nat) (ws : List CallWindow) :=
+  decide (Windows xs ws ∧ Gates (returnedGrants p parent child xs ws) p.records parent gate l r)
+
+/-- Every incoming edge to the dispatch must complete a checked call. -/
+def publishedBy (p : Checked) (at_ : Nat) (accept : CheckedProc → List Nat → List CallWindow → Bool) : Instr → Bool
+  | .jump k => k != at_
+  | .step op y n => n != at_ && (y != at_ || match op with
+      | .call name _ xs ws => (p.findProc? name).any fun f => f.decl.nativeLeaf.isNone && accept f xs ws
+      | _ => false)
+  | _ => true
+
+def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site) (l r : CheckedProc) :=
+  decide (Gates (incoming p q) p.records q gate l r) ||
+    (pc != 0 && q.code.all (publishedBy p pc (windowGrants p q gate l r)))
 
 def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Bool :=
   match q.code[pc]? with
   | some (.step (.call name _ xs ws) ..) => (p.findProc? name).any fun child =>
       !reaches.contains child.decl.name || (reaches.contains q.decl.name && xs.length == child.decl.args.length && decide (Windows xs ws) &&
-        decide (Division p.records q child xs ws child xs ws false))
+        decide (Selections p.records q child xs ws))
   | some (.step .joinStart ..) => reaches.contains q.decl.name && (Parallel.site q pc).toOption.any fun gate =>
       (p.findProc? gate.left.name).any fun l => (p.findProc? gate.right.name).any fun r =>
-        decide (Gates p.records q gate l r)
+        grantedGate p q pc gate l r
   | _ => true
 
 private def dividedSites (p : Checked) (names reaches : List String) :=
@@ -75,5 +124,45 @@ theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Register
   have member := List.all_eq_true.mp cert.closed name whereAt
   simp only [resolved,Option.any_some] at member
   exact List.all_eq_true.mp member pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp atPC).1)
+
+/-- Recover the actual completed call, even if several control edges
+    can enter the same dispatch. -/
+theorem Path.afterCall {accept : CheckedProc → List Nat → List CallWindow → Bool} {goal : Prop}
+    (steps : Path p policy q start pc s) (nonzero : pc ≠ 0)
+    (prior : q.code.all (publishedBy p pc accept))
+    (post : ∀ {k before xs ws actual parents child j out},
+      Path p policy q start k before →
+      prepareCall before xs ws = .ok (some (actual,parents)) →
+      Path p policy child (entrySlots child actual) j out → child.code[j]? = some (.ret true) → accept child xs ws →
+      s = restoreArgs (moveArgs before xs) xs (restoreParents parents out) → goal) : goal := by
+  have checked {k : Nat} {ins} (at_ : q.code[k]? = some ins) : publishedBy p pc accept ins := by
+    obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp at_
+    exact Array.all_eq_true.mp prior _ bound
+  cases steps with
+  | entry => contradiction
+  | jump _ site | denied _ site | windowRefused _ site =>
+    have link := checked site
+    simp [publishedBy] at link
+  | op _ site ran =>
+    have link := checked site
+    simp only [publishedBy,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at link
+    split at link
+    · have only := link.2.resolve_left (by simp)
+      split at only <;> contradiction
+    · exact (link.1 rfl).elim
+  | scheduled _ site observed =>
+    have link := checked site
+    cases observed <;> simp [publishedBy] at link <;> split at link <;> simp at link
+  | native _ site _ resolved leaf =>
+    have link := checked site
+    simp [publishedBy,Checked.findProc?_eq,resolved,leaf] at link
+    split at link <;> simp at link
+  | call past site prep resolved body exitAt =>
+    have link := checked site
+    simp only [publishedBy,Checked.findProc?_eq,resolved,Option.any_some,Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at link
+    split at link
+    next good =>
+      exact post past prep body (good ▸ exitAt) (link.2.resolve_left (by simp)).2 rfl
+    next => exact (link.1 rfl).elim
 
 end Vive.Core.Reference.Interleaving.Hosted

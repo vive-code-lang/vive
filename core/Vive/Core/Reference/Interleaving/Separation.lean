@@ -25,40 +25,118 @@ theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots 
   rw [CallInventory.value_eq_join,same j rhs,← CallInventory.value_eq_join] at b
   exact safe i j ne views x y a b
 
-theorem Division.transfer (ok : Division rs q f xs ws g ys vs cross)
-    (before : ExclusiveArgs rs q s) (l : Windows xs ws) (r : Windows ys vs)
-    (first : prepareCall s xs ws = .ok (some (lhs,lp)))
-    (last : prepareCall s ys vs = .ok (some (rhs,rp))) : Divided rs f lhs g rhs cross := by
-  intro i j different needed x y a b region pos u v
-  let k : Fin xs.length := ⟨i, by rw [←prepare_size first]; exact Ownership.inFrame a⟩
-  let t : Fin ys.length := ⟨j, by rw [←prepare_size last]; exact Ownership.inFrame b⟩
-  obtain ⟨_,xAt,xView⟩ := Entry.projected first l.1 l.2 k a
-  obtain ⟨_,yAt,yView⟩ := Entry.projected last r.1 r.2 t b
-  have rule := ok k t different needed
-  by_cases same : xs[k] = ys[t]
-  · rw [if_pos same] at rule
+private def InputRange.hit (a : InputRange) (s : Slots) (region : ByteRegion) (pos : Nat) :=
+  ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Entry.Portion s parent x a.window? ∧
+    covers (Objects.scale x a.size) region pos
+
+private theorem InputRange.apart.excludes (rule : InputRange.apart a b rs q)
+    (before : ExclusiveArgs rs q s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
+  obtain ⟨_,_,xAt,xView,u⟩ := left
+  obtain ⟨_,_,yAt,yView,v⟩ := right
+  unfold InputRange.apart at rule
+  split at rule
+  next same =>
     rw [same,yAt] at xAt
     cases xAt
-    rw [show width rs f.decl i = 1 from rule.1,Objects.bytes] at u
-    rw [show width rs g.decl j = 1 from rule.2.1,Objects.bytes] at v
+    rw [rule.1,Objects.bytes] at u
+    rw [rule.2.1,Objects.bytes] at v
     exact xView.apart yView rule.2.2 u v
-  · rw [if_neg same] at rule
-    apply before _ _ (.inr same) rule.1 _ _ xAt yAt region pos
-    · rw [←rule.2.1]
-      exact Objects.narrowed xView.within u
-    · rw [←rule.2.2]
-      exact Objects.narrowed yView.within v
+  next different =>
+    rw [rule.2.1] at u
+    rw [rule.2.2] at v
+    exact before _ _ (.inr different) rule.1 _ _ xAt yAt region pos
+      (Objects.narrowed xView.within u) (Objects.narrowed yView.within v)
+
+private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
+  args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →
+    covers (Objects.scale x (width rs q.decl i)) r pos → src.hit s r pos
+
+private theorem Division.transfer (ok : Division rs q f xs g ys cross)
+    (before : ExclusiveArgs rs q s) (first : Received xs rs f s lhs) (last : Received ys rs g s rhs) :
+    Divided rs f lhs g rhs cross := by
+  intro i j different needed x y a b region pos u v
+  let k := Fin.mk i (first.1 ▸ Ownership.inFrame a)
+  let t := Fin.mk j (last.1 ▸ Ownership.inFrame b)
+  have pair := ok k t different needed
+  cases l : xs k <;> simp only [l,Option.any_none,Option.any_some,Bool.false_eq_true] at pair
+  cases r : ys t <;> simp only [r,Option.any_none,Option.any_some,Bool.false_eq_true,decide_eq_true_eq] at pair
+  exact pair.excludes before (first.2 k _ l x region pos a u) (last.2 t _ r y region pos b v)
+
+private theorem receivedCall (windowed : Windows xs ws) (prep : prepareCall s xs ws = .ok (some (args,parents))) :
+    Received (callRanges rs f xs ws) rs f s args := by
+  refine ⟨prepare_size prep,?_⟩
+  intro i src chosen x region pos value touch
+  cases chosen
+  obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i value
+  exact ⟨root,x,source,portion,touch⟩
 
 def Distributed (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : CheckedProc) :=
   let x := gather a.frame.slots gate.left
   let y := gather a.frame.slots gate.right
   Divided rs l x r y true ∧ Divided rs r y l x true
 
-theorem Gates.split {a : Activation} (ok : Gates rs a.frame.proc gate l r)
-    (before : ExclusiveArgs rs a.frame.proc a.frame.slots) : Distributed rs a gate l r := by
-  have all (xs : List Nat) : Windows xs [] := by simp [Windows]
-  exact ⟨ok.1.transfer before (all _) (all _) (prepare_empty _ _) (prepare_empty _ _),
-    ok.2.transfer before (all _) (all _) (prepare_empty _ _) (prepare_empty _ _)⟩
+private def Carrier.supplies (source : Carrier) (s t : Slots) :=
+  ∀ slot n src, source slot n = some src → ∀ v r pos, t[slot]! = some (.byteView v) →
+    covers (Objects.scale v n) r pos → src.hit s r pos
+
+private theorem Carrier.supplies.gather (supplied : Carrier.supplies source s t) :
+    Received (source.worker rs f arm) rs f s (gather t arm) := by
+  refine ⟨by simp [Interleaving.gather],?_⟩
+  intro i src chosen x region pos value touch
+  exact supplied _ _ _ chosen _ _ _ ((gather_at t arm i).symm.trans value) touch
+
+private theorem Gates.split (ok : Gates source rs a.frame.proc gate l r)
+    (before : ExclusiveArgs rs a.frame.proc s) (supply : source.supplies s a.frame.slots) :
+    Distributed rs a gate l r :=
+  ⟨ok.1.transfer before supply.gather supply.gather,ok.2.transfer before supply.gather supply.gather⟩
+
+private theorem IncomingSlots.supplies (inputs : IncomingSlots p q t) (same : SameSlots q s t) :
+    (incoming p q).supplies s t := by
+  intro slot n src chosen v region pos seen touch
+  obtain ⟨i,hit,rfl⟩ := Option.map_eq_some.mp chosen
+  obtain ⟨held,value⟩ := inputs slot i v hit seen
+  rw [CallInventory.value_eq_join,same i held,←CallInventory.value_eq_join] at value
+  exact ⟨v,v,value,rfl,touch⟩
+
+private theorem suppliesReturned (windowed : Windows xs ws) (success : child.code[pc]? = some (.ret true))
+    (prep : prepareCall s xs ws = .ok (some (args,parents))) (body : Path p policy child (entrySlots child args) pc ret)
+    (eq : t = restoreArgs (moveArgs s xs) xs (restoreParents parents ret))
+    (inputs : (incoming p parent).supplies s t) : (returnedGrants p parent child xs ws).supplies s t := by
+  intro slot n src chosen v region pos seen touch
+  unfold returnedGrants at chosen
+  cases old : incoming p parent slot n with
+  | some input =>
+    simp only [old] at chosen
+    cases chosen
+    exact inputs slot n _ old v region pos seen touch
+  | none =>
+    simp only [old] at chosen
+    obtain ⟨j,hit,rfl⟩ := Option.map_eq_some.mp chosen
+    have grant := (Option.filter_eq_some.mp hit).2
+    simp only [Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at grant
+    obtain ⟨u,actual,within⟩ := LoanSplit.returned grant.2 prep grant.1.1 body success v (eq ▸ seen)
+    rw [←grant.1.2] at touch
+    let i : Fin xs.length := ⟨j, grant.1.1⟩
+    obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i actual
+    exact ⟨root,u,by simpa [getElem!_pos xs j i.isLt] using source,portion,Objects.narrowed within touch⟩
+
+private theorem granted_split (here : Live source p names policy root args a)
+    (safe : Control p names mode) (stable : views p names)
+    (ok : grantedGate p a.frame.proc a.frame.pc gate l r)
+    (before : ExclusiveArgs p.records a.frame.proc a.frame.slots) : Distributed p.records a gate l r := by
+  have inputs := here.incoming safe stable
+  rcases Bool.or_eq_true_iff.mp ok with direct | indirect
+  · exact (of_decide_eq_true direct).split before (inputs.supplies .refl)
+  obtain ⟨pc,edges⟩ := Bool.and_eq_true_iff.mp indirect
+  obtain ⟨initial,stack,hist⟩ := here.history
+  have known := here.site.known
+  apply Path.afterCall hist (bne_iff_ne.mp pc) edges
+  intro k s xs ws actual parents child j out past prep body success release eq
+  obtain ⟨both,grants⟩ := of_decide_eq_true release
+  have same : SameSlots a.frame.proc s a.frame.slots := fun _ held =>
+    (Path.descriptor hist safe stable known held).trans (past.descriptor safe stable known held).symm
+  have distinct := before.preserves (fun _ held => (same _ held).symm)
+  exact grants.split distinct (suppliesReturned both success prep body eq (inputs.supplies same))
 
 def Partitions.requires (plan : Partitions p names) (q : CheckedProc) (s : Slots) :=
   q.decl.name ∈ plan.reaches → ExclusiveArgs p.records q s
@@ -67,7 +145,7 @@ private theorem Partitions.link {pc : Nat} (cert : Partitions p names) (known : 
     (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
     (target : p.findProc? name = some child) (needed : child.decl.name ∈ cert.reaches) :
     q.decl.name ∈ cert.reaches ∧ xs.length = child.decl.args.length ∧ Windows xs ws ∧
-      Division p.records q child xs ws child xs ws false := by
+      Selections p.records q child xs ws := by
   have h := cert.site known atPC
   simpa only [partitionSite,atPC,target,Option.any_some,List.contains_iff_mem.mpr needed,
     Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] using h
@@ -78,19 +156,21 @@ theorem Partitions.transfer {pc : Nat} (cert : Partitions p names) (known : Regi
     cert.requires child actual := by
   intro needed
   obtain ⟨parent,_,valid,passed⟩ := cert.link known atPC target needed
-  exact passed.transfer (allowed parent) valid valid prepared prepared
+  exact passed.transfer (allowed parent) (receivedCall valid prepared) (receivedCall valid prepared)
 
-theorem Partitions.split (cert : Partitions p names) (known : Registered p names a.frame.proc)
+theorem Partitions.split (cert : Partitions p names) (here : Live source p names policy root args a)
+    (safe : Control p names mode) (stable : views p names)
     (allowed : cert.requires a.frame.proc a.frame.slots)
     (dispatch : Parallel.site a.frame.proc a.frame.pc = .ok gate)
     (left : Machine.findProc p gate.left.name = .ok l) (right : Machine.findProc p gate.right.name = .ok r) :
     Distributed p.records a gate l r ∧
       cert.requires l (gather a.frame.slots gate.left) ∧ cert.requires r (gather a.frame.slots gate.right) := by
   obtain ⟨_,site,⟨_,ls⟩,⟨_,rs,_⟩⟩ := ParallelReturn.site_calls _ _ _ dispatch
+  have known := here.site.known
   have cut := cert.site known site
   simp only [partitionSite,site,dispatch,Bool.and_eq_true,List.contains_iff_mem,Except.toOption,Option.any_some,
     found left,found right,decide_eq_true_eq] at cut
-  exact ⟨cut.2.split (allowed cut.1),cert.transfer known allowed ls (found left) (prepare_empty _ _),
+  exact ⟨granted_split here safe stable cut.2 (allowed cut.1),cert.transfer known allowed ls (found left) (prepare_empty _ _),
     cert.transfer known allowed rs (found right) (prepare_empty _ _)⟩
 
 theorem Partitions.current (cert : Partitions p names) (input : Registered p names root)
@@ -159,7 +239,7 @@ theorem Visits.isolated (live : Visits source p names policy q args t)
     | nil =>
       cases seen
       have args := plan.current input safe views given here
-      have cut := (plan.split here.site.known args site lf rf).1
+      have cut := (plan.split here safe views args site lf rf).1
       obtain ⟨l,r⟩ := here.site.dispatch site lf rf
       exact ⟨cut.1.nonoverlap l.2 r.2,cut.2.nonoverlap r.2 l.2⟩
   | done =>
@@ -170,7 +250,7 @@ theorem Visits.isolated (live : Visits source p names policy q args t)
   | joining here site lf rf _ _ l r =>
     obtain ⟨lc,rc⟩ := here.site.dispatch site lf rf
     have args := plan.current input safe views given here
-    obtain ⟨_,la,ra⟩ := plan.split here.site.known args site lf rf
+    obtain ⟨_,la,ra⟩ := plan.split here safe views args site lf rf
     intro path _ _ _ _ seen
     cases path with
     | nil => contradiction

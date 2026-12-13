@@ -4,7 +4,7 @@ import Vive.Core.Optimize.ReturnBounds.Frame
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Native.Transfers.Separation.Views
 import Vive.Core.CallFrameProof
-import Vive.Core.Reference.ByteOrigin.Route
+import Vive.Core.Reference.Interleaving.ByteSteps
 
 namespace Vive.Core.LoanSplit
 open Reference Native.Transfers.Separation Analysis.Reachable
@@ -110,19 +110,15 @@ theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := b
 
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
-  obtain ⟨dst,src,x,n,series⟩ := win
-  obtain ⟨v,read,next⟩ := Result.bind_ok raw
-  obtain ⟨_,_,next⟩ := Result.bind_ok next
-  obtain ⟨first,_,done⟩ := Result.bind_ok next
-  split at done <;> cases done
-  · rename_i child range _
-    cases first <;> try contradiction
-    intro w hit
-    rcases (ByteOrigin.Present.here hit).set with ⟨_,here⟩ | ⟨bad,_⟩
-    · cases here.view
-      exact ⟨v,readByteView_iff.mp read,ByteView.window_within range⟩
-    · contradiction
-  · contradiction
+  rcases Interleaving.Hosted.window_effect raw with ⟨bad,_⟩ | ⟨v,child,_,read,write,inside⟩
+  · rw [bad] at ok; contradiction
+  intro w seen
+  rw [write] at seen
+  have bound := Ownership.inFrame seen
+  simp [Array.set!_eq_setIfInBounds] at bound
+  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at seen
+  subst w
+  exact ⟨v,read,inside⟩
 
 private theorem lens (input output : Nat) :
     Valid ⟨input,output,output⟩ p (opens input output) (fun x y _ => Descends x y) := by
@@ -148,7 +144,7 @@ private theorem published (result : output? xs ws j = some dst)
     have restored := ReturnBounds.actual_slot result _ _ held
     rwa [restoreParents_other _ _ (prepare_plain done outside).2] at restored
 
-private theorem returned (ok : lent q xs ws i dst)
+theorem returned (ok : lent q xs ws i dst)
     (done : prepareCall u xs ws = .ok (some (args,parents))) (pos : i < xs.length)
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
     (exit : q.code[ret]? = some (.ret true)) :

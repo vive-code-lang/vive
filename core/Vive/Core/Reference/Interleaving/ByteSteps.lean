@@ -52,9 +52,9 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
   obtain ⟨backed,equal⟩ := Backing.unchanged raw ordinary (fun _ _ _ _ eq => store ⟨_,_,_,_,eq⟩) safe valid
   exact ⟨backed,fun _ _ => by rw [equal]⟩
 
-private theorem at_window (ran : runOp policy s m (.openWindow win) = .ok out) :
-    out.slots = s ∨ ∃ v u, s[win.source]! = some (.byteView v) ∧
-      out.slots = s.set! win.dst (some (.byteView u)) ∧ (∀ r i, covers u r i → covers v r i) := by
+theorem window_effect (ran : runOp policy s m (.openWindow win) = .ok out) :
+    (out.ok = false ∧ out.slots = s) ∨ ∃ v u, out.ok = true ∧ s[win.source]! = some (.byteView v) ∧
+      out.slots = s.set! win.dst (some (.byteView u)) ∧ ByteOrigin.Within v u := by
   obtain ⟨dst,src,x,n,series⟩ := win
   obtain ⟨v,read,next⟩ := Result.bind_ok ran
   obtain ⟨_,_,next⟩ := Result.bind_ok next
@@ -62,8 +62,8 @@ private theorem at_window (ran : runOp policy s m (.openWindow win) = .ok out) :
   split at done <;> cases done
   · rename_i child found _
     cases first <;> try contradiction
-    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside (ByteView.window_within found) hit⟩
-  · exact .inl rfl
+    exact .inr ⟨v,child,rfl,viewAt read,rfl,ByteView.window_within found⟩
+  · exact .inl ⟨rfl,rfl⟩
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)
     (edit : editable q.decl target → k.permits (Objects.scale v (width p.records q.decl target))) (fresh : target ∈ retires q → v.region ≠ k.view.region) :
@@ -141,10 +141,10 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     exact Watch.release was [target] j v live
   · rename_i win _ _ ins
     cases ins
-    rcases at_window raw with same | ⟨parent,child,seen,write,within⟩
+    rcases window_effect raw with ⟨_,same⟩ | ⟨parent,child,_,seen,write,within⟩
     · exact was j v (same ▸ live)
     rw [write] at live
-    exact Watch.window was rights accept seen (by simpa using within) live
+    exact Watch.window was rights accept seen (by simpa using (fun r i h => covers.inside (r := r) (i := i) within h)) live
   · rename_i dst src _ _ repr _ _ ins
     cases ins
     rcases Objects.opened raw with same | ⟨parent,child,seen,write,within⟩

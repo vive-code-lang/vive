@@ -56,18 +56,14 @@ theorem Routed.move (had : s[j]! = x) :
 
 theorem Routed.window (ran : runOp policy s m (.openWindow win) = .ok out) :
     Routed s out.slots i (if out.ok && i == win.dst then [win.source] else [i]) := by
-  obtain ⟨dst,src,x,n,series⟩ := win
-  obtain ⟨v,read,next⟩ := Result.bind_ok ran
-  obtain ⟨_,_,next⟩ := Result.bind_ok next
-  obtain ⟨first,_,done⟩ := Result.bind_ok next
-  split at done <;> cases done
-  · rename_i child range _
-    cases first <;> try contradiction
-    intro w present
-    rcases present.set with ⟨chosen,here⟩ | ⟨other,old⟩
-    · cases here.view
-      exact ⟨src,by simp [chosen],v,Present.here (readByteView_iff.mp read),ByteView.window_within range⟩
-    · exact ⟨i,by simp [other],.same old⟩
-  · exact .kept rfl
+  rcases Interleaving.Hosted.window_effect ran with ⟨bad,same⟩ | ⟨u,v,ok,read,write,inside⟩
+  · simp only [bad,Bool.false_and,Bool.false_eq_true,↓reduceIte,same]
+    exact .kept rfl
+  rw [ok,write]
+  intro w present
+  rcases present.set with ⟨chosen,here⟩ | ⟨other,old⟩
+  · cases here.view
+    exact ⟨_,by simp [chosen],u,.here read,inside⟩
+  · exact ⟨i,by simp [other],.same old⟩
 
 end Vive.Core.Reference.ByteOrigin
