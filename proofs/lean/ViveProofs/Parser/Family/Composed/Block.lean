@@ -10,7 +10,7 @@ open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies Expand
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
-open Vive.Surface.Frame.FamilyOutput (nested relativeRows)
+open Vive.Surface.Frame.FamilyOutput (readBody relativeRows)
 open Vive.Surface.Frame.FamilyBody (visible)
 open Vive.Core.Result (bind_ok)
 
@@ -28,15 +28,21 @@ def Child (body : FamilyBody) (first : Nat) (f : Vive.Surface.Frame.Family) (sub
 
 theorem located {r : Except String α} : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
 
+def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
+    (first : Nat) (f : Vive.Surface.Frame.Family) : Except String StaticBlock := do
+  return ⟨f,← readBody path body lines first⟩
+
 theorem nested_iff : nested path body (relativeRows body) first f = .ok sub ↔ Child body first f sub := by
   constructor
   · intro h
-    obtain ⟨part,ok,eq⟩ := bind_ok h
+    obtain ⟨block,found,eq⟩ := bind_ok h
+    obtain ⟨part,ok,moved⟩ := bind_ok found
+    cases Except.ok.inj moved
     exact ⟨part,Body.read_iff.mp (located.mp ok),Except.ok.inj eq⟩
   · rintro ⟨part,ok,rfl⟩
     have read := (Body.read_iff (path:=path)).mpr ok
     unfold relative at read
-    simp only [nested, relativeRows, Thunk.get, read,Except.mapError,bind,Except.bind]
+    simp only [nested,readBody,relativeRows, Thunk.get, read,Except.mapError,bind,Except.bind]
     rfl
 
 theorem Child.bounds (h : Child body first f b) :

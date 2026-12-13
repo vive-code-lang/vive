@@ -8,7 +8,7 @@ open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies Expand
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 namespace Composed
-open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows directive nested relativeRows enter dedent)
+open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows directive relativeRows Writer BodyView bodyView enter dedent)
 open Output (Flow)
 
 def beginBlock (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (s : Buffer) :=
@@ -28,15 +28,31 @@ theorem close_flow (s : Buffer) (group n) : Flow s (closing group n) (endBlock g
   apply Output.flow_iff.mp
   cases group <;> rfl
 
+/-- Reuse preserves both readers, including failures while reading
+    a header or validating a child block. -/
+theorem bodyView_eq (w body repeated) : bodyView w body repeated = bodyView w body := by
+  cases repeated
+  · rfl
+  · simp only [bodyView,Bool.false_eq_true,if_false,if_true]
+    congr 1 <;> funext i
+    · simp only [Vive.Surface.Frame.CodeProjection.RowIndex.deferred,Thunk.get,Projection.headers_eq]
+    · simp only [Vive.Surface.Frame.CodeProjection.RowIndex.value,Thunk.get,Projection.index_eq]
+
+theorem view_child (w : Writer) (body first f) : (bodyView w body).nested first f = do
+    let sub ← nested w.path body (relativeRows body) first f
+    w.check sub.body
+    return sub := by
+  simp [bodyView,BodyView.nested,nested,bind_assoc]
+
 def perform (r : Rules) (task : Task) (s : Buffer) :=
   match task with
-  | .copies b env vs => vs.foldlM (fun out v => copyRows r.writer b.body (relativeRows b.body)
+  | .copies b env vs => vs.foldlM (fun out v => copyRows r.writer b.body (bodyView r.writer b.body)
       (extend b env v) (r.writer.groupSite? b.body) out) s
-  | .group body env => copyRows r.writer body (relativeRows body) env (r.writer.groupSite? body) s
-  | .rows body env i prev => selectionRows r.writer body (relativeRows body) env i s prev
+  | .group body env => copyRows r.writer body (bodyView r.writer body) env (r.writer.groupSite? body) s
+  | .rows body env i prev => selectionRows r.writer body (bodyView r.writer body) env i s prev
 
 theorem all_eq {r : Rules} : selections r.writer b env s = perform r (all b env) s := by
-  rw [selections,←Array.foldlM_toList,Array.toList_zipIdx]
+  rw [selections,bodyView_eq,←Array.foldlM_toList,Array.toList_zipIdx]
   rfl
 
 theorem cons_eq : perform r (.copies b env (v::vs)) s =
@@ -82,7 +98,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
         let after := endBlock (grouped body r.writer.mask i) n mid
         perform r (.rows body env (afterBlock body sub) test) after) := by
   rw [perform,selectionRows,if_neg (Nat.not_le_of_lt live),pure_bind]
-  simp only [all_eq,beginBlock,grouped]
+  simp only [all_eq,beginBlock,grouped,view_child,bind_assoc,pure_bind]
   by_cases h : Vive.Source.Bodies.isNamespace (directive body r.writer.mask i) <;> simp only [h, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 theorem Trace.executes (h : Trace r task rows) (s : Buffer) :

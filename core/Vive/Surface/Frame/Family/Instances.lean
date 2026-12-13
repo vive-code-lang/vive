@@ -29,14 +29,14 @@ def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body ma
 /-- Sibling blocks and copies of a table share one deindented view. -/
 def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map fun row => row.drop (min body.indent (FamilyBody.padding row))
 
-def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
-    (first : Nat) (f : Family) : Except String StaticBlock := do
+def readBody (path : String) (body : FamilyBody) (lines : Thunk (Array String))
+    (first : Nat) : Except String FamilyBody := do
   let origin := fun n => some ({number := body.first+n, changes := [⟨0,body.indent,0⟩]} : RowOrigin)
   let part ← (FamilyBody.read path lines.get first).mapError (LocatedMessage.locate origin (some path))
   let indent := body.indent + part.indent
-  return ⟨f,{
+  return {
     first := body.first+part.first,stop := body.first+part.stop,indent,
-    rows := (body.rows.extract part.first part.stop).map (FamilyBody.visible indent)}⟩
+    rows := (body.rows.extract part.first part.stop).map (FamilyBody.visible indent)}
 
 /-- The next selector reads the enclosing bindings in these physical
     rows. A literal name belongs to its provider. A substituted name
@@ -118,6 +118,28 @@ structure Writer where
   check : FamilyBody → Except String Unit := fun _ => pure ()
   site : Option Nat := none
 
+structure BodyView where
+  header : Nat → CodeProjection.Header
+  child : Nat → Except String FamilyBody
+
+/-- Copies share headers and validated child blocks at their original
+    margins. Read each child on first use. Row bindings remain separate. -/
+def bodyView (w : Writer) (body : FamilyBody) (repeated := false) : BodyView :=
+  let lines := relativeRows body
+  let child := fun i => do
+    let part ← readBody w.path body lines i
+    w.check part
+    return part
+  if repeated then
+    let headers := Thunk.mk fun _ => CodeProjection.headers w.path body.rows 0 body.rows.size
+    let children := Thunk.mk fun _ =>
+      CodeProjection.RowIndex.of (fun i => Thunk.mk fun _ => child i) 0 body.rows.size
+    ⟨CodeProjection.RowIndex.deferred headers,CodeProjection.RowIndex.value children⟩
+  else ⟨CodeProjection.readHeader w.path body.rows,child⟩
+
+def BodyView.nested (v : BodyView) (first : Nat) (f : Family) : Except String StaticBlock := do
+  return ⟨f,← v.child first⟩
+
 /-- A namespace renders its body once without introducing a template binding. -/
 def once : Family := {names := #[],rows := #[#[]]}
 
@@ -129,11 +151,12 @@ def Writer.groupSite? (w : Writer) (body : FamilyBody) :=
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
 def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : InstanceScope)
-    (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
+    (i : Nat) (previous : Option Bool) (read := CodeProjection.readHeader w.path body.rows) :
+    Except String (Option (Nat × FamilyDirective.Action)) :=
   if Source.Bodies.isNamespace head then .ok (some (i+1, .rows once none))
   else if FamilyDirective.starts head "static" then
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
-    (CodeProjection.action (env.codes w.codes) w.path body.rows i env.values previous).mapError
+    (CodeProjection.action (env.codes w.codes) w.path body.rows i env.values previous read).mapError
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 
@@ -141,48 +164,47 @@ def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i st
   FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values
 
 mutual
-  def copyRows (w : Writer) (body : FamilyBody) (lines : Thunk (Array String))
+  def copyRows (w : Writer) (body : FamilyBody) (view : BodyView)
       (env : InstanceScope) (site? : Option Nat) (out : Buffer) : Except String Buffer := do
-    let some n := site? | selectionRows w body lines env 0 out none
-    let rows ← selectionRows w body lines env 0 (out.push (enter n)) none
+    let some n := site? | selectionRows w body view env 0 out none
+    let rows ← selectionRows w body view env 0 (out.push (enter n)) none
     return rows.push (dedent n)
   partial_fixpoint
 
   def selections (w : Writer)
       (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
-    let lines := relativeRows b.body
+    let view := bodyView w b.body (b.family.rows.size > 1)
     let site? := w.groupSite? b.body
     let selection := parent.selection b
     b.family.rows.zipIdx.foldlM (init := out) fun s row =>
       let env := selection.select row
-      copyRows w b.body lines env site? s
+      copyRows w b.body view env site? s
   partial_fixpoint
 
   def selectionRows (w : Writer)
-      (body : FamilyBody) (lines : Thunk (Array String)) (env : InstanceScope) (i : Nat) (out : Buffer)
+      (body : FamilyBody) (view : BodyView) (env : InstanceScope) (i : Nat) (out : Buffer)
       (previous : Option Bool) : Except String Buffer := do
     if i ≥ body.rows.size then return out
     let head := directive body w.mask i
-    match ← w.action head body env i previous with
+    match ← w.action head body env i previous view.header with
     | none =>
       match FamilyAssembly.leafEnd? body.rows i head with
       | some stop =>
         let rows ← FamilyAssembly.render (w.assembly body env i stop) ""
-        selectionRows w body lines env stop (rows.foldl Array.push out) none
+        selectionRows w body view env stop (rows.foldl Array.push out) none
       | none =>
         let next ← w.put head body env i out
-        selectionRows w body lines env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+        selectionRows w body view env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (stop, .binding key value) =>
-      selectionRows w body lines (env.insert key value) stop out none
+      selectionRows w body view (env.insert key value) stop out none
     | some (first, .rows f test) =>
-      let sub ← nested w.path body lines first f
-      w.check sub.body
+      let sub ← view.nested first f
       let group := Source.Bodies.isNamespace head
       let start ← if group then w.put head body env i out else pure out
       let result ← selections w sub env start
       let number := w.site.getD (body.first+i+1)
       let result := if group then result.push (dedent number) else result
-      selectionRows w body lines env (sub.body.stop-body.first) result test
+      selectionRows w body view env (sub.body.stop-body.first) result test
   partial_fixpoint
 end
 
@@ -203,7 +225,7 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env.values
       return s.push (env.record f.file body.rows[i]! row)}
-  let rows ← selectionRows writer body (relativeRows body) (InstanceScope.ofUse u line) 0
+  let rows ← selectionRows writer body (bodyView writer body) (InstanceScope.ofUse u line) 0
     (out.push (beginFamily line f)) none
   return rows.push (dedent line)
 

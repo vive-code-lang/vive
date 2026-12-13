@@ -85,22 +85,29 @@ def readHeader (path : String) (lines : Array String) (i : Nat) : Header :=
   else if FamilyDirective.staged key then .staged (Thunk.mk fun _ => selectorInput path 1 lines i)
   else .plain
 
-structure Headers where
+structure RowIndex (α : Type) where
   first : Nat
-  raw : Nat → Header
-  slots : Array Header
+  raw : Nat → α
+  slots : Array α
 
-/-- Classify each row once. Read a selector's full header on its first
-    visit and evaluate it in the current scope on every visit. -/
-def headers (path : String) (lines : Array String) (first stop : Nat) : Headers :=
-  let raw := readHeader path lines
+@[inline] def RowIndex.of (raw : Nat → α) (first stop : Nat) : RowIndex α :=
   let slots := Array.ofFn fun i : Fin (stop-first) => raw (i+first)
   ⟨first,raw,slots⟩
 
-def Headers.read (h : Headers) (i : Nat) :=
+def RowIndex.read (h : RowIndex α) (i : Nat) :=
   match (if i < h.first then none else h.slots[i-h.first]?) with
   | some input => input
   | none => h.raw i
+
+/-- Pass a stored index to the reader so copies share its first evaluation. -/
+def RowIndex.deferred (h : Thunk (RowIndex α)) (i : Nat) := h.get.read i
+
+def RowIndex.value (h : Thunk (RowIndex (Thunk α))) (i : Nat) := (h.get.read i).get
+
+/-- Classify each row once. Read a selector's full header on its first
+    visit and evaluate it in the current scope on every visit. -/
+def headers (path : String) (lines : Array String) (first stop : Nat) :=
+  RowIndex.of (readHeader path lines) first stop
 
 def action (codes : Codes) (path : String) (lines : Array String) (i : Nat)
     (env : Substitution.Bindings) (previous : Option Bool) (read := readHeader path lines) :

@@ -9,14 +9,17 @@ namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
 open Vive.Core.Result (bind_ok)
 
-theorem headers_eq (path lines first stop) : (headers path lines first stop).read = readHeader path lines := by
+theorem index_eq (raw : Nat → α) (first stop) : (RowIndex.of raw first stop).read = raw := by
   funext i
-  unfold Headers.read headers
+  unfold RowIndex.read RowIndex.of
   dsimp only
   by_cases lower : i < first
   · simp [lower]
   have at_ : i-first+first = i := by omega
   by_cases live : i-first < stop-first <;> simp [lower,Array.getElem?_ofFn,live,at_]
+
+theorem headers_eq (path lines first stop) : (headers path lines first stop).read = readHeader path lines :=
+  index_eq _ _ _
 
 /-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
