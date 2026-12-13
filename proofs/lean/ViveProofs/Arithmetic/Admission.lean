@@ -36,7 +36,7 @@ def RangeAdmission (args : List String) (d : IntDomain) : Prop :=
 theorem intRep_name_iff (name : String) (r : IntRep) :
     IntRep.ofName? name = some r ↔ name = r.spelling := by
   constructor
-  · unfold IntRep.ofName?
+  · unfold IntRep.ofName? IntRep.byName?
     split <;> intro h <;> cases h <;> rfl
   · rintro rfl
     cases r with | mk signed width => cases signed <;> cases width <;> rfl

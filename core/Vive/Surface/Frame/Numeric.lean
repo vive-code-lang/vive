@@ -93,7 +93,8 @@ def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option
   return elem.spelling
 
 def RecordShapes.numberType (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
-  if ty == "word" then ty else ((resolve ty).bind shapes.scalarReferent?).getD ty
+  if ty == "word" || (shapes.scalar? ty).isSome then ty
+  else ((resolve ty).bind shapes.scalarReferent?).getD ty
 
 structure IntegerRead where
   fit : IntegerFit

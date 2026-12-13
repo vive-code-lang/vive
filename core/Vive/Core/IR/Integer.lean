@@ -36,12 +36,21 @@ def upper (r : IntRep) : Int := IntegerBounds.upper r.signed r.bits
 def spelling (r : IntRep) := (if r.signed then "i" else "u") ++ toString r.bits
 def ctype (r : IntRep) := (if r.signed then "int" else "uint") ++ toString r.bits ++ "_t"
 
-def ofName? : String → Option IntRep
-  | "u8" => some ⟨false,.u8⟩ | "i8" => some ⟨true,.u8⟩
-  | "u16" => some ⟨false,.u16⟩ | "i16" => some ⟨true,.u16⟩
-  | "u32" => some ⟨false,.u32⟩ | "i32" => some ⟨true,.u32⟩
-  | "u64" => some ⟨false,.u64⟩ | "i64" => some ⟨true,.u64⟩
+/-- Apply the constructor to each closed representation so a lookup can
+    reuse immutable values, including the full integer domains. -/
+@[inline] def byName? (make : IntRep → α) : String → Option α
+  | "u8" => some (make ⟨false,.u8⟩) | "i8" => some (make ⟨true,.u8⟩)
+  | "u16" => some (make ⟨false,.u16⟩) | "i16" => some (make ⟨true,.u16⟩)
+  | "u32" => some (make ⟨false,.u32⟩) | "i32" => some (make ⟨true,.u32⟩)
+  | "u64" => some (make ⟨false,.u64⟩) | "i64" => some (make ⟨true,.u64⟩)
   | _ => none
+
+def ofName? : String → Option IntRep := byName? id
+
+theorem byName?_eq_map (make : IntRep → α) (n : String) :
+    byName? make n = (ofName? n).map make := by
+  unfold ofName? byName?
+  split <;> rfl
 
 /-- Interpret the low bits in two's complement for signed representations. -/
 def decode (r : IntRep) (raw : UInt64) : Int :=

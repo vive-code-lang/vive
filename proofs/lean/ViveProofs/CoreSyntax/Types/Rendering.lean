@@ -22,11 +22,12 @@ private def Formatted (name : String) (ts : List Ty) (result : Ty) :=
 
 private theorem naturalName {n : String} {r : IntRep} (hit : IntRep.ofName? n = some r) :
     (IntDomain.full r).spelling = n := by
-  unfold IntRep.ofName? at hit
+  unfold IntRep.ofName? IntRep.byName? at hit
   split at hit <;> cases hit <;> rfl
 
 private theorem builtin (h : TypeExpr.builtinAtom n = some t) : t.spelling = n := by
   unfold TypeExpr.builtinAtom at h
+  simp only [IntRep.byName?_eq_map] at h
   split at h <;> first
     | (cases h; rw [Ty.spelling,Ty.spell] <;> rfl)
     | (obtain ⟨_,pick,rfl⟩ := Option.map_eq_some'.mp h; rw [Ty.spelling,Ty.spell]; exact naturalName pick)

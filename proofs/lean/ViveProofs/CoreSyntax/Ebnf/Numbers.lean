@@ -48,7 +48,7 @@ theorem integer_type_iff (linked : Numbers g) :
     Packed g (ref "integer-type") s ↔ (IntRep.ofName? s).isSome := by
   rw [Packed.ref_iff linked.fixed]
   simp only [integer,Packed.alt_iff,Packed.lit_iff]
-  unfold IntRep.ofName?
+  unfold IntRep.ofName? IntRep.byName?
   split <;> simp_all
 
 theorem Numbers.spelling (linked : Numbers g) (r : IntRep) : Packed g (ref "integer-type") r.spelling := by

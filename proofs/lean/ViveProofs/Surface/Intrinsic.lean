@@ -13,7 +13,7 @@ def integers := ["Word","word"] ++ widths
 def names := ["Bool","bool","Bytes","bytes","Words","words"] ++ integers
 
 theorem fixed_width : (IntRep.ofName? n).isSome ↔ n ∈ widths := by
-  unfold IntRep.ofName?
+  unfold IntRep.ofName? IntRep.byName?
   split <;> simp_all [widths]
 
 theorem spelling_width (r : IntRep) : r.spelling ∈ widths := by
