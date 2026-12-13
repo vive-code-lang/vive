@@ -210,10 +210,9 @@ A dotted path identifies the whole signature. Given a binding `q.Read`,
 `fn copy:q.Read` uses it as a signature, `..q.Read` splices its inputs
 and `..left:q.Read` prefixes those inputs with `left.`. An import
 qualifier names the provider and does not prefix the input roles.
-Lenders refer to the resulting input paths. A local signature takes
-precedence over an imported group. Direct and public imports follow
-declaration family visibility, including diamond imports and ambiguity
-between distinct inherited providers. Input group dependencies must
+Lenders refer to the resulting input paths. A group and a declaration
+family with the same name can be selected or re-exported together.
+Each use picks the appropriate definition. Input group dependencies must
 be acyclic. A package template root exports the resolved parameters
 to source and archive consumers. [Input group examples](../SYNTAX.md#share-a-signature-across-procedures)
 
@@ -2143,7 +2142,7 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 ### Expand declarations at compile time
 
-A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand fragments visible through its direct imports and their public imports. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An `expand` call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. A marked role can also occupy a complete component in an address such as `(%rax,@index,4)` or a brace suffix such as `@sum{@mask}`. With `instructions .. sum:%xmm0`, a bare `sum` operand also names that register. Write `sum:!%xmm0` to declare `xmm0` as a clobber of the current target at the same time. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
+A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand its own fragments or a public fragment under a qualified or selected name. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An `expand` call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. A marked role can also occupy a complete component in an address such as `(%rax,@index,4)` or a brace suffix such as `@sum{@mask}`. With `instructions .. sum:%xmm0`, a bare `sum` operand also names that register. Write `sum:!%xmm0` to declare `xmm0` as a clobber of the current target at the same time. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
@@ -6957,8 +6956,8 @@ reports the declaration site, ordered parameters, text defaults, capture
 types, whether an indented body is required, and an `instantiate` or
 `expand` call. A published input group has kind `signature`, a
 header splice and the parameter types, loan paths, modes, literal
-defaults and field openings from its declaration. Actual arguments are checked at expansion. Local names
-shadow imports. Ambiguous re-exports have no template row. A visible
+defaults and field openings from its declaration. Actual arguments are checked at expansion. Imported template rows
+use the names visible in the entry file. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A

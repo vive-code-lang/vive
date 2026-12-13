@@ -55,20 +55,21 @@ structure Plan where
   locate : String → String
   deriving Inhabited
 
-private def dependencies (file : String) (imports : Frame.TemplateScope) (ts : Array Token) : List (String × Key) :=
+private def dependencies (file : String) (imports : Frame.TemplateScope) (key : String → String) (ts : Array Token) : List (String × Key) :=
   Id.run do
     let mut refs := []
     for i in [:ts.size] do
       if ts[i]!.text != "<captured>" then continue
       let n := ts[i+1]!.text
-      if n.startsWith ".." then refs := (n,(file,n)) :: refs
+      if n.startsWith ".." then refs := (n,(file,key n)) :: refs
       else if let some d := imports.lookup? (publicKey n) then
-        if d.inputs?.isNone then refs := (n,(d.file,publicKey n)) :: refs
+        if d.inputs?.isNone then refs := (n,(d.file,key (publicKey n))) :: refs
     return refs
 
 /-- Private groups expand to tokens in order, as in the ordinary reader.
     A public group keeps a reference to each typed group it includes. -/
-def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan) : Except String (Array Plan) := do
+def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan)
+    (key : String → String) : Except String (Array Plan) := do
   let mut plans := plans
   let mut defaults : Frame.PlaceTypes := {groups := InputTemplates.reader {imports}}
   let mut signatures : Frame.Logical.Signatures := {}
@@ -85,7 +86,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let n := raw[1]!
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
       if public_ then
-        plans := plans.push ⟨(p.path,publicKey n.text),p.types,defaults,tokens,dependencies p.path imports tokens,p.locate⟩
+        plans := plans.push ⟨(p.path,key (publicKey n.text)),p.types,defaults,tokens,dependencies p.path imports key tokens,p.locate⟩
         signatures := signatures.insert n.text (Frame.Logical.publicGroup n)
       else signatures := signatures.insert n.text (tokens.extract 2 (tokens.size-1))
   return plans

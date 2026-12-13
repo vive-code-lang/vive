@@ -72,9 +72,6 @@ structure PackageResolver where
 
 structure FileScope where
   paths : Source.ImportPaths
-  imports : List String
-  publicImports : Thunk Source.PublicImports
-  packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
   qualifiers : Std.HashMap String String := {}
   names : Std.HashMap String String := {}

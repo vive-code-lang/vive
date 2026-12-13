@@ -77,9 +77,7 @@ def Files.projectionIndex (files : Files) (select : String → Surface.Frame.Tem
           (scopes,names.foldl (fun all name => all.insert name (file,groups)) current)).1
 
 def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {})
-    (available : FamilyMap := files.availableFamilies.toOption.getD {})
-    (published := files.publishedTemplates available) : DeclarationScopes :=
+    (select := files.templateScopes files.families) : DeclarationScopes :=
   let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let declared := Headers.declarations src
@@ -89,7 +87,7 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
       else (catalogWords row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
-  (literal,Thunk.mk fun _ => files.projectionIndex (files.importedFamilies available · templates published) external literal pending)
+  (literal,Thunk.mk fun _ => files.projectionIndex select external literal pending)
 
 /-- Only a name missing from the emitted prefix needs the imported rows. -/
 def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (file : String)

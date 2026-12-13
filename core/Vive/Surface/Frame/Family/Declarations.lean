@@ -52,20 +52,10 @@ def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
-structure PublishedTemplates where
-  candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
-  visible : String → Bool := fun _ => false
-
-instance : Inhabited PublishedTemplates := ⟨{}⟩
-
-def PublishedTemplates.providers (s : PublishedTemplates) (name : String) :=
-  (s.candidates.get.getD name []).filter (s.visible ·.file)
-
-/-- An explicit family binding wins over an inherited name. Public imports
-    contribute the original definitions, coalesced by provider file. -/
+/-- A literal nested invocation uses its defining file's lexical bindings. -/
 structure TemplateScope where
   direct : DeclarationFamilies := {}
-  published : PublishedTemplates := {}
+  definitions : Std.HashMap String DeclarationFamilies := {}
   deriving Inhabited
 
 instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
@@ -73,18 +63,8 @@ instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
 def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
   {s with direct := s.direct.union defs}
 
-def PublishedTemplates.lookup? (s : PublishedTemplates) (name : String) : Option DeclarationFamily :=
-  match s.providers name with
-  | [d] => some d
-  | _ => none
-
 def TemplateScope.lookup? (s : TemplateScope) (name : String) : Option DeclarationFamily :=
-  s.direct[name]? <|> s.published.lookup? name
-
-def TemplateScope.unknown (s : TemplateScope) (name : String) : String :=
-  match s.published.providers name with
-  | a :: b :: _ => s!"ambiguous declaration family '{name}' from '{a.file}' and '{b.file}'"
-  | _ => s!"unknown declaration family '{name}'"
+  s.direct[name]?
 
 namespace DeclarationFamily
 

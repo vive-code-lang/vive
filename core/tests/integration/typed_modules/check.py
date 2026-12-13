@@ -84,6 +84,31 @@ pub fn choose(x:word) -> result:word
         assert result.returncode == 1 and error in result.stderr, result
 
 
+def typed_template_paths(work):
+    (work / "inputs.vive").write_text("""pub signature Read(n:word)
+pub family Read name
+  pub record name value:word derive copy forget
+pub fragment Add(item)
+  item +%= 2
+""")
+    (work / "reader.vive").write_text("""pub import inputs (Read as Options)
+pub signature Params ..Options
+instantiate inputs.Read(Box)
+pub fn read(..Params) -> result:Box
+  count := n
+  expand inputs.Add(count)
+  return Box(count)
+""")
+    (work / "client.vive").write_text("""import reader (Options as Params, Box)
+instantiate reader.Options(Local)
+pub fn answer(..Params) -> result:word
+  let data:Box = reader.read(n)?
+  x := Local(data.value)
+  return x.value
+""")
+    run_native_and_reference(work, work / "client.vive", "answer", [(4, 6)])
+
+
 def value_imports(work):
     for name, increment in [('alpha', 2), ('beta', 7)]:
         (work / f'{name}.vive').write_text(f"""module {name};
@@ -390,6 +415,7 @@ if __name__ == '__main__':
         selected_providers(work)
         shared_providers(work)
         typed_path_scopes(work)
+        typed_template_paths(work)
         imported_marker_names(work)
         field_markers(work)
         ordinary(work)

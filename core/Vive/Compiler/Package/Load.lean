@@ -10,22 +10,6 @@ import Vive.Core.DeferredIndex
 namespace Vive.Compiler.Package
 open Lean Core
 
-/-- A package template precedes a public file re-export. Retain the
-    spellings that a new package template could shadow after expansion. -/
-private def missingTemplates (r : SourceRequest) (files : Source.Files) : Std.HashSet String := Id.run do
-  if r.imports.isEmpty then return {}
-  let some env := files.texts.findSome? (fun (file,_) => files.frameImports[file]?) | return {}
-  let edges := (env.calls.fileScope.map (·.publicImports.get.edges)).getD {}
-  if edges.isEmpty then return {}
-  let exposed := edges.fold (init := ({} : Std.HashSet String)) fun paths _ deps => paths.insertMany deps
-  let mut names : Std.HashSet String := {}
-  for file in exposed do
-    names := names.insertMany (files.frameImports.getD file {}).ownInputs.keys
-  for (name,group) in env.published.candidates.get do
-    if group.any (exposed.contains ·.file) then names := names.insert name
-  for (name,_) in r.templateImports.getD [] do names := names.erase name
-  return names
-
 /-- A Core implementation may rename the slots of a typed interface.
     Resolve edit positions after expanding logical parameters into carriers. -/
 def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat) :=
@@ -91,8 +75,7 @@ private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String)
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
-  let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
-  let missing := if editor then {} else missingTemplates r files
+  let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
   let infos := prepared.infos.toList
   let rules := prepared.rules
   let origins := Std.HashMap.ofList (infos.flatMap fun input =>
@@ -120,7 +103,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
     IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
   let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
-  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,missing⟩
+  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,{}⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
     (overlay : Option (Std.HashMap String String) := none) (openTables? : Option OpenTables := none) : IO Admitted := do

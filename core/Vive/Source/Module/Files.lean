@@ -14,6 +14,7 @@ import Vive.ControlFlow.Forest
 namespace Vive.Source
 
 abbrev Texts := List (String × String)
+abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 
 /-- Replaying an edited header needs the original imports. The body scope
     also includes local tables whose expanded line numbers may differ. -/
@@ -36,6 +37,9 @@ structure Files where
   moduleExports : ExportIndex := {}
   exports : ExportIndex := {}
   importPlan : ImportPlan := {}
+  families : FamilyMap := {}
+  /-- Private definition scopes of templates supplied by package images. -/
+  templateBindings : Std.HashMap String Symbols := {}
   preparedFrames : Std.HashMap String FrameSource := {}
   /-- Retain the original header scope only for source replacement trials. -/
   readerInputs? : Option ReaderInputs := none
@@ -153,15 +157,29 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
   let declared := files.typeInventory file (Thunk.pure src)
   let key := files.symbolFor symbol file
   let names := fun (ns : Array String) => Analysis.toMapArray ns fun n => (n,key n)
-  let own : FileExports := {nominals := names declared.nominal}
-  let public_ : FileExports := {nominals := names declared.published}
+  let inputs := Analysis.toMapArray declared.inputs fun n => (".." ++ n,".." ++ key n)
+  let mut own : FileExports := {nominals := names declared.nominal,templates := inputs}
+  let mut public_ : FileExports := {nominals := names declared.published,templates := inputs}
+  for (n,d) in files.families.getD file {} do
+    let target := if d.exported || !files.owners.contains file then key n else
+      let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
+      key ("@" ++ relativeImport file root ++ "#" ++ n)
+    own := {own with templates := own.templates.insert n target}
+    if d.exported then public_ := {public_ with templates := public_.templates.insert n target}
   return (own,public_)
+
+def Files.availableFamilies (files : Files) : Except String FamilyMap :=
+  files.texts.foldlM (init := {}) fun available (file,src) => do
+    if Rows.any src Surface.Frame.FamilyDirective.defines then
+      return available.insert file (← Surface.Frame.declarationFamilies file src)
+    else return available
 
 def Files.bindFileNames (files : Files)
     (symbol : String → String → String := fun _ n => n) : Except String Files := do
   if !files.names.isEmpty then return files
   let importPlan ← files.planImports
-  let files := {files with importPlan}
+  let families ← files.availableFamilies
+  let files := {files with importPlan,families}
   let mut declarations : ExportIndex := {}
   let mut published : ExportIndex := {}
   for (file,src) in files.texts do
@@ -191,44 +209,21 @@ def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
 def Files.exportedFiles (files : Files) (roots : List String) : Reachable.Paths :=
   if roots.isEmpty then {} else Reachable.visit files.publicEdges {} roots
 
-def Files.publicImports (files : Files) : PublicImports :=
-  let edges := files.publicEdges
-  if edges.isEmpty then {} else .ofOrder edges {files with dependencies := edges}.importOrder
-
-abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
-
-def Files.availableFamilies (files : Files) : Except String FamilyMap :=
-  files.texts.foldlM (init := {}) fun available (file,src) => do
-    if Rows.any src Surface.Frame.FamilyDirective.defines then
-      return available.insert file (← Surface.Frame.declarationFamilies file src)
-    else return available
-
-def Files.directFamilies (files : Files) (available : FamilyMap) (file : String)
-    (external : Surface.Frame.DeclarationFamilies := {}) :
-    Surface.Frame.DeclarationFamilies :=
-  (files.dependencies.getD file []).foldl (init := external) fun families dep =>
-    match available[dep]? with
-    | none => families
-    | some defs => families.union defs
-
-/-- Index each declaration once. A name absent from the local and direct
-    scopes visits only its candidate providers, using the same public edges
-    as a short procedure name. -/
-abbrev TemplateIndex := Std.HashMap String (List Surface.Frame.DeclarationFamily)
-
-def templateIndex (available : FamilyMap) : TemplateIndex :=
-  available.fold (fun byName _ defs =>
-    defs.fold (fun idx n d => idx.insert n (d :: idx.getD n [])) byName) {}
-
-def Files.publishedTemplates (files : Files) (available : FamilyMap)
-    (published := Thunk.mk fun _ => files.publicImports)
-    (candidates := Thunk.mk fun _ => templateIndex available) (file : String) : Surface.Frame.PublishedTemplates :=
-  let deps := files.dependencies.getD file []
-  {candidates,visible := fun origin => origin != file && published.get.reexports deps origin}
-
-def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
-    (templates : Surface.Frame.DeclarationFamilies := {})
-    (published := files.publishedTemplates available) : Surface.Frame.TemplateScope :=
-  ⟨files.directFamilies available file templates, published file⟩
+/-- Resolve template IDs once. Local declarations take effect in the reader,
+    while a nested invocation retains its defining file's complete scope. -/
+def Files.templateScopes (files : Files) (available : FamilyMap)
+    (external : Surface.Frame.DeclarationFamilies := {}) : String → Surface.Frame.TemplateScope :=
+  if available.isEmpty && external.isEmpty then fun _ => {} else
+  let registry := available.fold (fun index file defs =>
+    let own := (files.names.getD file {}).own.templates
+    defs.fold (fun acc name row => acc.insert (own.getD name name) row) index) external
+  let bind := fun (names : Symbols) => names.filterMap fun _ target => registry[target]?
+  let definitions := files.templateBindings.map fun _ names => bind names
+  let scopes := files.names.map fun _ names => bind names.templates
+  let definitions := definitions.insertMany scopes
+  fun file =>
+    let own := available.getD file {}
+    let direct := (scopes.getD file {}).filter fun name _ => !own.contains name
+    {direct,definitions}
 
 end Vive.Source

@@ -93,6 +93,7 @@ structure Inventory where
   directives : Array Rows.Row := #[]
   nominal : Array String := #[]
   published : Array String := #[]
+  inputs : Array String := #[]
   members : Array (String × String) := #[]
   start : Nat := 0
 
@@ -104,7 +105,10 @@ private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id
     let found := {found with directives := found.directives.push row}
     if let some stem := typeNamespace? row.slice then return {found with stem, start := row.number}
     return found
-  if let some name := nominal? ⟨row.number,lineTokens row.slice,none,1⟩ then
+  let words := lineTokens row.slice
+  if let "pub" :: "signature" :: name :: _ := words then
+    return {found with inputs := found.inputs.push (name.takeWhile fun c => c.isAlphanum || c == '_')}
+  if let some name := nominal? ⟨row.number,words,none,1⟩ then
     let target := found.stem ++ name
     let published := if RowHead.begins row.slice ["pub"] then found.published.push target else found.published
     let found := {found with nominal := found.nominal.push target,published}
