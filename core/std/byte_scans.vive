@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-fn ascii_prefix_length data:bytes -> count:word
-  n = data.len
-  i = 0
+pub fn ascii_prefix_length data:bytes -> count:word
+  n := data.len
+  i := 0
   word:
   guard (n -% i) >= 8 else tail
-  bits = data.u64le[i]
+  bits := data.u64le[@i]
   bits &= 0x8080808080808080
   if bits == 0
     i +%= 8
@@ -21,15 +21,15 @@ fn ascii_prefix_length data:bytes -> count:word
   done:
   count = i
 
-fn byte_common_prefix a b:bytes -> count:word
-  n = min(a.len, b.len)
-  i = 0
+pub fn byte_common_prefix a b:bytes -> count:word
+  n := min(a.len, b.len)
+  i := 0
   if n < 8
     for pos in ..n where a[pos] != b[pos]
       return pos
     return n
-  diff = a.u64le[0] ^ b.u64le[0]
-  guard !diff else mismatch
+  diff := a.u64le[@0] ^ b.u64le[@0]
+  guard diff == 0 else mismatch
   static for width in [512, 32]
     while n -% i >= width
       left, right := a[i,width], b[i,width]
@@ -39,8 +39,8 @@ fn byte_common_prefix a b:bytes -> count:word
   while i < n
     # The last full word may overlap bytes already known to match.
     i .= min(n -% 8)
-    diff = a.u64le[i] ^ b.u64le[i]
-    guard !diff else mismatch
+    diff = a.u64le[@i] ^ b.u64le[@i]
+    guard diff == 0 else mismatch
     i +%= 8
   return n
   mismatch:

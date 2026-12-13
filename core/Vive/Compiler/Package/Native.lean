@@ -245,7 +245,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   if runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
   if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
-  let providers ← Native.checkForeignSymbols l symbol runtime
+  let providers ← Native.checkForeignSymbols l symbol
   let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root

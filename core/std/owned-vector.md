@@ -86,7 +86,7 @@ supply a copyable seed such as `(Entry(..0))`.
 imports std/owned_vector
 
 fn increment edit counts:Vector<word> index:word
-  EnsureLength counts (index + 1)
+  expand EnsureLength counts (index + 1)
   counts[index]++
 ```
 

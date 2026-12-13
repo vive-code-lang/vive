@@ -6,7 +6,6 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface.Authoring
-open Frame.Logical (explicitHeader)
 
 /-- Half-open Unicode scalar offsets into the exact authored file. -/
 structure Definition where
@@ -26,9 +25,9 @@ def Document.valueRange (doc : Document) (d : Surface.Decl) : Definition :=
    body := (d.bodySpan.map fun b => offset doc b.1).getD stop, stop}
 
 private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token × Token × Token) := do
-  let row := explicitHeader (tokens.extract start (start+3))
+  let row := tokens.extract start (start+4)
   let first ← row[0]?
-  let i := if ["pub","private","policy"].contains first.text then 1 else 0
+  let i := Frame.Logical.nameIndex row - 1
   return (first,← row[i]?,← row[i+1]?)
 
 /-- Use the same header boundary for context, inspection and body edits. -/
@@ -71,7 +70,7 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     unless ["fn","proc","implements"].contains head.text do continue
     let mut body := chars.starts[i+1]?.getD (last i)
     let mut stop := last i
-    if head.text == "fn" then
+    if head.text == "fn" || (head.text == "implements" && row[2]?.any (·.text == "(")) then
       let mut indented := false
       for j in [i+1:lines.size] do
         if rows[j]!.isEmpty then continue

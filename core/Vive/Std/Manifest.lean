@@ -15,6 +15,6 @@ def Library.resolve (name : String) : Except String Library :=
   (all.find? (fun lib => lib.name == name)).elim (.error s!"unknown library '{name}'") .ok
 
 def Library.requireImport (lib : Library) (imports : List Library) : Except String Unit :=
-  if imports.contains lib then .ok () else .error s!"'{lib.name}' requires 'import {lib.name}'"
+  if imports.contains lib then .ok () else .error s!"'{lib.name}' requires 'import std.{lib.name}'"
 
 end Vive.Std

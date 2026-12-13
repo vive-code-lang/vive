@@ -3,7 +3,6 @@ import Vive.Editor.Index
 import Vive.Surface.CoreRejection
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Arguments.Groups
-import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Driver.ScalarSignature
@@ -70,20 +69,6 @@ private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCa
   let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
   return ⟨cursor,args⟩
 
-private def ArgumentSites.labels (a : ArgumentSites) : List String :=
-  a.args.toList.filterMap fun (_,arg) => (Surface.Frame.namedArgument? arg).map (·.1.text)
-
-/-- Tested methods bind destinations at the end of the written arguments.
-    Omitted live defaults do not shift these positions. -/
-private def ArgumentSites.destination? (a : ArgumentSites) (c : Surface.Frame.Callable) (p : Position) :
-    Option String := do
-  let (inputs,outputs) ← (c.testedInputs (a.args.map Prod.snd)).toOption
-  let places := a.args.extract inputs.size a.args.size
-  for (start,arg) in places.reverse, (key,_) in outputs.reverse do
-    if start ≤ p then
-      return ((Surface.Frame.namedArgument? arg).map (·.1.text)).getD key
-  none
-
 private def Index.inputGroupsAt (i : Index) (p : Position) : Source.InputGroups := Id.run do
   for (name,s) in i.globals do
     unless s.kind == .function && contains s.range p && s.location.any (·.uri == i.doc.uri) do continue
@@ -100,7 +85,7 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
   let args := a.args.toList.map fun (_,e) => mark e
   let args := if args.any (fun arg => Frame.operandRange? arg.2 matches some (.fields ..)) then
       let expanded := Frame.groupArguments (i.inputGroupsAt p) target args fields Prod.snd
-        (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "") (fun _ => none)
+        (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "")
         (completeFrame := physical)
       expanded.toOption.getD args
     else args
@@ -127,19 +112,14 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let key := s.callKey site.name name
   if let some c := calls.find? key then
     let sites := i.doc.argumentSites? p site
-    let physical := site.explicit || sites.any (fun a => c.namesDestination a.labels)
+    let physical := site.explicit
     if physical then
       let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
-      let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields
-      active := (sites.bind (·.parameter? checked p site written c.frame.logical physical)).getD active
-      if receiver then
-        let destination := if physical then sites.bind (·.destination? c p) else none
-        let place := destination <|> written[active]?.map (·.name)
-        let index := place.bind fun key => fields.findIdx? (·.name == key)
-        active := index.getD (active + 1)
+      let skip := if receiver && !physical then 1 else 0
+      active := (sites.bind (·.parameter? checked p site (fields.drop skip) c.frame.logical physical)).getD active + skip
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
   return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),

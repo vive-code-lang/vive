@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.Slot
+
+/-- An edit lends the inline value's place to the worker on both exits. -/
+def Vive.Core.Slot.hostEdit (s : Slot) : Bool :=
+  s.methodMode == .edit && (s.ty.isScalar || s.ty matches .named .. | .array ..)
 
 /-- The external result slot publishes a Boolean as the word 0 or 1. -/
 def Vive.Core.Ty.hostResultCarrier (ty : Ty) : Ty :=

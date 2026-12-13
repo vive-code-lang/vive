@@ -16,50 +16,21 @@ structure InterfaceAlias where
   qualifier : String
   first : String
 
-/-- A namespace offers a method under one visible procedure name. -/
-structure ProviderAlias where
-  name : String
-  origin : String
-
-/-- Cache the tables themselves in the thunk. Each alias retains its
-    position among the candidates of the same method. -/
-structure ProviderIndex where
-  exacts : Std.HashMap Core.Ty (List (Nat × ProviderAlias)) := {}
-  heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
-  anyType : List (Nat × ProviderAlias) := []
-
 structure MemberNames where
   protocols : Std.HashMap String (List InterfaceAlias) := {}
-  /-- All protocols that declare each spelling, including later members. -/
-  declaring : Std.HashMap String (Std.HashSet String) := {}
-  providers : Std.HashMap String (List ProviderAlias) := {}
-  indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
   privateProtocols : Std.HashSet String := {}
-
-instance : Inhabited MemberNames := ⟨{}⟩
-
-def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let names := ns.providers.getD method []
-  {ns with providers := ns.providers.insert method (⟨name,origin⟩ :: names), indexes := Thunk.pure {}}
+  deriving Inhabited
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
-  if let some method := c.frame.providerMethod? then
-    return ns.addProvider method name (c.modulePath.getD "")
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let qualifier := name.dropRight (id.name.length + 1)
   let names := ns.protocols.getD id.protocol []
-  let declaring := id.siblings.foldl (fun m method =>
-    m.insert method ((m.getD method {}).insert id.protocol)) ns.declaring
-  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names), declaring}
+  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
 
-/-- Local declarations precede imports. Index the combined method groups
-    only after the lexical scope is complete. -/
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
-  let declaring := own.declaring.fold (fun m k names => m.insert k ((m.getD k {}).union names)) shared.declaring
-  {protocols,declaring,providers, privateProtocols := own.privateProtocols}
+  {own with protocols}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -68,31 +39,16 @@ structure PackageResolver where
   hidden : String → Option Source.Line
   members : Thunk MemberNames
   qualifier : String → Bool
-  symbol? : String → Option String
+  typeName? : String → Option String
 
-/-- A public procedure reached through file paths. Keep the module
-    names so a conflicting short call can name its alternatives. -/
-inductive FileProcedure where
-  | member (owner symbol : String)
-  | ambiguous (first second : String)
-
-def FileProcedure.symbol? : FileProcedure → Option String
-  | .member _ symbol => some symbol
-  | .ambiguous .. => none
-
-/-- Exact names can use the import closure. Namespace shorthand follows
-    only public edges after the first import. -/
 structure FileScope where
   paths : Source.ImportPaths
   imports : List String
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
-  opened : Std.HashMap String FileProcedure := {}
-
-private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool :=
-  scope.paths.direct.contains path ||
-    (!scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path)
+  qualifiers : Std.HashMap String String := {}
+  names : Std.HashMap String String := {}
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -108,6 +64,7 @@ structure Callables where
   shared : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
+  inherent? : String → String → Option String := fun _ _ => none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   localTargets : Source.Targets.Local := {}
@@ -176,22 +133,14 @@ def enter (s : Callables) (name : String) : Callables := Id.run do
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
   return {s with nominals,parameters := proc.params}
 
-private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
-  match s.fileScope, c.modulePath with
-  | some scope, some path =>
-    scope.packageCalls || s.bindings.contains name || scope.namespaceImport path || scope.paths.reachable.get.contains path
-  | _, _ => true
+private def visible (s : Callables) (name : String) (_c : Callable) : Bool :=
+  s.fileScope.all fun scope => s.bindings.contains name || scope.names.contains name
 
-/-- Package lookup may defer a missing procedure to another unit.
-    A collision among imported files is already known in this scope. -/
 def missingImport? (s : Callables) (name : String) (standalone := true) : Option String := do
-  if s.own.contains name then none else
-    if let some (.ambiguous a b) := s.fileScope.bind (·.opened[name]?) then
-      return s!"ambiguous procedure '{name}' from '{a}' and '{b}'. Use a qualified import."
-    guard (standalone && s.package.isNone)
-    let c ← s.shared[name]?
-    if s.visible name c then none else
-      some s!"procedure '{name}' requires import of {← c.modulePath}"
+  guard (standalone && s.package.isNone && !s.own.contains name)
+  let c ← s.shared[name]?
+  guard (!s.visible name c)
+  return s!"procedure '{name}' requires import of {← c.modulePath}"
 
 def localTarget? (s : Callables) (name : String) : Option String := do
   if s.localTargets.selected.isEmpty then none else
@@ -212,10 +161,7 @@ def find? (s : Callables) (name : String) : Option Callable :=
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
-  s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
-    s.fileScope.any fun scope =>
-      let shared := s.shared[name]? <|> s.fromPeer? name
-      shared.any fun c => c.modulePath.any scope.namespaceImport
+  s.own.contains name || s.fileScope.any (·.names.contains name) || s.peerCalls.contains name
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 
@@ -224,32 +170,9 @@ def wordBuiltin (name : String) :=
 
 def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
 
-/-- Value spellings that keep their meaning when a procedure family is opened. -/
+/-- Builtin operations that produce a value. -/
 def reservedValue (name : String) :=
   wordBuiltin name || reflectionBuiltin name || name == "static" || (Source.LayoutQuery.fromCall? name).isSome
-
-/-- A bare instruction stays an instruction when a procedure family is
-    opened. Explicit selectors keep their ordinary lexical priority. -/
-private def intrinsic (stem : String) :=
-  Core.reservedTypeName stem || reservedValue stem ||
-    (Core.IR.Bin.common? stem).isSome || (Core.IR.Cmp.parse? stem).isSome ||
-    ["Word","set","divmod","alloc","grow","release","len","capacity","load","store",
-     "field","get","clear","dup","move","drop","pack","unpack","case","inject","call","branch","jump","fault","return"].contains stem
-
-/-- One visible procedure can abbreviate a call. Observe missing candidates so
-    adding a declaration invalidates the same short spelling on reload. -/
-def prefixTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
-    (name : String) : Except String (String × List String) := do
-  if s.localTargets.prefixes.isEmpty then return (name,[])
-  let stem := Source.Targets.name name
-  if !Surface.validName stem || s.contains stem || intrinsic stem || sig.formals.any (·.name == stem) ||
-      s.parameters.contains stem || (shapes.lookup? (s.nominals.resolve stem)).isSome then return (name,[])
-  let candidates := s.localTargets.prefixes.map (· ++ stem)
-  let (visible,missing) := candidates.partition s.contains
-  match visible with
-  | [] => return (name,missing)
-  | [n] => return (n ++ name.drop stem.length,stem :: missing)
-  | a :: b :: _ => throw s!"ambiguous procedure '{stem}' from '{a}' and '{b}'. Use its full name"
 
 def get! (s : Callables) (name : String) := (s.find? name).get!
 def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
@@ -272,30 +195,16 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
   guard ((s.find? flat).any fun c => c.frame.member.any (·.name == member))
   return flat ++ args
 
-/-- Missing spellings are dependencies too. Publishing one can change
-    the meaning of a short call without editing its caller. -/
-structure ResolvedTarget where
-  name : String
-  missingCalls : List String := []
-  missingType? : Option String := none
-
-/-- Explicit bindings and interface members precede the current namespace
-    and opened procedure families. Keep type arguments on the chosen name. -/
-def resolveTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
-    (qualifier spelling : String) : Except String ResolvedTarget := do
+/-- An explicit selection or interface member wins over the active namespace.
+    Preserve the missing namespace candidate for incremental builds. -/
+def resolveTarget (s : Callables) (qualifier spelling : String) : String × Option String := Id.run do
   let name := s.nominals.call spelling
-  if let some target := s.localTarget? name <|> s.memberTarget? name then
-    return {name := target}
-  let mut missing := []
-  unless qualifier.isEmpty do
-    let stem := Source.Targets.name name
-    unless stem.startsWith qualifier do
-      let qualified := qualifier ++ stem
-      if s.lexical qualified then return {name := qualifier ++ name}
-      missing := [qualified]
-  if s.localTargets.prefixes.isEmpty then return {name, missingCalls := missing}
-  let (target,absent) ← s.prefixTarget shapes sig name
-  return ⟨target, missing ++ absent, if target == name then none else some (Source.Targets.name name)⟩
+  if let some target := s.localTarget? name <|> s.memberTarget? name then return (target,none)
+  let stem := Source.Targets.name name
+  if qualifier.isEmpty || stem.startsWith qualifier then return (name,none)
+  let qualified := qualifier ++ stem
+  if s.lexical qualified then return (qualifier ++ name,none)
+  return (name,some qualified)
 
 def memberNames (s : Callables) (select : MemberNames → List α) : List α :=
   let names := select s.members
@@ -359,7 +268,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     return {s with associated := s.associated.insert (.group name key) (.named types params)}
   | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
     let .ok (name,args) := qualifiedApplication spec | return s
-    return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}
+    return {s with associated := s.associated.insert (.group name receiver) (.ordered args [] true)}
   | _ => return s
 
 /-- An importer can share a protocol's spelling without owning any of
@@ -387,7 +296,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else
       let target := symbol n
-      let members := if c.frame.providerMethod?.isSome || c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
+      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 
@@ -420,18 +329,6 @@ def toList (s : Callables) : List (String × Callable) :=
 def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
   {s with own := s.own.map fun _ (c : Callable) => {c with origin := locate c.origin},
           hidden := s.hidden.map fun _ line => locate line}
-
-/-- Retain all spellings that an ordinary call could select. -/
-def permitsFragment (s : Callables) (shapes : RecordShapes) (qualifier name : String) : Bool :=
-  !intrinsic name && !["isolated","permit","invoke","edit","save","restore","copy","views","cleanup","tabulate"].contains name &&
-    !s.contains name && (s.localTarget? name).isNone && (s.memberTarget? name).isNone &&
-    (qualifier.isEmpty || !s.lexical (qualifier ++ name)) &&
-    !s.localTargets.prefixes.any (fun p => s.contains (p ++ name)) &&
-    !s.parameters.contains name &&
-    let nominal := s.nominals.resolve name
-    -- Package records can shadow a fragment before their fields are imported.
-    (shapes.lookup? nominal).isNone && !s.fileScope.any (fun scope =>
-      (scope.packageTypes.getD nominal []).any fun h => h.words.head? != some "private")
 
 end Callables
 

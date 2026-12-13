@@ -40,7 +40,8 @@ def ordinary (current : Option Declaration) (r : Row) :=
   !(current.any (fun d => d.words.head? == some "asm") && r.slice.trimLeft.front == '|')
 
 def Words (current : Option Declaration) (r : Row) (ws : List String) :=
-  if ordinary current r then Unicode.Sentence r.slice.toString.toList ws
+  if current.isNone then ∃ raw, Unicode.Sentence r.slice.toString.toList raw ∧ visibleHeader raw = ws
+  else if ordinary current r then Unicode.Sentence r.slice.toString.toList ws
   else ws = ["|",((r.slice.trimLeft.drop 1).trimLeft).toString]
 
 def located (file : Option String) (r : Row) (ws : List String) : Line := ⟨r.number,.text ws,file,1⟩
@@ -48,8 +49,11 @@ def located (file : Option String) (r : Row) (ws : List String) : Line := ⟨r.n
 theorem line_iff (auth : Authored text r) :
     Blocks.instruction current file r = line ↔ ∃ ws, Words current r ws ∧ line = located file r ws := by
   unfold Blocks.instruction Words ordinary
-  cases h : current.any (fun d => d.words.head? == some "asm") && r.slice.trimLeft.front == '|' <;>
-    simp only [h,←auth.words] <;> simp [located,eq_comm]
+  cases current with
+  | none => simp only [←auth.words]; simp [located,eq_comm]
+  | some d =>
+    cases h : (some d).any (fun p => p.words.head? == some "asm") && r.slice.trimLeft.front == '|' <;>
+      simp only [h,←auth.words] <;> simp [located,eq_comm]
 
 def Transition (file : Option String) (r : Row) (s z : Draft) :=
   ∃ ws, Words s.owner r ws ∧ Put (located file r ws) s z

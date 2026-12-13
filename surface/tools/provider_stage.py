@@ -46,18 +46,14 @@ def stage_provider(provider_path, directory, *, additional=(), source_root=None,
         bases.append(source_root)
     root = installed_root()
     core = root if root == CORE else root / 'core'
-    # Value modules select providers by installation path. Physical Core
-    # imports need a private installation only for redirected bundled paths.
-    installed = (any(path.is_relative_to(root / 'surface/std') for path in paths) or
-                 any(Path(target).is_relative_to(core / 'std') for _, target in original.aliases))
+    installed = any(path.is_relative_to(core / "std") for path in paths)
     if installed:
         bases.append(root)
     common = Path(os.path.commonpath(bases))
     library_root = directory / root.relative_to(common) if installed else None
 
     def relocate(path):
-        # A wheel keeps Core std beside Surface. A private installation
-        # uses the same core/std and surface/std layout as a checkout.
+        # A private installation follows the checkout's core/std layout.
         if installed and core == root and path.is_relative_to(core / 'std'):
             path = root / 'core' / path.relative_to(core)
         return directory / path.relative_to(common)

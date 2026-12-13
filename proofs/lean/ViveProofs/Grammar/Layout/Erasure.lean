@@ -17,15 +17,15 @@ private theorem Shift.erase_start (shift : Shift t levels marks next) (ok : mark
     erase (marks ++ t :: xs) = t :: erase xs := by
   cases shift <;> simp [erase, marked_indent, marked_dedent, List.filter_replicate, ok]
 
-private theorem Rows.erased (h : Rows prev levels table raw ts) : erase ts = raw := by
+private theorem Rows.erased (h : Rows prev levels mode raw ts) : erase ts = raw := by
   induction h with
   | done =>
     rw [erase_newline]
     simp [erase, marked_dedent, List.filter_replicate]
   | same ok _ _ ih => simpa [erase, ok] using ih
   | continued ok _ _ _ ih =>
-    unfold boundary
-    split <;> simp only [List.cons_append,List.nil_append,erase_newline] <;> simpa [erase,ok] using ih
+    unfold gap boundary
+    split <;> (try split) <;> simp only [List.cons_append,List.nil_append,erase_newline] <;> simpa [erase,ok] using ih
   | next ok _ _ shift _ ih => rw [erase_newline, shift.erase_start ok, ih]
 
 /-- Layout preserves the exact stream, including sites, ordinals and spellings. -/

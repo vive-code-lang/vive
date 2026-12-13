@@ -1,6 +1,2 @@
-module packet;
-pub domain Word = 0..18446744073709551615;
-sum Read { Found(Word), Short }
-read(view input:Bytes, index:Word) -> Read
-    exits ok(value) = Found(value), err() = Short;
-pub valid(view input:Bytes, index:Word) -> Bool;
+fn read(input:bytes, index:word) -> value:word
+pub fn valid(input:bytes, index:word):bool

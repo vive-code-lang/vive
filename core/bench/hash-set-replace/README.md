@@ -1,6 +1,8 @@
 # HashSet replacement
 
-`set_replace` inserts a key and returns through its success exit if the key was absent. On an equal-key hit it installs the incoming owner in the original dense slot. The other exit returns a `HashSetReturned`; `set_replace_result` yields the displaced owner on success or the uninserted candidate on refusal. Both outcomes preserve the set. The existing insertion path handles misses and capacity growth. [Library](../../std/owned_hash_set.vive)
+`set_replace` returns `None` on insertion or `Some(old)` after installing an equal key in the original dense slot. The refusal exit returns the offered key. Replacement and insertion use the same vacancy, free list and growth path. [Library](../../std/owned_hash_set.vive)
+
+## Earlier qualification
 
 Both GCC 13 and Clang 18 sanitizer runs checked 1,131 stock Rust cases and 1,211 native allocation histories against a slot model, including 97 Reference executions each. Native hooks identified 8,480 original payload allocations and 19,815 table-slot transitions per host. An independently allocated but equal key returned the original allocation rather than a clone. Six refused growth attempts returned the caller's candidate with the table unchanged. A Lean proof follows the actual Reference take and put through the occupied slot; it preserves every other read and allocator memory. [Checked client](probe.vive) · [Rust oracle](stock.rs) · [Lean proof](Replace.lean)
 
@@ -27,7 +29,7 @@ From `core/`, follow the [collection setup](../collections/README.md#check-the-o
 
 ## Inserting a missing replacement into spare storage
 
-On a miss the lookup has already found the zero link at the end of the bucket chain. When the dense table has spare capacity and no holes, `set_replace` links the candidate at its next slot directly. When the table has a hole or must grow, the ordinary insertion path still handles reuse and allocation refusal. A proof covers transferring the candidate to the vacant slot and shows the predecessor cannot be the new link's own terminator. [Checked slot transfer](Replace.lean)
+On a miss the lookup has already found the zero link at the end of the bucket chain. When the dense table has spare capacity and no holes, `set_replace` links the candidate at its next slot directly. The shared insertion helper also handles holes and allocation refusal. A proof covers transferring the candidate to the vacant slot and shows the predecessor cannot be the new link's own terminator. [Checked slot transfer](Replace.lean)
 
 A second three-arm study measured this version (`831d2bcf`), its baseline (`b502f684`) and Rust 1.88 using the same workload. At 65,536 keys, the reserved word-miss lifecycle took 0.804 / 0.788 times the baseline and 1.003 / 0.990 times Rust. The owning-key version took 0.933 / 0.937 times the baseline and 0.650 / 0.655 times Rust. Each pair lists the clock-first and kernel-first link orders.
 

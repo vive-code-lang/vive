@@ -246,6 +246,9 @@ inductive Operation (Slot Word : Type) where
   | srotate (table : Slot) (first cut stop : Word)
   | hash (dst key : Slot) | hashRef (dst key : Slot) | equal (a b : Slot) | compareKeys (dst a b : Slot)
   | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
+  /-- Reads, refusal edge and literal requirements of a polymorphic integer
+      operation. Specialization binds the original instruction in its domain. -/
+  | openInteger (dst : Slot) (fn : IntFn) (reads : List Slot) (literals : List Int)
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Arg
@@ -269,6 +272,7 @@ def Operation.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.integer op ..) => op.fn.checked
+  | .openInteger _ fn .. => fn.checked
   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .protocol (.channel (.close _)) | .protocol (.publication .read)
   | .protocol (.transaction (.finish _)) | .protocol (.transaction (.invoke .abandon)) => false

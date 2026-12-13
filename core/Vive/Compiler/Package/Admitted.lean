@@ -5,11 +5,6 @@ import Vive.Surface.Package.Prepared
 /-! An admitted image and its retained source inputs. -/
 namespace Vive.Compiler.Package
 
-structure ExpansionQueries where
-  calls : Std.HashSet String := {}
-  types : Std.HashSet String := {}
-  templates : Std.HashSet String := {}
-
 structure Admitted where
   product : Product
   modules : List Source.Module
@@ -18,6 +13,5 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
   localFiles : Bool := false
-  expanded : ExpansionQueries := {}
 
 end Vive.Compiler.Package

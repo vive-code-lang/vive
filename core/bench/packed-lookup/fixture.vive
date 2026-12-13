@@ -15,7 +15,7 @@ fill:
   call packed_from keys pos n key else bad
   xor tag id 90
   owner.from value id tag else bad_key
-  call map_insert<PackedBytes,owner> table key value inserted else bad_pair
+  call map_insert_if_absent<PackedBytes,owner> table key value inserted else bad_pair
   drop inserted
   add pos pos n
   add id id 1
@@ -42,7 +42,7 @@ fill:
   bytes.load n keys pos else bad
   add pos pos 1
   call packed_from keys pos n key else bad
-  call set_insert<PackedBytes> table key inserted else bad_key
+  call set_insert_if_absent<PackedBytes> table key inserted else bad_key
   drop inserted
   add pos pos n
   jump fill

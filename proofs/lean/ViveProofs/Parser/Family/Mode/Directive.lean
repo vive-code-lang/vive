@@ -19,6 +19,7 @@ def keyword := "arithmetic"
 def word : WordArithmetic → String
   | .checked => "checked"
   | .wrapping => "wrapping"
+  | .trap => "trap"
 
 def words (mode : ArithmeticMode) :=
   word mode.word :: (if mode.ambient then ["ambient"] else [])
@@ -32,22 +33,11 @@ theorem parse_iff : ArithmeticMode.parse? xs = some mode ↔ xs = words mode := 
   cases a <;> unfold ArithmeticMode.parse? <;> split <;> simp_all [read_iff,words]
 
 def Selects (row : String) (mode : ArithmeticMode) :=
-  (Directive.Starts row.toList "defaults" ∧ Vive.Surface.Frame.Logical.defaultsPolicy row = .ok mode) ∨
-  (¬Directive.Starts row.toList "defaults" ∧ Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode))
+  Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode)
 
 theorem selects_iff (row : String) : arithmeticMode? row.toSubstring = some mode ↔ Selects row mode := by
   unfold Selects keyword arithmeticMode?
   simp only [←CoreSyntax.Unicode.tokens_iff,←Directive.starts_row]
-  by_cases combined : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "defaults"
-  · simp only [combined,↓reduceIte,true_and,not_true_eq_false,false_and,or_false]
-    have eq : row.toSubstring.toString = row := by
-      have src := Text.Suffix.start row
-      have h : Text.Suffix row 0 (row.toList ++ []) := by simpa using src
-      change row.extract ⟨0⟩ ⟨row.utf8ByteSize⟩ = _
-      rw [src.size,h.extract]; rfl
-    rw [eq]
-    cases e : Vive.Surface.Frame.Logical.defaultsPolicy row <;> simp [e,Except.toOption]
-  simp only [combined,Bool.false_eq_true,↓reduceIte,false_and,not_false_eq_true,true_and,false_or]
   unfold Vive.Source.tokens
   by_cases head : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "arithmetic"
   · simp only [head,Bool.not_true,Bool.false_eq_true,↓reduceIte,true_and]
@@ -83,15 +73,12 @@ private theorem body (mode : ArithmeticMode) : Sentence mode.text.toList (words 
     cases w
     · exact .word (prefix_ .checked _) (.gap (by decide) suffix)
     · exact .word (prefix_ .wrapping _) (.gap (by decide) suffix)
+    · exact .word (prefix_ .trap _) (.gap (by decide) suffix)
 
 theorem marker (mode : ArithmeticMode) : arithmeticMode? (arithmeticLine mode).toSubstring = some mode := by
   rw [selects_iff]
   have text : (arithmeticLine mode).toList = keyword.toList ++ ' ' :: mode.text.toList := by simp [arithmeticLine,keyword]
-  refine .inr ⟨?_,⟨_,text,.inl rfl⟩,?_⟩
-  · rintro ⟨_,eq,_⟩
-    rw [text] at eq
-    have diff := congrArg List.head? eq
-    simp [keyword] at diff
+  refine ⟨⟨_,text,.inl rfl⟩,?_⟩
   rw [text]
   exact .word (directive _) (.gap (by decide) (body mode))
 

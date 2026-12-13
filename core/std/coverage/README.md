@@ -39,7 +39,7 @@ Separate inventories cover [Vec](../../bench/vector-truncate/results/rust-vec-1.
 
 ### Insert a key and keep the old value
 
-`map_insert` keeps the resident pair when the key already exists. To replace its value and recover the previous one, use `map_entry`. An occupied entry gives the caller the old value and a ticket. Pass the ticket and new value to `map_close`. For a vacant entry, pass the ticket and value to `map_vacant_insert`. For a set, `set_replace` returns the displaced resident on a hit and the candidate on a growth refusal. [Entry guide](../owned-collections.md) · [Map source](../owned_map_core.vive) · [Set source](../owned_hash_set.vive)
+`map_insert_if_absent` keeps the resident pair when the key already exists. To replace its value and recover the previous one, use `map_entry`. An occupied entry gives the caller the old value and a ticket. Pass the ticket and new value to `map_close`. For a vacant entry, pass the ticket and value to `map_vacant_insert`. For a set, `set_replace` returns the displaced resident on a hit and the candidate on a growth refusal. [Entry guide](../owned-collections.md) · [Map source](../owned_map_core.vive) · [Set source](../owned_hash_set.vive)
 
 ### Visit, edit or remove residents
 

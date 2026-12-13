@@ -13,5 +13,5 @@ static for name layout width in [permute_u8 u8 1, permute_u16be u16be 2, permute
 
 fn permute_last src:bytes edit dst:mutbytes =>
   value = 0
-  Permute(src, dst, u64be, 8, value)
+  expand Permute(src, dst, u64be, 8, value)
   value

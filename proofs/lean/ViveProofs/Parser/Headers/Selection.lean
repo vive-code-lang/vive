@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Fields
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token Expr)
 open Vive.Surface.Frame (PlaceBinding PlaceNames parseName symbolText privateName)
-open Vive.Surface.Frame.Logical (selection directFields placeIndex indexedFields placeNames)
+open Vive.Surface.Frame.Logical (selection directFields placeIndex placeSubscript indexedFields placeNames)
 open Declarations (Series manyWhile_iff)
 
 def PlaceToken (s : Cursor) (v : Token) (t : Cursor) :=
@@ -47,12 +47,27 @@ theorem PlaceIndex.span (h : PlaceIndex s i t) : Span s t := by
   · obtain ⟨_,_,rfl,_⟩ := h; exact .advance
   · obtain ⟨_,key,_⟩ := h; exact key.span
 
+def PlaceSubscript (s : Cursor) (i : Expr) (t : Cursor) :=
+  if (token s).text = "@" then
+    ∃ j, PlaceIndex (advance s) j t ∧ Expr.unary (token s) j = i
+  else PlaceIndex s i t
+
+private theorem subscript_iff : Reads (placeSubscript placeIndex) s i t ↔ PlaceSubscript s i t := by
+  by_cases byte : (token s).text = "@" <;>
+    simp [placeSubscript,PlaceSubscript,index_iff,byte,and_assoc,exists_and_left]
+
+theorem PlaceSubscript.span (h : PlaceSubscript s i t) : Span s t := by
+  unfold PlaceSubscript at h
+  split at h
+  · obtain ⟨_,j,_⟩ := h; exact Span.advance.trans j.span
+  · exact h.span
+
 def IndexedFields (s : Cursor) (step : Expr × Array Token) (t : Cursor) :=
-  ∃ u, PlaceIndex (advance s) step.1 u ∧ (token u).text = "]" ∧ DirectFields (advance u) step.2 t
+  ∃ u, PlaceSubscript (advance s) step.1 u ∧ (token u).text = "]" ∧ DirectFields (advance u) step.2 t
 
 private theorem indexed_iff : Reads indexedFields s v t ↔ IndexedFields s v t := by
   cases v
-  simp [indexedFields,IndexedFields,index_iff,direct_iff,and_assoc,exists_and_left]
+  simp [indexedFields,IndexedFields,subscript_iff,direct_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨_,u,x,close,fields,rfl⟩; exact ⟨u,x,close,fields⟩
   · rintro ⟨u,x,close,fields⟩; exact ⟨_,u,x,close,fields,rfl⟩

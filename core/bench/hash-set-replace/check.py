@@ -117,17 +117,15 @@ def model(case,deny):
 def refusals(tmp):
     imp="import "+os.path.relpath(CORE / "std/owned_hash_set.vive", tmp.resolve())+"\n"
     examples=[
-        ("proc bad in set:HashSet<owner> key:owner ok set err set\n"
-         "  locals returned:HashSetReturned<owner>\n"
-         "  call set_replace<owner> set key returned -> inserted result\n"
-         "inserted:\n  return ok\nresult:\n  drop key\n  fault\nend\n","'key' is not definitely live"),
-        ("proc bad in returned:HashSetReturned<owner> ok - err -\n"
-         "  locals one:owner two:owner\n"
-         "  call set_replace_result<owner> returned one -> first first\n"
-         "first:\n  call set_replace_result<owner> returned two -> second second\n"
-         "second:\n  fault\nend\n","'returned' is not definitely live"),
-        ("proc bad in one:owner kind:word result?:HashSetReturned<owner> ok result err one kind\n"
-         "  pack result kind one\n  return ok\nend\n","private"),
+        ("proc bad in set:HashSet<owner> key:owner ok set err set key\n"
+         "  locals displaced:Option<owner>\n"
+         "  call set_replace<owner> set key displaced ?\n"
+         "  drop key\n  drop displaced\n  return ok\nend\n","'key' is not definitely live"),
+        ("proc bad in set:HashSet<owner> key:owner ok set err set key\n"
+         "  locals displaced:Option<owner>\n"
+         "  call set_replace<owner> set key displaced -> ok refused\n"
+         "ok:\n  drop displaced\n  return ok\n"
+         "refused:\n  drop displaced\n  return err\nend\n","'displaced' is not definitely live"),
     ]
     for i,(program,message) in enumerate(examples):
         f=tmp/f"bad{i}.vive";f.write_text(imp+program)

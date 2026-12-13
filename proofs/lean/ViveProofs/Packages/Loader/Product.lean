@@ -8,17 +8,10 @@ namespace ViveProofs.Packages.Loader
 open Vive.Compiler.Package
 open ViveProofs.Diagnostics.Editor (Returned)
 
-open Vive.Surface.Package (Prepared)
-open Std (HashMap HashSet)
-
-def origins (identity : String) (p : Prepared) :=
-  HashMap.ofList (p.infos.toList.flatMap fun info => info.functions.map fun name => (name,identity ++ "/" ++ info.origin))
-
-def hidden (p : Prepared) := HashSet.ofList (p.infos.toList.flatMap (·.privateMembers))
 
 /-- The builder and editor call the same producer with the previous rows supplied for reuse. -/
 theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v) :
-    admit r.identity a.modules deps ⟨old,r.memoRecords⟩ (origins r.identity a.sources) (hidden a.sources)
+    admit r.identity a.modules deps ⟨old,r.memoRecords⟩ a.sources.origins a.sources.hidden
       (r.dataSymbols.getD []) = .ok a.product := by
   unfold admitSources at run
   obtain ⟨loaded,_,_,run⟩ := Returned.then_.mp run

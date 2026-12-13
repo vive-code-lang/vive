@@ -74,7 +74,7 @@ fn word_stride<T>(row:view<T>) -> wide:word
   width = 8
   if row.stride >= width return 1
   return 0
-fragment CountColumns total order local col position
+pub fragment CountColumns total order local col position
   static for (col, position) in order
     total += position + 1
 ''')
@@ -208,7 +208,7 @@ def literal_row_templates(tmp):
     policy = tmp / 'policy'
     policy.mkdir()
     (policy / "vive.toml").write_text('[package]\nlanguage="1"\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
-    (policy / "lib.vive").write_text("family RowPolicy\n  defaults word wrapping\n")
+    (policy / "lib.vive").write_text("family RowPolicy\n  places: word\n")
     table = api / 'rules.vive'
     (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
                                   '[dependencies]\npolicy={path="../policy"}\n')
@@ -227,7 +227,8 @@ static table Extra
 static table Groups =
   static for name in [Main, Extra]
     name
-defaults ..RowPolicy
+instantiate RowPolicy
+arithmetic wrapping
 family Scorer name collection
   fn name val left:word -> result:word
     right := left + 1

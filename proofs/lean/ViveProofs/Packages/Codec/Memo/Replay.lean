@@ -13,7 +13,7 @@ open Diagnostics.Editor (Returned)
 open Cost.Cache (Request History)
 
 def job (source : SourceRequest) (deps : List Image) (p : Admitted) : Request :=
-  ⟨source.identity,p.modules,deps,Loader.origins source.identity p.sources,Loader.hidden p.sources,
+  ⟨source.identity,p.modules,deps,p.sources.origins,p.sources.hidden,
     source.memoRecords,source.dataSymbols.getD []⟩
 
 /-- The remaining source checks inspect the resulting image, after

@@ -79,7 +79,7 @@ proc set_probe in result?:word ok result err -
   set id 1
 fill:
   call probe_make id key else failed
-  call set_insert<ProbeKey> set key added else growth_refused
+  call set_insert_if_absent<ProbeKey> set key added else growth_refused
   eq added 1 else failed
   drop added
   add id id 1
@@ -92,7 +92,7 @@ holes:
   # Do not declare a duplicate absent just because an earlier slot was erased.
   set id 33
   call probe_make id key else failed
-  call set_insert<ProbeKey> set key added else unexpected_key
+  call set_insert_if_absent<ProbeKey> set key added else unexpected_key
   eq added 0 else failed
   drop added
   # The same missing query becomes a new resident, reusing one of the holes.
@@ -100,7 +100,7 @@ holes:
   call probe_make id key else failed
   call set_take<ProbeKey> set key saved -> unexpected_saved insert
 insert:
-  call set_insert<ProbeKey> set key added else unexpected_key
+  call set_insert_if_absent<ProbeKey> set key added else unexpected_key
   eq added 1 else failed
   jump drain
 growth_refused:
@@ -164,7 +164,7 @@ erase:
   call set_erase<word> set key else failed
 insert:
   set key id
-  call set_insert<word> set key added else failed
+  call set_insert_if_absent<word> set key added else failed
   eq added 1 else failed
   drop added
   add id id 1

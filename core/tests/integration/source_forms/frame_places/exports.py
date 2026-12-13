@@ -9,7 +9,7 @@ def emitted_result(work):
     source = work / 'anonymous.vive'
     source.write_text(r"""codes Bias columns amount:f32 label:bytes
   Half 1/2 "half"
-  NegativeZero -0.0 "\x00"
+  NegativeZero -0.0 b"\x00"
 static table Steps
   0
   1
@@ -48,11 +48,7 @@ def emitted_edit(work):
                         '--output', physical], check=True)
         direct, exported = (subprocess.run([BIN/'nativeC', 'export', p, entry, 'vive_edit'],
                                           capture_output=True) for p in (source, physical))
-        if entry == 'bump':
-            assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
-        else:
-            for result in (direct, exported):
-                assert result.returncode and b"passes edit input 'pos' by value" in result.stderr
+        assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
 
 
 def mixed_calls(work):

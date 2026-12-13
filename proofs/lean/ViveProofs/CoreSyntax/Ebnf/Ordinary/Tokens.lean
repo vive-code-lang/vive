@@ -86,7 +86,7 @@ theorem line_packs (ws : List String) : (lineParts ws).map pack = FrameRules.pri
     | _ => rfl
 
 def terminalBlocks (d : Declaration) :=
-  d.header.words.map (splitWord true) ++ [["\n"]] ++ d.body.toList.flatMap (lineParts ∘ Line.words) ++ [["end"],["\n"]]
+  (Vive.Source.sourceHeader d.header.words).map (splitWord true) ++ [["\n"]] ++ d.body.toList.flatMap (lineParts ∘ Line.words) ++ [["end"],["\n"]]
 
 theorem blocks_pack (d : Declaration) : (terminalBlocks d).map pack = words d := by
   have rows (xs : List Line) : (xs.flatMap (lineParts ∘ Line.words)).map pack = (xs.map Line.words).flatMap FrameRules.printed := by

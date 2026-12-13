@@ -25,4 +25,22 @@ theorem method (h : MethodPrefix d.header.words) : External d := by
   refine ⟨"method",by simp,?_⟩
   cases hidden <;> simp [Declaration.words,words,ProcedureLine.visibility]
 
+theorem plain_words (pos : File.Immediate.Here text file d r)
+    (h : d.header.words.head? = some tag) (ok : tag = "bind" ∨ tag = "bytefields") :
+    d.header.words = File.written r := by
+  obtain ⟨tail,words⟩ := List.head?_eq_some_iff.mp h
+  have valid : d.header.words.take 2 ≠ ["private","private"] := by
+    rcases ok with rfl | rfl <;> simp [words]
+  rw [←pos.spelled valid]
+  rcases ok with rfl | rfl <;> simp [words,Vive.Source.sourceHeader,Vive.Source.usesPublicMarker]
+
+theorem nominal_words (pos : File.Immediate.Here text file d r) (h : Start d.header.words) :
+    d.header.words = File.written r := by
+  obtain ⟨m,k,_,_,words⟩ := h
+  have valid : d.header.words.take 2 ≠ ["private","private"] := by
+    cases m <;> cases k <;> simp [words,Modifiers.text,Modifiers.words,Kind.word]
+  rw [←pos.spelled valid]
+  cases m <;> cases k <;>
+    simp [words,Modifiers.text,Modifiers.words,Kind.word,Vive.Source.sourceHeader,Vive.Source.usesPublicMarker]
+
 end ViveProofs.CoreSyntax.Ebnf.Original

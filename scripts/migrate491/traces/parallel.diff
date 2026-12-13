@@ -1,0 +1,24 @@
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -227,11 +227,21 @@
+   let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
+   return closure.target :: actuals ++ hidden
+ 
++private def traceParallel (word : String) : Compile Unit := do
++  let t ← peek
++  if (← get).logical.isSome && t.text == word then
++    let here := ((← get).cursor.path,t.line,t.column)
++    let event := Lean.Json.arr #[Lean.toJson "parallel",Lean.toJson here,Lean.toJson word]
++    dbg_trace ("VIVE491 " ++ event.compress)
++
+ def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
+   if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
++  traceParallel "parallel"
+   let site := (← take).toSite
++  traceParallel "invoke"
+   let left ← workerCall callArgs
+   expect "|"
++  traceParallel "invoke"
+   let right ← workerCall callArgs
+   return (site,"parallel" :: left ++ ["|"] ++ right)
+ 

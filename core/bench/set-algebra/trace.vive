@@ -4,7 +4,7 @@ private proc add_id in set:HashSet<owner> rank:word ok = err =
   locals data:owner tail:word added:word
   xor tail rank 90
   owner.from data rank tail else refused
-  call set_insert<owner> set data added else held
+  call set_insert_if_absent<owner> set data added else held
   return ok
 held:
   drop data

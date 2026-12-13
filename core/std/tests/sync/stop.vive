@@ -24,7 +24,7 @@ fn cancel_join [deadlock_free]() -> n
   if try atomic_new(0, count)
     cancel_clone token child either
     atomic_clone count other either
-    parallel cancel_after_start(token, count) | work(child, other) -> unexpected, stopped, unexpected, unexpected, refused
+    invoke parallel cancel_after_start(token, count) | work(child, other) -> unexpected, stopped, unexpected, unexpected, refused
     stopped:
     atomic_load count result either
     goto cleanup

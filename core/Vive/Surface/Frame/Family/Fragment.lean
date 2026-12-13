@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Direct
+import Vive.Surface.Frame.Family.Prepared
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Assembly
 
@@ -12,13 +12,8 @@ open DeclarationFamily (Use)
 
 abbrev Active := DeclarationFamily.Active
 
-def Active.permit (active : Active) (r : ExpandedRow) :=
-  if !active.veto.isEmpty && active.veto.contains (active.address r.origin.number) then none
-  else active.site?.bind (· r)
-
 def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
-  let site? := (active.permit r).bind (Direct.nested u)
-  {active with parents := (u.name,r.origin.number)::active.parents, site?,privateRoots := u.privateRoots}
+  {active with parents := (u.name,r.origin.number)::active.parents, privateRoots := u.privateRoots}
 
 abbrev Pending := ExpandedRow × Active
 
@@ -29,10 +24,6 @@ def invokes (row : ExpandedRow) := FamilyDirective.invokes row.text.toSubstring
     row's origin for error reporting. -/
 def commentMask (p : FamilyPass.Prepared) :=
   if p.expanded then Source.Comments.hidden (Expansion.pack p.rows).source else p.hidden
-
-def candidate (r : ExpandedRow) := (Direct.head? r.text.toSubstring).isSome
-
-def calls (r : ExpandedRow) (active : Active) := invokes r || ((active.permit r).isSome && candidate r)
 
 def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 
@@ -188,7 +179,7 @@ def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
   | [] => return (out,items)
   | (r,active)::rest =>
     let masked := ignore at_
-    if !masked && calls r active then
+    if !masked && invokes r then
       let u ← resolve path fs r active
       let kids ← inserted u r (active.enter r u) []
       let marker := hole u
@@ -239,79 +230,6 @@ partial_fixpoint
 
 end Body
 
-structure Inspection where
-  active : Active
-  tokens : Array Token
-  column : Nat
-  masked : Bool
-
-abbrev Reader := ExpandedRow × Inspection
-
-/-- Preserve tokens across placement, including code before or after a
-    multiline comment. Only the first token's column shifts with its row. -/
-def intervals (rows : Array Pending) (ts : Array Token) (offset := 0)
-    (mask : Std.HashSet Nat := {}) : List Reader := Id.run do
-  let mut stream := #[]
-  let mut cursor := 0
-  for h : i in [:rows.size] do
-    let line := offset+i
-    let (r,a) := rows[i]
-    let stop := Logical.Calls.through (ts.size-1) (fun j => ts[j]!.line == line) cursor
-    let words := ts.extract cursor stop
-    let view : Inspection := ⟨a,words,words[0]?.map (·.column) |>.getD 0,mask.contains line⟩
-    stream := stream.push (r,view)
-    cursor := stop
-  return stream.toList
-
-def providerRows (kids : List Pending) : List Reader :=
-  let source := String.intercalate "\n" (kids.map (·.1.text))
-  intervals kids.toArray ((lexFrame "" source 0).toOption.getD #[])
-
-/-- Select names against the same block placement as the final renderer.
-    Only the unexpanded rows attached to a marker need translation. -/
-def placed (site : ExpandedRow) (u : Use) (kids rest : List Reader) : Except String (List Reader) := do
-  let some marker := Body.hole u | return kids ++ rest
-  let level := FamilyBody.padding site.text
-  let (body,tail) := rest.span fun (r,view) => Body.attached level (Body.line r 0 view.masked none,0)
-  let all := (kids ++ body).toArray
-  let rows := all.map Prod.fst
-  let pieces := all.mapIdx fun i (r,view) => Body.line r i view.masked none
-  let n := kids.length
-  let branch := Body.branch site u marker (pieces.extract 0 n)
-  let tree := branch :: (pieces.extract n pieces.size).toList
-  let order ← Body.arrange "" rows.size (Body.nest tree 0) #[]
-  let placed := order.toList.map fun p =>
-    let view := (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2
-    (p.read rows,{view with column := (view.column + p.shift).toNat})
-  return placed ++ tail
-
-abbrev Veto := Std.HashSet (List Nat)
-
-/-- Track only ordinary calls whose active lexical binding overrides a
-    tentative fragment selection. The expansion path distinguishes repeated
-    uses of a single provider row. -/
-def overrides (fs : FamilyPass.Prepared) (stack : List Reader) (scope : Direct.Scope)
-    (veto : Veto) : Except String Veto := do
-  match stack with
-  | [] => return veto
-  | (r,view)::rest =>
-    let active := view.active
-    if view.tokens.isEmpty then overrides fs rest scope veto
-    else
-      let next := scope.row view.column view.tokens
-      if !view.masked && calls r active then
-        if !invokes r && (scope.depth > 0 || (Direct.head? r.text.toSubstring).any next.shadows) then
-          overrides fs rest next (veto.insert (active.address r.origin.number))
-        else
-          let .ok u := resolve "" fs r active | return veto
-          let .ok kids := inserted u r (active.enter r u) [] | return veto
-          let .ok rows := placed r u (providerRows kids) rest | return veto
-          overrides fs rows scope veto
-      else overrides fs rest next veto
-partial_fixpoint
-
-abbrev Entries := Std.HashMap Nat Active
-
 /-- Code members and literal table cells can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
   let mut inside := false
@@ -328,32 +246,15 @@ def hidden (p : FamilyPass.Prepared) :=
   let comments := commentMask p
   comments.insertMany (tableMask p comments)
 
-def entriesIn (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) (offset : Nat)
-    (rows : Array ExpandedRow) (ts : Array Token) (sites : Direct.Sites) (out : Entries) : Entries := Id.run do
-  let start := fun i => ({root := i, site? := sites[i]?.map (fun rule => fun _ => some rule)} : Active)
-  let stream := intervals (rows.mapIdx (fun i r => (r,start (i+offset)))) ts offset mask
-  let veto := (overrides p stream {} {}).toOption.getD {}
-  let mut out := out
-  for (i,_) in sites do out := out.insert i {start i with veto}
-  return out
-
-def entries (p : FamilyPass.Prepared) : Entries :=
-  p.families.published.rule?.elim {} fun rule =>
-    let mask := hidden p
-    Direct.regions p rule mask {} (entriesIn p mask)
-
-def startAt (sites : Entries) (i : Nat) : Active := sites[i]?.getD {root := i}
-
 namespace Body
 
 def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
   if mask.isEmpty then #[] else Source.Rows.all (Expansion.pack p.rows).source
 
 def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
-  let sites := entries p
-  if !sites.isEmpty || p.rows.any invokes then
+  if p.rows.any invokes then
     let mask := hidden p
-    let rows := p.rows.mapIdx fun i r => (r, startAt sites (i+1))
+    let rows := p.rows.mapIdx fun i r => (r, ({root := i+1} : Active))
     collect path p rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 

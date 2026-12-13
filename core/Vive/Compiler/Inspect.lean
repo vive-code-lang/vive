@@ -95,19 +95,15 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
     ("location",encode loc),("source",encode line),("effects",e.report q (q.decl.params.map Ty.var)),
     ("sites",encode sites)]⟩
 
-/-- Keep token columns relative to the authored line. Braced modules use
-    delimiters for body extent. A logical file uses indentation. -/
+/-- Keep token columns relative to the authored line. -/
 private def Point.inputLine? (site : Point) : Option (String × Array Surface.Token) := do
   let (_,line) ← site.source.toOption
   let h ← site.header?
-  let braced := Surface.Preamble.present h.slice.str
-  unless braced do
-    guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
+  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
   let row := line.slice.toString
   let tokens ← (Surface.lexFrame "" row line.number).toOption
   if h.number == line.number then
-    let block := if braced then tokens.find? (·.text == "{") else none
-    let marker ← block <|> Surface.Authoring.inlineMarker? tokens
+    let marker ← Surface.Authoring.inlineMarker? tokens
     return (row,tokens.filter (·.column > marker.column))
   return (row,tokens)
 
@@ -147,8 +143,8 @@ def atSite (files : Source.Files) (p : Checked) (name selector : String)
   let admit : String → Result Checked := fun line => do
     let (path,changed) ← site.replaceLine line
     let texts := files.texts.map fun (f,t) => (f, if f == path then changed else t)
-    let input : Source.Files := {texts, dependencies := files.dependencies, lexicalTexts := files.lexicalTexts.insert path changed}
-    fromFiles (← input.restore files.surfaceCaptures.toList.toArray)
+    let input : Source.Files := {texts, dependencies := files.dependencies}
+    fromFiles (← input.bindFrameImports)
   let site := if shorten then Id.run (site.shorten p admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 
@@ -160,7 +156,7 @@ def command (args : List String) : IO UInt32 := do
     let program ← IO.ofExcept (fromFiles files)
     let root := files.texts.head!.1
     let name ← if (program.findProc? name).isSome then pure name
-      else IO.ofExcept (Entries.inFile program root name files.surfaceModules[root]?)
+      else IO.ofExcept (Entries.inFile program root name)
     IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress
     return 0
   catch err => IO.eprintln (toString err); return 1

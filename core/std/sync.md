@@ -17,23 +17,11 @@ The `outcomes` example starts with jobs 29 and 10. Each call to `arm` consumes i
 lake exe nativeC reference std/tests/sync/results.vive outcomes 0 1
 ```
 
-The JSON reports `status` as `ok` and `result` as `19`. The caller takes the `first` branch, unpacks the accepted job and rejected job, and returns their difference (29 − 10). Setting both flags to zero takes `both` and returns their sum (39). Reference evaluates the joined control flow sequentially. The native implementation starts the right call on a pthread, runs the left call on the current thread, then joins. [Source](tests/sync/results.vive) · [Native expectations and launch refusal](tests/sync/main.c)
+The JSON reports `status` as `ok` and `result` as `19`. The expression `match parallel arm(move a, left) | arm(move b, right)` selects `ok(w), err(f)`. The caller unpacks the accepted job and the rejected job and returns their difference (29 − 10). With both flags zero, `ok(w), ok(v)` returns their sum (39). The other started outcomes are `err(e), ok(v)` and `err(e), err(f)`. Only `unstarted` returns both original jobs. [Source](tests/sync/results.vive) · [Native expectations and launch refusal](tests/sync/main.c)
 
-```vive
-parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
-```
+Reference evaluates the joined control flow sequentially. Native starts the right call on a pthread, runs the left call on the current thread, then joins. Both workers finish before the selected arm runs. Workers may recurse.
 
-Each call lists its input and result places in frame order. The worker signature determines the types of new places. The parent gets exactly the following pair for each label.
-
-| Label | Left | Right |
-| --- | --- | --- |
-| `both` | `w:Accepted` | `v:Accepted` |
-| `first` | `w:Accepted` | `f:Rejected` |
-| `second` | `e:Rejected` | `v:Accepted` |
-| `neither` | `e:Rejected` | `f:Rejected` |
-| `refused` | `a:Job` (unstarted) | `b:Job` (unstarted) |
-
-When one continuation can handle several outcomes, use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels. Core checks each incoming path. Workers may create nested scopes or recurse. Each scope joins its children before returning.
+For physical destinations, use `invoke parallel left(frame) | right(frame) ?` or `if try invoke parallel left(frame) | right(frame)`. Core checks that the grouped refusal paths meet the same custody requirements. [Continuation order](../../surface/spec/SPEC.md#join-two-procedures)
 
 ### Choose which places each worker can access
 

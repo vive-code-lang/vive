@@ -30,7 +30,7 @@ theorem simple (free : repeated op = false) :
   all_goals first
     | rfl
     | exact borrowed_ordinary (by assumption)
-    | solve | simp only [touches_scalar,touches_table,touches_fromWords,touches_window,beq_self_eq_true]
+    | solve | simp only [touches_scalar,touches_table,touches_fromWords,touches_openInteger,touches_window,beq_self_eq_true]
     | simp [touches,refreshAll,Operation.foldOperands,Operation.traverse,changed]
 
 end Vive.Core.Check.Flow.Edits

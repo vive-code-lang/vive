@@ -4,12 +4,12 @@ implements valid in input index answer?
 found:
   eq value 0 -> no yes
 yes:
-  set answer 1
+  bool-set answer true
   return ok
 no:
-  set answer 0
+  bool-set answer false
   return ok
 short:
-  set answer 0
+  bool-set answer false
   return ok
 end

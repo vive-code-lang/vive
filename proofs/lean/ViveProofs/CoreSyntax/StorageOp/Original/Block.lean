@@ -16,7 +16,7 @@ private theorem head (prefix_ : Ebnf.Ordinary.Prefix d) (site : File.Interval fi
   obtain ⟨proc,opened,shape⟩ := site.declared
   obtain ⟨_,parsed,_,name⟩ := worker.toWorker.identity
   cases Option.some.inj (opened.symm.trans parsed)
-  let raw := File.header (File.lineAt file hd)
+  let raw := File.header (File.headerAt file hd)
   have h : raw.words.head? = some "proc" := by
     have op : d.words.head? = some "proc" := prefix_.physical.block
     simp only [Vive.Source.Declaration.words,site.opening] at op
