@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.C.RuntimeHeader
 import Vive.C.Copying.Fill
 import Vive.Core.Native.ObjectC.Machine.Literals
@@ -17,8 +18,11 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd do
-  let root := "byte_prefix_word"
-  let origin ← Vive.Compiler.load "../../core/std/byte_io.vive"
+  let files ← Vive.Source.load "../../core/std/byte_io.vive"
+  let origin ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let file := files.texts.head!.1
+  let root ← IO.ofExcept (Vive.Compiler.Entries.inFile origin file "byte_prefix_word"
+    (Vive.Compiler.Entries.published files file))
   let (graph,_) ← IO.ofExcept (origin.prepareRoots root)
   for style in [false,true] do
     let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request style) graph root origin)
@@ -29,11 +33,11 @@ run_cmd do
   -- The scalar arm at ordinal zero copies the byte. Nonzero
   -- starts subtract from the incoming word before masking.
   let scan := "places: word
-fn differences edit bytes_:mutbytes first stop seed =>
-  carry = seed
+pub fn differences edit bytes_:mutbytes, first stop seed -> out
+  carry := seed
   for i in first..stop
-    value = bytes_[i]
-    carry = if i then (carry -% value) & 255 else value
+    value := bytes_[i]
+    carry = if i != 0 then (carry -% value) & 255 else value
     bytes_[i] = carry
   return carry"
   let src ← IO.ofExcept (Vive.Compiler.fromSource scan)
@@ -57,7 +61,7 @@ fn differences edit bytes_:mutbytes first stop seed =>
 run_cmd
   -- The copied loop captures the XOR once and increments its
   -- private byte address. A short final field still refuses.
-  let input ← IO.ofExcept (Vive.Compiler.fromSource "proc lanes in slots:mutbytes base:word planes:word seed:word ok = err =
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub proc lanes in slots:mutbytes base:word planes:word seed:word ok = err =
   locals i:word off:word bias:word value:word
   set i 0
 loop:
@@ -82,7 +86,7 @@ end")
 run_cmd
   -- Only the low 16 quotient bits survive. The divisor still
   -- needs all 64 bits, including for the zero check.
-  let source ← IO.ofExcept (Vive.Compiler.fromSource "fn low_quotient(data:bytes, x y:word) -> out:word
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "pub fn low_quotient(data:bytes, x y:word) -> out:word
   return ((x / y) & 65535) ^ data.len")
   for mode in [false,true] do
     let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) source "low_quotient")
@@ -136,7 +140,7 @@ run_cmd
 run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
-  let input ← IO.ofExcept (Vive.Compiler.fromSource "proc copy in data:mutbytes src:word dst:word n:word out?:word ok = out err =
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub proc copy in data:mutbytes src:word dst:word n:word out?:word ok = out err =
   locals i:word read:word write:word value:word
   set i 0
   set value 0
@@ -161,8 +165,8 @@ end")
 run_cmd
   -- A short view can refuse after several complete groups. An
   -- earlier high byte ends the scalar loop before that refusal.
-  let input ← IO.ofExcept (Vive.Compiler.fromSource "fn prefix data:bytes first stop:word -> count:word
-  i = first
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn prefix data:bytes first stop:word -> count:word
+  i := first
   head:
   guard i < stop else done
   guard data[i] < 133 else done
@@ -215,21 +219,21 @@ run_cmd
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "private fn last(frame:bytes) -> value:word = word(frame[frame.len - 1])
-fn marker(frame:bytes, tail index:word) -> value:word
-  if tail return last(frame)?
+    "fn last(frame:bytes) -> value:word => word(frame[frame.len - 1])
+pub fn marker(frame:bytes, tail index:word) -> value:word
+  if tail != 0 return last(frame)?
   return word(frame[index])
-fn route(frame:bytes, tail index:word) -> value:word
+pub fn route(frame:bytes, tail index:word) -> value:word
   if tail > 1
-    v = 0
+    v := 0
     for i in ..frame.len
       v = (v <<% 3) ^ word(frame[i])
     return v
   return marker(..)?
-fn head(frame:bytes) -> value:word
+pub fn head(frame:bytes) -> value:word
   first := route(frame, 0, 0)?
   return first + route(frame, 0, 1)?
-fn both(frame:bytes, tail:word) -> value:word
+pub fn both(frame:bytes, tail:word) -> value:word
   first := route(frame, 0, 0)?
   return first + marker(frame, tail, 1)?")
   for root in ["head","route","marker","both"] do
@@ -246,7 +250,7 @@ run_cmd
       let input ← IO.ofExcept <| Vive.Compiler.fromSource s!"places: word
 arithmetic wrapping
 
-fn apply op a b sign -> bits
+pub fn apply op a b sign -> bits
   x := f32.from_bits(a)?
   y := f32.from_bits(b)?
   if op == 0 return (x + y).bits
@@ -255,13 +259,13 @@ fn apply op a b sign -> bits
   if op == 3 return (x / y).bits ^ sign
   fail
 
-fn rows edit bank:mutbytes values:bytes mode mask
+pub fn rows edit bank:mutbytes, values:bytes mode mask
   static for op in [{ops}]
     if mode == op
       for i in ..(bank.len / 4)
-        at = 4 * i
-        a = bank.u32le[@at]
-        b = values.u32le[@at]
+        at := 4 * i
+        a := bank.u32le[@at]
+        b := values.u32le[@at]
         bank.u32le[@at] = apply(op a b {sign})?.low
       return"
       let (graph,_) ← IO.ofExcept (input.prepareRoots "rows")
@@ -281,14 +285,14 @@ run_cmd
 skip: return ok
 end
 
-proc direct in a?:word ok a err a
+pub proc direct in a?:word ok a err a
   set a 1
   call pick a -> done done
 done:
   return ok
 end
 
-proc joined in a?:word b?:word ok a b err a b
+pub proc joined in a?:word b?:word ok a b err a b !{spawn}
   set a 1
   set b 0
   call pick a -> visit done
@@ -305,7 +309,7 @@ end")
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "fn same(a b:view<i16>) -> ok:word = a == b")
+    "pub fn same(a b:view<i16>) -> ok:word => a == b")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "same")
   let worker ← IO.ofExcept (r.prepare g "same")
@@ -319,7 +323,7 @@ run_cmd
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "fn matches(data signature:bytes) -> same:word = data[..signature.len] == signature")
+    "pub fn matches(data signature:bytes) -> same:word => data[..signature.len] == signature")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "matches")
   let worker ← IO.ofExcept (r.prepare g "matches")
@@ -333,13 +337,13 @@ run_cmd
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
     "record Row repr C data:u8[4] derive copy forget
-private fn change(rows:mutview<Row>, i:word) -> offset:word
+fn change(edit rows:mutview<Row>, i:word) -> offset:word
   rows[0].data[0] = 9
   return i
-fn read_field(bytes:mutbytes, i:word) -> old:word
+pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
   let rows:mutview<Row>
   view.open rows bytes 0 1 ?
-  return rows[0].data.u16be[@change(rows,i)?]")
+  return rows[0].data.u16be[@change(edit rows,i)?]")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "read_field")
   let worker ← IO.ofExcept (r.prepare g "read_field")
@@ -353,7 +357,7 @@ fn read_field(bytes:mutbytes, i:word) -> old:word
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "fn markers(data:bytes)\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"")
+    "pub fn markers(data:bytes)\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"")
   let root := "markers"
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input root)
@@ -624,19 +628,19 @@ run_cmd do
   let sample := "places: word
 arithmetic wrapping
 ambient fn dot = f64.region_expr x0 + x1*x2 - x3
-private fn shifted src:bytes start stop, bias:f64 -> out
+fn shifted src:bytes start stop, bias:f64 -> out
   let acc x y next:f64
   fp.from_bits acc 0
   for i in start..stop
-    a = src.u64be[@8 * i]?
-    b = src.u64le[@(i - start) * 8]?
+    a := src.u64be[@8 * i]?
+    b := src.u64le[@(i - start) * 8]?
     fp.from_bits x a
     fp.from_bits y b
     invoke dot acc x y bias next ?
     acc = next
     drop next
   fp.bits out acc
-fn exercise src:bytes start stop raw -> out
+pub fn exercise src:bytes start stop raw -> out
   let bias:f64
   fp.from_bits bias raw
   invoke shifted src start stop bias out ?
