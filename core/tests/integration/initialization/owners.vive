@@ -1,10 +1,10 @@
 # The join has two distinct orders of writes, then transfers the live owner.
-private proc finish_word in data:owner ok data err data
+proc finish_word in data:owner ok data err data
   owner.store data 1 31 ?
   return ok
 end
 
-proc filled in val mode:word result?:word ok = result err =
+pub proc filled in val mode:word result?:word ok = result err =
   locals data:owner moved:owner x:word
   owner.new data 2 else failed
   eq mode 0 -> forward backward
@@ -31,7 +31,7 @@ failed:
   return err
 end
 
-proc partial in val mode:word result?:word ok = result err =
+pub proc partial in val mode:word result?:word ok = result err =
   locals data:owner
   owner.new data 2 else failed
   owner.store data 0 11 else discard
@@ -50,7 +50,7 @@ end
 
 # A dynamic read can observe every offset. Only the gap in the definite
 # writes still needs its allocation default.
-proc gap in val index:word result?:word ok = result err =
+pub proc gap in val index:word result?:word ok = result err =
   locals data:owner
   owner.new data 6 ?
   owner.store data 0 5 else discard
@@ -65,7 +65,7 @@ discard:
   return err
 end
 
-proc mostly_zero in val index:word result?:word ok = result err =
+pub proc mostly_zero in val index:word result?:word ok = result err =
   locals data:owner
   owner.new data 6 ?
   owner.store data 5 10 else discard
@@ -79,7 +79,7 @@ end
 
 # Both the explicit default and the following accesses require unsigned
 # offsets. The target refuses the allocation before any of them execute.
-proc large in result?:word ok result err -
+pub proc large in result?:word ok result err -
   locals data:owner
   owner.new data 18446744073709551615 ?
   owner.store data 9223372036854775809 1 else discard
