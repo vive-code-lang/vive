@@ -151,7 +151,7 @@ fn score(n:word):word => n + 1
 pub fragment Touch(place vec, place size, syntax caller)
   edit.call(change, vec, 0) ?
   edit.call caller vec 0 ?
-  split.call(visit, vec, 1, size) ?
+  split.call visit vec 1 size ?
   ranges.call(visit, vec, 0, 1, 1, 2, size) ?
   size = score(size)?
 """
