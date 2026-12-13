@@ -179,6 +179,8 @@ def assemblyPrefix (ts : Array Token) :=
 /-- Braced modules consume the opening delimiter before reading a signature.
     Braces after the inline body marker can enclose a static expression. -/
 def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
+  if let some t := tokens[tokens.size-2]? then
+    if t.text == "=>" then failAt path t.toSite "S_SYNTAX" "expected an expression after '=>'"
   let some i := tokens.findIdx? (·.text == "{") | return ()
   if tokens[i-1]!.text == "!" then return ()
   if (Frame.Logical.bodyMarker? tokens).any (· < i) then return ()

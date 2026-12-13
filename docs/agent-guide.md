@@ -161,19 +161,19 @@ Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Overrid
 ```vive
 places: word
 
-fn pages(n, per_page) =>
+pub fn pages(n, per_page):word
   guard per_page != 0
   q := n / per_page
   if n % per_page == 0 return q
   return q + 1
 
-fn fits(start count limit) -> bool = start <= limit && count <= limit - start
+pub fn fits(start count limit):bool => start <= limit && count <= limit - start
 
-fn next_index(x:u8) => word(x) + 1
-fn next_byte(x:u8) -> u8 = x +% 1
+pub fn next_index(x:u8) => word(x) + 1
+pub fn next_byte(x:u8):u8 => x +% 1
 
-type Delta = range<-60,60,i16>
-fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
+pub type Delta = range<-60,60,i16>
+pub fn change(x y:i16):Delta => Delta(i32(x) - i32(y))
 ```
 
 `pages` avoids `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. For `x:u8`, `x ^ ~0` flips eight bits. `step := 1 << x` shifts a word. In `(x + 1) + y`, a wider `y` cannot prevent byte overflow.
@@ -246,19 +246,19 @@ Logical calls supply live inputs. `invoke` takes parameters including `?slot`, t
 ```vive
 places: word
 
-private fn interval(?first, start, count) -> first past
+proc interval(?first, start, count) -> first past
   stop := start + count
   return start stop
 
-fn span_length(start, count) =>
+pub fn span_length(start, count):word
   if !try invoke interval(lo, start, count, hi) return 0
   return hi - lo
 
-fn endpoints(start, count) -> a b = interval(start, count)?
+pub fn endpoints(start, count) -> a b => interval(start, count)?
 
-private fn peek(src:bytes, i) => src[i]
+fn peek(src:bytes, i) => src[i]
 
-fn following(src:bytes, n index) =>
+pub fn following(src:bytes, n index):word
   if try invoke peek(src[..n], index + 1, octet) return octet
   return 256
 ```
@@ -297,12 +297,12 @@ pub fn priority(urgent ready:word) -> rank:word
   else if ready != 0 then rank = 2
   else rank = 1
 
-fn gcd(val a b) =>
+pub fn gcd(val a b):word
   while b != 0
     a b = b, a % b
   return a
 
-fn odds(start, stop) =>
+pub fn odds(start, stop):word
   count := 0
   for i in start..stop
     if (i & 1) == 0 continue
@@ -558,15 +558,16 @@ In `std/byte_copy.vive`, `byte_copy(src, edit dst)?` returns length. `byte_copy_
 `unicode.vive`
 
 ```vive
-imports std/utf8_borrow
+import std.utf8 (utf8_validate)
+import std.utf8_borrow (utf8_from_bytes, utf8_borrow_get, utf8_borrow_len)
 places: word
 
-fn status(src:bytes) -> ok prefix bad
+pub fn status(src:bytes) -> ok prefix bad
   if try invoke utf8_validate(src, n, width)
     return 1 n 0
   return 0 n width
 
-fn width_of(data:bytes, first stop) =>
+pub fn width_of(data:bytes, first stop):word
   invoke utf8_from_bytes data view valid error ?
   using view
   invoke utf8_borrow_get data view first stop part ?

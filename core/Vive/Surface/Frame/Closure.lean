@@ -74,6 +74,8 @@ def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit :=
 
 def read (run : Option String → Compile Forward) : Compile Token := do
   let b ← syntaxP binding
+  if let some t := b.params.back? then
+    if t.text == "=>" then problem t "expected an expression after '=>'"
   let t := b.key
   let parent ← get
   if b.selection?.isNone && parent.scope.contains t.text then problem t s!"duplicate local '{t.text}'"

@@ -92,14 +92,15 @@ inductive Tail (s : Cursor) : Array Token → Cursor → Prop
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
   by_cases op : (token s).text = "<body>" ∨ (token s).text = "=>"
-  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
+  · have more : (token s).text ≠ "<eof>" := by rcases op with e|e <;> simp [e]
+    simp [expressionTail,bodyMarkers,op,more,and_assoc,exists_and_left]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .expression op
     · intro h
       cases h with
       | end_ eof => simp [eof] at op
       | expression _ => exact ⟨rfl,rfl⟩
-  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,reads_ite,and_assoc,exists_and_left]
     constructor
     · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
     · intro h

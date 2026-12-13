@@ -82,7 +82,7 @@ A source file or package can combine functions and physical procedures. Each has
 <a id="s-frame-002"></a>
 **S-FRAME-002 - Typed modules.** Indent a function body under its header. Use `=>` for a single expression on the header line. For example, `fn next(n:word):word => n +% 1` returns one wrapping sum. To name success results, list them after `->`. Use `!` for refusal results. The [input and exit rules](#declare-inputs-and-the-two-exits) specify the modes, defaults and origins on each path.
 
-A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. A header with an inline body cannot have a second, indented body.
+A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
 Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
 
@@ -326,9 +326,9 @@ include `cursor:Position@data`, each cursor belongs to its own group's
 `data`. An output type can name one input explicitly, as in
 `Position@left.data`.
 A local function sees the signatures and type defaults visible at its
-enclosing procedure's header. As in a top-level declaration, `=>`
-introduces one unnamed result of the default place type. Its body can
-be a value on that line or a block. A local formal or group hides an enclosing
+enclosing procedure's header. When there are no declared results,
+`=> expr` supplies one anonymous result of the default place type.
+A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
 available for capture. Each lender in an alternative or simultaneous
 loan resolves within that scope. A result annotation alone does not

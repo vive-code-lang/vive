@@ -154,6 +154,15 @@ fn choose ..left:Row ..right:Row => ??n
     assert not query(path, n="left.data.len")
     assert not query(path, n="size(..)?")
 
+    path.write_text("""places: word
+pub proc choose(?out, x) -> out
+  step := fn(y) => ??n
+  return step(x)?
+""")
+    hole, = query(path)
+    assert "y" in options(hole)
+    assert not query(path, n="y")
+
     queue = "private record Queue<T> size:word storage:buffer<T> derive zero\n"
     (path.parent / "queue.vive").write_text(queue)
     for decl in (queue, "import queue.vive\n"):

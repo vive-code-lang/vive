@@ -272,7 +272,7 @@ The caller supplies `first` and names `count` after the omitted field.
 places: word
 record Span<T> repr C first:T stride:word=1 count:word derive copy forget
 
-fn end_at first n =>
+pub fn end_at(first n):word
   span := Span<word>(first, count: n)
   return span.first +% span.count *% span.stride
 ```
@@ -568,12 +568,12 @@ the branch supplies the value used by the sum.
 
 ```vive
 places: word
-fn read_small i =>
+fn read_small(i):word
   guard i < 3
   return i + 1
 
-fn subtotal n =>
-  sum = 0
+pub fn subtotal(n):word
+  sum := 0
   for i in ..n
     if !try invoke read_small(i, part)
       part = 0
@@ -1482,9 +1482,9 @@ when a procedure needs two sets of the same inputs.
 ```vive
 places: word
 signature Cell values:view<word> index
-private fn read_at ..Cell => values[index]
-fn difference ..left:Cell ..right:Cell =>
-  a = read_at(..left)?
+fn read_at ..Cell => values[index]
+pub fn difference(..left:Cell ..right:Cell):word
+  a := read_at(..left)?
   return a -% right.values[right.index]
 ```
 
