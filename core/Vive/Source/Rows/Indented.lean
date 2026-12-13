@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
-import Vive.Surface.Lexer.Lines
 
 namespace Vive.Source.Rows
 
@@ -8,12 +7,8 @@ def topLevel (row : Substring) :=
   !row.isEmpty && !row.front.isWhitespace && row.front != '#' &&
     (row.dropPrefix? "/*".toSubstring).isNone && (row.dropPrefix? "//".toSubstring).isNone
 
-def indentStep (row : Row) (pending : Nat) : Option Nat :=
-  if pending > 0 then some (pending-1)
-  else if topLevel row.slice then none
-  else some (Surface.Lexer.continued row.slice)
-
-def endIndented (source : String) (start : Cursor) := (seekBy source indentStep start 0).1
+/-- Declarations are read from the lexical view of the file. -/
+def endIndented (source : String) (start : Cursor) := (seek source topLevel start).1
 
 /-- The exact source after an indented declaration's header and before
     the next top-level row or EOF. A separating LF belongs to the body. -/

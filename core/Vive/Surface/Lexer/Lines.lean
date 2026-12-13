@@ -49,16 +49,9 @@ def inspectLine (source : String) (pos column : Nat) (info : LineInfo) (origin :
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
 
-def joinedRows (source : String) (pos line column : Nat) :=
-  (inspectLine source pos column {count:=line}).map LineInfo.count
-
 def lineInfo (row : Substring) (origin := 0) : Except String LineInfo :=
   if mayOpenNote row.str row.startPos.byteIdx row.stopPos.byteIdx then
     inspectLine row.str row.startPos.byteIdx 1 {} origin
   else .ok {}
-
-/-- Number of subsequent row starts hidden by comments beginning on
-    this row. Malformed spans remain the responsibility of the parser. -/
-def continued (row : Substring) := ((lineInfo row).toOption.getD {}).count
 
 end Vive.Surface.Lexer

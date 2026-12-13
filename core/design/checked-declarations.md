@@ -340,8 +340,9 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For an inline body, the edit starts after `=>`. Its columns still
-refer to the full source line.
+For an inline body, the edit starts after `=>`. The edit uses scalar
+columns on the full source line, including comments. A call after a
+multiline comment closes can still be shortened.
 In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the required inputs in that order.
 Omitted optional inputs still use their declared defaults, even if the

@@ -317,6 +317,9 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           else if i == 0 then edit.mapped? ctx source row.number site else none
         let some src := src |
           return reject "mapping" "Cannot locate the original span in this expansion. Try smaller spans."
+        let src ← match Source.Comments.read ctx.path src with
+          | .ok src => pure src
+          | .error msg => return refused msg
         let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
         let mut header := authored
         if i == 0 then

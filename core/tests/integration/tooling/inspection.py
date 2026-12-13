@@ -188,6 +188,20 @@ def forward_inputs():
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
+def commented_call(root):
+    path = root / "comments.vive"
+    path.write_text("""fn joined(first second:word):word => first + second
+pub/* é */fn pass(first second:word):word
+  /* α
+pub fn hidden
+*/return/* 中 */joined(first, second)? // units
+""")
+    result = query("inspect", path, "pass", "line:5", "--shorten")
+    edit = result["shorter"]
+    assert result["source"][edit["start"]:edit["stop"]] == "first, second"
+    assert edit["trial"]["line"] == "*/return/* 中 */joined(..)? // units"
+
+
 def qualified_inputs(root):
     path = root / "bounds.vive"
     path.write_text("""signature Ends(val low:word, high:word)
@@ -278,6 +292,7 @@ def check():
         policy_loan(Path(directory) / "fallback.vive")
         protocol_scope(Path(directory) / "grants.vive")
         compact_bindings(Path(directory))
+        commented_call(Path(directory))
         qualified_inputs(Path(directory))
         conditional_values(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.

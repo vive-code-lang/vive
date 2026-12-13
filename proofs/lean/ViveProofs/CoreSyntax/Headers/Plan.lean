@@ -4,13 +4,13 @@ import ViveProofs.CoreSyntax.Headers.Codes
 import ViveProofs.CoreSyntax.Headers.Prefix.Interface
 
 /-! Header processing at one authored row. A code declaration
-    claims its rows through a standalone end. An interface or product claims
-    the consecutive indented or comment-joined rows. A logical
-    declaration records its header under the current scope. -/
+    claims its rows through a standalone end. An interface or product
+    ends at the next top-level lexical row. A logical declaration
+    records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Declaration)
 open Vive.Source.Headers (Context Scope Entry numericTableHead mapHead)
-open Vive.Source.Rows (Row topLevel Cursor endIndented indentStep)
+open Vive.Source.Rows (Row topLevel Cursor endIndented)
 open Vive.Source.Bodies (logicalHead)
 open File (CursorAt)
 open Header (bind_iff)
@@ -21,11 +21,11 @@ theorem codeHead_iff (src : File.Authored text r) : codeHead r ↔
     Prefix.Phrase r.slice.toString.toList ["codes"] ∨ Prefix.Phrase r.slice.toString.toList ["pub","codes"] := by
   simp [codeHead,Vive.Source.codesHead,Prefix.row_iff src]
 
-def boundary (text : String) (r : Row) := (File.findBy indentStep r.after 0 (remaining text r.after)).1
+def boundary (text : String) (r : Row) := (File.find topLevel r.after (remaining text r.after)).1
 
 theorem boundary_eq (h : CursorAt text r.after) : boundary text r = endIndented text r.after := by
   obtain ⟨_,tail⟩ := remaining_trace h
-  simp only [boundary,endIndented,tail.seekBy_eq]
+  simp only [boundary,endIndented,tail.seek_eq]
 
 def NumericGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = Vive.Source.NumericTables.stop text r.after ∧ ctx.numeric s r = .ok (t,ds)

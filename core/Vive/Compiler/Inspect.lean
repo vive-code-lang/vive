@@ -97,11 +97,13 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
 
 /-- Keep token columns relative to the authored line. -/
 private def Point.inputLine? (site : Point) : Option (String × Array Surface.Token) := do
-  let (_,line) ← site.source.toOption
-  let h ← site.header?
-  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
-  let row := line.slice.toString
-  let tokens ← (Surface.lex "" row line.number).toOption
+  let (path,authoredRow) ← site.source.toOption
+  let text ← (Source.Comments.read path authoredRow.slice.str).toOption
+  let line ← if text == authoredRow.slice.str then pure authoredRow else rowAt? text authoredRow.number
+  let h ← ({site with source := .ok (path,line)} : Point).header?
+  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented text h.after).number)
+  let row := authoredRow.slice.toString
+  let tokens ← (Surface.lex "" line.slice.toString line.number).toOption
   if h.number == line.number then
     let marker ← Surface.Authoring.inlineMarker? tokens
     return (row,tokens.filter (·.column > marker.column))

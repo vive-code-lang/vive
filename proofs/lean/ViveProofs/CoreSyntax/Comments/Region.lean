@@ -7,24 +7,9 @@ import ViveProofs.CoreSyntax.File.Index
     from its opening column through the next exposed line break. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Vive.Source.Rows (Row)
-open Vive.Surface.Lexer (continued LineInfo lineInfo)
+open Vive.Surface.Lexer (LineInfo lineInfo)
 open Text (Suffix)
 open File (Authored)
-
-def Group (text : String) (r : Row) (n : Nat) :=
-  let start := r.slice.startPos.byteIdx
-  let part := r.slice.toString.toList
-  ∃ after, Suffix text start (part ++ after) ∧ Extra part after n
-
-theorem group_iff (h : Authored text r) : Group text r n ↔ continued r.slice = n := by
-  have eq := h.window
-  constructor
-  · rintro ⟨_,s,span⟩
-    rw [←eq]
-    exact (continued_iff s).mpr span
-  · intro got
-    obtain ⟨tail,s⟩ := h.spelling
-    exact ⟨tail,s,(continued_iff s).mp (by rwa [eq])⟩
 
 def Observed (text : String) (r : Row) (info : LineInfo) :=
   let start := r.slice.startPos.byteIdx
