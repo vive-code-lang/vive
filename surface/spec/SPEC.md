@@ -1902,6 +1902,12 @@ An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
 call is ambiguous.
 
+With `type Fixed = T` and `type Both<T> = Pair<Fixed,T>`, the first
+argument of `Pair` stays the type named by `Fixed`. Only the second
+takes the argument supplied to `Both`. A [reference alias](../tests/component/test_module_lexical.py)
+such as `type Loan<T> = &Both<T>` preserves the shared loan and the
+types of the fields reached through it.
+
 Use `pub` to export a type name. A body can use records, resources, variants and transparent aliases declared later in the file. An alias preserves the target’s permissions and constructor defaults. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.

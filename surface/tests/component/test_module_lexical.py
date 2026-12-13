@@ -140,6 +140,38 @@ pub fn peek(val c:Choice):u8
             request('check', path='client.vive', source=source, files={'peer.vive': peer})
         self.assertIn('expected word, found Row', caught.exception.message)
 
+    def test_alias_parameter_preserves_fixed_fields_and_their_loan(self):
+        source = """record T n:word derive copy forget
+record Pair<L,R> fixed:L actual:R derive copy forget
+type Fixed = T
+type Both<T> = Pair<Fixed,T>
+type Loan<T> = &Both<T>
+fn read(row:Loan<u16>):word => row.fixed.n +% word(row.actual +% 1)
+pub fn report(n:u16):word
+  x := T(7)
+  row := Both(x,n)
+  return read(&row)?
+"""
+        for constructor in ('Both', 'Both<u16>'):
+            with self.subTest(constructor=constructor):
+                self.assertEqual(report(source.replace('Both(x,n)', constructor + '(x,n)'), [65535]), 7)
+        with self.assertRaises(Diagnostic) as caught:
+            report(source.replace('Pair<Fixed,T>', 'Pair<Fixed,u16>'), [65535])
+        self.assertIn("cannot infer 'T' for 'Both'", caught.exception.message)
+
+    def test_shared_variant_alias_keeps_the_payload_width(self):
+        source = """variant Event = Value n:u16 | Done derive copy forget
+type Loan = &Event
+fn read(event:Loan):word
+  match event
+    Value(n) => return word(n +% 1)
+    Done => return 9
+pub fn report(n:u16):word
+  event := Event.Value(n)
+  return read(&event)?
+"""
+        self.assertEqual(report(source, [65535]), 0)
+
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive', 'clean.vive'):
             path = HERE/root

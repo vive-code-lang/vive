@@ -28,6 +28,7 @@ inductive RecordLayout where
   | host (name : String) (fields : ProductFields)
   | variant (cases : Std.HashMap String (List (String × String)))
   | indexed (kind element : String)
+  | reference (target : String)
   /-- An atomic type or a parameter forwarding the entire type argument. -/
   | atom (ty : Core.Ty)
   deriving Inhabited
@@ -199,8 +200,12 @@ open scoped Vive.Analysis.ResultOrder in
     arguments of the resulting constructor and its ordinary visibility. -/
 def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except String (String × List String) := do
   let app ← Core.typeApplication ty
-  if app.2.isEmpty then return app
   let some shape := shapes.lookup? app.1 | return app
+  if let .reference target := shape.layout then
+    let bindings ← bindTypeArguments app.1 shape.parameters app.2
+    let target ← if bindings.isEmpty then pure target else specializeType bindings target
+    return ("ref",[target])
+  if app.2.isEmpty then return app
   let some i := shape.parameterIndex? | return app
   let some arg := app.2[i]? | throw (typeArityError app.1 shape.parameters app.2.length)
   shapes.application arg
@@ -264,6 +269,20 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
 def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
   (shapes.application (unanchored ty)).toOption.bind shapes.indexedApp?
 
+/-- A field can bring in a nominal with the same name as an alias
+    parameter. Mark only variables before specializing the target. -/
+def RecordShapes.preparedAlias? (shapes : RecordShapes) (params : List String)
+    (body : Core.Ty) : Option RecordShape := do
+  if let some atom := shapes.carrier? body then
+    return {parameters := params, layout := .atom atom}
+  let key := fun n => Core.TypeExpr.parameterPrefix ++ n
+  let parameters := params.map key
+  let app ← (shapes.application (body.spell {parameter := key})).toOption
+  if let ("ref",[target]) := app then return {parameters,layout := .reference target}
+  if let some (kind,elem) := shapes.indexedApp? app then return {parameters,layout := .indexed kind elem}
+  let resolved ← ((← shapes.lookup? app.1).bind app.1 app.2).toOption
+  return {resolved with parameters}
+
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   if let "domain" :: name :: "=" :: spec := words then
@@ -271,14 +290,9 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
     return shapes.insert name {parameters := [], layout := .atom (.integer i)}
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
-    if let some atom := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
-      return shapes.insert alias {parameters := params, layout := .atom atom}
-    let .ok (target,args) := shapes.application rhs | return shapes
-    if let some (kind,elem) := shapes.indexedApp? (target,args) then
-      return shapes.insert alias {parameters := params, layout := .indexed kind elem}
-    let some shape := shapes.lookup? target | return shapes
-    let .ok resolved := shape.bind target args | return shapes
-    return shapes.insert alias {resolved with parameters := params}
+    let .ok ty := Core.parseTy params rhs | return shapes
+    let some shape := shapes.preparedAlias? params ty | return shapes
+    return shapes.insert alias shape
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes

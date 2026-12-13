@@ -67,8 +67,10 @@ def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run
   let mut shapes := shapes
   for row in s.aliases do
     let ["type",lhs,"=",_] := row.words | continue
-    let some (_,body) := scope.alias? (Source.Targets.name lhs) | continue
-    shapes := shapes.add ["type",lhs,"=",body.spelling]
+    let name := Source.Targets.name lhs
+    let some (params,ty) := scope.alias? name | continue
+    if let some shape := shapes.preparedAlias? params ty then
+      shapes := shapes.insert name shape
   return shapes
 
 /-- A collection or its element can use a forward alias. The type

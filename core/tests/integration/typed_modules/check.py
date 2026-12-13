@@ -395,6 +395,23 @@ pub fn mix(x:word):word
         assert error.returncode == 1 and "'ClientWord'" in error.stderr and "defining scope" in error.stderr, error
 
 
+def typed_alias_layout(work):
+    client = work / "alias.vive"
+    client.write_text("""record T value:word derive copy forget
+record Row<X> child:X derive copy forget
+type Fixed = Row<T>
+type Alias<T> = Fixed
+pub fn read(n:word):word
+  x := T(n)
+  row := Alias<word>(x)
+  return row.child.value
+""")
+    run_native_and_reference(work, client, "read", [(42, 42)])
+    report = subprocess.check_output([BIN / "vive", "coverage", client, "read"])
+    proofs = json.loads(report)["exports"][0]["proofs"]
+    assert proofs.get("sourceFramed", {}).get("status") == "proved", proofs["sourceProgram"]
+
+
 def typed_generated_fields(work):
     provider = work / "firm.vive"
     provider.write_text("""pub type Unit = u16
@@ -883,6 +900,7 @@ if __name__ == '__main__':
         typed_template_paths(work)
         typed_helper_paths(work)
         typed_argument_origins(work)
+        typed_alias_layout(work)
         typed_generated_fields(work)
         typed_closure_scopes(work)
         generated_protocols(work)

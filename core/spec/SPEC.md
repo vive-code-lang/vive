@@ -1361,6 +1361,10 @@ An ordinary `call` inside the callback can forward one live child to a one-child
 
 Core storage declarations support nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>`, the scoped views in VC-005 and joined workers with whole mobile captures. Protocol instructions require their file-local library imports and declared grants. General escaping references and user-defined implicit destructors remain outside this profile.
 
+Substitution changes an alias's parameters while preserving nominal
+types bound in earlier declarations. A transparent alias of `ref<R>`
+retains the shared reference and the visible fields or cases of `R`.
+
 | What the program stores | Start with |
 | --- | --- |
 | One value at a stable address | [Cells and arrays](#cells-and-arrays) |

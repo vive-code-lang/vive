@@ -166,14 +166,11 @@ def HeaderProviders.resolveShapes (providers : HeaderProviders)
   let mut shapes := providers.shapes
   for declaration in calls.aliases do
     let ["type",lhs,_,_] := declaration.words | continue
-    let .ok (name,params) := Core.declaredName lhs | continue
+    let name := Targets.name lhs
     if shapes.contains name then continue
-    let some aliases := calls.aliasScope | continue
-    let .ok scope := aliases.get | continue
-    let .ok target := scope.resolve params lhs | continue
+    let some (params,ty) := calls.typeScope.alias? name | continue
     let visible : Surface.Frame.RecordShapes := {indirect := some fun k => shapes[k]?}
-    let expanded := visible.add ["type",lhs,"=",target.spelling]
-    if let some shape := expanded.direct[name]? then
+    if let some shape := visible.preparedAlias? params ty then
       shapes := shapes.insert name shape
   for (name,shape) in shapes do
     if shape.selectors.ordered.any (·.1 == "*") then

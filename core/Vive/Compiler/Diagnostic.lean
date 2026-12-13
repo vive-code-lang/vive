@@ -6,6 +6,8 @@ namespace Vive.Compiler.Diagnostic
 /-- Translate marked linker keys and quoted type names without rewriting prose. -/
 def render (names : Source.Symbols) (message : String) : String := Id.run do
   if names.isEmpty then return message
+  let linked := fun key : String =>
+    (key.dropPrefix? Core.TypeExpr.parameterPrefix).elim (names.getD key key) Substring.toString
   let mut out := ""
   let mut word := ""
   for c in message.toList do
@@ -18,9 +20,9 @@ def render (names : Source.Symbols) (message : String) : String := Id.run do
     else if c.isAlphanum || c == '_' || c == '-' || (c == '`' && word == "#") then
       word := word.push c
     else
-      out := (out ++ names.getD word word).push c
+      out := (out ++ linked word).push c
       word := ""
-  return out ++ names.getD word word
+  return out ++ linked word
 
 /-- Give each remaining nominal its source spelling. Qualify private
     names only when another declaration would look the same. -/
