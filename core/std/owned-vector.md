@@ -101,8 +101,26 @@ The [resize protocols](sequence_resize.vive) also use geometric growth.
 Pass the target length by value.
 Use `vector_resize` when each new element needs an independent clone
 of an owned seed. When more than one destination remains,
-`resize_clone_seed(&growth)?` lends the seed. End the loan before
-offering a clone. The final append moves the original seed.
+`resize_clone_seed(&growth)?` lends the seed. Construct an independent
+`item`, end the loan and offer the clone with
+`vector_resize_clone_put(edit growth, move item)?`.
+Once one destination remains, `vector_resize_last(move growth)?`
+moves the original seed and returns the vector. If no growth was needed
+or production stops early, `resize_clone_cancel(move growth)?` returns
+both the partial vector and the unspent seed.
+
+The [producer opening](../Vive/Core/Reference/Library/Collection/Producer/Model.lean)
+models the exact quota, capacity, release order and allocation history.
+For a vector with length at most capacity and capacity below $2^{64}$,
+`vector_resize_with` takes at most $\max(12,8+r)+3k$ Reference steps.
+Here $r$ is the selected reserve worker's constant bound and $k$ counts
+discarded residents. The seeded opening adds eight steps.
+The [step models](../Vive/Core/Reference/Library/Collection/Producer/Steps.lean)
+cover any offered resident. A refused put keeps the pending vector,
+quota and offered resident intact. Each accepted put decrements the quota
+and transfers exactly one resident. The selected vector workers take
+at most nine steps for a put, seven for the final move, four for a seed
+loan and two for finish or cancellation.
 
 After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of

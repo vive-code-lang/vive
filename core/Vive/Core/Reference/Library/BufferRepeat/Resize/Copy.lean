@@ -46,12 +46,7 @@ theorem Copies.start (c : Copies p q w) (r : Request w) :
   rw [step (c.body.site 0) measured_,if_pos rfl,step (c.body.site 1) lt]
   by_cases large : larger r
   · have sub : runOp r.policy s r.mem (.bin .sub 4 (.reg 1) (.reg 3)) = .ok ⟨true,state r (input r) true,r.mem⟩ := by
-      have low : r.live.size.toUInt64 ≤ r.stop := by
-        simpa [UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' fit] using Nat.le_of_lt (of_decide_eq_true large)
-      have diff : (added r).toUInt64 = r.stop - r.live.size.toUInt64 := by
-        apply UInt64.toNat_inj.mp
-        change (ask r).n.toNat = _
-        rw [needed,UInt64.toNat_sub_of_le _ _ low,UInt64.toNat_ofNat_of_lt' fit];rfl
+      have diff := difference r (Nat.le_of_lt (of_decide_eq_true large))
       simp only [state,↓reduceIte,diff];rfl
     rw [if_pos large,step (c.body.site 2) sub]
     simp [pc,large]

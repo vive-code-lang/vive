@@ -15,6 +15,7 @@ import ViveProofs.Libraries.Authored.Catalog.Numbers
 import ViveProofs.Libraries.Authored.Catalog.Joining
 import ViveProofs.Libraries.Authored.Catalog.Within
 import ViveProofs.Libraries.Authored.Catalog.Cloning
+import ViveProofs.Libraries.Authored.Catalog.Producer
 import ViveProofs.Libraries.Authored.Catalog.Compacting
 import ViveProofs.Libraries.Authored.Catalog.UTF16
 import ViveProofs.Libraries.Authored.Catalog.Unicode
@@ -78,6 +79,7 @@ private def families : List Registry :=
    Catalog.UTF16.registry,
    Catalog.Compacting.registry,
    Catalog.Cloning.registry,
+   Catalog.Producers.registry,
    Catalog.Within.registry,
    Catalog.Joining.registry,
    Catalog.Numbers.registry,

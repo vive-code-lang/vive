@@ -28,6 +28,10 @@ theorem needed (r : Request w) : (ask r).n.toNat=added r := by
   have fit : added r < 2^64 := by unfold added; omega
   exact UInt64.toNat_ofNat_of_lt' fit
 
+theorem difference (r : Request w) (big : r.live.size ≤ r.stop.toNat) :
+    (added r).toUInt64 = r.stop - r.live.size.toUInt64 := by
+  simpa only [added,UInt64.ofNat_toNat] using UInt64.ofNat_sub big
+
 theorem amount (r : Request w) (big : r.live.size ≤ r.stop.toNat) :
     Collection.Capacity.next (ask r) (.reserve false) = capacity false r := by
   have need : r.live.size + (ask r).n.toNat = r.stop.toNat := by rw [needed,added]; omega
