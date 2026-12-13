@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Shapes
 import ViveProofs.Parser.Application.Syntax
-import ViveProofs.Parser.WholeBody
+import ViveProofs.Parser.Expression
+import ViveProofs.Parser.Decimal
+import ViveProofs.Parser.Terminal
 import ViveProofs.Parser.Family.Grammar.Private
 
 /-! Facts needed by the logical EBNF projection. Name and byte classes
     describe the spellings interpreted by physical lowering. Type
-    argument separators are checked inside the balanced candidate.
-    A spawned task refers to the ordinary block grammar. -/
+    argument separators are checked inside the balanced candidate. -/
 
 namespace ViveProofs.Parser
 open Vive.Surface
@@ -33,37 +34,28 @@ structure LexicalInput (s : Cursor) : Prop where
   bytes : ∀ tok ∈ s.tokens.toList, Vive.Core.ByteLiterals.quoted tok.text → vocabulary.token "BYTE-STRING" tok
   separated : Applications.Separated s.tokens.toList
 
-def SpawnForm (g : Rules) (body : BlockRule) (s : Cursor) :=
-  ∀ {b t}, keyword s = "spawn" → Named (advance s) (token (advance s)).text →
-    body (advance (advance s)) b t →
-      Span (advance (advance s)) t ∧ validName (token (advance s)).text ∧
-      AngleSyntax g (.ref "block") (advance (advance s)) t ∧ Grammar.Angles.Grants g "atom" ValueShapes.spawn
-
-/-- Conditions introduced by the surrounding lexical scope. The general
-    form allows a proof for the specific specialized prefixes that occur
-    within it and a syntax judgment for each spawned body. -/
-structure Scope (g : Rules) (body : BlockRule) (s : Cursor) : Prop where
+/-- Spellings and type arguments in the surrounding lexical scope. -/
+structure Scope (g : Rules) (s : Cursor) : Prop where
   decimals : Decimals s.tokens
   labels : ∀ {u}, Span s u → (token u).operandName = token u
   names : ∀ {u}, Span s u → Named u (token u).text → vocabulary.token "CORE-NAME" (token u)
   bytes : ∀ {u}, Span s u → Vive.Core.ByteLiterals.quoted (token u).text → vocabulary.token "BYTE-STRING" (token u)
   args : ∀ {root u stop}, Span s u → Applications.Candidate root u stop → AngleSyntax g spec u {u with pos := stop}
-  spawned : ∀ {u}, Span s u → SpawnForm g body u
 
-theorem Scope.next (h : Scope g body s) (before : Span s t) : Scope g body t :=
+theorem Scope.next (h : Scope g s) (before : Span s t) : Scope g t :=
   ⟨before.tokens.symm ▸ h.decimals, fun a => h.labels (before.trans a),
     fun a => h.names (before.trans a), fun a => h.bytes (before.trans a),
-    fun a => h.args (before.trans a),fun a => h.spawned (before.trans a)⟩
+    fun a => h.args (before.trans a)⟩
 
-theorem Scope.advance (h : Scope g body s) : Scope g body (Parser.advance s) := h.next .advance
+theorem Scope.advance (h : Scope g s) : Scope g (Parser.advance s) := h.next .advance
 
 theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexical : LexicalInput s)
-    (forms : Applications.ArgumentForms g) (spawned : ∀ {u}, Span s u → SpawnForm g body u) : Scope g body s := by
+    (forms : Applications.ArgumentForms g) : Scope g s := by
   have member {u} (span : Span s u) : token u ∈ s.tokens.toList := by
     have last : Terminal u.tokens := span.tokens.symm ▸ mixed_terminal scanned
     rw [←span.tokens]
     exact last.member
-  refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, ?_, spawned⟩
+  refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, ?_⟩
   · intro u span
     exact operandName_self _ (Family.private_inaccessible (Grammar.Lexer.lexMixed_member scanned (member span)))
   · intro u span n
@@ -76,26 +68,18 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
     have separated : Applications.Separated u.tokens.toList := by simpa only [span.tokens] using lexical.separated
     exact h.lexed_grammar forms (separated.slice _ _) (span.tokens.symm ▸ scanned)
 
-/-- An expression without spawn needs no premise about spawned bodies. -/
-def NoSpawn (s : Cursor) := ∀ tok ∈ s.tokens.toList, tok.text ≠ "spawn"
-
-theorem NoSpawn.form (h : NoSpawn s) (input : Terminal s.tokens) (span : Span s u) : SpawnForm g body u := by
-  intro _ _ kw _ _
-  have last : Terminal u.tokens := span.tokens.symm ▸ input
-  exact (h _ (span.tokens ▸ last.member) kw).elim
-
 namespace Shapes
 
-def Yields (g : Rules) (body : BlockRule) (p : ReadRule α) (shape : Cursor → Cursor → Prop) :=
-  ∀ {s x t}, Scope g body s → p s x t → Span s t ∧ shape s t
+def Yields (g : Rules) (p : ReadRule α) (shape : Cursor → Cursor → Prop) :=
+  ∀ {s x t}, Scope g s → p s x t → Span s t ∧ shape s t
 
-def Produces (g : Rules) (body : BlockRule) (p : ReadRule α) (r : Rule) := Yields g body p (AngleSyntax g r)
+def Produces (g : Rules) (p : ReadRule α) (r : Rule) := Yields g p (AngleSyntax g r)
 
-structure Children (g : Rules) (body : BlockRule) (child : ExprRule) : Prop where
-  chain : ∀ k, 0 < k → Yields g body (child k) (Chain g k)
+structure Children (g : Rules) (child : ExprRule) : Prop where
+  chain : ∀ k, 0 < k → Yields g (child k) (Chain g k)
 
-theorem Children.full (read : Children g body child) (forms : Grammar.Angles.Supplies g shapes) :
-    Produces g body (child 1) value := by
+theorem Children.full (read : Children g child) (forms : Grammar.Angles.Supplies g shapes) :
+    Produces g (child 1) value := by
   intro s x t scope h
   obtain ⟨span,tree⟩ := read.chain 1 (by decide) scope h
   exact ⟨span,tree.syntax forms⟩

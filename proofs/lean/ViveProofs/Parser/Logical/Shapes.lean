@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.AngleSyntax
 import ViveProofs.Parser.ValueShapes
+import ViveProofs.Parser.Logical.Infix
 
 /-! The logical-value and logical-bound productions use the same
     prefix syntax. Only operators above the comparison levels occur
@@ -80,11 +81,8 @@ theorem common (forms : Supplies g shapes) : Supplies g ValueShapes.operators :=
 theorem infix_op (forms : Supplies g shapes) (h : 0 < priority word) : Grants g "infix-op" (literal word) :=
   ⟨ValueShapes.infix_grant (common forms).source h,ValueShapes.infix_grant (common forms).marked h⟩
 
-theorem numeric_op (forms : Supplies g shapes) (h : 5 ≤ priority word) : Grants g "numeric-op" (literal word) := by
-  have op : 0 < priority word := by omega
-  have granted : Grants g (ValueShapes.operatorKind (priority word)) (literal word) :=
-    ⟨ValueShapes.operator_grant (common forms).source op,ValueShapes.operator_grant (common forms).marked op⟩
-  simpa [ValueShapes.operatorKind,h] using granted
+theorem numeric_op (forms : Supplies g shapes) (h : 5 ≤ priority word) : Grants g "numeric-op" (literal word) :=
+  ⟨ValueShapes.numeric_grant (common forms).source h,ValueShapes.numeric_grant (common forms).marked h⟩
 
 /-- A sequence that can be placed in front of a continuation. -/
 def Series (g : Rules) (r : Rule) (s t : Cursor) :=

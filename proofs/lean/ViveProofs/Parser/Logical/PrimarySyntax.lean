@@ -11,13 +11,13 @@ open Grammar.Angles (Supplies Grants)
 theorem lit (kw : keyword s = word) : AngleSyntax g (literal word) s (advance s) :=
   .literal kw
 
-theorem unary (read : Children g body child) (scope : Scope g body s)
+theorem unary (read : Children g child) (scope : Scope g s)
     (kw : keyword s = word) (op : Grants g "prefix-op" (literal word))
     (child : child 12 (advance s) e t) : Span s t ∧ Prefix g s t := by
   obtain ⟨span,tree⟩ := read.chain 12 (by decide) scope.advance child
   exact ⟨Span.advance.trans span,.unary ((lit kw).grant op) tree.only⟩
 
-private theorem choose_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
+private theorem choose_syntax (read : Children g child) (forms : Supplies g shapes) (scope : Scope g s)
     (kw : keyword s = "if") (h : Choose child s e t) : Span s t ∧ Prefix g s t := by
   obtain ⟨_,_,cond,then_,_,_,yes,else_,_,no,_⟩ := h
   obtain ⟨a,test⟩ := read.full forms scope.advance cond
@@ -34,8 +34,8 @@ private theorem boolean (forms : Supplies g shapes)
     Span s (advance s) ∧ Prefix g s (advance s) :=
   ⟨.advance,.atom forms ((lit kw).grant include_)⟩
 
-private theorem bracket_items (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : Steps (BracketItem child) xs s ys t) :
+private theorem bracket_items (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (h : Steps (BracketItem child) xs s ys t) :
     Span s t ∧ ∃ u, AngleSyntax g (.many element) s u ∧ AngleSyntax g (.literal "]") u t := by
   induction h with
   | done step =>
@@ -52,8 +52,8 @@ private theorem bracket_items (read : Children g body child) (forms : Supplies g
       obtain ⟨b,_,items,close⟩ := ih (scope.next a)
       exact ⟨a.trans b,_,(item.seq .absent).more items,close⟩
 
-theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
-    (h : Head child body (keyword s) s e t) : Span s t ∧ Prefix g s t := by
+theorem head_syntax (read : Children g child) (forms : Supplies g shapes) (scope : Scope g s)
+    (h : Head child (keyword s) s e t) : Span s t ∧ Prefix g s t := by
   unfold Head at h
   split at h
   · rename_i kw
@@ -68,23 +68,16 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
     exact ⟨Span.advance.trans .advance,.start (form.grant (forms.get _ zero (by simp [shapes])))⟩
   · rename_i kw
     exact choose_syntax read forms scope kw h
-  · contradiction
+  all_goals try contradiction
   · rename_i kw
     obtain ⟨_,items,_⟩ := h
     obtain ⟨span,_,values,close⟩ := bracket_items read forms scope.advance items
     have form : AngleSyntax g bracket s t := (lit kw).seq (values.seq close)
     exact ⟨Span.advance.trans span,.start (form.grant (forms.get _ bracket (by simp [shapes])))⟩
   all_goals rename_i kw
-  all_goals try simp only [kw,Initial] at h
   all_goals try solve
     | obtain ⟨_,v,_⟩ := h
       exact unary read scope kw (forms.get _ _ (by simp [shapes])) v
-  · obtain ⟨name,_,b,_⟩ := h
-    obtain ⟨span,id,block,grant⟩ := scope.spawned .refl kw name b
-    have valid : AngleSyntax g (Rule.token "IDENT") _ _ := .lexical id
-    have form := (lit kw).seq (valid.seq block)
-    exact ⟨(Span.advance.trans .advance).trans span,
-      .atom forms (form.grant grant)⟩
   all_goals try solve
     | obtain ⟨_,rfl⟩ := h
       exact boolean forms kw (forms.get _ _ (by simp [shapes]))
@@ -121,15 +114,15 @@ private theorem windowing (forms : Supplies g shapes) (start : (token s).text = 
   indexing start (part.grant (forms.get _ _ (by simp [shapes]))).left stop
 
 private theorem boundedWindow (start : AngleSyntax g (Rule.optional value) a b)
-    (dots : leadingDots true b) (last : AngleSyntax g value (advance b) c) :
+    (dots : leadingDots b) (last : AngleSyntax g value (advance b) c) :
     AngleSyntax g Shapes.window a c := by
-  simp only [leadingDots,Bool.true_and,Bool.or_eq_true,beq_iff_eq] at dots
+  simp only [leadingDots,Bool.or_eq_true,beq_iff_eq] at dots
   rcases dots with open_ | closed
   · exact (start.seq ((AngleSyntax.literal open_).seq last.present)).left
   · exact (start.seq ((AngleSyntax.literal closed).seq last)).right.right
 
-private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
+private theorem selectors (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (h : Steps (Selector child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
@@ -145,7 +138,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
     | bracket start part =>
       cases part with
       | whole hit =>
-        simp only [whole,true_and] at hit
+        simp only [whole] at hit
         have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
         obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
         exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
@@ -156,7 +149,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
         obtain ⟨rest,ops⟩ := ih (scope.next span)
         exact ⟨span.trans rest,form.append ops⟩
       | tail _ lo hit =>
-        simp only [whole,true_and] at hit
+        simp only [whole] at hit
         obtain ⟨a,left⟩ := read.full forms scope.advance lo
         have form := windowing forms start (left.present.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
         have span := ((Span.advance.trans a).trans .advance).trans .advance
@@ -179,7 +172,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
         exact ⟨span.trans rest,index.append ops⟩
       | address mark val close =>
         obtain ⟨a,first⟩ := read.full forms scope.advance.advance val
-        have part := ((AngleSyntax.literal mark.2).present.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
+        have part := ((AngleSyntax.literal mark).present.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
         have span := ((Span.advance.trans .advance).trans a).trans .advance
         obtain ⟨rest,ops⟩ := ih (scope.next span)
         exact ⟨span.trans rest,(indexing start part.right close).append ops⟩
@@ -189,8 +182,8 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
         obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
         exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start part.right close).append ops⟩
 
-theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
-    Yields g body (Atom child body) (Prefix g) := by
+theorem atom_syntax (read : Children g child) (forms : Supplies g shapes) :
+    Yields g (Atom child) (Prefix g) := by
   rintro s x t scope ⟨_,_,start,pick⟩
   obtain ⟨a,term⟩ := head_syntax read forms scope start
   obtain ⟨b,ops⟩ := selectors read forms (scope.next a) pick

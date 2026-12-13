@@ -13,15 +13,6 @@ open Vive.Surface.Parser (operators power)
 
 def level (s : Cursor) := if (token s).text = "in" then 4 else priority (token s).text
 
-private theorem upper (s : Cursor) : level s < 12 := by
-  unfold level
-  split
-  · decide
-  · by_cases low : 0 < priority (token s).text
-    · have small : ∀ p ∈ precedences, p.2 < 12 := by decide +kernel
-      exact small _ (priority_mem low)
-    · omega
-
 def weight (s : Cursor) := if (token s).text = "in" then 4 else power (token s).text
 
 /-- Literal operators have their published precedence. Expansion can
@@ -58,32 +49,32 @@ private theorem inside (h : Right ReadExpr lhs s x t score) : Span (advance s) t
   · obtain ⟨e,read,_⟩ := h
     exact forward.expression _ _ _ _ read
 
-theorem right_lifts (f : Floors child other (advance lo) hi) (lhs) :
+theorem right_lifts (f : Substitution child other lo hi) (lhs) :
     Lifts (Right child lhs) (Right other lhs) lo hi := by
   intro s e t h
   unfold Right at h ⊢
   by_cases mem : (token s).text = "in"
   · simp only [mem,↓reduceIte] at h ⊢
-    exact (member_lifts (f 5 (by decide) (by decide)) _ _ h).lead
+    exact (member_lifts (f 5) _ _ h).lead
   · simp only [mem,↓reduceIte] at h ⊢
     obtain ⟨x,read,eq⟩ := h
-    exact (f _ (Nat.zero_lt_succ _) (upper s) read).lead.map fun r => ⟨x,r,eq⟩
+    exact (f _ read).lead.map fun r => ⟨x,r,eq⟩
 
-theorem tail_lifts (f : Floors child other (advance lo) hi) (h : Tail child m seen lhs s x t) :
+theorem tail_lifts (f : Substitution child other lo hi) (h : Tail child m seen lhs s x t) :
     Within lo hi s t (Tail other m seen lhs s x t) := by
   induction h with
   | stop low => exact .known .refl (.stop low)
   | more active fresh next _ ih => exact (right_lifts f _ next).seq ih (.more active fresh)
 
 private theorem stop (source : Weighs score s.tokens) (low : score s < m) :
-    Reads (operators true m a seen) s e t ↔ a = e ∧ s = t := by
+    Reads (operators m a seen) s e t ↔ a = e ∧ s = t := by
   rw [operators]
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.true_and,
     beq_iff_eq, source.at, low, ↓reduceIte, reads_pure]
 
 private theorem more (source : Weighs score s.tokens) (active : m ≤ score s) :
-    Reads (operators true m a seen) s e t ↔ Fresh seen s score ∧ ∃ x u,
-      Right ReadExpr a s x u score ∧ Reads (operators true m x (Infix.comparison (score s))) u e t := by
+    Reads (operators m a seen) s e t ↔ Fresh seen s score ∧ ∃ x u,
+      Right ReadExpr a s x u score ∧ Reads (operators m x (Infix.comparison (score s))) u e t := by
   rw [operators]
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.true_and,
     beq_iff_eq, source.at, Nat.not_lt.mpr active, ↓reduceIte, pure_bind]
@@ -95,7 +86,7 @@ private theorem more (source : Weighs score s.tokens) (active : m ≤ score s) :
     · rintro ⟨x,u,value,rest⟩; exact ⟨_,u,⟨x,value,rfl⟩,rest⟩
     · rintro ⟨_,u,⟨x,value,rfl⟩,rest⟩; exact ⟨x,u,value,rest⟩
 
-private theorem sound (source : Weighs score s.tokens) (read : Reads (operators true m a seen) s e t) :
+private theorem sound (source : Weighs score s.tokens) (read : Reads (operators m a seen) s e t) :
     ChainAt score ReadExpr m seen a s e t := by
   by_cases low : score s < m
   · obtain ⟨rfl,rfl⟩ := (stop source low).mp read
@@ -105,13 +96,13 @@ private theorem sound (source : Weighs score s.tokens) (read : Reads (operators 
   have span := inside next
   have step : s.pos < u.pos := span.forward
   have same : u.tokens = s.tokens := span.tokens
-  have end_ := (forward.operators _ _ _ _ _ _ _ tail).forward
+  have end_ := (forward.operators _ _ _ _ _ _ tail).forward
   exact .more active fresh next (sound (same.symm ▸ source) tail)
 termination_by t.pos - s.pos
 decreasing_by omega
 
 private theorem complete (h : ChainAt score ReadExpr m seen a s e t) (source : Weighs score s.tokens) :
-    Reads (operators true m a seen) s e t := by
+    Reads (operators m a seen) s e t := by
   induction h with
   | stop low => exact (stop source low).mpr ⟨rfl,rfl⟩
   | more high fresh node _ ih =>
@@ -119,11 +110,11 @@ private theorem complete (h : ChainAt score ReadExpr m seen a s e t) (source : W
     exact (more source high).mpr ⟨fresh,_,_,node,ih (same.symm ▸ source)⟩
 
 theorem operatorsAt_iff (source : Weighs score s.tokens) :
-    Reads (operators true m a seen) s e t ↔ ChainAt score ReadExpr m seen a s e t :=
+    Reads (operators m a seen) s e t ↔ ChainAt score ReadExpr m seen a s e t :=
   ⟨sound source,fun h => complete h source⟩
 
 theorem operators_iff (source : Ranked s.tokens) :
-    Reads (operators true m a seen) s e t ↔ Tail ReadExpr m seen a s e t :=
+    Reads (operators m a seen) s e t ↔ Tail ReadExpr m seen a s e t :=
   operatorsAt_iff (rankedWeight source)
 
 end Logical

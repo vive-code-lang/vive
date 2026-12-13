@@ -10,8 +10,8 @@ open Grammar.Rule (ref literal many optional alt)
 open Grammar.Angles (Supplies)
 local infixr:60 " ⋅ " => Rule.seq
 
-private theorem members (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (all : Steps (Element child) xs s ys t) :
+private theorem members (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (all : Steps (Element child) xs s ys t) :
     Span s t ∧ ∃ u v, AngleSyntax g setItem s u ∧ AngleSyntax g (many nextItem) u v ∧
       AngleSyntax g (literal "]") v t := by
   have rule := forms.get "logical-set-member" (ref "logical-bound") (by simp [shapes])
@@ -29,8 +29,8 @@ private theorem members (read : Children g body child) (forms : Supplies g shape
       exact ⟨(a.trans .advance).trans b,_,_,(item.bound forms).grant rule,
         ((AngleSyntax.literal comma).seq first).more rest,close⟩
 
-private theorem elements (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : Elements child lhs s xs t) :
+private theorem elements (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (h : Elements child lhs s xs t) :
     Span s t ∧ AngleSyntax g (optional list ⋅ literal "]") s t := by
   cases h with
   | empty close => exact ⟨.advance,AngleSyntax.absent.seq (AngleSyntax.literal close)⟩
@@ -38,8 +38,8 @@ private theorem elements (read : Children g body child) (forms : Supplies g shap
     obtain ⟨a,_,_,first,rest,close⟩ := members read forms scope vals
     exact ⟨a,(first.seq rest).present.seq close⟩
 
-private theorem member_syntax (read : Children g body child) (forms : Supplies g shapes) (op lhs) :
-    Produces g body (Membership child op lhs) (alt (ref "logical-membership-set") interval) := by
+private theorem member_syntax (read : Children g child) (forms : Supplies g shapes) (op lhs) :
+    Produces g (Membership child op lhs) (alt (ref "logical-membership-set") interval) := by
   intro s x t scope h
   cases h with
   | bytes quote =>
@@ -57,8 +57,8 @@ private theorem member_syntax (read : Children g body child) (forms : Supplies g
     | inl h => exact (AngleSyntax.literal h).left
     | inr h => exact (AngleSyntax.literal h).right
 
-private theorem right_syntax (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (positive : 0 < m) (active : m ≤ level s) (h : Right child lhs s x t) :
+private theorem right_syntax (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (positive : 0 < m) (active : m ≤ level s) (h : Right child lhs s x t) :
     Span s t ∧ Rest g m s t := by
   unfold Right at h
   split at h
@@ -71,8 +71,8 @@ private theorem right_syntax (read : Children g body child) (forms : Supplies g 
     obtain ⟨a,tree⟩ := read.chain (level s+1) (by omega) scope.advance v
     exact ⟨Span.advance.trans a,Rest.operator tree forms (by simp [level,op]) positive active⟩
 
-private theorem tail_syntax (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (positive : 0 < m) (h : Tail child m seen lhs s x t) :
+private theorem tail_syntax (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (positive : 0 < m) (h : Tail child m seen lhs s x t) :
     Span s t ∧ Rest g m s t := by
   induction h with
   | stop _ => exact ⟨.refl,.empty⟩
@@ -87,8 +87,8 @@ private theorem ownership_op (forms : Supplies g shapes) (kw : ownership s) :
   rcases kw with ⟨name,_⟩ | ⟨name | name,_⟩
   all_goals exact (AngleSyntax.literal name).grant (forms.get _ _ (by simp [shapes]))
 
-theorem layer_syntax (read : Children g body child) (forms : Supplies g shapes)
-    (positive : 0 < m) : Yields g body (Layer child body m) (Chain g m) := by
+theorem layer_syntax (read : Children g child) (forms : Supplies g shapes)
+    (positive : 0 < m) : Yields g (Layer child m) (Chain g m) := by
   intro s x t scope h
   unfold Layer at h
   split at h
@@ -101,12 +101,12 @@ theorem layer_syntax (read : Children g body child) (forms : Supplies g shapes)
     obtain ⟨b,tail⟩ := tail_syntax read forms (scope.next a) positive rest
     exact ⟨a.trans b,u,first,tail⟩
 
-theorem phrase (forms : Supplies g shapes) : Children g body (Phrase true body) := by
+theorem phrase (forms : Supplies g shapes) : Children g Phrase := by
   constructor
   intro m pos s x t scope h
   induction h with
   | node child _ form ih =>
-    have kids : Children g body child := ⟨fun k p _ _ _ env d => ih k _ _ _ d p env⟩
+    have kids : Children g child := ⟨fun k p _ _ _ env d => ih k _ _ _ d p env⟩
     exact layer_syntax kids forms pos scope form
 
 end ViveProofs.Parser.Logical.Shapes
@@ -117,19 +117,19 @@ open Vive.Surface
 
 /-- Projection of a located AST includes precisely the tokens the
     production reader consumed. -/
-theorem value_syntax (forms : Supplies g shapes) (input : Profile true s) (scope : Scope g Block s)
-    (low : 0 < m) (high : m ≤ 12) (read : ReadExpr m s e t) :
+theorem value_syntax (forms : Supplies g shapes) (input : Ranked s.tokens) (scope : Scope g s)
+    (low : 0 < m) (read : ReadExpr m s e t) :
     AngleSyntax g (.ref "logical-value") s t := by
-  have tree := (valueAt_iff input low high).mp read
+  have tree := (phrase_iff input).mp read
   exact ((Shapes.phrase forms).chain m low scope tree).2.syntax forms
 
-/-- A mixed source with valid name, byte and argument spellings and no
-    unshadowed spawn needs only the live EBNF shape certificates. -/
+/-- A mixed source with valid name, byte and argument spellings
+    derives the expression grammar checked by the shape certificates. -/
 theorem mixed_syntax (forms : Supplies g shapes) (args : Applications.ArgumentForms g)
-    (source : lexMixed path text line = .ok s.tokens) (logical : s.logicalFrame = true)
-    (lexical : LexicalInput s) (spawn : NoSpawn s) (low : 0 < m) (high : m ≤ 12)
+    (source : lexMixed path text line = .ok s.tokens)
+    (lexical : LexicalInput s) (low : 0 < m)
     (read : ReadExpr m s e t) : AngleSyntax g (.ref "logical-value") s t := by
-  have scope : Scope g Block s := Scope.of_mixed source lexical args (spawn.form (mixed_terminal source))
-  exact value_syntax forms ⟨logical,lexMixed_ranked source,lexMixed_decimals source⟩ scope low high read
+  have scope : Scope g s := Scope.of_mixed source lexical args
+  exact value_syntax forms (lexMixed_ranked source) scope low read
 
 end ViveProofs.Parser.Logical

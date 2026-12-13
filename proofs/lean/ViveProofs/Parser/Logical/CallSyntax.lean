@@ -12,7 +12,7 @@ open Vive.Surface (Cursor)
 open Applications (Applied Member Qualified)
 local infixr:60 " ⋅ " => Rule.seq
 
-private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g body s)
+private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g s)
     (read : FillLiteral negative s x) (sign_ : AngleSyntax g (optional (literal "-")) u s)
     (unsigned : negative = false → u = s) : AngleSyntax g (ref "field-literal") u (advance s) := by
   have number (num : AngleSyntax g magnitude s (advance s)) : AngleSyntax g (ref "field-literal") u (advance s) :=
@@ -27,7 +27,7 @@ private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g body s
     cases unsigned pos
     rcases word with h|h <;> exact (AngleSyntax.literal h).grant (forms.get _ _ (by simp [shapes]))
 
-private theorem links (scope : Scope g body s) (h : Fields s xs t) :
+private theorem links (scope : Scope g s) (h : Fields s xs t) :
     AngleSyntax g (many field) s t := by
   induction h with
   | stop => exact .none
@@ -56,8 +56,8 @@ private theorem labelLinks (h : Steps LabelField root s text t) :
       exact ((AngleSyntax.literal dot).seq (lexicalName name)).more ih
     · simp at first
 
-private theorem actual (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : CallActual true child 1 s x t) :
+private theorem actual (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (h : CallActual child 1 s x t) :
     Span s t ∧ AngleSyntax g arg s t := by
   unfold CallActual at h
   simp only [Bool.true_and,beq_iff_eq] at h
@@ -93,10 +93,10 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   · obtain ⟨span,val⟩ := read.full forms scope h
     exact ⟨span,(AngleSyntax.absent.seq val).grant explicit⟩
 
-private theorem parameters (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (rest : Separated (CallActual true child 1) s ys t) :
+private theorem parameters (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (rest : Separated (CallActual child 1) s ys t) :
     Span s t ∧ AngleSyntax g arguments s t := by
-  have tail : Produces g body (Commas (CallActual true child 1)) (many nextArg) := by
+  have tail : Produces g (Commas (CallActual child 1)) (many nextArg) := by
     intro _ _ _ here h
     induction h with
     | stop => exact ⟨.refl,.none⟩
@@ -110,8 +110,8 @@ private theorem parameters (read : Children g body child) (forms : Supplies g sh
     obtain ⟨after,last⟩ := tail (scope.next span) more
     exact ⟨span.trans after,first.seq last⟩
 
-theorem arguments_syntax (read : Children g body child) (forms : Supplies g shapes) :
-    Produces g body (Arguments (CallActual true child)) (optional args ⋅ literal ")") := by
+theorem arguments_syntax (read : Children g child) (forms : Supplies g shapes) :
+    Produces g (Arguments (CallActual child)) (optional args ⋅ literal ")") := by
   intro s xs t scope h
   cases h with
   | empty close => exact ⟨.advance,AngleSyntax.absent.seq (AngleSyntax.literal close)⟩
@@ -129,17 +129,17 @@ private theorem Pending.all (h : Pending g s t) : AngleSyntax g (optional spec) 
   · exact .absent
   · exact args.present
 
-private theorem applied (scope : Scope g body s) (h : Applied root s n t) : Pending g s t := by
+private theorem applied (scope : Scope g s) (h : Applied root s n t) : Pending g s t := by
   cases h with
   | same _ => exact .inl rfl
   | typed candidate _ =>
     obtain ⟨_,inside,op⟩ := candidate.call
     exact .inr ⟨scope.args .refl candidate,by simpa [token,inside] using op⟩
 
-theorem selection_syntax (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (dot : (token s).text = ".")
+theorem selection_syntax (read : Children g child) (forms : Supplies g shapes)
+    (scope : Scope g s) (dot : (token s).text = ".")
     (name : Named (advance s) (token (advance s)).text)
-    (pick : Applications.Selection true child base (token (advance s)) (advance (advance s)) e t) :
+    (pick : Applications.Selection child base (token (advance s)) (advance (advance s)) e t) :
     Span s t ∧ Series g suffix s t := by
   have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
   have member : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
@@ -152,9 +152,9 @@ theorem selection_syntax (read : Children g body child) (forms : Supplies g shap
     · contradiction
   | @method n u vs _ _ method bracket vals =>
     have pending := applied (scope.next before) method
-    have lead := ((before.trans method.span).trans .advance).trans (recording_span n.methodSuffix _)
+    have lead := (before.trans method.span).trans .advance
     obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next lead) vals
-    have list : AngleSyntax g (optional args ⋅ literal ")") (advance u) t := body.focus rfl rfl rfl rfl
+    have list : AngleSyntax g (optional args ⋅ literal ")") (advance u) t := body
     have tail : AngleSyntax g suffix _ _ := (pending.all.seq ((AngleSyntax.literal bracket).seq list)).left
     exact ⟨lead.trans after,(Series.single member).append (Series.single tail)⟩
 
@@ -166,7 +166,7 @@ private theorem Callee.finish (h : Callee g s t) (end_ : (token t).text ≠ "(")
   · exact tree
   · contradiction
 
-private theorem fields (p : Scope g body s) (rest : Steps Member xs s ys t) (head : Callee g start s) :
+private theorem fields (p : Scope g s) (rest : Steps Member xs s ys t) (head : Callee g start s) :
     Callee g start t := by
   induction rest with
   | done stop => cases stop; exact head
@@ -180,7 +180,7 @@ private theorem fields (p : Scope g body s) (rest : Steps Member xs s ys t) (hea
       have inner := p.advance.advance
       exact ih (inner.next args.span) ⟨_,before.append (Series.single field),applied inner args⟩
 
-private theorem starts (forms : Supplies g shapes) (scope : Scope g body s)
+private theorem starts (forms : Supplies g shapes) (scope : Scope g s)
     (root : Applications.Component s first u) (rest : Steps Member #[] u xs t) : Span s t ∧ Callee g s t := by
   obtain ⟨name,args⟩ := root
   have literal : AngleSyntax g core _ _ := .lexical (scope.names .refl name)
@@ -189,8 +189,8 @@ private theorem starts (forms : Supplies g shapes) (scope : Scope g body s)
   exact ⟨before.trans (Applications.members_span rest),
     fields (scope.next before) rest ⟨_,Prefix.start begin_,applied scope.advance args⟩⟩
 
-theorem callee_syntax (read : Children g body child) (forms : Supplies g shapes) :
-    Yields g body (Qualified true child) (Prefix g) := by
+theorem callee_syntax (read : Children g child) (forms : Supplies g shapes) :
+    Yields g (Qualified child) (Prefix g) := by
   intro s x t scope h
   cases h with
   | fields root rest stop =>
@@ -198,9 +198,9 @@ theorem callee_syntax (read : Children g body child) (forms : Supplies g shapes)
     exact ⟨span,head.finish stop⟩
   | @call n u xs v _ _ root rest bracket vals =>
     obtain ⟨span,_,head,pending⟩ := starts forms scope root rest
-    have before := (span.trans .advance).trans (recording_span (Vive.Surface.callName n xs) (advance v))
+    have before := span.trans .advance
     obtain ⟨after,body⟩ := arguments_syntax read forms (scope.next before) vals
-    have list : AngleSyntax g (optional args ⋅ literal ")") (advance v) t := body.focus rfl rfl rfl rfl
+    have list : AngleSyntax g (optional args ⋅ literal ")") (advance v) t := body
     have actuals : AngleSyntax g suffix _ _ := (pending.all.seq ((AngleSyntax.literal bracket).seq list)).left
     exact ⟨before.trans after,head.append (Series.single actuals)⟩
 

@@ -10,53 +10,52 @@ open Vive.Surface
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
-def leadingDots (logical : Bool) (s : Cursor) :=
-  logical && ((token s).text == ".." || (token s).text == "..=")
+def leadingDots (s : Cursor) := (token s).text == ".." || (token s).text == "..="
 
 theorem prefix_bind (next : Option Token → Parse α) :
-    Reads (Vive.Surface.Parser.windowPrefix? logical >>= next) s x t ↔
-      (leadingDots logical s ∧ Reads (next (some (token s))) (advance s) x t) ∨
-      (leadingDots logical s = false ∧ Reads (next none) s x t) := by
+    Reads (Vive.Surface.Parser.windowPrefix? >>= next) s x t ↔
+      (leadingDots s ∧ Reads (next (some (token s))) (advance s) x t) ∨
+      (leadingDots s = false ∧ Reads (next none) s x t) := by
   unfold Vive.Surface.Parser.windowPrefix?
   simp only [reads_bind,reads_ite,reads_take,reads_pure,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-  simp only [show (logical && ((token s).text == ".." || (token s).text == "..=")) = leadingDots logical s from rfl]
-  cases leadingDots logical s <;> simp [and_assoc,exists_and_left]
+  simp only [show ((token s).text == ".." || (token s).text == "..=") = leadingDots s from rfl]
+  cases leadingDots s <;> simp [and_assoc,exists_and_left]
 
-def whole (logical : Bool) (s : Cursor) :=
-  logical = true ∧ (token s).text = ".." ∧ (token (advance s)).text = "]"
+def whole (s : Cursor) :=
+  (token s).text = ".." ∧ (token (advance s)).text = "]"
 
-def plainIndex (logical : Bool) (s : Cursor) :=
-  leadingDots logical s = false ∧ (logical = true → (token s).text ≠ "@")
+def plainIndex (s : Cursor) :=
+  leadingDots s = false ∧ (token s).text ≠ "@"
 
 def endpoint (s : Cursor) (first last : Expr) :=
   Subscript.window first (.windowExtent (token s) first last)
 
 /-- Shared by postfix selectors and call operands, including the closing bracket. -/
-inductive Bracket (logical : Bool) (child : ExprRule) (s : Cursor) : Subscript → Cursor → Prop
-  | whole (dots : whole logical s) :
-      Bracket logical child s (endpoint s (.literal (token s) 0) (.name (token s))) (advance (advance s))
-  | counted (dots : leadingDots logical s) (written : (token (advance s)).text ≠ "]")
+inductive Bracket (child : ExprRule) (s : Cursor) : Subscript → Cursor → Prop
+  | whole (dots : whole s) :
+      Bracket child s (endpoint s (.literal (token s) 0) (.name (token s))) (advance (advance s))
+  | counted (dots : leadingDots s) (written : (token (advance s)).text ≠ "]")
       (count : child 1 (advance s) n u) (close : (token u).text = "]") :
-      Bracket logical child s (endpoint s (.literal (token s) 0) n) (advance u)
-  | tail (explicit : plainIndex logical s) (first : child 1 s lo u) (dots : whole logical u) :
-      Bracket logical child s (endpoint u lo (.name (token u))) (advance (advance u))
-  | interval (explicit : plainIndex logical s) (first : child 1 s lo u)
-      (dots : leadingDots logical u) (written : (token (advance u)).text ≠ "]")
+      Bracket child s (endpoint s (.literal (token s) 0) n) (advance u)
+  | tail (explicit : plainIndex s) (first : child 1 s lo u) (dots : whole u) :
+      Bracket child s (endpoint u lo (.name (token u))) (advance (advance u))
+  | interval (explicit : plainIndex s) (first : child 1 s lo u)
+      (dots : leadingDots u) (written : (token (advance u)).text ≠ "]")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
-      Bracket logical child s (endpoint u lo hi) (advance v)
-  | address (mark : logical = true ∧ (token s).text = "@")
+      Bracket child s (endpoint u lo hi) (advance v)
+  | address (mark : (token s).text = "@")
       (value : child 1 (advance s) ix u) (close : (token u).text = "]") :
-      Bracket logical child s (.index (.unary (token s) ix)) (advance u)
-  | index (explicit : plainIndex logical s)
+      Bracket child s (.index (.unary (token s) ix)) (advance u)
+  | index (explicit : plainIndex s)
       (value : child 1 s ix u) (close : (token u).text = "]") :
-      Bracket logical child s (.index ix) (advance u)
-  | window (explicit : plainIndex logical s)
-      (first : child 1 s lo u) (sep : (token u).text = if logical then "," else "..")
+      Bracket child s (.index ix) (advance u)
+  | window (explicit : plainIndex s)
+      (first : child 1 s lo u) (sep : (token u).text = ",")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
-      Bracket logical child s (.window lo hi) (advance v)
+      Bracket child s (.window lo hi) (advance v)
 
 theorem Lifts.bracket {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
-    Lifts (Bracket logical child) (Bracket logical other) lo hi := by
+    Lifts (Bracket child) (Bracket other) lo hi := by
   intro s x t h
   cases h with
   | whole dots => exact .known (Span.advance.trans .advance) (.whole dots)
@@ -72,8 +71,8 @@ theorem Lifts.bracket {child other : ExprRule} (f : Lifts (child 1) (other 1) lo
     exact ((f a).after .advance).seq ((f b).after .advance) fun a b => .window form a dots b close
 
 theorem bracket_iff :
-    Reads (Vive.Surface.Parser.subscript logical expression <* expect "]") s x t ↔
-      Bracket logical ReadExpr s x t := by
+    Reads (Vive.Surface.Parser.subscript expression <* expect "]") s x t ↔
+      Bracket ReadExpr s x t := by
   unfold Vive.Surface.Parser.subscript
   simp only [seqLeft_eq_bind,accept_bind, ↓prefix_bind, reads_bind, reads_ite, reads_peek, reads_take,
     reads_expect, reads_pure, reads_syntaxError, pure_bind,and_assoc,exists_and_left,exists_eq_left']
@@ -83,15 +82,15 @@ theorem bracket_iff :
   · rintro ⟨_,_,parts,close,rfl,rfl⟩
     rcases parts with ⟨dots,all_ | stop⟩ | ⟨plain,marked | ⟨noMark,_,_,first,tail⟩⟩
     · obtain ⟨last,open_,rfl,rfl⟩ := all_
-      exact .whole ⟨(Bool.and_eq_true_iff.mp dots).1,open_,last⟩
+      exact .whole ⟨open_,last⟩
     · obtain ⟨written,_,count,rfl⟩ := stop
       exact .counted dots written count close
-    · obtain ⟨yes,mark,_,pos,rfl⟩ := marked
-      exact .address ⟨yes,mark⟩ pos close
-    have form : plainIndex logical s := ⟨plain,noMark⟩
+    · obtain ⟨mark,_,pos,rfl⟩ := marked
+      exact .address mark pos close
+    have form : plainIndex s := ⟨plain,noMark⟩
     rcases tail with ⟨dots,all_ | stop⟩ | ⟨_,index | counted⟩
     · obtain ⟨last,open_,rfl,rfl⟩ := all_
-      exact .tail form first ⟨(Bool.and_eq_true_iff.mp dots).1,open_,last⟩
+      exact .tail form first ⟨open_,last⟩
     · obtain ⟨written,_,last,rfl⟩ := stop
       exact .interval form first dots written last close
     · obtain ⟨_,rfl,rfl⟩ := index
@@ -101,14 +100,14 @@ theorem bracket_iff :
   · intro h
     cases h with
     | whole hit =>
-      obtain ⟨rfl,dots,close⟩ := hit
+      obtain ⟨dots,close⟩ := hit
       exact ⟨_,_,.inl ⟨by simp [leadingDots,dots],.inl ⟨close,dots,rfl,rfl⟩⟩,close,rfl,rfl⟩
     | counted dots written count close =>
       exact ⟨_,_,.inl ⟨dots,.inr ⟨written,_,count,rfl⟩⟩,close,rfl,rfl⟩
     | address mark pos close =>
-      exact ⟨_,_,.inr ⟨by simp [leadingDots,mark.2],.inl ⟨mark.1,mark.2,_,pos,rfl⟩⟩,close,rfl,rfl⟩
+      exact ⟨_,_,.inr ⟨by simp [leadingDots,mark],.inl ⟨mark,_,pos,rfl⟩⟩,close,rfl,rfl⟩
     | tail form first hit =>
-      obtain ⟨rfl,dots,close⟩ := hit
+      obtain ⟨dots,close⟩ := hit
       exact ⟨_,_,.inr ⟨form.1,.inr ⟨form.2,_,_,first,
         .inl ⟨by simp [leadingDots,dots],.inl ⟨close,dots,rfl,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
     | interval form first dots written last close =>
@@ -116,27 +115,27 @@ theorem bracket_iff :
         .inl ⟨dots,.inr ⟨written,_,last,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
     | index form first close =>
       exact ⟨_,_,.inr ⟨form.1,.inr ⟨form.2,_,_,first,
-        .inr ⟨by simp [leadingDots,close],.inl ⟨by cases logical <;> simp [close],rfl,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
+        .inr ⟨by simp [leadingDots,close],.inl ⟨by simp [close],rfl,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
     | window form first sep count close =>
       exact ⟨_,_,.inr ⟨form.1,.inr ⟨form.2,_,_,first,
-        .inr ⟨by cases logical <;> simp [leadingDots,sep],.inr ⟨sep,_,count,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
+        .inr ⟨by simp [leadingDots,sep],.inr ⟨sep,_,count,rfl⟩⟩⟩⟩,close,rfl,rfl⟩
 
 /-- A single postfix operation retains the field name or the opening bracket. -/
-inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
-  | mark (op : (token s).text = "?") : Selector logical child base s (.yield (.propagate (token s) base)) (advance s)
+inductive Selector (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
+  | mark (op : (token s).text = "?") : Selector child base s (.yield (.propagate (token s) base)) (advance s)
   | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[" ∧ (token s).text ≠ "?") :
-      Selector logical child base s (.done base) s
+      Selector child base s (.done base) s
   | field (dot : (token s).text = ".")
       (name : Named (advance s) (token (advance s)).text)
-      (pick : Applications.Selection logical child base (token (advance s)) (advance (advance s)) e t) :
-      Selector logical child base s (.yield e) t
-  | bracket (left : (token s).text = "[") (part : Bracket logical child (advance s) sub t) :
-      Selector logical child base s (.yield (sub.select base (token s).toSite)) t
+      (pick : Applications.Selection child base (token (advance s)) (advance (advance s)) e t) :
+      Selector child base s (.yield e) t
+  | bracket (left : (token s).text = "[") (part : Bracket child (advance s) sub t) :
+      Selector child base s (.yield (sub.select base (token s).toSite)) t
 
-abbrev Suffix (logical : Bool) (child : ExprRule) := Steps (Selector logical child)
+abbrev Suffix (child : ExprRule) := Steps (Selector child)
 
 theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
-    Lifts (Selector logical child base) (Selector logical other base) lo hi := by
+    Lifts (Selector child base) (Selector other base) lo hi := by
   intro s x t h
   cases h with
   | stop end_ => exact .known .refl (.stop end_)
@@ -146,13 +145,13 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
   | bracket left part => exact (f.bracket part).lead.map (.bracket left ·)
 
 theorem Lifts.suffix {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
-    Lifts (Suffix logical child base) (Suffix logical other base) lo hi :=
+    Lifts (Suffix child base) (Suffix other base) lo hi :=
   steps f.selector
 
-private theorem loopSpec (logical : Bool) :
+private theorem loopSpec :
     ∃ pick : Expr → Parse (ForInStep Expr),
-      (∀ base, Vive.Surface.Parser.postfix logical base = loop pick base) ∧
-      (∀ base s e t, Reads (pick base) s e t ↔ Selector logical ReadExpr base s e t) := by
+      (∀ base, Vive.Surface.Parser.postfix base = loop pick base) ∧
+      (∀ base s e t, Reads (pick base) s e t ↔ Selector ReadExpr base s e t) := by
   refine ⟨?_, ?_, ?_⟩
   rotate_left 1
   · intro base
@@ -177,8 +176,8 @@ private theorem loopSpec (logical : Bool) :
       | field dot name pick => exact .inl ⟨dot,name,_,pick,rfl⟩
       | bracket left part => exact .inr ⟨by simp [left],.inl ⟨left,_,part,rfl⟩⟩
 
-theorem postfix_iff : Reads (Vive.Surface.Parser.postfix logical base) s x t ↔ Suffix logical ReadExpr base s x t := by
-  obtain ⟨pick,eq,hp⟩ := loopSpec logical
+theorem postfix_iff : Reads (Vive.Surface.Parser.postfix base) s x t ↔ Suffix ReadExpr base s x t := by
+  obtain ⟨pick,eq,hp⟩ := loopSpec
   rw [eq,loop_iff,Steps.congr hp]
 
 end ViveProofs.Parser

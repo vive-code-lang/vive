@@ -58,8 +58,8 @@ private theorem item_iff (xs s y t) : Reads (item xs) s y t ↔ BracketItem Read
     | comma op _ v sep => exact .inr ⟨op,_,_,v,.inr ⟨sep,rfl⟩,rfl⟩
     | plain op _ v gap => exact .inr ⟨op,_,_,v,.inl ⟨gap,rfl⟩,rfl⟩
 
-theorem bracket_iff : Reads (Vive.Surface.Parser.primary (token s) true "[") s e t ↔ Bracket ReadExpr s e t := by
-  have impl : Vive.Surface.Parser.primary (token s) true "[" = (do
+theorem bracket_iff : Reads (Vive.Surface.Parser.primary (token s) "[") s e t ↔ Bracket ReadExpr s e t := by
+  have impl : Vive.Surface.Parser.primary (token s) "[" = (do
       let t ← take
       return .call {t with text := "[]"} (← Pass.Recursion.loop item #[])) := by
     rw [Vive.Surface.Parser.primary]

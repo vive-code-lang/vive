@@ -21,24 +21,14 @@ def schema (g : Rules) : Except String (PLift (Schema g)) := do
 
 private def acceptable (s : Cursor) (t : Token) : Bool :=
   (!s.acceptsName t.text || vocabulary.token "CORE-NAME" t) &&
-  (!Vive.Core.ByteLiterals.quoted t.text || vocabulary.token "BYTE-STRING" t) &&
-  t.text != "spawn"
+  (!Vive.Core.ByteLiterals.quoted t.text || vocabulary.token "BYTE-STRING" t)
 
 private theorem acceptable_cases (h : acceptable s t) :
     (Named s t.text → vocabulary.token "CORE-NAME" t) ∧
-    (Vive.Core.ByteLiterals.quoted t.text → vocabulary.token "BYTE-STRING" t) ∧
-    t.text ≠ "spawn" := by
+    (Vive.Core.ByteLiterals.quoted t.text → vocabulary.token "BYTE-STRING" t) := by
   simp [acceptable] at h
-  obtain ⟨⟨name,quote⟩,spawn⟩ := h
-  constructor
-  · intro id
-    rcases name with no | ok
-    · simp [acceptsName_iff.mpr id] at no
-    · exact ok
-  constructor
-  · intro q
-    exact quote.resolve_left (by simp [q])
-  · exact spawn
+  exact ⟨fun id => h.1.resolve_left (by simp [acceptsName_iff.mpr id]),
+    fun quote => h.2.resolve_left (by simp [quote])⟩
 
 private def adjacent (a b : Token) :=
   !["<",","].contains a.text || ![",",">",">>"].contains b.text
@@ -65,13 +55,12 @@ private theorem separate (h : delimited xs) : Applications.Separated xs := by
 private def eligible (s : Cursor) : Bool :=
   s.tokens.toList.all (acceptable s) && delimited s.tokens.toList
 
-private theorem eligibility (h : eligible s) : LexicalInput s ∧ NoSpawn s := by
+private theorem eligibility (h : eligible s) : LexicalInput s := by
   obtain ⟨classes,bounds⟩ := Bool.and_eq_true_iff.mp h
   have member (t) (mem : t ∈ s.tokens.toList) := acceptable_cases (List.all_eq_true.mp classes t mem)
-  exact ⟨⟨fun t mem => (member t mem).1,fun t mem => (member t mem).2.1,separate bounds⟩,
-    fun t mem => (member t mem).2.2⟩
+  exact ⟨fun t mem => (member t mem).1,fun t mem => (member t mem).2,separate bounds⟩
 
-def start (path : String) (ts : Array Token) : Cursor := {path,tokens := ts,logicalFrame := true}
+def start (path : String) (ts : Array Token) : Cursor := {path,tokens := ts}
 
 structure Certificate (g : Rules) (path text : String) (line : Nat) where
   tokens : Array Token
@@ -80,15 +69,15 @@ structure Certificate (g : Rules) (path text : String) (line : Nat) where
   stop : Cursor
   read : Pass.finish (expression 1) (start path tokens) = .ok (expr,stop)
   complete : stop.pos + 1 = tokens.size
-  tree : Value 1 (start path tokens) expr stop
+  tree : Phrase 1 (start path tokens) expr stop
   grammar : Grammar.Angles.Derives g vocabulary (.ref "logical-value") tokens.toList.dropLast
 
 theorem source_syntax (forms : Schema g) (input : lexMixed path text line = .ok ts)
-    (ok : LexicalInput (start path ts)) (place : NoSpawn (start path ts))
+    (ok : LexicalInput (start path ts))
     (read : Pass.finish (expression 1) (start path ts) = .ok (expr,stop)) (end_ : stop.pos+1 = ts.size) :
     Grammar.Angles.Derives g vocabulary (.ref "logical-value") ts.toList.dropLast := by
-  have r := mixed_syntax (s := start path ts) (m := 1) forms.forms forms.arguments input rfl ok place
-    (by decide) (by decide) (finish_iff.mp read)
+  have r := mixed_syntax (s := start path ts) (m := 1) forms.forms forms.arguments input ok
+    (by decide) (finish_iff.mp read)
   have bound : stop.pos ≤ ts.size := by omega
   have full := r.slice bound
   have same : ts.size-1 = stop.pos := by omega
@@ -107,9 +96,9 @@ def certify (forms : Schema g) (path text : String) (line : Nat := 1) : Except S
       if full : stop.pos+1 = ts.size then
         if ok : eligible s then
           .ok ⟨ts,Grammar.Lexer.lexMixed_ok_iff.mp input,expr,stop,read,full,
-            (lexed_value_iff (s := s) input rfl (by decide) (by decide)).mp read,
-            source_syntax forms input (eligibility ok).1 (eligibility ok).2 read full⟩
-        else .error "expected physical names, byte literals, separated type arguments and no unshadowed spawn"
+            (lexed_value_iff (s := s) input).mp read,
+            source_syntax forms input (eligibility ok) read full⟩
+        else .error "expected physical names, byte literals and separated type arguments"
       else .error "tokens remain after the logical value"
 
 end ViveProofs.Parser.Logical

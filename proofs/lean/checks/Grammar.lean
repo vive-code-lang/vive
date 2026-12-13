@@ -4,6 +4,7 @@ import Vive.Source.Module.Reader
 import ViveProofs.Grammar.Edition
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
+import ViveProofs.Parser.Declarations.Domain
 import ViveProofs.Parser.Layout.Emission.InlineSyntax
 import ViveProofs.Parser.Layout.Emission.Update
 import ViveProofs.Parser.Family.Grammar.Checked
@@ -27,6 +28,7 @@ private def grammarCases : IO (Array System.FilePath) := do
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
+  discard <| IO.ofExcept (Grammar.supply grammar Parser.Declarations.domainShapes)
   let cases ← grammarCases
   for path in cases do
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path) .logical)
@@ -86,7 +88,7 @@ run_cmd
       throwError "accepted an incomplete or mixed-separator set '{expr}'"
   for expr in ["first<word,word>(x,y)", "x in [u8(255) +% 1, 7]", "x in y +% 1 .. z", "x in y..=z", "first<word,Item<word>>(x,y)", "x < y >> (z)",
       "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
-      ".(.(..), 7)?", ".([3 5])", "[next(edit i)?, n]?"] do
+      ".(.(..), 7)?", ".([3 5])", "[next(edit i)?, n]?", "if ready then await job else rows[@offset]"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
   for expr in ["xs[..]", "xs[..0]", "xs[i..]", "xs[i..n]", "rows[i].data[..next(edit i)?]", "xs[0, n]"] do
