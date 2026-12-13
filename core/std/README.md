@@ -90,7 +90,7 @@ your file, then in the compiler’s library. Use `import ./std/byte_translate.vi
 to require the local copy. In a package, omit the `imports std/…` line
 and select the same modules under `[dependencies]`.
 
-For a named module, `import std.map as table;` gives the caller names such as `table.Map` and `table.borrow_bytes`. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
+`import std.map as table` exposes `table.Map`, `table.get_bytes` for a loan and `table.copy_bytes` for an independent value. Use `import std.set as members` for a set of keys. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
 
 ```toml
 [dependencies]

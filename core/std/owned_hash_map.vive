@@ -2,7 +2,7 @@ pub import std.owned_map_core (ClaimRow, EmptyValue, HashMap, HashMapDrain, Hash
 import std.hash_buckets (ByteQuery)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from)
 places: word
-signature BytesQuery edit map:&HashMap<PackedBytes,V> edit query:bytes
+signature BytesQuery map:&HashMap<PackedBytes,V>, query:bytes
 
 pub opaque record PackedQuery
 

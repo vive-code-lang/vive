@@ -444,8 +444,14 @@ def iteration(work):
     source = HERE / 'map_iteration.vive'
     run_native_and_reference(work, source, 'run', [(0, 0), (2**64 - 1, 2**64 - 1)])
     bad = work / 'invalid_anchor.vive'
-    bad.write_text(source.read_text().replace('invoke table.iter_len',
-                                               'drop(view); view = &map; invoke table.iter_len'))
+    bad.write_text("""import std.map as table
+pub fn stale(edit map:table.Map<word,word>) -> left:word
+  view := &map
+  using cursor := table.iter(view)?
+  drop view
+  view = &map
+  invoke table.iter_len view cursor left ?
+""")
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr and "'cursor'" in error.stderr, error.stderr
 
@@ -510,14 +516,13 @@ def ordinary(work):
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()
-    bad.write_text(source.replace('  ref.load(check,', '  invoke map_clear(map) either;\n  ref.load(check,'))
+    bad.write_text(source.replace('  ref.load(check,', '  invoke table.clear map either\n  ref.load(check,'))
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
 
     bad.write_text(source + """
-fn wrong<T>(map:&table.Map<PackedBytes,Item<T>>, item:&Item<T>) -> hit:Hit<T>@map {
-    hit = Hit(&item.payload, item.revision);
-}
+fn wrong<T>(map:&table.Map<PackedBytes,Item<T>>, item:&Item<T>) -> hit:Hit<T>@map
+  hit = Hit(&item.payload, item.revision)
 """)
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and "must derive from 'map'" in error.stderr, error.stderr
