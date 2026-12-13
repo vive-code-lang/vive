@@ -3423,6 +3423,10 @@ If only this module calls the worker, use `fn`.
 The [package compiler](../core/design/packages.md#compile-a-host-export-with-its-callees)
 can then specialize a single call site for a known array length.
 
+For a shared reference `r:&Row`, write `compare(r, r)?` to let both
+inputs read the same row. Any result that borrows either input keeps
+the row borrowed.
+
 You can share a word span or a typed view among readers in a
 logical call or an explicit `invoke`. For example,
 `matching_row(rows, rows, i)?` passes the same descriptor to both

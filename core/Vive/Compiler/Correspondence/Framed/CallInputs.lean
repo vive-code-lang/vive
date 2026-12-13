@@ -563,10 +563,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         reads := reads.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
       actual := actual.push v
       held := next
-    for (pos,_,ty) in reads.pending do
+    for (pos,_,ty,op) in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
       let dst ← temporary ty
-      effect c.target.toSite "dup" [dst,v.actual]
+      effect c.target.toSite op [dst,v.actual]
       actual := actual.set! pos {v with actual := dst}
     if separate then
       let extent? : String → Option (String × String) := fun name => do

@@ -4984,6 +4984,11 @@ The temporary loan cannot escape, and writes completed
 before an ordinary refusal remain visible.
 [Edit a range of records](../../core/tests/integration/objects/storage.vive)
 
+A logical call can supply one shared reference to several read inputs.
+After evaluating the operands, the caller reborrows the same place for
+each additional input. A result anchored to any of these inputs keeps
+the parent borrowed.
+
 A synchronous call, including an explicit `invoke`, can pass one
 `span` to several `span` readers. It can also pass one `view<T>` or
 `mutview<T>` to several shared `view<T>` parameters. They read the

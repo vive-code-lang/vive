@@ -19,6 +19,22 @@ pub fn caller(xs:{view}, mark:bytes) -> a b count:word
             assert observe(fn, data, 3, mark, 2) == (15, 14, 3)
             self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
 
+    def test_repeated_reference_and_returned_loan(self):
+        fn = self.export("""pub record Item n:word
+fn second(a b:&Item, index:word) -> item:&Item@b
+  guard index < a.n
+  return &b
+fn read(v:&Item, index:word) -> a b c:word
+  using item := second(v, v, index)?
+  return item.n, v.n, index
+pub fn caller(index:word) -> a b c:word
+  using item := Item(42)
+  return read(&item, index)?
+""", [WORD])
+        assert observe(fn, 1) == (42, 42, 1)
+        assert not fn(42, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
+
     def test_word_subspan(self):
         fn = self.export("""places: word
 fn head(xs:span):word

@@ -386,9 +386,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
         protect owner
         owners := owners.push owner
-  for (_,formal,ty) in reads.pending do
+  for (_,formal,ty,op) in reads.pending do
     let dst ← freshSlot ty
-    emit t.toSite ["dup",dst,names.get! formal]
+    emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
     let calls := (← get).calls

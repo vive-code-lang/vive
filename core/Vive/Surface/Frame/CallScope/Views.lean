@@ -369,10 +369,11 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
 
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}
-  pending : Array (Nat × String × String) := #[]
+  pending : Array (Nat × String × String × String) := #[]
 
-/-- Copy a repeated aggregate read at entry. By-value inputs edited by
-    later operands were captured earlier. Core can share view descriptors. -/
+/-- At entry, copy repeated aggregate reads and reborrow shared references.
+    Values captured before a later edit already have separate slots.
+    Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
     (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
   let formal := f.type.getD "word"
@@ -382,8 +383,11 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
   unless read prior && read f do return reads
   let some name := shapes.placeType? types src | return reads
   let some ty := s.storageType? name | return reads
+  let deferRead := fun ty op => {reads with pending := reads.pending.push (pos,f.name,ty,op)}
+  if (ty matches .ref _) && c.mode prior == .read && c.mode f == .read then
+    return deferRead (unanchored name) "borrow.place"
   unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
-  return {reads with pending := reads.pending.push (pos,f.name,name)}
+  return deferRead name "dup"
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
