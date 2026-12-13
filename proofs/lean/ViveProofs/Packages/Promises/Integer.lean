@@ -21,7 +21,7 @@ private theorem covered_iff : covered old need ↔ Entails old need := by
 
 private theorem member (h : n ∈ old) : Entails old n := by
   intro r c hit
-  refine ⟨n,h,by simp [applies],c,hit,?_⟩
+  refine ⟨n,h,by simp [applies,List.all_eq_true],c,hit,?_⟩
   cases c <;> simp [Claim.implies]
 
 theorem checked : check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old n := by
@@ -31,8 +31,8 @@ theorem checked : check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old n :=
   exact ⟨fun h n hn => if hit : n ∈ old then member hit else h n hn hit, fun h n hn _ => h n hn⟩
 
 private theorem scope (a : applies p q) (b : applies q n) : applies p n := by
-  simp only [applies,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at *
-  exact ⟨a.1.trans b.1, a.2.elim .inl (fun same => same ▸ b.2)⟩
+  simp only [applies,Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at *
+  exact ⟨a.1.trans b.1, fun g h => b.2 g (a.2 g h)⟩
 
 private theorem follows (a : Claim.implies p q) (b : q.implies c) : p.implies c := by
   cases p <;> cases q <;> cases c <;> simp_all [Claim.implies] <;> omega

@@ -12,7 +12,7 @@ import Vive.Source.LayoutQuery
 namespace Vive.Core.Requirements
 
 def declared (d : Proc) : List Use :=
-  (bounds d).map fun (kind,n) => ⟨.property kind (.var n), d.location, .direct "declared bound", none⟩
+  (bounds d).map fun (kind,n) => Use.direct (.property kind (.var n)) d.location "declared bound"
 
 /-- A layout query becomes a word in the graph. Its lexical type
     still constrains the substitution, even without an input of that type. -/
@@ -29,7 +29,7 @@ private def layoutUses (d : Proc) : List Use :=
         let .var name := t | none
         if d.bounds.contains (.floating,name) then none else some (.integerLimit t .width)
       | _ => none
-    return ⟨goal, row.location, .direct op, none⟩
+    return Use.direct goal row.location op
 
 def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit := do
   let procs := p.proceduresByName
@@ -48,13 +48,13 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
 /-- Uses implicit in a declaration and in the cleanup plan, before CFG traversal. -/
 def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   let forgets := q.implicitForgets.map fun (pc,ty) =>
-    ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
+    Use.direct (.property .forget ty) q.decl.body[pc]!.location "discarded value"
   let callback := q.decl.callback.bind fun (name,types) =>
     bindingUse? ctx.method? q.decl.location name types
   callback.toList ++ (declared q.decl ++ forgets)
 
 private def residentUses (d : Proc) (ty : Ty) : List Use :=
-  [.mobile,.dispose].map fun k => ⟨.property k ty, d.location, .direct "initialize", none⟩
+  [.mobile,.dispose].map fun k => Use.direct (.property k ty) d.location "initialize"
 
 /-- Ordinary callbacks cross a C boundary. A scoped edit instead invokes
     the selected worker on an initialized, mobile value that must survive. -/
@@ -72,13 +72,13 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
       if src.ty != ty then
         if unwind then
           discard <| (Foreign.emptyWrites ctx.program.records ty).mapError fun why => s!"{d.location}: {why}"
-        edits := edits.push (Use.mk (.property .mobile ty) d.location (.direct "region edit") none)
+        edits := edits.push (Use.direct (.property .mobile ty) d.location "region edit")
     return edits.toList
   let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
   return (d.args.drop 1 ++ formal).filterMap fun s => do
     guard (!Foreign.sharedInterface ctx.program.records s.ty)
     let ty ← (Foreign.methodParam (s.ty,s.methodMode)).objectType?
-    return ⟨.property .cObject ty,d.location,.direct "C callback",none⟩
+    return Use.direct (.property .cObject ty) d.location "C callback"
 
 private def objectQueries (d : Proc) : List Use :=
   if let some (.region .initialize) := d.nativeLeaf then
@@ -90,9 +90,9 @@ private def objectQueries (d : Proc) : List Use :=
     caller has no place of that type. -/
 def objectUses (ctx : Context) (q : CheckedProc) (sites : List Site) : Result (List Use) := do
   let views := q.decl.slots.filterMap fun s => match s.ty with
-    | .view _ elem => some (Use.mk (.property .cObject elem) (s.location.getD q.decl.location) (.direct "typed view") none)
+    | .view _ elem => some (Use.direct (.property .cObject elem) (s.location.getD q.decl.location) "typed view")
     | _ => none
-  let use := fun why t => Use.mk (.property .cObject t) q.decl.location (.direct why) none
+  let use := fun why t => Use.direct (.property .cObject t) q.decl.location why
   let callbacks ← callbackUses ctx q.decl
   let needs := views ++ (callbacks ++ objectQueries q.decl)
   let some instances := ctx.objects? | return needs

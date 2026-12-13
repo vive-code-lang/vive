@@ -11,14 +11,14 @@ open Vive.Core.Effects (Permit)
 open Vive.Core.Parallel (restrictions)
 
 def restricted (loc name : String) (types : List Ty) (perms : List Permit) : Use :=
-  ⟨.restricted ⟨name,types⟩ (.allows perms),loc,.direct "restricted call",none⟩
+  ⟨.restricted ⟨name,types⟩ (.allows perms),loc,.direct "restricted call",[]⟩
 
 def isolated (loc name : String) (types : List Ty) : Use :=
-  ⟨.isolated ⟨name,types⟩,loc,.direct "isolated call",none⟩
+  ⟨.isolated ⟨name,types⟩,loc,.direct "isolated call",[]⟩
 
 def initial (q : CheckedProc) : List Use :=
   if q.decl.deadlockFree then
-    [⟨.restricted ⟨q.decl.name,q.decl.params.map Ty.var⟩ .deadlockFree,q.decl.location,.direct "deadlock_free",none⟩]
+    [⟨.restricted ⟨q.decl.name,q.decl.params.map Ty.var⟩ .deadlockFree,q.decl.location,.direct "deadlock_free",[]⟩]
   else []
 
 def issued (ln : Line) : Instr → List Use
@@ -70,7 +70,7 @@ theorem restrictions_eq (q : CheckedProc) : restrictions q = rows q 0 q.decl.bod
       all_goals
         simp only [Bool.false_eq_true,if_true,if_false,pure_bind]
         unfold issued
-        split <;> simp [perm,iso,isolated,restricted,pure,bind,Id.instMonad]
+        split <;> simp [perm,iso,isolated,restricted,Use.direct,pure,bind,Id.instMonad]
     · simp [inside,pure,Id.instMonad]
 
 end ViveProofs.CoreSyntax.Policy.Inventory

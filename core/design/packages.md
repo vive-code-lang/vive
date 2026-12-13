@@ -4167,7 +4167,7 @@ For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves th
 
 In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
-In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement. One application can guard several goals. For example, `n == 128` in a generic integer default requires both an integer and a carrier wide enough for 128.
+In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. For a conditional requirement, `when` is an array of method applications. The `goal` applies when each listed application selects its default body. A call through two defaults carries both conditions. One application can guard several goals. For example, `n == 128` in a generic integer default requires both an integer and a carrier wide enough for 128.
 
 Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private.
 

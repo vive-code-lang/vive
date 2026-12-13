@@ -37,8 +37,7 @@ private def RequirementView.visible (v : RequirementView) (app : ProcInstance) :
   callable && app.types.all v.visibleType
 
 private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
-  {site with goal := duty.goal.subst bindings
-             selectedBody := duty.selectedBody.map (·.subst bindings)}
+  {duty.subst bindings with location := site.location, origin := site.origin}
 
 private noncomputable def remaining (v : RequirementView) (path : List String) :=
   v.procedures.keys.filter (!path.contains ·)
@@ -58,7 +57,7 @@ private theorem forward_lt (v : RequirementView) (fresh : ¬path.contains name)
     specialization. Its public caller is the name the client can actually check. -/
 private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
     (path : List String) (u : Use) : StateM (Std.HashSet ProcInstance) (List Use) := do
-  let deferred := fun app => [{u with selectedBody := some app}]
+  let deferred := fun app => [{u with selectedBodies := [app]}]
   if u.selectedBody.isSome then return [u]
   match u.goal with
   | .property kind ty =>
@@ -95,7 +94,7 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
       | .property _ ty | .integerLimit ty _ | .bytePlain ty => v.visibleType ty
       | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
-  if accessible then u else {u with selectedBody := some root}
+  if accessible then u else {u with selectedBodies := [root]}
 
 private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
@@ -129,7 +128,7 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
     implementation reduces the obligation to a check of the enclosing call. -/
 def RequirementView.applications (v : RequirementView) (name : String) : List ProcInstance :=
   (v.rows.getD name []).flatMap fun u =>
-    let chosen := u.selectedBody.toList
+    let chosen := u.selectedBodies
     match u.goal with
     | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
       a :: chosen

@@ -38,7 +38,7 @@ private def Procedure.nameTypes (p : Procedure) (ty : Ty → Ty) (protocols : So
     methodFamilies? := p.methodFamilies?.map rows
     methodReceiverBindings? := p.methodReceiverBindings?.map (·.map fun b => {b with receiver := ty b.receiver})
     defaultOverrides := rows p.defaultOverrides
-    requirements := p.requirements.map fun u => {u with goal := u.goal.map ty app, selectedBody := u.selectedBody.map app} }
+    requirements := p.requirements.map (·.map ty app) }
 
 private def Nominal.nameTypes (r : Nominal) (ty : Ty → Ty) : Nominal :=
   {r with

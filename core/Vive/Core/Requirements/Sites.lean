@@ -58,7 +58,7 @@ def Site.call (q : CheckedProc) (s : Site) : Option (String × Call) := do
     call site and at a foreign driver's callback. -/
 @[inline] def bindingUse? (method? : String → Option ProcedureBindings)
     (location name : String) (types : List Ty) : Option Use :=
-  if (method? name).any (!·.hasDefault) then some ⟨.binding ⟨name,types⟩, location, .call name, none⟩
+  if (method? name).any (!·.hasDefault) then some ⟨.binding ⟨name,types⟩, location, .call name, []⟩
   else none
 
 private def Site.operation? (q : CheckedProc) (method? : String → Option ProcedureBindings) (s : Site) : Option Use := do
@@ -66,14 +66,14 @@ private def Site.operation? (q : CheckedProc) (method? : String → Option Proce
   let loc := q.decl.body[s.pc]!.location
   let ty := fun i => q.decl.slots[i]!.ty
   let referent := fun i => (ty i).referent
-  let property := fun k t why => Use.mk (.property k t) loc (.direct why) none
+  let property := fun k t => Use.direct (.property k t) loc
   match op with
   | .scalar i (.project ..) | .scalar i (.copy _) => return property .duplicate (ty i) "dup"
   | .object (.fill _ i _) => return property .duplicate (ty i) "array.fill"
   | .object (.view _ src _ _ ⟨_, .toBytes⟩) =>
     let .view _ elem := ty src | none
     guard (!TypeGrowth.isGround elem)
-    return ⟨.bytePlain elem, loc, .direct "view.open", none⟩
+    return Use.direct (.bytePlain elem) loc "view.open"
   | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
   | .equal i _ => return property .key (ty i) "value.eq"
@@ -88,11 +88,11 @@ private def Site.operation? (q : CheckedProc) (method? : String → Option Proce
   | _ => none
 
 def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=
-  ⟨.property .dispose t, q.decl.body[s.pc]!.location,
-   if s.instruction matches .step (.drop _) .. then .direct "drop" else .direct "fault unwind", none⟩
+  Use.direct (.property .dispose t) q.decl.body[s.pc]!.location
+    (if s.instruction matches .step (.drop _) .. then "drop" else "fault unwind")
 
 def Site.guarded (q : CheckedProc) (s : Site) (app : ProcInstance) (t : Ty) : Use :=
-  ⟨.disposeOnFault app t, q.decl.body[s.pc]!.location, .direct "fault unwind", none⟩
+  Use.direct (.disposeOnFault app t) q.decl.body[s.pc]!.location "fault unwind"
 
 private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List Use := Id.run do
   let .step (.call name types args _) .. := s.instruction | return []
@@ -101,7 +101,7 @@ private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List U
   return withRepeatedSlots 0 args fun repeated => args.zipIdx.filterMap fun (i,j) =>
     let slot := slots[i]!
     if slot.ty.isView && repeated i then
-      some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated view slot '{slot.name}'", none⟩
+      some (Use.direct (.sharedBank ⟨name,types⟩ j) q.decl.body[s.pc]!.location s!"repeated view slot '{slot.name}'")
     else none
 
 private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run do
@@ -109,7 +109,7 @@ private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run d
   let line := q.decl.body[s.pc]!
   let target := q.decl.slots[dst]!.ty
   let source := q.decl.slots[(args.findSome? OpenArg.reg?).getD dst]!.ty
-  let use := fun need => Use.mk need line.location (.direct line.words.head!) none
+  let use := fun need => Use.direct need line.location line.words.head!
   match operation with
   | .floating fn =>
     let types := if fn == .bits then [source]
@@ -138,22 +138,22 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) (method? := fun n => p.
     let .step op .. := s.instruction | none
     let (dst,uses) ← bulkUses op
     let .buf elem := q.decl.slots[dst]!.ty | none
-    return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
+    return uses.map fun k => Use.direct (.property k elem) q.decl.body[s.pc]!.location "buffer element copy")
   let guarded := s.conditional.toList.flatMap fun (app, passed) =>
     (s.held q passed).map (s.guarded q app)
   let direct := match s.operation? q method? with
     | some use@⟨.bytePlain elem, loc, _, _⟩ =>
       if q.decl.body[s.pc]!.words.head? == some "view.int_bytes" then
-        [⟨.property .integer elem, loc, .direct "view.int_bytes", none⟩, use]
+        [Use.direct (.property .integer elem) loc "view.int_bytes", use]
       else [use]
     | some use => [use]
     | none => s.numericUses q
   direct ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
 
 theorem Site.equalUse {pc : Nat} (src : q.decl.slots[i]!.ty = .slice t) :
-    ⟨.property .integer t,q.decl.body[pc]!.location,.direct "slice.equal",none⟩ ∈
+    Use.direct (.property .integer t) q.decl.body[pc]!.location "slice.equal" ∈
     (Site.mk pc (.step (.equalViews dst i j) yes no) none none none).uses q p := by
-  simp [Site.uses,Site.operation?,src,-List.getElem!_eq_getElem?_getD]
+  simp [Site.uses,Site.operation?,Use.direct,src,-List.getElem!_eq_getElem?_getD]
 
 /-- A reachable integer projection contributes both duties to the caller. -/
 theorem Site.integerProjection {q : CheckedProc} {pc i : Nat} (src : q.decl.slots[i]!.ty = .view mutable_ t)
@@ -161,9 +161,9 @@ theorem Site.integerProjection {q : CheckedProc} {pc i : Nat} (src : q.decl.slot
     (marked : q.decl.body[pc]!.words.head? = some "view.int_bytes") :
     let ins : Instr := .step (.object (.view dst i start count ⟨layout,.toBytes⟩)) yes no
     ∃ site, select procs faults ins pc = some site ∧
-      ⟨.property .integer t,q.decl.body[pc]!.location,.direct "view.int_bytes",none⟩ ∈ site.uses q p ∧
-      ⟨.bytePlain t,q.decl.body[pc]!.location,.direct "view.open",none⟩ ∈ site.uses q p := by
+      Use.direct (.property .integer t) q.decl.body[pc]!.location "view.int_bytes" ∈ site.uses q p ∧
+      Use.direct (.bytePlain t) q.decl.body[pc]!.location "view.open" ∈ site.uses q p := by
   refine ⟨_,rfl,?_⟩
-  simp [Site.uses,Site.operation?,guard,src,open_,marked,-List.getElem!_eq_getElem?_getD]
+  simp [Site.uses,Site.operation?,Use.direct,guard,src,open_,marked,-List.getElem!_eq_getElem?_getD]
 
 end Vive.Core.Requirements

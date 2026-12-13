@@ -9,19 +9,19 @@ open Requirements (IntegerLimit)
 
 structure IntegerNeed where
   ty : Ty
-  when? : Option ProcInstance
+  guards : List ProcInstance
   limit : IntegerLimit
   deriving DecidableEq, Hashable
 
 namespace IntegerNeed
 
 def read? (j : Json) : Option IntegerNeed := do
-  let (goal,when?) ← match j.getObjVal? "when" with
-    | .ok app => do pure (← (j.getObjVal? "goal").toOption, some (← (fromJson? app).toOption))
-    | .error _ => pure (j,none)
+  let (goal,guards) ← match j.getObjVal? "when" with
+    | .ok apps => do pure (← (j.getObjVal? "goal").toOption, ← (fromJson? apps).toOption)
+    | .error _ => pure (j,[])
   guard (goal.getObjVal? "integerLimit").isOk
   let .integerLimit ty limit ← (fromJson? (α := Requirements.Predicate) goal).toOption | none
-  return ⟨ty,when?,limit⟩
+  return ⟨ty,guards,limit⟩
 
 def partition (xs : Array Json) : Json × List IntegerNeed :=
   let (other,limits) := xs.foldl (init := (#[],[])) fun (other,limits) j =>
@@ -49,10 +49,10 @@ def reps : List IntRep :=
   ([.u8,.u16,.u32,.u64] : List IR.WordWidth).flatMap fun w => [⟨false,w⟩,⟨true,w⟩]
 
 def applies (old need : IntegerNeed) :=
-  old.ty == need.ty && (old.when?.isNone || old.when? == need.when?)
+  old.ty == need.ty && old.guards.all need.guards.contains
 
-/-- Different stored values can supply the two endpoints. A guarded
-    requirement can only justify a demand under the same guard. -/
+/-- Different stored values can supply the two endpoints. Every guard
+    of a prior requirement must hold whenever the new demand applies. -/
 def covered (old : List IntegerNeed) (need : IntegerNeed) : Bool :=
   let relevant := old.filter (·.applies need)
   reps.all fun r => (claims r need.limit).all fun c =>

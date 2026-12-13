@@ -21,7 +21,7 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   simp only [transported,Bool.false_eq_true,↓reduceIte]
   split at need
   · cases Option.some.inj need
-    simp_all [Duty.property]
+    simp_all [Duty.property,Use.direct]
   rename_i noDest
   split at need <;> try contradiction
   rename_i allowed
@@ -33,7 +33,7 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   refine ⟨_,rfl,?_⟩
   dsimp only
   split at need <;> (try split at need) <;> cases Option.some.inj need
-  all_goals first | rfl | (split <;> simp_all [Duty.property])
+  all_goals first | rfl | (split <;> simp_all [Duty.property,Use.direct])
 
 private theorem gate (seen : q.code[pc]? = some (.step .joinStart y n)) : Parallel.hasGate q ∧ pc ∈ Parallel.gates q := by
   obtain ⟨hi,hit⟩ := Array.getElem?_eq_some_iff.mp seen
@@ -80,7 +80,7 @@ theorem Inference.transport (r : Inference p instances seeds table) (proc : q �
   rw [requirement_fold] at h
   obtain ⟨_,_,e⟩ := Result.bind_ok h
   cases Except.ok.inj e
-  let u : Use := ⟨.property .mobile t,q.decl.location,.direct "transported element",none⟩
+  let u := Use.direct (.property .mobile t) q.decl.location "transported element"
   refine all u (List.mem_append_left _ ?_) _ _ rfl
   simp only [Parallel.transported,travel,if_true]
   exact List.mem_filterMap.mpr ⟨s,arg,by rw [buffer]⟩

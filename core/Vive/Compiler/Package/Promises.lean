@@ -39,7 +39,8 @@ def requirement (u : Core.Requirements.Use) : Json :=
     | .binding call =>
         Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
     | goal => toJson goal
-  u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])
+  if u.selectedBodies.isEmpty then pred
+  else Json.mkObj [("goal",pred),("when",unique (u.selectedBodies.map toJson))]
 
 def needs (m : Member) : List Json :=
   let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>

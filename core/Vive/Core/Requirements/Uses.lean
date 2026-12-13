@@ -18,8 +18,14 @@ structure Use where
   goal : Predicate
   location : String
   origin : Origin
-  selectedBody : Option ProcInstance := none
+  selectedBodies : List ProcInstance := []
   deriving DecidableEq, Inhabited, Repr
+
+@[inline] def Use.direct (goal : Predicate) (location op : String) : Use :=
+  ⟨goal,location,.direct op,[]⟩
+
+/-- Compact declarations name the outermost application. -/
+@[inline] def Use.selectedBody (u : Use) := u.selectedBodies.head?
 
 def Use.reported (u : Use) : Sum Predicate ProcInstance :=
   u.selectedBody.elim (.inl u.goal) .inr
@@ -27,12 +33,15 @@ def Use.reported (u : Use) : Sum Predicate ProcInstance :=
 def Use.insertReported (row : List Use) (u : Use) : List Use :=
   if row.any (·.reported == u.reported) then row else u :: row
 
+@[inline] def Use.map (u : Use) (ty : Ty → Ty) (app : ProcInstance → ProcInstance) : Use :=
+  { u with goal := u.goal.map ty app, selectedBodies := u.selectedBodies.map app }
+
+def Use.subst (u : Use) (bindings : List (String × Ty)) : Use :=
+  u.map (·.subst bindings) (·.subst bindings)
+
 def Use.rename (u : Use) (name : String → String) : Use :=
   let rename := fun app : ProcInstance => {app with name := name app.name}
-  { u with
-    goal := u.goal.map id rename
-    origin := match u.origin with | .call n => .call (name n) | other => other
-    selectedBody := u.selectedBody.map rename }
+  { u.map id rename with origin := match u.origin with | .call n => .call (name n) | other => other }
 
 structure Call where
   caller : String
@@ -44,7 +53,7 @@ structure Fact where
   use : Use
   deriving DecidableEq, Inhabited
 
-instance : Hashable Fact := ⟨fun f => hash (f.procedure,f.use.goal,f.use.selectedBody,f.use.location)⟩
+instance : Hashable Fact := ⟨fun f => hash (f.procedure,f.use.goal,f.use.selectedBodies,f.use.location)⟩
 
 abbrev Table := Std.HashMap String (List Use)
 

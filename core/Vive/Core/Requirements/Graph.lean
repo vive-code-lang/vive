@@ -11,8 +11,8 @@ import Vive.Core.Effects.Policy
     An explanation names the direct operation or forwarding call in that procedure. -/
 namespace Vive.Core.Requirements
 
-private abbrev Semantic := String × Predicate × Option ProcInstance
-private def Fact.semantic (f : Fact) : Semantic := (f.procedure,f.use.goal,f.use.selectedBody)
+private abbrev Semantic := String × Predicate × List ProcInstance
+private def Fact.semantic (f : Fact) : Semantic := (f.procedure,f.use.goal,f.use.selectedBodies)
 
 structure Graph where
   roots : List Fact := []
@@ -159,13 +159,19 @@ def Call.actuals (c : Call) : Predicate → List Predicate
     c.bindings.filterMap fun (param,t) => if param == n then some (.property k t) else none
   | g => [g.subst c.bindings]
 
-private def selection (ctx : Context) (c : Call) (f : Fact) : Option ProcInstance :=
+private def selection (ctx : Context) (c : Call) (f : Fact) : List ProcInstance :=
+  let guards := f.use.selectedBodies
+  let inherited := if guards.isEmpty || c.bindings.all (fun (n,t) => t == .var n)
+    then guards else guards.map (·.subst c.bindings)
   if (ctx.method? f.procedure).any (·.hasDefault) then
     let declared : Bool := match f.use.goal with
       | .property k (.var n) => (ctx.program.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
       | _ => false
-    if declared then none else some ⟨f.procedure,c.bindings.map Prod.snd⟩
-  else f.use.selectedBody.map (·.subst c.bindings)
+    if declared then [] else
+      let head := ProcInstance.mk f.procedure (c.bindings.map Prod.snd)
+      -- A recursive edge reuses its existing dispatch condition.
+      head :: inherited.erase head
+  else inherited
 
 def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) := do
   let body := selection p c fact

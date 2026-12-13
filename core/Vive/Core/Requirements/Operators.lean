@@ -50,7 +50,7 @@ private theorem bulk {ctx : Context} {q : CheckedProc} {op : Op}
     (copies : bulkUses op = some (i,ks)) (buf : q.decl.slots[i]!.ty = .buf t) (has : k.property ∈ ks)
     (read_ : at_ ctx (.step op yes no) pc = some ⟨pc,.step op yes no,none,none,none⟩) :
     Emits ctx q pc (.step op yes no) (k,t) := by
-  refine ⟨_,⟨.property k.property t,q.decl.body[pc]!.location,.direct "buffer element copy",none⟩,read_,?_,rfl⟩
+  refine ⟨_,Use.direct (.property k.property t) q.decl.body[pc]!.location "buffer element copy",read_,?_,rfl⟩
   unfold Site.uses
   apply List.mem_append_left
   apply List.mem_append_left
@@ -83,7 +83,7 @@ theorem Property.parameter (k : Property) (rs : List Record) (x : String) :
 
 theorem Inference.declared (r : Inference p instances seeds table) (proc : q ∈ p.procs) (bound : (k,x) ∈ bounds q.decl) :
     Has r.facts q.decl.name (.property k (.var x)) := by
-  let u : Use := ⟨.property k (.var x),q.decl.location,.direct "declared bound",none⟩
+  let u := Use.direct (.property k (.var x)) q.decl.location "declared bound"
   have item : u ∈ Requirements.declared q.decl := List.mem_map_of_mem bound
   have direct : u ∈ initialUses r.ctx q := by
     simp [initialUses,item]
@@ -177,6 +177,6 @@ theorem Inference.release (r : Inference p instances seeds table) (proc : q ∈ 
   · have yes : t ∈ s.disposals q := by simp [Site.disposals,discard,have_]
     exact r.site (duty := (.dispose,t)) proc seen live read_ site_
       (List.mem_append_right _ (List.mem_map_of_mem yes)) rfl
-  exact r.site (duty := (.dispose,t)) proc seen live read_ site_ (local_guard cond have_) (by simp [Site.guarded,immediate,required])
+  exact r.site (duty := (.dispose,t)) proc seen live read_ site_ (local_guard cond have_) (by simp [Site.guarded,Use.direct,immediate,required])
 
 end Vive.Core.Requirements
