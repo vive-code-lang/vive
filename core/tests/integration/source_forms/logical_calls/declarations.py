@@ -90,6 +90,11 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
 """)
         assert self.signature("relay")["success"][0]["type"] == "bytes@y"
 
+    def test_splice_after_wide_input_group(self):
+        names = [f"x{i}" for i in range(32768)]
+        self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
+        assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2

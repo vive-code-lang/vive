@@ -99,9 +99,9 @@ def eligible (sig : Array Token) : Bool :=
   sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" && !hasMasks sig 0 &&
     !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
 
-def contents (sig : Array Token) : List Token :=
+def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
-  (sig.extract 1 stop).toList
+  sig.extract 1 stop
 
 def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
   ts[1]?.any (·.text == ":") ||
@@ -115,34 +115,40 @@ def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : To
     failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   return sig
 
-/-- Splice whole input groups. The closing parenthesis and everything
-    after it belong to the caller, including any expression forwarding. -/
-def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
-    List Token → Except String (List Token)
-  | [] => .ok []
-  | t :: ts => do
-    if depth == 0 && t.text == ")" then return t :: ts
-    if start && t.text == ".." then
-      if let root :: sep :: name :: rest := ts then
-        if sep.text == ":" then
-          let (site,n) := signaturePath name rest
-          if (groupTokens? table defaults site).isSome then
-            let sig ← item path table defaults site (rest.drop n)
-            return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false (rest.drop n))
-      unless opening table defaults ts do
-        let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-        let (site,n) := signaturePath name rest
+/-- A splice replaces a whole input group. Return the replacement
+    and the number of tokens consumed after the range marker. -/
+def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (t : Token)
+    (ts : List Token) : Except String (Option (Nat × Array Token)) := do
+  unless opening table defaults ts do
+    let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
+    let (site,n) := signaturePath name rest
+    let sig ← item path table defaults site (rest.drop n)
+    return some (n+1, contents sig)
+  if let root :: sep :: name :: rest := ts then
+    if sep.text == ":" then
+      let (site,n) := signaturePath name rest
+      if (groupTokens? table defaults site).isSome then
         let sig ← item path table defaults site (rest.drop n)
-        return contents sig ++ (← scan path table defaults 0 false (rest.drop n))
-    return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
-termination_by xs => xs.length
+        return some (n+3, #[t.toSite.token "<inputs>", root] ++ sig)
+  return none
+
+/-- Leave the closing parenthesis and expression forwarding intact. -/
+def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
+    List Token → Array Token → Except String (Array Token)
+  | [], out => .ok out
+  | t :: ts, out =>
+    if depth == 0 && t.text == ")" then .ok (out ++ (t :: ts).toArray) else
+    match if start && t.text == ".." then splice path table defaults t ts else .ok none with
+    | .error why => .error why
+    | .ok (some (n,next)) => scan path table defaults 0 false (ts.drop n) (out ++ next)
+    | .ok none => scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts (out.push t)
+termination_by xs _ => xs.length
 
 def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) : Except String (Array Token) := do
   let ts := signaturePlaces ts
   let i := argumentStart ts
   unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
-  let tail ← scan path table defaults 0 true (ts.extract (i+1) ts.size).toList
-  return ts.extract 0 (i+1) ++ tail.toArray
+  scan path table defaults 0 true (ts.extract (i+1) ts.size).toList (ts.extract 0 (i+1))
 
 /-- Attach the protocol's expanded input group to a normalized method. Each
     argument retains its original source token, including the group prefix. -/

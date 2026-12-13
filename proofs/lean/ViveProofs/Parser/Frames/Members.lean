@@ -100,7 +100,7 @@ def Common (scope : HeaderScope) (name : Token) (s : Cursor) (shared : Array Tok
     ∃ args : Array Token, TokenPrefix inHeader s args.toList t ∧ ∃ n sig,
       Logical.signatureTokens t.path (#[name.toSite.token "signature", name] ++ args.push ((token t).toSite.token "<eof>"))
         scope.defaults scope.signatures = .ok (n,sig) ∧
-      Logical.InputGroup.eligible sig ∧ (Logical.InputGroup.contents sig).toArray = shared
+      Logical.InputGroup.eligible sig ∧ Logical.InputGroup.contents sig = shared
 
 theorem common_iff : Reads (Interface.common scope n) s group t ↔ Common scope n s group t := by
   unfold Common inHeader

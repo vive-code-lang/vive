@@ -55,7 +55,7 @@ def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
   let (_,sig) ← liftM <| Logical.signatureTokens (← get).path tokens scope.defaults scope.signatures
   unless Logical.InputGroup.eligible sig do
     Surface.syntaxError name "expected a nonempty signature with inputs only"
-  return (Logical.InputGroup.contents sig).toArray
+  return Logical.InputGroup.contents sig
 
 def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.declaredName
