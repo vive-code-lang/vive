@@ -274,8 +274,15 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
+  -- The signature keeps the alias. In the body, use a numeric parameter
+  -- directly when the alias resolves to it in this declaration's scope.
+  let localType := fun (ty : String) =>
+    if shapes.procedure?.isNone || calls.aliasScope.isNone || ty.back != '>' then ty else
+    match calls.storageType? ty with
+    | some (.var n) => if shapes.scalarParam n then n else ty
+    | _ => ty
   let types := signature.withTypes fun typeOf =>
-    Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,ty))
+    Std.HashMap.ofList (formals.filterMap fun f => (typeOf f).map fun ty => (f.name,localType ty))
   let reserved := tokens.foldl (fun names t =>
     let word := symbolText t
     if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names) scope

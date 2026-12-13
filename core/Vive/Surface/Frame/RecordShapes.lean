@@ -232,21 +232,25 @@ private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option C
   | t => if t.isScalar || (t matches .host .text | .var _) then some t else none
 decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
+@[specialize] private def hasBound (name : String) (accept : Core.TypeBound → Bool) : List (Core.TypeBound × String) → Bool
+  | [] => false
+  | (k,n) :: rest => (accept k && n == name) || hasBound name accept rest
+
 def RecordShapes.integerParam (shapes : RecordShapes) (name : String) :=
-  shapes.procedure?.any (·.bounds.contains (.integer,name))
+  shapes.procedure?.any fun p => hasBound name (· == .integer) p.bounds
 
 def RecordShapes.floatParam (shapes : RecordShapes) (name : String) :=
-  shapes.procedure?.any (·.bounds.contains (.floating,name))
+  shapes.procedure?.any fun p => hasBound name (· == .floating) p.bounds
 
-private def RecordShapes.scalarParam (shapes : RecordShapes) (name : String) :=
-  shapes.integerParam name || shapes.floatParam name
+def RecordShapes.scalarParam (shapes : RecordShapes) (name : String) :=
+  shapes.procedure?.any fun p => hasBound name (· matches .integer | .floating) p.bounds
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
-  if !ty.endsWith ">" then
+  if ty.back != '>' then
     if shapes.scalarParam ty then return .var ty
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
-  let head := ty.takeWhile (· != '<')
+  let head := Text.before ty '<'
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   let params := shapes.procedure?.elim [] (·.params)
   let t ← shapes.carrier? (← (Core.parseTy params ty).toOption)
