@@ -84,7 +84,7 @@ fn read(n) -> out
   return word(emit(move x,n)?)
 fn same(n) -> out ! out
   x := 9
-  return word(emit(move x,n)?)
+  return emit(move x, n)?
 pub fn converted(val n) -> out
   if try invoke read(n,r)
     return r

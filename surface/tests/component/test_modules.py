@@ -49,7 +49,7 @@ class Modules(unittest.TestCase):
         call = sig['calls'][0]['text']
         fields['source'] += f'pub fn go(x:word):word\n  {call}\n  return y\n'
         result = request('run', **fields, entry='go', inputs=[1])
-        self.assertEqual(result['observation']['value'], mask ^ 1)
+        self.assertEqual(result['observation']['result'], str(mask ^ 1))
 
     def test_signature_for_a_returned_group_member(self):
         source = "signature Input take x:word n:word\nfn bump(..a:Input) -> a.x => a.x +% a.n\n"
@@ -59,7 +59,7 @@ class Modules(unittest.TestCase):
             call = forms[form]
             caller = f"pub fn probe(..a:Input):word\n  {call}\n  return {call.split()[0]}\n"
             run = request('run', path='take.vive', source=source + caller, entry='probe', inputs=[7, 9])
-            self.assertEqual(run['observation']['value'], 16)
+            self.assertEqual(run['observation']['result'], 16)
 
     def test_conditional_operand_checks_both_arms_and_runs_one(self):
         source = """module entry; import units as u;
@@ -366,7 +366,7 @@ pub fn run(x:word):word
             for x, value in [(4, 58), (0, 99)]:
                 result = request('run', path=str(Path(directory) / 'entry.vive'),
                                  files=files, entry='run', inputs=[x])
-                self.assertEqual(result['observation']['value'], value)
+                self.assertEqual(result['observation']['result'], value)
 
     def test_dependency_edit_changes_snapshot_not_unchanged_public_contract(self):
         with tempfile.TemporaryDirectory() as directory:

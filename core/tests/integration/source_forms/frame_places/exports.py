@@ -53,7 +53,7 @@ def emitted_edit(work):
 
 def mixed_calls(work):
     path = work/'mixed.vive'
-    path.write_text("""domain Word = 0..18446744073709551615
+    path.write_text("""domain Word = word
 fn step(x:Word):Word => Word(word(x) +% 1)
 proc twice(val x:word, ?out:word) -> out
   let y:Word
@@ -65,7 +65,7 @@ pub fn main(x:Word):Word => Word(twice(word(x))?)
     checked = json.loads(subprocess.check_output([cli,'check',path]))
     assert checked['core_admission'] == 'checked'
     observed = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[19]']))
-    assert observed['value'] == 40
+    assert observed['result'] == 40
     path.write_text(path.read_text().replace('invoke step(Word(x), y)?', 'drop(y)'))
     refused = subprocess.run([cli,'check',path], capture_output=True)
     assert refused.returncode and b"y" in refused.stderr
@@ -77,7 +77,7 @@ def packed_words(work):
     path.write_text(source)
     cli = CORE.parent/'surface/vive'
     obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))
-    assert obs['status'] == 'ok' and obs['value'] == 256
+    assert obs == {'status': 'ok', 'result': 256}
     path.write_text(source.replace('a, b, 8', 'a, b, b'))
     refused = subprocess.run([cli,'check',path], capture_output=True)
     assert refused.returncode and b"width" in refused.stderr
