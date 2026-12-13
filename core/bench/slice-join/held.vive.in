@@ -1,8 +1,9 @@
-import @LIBRARY@
-import @DUTY@
-import @ITER@
+import std.owned_vector (Vector)
+import "@LIBRARY@" as s
+import "@DUTY@" (Duty, open_duty, clone_duty, settle_duty, duty_tag)
+import "@ITER@" (VectorIntoIter, vector_into_iter, vector_into_next, vector_into_release_empty)
 
-private proc close_row in row:Vector<Duty> sum:word ok sum err sum
+proc close_row in row:Vector<Duty> sum:word ok sum err sum
   locals iter:VectorIntoIter<Duty> item:Duty
 start:
   call vector_into_iter<Duty> row iter -> take start
@@ -15,7 +16,7 @@ done:
   return ok
 end
 
-private proc close_rows in rows:Vector<Vector<Duty>> sum:word ok sum err sum
+proc close_rows in rows:Vector<Vector<Duty>> sum:word ok sum err sum
   locals iter:VectorIntoIter<Vector<Duty>> row:Vector<Duty>
 start:
   call vector_into_iter<Vector<Duty>> rows iter -> take start
@@ -28,7 +29,7 @@ done:
   return ok
 end
 
-private proc owned_row in base:word length:word row?:Vector<Duty> ok = row err =
+proc owned_row in base:word length:word row?:Vector<Duty> ok = row err =
   locals i:word tag:word item:Duty sum:word
   buffer.init row length ?
   set i 0
@@ -51,7 +52,7 @@ refused:
   return err
 end
 
-private proc owned_rows in shape:word n:word rows?:Vector<Vector<Duty>> ok = rows err =
+proc owned_rows in shape:word n:word rows?:Vector<Vector<Duty>> ok = rows err =
   locals i:word base:word shift:word length:word row:Vector<Duty> sum:word
   buffer.init rows n ?
   set i 0
@@ -79,7 +80,7 @@ end
 
 @WORKERS@
 
-private proc write_owners in out:mutbytes vec:ref<Vector<Duty>> length?:word ok = length err =
+proc write_owners in out:mutbytes vec:ref<Vector<Duty>> length?:word ok = length err =
   locals index:word offset:word tag:word item:ref<Duty>
   buffer.len length vec
   set index 0
@@ -102,7 +103,7 @@ bad:
   return err
 end
 
-proc held_trace in out:mutbytes mode:word shape:word n:word first:word count:word gap:word fail:word result?:word ok = result err =
+pub proc held_trace in out:mutbytes mode:word shape:word n:word first:word count:word gap:word fail:word result?:word ok = result err =
   locals rows:Vector<Vector<Duty>> sep:Vector<Duty> dest:Vector<Duty> root:ref<Vector<Vector<Duty>>> sep_root:ref<Vector<Duty>> output:ref<Vector<Duty>> view:slice<Vector<Duty>> between:slice<Duty> total:word report:word size:word sum:word
   set sum 0
   call owned_rows shape n rows ?

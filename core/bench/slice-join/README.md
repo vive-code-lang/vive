@@ -1,8 +1,8 @@
 # Concatenating and joining nested slices
 
-`slice_concat<T>` opens a clone cursor on `slice<Vector<T>>`. `slice_join<T>` also borrows a `slice<T>` separator. Both precompute the required length and reserve their output before requesting a clone. The pending slot retains the partially initialized vector. A successful put advances by one element. Retry exposes the same item again. Finish requires a complete vector; into-partial returns the prefix already cloned. `slice_join_words` performs the word copies internally. Empty rows count as rows, so separators still appear between consecutive empty rows. [Library](../../std/slice_join.vive)
+`slice_concat<T>` opens a clone cursor on `Vector<T>[]`. `slice_join<T>` also borrows a `T[]` separator. Both precompute the required length and reserve their output before requesting a clone. The pending slot retains the partially initialized vector. A successful put advances by one element. Retry exposes the same item again. Finish requires a complete vector; into-partial returns the prefix already cloned. `slice_join_words` performs the word copies internally. Empty rows count as rows, so separators still appear between consecutive empty rows. [Library](../../std/slice_join.vive)
 
-The generic join keeps both original slice descriptors live. Each borrowed item can originate from either descriptor. The checker rejects changing their order, swapping the member positions, or releasing either root while the position is live. The example reads two different positions of one backing and returns 511 through Reference and native execution. An earlier compiler rejected its pair declaration. [Scope receiver](scopes.vive) · [Checker and native-export refusals](scope_check.py)
+The generic join keeps both original slice descriptors live. Each borrowed item can originate from either descriptor. The checker rejects changing their order, swapping the member positions, or releasing either root while the position is live. The example reads two different positions of one backing and returns 511 through Reference and native execution. The [historical checker](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/bench/slice-join/scope_check.py) also compared an earlier compiler that rejected the pair declaration. [Scope receiver](scopes.vive) · [Checker and native-export refusals](scope_check.py)
 
 The word corpus compares all output words and unused output bytes with Rust 1.88 slice `concat` and `join`. It covers 7,260 histories, including 4,384 invalid subranges, 1,811 valid empty outputs and 56 injected allocation refusals. Native release and fatal-sanitizer builds agree; 63 histories also run through Reference. [Word receiver](words.vive) · [Rust comparator](stock.rs)
 
@@ -12,11 +12,12 @@ The Rust method inventory marks concat, join and its deprecated connect alias li
 
 ## Run the word and partial-clone checks
 
-From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+From `core/`, run `lake build vive nativeC referenceCases` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
+python3 bench/slice-join/scope_check.py "$PWD" "$out/scopes"
 python3 bench/slice-join/check.py "$PWD" "$out/words"
 python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
 ```

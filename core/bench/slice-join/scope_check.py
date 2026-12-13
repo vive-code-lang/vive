@@ -6,12 +6,11 @@ import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
-issuer, old, out = map(Path, sys.argv[1:])
+issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 source = here/"scopes.vive"
 body = source.read_text()
 bins = issuer/".lake/build/bin"
-old_bins = old/".lake/build/bin"
 
 def invoke(argv):
     return subprocess.run(argv,text=True,capture_output=True)
@@ -26,10 +25,9 @@ def refused(argv, reason):
     assert result.returncode == 1 and reason in result.stderr,(argv,reason,result.stderr)
     return result.stderr.strip()
 
-old_error = refused([old_bins/"vive","check",source],"two distinct fields with single scoped roots")
 checked = success([bins/"vive","check",source])
 reference = success([bins/"vive","run",source])
-assert '511' in reference, reference
+assert json.loads(reference) == {"status":"ok","result":511}, reference
 exported = success([bins/"nativeC","export",source,"main","vive_scopes"])
 assert 'vive_scopes' in exported
 (out/"scopes.c").write_text(exported+'\n')
@@ -51,12 +49,11 @@ cases = {
 errors = {}
 for name,(target,replacement,reason) in cases.items():
     path=out/(name+".vive")
-    absolute=body.replace("../../std/slice.vive",os.path.relpath(here.parents[1]/"std/slice.vive",out))
-    assert absolute.count(target)==1
-    path.write_text(absolute.replace(target,replacement))
+    assert body.count(target)==1
+    path.write_text(body.replace(target,replacement))
     for tool,args in (("check",[bins/"vive","check",path]),("export",[bins/"nativeC","export",path,"main","vive_bad"])):
         errors[name+"/"+tool]=refused(args,reason)
 summary=dict(source=success(["git","-C",here,"rev-parse","HEAD"]),issuer=success(["git","-C",issuer,"rev-parse","HEAD"]),
-             old_issuer=success(["git","-C",old,"rev-parse","HEAD"]),old_error=old_error,checked=checked,reference=reference,errors=errors)
+             checked=checked,reference=reference,errors=errors)
 (out/"qualification.json").write_text(json.dumps(summary,indent=2)+'\n')
 print(summary)

@@ -1,10 +1,10 @@
-import ../../std/slice.vive
+import std.owned_vector (Vector)
 
-private record JoinRows<T> anchored slice<Vector<T>> row:word
-private record JoinSeparator<T> anchored slice<T> index:word
-private record JoinRoots<T> paired left right left:JoinRows<T> right:JoinSeparator<T>
+pub opaque record JoinRows<T> anchored Vector<T>[] row:word
+pub opaque record JoinSeparator<T> anchored T[] index:word
+pub opaque record JoinRoots<T> paired left right left:JoinRows<T> right:JoinSeparator<T>
 
-proc open_roots in rows:slice<Vector<word>> sep:slice<word> pos?:JoinRoots<word>@rows&sep ok = pos err =
+pub proc open_roots in rows:slice<Vector<word>> sep:slice<word> pos?:JoinRoots<word>@rows&sep ok = pos err =
   locals left:JoinRows<word>@rows right:JoinSeparator<word>@sep r:word i:word
   set r 0
   set i 0

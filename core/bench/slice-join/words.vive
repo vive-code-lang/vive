@@ -1,6 +1,7 @@
-import ../../std/slice_join.vive
+import std.owned_vector (Vector)
+import std.slice_join as s
 
-private proc word_row in base:word n:word row?:Vector<word> ok = row err =
+proc word_row in base:word n:word row?:Vector<word> ok = row err =
   locals i:word v:word
   buffer.init row n ?
   set i 0
@@ -18,7 +19,7 @@ failed:
   return err
 end
 
-private proc make_rows in shape:word n:word rows?:Vector<Vector<word>> ok = rows err =
+proc make_rows in shape:word n:word rows?:Vector<Vector<word>> ok = rows err =
   locals i:word length:word shift:word base:word row:Vector<word>
   buffer.init rows n ?
   set i 0
@@ -43,30 +44,30 @@ failed:
 end
 
 # Exercise a retry at the first item and an early finish after a chosen count.
-private proc concat_words in rows:slice<Vector<word>> limit:word dest?:Vector<word> ok = dest err =
-  locals scan:SliceConcat<word>@rows slot:SliceConcatSlot<word>@rows item:ref<word> word:word n:word retried:word
-  call slice_concat<word> rows scan ?
+proc concat_words in rows:slice<Vector<word>> limit:word dest?:Vector<word> ok = dest err =
+  locals scan:s.SliceConcat<word>@rows slot:s.SliceConcatSlot<word>@rows item:ref<word> word:word n:word retried:word
+  call s.slice_concat<word> rows scan ?
   set n 0
   set retried 0
 next:
   lt n limit else finish
-  call slice_concat_next<word> rows scan slot item else finish
+  call s.slice_concat_next<word> rows scan slot item else finish
   eq retried 0 -> retry clone
 retry:
   drop item
   set retried 1
-  call slice_concat_retry<word> rows slot scan -> next refuse_slot
+  call s.slice_concat_retry<word> rows slot scan -> next refuse_slot
 clone:
   ref.word word item
   drop item
-  call slice_concat_put<word> rows slot word scan -> advanced refuse_slot
+  call s.slice_concat_put<word> rows slot word scan -> advanced refuse_slot
 advanced:
   add n n 1
   jump next
 finish:
-  call slice_concat_finish<word> rows scan dest -> done partial
+  call s.slice_concat_finish<word> rows scan dest -> done partial
 partial:
-  call slice_concat_into_partial<word> rows scan dest -> done refuse_scan
+  call s.slice_concat_into_partial<word> rows scan dest -> done refuse_scan
 done:
   return ok
 refuse_slot:
@@ -77,7 +78,7 @@ refuse_scan:
   return err
 end
 
-proc word_trace in out:mutbytes mode:word shape:word n:word start:word count:word gap:word limit:word result?:word ok = result err =
+pub proc word_trace in out:mutbytes mode:word shape:word n:word start:word count:word gap:word limit:word result?:word ok = result err =
   locals rows:Vector<Vector<word>> sep:Vector<word> view:slice<Vector<word>> between:slice<word> dest:Vector<word> total:word root:ref<Vector<Vector<word>>> sep_root:ref<Vector<word>> i:word value:word offset:word item:ref<word>
   call make_rows shape n rows ?
   add total gap 2
@@ -90,7 +91,7 @@ proc word_trace in out:mutbytes mode:word shape:word n:word start:word count:wor
 concat:
   call concat_words view limit dest -> ready failed
 joined:
-  call slice_join_words view between dest -> ready failed
+  call s.slice_join_words view between dest -> ready failed
 ready:
   buffer.len result dest
   set i 0

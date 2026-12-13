@@ -43,15 +43,17 @@ def native(role,target,include):
     body=run([bins/"nativeC","export",src,"measure_join","vive_measure_join"])
     (target/"unit.c").write_text(body)
     args="const vv_slice *restrict a0, const vv_slice *restrict a1, vv_buffer *restrict a2"
-    signatures=re.findall(r"^static inline bool (vv_p_[0-9]+)\("+re.escape(args)+r"\);$",body,re.M)
+    prefix=r"static inline(?: |\n#if .+\n__attribute__\(\(always_inline\)\)\n#endif\n)"
+    signatures=re.findall(r"^("+prefix+r"bool (vv_p_[0-9]+)\("+re.escape(args)+r"\));$",body,re.M)
     assert len(signatures)==1,(role,signatures)
-    symbol=signatures[0]
+    signature,symbol=signatures[0]
     lines=body.splitlines(keepends=True)
-    calls=[i for i,l in enumerate(lines) if symbol+"(" in l and not l.startswith("static inline bool ")]
+    head=signature.splitlines()[-1]
+    calls=[i for i,l in enumerate(lines) if symbol+"(" in l and not l.startswith(head)]
     assert len(calls)==1,(role,symbol,calls)
     lines[calls[0]]=lines[calls[0]].replace(symbol+"(","join_profiled(")
-    declaration=f"static inline bool {symbol}({args});"
-    definition=f"static inline bool {symbol}({args}) {{"
+    declaration=signature+";"
+    definition=signature+" {"
     named=f"__attribute__((noinline)) bool join_work({args})"
     wrapper=("extern void join_start(void),join_stop(void);\n"+named+";\n"
              +f"static inline bool join_profiled({args}) {{ join_start(); bool ok=join_work(a0,a1,a2); join_stop(); return ok; }}")

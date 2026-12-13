@@ -1,7 +1,8 @@
-import @LIBRARY@
+import std.owned_vector (Vector)
+import "@LIBRARY@" as s (slice_join_words)
 
 # The native, Rust and C++ callers build the same nested rows outside the measured call.
-private proc cost_row in base:word width:word row?:Vector<word> ok = row err =
+proc cost_row in base:word width:word row?:Vector<word> ok = row err =
   locals i:word value:word
   buffer.init row width ?
   set i 0
@@ -21,7 +22,7 @@ end
 
 @GENERIC@
 
-proc measure_join in count:word width:word gap:word digest?:word ok = digest err =
+pub proc measure_join in count:word width:word gap:word digest?:word ok = digest err =
   locals rows:Vector<Vector<word>> row:Vector<word> sep:Vector<word> dest:Vector<word> root:ref<Vector<Vector<word>>> sep_root:ref<Vector<word>> view:slice<Vector<word>> between:slice<word> i:word base:word value:word
   buffer.init rows count ?
   set i 0
