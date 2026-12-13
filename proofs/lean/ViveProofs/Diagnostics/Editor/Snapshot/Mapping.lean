@@ -9,7 +9,7 @@ namespace Capture
 open Vive.Source
 open Returned
 
-def slots (fs : Files) (k : String) := (fs.frames[k]?,fs.surfaceModules[k]?)
+def slots (fs : Files) (k : String) := fs.frames[k]?
 structure Extends (x y : Snapshot) : Prop where
   added : ∃ fresh, y.texts = fresh ++ x.texts
   prepared : y.preparedFrames = x.preparedFrames

@@ -156,7 +156,7 @@ def command (args : List String) : IO UInt32 := do
     let program ← IO.ofExcept (fromFiles files)
     let root := files.texts.head!.1
     let name ← if (program.findProc? name).isSome then pure name
-      else IO.ofExcept (Entries.inFile program root name files.surfaceModules[root]?)
+      else IO.ofExcept (Entries.inFile program root name)
     IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress
     return 0
   catch err => IO.eprintln (toString err); return 1
