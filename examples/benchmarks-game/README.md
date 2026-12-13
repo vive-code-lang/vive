@@ -41,7 +41,7 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 |---|---|---:|---:|---|
 | [binary-trees](binary-trees.vive) | Walk a recursive variant by reference, then drop the tree and its boxed children. | 10 | 21 | [Trees][binarytrees] |
 | [fannkuch-redux](fannkuch-redux.vive) | Hold the first entry in a word. Each flip swaps the ends of a prefix and reverses its middle in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
-| [fasta](fasta.vive) | Select random bases by comparing each seeded draw with cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
+| [fasta](fasta.vive) | Use a match to build cumulative probabilities and count the thresholds at or below each draw. | 1,000 | 25,000,000 | [Generator][fasta] |
 | [k-nucleotide](k-nucleotide.vive) | Pack each `bases[at,k]` slice into a word and merge counts across reading frames in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
 | [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into bytes, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
 | [n-body](n-body.vive) | Load the planets from binary64 constants and update the velocity of each pair. | 1,000 | 50,000,000 | [Orbits][nbody] |
@@ -86,6 +86,8 @@ With `clang++` (C++20) and `rustc` installed, compare Vive against the single-th
 ```
 
 The runner checks each implementation against the small fixture and generates one input with `fasta 2500000`. Each program goes first in one of three rounds. After timing each process, the runner compares its output with the first Vive run. It reports median wall time in seconds and median peak resident memory in MiB. Wall time includes the memory launcher, startup and file I/O. [Comparison runner and default sizes](../../benchmarks/studies/benchmarks_game/compare.py) · [C++ counter](../../benchmarks/studies/benchmarks_game/dna.cpp) · [Rust counter](../../benchmarks/studies/benchmarks_game/dna.rs)
+
+For FASTA, the Vive generator scans all thresholds. The C++ and Rust controls stop at the first larger one. The timings include that difference in the search.
 
 Add `--full` to compare at the full sizes or `--csv FILE` to save each observation. `--previous DIR` adds earlier Vive binaries named after the programs and extends the default rotation to four rounds. Set `--repeat N` to choose the round count. Set `CC`, `CXX` and `RUSTC` to choose the compilers.
 

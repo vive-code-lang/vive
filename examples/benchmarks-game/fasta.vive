@@ -10,53 +10,49 @@ places: word
 fn distribution(symbols) -> thresholds:buffer<f64>
   buffer.init thresholds symbols ?
   using on fail thresholds
-  let next:f64
+  human := symbols == 4
+  scale := if human then 10000000000000 else 100
   cumulative := 0.0
-  let scale frequency:word
   for i in 0..symbols
-    if symbols == 4
-      scale = 10000000000000
-      match i
-        0 => frequency = 3029549426680
-        1 => frequency = 1979883004921
-        2 => frequency = 1975473066391
-        _ => frequency = 3015094502008
-    else
-      scale = 100
-      if i == 0 || i == 3
-        frequency = 27
-      else if i < 4
-        frequency = 12
-      else
-        frequency = 2
+    frequency := match human
+      true =>
+        yield match i
+          0 => 3029549426680
+          1 => 1979883004921
+          2 => 1975473066391
+          _ => 3015094502008
+      false =>
+        yield match i
+          0 | 3 => 27
+          1 | 2 => 12
+          _ => 2
     cumulative += f64(frequency) / f64(scale)
-    next = cumulative
+    next := cumulative
     buffer.put thresholds next ?
 
 fn draw(edit seed, thresholds:&buffer<f64>) -> index
   seed = (seed * 3877 + 29573) % 139968
   sample := f64(seed) / 139968
-  for i in 0..thresholds.len
-    limit := thresholds[i]
-    # Both probabilities are nonnegative, so their bits preserve order.
-    if sample.bits < limit.bits return i
-  fail
+  # Nonnegative probabilities have the same order as their bits.
+  # Count the sorted thresholds at or below the sample to find the
+  # index of the first larger one.
+  rank := 0
+  for limit in thresholds
+    if limit.bits <= sample.bits then rank +%= 1
+  return rank
 
 # The empty distribution repeats the supplied alphabet verbatim.
 fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit state, n) -> used
-  let at col:word
-  at = col = 0
+  at col := ..0
   let index:word
-  for i in 0..n
+  repeat n
     if thresholds.len != 0
       index = draw(edit state, thresholds)?
     else
       index = state
       state++
-      if state == chars.len
-        state = 0
-    letter := chars[index]?
-    dst[at] = letter
+      if state == chars.len then state = 0
+    dst[at] = chars[index]?
     at++
     col++
     if col == 60
@@ -68,14 +64,11 @@ fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit state, n
     at++
   return at
 
-fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
-  symbols := 0
-  if random != 0
-    symbols = chars.len
+fn sequence(edit out:Stream, chars:bytes, random:bool, edit state, length)
+  symbols := if random then chars.len else 0
   using thresholds := distribution(symbols)?
   bases := 60 * 1024
-  capacity := bases + 1024
-  using rows := byte_buffer_zeroed(capacity)?
+  using rows := byte_buffer_zeroed(bases + 1024)?
   weights := &thresholds
   left := length
   while left != 0
@@ -83,14 +76,13 @@ fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
     invoke render rows chars weights state count used ?
     invoke os_write_all_at out rows 0 used error ?
     left -= count
-    drop used
 
 pub fn fasta(edit out:Stream, n)
   offset := 0
   seed := 42
   write(edit out, ">ONE Homo sapiens alu\n")?
-  sequence(edit out, "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA", 0, edit offset, 2*n)?
+  sequence(edit out, "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA", false, edit offset, 2*n)?
   write(edit out, ">TWO IUB ambiguity codes\n")?
-  sequence(edit out, "acgtBDHKMNRSVWY", 1, edit seed, 3*n)?
+  sequence(edit out, "acgtBDHKMNRSVWY", true, edit seed, 3*n)?
   write(edit out, ">THREE Homo sapiens frequency\n")?
-  sequence(edit out, "acgt", 1, edit seed, 5*n)?
+  sequence(edit out, "acgt", true, edit seed, 5*n)?
