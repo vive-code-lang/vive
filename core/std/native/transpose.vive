@@ -229,34 +229,29 @@ static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
 # Slide the last block back to cover either edge. A refused strip
 # leaves the preceding strips visible to the caller.
 pub fragment VisitStrips syntax width syntax span syntax worker place dst place src rows columns sp dp side height
-  let blocks col d dst_bytes n row s src_bytes stride:word
-  stride = 8 *% sp
-  row = 0
+  stride := 8 *% sp
+  row := 0
   while row < rows
-    n = min(rows - row, height)
-    blocks = n / side
-    if blocks == 0
+    n := min(rows - row, height) / side * side
+    if n == 0
       row = rows - side
-      blocks = 1
-    n = blocks * side
-    src_bytes = (n - 1) * sp + span * width
-    dst_bytes = (span - 1) * dp + n * width
+      n = side
+    src_bytes := (n - 1) * sp + span * width
+    dst_bytes := (span - 1) * dp + n * width
     for strip_index in ..(1 + (columns - 1) / span)
-      col = min(span * strip_index, columns - span)
-      s = row * sp + col * width
-      d = row * width + col * dp
+      col := min(span * strip_index, columns - span)
+      s := row * sp + col * width
+      d := row * width + col * dp
       invoke worker dst[d,dst_bytes] src[s,src_bytes] dp sp n stride ?
     row += n
 
 pub fn transpose_strips:Matrix
-  let side height:word
   static for width in [2, 4, 8]
     if size == width
-      side = 16 / width
+      static side := 16 / width
       guard rows >= side && columns >= 8
-      height = rows
       # Split long strips when many source rows map to the same cache sets.
-      if (sp & 511) == 0 && rows >= 512 / width then height = 256 / width
+      height := if (sp & 511) == 0 && rows >= 512 / width then 256 / width else rows
       expand VisitStrips width 8 copy_{width} ..
       return
   fail
@@ -541,23 +536,22 @@ end
 # final row band inside their edges.
 pub fn transpose_bands:Matrix
   let stride total:word
-  if !try invoke has_neon() fail
+  has_neon()?
   expand FittedMatrix ..
   if size > 1 && sp == stride && (columns == 2 || columns == 4)
     if try invoke packed_columns(..) return
   band_columns(..)?
 
 fn band_columns:Matrix
-  if !try invoke has_neon() fail
-  let side step row s d:word
+  has_neon()?
   static for item height _ in NeonBands
-    side = 16 / item
+    static side := 16 / item
     if size == item && rows >= height && columns >= side
-      step = (columns - 1) % side + 1
+      step := (columns - 1) % side + 1
       for i in ..(1 + (rows - 1) / height)
-        row = min(i * height, rows - height)
-        s = row * sp
-        d = row * item
+        row := min(i * height, rows - height)
+        s := row * sp
+        d := row * item
         invoke band_{item}_{height} dst[d..] src[s..] .. ?
       return
   fail
@@ -572,7 +566,6 @@ fn complete_matrix:Matrix
     return
   if columns <= 4 || columns == 6 || columns == 12
     if try invoke packed_columns(..) return
-  let side height:word
   if size == 1
     if dp == rows
       static for parts in [2, 3, 4, 8]
@@ -588,19 +581,17 @@ fn complete_matrix:Matrix
             dst[plane] = src[pixel]
           return
     guard rows >= 16
-    side = 16
-    height = 256
     static for span in [16, 8, 4]
       if columns >= span
-        expand VisitStrips 1 span byte_strip_{span} ..
+        expand VisitStrips 1 span byte_strip_{span} .. 16 256
         return
     fail
   if try invoke band_columns(..) return
   transpose_strips(..)?
 
 pub fragment TryPackedPanel place dst place src first syntax layout cell columns rows used
-  regular := word(layout.group_pitch == layout.group_rows * layout.input_pitch || (layout.group_rows == 8 && cell <= 4))
-  if rows != 0 && columns == 8 && regular != 0
+  regular := layout.group_pitch == layout.group_rows * layout.input_pitch || (layout.group_rows == 8 && cell <= 4)
+  if rows != 0 && columns == 8 && regular
     if try invoke has_neon()
       if used < layout.output_pitch
         for i in ..dst.len
