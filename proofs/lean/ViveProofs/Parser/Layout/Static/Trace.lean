@@ -54,6 +54,12 @@ private theorem located (sites env key t) : Located t (Frame.RowBinding.locate s
   dsimp only
   repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
 
+private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
+  have fresh (pending : List (Nat × Nat)) (text : String) :
+      ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
+    split <;> rfl
+  exact fresh _ _
+
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
   obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
@@ -67,5 +73,6 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
   unfold Template.copy
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩
+  exact ⟨rfl,rfl,Nat.sub_le _ _,.inr (composed ..)⟩
 
 end ViveProofs.Parser.Layout.Static
