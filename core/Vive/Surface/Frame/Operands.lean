@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.Operands.Wire
@@ -63,6 +64,29 @@ def scopedValue (parser : Parse Expr) : Parse Expr := do
 
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
+
+/-- An arm's family binds its unqualified names. Integer operators
+    tighter than `|` belong to the key. Parentheses enclose a complete
+    expression, including a bitwise OR. -/
+def matchKeyExpression (family : Option (String × CodeGroup)) : Parse Expr := do
+  let t ← Surface.peek
+  if t.text.front.isDigit then
+    let next := (← Surface.peekAt 1).text
+    if next == "|" || next == "=>" then
+      if let some n := number.value? t.text then
+        discard Surface.take
+        return .literal t n
+  if let some (name,group) := family then
+    if Identifier.valid t.text then
+      discard Surface.take
+      match group.value name t.text with
+      | .ok n => return .literal t n
+      | .error why => Surface.syntaxError t why
+  scopedValue do
+    let e ← Surface.expression (Surface.Parser.power "|" + 1)
+    let next := (← Surface.peek).text
+    if next == "|" || next == "=>" then return e
+    Surface.Parser.operators 1 e
 
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/

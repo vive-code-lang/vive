@@ -139,6 +139,19 @@ theorem encoded_subject (rep : IntRep) (raw : UInt64) :
   change ((rep.decode raw % 2^64) % 2^64).toNat = _
   rw [Int.emod_emod]
 
+/-- Translating the selector and labels by the same modular offset
+    preserves equality throughout the integer representation. -/
+theorem integer_match (a : InRange rep x) (b : InRange rep y) (bias : UInt64) :
+    ((IntOp.mk .bits rep .word).eval (intWord x) (intWord x)).map (· + bias) =
+      some (intWord y + bias) ↔ x = y := by
+  rw [encoded_subject, decode_exact rep x a]
+  simp only [Option.map, Option.some.injEq]
+  constructor
+  · intro h
+    have := congrArg (fun w => rep.decode (w - bias)) h
+    simpa only [UInt64.add_sub_cancel, decode_exact rep x a, decode_exact rep y b] using this
+  · rintro rfl; rfl
+
 /-- Sign extension keeps every negative integer distinct from every byte. -/
 theorem encoded_byte_member (rep : IntRep) (raw : UInt64) (byte : UInt8) :
     (intWord (rep.decode raw)).toNat = byte.toNat ↔ rep.decode raw = (byte.toNat:Int) := by

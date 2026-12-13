@@ -10,6 +10,7 @@ open Expressions (mark jump)
 
 private structure MatchContext where
   subject : String
+  mode : MatchKey
   doneLabel : String
   nextLabel : String
   fallback : Option String := none
@@ -21,21 +22,49 @@ private structure MatchContext where
   deriving Inhabited
 
 /-- Literal alternatives in one arm share its body and continuation. -/
-private def patterns : Compile (Array Token) := do
+private def bytePatterns : Compile (Array Token) := do
   let mut members := #[← take]
   while ← accept "|" do members := members.push (← take)
   expect "=>"
   return members
 
-/-- Resolve names only in the arm labels of this match. The subject and
-    arm bodies retain the enclosing scope. -/
-private def literal (ctx : MatchContext) (key : Token) : Compile Nat := do
-  if Identifier.valid key.text then
-    if let some (family,group) := ctx.family then return ← memberValue family group key
-    if let some (.literal _ n) ← syntaxP (Surface.openedLiteral? key) then return n
-  let value ← syntaxP (Surface.number key)
-  if value > wordMax then problem key "integer does not fit in a word"
-  return value
+private def encodeKey (bias : UInt64) (site : Site) (dst src : String) : Compile Unit := do
+  emit site ["int.bits",dst,src]
+  if bias != 0 then emit site ["add",dst,dst,toString bias]
+
+/-- Keep the numeric key for the literal window while spelling the
+    branch operand. Computed keys keep the source evaluation order. -/
+private def keyValue (ctx : MatchContext) (t : Token) (grouped : Bool) : Compile (String × Option Nat) := do
+  if grouped && t.text == "=>" then problem t "expected a literal after '|'"
+  let e ← syntaxP (matchKeyExpression ctx.family)
+  if !integerAtom e && (grouped || ctx.family.isSome || (← peek).text == "|") then
+    problem t "invalid numeric literal in match alternatives"
+  let typed := fun ty => do
+    let slot ← freshSlot ty
+    expressionTo slot e
+    pure slot
+  match ctx.mode with
+  | .word | .boolean =>
+    if negativeAtom e then problem t "a negative label requires a signed integer selector"
+    if let .literal _ n := e then
+      if n > wordMax then problem t "integer does not fit in a word"
+      return (toString n,some n)
+    let value ← expressionValue e
+    return (value,value.toNat?)
+  | .encoded ty _ bias =>
+    match ctx.mode.literal? e with
+    | .ok (some n) => return (toString n,some n)
+    | .error why => problem t why
+    | .ok none =>
+      let value ← typed ty
+      let bits ← freshWord
+      encodeKey bias e.site bits value
+      return (bits,none)
+  | .generic ty =>
+    let value ← typed ty
+    let test ← freshSlot "bool"
+    emit e.site ["int.eq",test,ctx.subject,value]
+    return (← boolWord e.site test,none)
 
 /-- A literal match can reject holes in one word before testing individual
     arms. The unsigned span check prevents a wrapped shift from matching
@@ -86,7 +115,7 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (to
     depth ← armDepth depth
     if depth == 0 then break
     expect "case"
-    let members ← patterns
+    let members ← bytePatterns
     if defaultArm.isSome then problem members[0]! "unreachable case after default"
     let target ← freshLabel
     for pattern in members do
@@ -267,31 +296,31 @@ private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : C
   let skip ← freshLabel
   mark t.toSite ctx.nextLabel
   let wild ← accept "_"
+  -- A generic key yields the Boolean test for the captured selector.
+  let subject := if ctx.mode matches .generic _ then "1" else ctx.subject
   -- The guard depends only on membership and count. Prepend while the
   -- enclosing state still holds the previous collection of keys.
   let mut literals := ctx.literals
-  if !wild && (← peekAt 1).text == "|" then
-    let members ← patterns
-    let enter ← freshLabel
-    for (key,i) in members.toList.zipIdx do
-      let value ← literal ctx key
-      literals := literals.map (value :: ·)
-      if i+1 == members.size then emit key.toSite ["eq",ctx.subject,toString value,"else",skip]
-      else
-        let next ← freshLabel
-        emit key.toSite ["eq",ctx.subject,toString value,"->",enter,next]
-        mark key.toSite next
-    mark t.toSite enter
-  else
-    unless wild do
-      let key ← if ctx.family.isNone then operand else do pure (toString (← literal ctx (← take)))
-      literals := literals.bind fun keys => key.toNat?.map (· :: keys)
-      emit t.toSite ["eq",ctx.subject,key,"else",skip]
-    expect "=>"
+  unless wild do
+    let mut enter := none
+    repeat
+      let tag ← peek
+      let (key,value) ← keyValue ctx tag enter.isSome
+      literals := literals.bind fun keys => value.map (· :: keys)
+      if !(← accept "|") then
+        emit tag.toSite ["eq",subject,key,"else",skip]
+        if let some target := enter then mark t.toSite target
+        break
+      if enter.isNone then enter := some (← freshLabel)
+      let next ← freshLabel
+      emit tag.toSite ["eq",subject,key,"->",enter.get!,next]
+      mark tag.toSite next
+  expect "=>"
   let logical := (← get).logical
   let cursor := (← get).cursor
   let updated := {ctx with
-    results := ctx.results.bind (fun prev => (literalResults? logical cursor).map (· :: prev))
+    results := if literals.isNone then none else
+      ctx.results.bind (fun prev => (literalResults? logical cursor).map (· :: prev))
     nextLabel := skip
     literals
     arms := if wild then ctx.arms else ctx.arms+1
@@ -317,13 +346,18 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
       let label ← syntaxP Surface.reference
       pure (some (label.text, ← findFamily label))
     else pure none
-  let subject ← freshWord
-  expressionTo subject source
-  if total && family.isNone && (← get).shapes.boolean ty then return ← booleanMatch t.toSite subject block
+  let s ← get
+  let mode := s.shapes.matchKey ty s.calls.storageType?
+  let subject ← freshSlot mode.captureType
+  if let .encoded valueType _ bias := mode then
+    let v ← Expressions.evaluator.word source none (some valueType)
+    encodeKey bias source.site subject v
+  else expressionTo subject source
+  if total && family.isNone && (mode matches .boolean) then return ← booleanMatch t.toSite subject block
   let done_ ← freshLabel
   let next_ ← freshLabel
   let entry := (← get).lines.size
-  let mut ctx : MatchContext := {subject, family, doneLabel := done_, nextLabel := next_}
+  let mut ctx : MatchContext := {subject, mode, family, doneLabel := done_, nextLabel := next_}
   expect "<indent>"
   let mut depth := 1
   repeat

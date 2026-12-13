@@ -1369,6 +1369,13 @@ OR, which matches 5. The indentation of the match body determines
 which lines introduce arms.
 [Computed keys and effects](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
+A signed integer, named domain or integer type parameter can select
+a match directly. Each key must fit the selector's type. A signed
+literal may be negative, including in a group such as `-2 | -1`.
+Integer limits work in the same groups, as in `i8.min | -1`. A shared
+reference selects by its value, including an exhaustive Boolean match.
+[Signed and nominal examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A variant match names each tag once. The compiler reports an unknown or
 duplicate tag at its label and a missing tag at the start of the match.
 [Payload scopes and diagnostics](../tests/component/test_matching.py)

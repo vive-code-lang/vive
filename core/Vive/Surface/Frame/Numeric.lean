@@ -80,11 +80,12 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
 
-/-- A scalar receiver reads a shared integer reference through its
+/-- A scalar receiver reads a shared integer or Boolean through its
     declared element type. Reference receivers keep the original loan. -/
-private def integerReferent? (ty : Core.Ty) : Option String := do
+private def RecordShapes.integerReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option String := do
   let .ref elem := ty | none
-  guard elem.intDomain?.isSome
+  if let .var n := elem then guard (shapes.integerParam n)
+  else guard ((elem matches .boolean) || elem.intDomain?.isSome)
   return elem.spelling
 
 structure IntegerRead where
@@ -95,7 +96,7 @@ def RecordShapes.integerRead (shapes : RecordShapes) (resolve : String → Optio
     (source target : Option String) (explicit := false) : IntegerRead := Id.run do
   let fit := shapes.integerFit source target explicit
   if fit matches .checked then
-    if let some ty := (source.bind resolve).bind integerReferent? then
+    if let some ty := (source.bind resolve).bind shapes.integerReferent? then
       return ⟨shapes.integerFit (some ty) target explicit, some ty⟩
   return {fit}
 
@@ -234,6 +235,42 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
 
 def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
   (shapes.integerDomain? ty).any (·.rep.signed)
+
+/-- Translate a concrete selector and its labels by the same offset.
+    Signed neighbors around zero then form an ordinary unsigned interval.
+    A type parameter uses typed equality until its domain is known. -/
+inductive MatchKey where
+  | word
+  | boolean
+  | encoded (ty : String) (domain : Core.IntDomain) (bias : UInt64)
+  | generic (ty : String)
+  deriving Inhabited
+
+def RecordShapes.matchKey (shapes : RecordShapes) (ty : String) (resolve : String → Option Core.Ty) :
+    MatchKey := Id.run do
+  let scalar := fun t => (shapes.scalar? t).map (t, ·)
+  let some (ty,t) := scalar ty <|> ((resolve ty).bind shapes.integerReferent?).bind scalar | return .word
+  return match t with
+  | .boolean => .boolean
+  | .integer i =>
+    if i.name?.isSome || i.storage.rep.signed then
+      .encoded ty i.storage i.storage.rep.lower.natAbs.toUInt64
+    else .word
+  | .var n => if shapes.integerParam n then .generic ty else .word
+  | _ => .word
+
+def MatchKey.captureType : MatchKey → String
+  | .generic ty => ty
+  | _ => "word"
+
+def MatchKey.literal? (key : MatchKey) (e : Expr) : Except String (Option Nat) := do
+  let .encoded _ d bias := key | return none
+  let n : Int ← match e with
+    | .literal _ n => pure (Int.ofNat n)
+    | .unary {text := "-", ..} (.literal _ n) => pure (-Int.ofNat n)
+    | _ => return none
+  unless d.contains n do throw s!"match key {n} is outside {d.lo}..={d.hi}"
+  return some (Core.intWord n + bias).toNat
 
 def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
   (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)

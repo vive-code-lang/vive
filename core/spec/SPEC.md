@@ -641,6 +641,13 @@ result supplies no type evidence. In the [`classified` example](../tests/integra
 `"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
 refuses the call before either payload arm runs.
 
+For a concrete signed selector, `int.bits` transports the value to a word.
+Adding the same offset to both keys makes neighboring signed integers
+adjacent across zero. [`integer_match`](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+proves that the resulting comparison preserves equality for two values
+within the representation's bounds. An integer type parameter uses
+`int.eq` so it can also accept a named interval without a bit width.
+
 A logical value match evaluates its selector once. Each yielding arm writes the same destination or ordered group of places and closes the scopes it leaves before jumping to the join. Tuple updates and returns use the same scalar snapshots, owner transfers and direct loan grants. An indexed assignment stages the yielded value in a temporary and writes it at the join using the coordinates captured before the selector. In `return match` and `fail match`, the arm publishes the declared exit directly. Core checks the live duties and loans on each exit and at the join. [Surface match rules](../../surface/spec/SPEC.md#match-values)
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or

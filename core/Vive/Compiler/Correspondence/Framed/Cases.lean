@@ -17,12 +17,10 @@ structure Arm where
 
 def Arm.wild (a : Arm) := a.pattern.map (·.val.text) == ["_"]
 
-private def alternativesOf : Phrase → Core.Result (List Part)
-  | [k] => .ok [k]
-  | k :: bar :: tail => do
-    unless bar.val.text == "|" do throw "expected a literal alternative"
-    return k :: (← alternativesOf tail)
-  | [] => .error "missing match key"
+private def alternativesOf (item : Parse α) : Parse (List α) := do
+  let first ← item
+  let rest ← Surface.Parser.manyWhile (·.text == "|") (Surface.take *> item)
+  return first :: rest.toList
 
 private def joinArm (site : Site) (done_ : String) : Read Bool := do
   let joins ← fallsThrough
@@ -38,27 +36,48 @@ private def Arm.target (a : Arm) (site : Site) (done_ : String) : Read (String �
 /-- The family names the arm labels. Resolve each key once for the
     literal prefilter and the ordered comparisons. -/
 private def armKeys (ctx : SyntaxContext) (family : Option (String × Surface.Frame.CodeGroup))
-    (arm : Arm) : Core.Result (List Expr) := do
+    (mode : Surface.Frame.MatchKey) (arm : Arm) : Core.Result (List Expr) := do
   if arm.wild then return []
-  let ps := arm.pattern
-  let labels ← if ps[1]?.any (·.val.text == "|") then do
-    pure ((← alternativesOf ps).map fun key => [key])
-  else pure [ps]
-  labels.mapM fun (phrase : Phrase) => do
-    if let (some (name,group), [token]) := (family,phrase) then
-      if Identifier.valid token.val.text then
-        return Expr.literal token.val (← group.value name token.val.text)
-    phrase.read ctx Surface.Frame.valueExpression
+  let labels ← arm.pattern.read ctx (alternativesOf (Surface.Frame.matchKeyExpression family))
+  labels.mapM fun e => do
+    if let some n ← mode.literal? e then return .literal (e.site.token (toString n)) n
+    return e
 
-private def words (site : Site) (subject skip : String) (exprs : List Expr) : Read Unit := do
-  let keys ← exprs.mapM word
+private def encodeKey (bias : UInt64) (site : Site) (dst src : String) : Read Unit := do
+  effect site "int.bits" [dst,src]
+  if bias != 0 then effect site "add" [dst,dst,toString bias]
+
+private def keyWord (subject : String) (mode : Surface.Frame.MatchKey) (e : Expr) : Read String := do
+  let typed := fun ty => do
+    let slot ← temporary ty
+    discard <| valueInto e slot
+    pure slot
+  match mode with
+  | .word | .boolean => word e
+  | .encoded ty _ bias =>
+    if e matches .literal .. then return ← word e
+    let slot ← typed ty
+    let bits ← temporary
+    encodeKey bias e.site bits slot
+    return bits
+  | .generic ty =>
+    let slot ← typed ty
+    let test ← temporary "bool"
+    effect e.site "int.eq" [test,subject,slot]
+    boolWord e.site test
+
+private def words (site : Site) (subject skip : String) (mode : Surface.Frame.MatchKey)
+    (exprs : List Expr) : Read Unit := do
+  let pattern := if mode matches .generic _ then "1" else subject
   let enter ← label
-  let some last := keys.getLast? | throw "missing match key"
-  for key in keys.dropLast do
+  let some last := exprs.getLast? | throw "missing match key"
+  for e in exprs.dropLast do
+    let key ← keyWord subject mode e
     let next ← label
-    effect site "eq" [subject, key] (.branch enter next)
+    effect site "eq" [pattern, key] (.branch enter next)
     mark site next
-  effect site "eq" [subject, last] (.otherwise skip)
+  let key ← keyWord subject mode last
+  effect site "eq" [pattern, key] (.otherwise skip)
   mark site enter
 
 private def literal? : Expr → Option Nat
@@ -90,9 +109,13 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
     effect site "eq" [bit, "0"] (.branch otherwise_ first)
     return if base == 0 then [bit] else [idx, bit]
 
-private def wordCases (site : Site) (subject : Expr) (family : Option Surface.Token) (arms : List Arm) : Read Unit := do
-  let x ← temporary
-  discard <| valueInto subject x
+private def wordCases (site : Site) (subject : Expr) (family : Option Surface.Token)
+    (mode : Surface.Frame.MatchKey) (arms : List Arm) : Read Unit := do
+  let x ← temporary mode.captureType
+  if let .encoded ty _ bias := mode then
+    let v ← (term subject).toInput.readAs none (some ty)
+    encodeKey bias subject.site x v
+  else discard <| valueInto subject x
   let first ← label
   let fallback ← label
   let done_ ← label
@@ -100,16 +123,17 @@ private def wordCases (site : Site) (subject : Expr) (family : Option Surface.To
     let some group := (← read).source.environment.codes.groupAt? name | throw "unknown code family"
     return (name.text,group)
   let ctx ← syntaxContext
-  let labels ← liftM (arms.mapM (armKeys ctx names))
+  let labels ← liftM (arms.mapM (armKeys ctx names mode))
   let otherwise_ := if arms.any Arm.wild then fallback else done_
   let values := if arms.any Arm.wild then arms.reverse.mapM Arm.result else none
-  let temps ← prefilter site x first otherwise_ labels values
+  let temps ← if mode matches .generic _ then pure []
+    else prefilter site x first otherwise_ labels values
   mark site first
   let mut joins := !arms.any Arm.wild
   for (arm,keys) in arms.zip labels do
     let skip ← label
     if arm.wild then mark site fallback
-    else words site x skip keys
+    else words site x skip mode keys
     scopedBody arm.body
     let more ← joinArm site done_
     joins := joins || more
@@ -148,9 +172,10 @@ private def byteCases (site : Site) (subject : String) (arms : List Arm) : Read 
     joins := joins || more
     if arm.wild then default_ := some target
     else
-      for k in (← liftM (alternativesOf arm.pattern)) do
-        let bytes ← liftM (Core.ByteLiterals.decode k.val.text)
-        let next := (groups.getD bytes.size #[]).push (k.val, target)
+      let labels ← liftM (arm.pattern.read (← syntaxContext) (alternativesOf Surface.take))
+      for k in labels do
+        let bytes ← liftM (Core.ByteLiterals.decode k.text)
+        let next := (groups.getD bytes.size #[]).push (k, target)
         groups := groups.insert bytes.size next
   let fallback := default_.getD done_
   let lens := groups.keys.mergeSort (· ≤ ·)
@@ -289,8 +314,9 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false)
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some v := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) v arms
-  if total && family.isNone && (← read).source.environment.shapes.boolean ty then
-    return ← booleanCases site expr arms
-  wordCases site expr family arms
+  let env ← read
+  let mode := env.source.environment.shapes.matchKey ty env.calls.storageType?
+  if total && family.isNone && (mode matches .boolean) then return ← booleanCases site expr arms
+  wordCases site expr family mode arms
 
 end Vive.Compiler.Correspondence.Framed

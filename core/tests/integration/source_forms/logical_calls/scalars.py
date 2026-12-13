@@ -599,6 +599,50 @@ pub fn caller(x:word):word
         self.check_framed()
         assert [observe(fn, k)[0] for k in (1, 3, 4, 5, 7)] == [1100, 1309, 1400, 708, 708]
 
+    def test_signed_match_captures_selector_before_edit(self):
+        source = """fn test(edit v:i8):i8
+  v = 2
+  return -1
+pub fn caller(k:i8):word
+  v := k
+  n := match v
+    i8.min | -127 => 8
+    test(edit v)? => 9
+    1 => 2
+    _ => 0
+  return if v == 2 then n +% 10 else n
+"""
+        fn = self.export(source, [c.c_int8])
+        assert [observe(fn, k)[0] for k in [-128, -127, -1, 1, 0]] == [8, 8, 19, 12, 10]
+        self.check_framed()
+        self.source.write_text(source.replace("-127", "18446744073709551615"))
+        self.assert_rejected([VIVE, "check", self.source], "outside -128..=127")
+
+    def test_shared_boolean_match_is_exhaustive(self):
+        fn = self.export("""fn choose(k:&bool):word
+  return match k
+    true => 7
+    false => 9
+pub fn caller(k:bool):word => choose(&k)?
+""", [c.c_bool])
+        assert [observe(fn, k)[0] for k in (True, False)] == [7, 9]
+        self.check_framed()
+
+    def test_match_through_a_named_domain_and_generic(self):
+        fn = self.export("""domain Delta = -9..=9
+type Change = Delta
+fn near<T:integer>(x:&T):word
+  return match x
+    -1 | 0 => 1
+    _ => 2
+pub fn caller(k:Change):word
+  return match k
+    -9 | -3 => 7
+    _ => near(&k)?
+""", [c.c_int64])
+        assert [observe(fn, k)[0] for k in [-9, -3, -1, 0, 8]] == [7, 7, 1, 1, 2]
+        self.check_framed()
+
     def test_open_statement_matches(self):
         source = """places: word
 codes Tag = Start=1001 Sample=1004 Skip=1008 Tick=1016 End=1032 Last=1064
@@ -647,7 +691,7 @@ pub fn caller n other, data:bytes -> ordinal priority payload
         for body, message in [
             ("match n\n    1 => return 1", "not definitely"),
             ("match data\n    \"hit\" => return 1", "not definitely"),
-            ("match n\n    1 | => return 1\n  return 2", "expected =>"),
+            ("match n\n    1 | => return 1\n  return 2", "expected a literal after '|'"),
             ("match n\n    x = 1\n    2 => return 2\n  return 3", "expected a match arm"),
         ]:
             path.write_text("places: word\npub fn caller n, data:bytes -> result\n  " + body + "\n")
