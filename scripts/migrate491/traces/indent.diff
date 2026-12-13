@@ -5,7 +5,7 @@
    let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
 +  if scopedBody.any (·.text == "static") then
 +    let starts := fun (ts : Array Token) =>
-+      ts.foldr (fun t m => m.insert t.line t.column) ({} : Std.HashMap Nat Nat)
++      ts.foldr (fun t m => if t.text == "static" then m.erase t.line else m.insert t.line t.column) ({} : Std.HashMap Nat Nat)
 +    let original := starts scopedBody
 +    let shifts := (starts expanded.tokens).toList.filterMap fun (line,col) =>
 +      let removed := original.getD line col - col
