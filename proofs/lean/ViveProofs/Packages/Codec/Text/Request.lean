@@ -28,8 +28,8 @@ open Vive.Compiler.Package (readImage decodeImage)
 
 private theorem decoded (j : Json) (x : α) :
     Returned (decodeImage j) u x v ↔ Returned (IO.ofExcept (fromJson? j)) u x v := by
-  unfold decodeImage
-  cases fromJson? (α := α) j <;> simp [Returned.impossible]
+  unfold decodeImage Vive.Compiler.Package.decodeImage?
+  cases fromJson? (α := α) j <;> simp [Except.mapError]
 
 private theorem imageReads (paths : List String) (xs : List Image) :
     Returned (paths.mapM readImage) u xs v ↔ Returned (paths.mapM fetch) u xs v := by

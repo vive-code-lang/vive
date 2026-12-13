@@ -51,14 +51,33 @@ structure DataRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
+def decodeImage? [FromJson α] (json : Json) : Except String α :=
+  (fromJson? json).mapError fun cause =>
+    s!"Cannot decode the compiled package. Repack it from source with `vive package pack DIR -o NAME.vpkg` or obtain an archive built with this compiler.\n{cause}"
+
 def decodeImage [FromJson α] (json : Json) : IO α :=
-  match fromJson? json with
-  | .ok image => pure image
-  | .error cause =>
-    throw <| IO.userError s!"Cannot decode the compiled package. Repack it from source with `vive package pack DIR -o NAME.vpkg` or obtain an archive built with this compiler.\n{cause}"
+  IO.ofExcept (decodeImage? json)
 
 def readImage (file : String) : IO Unit := do
   decodeImage (← JsonInput.readFile file)
+
+private abbrev Parsed (text : String) :=
+  {image : Except String Unit // image = (JsonInput.parse text).bind decodeImage?}
+
+private abbrev OpenImports := Std.HashMap String (Σ text, Parsed text)
+
+/-- Adjacent admissions often read the same generic provider. Read the
+    file on every request. Even a reused image denotes this exact text. -/
+private def readImport (previous : OpenImports) (current : IO.Ref OpenImports)
+    (file : String) : IO Unit := do
+  let text ← IO.FS.readFile file
+  let parsed : Parsed text := Id.run do
+    if let some ⟨old,image⟩ := previous[file]? then
+      if same : old = text then return same ▸ image
+    return ⟨(JsonInput.parse text).bind decodeImage?,rfl⟩
+  let image ← IO.ofExcept parsed.val
+  current.modify (·.insert file ⟨text,parsed⟩)
+  return image
 
 def readByteFiles (files : Option (List (String × String))) : IO BytePayloads := do
   let mut bytes : BytePayloads := {}
@@ -227,10 +246,11 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
-def admitRequest (input output : String) (openTables? : Option OpenTables := none) : IO Json := do
+def admitRequest (input output : String) (openTables? : Option OpenTables := none)
+    (image : String → IO Unit := readImage) : IO Json := do
   let request : AdmissionRequest ← read input
   let r := request.toSourceRequest
-  let deps ← r.imports.mapM readImage
+  let deps ← r.imports.mapM image
   let old ← MemoFile.load r.previous
   let admitted ← admitSources r deps old.previous.toList (openTables? := openTables?)
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
@@ -327,10 +347,12 @@ private def serve : IO PUnit := do
   let input ← IO.getStdin
   let output ← IO.getStdout
   let mut selected := none
+  let imports ← IO.mkRef ({} : OpenImports)
   repeat
     let line ← input.getLine
     if line.isEmpty then break
     let previous := selected
+    let recent ← imports.swap {}
     selected := none
     let reply ← try
       let args : List String ← IO.ofExcept ((JsonInput.parse line).bind fromJson?)
@@ -340,7 +362,7 @@ private def serve : IO PUnit := do
           output.putStrLn (toJson names).compress
           output.flush
           IO.ofExcept ((JsonInput.parse (← input.getLine)).bind fromJson?)
-        IO.FS.writeFile dst (← admitRequest src dst (some supply)).compress
+        IO.FS.writeFile dst (← admitRequest src dst (some supply) (readImport recent imports)).compress
       else if mode == "plan" then
         selected := some (← planRequest src dst)
       else run mode src dst previous
