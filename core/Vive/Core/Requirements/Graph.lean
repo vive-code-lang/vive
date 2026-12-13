@@ -188,17 +188,12 @@ private theorem sameConsequences (g : Graph) (p : Context) {a b : Fact}
 def Graph.facts (g : Graph) (p : Context) : Result (List Fact) :=
   Analysis.Reachable.memoFromRoots g.roots Fact.semantic (g.consequences p) (@sameConsequences g p)
 
-private instance : Hashable (Sum Predicate ProcInstance) where
-  hash
-    | .inl p => mixHash 0 (hash p)
-    | .inr a => mixHash 1 (hash a)
-
 def Table.ofFacts (facts : List Fact) : Table :=
   Id.run do
     let mut rows : Table := {}
-    let mut seen : Std.HashSet (String × Sum Predicate ProcInstance) := {}
+    let mut seen : Std.HashSet Semantic := {}
     for f in facts do
-      let key := (f.procedure,f.use.reported)
+      let key := f.semantic
       unless seen.contains key do
         seen := seen.insert key
         rows := rows.alter f.procedure fun prior => some (f.use :: prior.getD [])

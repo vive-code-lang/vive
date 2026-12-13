@@ -11,6 +11,11 @@ METHODS = HERE.parents[2] / "bench/static-methods"
 def integer_bounds(work):
     source = """pub fn step<T:integer>(x:T):T => x + 1
 pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
+fn test<T:integer>(n:T):word => if n == 1 then 1 else 0
+fn dispatch<T>(n:T):word => test(n)?
+fn special(n:word):word => 0
+bind dispatch<word> special
+pub fn inspect<T>(n:T):word => dispatch(n)?
 """
     lib = package(work, "integers", source)
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
@@ -18,10 +23,10 @@ pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     body = lib / "lib.vive"
     # Every carrier holds 2. Every interval containing 3 and 9 holds 5.
-    body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5"))
+    body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5").replace("== 1", "== 2"))
     invoke(lib)
     for before, after, entry in (("+ 1", "+ 128", "step"), ("+ 1", "+% 1", "step"),
-                                 ("3 else 9", "2 else 9", "select")):
+                                 ("3 else 9", "2 else 9", "select"), ("== 1", "== 128", "inspect")):
         body.write_text(source.replace(before, after))
         invoke(lib, error=f"{entry}.requires now needs")
 
