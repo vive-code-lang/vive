@@ -207,11 +207,11 @@ The first exchange puts 31 in the cell and 0 in the caller’s word. The handler
 
 `map_open map query ticket value` extracts an existing value and retains the query. A miss returns the map. On a hit, the ticket owns the map, stored key, cached hash and bucket index. `map_close ticket value map` restores that slot without another hash or allocation. The map becomes accessible again after close. For a disposable ticket, dropping it destroys the remaining table and key. The extracted value stays with the caller. [Packet lookup](../examples/owned-collections.vive)
 
-Use `map_entry` if the absence of a key should lead to insertion. Match its `HashMapLookup<K,V>` result immediately or store it for a later decision.
+Use [`std.map.entry`](map.md#insert-or-update-at-the-same-key) if the absence of a key should lead to insertion. Its underlying worker is `map_entry`. Match its `HashMapLookup<K,V>` result immediately or store it for a later decision.
 
 - With `Occupied`, call `map_close` to restore the original or a replacement value. `map_occupied_remove` returns the map and resident key. The caller already holds the value.
 - With `Vacant`, call `map_vacant_close` to recover the map and candidate, or `map_vacant_insert` to install a value. Refused growth returns the ticket and value for retry.
-- `map_occupied_key` and `map_vacant_key` lend the ticket's key. End that loan before closing the ticket. For values requiring settlement, remove and settle each resident, then call `map_release_empty`. [Entry and resource checks](../bench/map-entry/README.md)
+- `map_occupied_key` and `map_vacant_key` lend the ticket's key through a shared view. Pass the view directly, or pass `&ticket`. End that loan before closing the ticket. For values requiring settlement, remove and settle each resident, then call `map_release_empty`. [Entry and resource checks](../bench/map-entry/README.md)
 
 `map_get_disjoint_mut` accepts a slice of queries and returns a ticket plus value slots in query order. Missing keys leave vacant slots. Two queries resolving to the same resident cause refusal before any resident moves. Return values in the occupied positions to `map_disjoint_close` to recover the map. [Disjoint lookup](../bench/hash-disjoint/README.md)
 

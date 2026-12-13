@@ -113,6 +113,45 @@ the query without allocating a temporary key. Use `copy_bytes` when you need
 a copy that outlives the map. The [binary key example](../tests/integration/typed_modules/std_map.vive)
 uses it to distinguish a key ending in a zero byte from its shorter prefix.
 
+## Insert or update at the same key
+
+`entry(move map candidate)` takes both inputs and returns a
+`Lookup<K,V>`. Its ticket owns the map, so finish one of these
+branches before using the table again.
+
+| Branch | What you hold | How to finish |
+| --- | --- | --- |
+| `Occupied(ticket, old)` | The `OccupiedEntry<K,V>` keeps the resident key. You own the old value. The equal candidate is disposed of. | `occupied_close` restores the old value or a replacement. `occupied_remove` returns the map and resident key. |
+| `Vacant(ticket)` | The `VacantEntry<K,V>` keeps the candidate and its cached hash. | `vacant_insert` stores a value. If growth fails, you keep the ticket and value. `vacant_close` returns the map and candidate. |
+
+`occupied_key(&ticket)` and `vacant_key(&ticket)` borrow the key.
+If you already have a shared ticket view, pass it directly. End the
+loan before moving the ticket. An occupied close fills the recorded
+slot without allocation or another key search.
+
+This counter inserts a word on its first visit and increments the
+stored value on its second. On refusal the disposable ticket can
+release the table.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub fn count_twice(rank:word) -> n:word
+  counts := table.init<word,word>(1)?
+  for i in ..2
+    candidate := rank
+    match table.entry(move counts candidate)?
+      Occupied(ticket, old) =>
+        using on fail ticket
+        counts = table.occupied_close(move ticket, old +% 1)?
+      Vacant(ticket) =>
+        using on fail ticket
+        counts = table.vacant_insert(move ticket, 1)?
+  using counts
+  return table.copy(&counts, &rank)?
+```
+
 ## Store keys without values
 
 Use `std.set` when each resident is itself a key. `try_insert` refuses a

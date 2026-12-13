@@ -33,7 +33,7 @@ pub fn map_entry<K,V> take map take candidate:K -> result:HashMapLookup<K,V> ! m
   return Vacant(move vacant)
 
 static for kind typeName in [occupied Entry, vacant Vacant]
-  pub fn map_{kind}_key<K,V> edit entry:&Map{typeName}<K,V> -> key:&K
+  pub fn map_{kind}_key<K,V> entry:&Map{typeName}<K,V> -> key:&K
     ref.field key entry key
 
 namespace map

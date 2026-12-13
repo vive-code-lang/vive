@@ -5,9 +5,13 @@ pub import std.owned_map_storage (
   map_reserve as reserve, map_shrink_to as shrink_to, map_shrink_to_fit as shrink_to_fit,
   map_clear as clear, map_get as get, map_get_key_value as get_key_value, map_copy as copy,
   map_try_insert as try_insert, map_insert_if_absent as insert_if_absent, map_put as put,
-  map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry
+  map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry,
+  MapEntry as OccupiedEntry, map_occupied_remove as occupied_remove, map_close as occupied_close
 )
 pub import std.owned_map_core (
+  HashMapLookup as Lookup, MapVacant as VacantEntry, map_entry as entry,
+  map_occupied_key as occupied_key, map_vacant_key as vacant_key,
+  map_vacant_insert as vacant_insert, map_vacant_close as vacant_close,
   HashMapIter as Iter, HashMapIntoIter as IntoIter, HashMapDrain as Drain, MapDisjoint as Disjoint,
   map_is_empty as is_empty, map_contains as contains, map_release_empty as release_empty,
   map_scan_next as scan_next, map_iter as iter, map_iter_len as iter_len, map_iter_next as iter_next,
