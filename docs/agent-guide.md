@@ -8,13 +8,7 @@ Start CPU code with an indented `fn`. Design and test **both** exits. Match the 
 
 Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
 
-| Task | Source |
-| --- | --- |
-| Bytes, typed rows, owners or several results | `fn` in this file, `pub fn` for importers |
-| Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
-| Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
-| Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
-| Application, native tests, shared code or host exports | Project directory containing `vive.toml` |
+Use `fn` for calculations, owners, typed rows and calls. Write `pub fn` to export a function. Use `proc` to specify physical slots and continuations. Add `vive.toml` to build a library, executable or test suite.
 
 ### Start with one file
 
@@ -35,7 +29,7 @@ pub fn test_score()
 
 `places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`.
 
 ### Smallest useful project
 
@@ -65,9 +59,9 @@ boundaries = "test_score"
 
 Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and test entries take no inputs. Return nothing (exit 0) or a word 0..255. Refusal or a larger value exits 1.
 
-### Keep the grammars separate
+### Write indented blocks
 
-Indented procedures use `#` comments, `fn` and `return x`. Omit braces, semicolons, `end` and the colon after `if`. Braced values use `//`, domains and `pub f(x:word) -> word => x;`. Adding `fn` selects **place** types and exits.
+Indent the body of a function, branch or loop. Use `return x` to exit with a value. Omit braces, semicolons, `end` and the colon after `if`.
 
 Beside `units.vive` (§14), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 
