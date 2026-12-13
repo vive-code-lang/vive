@@ -48,6 +48,20 @@ def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words
 
 def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["end"]).length + 1
 
+/-- Prepared groups end at the matching dedent. Authored groups keep
+    their indentation and have no closing row. -/
+private def groupWidth (rest : List String) : Nat := Id.run do
+  let mut depth := 0
+  let mut width := 0
+  for row in rest do
+    width := width + 1
+    if Vive.Source.Bodies.isNamespace row.toSubstring then
+      depth := depth + 1
+    else if row == Vive.Source.Bodies.namespaceEnd then
+      if depth == 0 then return width
+      depth := depth - 1
+  return (rest.takeWhile interior).length
+
 def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical | .function => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
@@ -58,8 +72,7 @@ def width (kind : Kind) (rest : List String) :=
   | .assembly | .frame | .procedure => throughEnd rest
   | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
   | .fragment | .family | .static_ => (rest.takeWhile interior).length
-  | .namespace_ =>
-    if let some i := rest.findIdx? (· == "end namespace") then i+1 else (rest.takeWhile interior).length
+  | .namespace_ => groupWidth rest
 
 structure Part where
   head : String

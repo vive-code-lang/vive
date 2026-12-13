@@ -28,19 +28,30 @@ def memberOf (c : Closed sg) (path : String) (valid : ∀ hd xs, Decidable (core
   letI := sentence c "logical-program" path p.text .logical
   inferInstanceAs (Decidable (_ ∨ _))
 
-/-- Expansion moves members to column zero. Keep both generated
-    delimiters and derive every declaration in the enclosed rows. -/
+/-- Each level consumes a closing row and derives every enclosed
+    declaration. Ordinary blocks remain available at every level. -/
+private def Grouped (sg cg : Rules) (ctx : Context) (path : String) : Nat → String → List String → Prop
+  | 0, hd, rest => Block sg cg ctx path hd rest
+  | n+1, hd, rest => Block sg cg ctx path hd rest ∨
+      (ctx.stage = .prepared ∧ rest.getLast? = some Vive.Source.Bodies.namespaceEnd ∧
+        Sentence sg "namespace-header" path hd .mixed ∧
+        Contains path (MemberOf sg path (Grouped sg cg ctx path n)) (partition rest.dropLast))
+
+private def grouped (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
+    (n : Nat) → (hd : String) → (rest : List String) → Decidable (Grouped sg r.rules ctx path n hd rest)
+  | 0, hd, rest => block c r ctx path hd rest
+  | n+1, hd, rest =>
+    letI := block c r ctx path hd rest
+    letI := sentence c "namespace-header" path hd .mixed
+    letI := memberOf c path (grouped c r ctx path n)
+    inferInstanceAs (Decidable (_ ∨ (_ ∧ _ ∧ _ ∧ _)))
+
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
-  Block sg cg ctx path hd rest ∨
-    (ctx.stage = .prepared ∧ rest.getLast? = some "end namespace" ∧
-      Sentence sg "namespace-header" path hd .mixed ∧ Contains path (MemberOf sg path (Block sg cg ctx path)) (partition rest.dropLast))
+  Grouped sg cg ctx path rest.length hd rest
 
 def physical (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Physical sg r.rules ctx path hd rest) :=
-  letI := block c r ctx path hd rest
-  letI := sentence c "namespace-header" path hd .mixed
-  letI := memberOf c path (block c r ctx path)
-  inferInstanceAs (Decidable (_ ∨ (_ ∧ _ ∧ _ ∧ _)))
+  grouped c r ctx path rest.length hd rest
 
 def Declaration (sg cg : Rules) (ctx : Context) (path : String) :=
   MemberOf sg path (Physical sg cg ctx path)
