@@ -94,7 +94,7 @@ private theorem Boundary.stopped (b : Boundary full keep pending)
 /-- Fallthrough emits the pending success actions before restoring the
     enclosing scope. A completed transfer adds no fallthrough actions. -/
 theorem scopedBody_closes (s t : State) (body : Compile Unit)
-    (ran : body {s with scope := {},nested := true} = .ok () t)
+    (ran : body {s with scope := {},scopeNames := [],nested := true} = .ok () t)
     (b : Boundary t.closing s.mark pending) (ends : fallsThrough t = .ok fall t) :
     scopedBody body s = withScope (do body; if fall then closeActions pending false) s := by
   have act : (if t.mark != s.mark && fall then closeTo s.mark else pure ()) t =
@@ -108,7 +108,7 @@ theorem scopedBody_closes (s t : State) (body : Compile Unit)
   simp only [scopedBody, withScope, Functor.map, EStateM.map, bind, EStateM.bind,
     get, getThe, MonadStateOf.get, EStateM.get,
     modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, ran, ends,
-    show State.mark {s with scope := {},nested := true} = s.mark from rfl]
+    show State.mark {s with scope := {},scopeNames := [],nested := true} = s.mark from rfl]
   rw [act]
 
 end Vive.Compiler.Correspondence.Framed

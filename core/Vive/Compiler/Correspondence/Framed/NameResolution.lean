@@ -167,39 +167,22 @@ theorem arguments_read (words : List String) :
     Reads (words.mapM resolveArgument) (fun n => words.map n.argument) :=
   Reads.mapM resolveArgument _ argument_reads words
 
-private def enter (s : State) : State := {s with scope := {}, nested := true}
-
-private def leave (parent child : State) : State :=
-  {child with bindings := parent.bindings, scope := parent.scope, nested := parent.nested
-              closing := parent.closing, recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
-              editor? := child.resumeEditor parent.editor?
-              cursor := {child.cursor with placeNames := parent.cursor.placeNames, fieldNames := parent.cursor.fieldNames,
-                                           values? := parent.cursor.values?}}
-
-private theorem scoped_eq (body : Compile α) (s : State) :
-    withScope body s = match body (enter s) with
-      | .ok value child => .ok value (leave s child)
-      | .error e child => .error e child := by
-  change EStateM.bind body (fun x => do modify (leave s); pure x) (enter s) = _
-  simp only [EStateM.bind]
-  cases body (enter s) <;> rfl
-
 /-- An explicit binding, a locally lifted call and a refusal handler
     are scoped. Only the declarations visible to the parent resume.
     Located lines emitted in the block and physical slot allocations
     remain in the enclosing procedure. -/
 theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t) :
-    ∃ inner, body {s with scope := {}, nested := true} = .ok value inner ∧
+    ∃ inner, body {s with scope := {}, scopeNames := [], nested := true} = .ok value inner ∧
       t.bindings = s.bindings ∧ t.scope = s.scope ∧ t.cursor.placeNames = s.cursor.placeNames ∧
       t.cursor.fieldNames = s.cursor.fieldNames ∧ t.nested = s.nested ∧
       t.recoveryLabel = s.recoveryLabel ∧ t.calls = s.calls ∧ t.localCalls = s.localCalls ∧
       t.lines = inner.lines ∧ t.locals = inner.locals ∧ t.captures = inner.captures ∧
-      t.closing = s.closing ∧ t.lastClose = inner.lastClose := by
-  rw [scoped_eq] at ran
-  split at ran
-  · rename_i x child got
-    cases ran
-    exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      t.closing = s.closing ∧ t.lastClose = inner.lastClose ∧ t.scopeNames = s.scopeNames := by
+  simp only [withScope, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
+    modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, pure, EStateM.pure] at ran
+  cases got : body {s with scope := {}, scopeNames := [], nested := true} <;> rw [got] at ran
+  · cases ran
+    exact ⟨_, rfl, by simp⟩
   · contradiction
 
 theorem operands_read (words : List String) : Reads (resolveOperands words) (·.operands words) := by
