@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT))
 from scripts.migrate491.driver import main, observer
 
 
-OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11, "conditions": 30}
+OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11, "conditions": 30,
+            "templates": 307, "delegation": 42, "braced": 83, "values": 46}
 
 
 def run(*args):
@@ -35,6 +36,7 @@ def packages(work, draft, vive):
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+
 
 def packed_family(path, draft, vive):
     family = ("family Read name\n"

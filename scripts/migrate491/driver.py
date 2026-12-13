@@ -9,16 +9,18 @@ import sys
 import tempfile
 import tomllib
 
-from . import (assignments, builtins, byte_index, call_order, calls, conditions, forwarding, literals,
-               loops, methods, native, numbers, packages, parallel, policies, products, providers, returns,
-               signatures, spawn, substitutions, templates, values)
+from . import (assignments, builtins, byte_index, call_order, calls, collections, conditions, forwarding, imports,
+               interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
+               products, providers, returns, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
 from .project import observe_project
 
-FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, numbers, parallel, returns)
-LINE_RULES = (assignments, builtins, loops, native, policies, products, signatures, spawn, substitutions, templates)
+FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, collections, imports,
+               numbers, parallel, returns)
+LINE_RULES = (assignments, builtins, interfaces, loops, native, policies, products, signatures, spawn, substitutions,
+              templates, namespaces)
 
 
 def rewrite(src):
