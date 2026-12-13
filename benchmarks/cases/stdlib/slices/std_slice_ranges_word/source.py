@@ -10,8 +10,9 @@ def write_source(root, directory):
                         "  call slice_begin 0 -> ranges_ready ranges_ready\nranges_ready:\n  eq mode 0 -> separate sibling_test")
     text = text.replace("fold:\n  call drain",
                         "fold:\n  call slice_end 0 -> ranges_done ranges_done\nranges_done:\n  call drain")
-    path.write_text("import repo/benchmarks/cases/stdlib/slices/std_slice_common/clock.vive\n" + text + """
-proc timed_case in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
+    path.write_text('import "repo/benchmarks/cases/stdlib/slices/std_slice_common/clock.vive" '
+                    '(slice_begin, slice_end, slice_elapsed)\n' + text + """
+pub proc timed_case(n:word, m:word, a:word, b:word, c:word, d:word, mode:word, same:word, result?:word) ok = result err =
   eq n 18446744073709551615 -> clock run
 clock:
   call slice_elapsed m result ?

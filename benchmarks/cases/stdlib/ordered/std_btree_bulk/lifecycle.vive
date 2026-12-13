@@ -1,6 +1,7 @@
-import ../../../../../core/bench/btree-order/bulk_drain.vive
+import "../../../../../core/bench/btree-order/bulk_drain.vive" (bulk_drain_map)
+import std.btree (BTreeMap, btree_init, btree_try_insert, btree_split_off, btree_append)
 
-proc lifecycle in n:word mode:word h?:word ok = h err =
+pub proc lifecycle(n:word, mode:word, h?:word) ok = h err =
   locals left:BTreeMap<word,word> right:BTreeMap<word,word> pivot:ref<word> i:word k:word v:word offset:word
   call btree_init<word,word> left n ?
   set i 0

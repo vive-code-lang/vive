@@ -1,6 +1,1 @@
-private foreign trusted nounwind proc clock c queue_mark in active:word ok = err =
-
-proc queue_mark in active:word ok = err =
-  call clock active ?
-  return ok
-end
+pub extern c fn queue_mark(active:word) = queue_mark

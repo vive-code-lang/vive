@@ -9,12 +9,12 @@ def write_source(root: Path, directory: Path) -> Path:
         "drain": (3, "bad"), "done": (4, "discard_result"),
     }
     source = root / "core/bench/deque-gap/wrap_words.vive"
-    lines = ["import repo/benchmarks/cases/stdlib/queues/std_queue_wrap_phases/clock.vive"]
+    lines = ['import "repo/benchmarks/cases/stdlib/queues/std_queue_wrap_phases/clock.vive" (wrap_words_mark)']
     for line in source.read_text().splitlines():
-        if line.startswith("import "):
-            lines.append("import repo/core/bench/deque-gap/" + line.removeprefix("import "))
-        elif line.startswith("proc wrap_words_run "):
-            lines.append("proc wrap_words_phase in n:word mode:word phase:word result?:word ok = result err =")
+        if line.startswith("import wrap "):
+            lines.append(line.replace("import wrap ", 'import "repo/core/bench/deque-gap/wrap.vive" '))
+        elif line.startswith("pub proc wrap_words_run"):
+            lines.append("pub proc wrap_words_phase(n:word, mode:word, phase:word, result?:word) ok = result err =")
         elif line.strip().startswith("# phase "):
             position, refused = boundaries.pop(line.strip().removeprefix("# phase "))
             if refused == "discard_result":
