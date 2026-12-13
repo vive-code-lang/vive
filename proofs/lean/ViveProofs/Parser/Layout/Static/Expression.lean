@@ -46,7 +46,7 @@ private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e 
         obtain ⟨k,kind,m,made,ok⟩ := hit
         cases m with
         | integer n => cases Option.some.inj ok; exact ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
-        | floating | parameter => contradiction
+        | floating | parameter | query => contradiction
       next => contradiction
     next => contradiction
   · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
