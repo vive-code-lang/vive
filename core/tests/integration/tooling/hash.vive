@@ -106,6 +106,9 @@ pub fn recover(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
 pub fn discard_rest(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
   set = members.drain_close(move it)?
 
+pub fn usable(map:&table.Map<owner,owner>) -> n:word
+  return table.capacity(map)?
+
 pub fn take_pair(edit it:table.IntoIter<owner,owner>) -> key:owner, value:owner
   key,value = table.into_next(edit it)?
 

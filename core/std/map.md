@@ -485,6 +485,14 @@ On exhaustion the cursor is unchanged. A fixed Reference instruction
 bound counts `slots.find` as one instruction. The amount of native
 work depends on how far it searches.
 
+Use `usable` to check the map before opening a cursor. Its usable
+capacity is the bucket count minus one quarter of that count rounded
+down. The same model checks `len`, `is_empty` and `release_empty`.
+A nonempty map refuses `release_empty` and keeps every pair and its
+backing. The `std.owned_map_core.map_drop` worker consumes a disposable
+map, releasing its backing and each value before its key in descending
+bucket order.
+
 Use `take_key` to check disposal of the companion value and `recover_map`
 to check that only an exhausted drain returns its backing as an empty map.
 The [reader](../Vive/Core/Reference/Library/MapInto/Reader.lean) checks

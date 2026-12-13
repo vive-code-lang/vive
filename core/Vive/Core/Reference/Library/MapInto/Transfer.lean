@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapInto.Cursor
 import Vive.Core.Reference.Library.MapInto.Step
+import Vive.Core.Reference.Library.WordMap.Placement
 
 /-! The first transfer clears one bucket. A projection releases the
     companion, and empty drain recovery keeps the allocation. -/
@@ -42,6 +43,7 @@ def transfer? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Impl
   return ⟨⟨10,0⟩,k.down.transfer⟩
 
 inductive Query where
+  | mapLen | capacity | isEmpty | releaseMap | dropMap
   | start | wrap | len | wrappedLen | next | wrappedNext | empty | wrappedEmpty | finish | pairs | key | value
   deriving DecidableEq
 
@@ -53,7 +55,8 @@ def spec (kind : Query) (x : Cursor) : Call :=
   let give (args result : Slots) (ok : Bool) (m : Memory) : Call :=
     ⟨args,x.mem,x.policy,0,ok,result,m⟩
   let start (v : Value) := give #[some x.t.owner,none] #[none,some v] true x.mem
-  let len (v : Value) := give #[some v.reference,none] #[some v.reference,word x.t.len.toUInt64] true x.mem
+  let read (v : Value) (n : UInt64) := give #[some v.reference,none] #[some v.reference,word n] true x.mem
+  let len (v : Value) := read v x.t.len.toUInt64
   let empty (v : Value) :=
     let a := #[some v]
     if x.hit.isSome then give a a false x.mem else give a #[none] true x.release
@@ -63,6 +66,11 @@ def spec (kind : Query) (x : Cursor) : Call :=
     else give a a false x.mem
   let init := Cursor.fresh x.t x.policy x.mem
   match kind with
+  | .mapLen => len x.t.owner
+  | .capacity => read x.t.owner (WordMap.room x.t.width).toUInt64
+  | .isEmpty => read x.t.owner (if x.t.len=0 then 1 else 0)
+  | .releaseMap => empty x.t.owner
+  | .dropMap => give #[some x.t.owner] #[none] true (Reference.release x.t.owner x.mem)
   | .start => start init.token
   | .wrap => start init.wrapped
   | .len => len x.token

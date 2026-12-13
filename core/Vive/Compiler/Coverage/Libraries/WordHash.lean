@@ -9,10 +9,9 @@ open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
 private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
-  if name == "map_release_empty" || name.startsWith "map_into_" || name.startsWith "map_drain" then
-    if types.take 2 == [.word,.word] then
-      withField (withField result "operation" (encode name)) "section" (encode "Owning word-map resource operations")
-    else operation "VC-007" name result
+  if types.take 2 != [.word,.word] then operation "VC-007" name result
+  else if name == "map_release_empty" || name.startsWith "map_into_" || name.startsWith "map_drain" then
+    withField (withField result "operation" (encode name)) "section" (encode "Owning word-map resource operations")
   else
     let id := match name with
       | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"

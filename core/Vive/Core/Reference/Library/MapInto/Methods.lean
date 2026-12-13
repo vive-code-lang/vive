@@ -6,7 +6,7 @@ namespace Vive.Core.Reference.Library.MapInto.Methods
 open Adapter.Raw
 variable [DecidableEq Instr]
 
-private def row := "A sparse row of hash/key/value buckets with correct resident count and capacity below 2^64"
+private def row := "A sparse row of hash/key/value buckets with correct resident count and fewer than 2^64 buckets"
 private def it := row ++ ". Every bucket before the cursor is vacant and the cursor is at most the capacity"
 
 private def ruleFor (kind : Query) : Contract :=
@@ -15,6 +15,12 @@ private def ruleFor (kind : Query) : Contract :=
   let nonempty := "If a pair remains, retains the original cursor and memory"
   let always := "Always succeeds"
   let (input,success,refusal,frame) := match kind with
+    | .mapLen => (row,"Returns the exact resident count",always,unchanged)
+    | .capacity => (row,"Returns the bucket count n minus floor(n / 4)",always,unchanged)
+    | .isEmpty => (row,"Returns one if the table has no residents and zero otherwise",always,unchanged)
+    | .releaseMap => (row,"Releases the empty backing","Refuses if a pair remains",
+        "On refusal preserves the map and memory. Success removes the allocated width from held memory")
+    | .dropMap => (row,"Consumes the map",always,"Releases its backing and all residents in reverse storage order")
     | .start | .wrap => (row,"Takes the map and opens its cursor at bucket zero",always,unchanged)
     | .len | .wrappedLen => (it,"Returns the exact remaining count",always,unchanged)
     | .next | .wrappedNext => (it,"Transfers both fields of the first remaining bucket and advances past it",
@@ -37,6 +43,11 @@ private def close (kind : Close.Mode) : Contract :=
     frame "unread pairs" kind.spec (Close.certify? kind)
 
 def get : Registry
+  | "map_len",[_,_] => some (ruleFor .mapLen)
+  | "map_capacity",[_,_] => some (ruleFor .capacity)
+  | "map_is_empty",[_,_] => some (ruleFor .isEmpty)
+  | "map_release_empty",[_,_] => some (ruleFor .releaseMap)
+  | "map_drop",[_,_] => some (ruleFor .dropMap)
   | "map_into_iter",[_,_] => some (ruleFor .start)
   | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
   | "map_into_len",[_,_] => some (ruleFor .len)

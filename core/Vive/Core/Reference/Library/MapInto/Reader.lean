@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.Adapter.Structure
 namespace Vive.Core.Reference.Library.MapInto
 open Adapter
 
-inductive Mark where | pos | stop | len | width | mask | reset deriving DecidableEq
+inductive Mark where | pos | stop | len | width | quarter | capacity | mask | reset deriving DecidableEq
 inductive Data where | row | after | key | value deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Frame := Structured Mark Data
@@ -16,6 +16,7 @@ private def num (m : Mark) : Part := .word (.ref m)
 private def reg (m : Mark) : Slot := .word (.ref m)
 private def obj (d : Data) : Slot := .object (.atom d)
 private def bank (d : Data) (v : Part) : Part := .tuple [.atom d,v]
+private def owner := bank .row (num .mask)
 private def current := bank .row (num .pos)
 private def advanced := bank .after (num .stop)
 private def wrap (v : Part) : Part := .tuple [v]
@@ -26,6 +27,7 @@ private abbrev Input (b) := Sample live b
 private def env (b) (x : Input b) : Env Mark Data where
   scalar
     | .pos => x.val.start | .stop => x.val.after.start | .len => x.val.t.len.toUInt64
+    | .quarter => x.val.t.width.toUInt64 >>> 2 | .capacity => (WordMap.room x.val.t.width).toUInt64
     | .width => x.val.t.width.toUInt64 | .mask => x.val.t.mask | .reset => x.val.t.width.toUInt64-1
   object
     | .row => x.val.t.row | .after => x.val.after.t.row
@@ -36,15 +38,17 @@ private def env (b) (x : Input b) : Env Mark Data where
     | 1 => x.val.release
     | 2 => Reference.release x.val.pair.key x.val.mem
     | 3 => Reference.release x.val.pair.value x.val.mem
+    | 4 => Reference.release x.val.t.owner x.val.mem
     | _ => x.val.mem
 
 private abbrev world b := World.structured (env b)
 private def pat (kind : Query) (b : Bool) : Pattern Mark Part :=
   let start (v : Part) : Pattern Mark Part :=
-    ⟨#[.object (bank .row (num .mask)),.vacant],true,#[.vacant,.object v],0⟩
-  let len (v : Part) : Pattern Mark Part :=
+    ⟨#[.object owner,.vacant],true,#[.vacant,.object v],0⟩
+  let read (v : Part) (n : Slot) : Pattern Mark Part :=
     let ref := Symbol.object (.ref v)
-    ⟨#[ref,.vacant],true,#[ref,reg .len],0⟩
+    ⟨#[ref,.vacant],true,#[ref,n],0⟩
+  let len (v : Part) := read v (reg .len)
   let next (v w : Part) : Pattern Mark Part :=
     ⟨frame v,b,if b then #[.object w,obj .key,obj .value] else frame v,0⟩
   let empty (v : Part) : Pattern Mark Part :=
@@ -55,6 +59,11 @@ private def pat (kind : Query) (b : Bool) : Pattern Mark Part :=
     ⟨holder,b,if b then #[.object (wrap advanced),obj name] else holder,if b then m else 0⟩
   let fresh := bank .row (.word (.lit 0))
   match kind with
+  | .mapLen => len owner
+  | .capacity => read owner (reg .capacity)
+  | .isEmpty => read owner (.word (.lit (if b then 0 else 1)))
+  | .releaseMap => empty owner
+  | .dropMap => ⟨#[.object owner],true,#[.vacant],4⟩
   | .start => start fresh
   | .wrap => start (wrap fresh)
   | .len => len current
@@ -68,10 +77,19 @@ private def pat (kind : Query) (b : Bool) : Pattern Mark Part :=
   | .key => side .key 3
   | .value => side .value 2
 
+private theorem resident (x : Input b) : decide (x.val.t.len≠0) = b := by
+  rw [x.val.count,←x.val.present];exact x.property
+
 private theorem meaning (kind : Query) (b : Bool) (x : Input b) :
     (pat kind b).eval (world b x)=spec kind x.val := by
   have h : x.val.hit.isSome=b := x.property
   cases kind <;> try rfl
+  case isEmpty =>
+    cases b
+    · have z : x.val.t.len=0 := by simpa using resident x
+      simp only [spec,if_pos z];rfl
+    · have nz := of_decide_eq_true (resident x)
+      simp only [spec,if_neg nz];rfl
   all_goals cases b
   all_goals first
     | have no : x.val.hit=none := by cases e:x.val.hit <;> simp_all
@@ -92,9 +110,6 @@ private def worker [DecidableEq Instr] (b : Bool) (p : Checked) : Summarize (wor
     let c ← transfer? p q
     return h.1 ▸ h.2 ▸ useTake b c
   none
-
-private theorem resident (x : Input b) : decide (x.val.t.len≠0) = b := by
-  rw [x.val.count,←x.val.present];exact x.property
 
 private theorem exhausted (x : Input b) : IR.Cmp.eq.eval x.val.t.len.toUInt64 0 = !b := by
   have fit : x.val.t.len < UInt64.size := x.val.count.symm ▸ x.val.left_fit
@@ -117,18 +132,21 @@ private def indexed (f : Frame) (i) (b : Bool) :
   if h : f.object? i=some (.atom .row) ∨ f.object? i=some (.ref (.atom .row)) then
     some ⟨fun x => by rcases h with hit|hit <;> rw [readIndexed,(world b x).held hit] <;> rfl⟩ else none
 
+private def freeing (b : Bool) (f : Frame) (m i : Nat) (v : Part) (next : Nat)
+    (post : ∀ x : Input b, Reference.release ((world b x).object v) x.val.mem = (world b x).memory next) :
+    Option (Adapter.Effect (world b) (.drop i) f m) :=
+  if h : f.object? i=some v ∧ m=0 then
+    some ⟨true,f.set! i .vacant,next,fun x => by
+      simp only [runOp,(world b x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure,←post];rfl⟩
+  else none
+
 private def primitive (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
   match op with
   | .drop i =>
-    if h : f.object? i=some (.atom .key) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,2,fun x => by
-        have src : liveAt ((world b x).slots f) i=.ok x.val.pair.key := (world b x).held h.1
-        simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else if h : f.object? i=some (.atom .value) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,3,fun x => by
-        have src : liveAt ((world b x).slots f) i=.ok x.val.pair.value := (world b x).held h.1
-        simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else structured? (env b) (.drop i) f m
+    freeing b f m i (.atom .key) 2 (fun _ => rfl) <|>
+    freeing b f m i (.atom .value) 3 (fun _ => rfl) <|>
+    freeing b f m i owner 4 (fun _ => rfl) <|>
+    structured? (env b) (.drop i) f m
   | .slen n i => do
     let h ← indexed f i b
     return ⟨true,f.set! n (reg .len),m,fun x => by
@@ -147,6 +165,8 @@ private def rules [DecidableEq Instr] (p : Checked) (b) : Reader (world b) p whe
     | .eq,.ref .len,.lit n => if h : n=0 then some ⟨!b,fun x => by subst n;exact exhausted x⟩ else none
     | _,_,_ => none
   calculate op a l := match op,a,l with
+    | .shr,.ref .width,.lit n => if h : n=2 then some ⟨.ref .quarter,fun _ => by subst n;rfl⟩ else none
+    | .sub,.ref .width,.ref .quarter => some ⟨.ref .capacity,fun x => WordMap.room_op x.val.t.fits⟩
     | .sub,.ref .width,.lit n => if h : n=1 then some ⟨.ref .reset,fun _ => by subst n;rfl⟩ else none
     | _,_,_ => none
 
