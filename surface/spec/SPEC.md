@@ -1347,7 +1347,7 @@ expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
 the next operand. A visible procedure or constructor takes precedence
 over a built-in word operation and uses its own declared arguments.
-A template resolves each built-in operation in its defining scope,
+A template resolves constructors and built-in operations in its defining scope,
 including word, floating-point and type or label queries.
 An argument supplied by the caller uses the caller's scope. In one
 expression a literal `min` can therefore select a minimum and a

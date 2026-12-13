@@ -59,7 +59,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
   -- Keep the immediate operand instead of allocating two cast slots.
   if let (.call t ⟨[.literal _ n]⟩, .name peer) := (e, other) then
     if let some rep := StaticWord.integer? t.text then
-      if n ≤ rep.upper && (← numericConstructor? (← callAt t)) == some t.text then
+      if n ≤ rep.upper && (← numericConstructor? {t with text := ← callAt t}) == some t.text then
         if let some ty ← nameType peer.text then
           if t.text == ty || ((← get).shapes.widening? t.text ty).isSome then return toString n
   -- Keep a direct array field in place when both operands are reads.

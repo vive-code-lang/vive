@@ -218,14 +218,14 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
 
 /-- Only an issued member or a binding visible to the author can
     shadow a built-in operator in a template. -/
-def definitionBinding? (s : Callables) (qualifier name : String) (owner : ModuleSite)
+def definitionProcedure? (s : Callables) (qualifier name : String) (owner : ModuleSite)
     (scope : Source.FileExports) (localWorker := false) : Option String :=
   let member := if owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
   let member := (s.memberTarget? member).getD member
   let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
   if !shadowed && s.issued member owner then some member else
     let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
-    (scope.procedures[name]? <|> member?).map Source.Targets.bound <|> scope.nominals[name]?
+    (scope.procedures[name]? <|> member?).map Source.Targets.bound
 
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
@@ -234,7 +234,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   let some owner := s.owner? t.toSite | return none
   let some scope := s.scopeOf? owner | return none
   let name := Source.Targets.name t.text
-  let target ← match s.definitionBinding? qualifier name owner scope localWorker with
+  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"

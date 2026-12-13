@@ -41,7 +41,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
-  if t.isIntrinsic || contextualConstructor t.text then return none
+  if t.isIntrinsic || t.isConstructor || contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callAt t}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
@@ -130,9 +130,10 @@ def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compil
       if let some ty ← floatName? (← hint arg) then return ty
   return "f64"
 
-def numericConstructor? (name : String) : Compile (Option String) := do
+def numericConstructor? (t : Token) : Compile (Option String) := do
   let s ← get
-  s.shapes.numericConstructor? s.calls.nominals hasCall name
+  let bound := if t.isConstructor then fun _ => pure false else hasCall
+  s.shapes.numericConstructor? s.calls.nominals bound t.text
 
 def bitsConstructor? (target : Token) : Compile (Option (String × Core.Ty)) := do
   let s ← get
@@ -240,7 +241,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if ← intrinsicReflection resolved then return if target == "nameof" then "bytes" else "word"
     if t.isIntrinsic then return "word"
     if let some (ty,_) ← bitsConstructor? t then return ty
-    if let some ty ← numericConstructor? target then return ty
+    if let some ty ← numericConstructor? resolved then return ty
     if projecting then
       if let some call ← resolveCall? t args then
         let hints := operandHints (← get) bindingType

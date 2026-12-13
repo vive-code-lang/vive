@@ -83,8 +83,9 @@ def borrowType (e : Expr) : Read String := do
   if fields.isEmpty && (← read).calls.reborrows base then return base
   return "ref<" ++ base ++ ">"
 
-def Context.numericConstructor? (ctx : Context) (name : String) :=
-  Id.run (ctx.source.environment.shapes.numericConstructor? ctx.calls.nominals (pure ∘ ctx.calls.contains) name)
+def Context.numericConstructor? (ctx : Context) (t : Surface.Token) :=
+  let bound := fun name => !t.isConstructor && ctx.calls.contains name
+  Id.run (ctx.source.environment.shapes.numericConstructor? ctx.calls.nominals (pure ∘ bound) t.text)
 
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
@@ -226,8 +227,8 @@ def typeFor : Expr → Read String
     if intrinsicName ctx resolved then return "bytes"
     if t.isIntrinsic then return "word"
     if let some (ty,_) ← bitsConstructor? t then return ty
-    if let some ty := (← read).numericConstructor? target then return ty
-    if let .ok (some call) := (← read).calls.lookup target then
+    if let some ty := ctx.numericConstructor? resolved then return ty
+    if let .ok (some call) := if t.isConstructor then .ok none else ctx.calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty

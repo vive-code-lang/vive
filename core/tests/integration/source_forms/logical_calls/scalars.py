@@ -222,6 +222,22 @@ pub fn caller(x:word) -> built scalar field:word
         assert observe(fn, 7) == (67, 7, 7)
         self.check_framed()
 
+    def test_fragment_constructor_and_caller_worker_can_share_a_name(self):
+        fn = self.export("""type Byte = u8
+record Cell payload:word derive copy forget
+fragment Read(place dst, syntax worker)
+  row := Cell(Byte(7))
+  dst = row.payload + worker(10)
+pub fn caller() -> scoped direct other:word
+  Byte := fn(n:word) => n + 100
+  Cell := fn(n:word) => n + 200
+  total := 0
+  expand Read(total, Cell)
+  return total, Byte(7), Cell(8)
+""", [])
+        assert observe(fn) == (217, 107, 208)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

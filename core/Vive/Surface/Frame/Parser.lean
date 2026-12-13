@@ -143,13 +143,14 @@ def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (cal
   else some {
     find? := members.find?
     column? := members.column?
-    intrinsic? := fun t => do
+    operation? := fun t => do
       if let some owner := calls.owner? t.toSite then
         if let some scope := calls.scopeOf? owner then
           let name := Source.Targets.name t.text
-          guard (Callables.reservedValue name)
-          guard (calls.definitionBinding? qualifier name owner scope (localWorker name)).isNone
-          return {t with role := .intrinsic}
+          let constructor := scope.nominals.contains name
+          guard (constructor || Callables.reservedValue name)
+          guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
+          return {t with role := if constructor then .constructor else .intrinsic}
       let n := t.text
       if extremum n then
         let target := (calls.resolveTarget qualifier n).1

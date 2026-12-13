@@ -236,7 +236,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     return ← fromRawBits token.toSite ty kind bits dst expected
   if Surface.Frame.Callables.wordBuiltin target && intrinsicAvailable ctx resolved then
     return ← builtin token.toSite target (← inputValues args) dst
-  if let some ty := ctx.numericConstructor? target then
+  if let some ty := ctx.numericConstructor? resolved then
     let [arg] := args | throw "expected one numeric conversion input"
     if ty == "word" && (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
       throw "word conversion needs an unsigned word destination"

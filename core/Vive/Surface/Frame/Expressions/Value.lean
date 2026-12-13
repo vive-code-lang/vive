@@ -220,7 +220,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let r ← resultPlace dest
     emit t.toSite (t.text :: r :: args.toList)
     return r
-  if let some ty ← numericConstructor? t.text then
+  if let some ty ← numericConstructor? t then
     let #[a] := args | problem t "numeric conversion expects one argument"
     if ty == "word" then
       if let some dst := dest then

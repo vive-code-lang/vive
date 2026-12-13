@@ -2984,7 +2984,9 @@ If an imported fragment uses the built-in `min`, defining your own
 `min` leaves that operation intact. Pass `min` as a syntax argument
 to let the fragment call your procedure. A visible constructor also
 takes precedence over a word operation. With `import bits (Choice as min)`,
-`min(7)` constructs a `Choice`.
+`min(7)` constructs a `Choice`. A local function named `Choice`
+cannot replace a constructor written in a fragment's body, even if
+the caller and the fragment share a file.
 For a `u8` field and two words `x` and `y`,
 `set level(value: min(x y))?` checks the **selected** word.
 

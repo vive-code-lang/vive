@@ -39,8 +39,8 @@ inductive TokenRole where
   | copiedRange (copies : List (Nat × String))
   | spelling (name : String)
   | column (name : ColumnName)
-  /-- A resolved numeric type, including a specialized lexical binder. -/
-  | numeric
+  /-- A constructor selected in a template’s defining scope. -/
+  | constructor
   /-- A built-in operation selected in a template's defining scope. -/
   | intrinsic
   /-- A qualified input slot carries the path used in the caller's source. -/
@@ -66,6 +66,7 @@ structure Token extends Site where
 @[inline] def Token.isColumn (t : Token) := t.role matches .column _
 
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
+@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
