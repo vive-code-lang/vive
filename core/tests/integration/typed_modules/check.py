@@ -58,9 +58,9 @@ fn secret() -> out:word
   return 8
 """)
     (work / "bridge.vive").write_text("pub import low (Cell as Item, make as get)\n")
-    source = """import bridge (
+    source = r"""import bridge (
   Item, get as left
-), "high.vive" as h
+), "h\u{69}gh.vive" as h
 pub fn choose(x:word) -> result:word
   first:Item := left(x)?
   next := h.make(first.a)?
@@ -79,6 +79,7 @@ pub fn choose(x:word) -> result:word
         ("import low, high as low", "duplicate import qualifier 'low'"),
         ("import low (make), high (make)", "duplicate import selection 'make'"),
         ("pub import low (make as u8)", "primitive numeric conversion"),
+        (r'import "h\x69gh.vive" as h', "expected a quoted file path"),
     ]:
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)

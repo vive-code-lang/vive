@@ -154,7 +154,10 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 Write `import util.steps` to bind a module or `import "dir/steps.vive"`
 to bind a file. Both make public members available under `steps`.
-A quoted path is relative to the importing file and uses JSON escapes.
+A quoted path is relative to the importing file and uses text literal
+escapes. For example, `import "caf\u{e9}.vive" as cafe` selects
+`café.vive`. The [path decoding proof](../../proofs/lean/ViveProofs/Grammar/Literals/Strings.lean)
+equates the decoded path to the sequence of scalars of that text literal.
 The module name resolves in the package or under the standalone module
 root. An explicit `module util.steps` declaration must agree with a
 named import. `std` selects the installed library. A local file cannot

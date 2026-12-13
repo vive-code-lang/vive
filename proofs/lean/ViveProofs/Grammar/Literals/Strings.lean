@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.ByteLiterals
+import ViveProofs.Text.UTF8
+import Vive.Source.PathLiteral
 
 /-! Raw Unicode text and scalar escapes under S-LEX-001. -/
 namespace ViveProofs.Grammar.Lexical
@@ -139,6 +141,30 @@ theorem text_literal_iff (text : String) : stringLiteral text ↔ ∃ contents, 
     rw [lit.encoded]
     obtain ⟨_,mark,_⟩ := lit
     exact ⟨⟨_,mark⟩,rfl⟩
+
+private theorem TextLiteral.path (x : TextLiteral text value) :
+    Vive.Source.PathLiteral.quoted text = .ok value := by
+  have head := (Bool.and_eq_true_iff.mp ((text_literal_iff text).mpr ⟨_,x⟩)).1
+  simp only [Vive.Source.PathLiteral.quoted,head,↓reduceIte,x.encoded,Except.map]
+  have eq := Text.UTF8.roundtrip value
+  unfold String.fromUTF8? at eq
+  unfold String.fromUTF8!
+  split at eq
+  · simp_all
+  · contradiction
+
+/-- A successful path decoder returns precisely the authored text's
+    scalar contents. Byte literals cannot designate files. -/
+theorem path_iff : Vive.Source.PathLiteral.quoted text = .ok value ↔ TextLiteral text value := by
+  refine ⟨fun ok => ?_,TextLiteral.path⟩
+  have valid : stringLiteral text := by
+    unfold Vive.Source.PathLiteral.quoted at ok
+    split at ok
+    · rename_i head
+      cases hit : Vive.Core.ByteLiterals.decode text <;> simp_all [stringLiteral,Except.map] <;> rfl
+    · contradiction
+  obtain ⟨_,lit⟩ := (text_literal_iff text).mp valid
+  exact Except.ok.inj (lit.path.symm.trans ok) ▸ lit
 
 /-- A hexadecimal Unicode escape requires at least one digit and a
     scalar value outside the surrogate interval. -/

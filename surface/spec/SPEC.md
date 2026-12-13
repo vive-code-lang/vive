@@ -549,6 +549,8 @@ without an import or re-export.
 
 In a standalone file, `import std.foo` selects the bundled module.
 A quoted path such as `"std/foo.vive"` always selects a local file.
+It uses text literal escapes, so `"caf\u{e9}.vive"` and `"café.vive"`
+select the same file. Supply an ASCII qualifier such as `as cafe`.
 The protocol imports `std.channel`, `std.publication` and
 `std.transaction` apply to the file that uses their instructions.
 [Resolution rules](../../core/spec/SPEC.md#importing-files-modules-and-procedures) ·
