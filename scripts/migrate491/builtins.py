@@ -43,7 +43,10 @@ def rewrite_types(src):
         row = list(tokens)
         if column is not None and row[0].column > column:
             continue
-        column = row[0].column if line in physical else None
+        # Inline assembly has no logical signature trace.
+        raw = any(a.text in ("asm", "extern") and b.text == "proc"
+                  for a, b in zip(row[:2], row[1:3]))
+        column = row[0].column if raw or line in physical else None
         if column is not None or row[0].text == "locals":
             continue
         for i in range(1, len(row) - 1):
