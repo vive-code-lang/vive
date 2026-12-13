@@ -1,12 +1,12 @@
 # Vive Surface specification
 
-Value functions and typed procedures in Vive source modules.
+How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
 > **Paired edition 0.1-draft.491 / contract 503.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7918dcf5febd3f099ad5c60884e7e325369ddca3`.
 <!-- edition:end -->
 
-Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
+Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
 
 ![Surface, admission and Core execution, with separate native trust boundaries](../../assets/spec/layers.svg)
 
@@ -14,12 +14,12 @@ Use a value function to compute a result from its inputs. Use a logical procedur
 
 | Question | Start here |
 | --- | --- |
-| What does a Surface module look like, and how do I run it? | [Bounded sum](#a-complete-source-example), [toolchain and quick start](../README.md) |
+| What does a Surface module look like, and how do I run it? | [Packet reader](#a-complete-source-example), [toolchain and quick start](../README.md) |
 | How do I declare a procedure that returns a borrow or several results? | [Typed modules](#s-frame-002), [physical frames](#s-frame-001), [call arguments and results](#resolved-frame-calls) |
 | What happens if a check or a call fails? | [Value outcomes](#vc-003), [cleanup on refusal](#framed-refusal-cleanup), [ownership](#vc-004) |
 | Can I use or edit a value while a task holds a reference? | [Loans and their backing](#vc-005), [validity](#vc-006), [scoped work](#vc-008) |
 | Can a C or Rust caller use this entry? | [Host admission](#vc-013), [build and export guide](../BUILDING.md), [target matrix](../../docs/spec/CPU.md) |
-| Which parts of this draft can I rely on? | [Implemented CPU programs](#typed-cpu-programs), [conformance clients](#cpu-conformance), [open boundaries](#conformance-and-open-boundaries) |
+| What does Vive 1.x guarantee? | [Implemented CPU programs](#typed-cpu-programs), [conformance clients](#cpu-conformance), [open boundaries](#conformance-and-open-boundaries) |
 
 **MUST**, **MUST NOT**, **SHOULD** and **MAY** specify requirements for the profile named by a rule. A **candidate** describes a proposed feature. An **implemented Core target** identifies a Core capability that a future Surface frontend could use. For an implemented Surface feature, read the source form, admission conditions and supported host entry together. The [conformance manifest](../../docs/spec/compatibility.json) identifies which examples have executable checks.
 
@@ -27,104 +27,79 @@ Each `VC-` identifier names the same obligation in the [Core specification](../.
 
 ## A complete source example
 
-The [bounded sum](examples/sum.vive) adds the integers from 1 through `n`. The argument has domain `Count`, which includes 0 through 20. The result has domain `Total`, which includes 0 through 210.
+The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) decodes a two-byte big-endian length, lends the payload to its caller and advances the cursor.
 
+<!-- vive:check -->
 ```vive
-module spec.triangle;
+type BE16 = bytes<u16be>
 
-domain Count = 0..20;
-domain Total = 0..210;
+fn packet(src:bytes, edit pos:word) -> body:bytes@src
+  size := src.BE16[@pos]
+  first := pos + 2
+  past := first + size
+  guard past <= src.len
+  pos = past
+  return src[first..past]
 
-pub sum_to(n: Count) -> Total {
-    i := 0;
-    total := 0;
-    while i < n {
-        i++;
-        total += Total(i);
-    }
-    return total;
-}
+pub fn copy_packet(src:bytes, edit dst:mutbytes, cursor:word):word
+  pos := cursor
+  payload := packet(src, edit pos)?
+  for i in ..payload.len
+    dst[i] = payload[i]
+  return pos
 ```
 
-`:=` introduces each local binding. The comparison with `n` gives `i` the domain `Count`, and the return contract gives `total` the domain `Total`. Each iteration increments `i` with `++` and updates `total` with `+=`. `Total(i)` converts the current count to the domain required for addition. Every intermediate value must satisfy its inferred contract.
+`[@pos]` counts bytes. Starting at byte 1 of `99 00 03 61 62 63`, the reader decodes 3, sets `first` to 3 and `past` to 6. The guard checks the entire payload before changing `pos`. The result `body:bytes@src` refers to the original bytes in `src[first..past]`. The caller must keep them live while using the result.
 
-After [building the compiler](../README.md), run the example from the repository root. For input `4`, the loop accumulates 1, 3, 6 and 10.
+`copy_packet` passes its local cursor for editing. If `packet` refuses, `?` propagates the refusal. On success the loop copies the payload and returns the advanced cursor. Run the exported function from the checkout root. The last argument is the starting cursor.
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[4]'
+./vive run core/tests/integration/compatibility/1.0/packet.vive copy_packet hex:990003616263 hex:2d2d2d2d 1
 ```
 
 ```json
-{"value":10,"status":"ok"}
+{"status":"ok","result":6,"mutableBytes":[[97,98,99,45]]}
 ```
 
-For input `21`, the entry guard rejects the count before the first iteration. The command exits with status 1.
+A length of 4 in this packet would fail the guard before the copy. A short destination fails during the copy. The caller keeps the completed writes, even on refusal.
 
-<!-- vive:run exit=1 -->
+<!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[21]'
+./vive run core/tests/integration/compatibility/1.0/packet.vive copy_packet hex:990003616263 hex:2d2d 1
 ```
 
 ```json
-{"status":"trap"}
+{"status":"err","result":null,"mutableBytes":[[97,98]]}
 ```
 
-The [integration check](../tests/cross_layer/integration.py) exercises both inputs. For a view of the same loop as explicit branches over places, read the [hand-authored Core counterpart](../../core/spec/examples/sum.vive).
+The [1.0 clients](../../docs/spec/CPU.md#replay-unchanged-1x-source) exercise both refusals and an empty payload with Reference and generated C. For a numerical loop, compare the [bounded sum](examples/sum.vive) with its [handwritten Core counterpart](../../core/spec/examples/sum.vive).
 
 ## Typed CPU programs
 
-Value functions and logical procedures can share a module. A source package can also supply physical Core procedures. Each procedure has a checked entry, a success exit and a refusal exit. The [target matrix](../../docs/spec/CPU.md) lists the host interfaces available for these programs.
+A source file or package can combine functions and physical procedures. Each has one checked entry and two ordinary exits. A native entry must also satisfy the [host interface](../../docs/spec/CPU.md) on the selected target.
 
 <a id="s-frame-002"></a>
-**S-FRAME-002 - Typed modules.** Both `module` and `frame module` admit braced logical procedures. Their signatures use the same types, modes, named results, refusal results after `!` and returned origins as [indented procedures](#physical-frame-procedures). End each statement in a braced body with a semicolon. A single expression can follow `=`. In an ordinary module, `pub` exports a declaration. Other declarations are local to the defining module.
+**S-FRAME-002 - Typed modules.** Indent a function body under its header. Use `=>` for a single expression on the header line. For example, `fn next(n:word):word => n +% 1` returns one wrapping sum. To name success results, list them after `->`. Use `!` for refusal results. The [input and exit rules](#declare-inputs-and-the-two-exits) specify the modes, defaults and origins on each path.
 
-After the exits written in a logical procedure header, `=` or `=>` introduces an inline body. For example, `fn next(n:word):word => n +% 1` returns a word. A list of expressions supplies named results in order. Both markers also work after a named signature. Given `signature Step n:word -> value:word, limit:word=4`, `fn next:Step => n +% 1` returns the incremented value and the default limit. The signature supplies every exit. A signature with no results cannot return a value. The following indented interval may contain whitespace and comments. Further visible tokens require an ordinary indented body. Standalone `//` and multiline `/* … */` notes can separate logical declarations or precede the first one in a logical module.
+A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. A header with an inline body cannot have a second, indented body.
 
-In a braced logical body, `drop value;` and `clear value;` can take a nonempty comma-separated list of place names. Indented bodies use the same form with a newline terminator. The operation for each named place follows the Core disposal or vacancy rule. [Braced example](../../core/tests/integration/typed_modules/frame.vive)
+Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
 
-A value expression can call a monomorphic logical procedure with live word, `bytes`, `mutbytes` or `span` inputs and one fresh word result. A physical word maps to the full unsigned Word domain. Conversion to a narrower domain must be explicit. A place procedure calling a restricted value function must establish that the inputs satisfy the entry bounds. These rules apply to direct file imports and archived package imports.
-
+<!-- vive:check -->
 ```vive
-module rows;
+pub record Row<T> revision:word payload:T
 
-pub record Row<T> { revision:word; payload:T; }
-
-pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
-    item = &row.payload;
-}
+pub fn payload<T>(row:&Row<T>) -> item:&T@row
+  return &row.payload
 ```
 
-`row` borrows an existing record. `&row.payload` selects the field inside that record. The result annotation `@row` tells the caller to keep the record alive while using `item`. [Loan origins](#vc-005)
+`row` borrows an existing record. `&row.payload` selects the field inside it. The origin `@row` requires the caller to keep the record live while using `item`. [Loan origins](#vc-005)
 
 <a id="s-module-023"></a>
-**S-MODULE-023 - Composition by procedure.** Calls can recurse, including across source forms and package implementations. Inference must establish one consistent contract for every function in a recursive component. Calls may run indefinitely. Lexical imports must form an acyclic graph. The loader checks all declarations in each unit, including unused ones. A public function exposes a closed signature, and forwarding derives its types, modes, outcomes and effects from the imported target.
+**S-MODULE-023 - Composition by procedure.** Lexical imports form an acyclic graph. Calls can recurse within and across package implementations. Inference must establish a consistent contract for each procedure in a recursive component. A recursive call need not terminate.
 
-In a braced module header, spaces and comments can surround a dot. For example, `module util /* qualifier */ . steps;` declares `util.steps`. A line-based import writes the qualified name as one token. [Module header reader](../../core/Vive/Surface/Preamble.lean)
-
-A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package `owner` containing both `owner.a` and `a`, `import owner.a as q` selects the authored `owner.a` in either manifest order. A forward to `q.id()` retains that member’s callable grant and result. [Local scope proof](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
-
-Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. If package `alpha` exports `x` and package `beta` exports `alpha.x`, use `alpha.x` and `beta.alpha.x` to select the two modules. If several distinct providers share the highest-priority spelling, lookup MUST reject it as ambiguous. In particular, two versions of one package cannot both supply the same qualified name to an import. [Dependency scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
-
-In a mixed package, a physical file and a braced module both resolve a declared package module before looking for a file. An import alias MUST name just one file or module path in its scope. For example, `import low as m` and `import high as m` reject in either order. Use `import low as l` and `import high as h` to distinguish `l.read()` from `h.read()`. [Core package contracts](../../core/spec/SPEC.md#package-contracts)
-
-An explicit import alias resolves a qualified name before the enclosing module’s name. In `module relay` with `import lib as relay`, `relay.id` selects `lib`’s public `id`, and an unqualified `id` selects the local declaration. Public forwarding uses the same lookup. [Qualifier resolution](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
-
-In an ordinary value body, a field expression such as `p.a` uses the local value `p`. A qualified call such as `p.next(p.a)` selects the imported function even when the local record and the import alias share a name. An import alone does not introduce a value. [Package example](../../core/tests/integration/packages/import_contracts.py)
-
-In a manifest value module, a public nominal type can use its registered module name or package-qualified module name in a signature, a local annotation or a `Result` payload. An explicit import alias takes precedence. A private function can use its own module name to qualify a local private type. A registered type reference does not import a callable. [Annotation agreement](../../proofs/lean/ViveProofs/Effects/Package/Types/Locations.lean)
-
-In a logical body with `..p:Group`, a type or callee can also have
-the same spelling as a group member. For example, `p.next(p.next)`
-calls the imported procedure with the input named `p.next`. An
-explicit type annotation names the imported type. A loan origin after
-`@` still identifies the input.
-
-In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For `leaf(first:N,last:N)` implemented as `leaf(last,first) { return last; }`, a forward binding `first:3` returns 3 for any accepted second argument. [Forwarded labels](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean)
-
-A repeated shared prototype constrains the positional contract. Its parameter names belong to the prototype. The implementation binds its body with its own names regardless of declaration order. In a paired package the physical worker must agree with the resolved logical header on ordered nominal types, access modes, the result and explicit parent origins. Public labels must be unique. An omitted parent can be inferred. [Prototypes](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean) · [Paired contract](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
-
-Package publication keeps the defining origin of each reachable qualified type. A consumer resolves a signature using its producer’s bindings, including through forwarding and archive loading. A locally declared nominal with the same spelling and bounds remains a distinct type. When a local `Bytes` or `Words` declaration shadows a forwarded builtin view, its header can use the exact producer origin, such as `owner@1/a.Bytes`. [Published types](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean) · [Builtin views](../../proofs/lean/ViveProofs/Effects/Package/Types/Builtin.lean)
+A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
 The checker determines admissible values, modes and capabilities at the point of use. Each procedure’s inputs, grants, effects, cleanup and export eligibility depend on that procedure and its calls. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry’s contract determines the available ABI. Native grants and target requirements include reachable callees.
 

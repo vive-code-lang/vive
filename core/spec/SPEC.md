@@ -31,7 +31,7 @@ In a rule, **MUST**, **MUST NOT**, **SHOULD** and **MAY** specify requirements f
 
 ## Typed CPU programs
 
-Handwritten Core procedures, indented logical procedures and braced Surface modules can contribute to one CPU program. Each call must satisfy the selected declaration's entry contract and account for the live places on both exits. An export must also satisfy its host ABI. Consult the [CPU target matrix](../../docs/spec/CPU.md) for the supported systems and release checks.
+A CPU program can combine Surface functions with handwritten Core procedures. Each call must satisfy the selected declaration's entry contract and account for the live places on both exits. An export must also satisfy its host ABI. Consult the [CPU target matrix](../../docs/spec/CPU.md) for the supported systems and release checks.
 
 | Question | Rule |
 | --- | --- |

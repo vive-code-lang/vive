@@ -62,7 +62,7 @@ A target run qualifies its recorded cases and toolchain. For a formal claim, ide
 
 ### Replay unchanged 1.x source
 
-Run the [1.0 clients](../../core/tests/integration/compatibility/1.0/check.py) on the candidate compiler.
+First [compare standard library declarations](../../core/design/packages.md#compare-standard-library-releases) with the preceding 1.x release. Then run the [1.0 clients](../../core/tests/integration/compatibility/1.0/check.py) on the candidate compiler.
 
 ```sh
 python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner source-1.0-wrong-backing
