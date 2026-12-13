@@ -500,7 +500,7 @@
       "id": "c-host",
       "entry": "nativeC export, export-many, export-local / Vive.Core.Native.HostABI.exportWrapper",
       "status": "implemented-typed",
-      "excludes": "Unsupported host layouts, runtime-reserved banked/copied-owner wrapper symbols, ungranted foreign modules and operations outside the selected target. Native compilers and OS adapters remain trusted. Caller-supplied pointees and explicit preserves promises are trusted."
+      "excludes": "Unsupported host layouts, ungranted foreign modules and operations outside the selected target. Native compilers and OS adapters remain trusted. Caller-supplied pointees and explicit preserves promises are trusted."
     },
     {
       "id": "core-packages",
@@ -3340,18 +3340,17 @@
       ]
     },
     {
-      "id": "copied-owner-wrapper-symbol-reserved",
+      "id": "copied-owner-wrapper-symbol",
       "path": "core/bench/optimizer/reach-memory/forwarded-load.vive",
       "profile": "c-host",
-      "kind": "negative",
+      "kind": "positive",
       "procedure": "probe",
       "symbol": "vive_allocation_policy",
       "contracts": [
         "VC-012",
         "VC-013"
       ],
-      "note": "Actual typed C export admission; no native execution or new Surface owning-host connector.",
-      "diagnostic": "export symbol 'vive_allocation_policy' is reserved by the native runtime"
+      "note": "A public C export can use this name independently of private runtime helpers."
     },
     {
       "id": "copied-owner-wrapper-symbol-ordinary",

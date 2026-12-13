@@ -4138,48 +4138,17 @@ The [maintained build guide](../tools/host_owned/README.md) and [bounded compone
 
 #### Binding a Core procedure from Surface
 
-A Surface provider binding selects a public Core procedure and maps source
-arguments to its checked formals. The selected procedure determines the
-physical slot order, its required grants and the live set on each exit.
-Surface checks the logical argument modes, result domains, nominal types
-and finalizers. Core checks the complete generated procedure. Use the
-[composition rule](../../surface/spec/SPEC.md#s-module-023) for current
-admission of mixed modules.
+A Surface caller uses the selected worker's checked contract. Core checks the ordered formals, types, loan origins, grants and live places on both exits. The [composition rule](../../surface/spec/SPEC.md#s-module-023) also applies across files and packages.
 
-| Surface argument or result | Core contract |
+| What the caller supplies | What Core checks |
 | --- | --- |
-| [Copied scalar](../../surface/spec/SPEC.md#s-library-001) | Each argument uses a separate snapshot, including repeated inputs. The callee may consume its copy. The chosen exit supplies its declared fields in formal order. The source alternative order determines its tag. |
-| [Read-only input](../../surface/spec/SPEC.md#s-library-003) | Retain the root and check the window before entry. A failed check takes the preflight path. |
-| [Immutable resource query](../../surface/spec/SPEC.md#s-library-024) | Borrow the exact owner through a temporary reference and end that borrow on both exits before checking and publishing a scalar result. |
-| [Edited owner](../../surface/spec/SPEC.md#s-owner-004) | Forward the original slot through helper calls. An edit retains it on both exits. The owning caller handles cleanup after a modeled trap. |
-| [Taken owner](../../surface/spec/SPEC.md#s-owner-003) | End the source input name on each path. If refusal retains the physical input slot, the refusal arm can bind that same slot under its returned name. |
-| [Resident loan](../../surface/spec/SPEC.md#s-loan-001) | The producer identifies the exact parent. A copied return snapshots and checks its value before closing the loans in reverse order. A loop transfer closes the loans opened inside the target loop. Propagation and traps close loans before owner cleanup. |
-| [Private operation](../../surface/spec/SPEC.md#s-owner-008) | Preserve the view identity, role types, entry occupancy and complete live set on each exit. A nested continuation accounts for every role and every join requires the same complete frame. |
+| [Copied scalar](../../surface/spec/SPEC.md#s-library-001) | Each operand denotes the value at its evaluation point. An edit by a later argument cannot change that value. |
+| [Read-only window](../../surface/spec/SPEC.md#s-library-003) | The root stays live. Preflight checks the entire window before entering the callee. |
+| [Edited owner](../../surface/spec/SPEC.md#s-owner-004) | The caller keeps the place on both ordinary exits and observes any completed writes. |
+| [Taken owner](../../surface/spec/SPEC.md#s-owner-003) | Entry transfers the caller's obligation. An exit that returns the owner may reuse the physical input slot. |
+| [Resident loan](../../surface/spec/SPEC.md#s-loan-001) | The producer identifies the parent. Its location and lifetime must cover all uses of the loan. End conflicting loans before owner cleanup or relocation. |
 
-In an explicit scalar binding, Core refusal produces the source `Err`
-alternative. A fault unwinds, and an invalid active payload traps. A
-designated terminal finalizer must consume its input and have a copyable
-result on both arms. A transfer that produces an owned output requires
-explicit handling by the caller. Each owner retains its nominal type and
-finalizer even when another resource uses the same physical representation.
-[Owner binding](../../surface/spec/SPEC.md#s-owner-001) · [Finalizer fixtures](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md)
-
-For library-specific behavior, start with the source binding and follow the
-operation into its Core implementation. The following examples exercise
-different parts of the same call contract.
-
-| Operation | What the call preserves or publishes |
-| --- | --- |
-| [Byte comparison](../../surface/spec/SPEC.md#s-library-042) and [UTF-8 validation](../../surface/spec/SPEC.md#utf-8-validation-of-borrowed-bytes) | Comparison is total over read-only views. The validator returns the length of the valid prefix on both exits and an error step on refusal. A zero error step denotes truncation. |
-| [Vector lookup](../../surface/spec/SPEC.md#s-library-026) and [replacement](../../surface/spec/SPEC.md#s-library-031) | Lookup copies a live word and closes the borrow. Replacement publishes the displaced word on success and retains the vector on both exits. |
-| [Borrowed deque iteration](../../surface/spec/SPEC.md#borrowed-word-deque-iteration) | The cursor tracks an interval of the original ring. A step borrows a resident from the exact parent. Surface copies the word and closes the resident borrow before publication. |
-| [Owning deque traversal](../../surface/spec/SPEC.md#owning-word-deque-traversal) and [map draining](../../surface/spec/SPEC.md#owning-word-map-resource-operations) | The drain takes custody of the original allocation. A finish-empty refusal returns the drain intact. Discard settles unread entries and releases the backing. |
-| [Map entry removal](../../surface/spec/SPEC.md#s-library-043) | Both exits retain the edited map. Success publishes two words in formal order. Refusal reconstructs the declared singleton. |
-
-See the [Surface library rules](../../surface/spec/SPEC.md#vc-011) for
-per-operation admission, [the Core library](../std/README.md) for
-implementation contracts and the [earlier mapping and qualification records](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#host-leaves-and-callable-exports)
-for the exact historical profiles and their fixtures.
+An ordinary refusal carries the live places of its exit. A fault unwinds through the caller's cleanup. Each returned resource retains its nominal identity and finalizer, even when another resource uses the same physical representation. [Resource contracts](../../surface/spec/SPEC.md#vc-004) · [Collection operations](../../surface/spec/SPEC.md#binding-collections-to-core) · [Core library](../std/README.md)
 
 ##### Exporting a Surface entry
 
