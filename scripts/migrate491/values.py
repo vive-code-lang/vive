@@ -80,6 +80,8 @@ class Module:
         # qualifies its inferred types by module identity.
         if isinstance(ty, str) and ty.startswith("Result["):
             ty = {"Result": ty[7:-1].split(",")}
+        if isinstance(ty, str) and ty.startswith("host "):
+            ty = {"host": ty[5:]}
         if isinstance(ty, dict):
             if "host" in ty:
                 return self.lexical(ty["host"]) if checked else ty["host"]
@@ -92,7 +94,7 @@ class Module:
         return {"Word": "word", "Bool": "bool", "Words": "span", "words": "span",
                 "Bytes": "mutbytes" if mode == "edit" else "bytes"}.get(name, name)
 
-    def declaration(self, d, spawn):
+    def declaration(self, d, spawn, policy):
         name = d["name"]["text"]
         visibility = "pub " if d["public"] else ""
         match d["kind"]:
@@ -112,7 +114,7 @@ class Module:
                 ty = plan["formals"][plan["inputs"][0]]["type"]
                 return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
-                return Function(self, d).render(visibility, spawn)
+                return Function(self, d).render(visibility, spawn, policy)
             case _:
                 raise Review(f"bind the {d['kind']} {name} to its provider explicitly")
 
@@ -401,6 +403,8 @@ class Function:
                     if ty:
                         name += ":" + ty
                     self.value(depth, name + " := ", value)
+                case "capture":
+                    self.emit(depth, f"{name} := {self.expr(value)}")
                 case "using":
                     self.duties.bind(depth, name, value, s["policy"]["text"])
                 case "assign":
@@ -457,7 +461,7 @@ class Function:
                     raise Review(f"translate {s['kind']} at {site(s)}")
         self.duties.live = incoming
 
-    def render(self, visibility, spawn):
+    def render(self, visibility, spawn, policy):
         d, f = self.decl, self.checked
         if d["kind"] == "implements":
             labels = ", ".join(t["text"] for t in d["params"])
@@ -479,7 +483,7 @@ class Function:
             if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
             result = self.ty(result, checked=not d["result"])
-            header = f"{visibility}fn {self.name}{types}({', '.join(params)}):{result}"
+            header = f"{visibility}fn {self.name}{types}{policy}({', '.join(params)}):{result}"
             if visibility and (spawn or "spawn" in f.get("effects", ())):
                 header += " !{spawn}"
         self.emit(0, header)
@@ -506,6 +510,10 @@ def rewrite(src):
     module.names = {t.text for t in src.tokens}
     module.foregrounds = {tuple(point) for point in src.trace("foreground")}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
+    functions = {i for i, d in decls.items() if d["kind"] == "function"}
+    traps = {i for i in functions if decls[i]["body"]["kind"] == "statements"
+             and f"{src.path}:{src.position(i)[0]}" not in src.refusals}
+    default = min(traps) if traps and functions == traps and not report["frames"] else None
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end
         if ts[0].text == "module" or [t.text for t in ts[:2]] == ["frame", "module"]:
@@ -514,10 +522,13 @@ def rewrite(src):
                         ("\nimport std.result (Result)" if module.needs_result else ""))
         elif d := decls.get(start):
             try:
-                text = module.declaration(d, f"{src.path}:{ts[0].line}" in src.spawn)
+                policy = " [trap]" if start in traps and default is None else ""
+                text = module.declaration(d, f"{src.path}:{ts[0].line}" in src.spawn, policy)
             except Review as exc:
                 src.review(start, str(exc))
             else:
+                if start == default:
+                    text = "arithmetic trap\n" + text
                 src.replace(start, end, braced.comments(src, ts) + text)
         else:
             braced.rewrite(src, ts, report["frames"])

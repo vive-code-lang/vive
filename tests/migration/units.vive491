@@ -1,0 +1,4 @@
+module units;
+pub domain Number = 0..99;
+domain Digit = 0..9;
+pub digit(n:Number) -> Number { return Number(Digit(n)); }

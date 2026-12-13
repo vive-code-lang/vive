@@ -1,20 +1,18 @@
 module scoped;
-domain Number = 0..99;
-domain Digit = 0..9;
+import units as u;
 domain Denied = 0..0;
 
-pub digit(n:Number) -> Number { return Number(Digit(n)); }
-pair(n:Number) -> Number {
-    total:Number := 0;
-    for i in 0..Number(2) { total = total + digit(n+i); }
+pair(n:u.Number) -> u.Number {
+    total:u.Number := 0;
+    for i in 0..u.Number(2) { total = total + u.digit(n+i); }
     return total;
 }
 
-compute(a:Number,b:Number) -> Result[Number,Denied] {
+compute(a:u.Number,b:u.Number) -> Result[u.Number,Denied] {
     scope jobs {
         child := (spawn jobs { return pair(a); })?;
-        carry := (spawn jobs { return digit(0); })?;
-        other := digit(b);
+        carry := (spawn jobs { return u.digit(0); })?;
+        other := u.digit(b);
         subtotal := (await child) + other;
         return Ok(subtotal + (await carry));
     }

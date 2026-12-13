@@ -57,6 +57,7 @@ class Draft(Source):
         self.signatures = report["signatures"]
         self.shared_roles = {}
         self.spawn = report["spawn"]
+        self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))
         self.tokens = []
@@ -148,7 +149,9 @@ def collect(sources, events):
         origins.update(src.origins)
         arguments.update(src.arguments)
     indents = {}
+    refusals = {site for src in sources.values() for site in src.refusals}
     for src in sources.values():
+        src.refusals = refusals
         src.origins = origins
         src.arguments = arguments
         src.files = sources

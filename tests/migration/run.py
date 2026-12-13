@@ -162,6 +162,8 @@ def aliased_values(work, draft, vive):
     for name in ("run", "alias"):
         actual = run(vive, "run", entry, "--entry", name, "--inputs", "[2]")
         assert actual == {"status": "ok", "result": {"tag": "Ok", "payload": [3]}}, actual
+    trap = subprocess.run([vive, "run", entry, "--entry", "narrowed", "--inputs", "[4]"], capture_output=True)
+    assert trap.returncode == 1 and json.loads(trap.stdout) == {"status": "trap"}, trap
     entry.write_text("import units (Small)\npub fn expose(x:Small):Small => x\n")
     denied = subprocess.run([vive, "check", entry], capture_output=True)
     assert denied.returncode and b"Small" in denied.stderr, denied
@@ -288,6 +290,8 @@ def check(draft, vive):
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
+            if name == "scopes":
+                shutil.copyfile(HERE / "units.vive491", Path(tmp) / "units.vive")
             if name == "permit":
                 path.rename(path.with_name("client.vive"))
                 path.write_text("module relay; import client as p; pub main()->word => p.main();\n")

@@ -76,8 +76,10 @@ private def tokens (path source : String) : Except String Json := do
 private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,origins e.sites)
-  Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("columns",toJson (fileColumns files)),
-    ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
+  let (parents,refusals) := callSites checked
+  Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
+    ("columns",toJson (fileColumns files)), ("spawn",toJson parents), ("refusals",toJson refusals),
+    ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
     (exports : Members) (frontend? : Option Surface.Frontend := none) : Except String Json := do

@@ -200,7 +200,8 @@ def observe_project(path: Path, draft: Path, features=()):
                 units[name] = name if name.startswith("std.") else dep.split("@")[0] + "." + name
         units.update((u["name"], u["name"]) for u in package["logicalModules"])
         files = report.pop("files")
-        report["spawn"] = list(map(locate, report["spawn"]))
+        for key in ("spawn", "refusals"):
+            report[key] = list(map(locate, report[key]))
         for name, info in files.items():
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
