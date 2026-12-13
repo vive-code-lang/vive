@@ -376,7 +376,8 @@ arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes
 its shape under `signatures` when the header uses it.
 For a declaration family, `headers` lists readable direct `fn`, `proc`,
-`asm fn` and named `signature` declarations in body order. Each gives
+`asm fn` and named `signature` declarations in body order. A policy
+worker's heading keeps the `policy` keyword. Each gives
 its `name`, `header` kind, visibility, input and exit roles, defaults
 and physical frame. The name of a spliceable input group starts with
 `..`. A complete signature keeps its declared name. Template
@@ -390,9 +391,11 @@ that body stays local.
 If the reader cannot resolve a heading or data declaration, `patterns`
 retains its written syntax in declaration order. For example, a caller
 can supply an input splice or the number in `n:word=initial`. Patterns
-retain preceding local settings and omit inline
-worker bodies and private Core result bindings. Query the
-instantiated worker for its typed contract.
+retain relevant local settings and omit inline worker bodies and
+private Core result bindings. They also show numeric tables and their
+rows, maps, interfaces, implementations, method bindings and provider
+declarations. Concrete specialization arguments and receivers can reach
+private types. Query the instantiated worker for its typed contract.
 `data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
 including visibility, member defaults and any code rows. Plain code

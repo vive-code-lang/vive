@@ -469,6 +469,9 @@ worker inherits the array type from `places` or a signature.
 If a caller supplies the default in `x:word=initial`, look under
 `patterns` for the declaration. After instantiation, query the worker
 to see the value and frame.
+For the `EmptyValue` family, `patterns` shows the `bind` that lets a
+generic client use the generated constructor. Also look there for
+table rows, interface members and provider declarations.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.

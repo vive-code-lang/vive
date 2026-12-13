@@ -148,6 +148,12 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
 def dataHead (row : Substring) :=
   Source.Headers.productHead row || Source.codesHead row || Source.staticTable row || Source.RowHead.begins row ["frame"]
 
+/-- The target, cells or implementation are checked after instantiation. -/
+def deferredHead (row : Substring) :=
+  let bare := (Source.RowHead.after? row "pub").getD row
+  ["table","map","bind","method","extern","ambient"].any (Frame.FamilyDirective.starts bare) ||
+    Source.RowHead.begins bare ["asm","proc"] || Frame.Interface.starts bare
+
 def dataTypes (d : Source.Declaration) : String × List String :=
   match (Source.recordModifiers d.header.words).2.2 with
   | ["type",name,"=",ty] => (name,[ty])
@@ -162,7 +168,7 @@ def dataTypes (d : Source.Declaration) : String × List String :=
 private def declarationKey (row : String) :=
   let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
   let words := (Source.recordModifiers raw).2.2
-  words[if words.head?.any (["asm","static"].contains ·) then 2 else 1]?.getD ""
+  words[if words.head?.any (["asm","policy","static"].contains ·) then 2 else 1]?.getD ""
 
 /-- Preserve the boundary in a composed name such as `{op}_bytes`.
     A literal `op_bytes` would publish a different name. -/
@@ -209,7 +215,8 @@ structure Heading where
 /-- Keep the declaration when its defaults, bounds or input splice need
     caller syntax. Exclude inline expressions and private Core bindings. -/
 def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
-  let nominal := dataHead source[site]!.toSubstring.trimLeft
+  let row := source[site]!.toSubstring.trimLeft
+  let nominal := dataHead row || Source.Headers.numericTableHead row || Frame.Interface.starts row
   let rows := declarationRows source site nominal
   if nominal then
     let words := rows.toList.filter Frame.FamilyBody.content |>.map fun s =>
@@ -223,6 +230,13 @@ def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
     part of the heading needs caller syntax. -/
 def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
   let text := Frame.Substitution.text text bindings
+  if text.startsWith "bind " || text.startsWith "impl" then
+    let args := fun spec =>
+      ((Core.TypeExpr.applicationArgs spec (Source.Targets.name spec)).toOption.getD []).map Frame.TypeNames.expandNotation
+    match Source.lineTokens (text.takeWhile (· != '\n')).toSubstring with
+    | ["bind",spec,target] => return (target,args spec)
+    | [decl,spec,"for",receiver] => return (decl,Frame.TypeNames.expandNotation receiver :: args spec)
+    | _ => pure ()
   let .ok tokens := lex "" text 1 | return ("",[])
   let mut out := []
   let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)

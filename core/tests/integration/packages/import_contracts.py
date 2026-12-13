@@ -490,6 +490,10 @@ pub fragment Copy(v, place dest)
     assert old == capture(generated.replace("n data", "data n"))
     # The instantiating file can use every field of its generated layout.
     assert old != capture(generated.replace("data", "private_slot"))
+    labels = 'pub family Labels name\n  table {name} u8 offsets starts u8\n    "a b"\n    ""\n'
+    old = capture(labels)
+    assert old != capture(labels.replace("starts", "bounds"))
+    assert old != capture(labels.replace("a b", "a  b"))
 
     # A generated header uses the defining file's defaults and private aliases.
     typed = "type Width = u16\nsignature: x:Width\npub family Typed name\n  pub fn name(x):word => word(x)\n"

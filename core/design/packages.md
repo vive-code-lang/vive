@@ -4198,6 +4198,10 @@ including anonymous results.
 A declaration that still needs caller syntax appears in `patterns`.
 For example, a caller-supplied `x:word=initial` leaves the adjacent
 `y:word=1` visible for review. The pattern has no checked frame.
+Check `patterns` for the operations a family binds. Removing
+`bind EmptyValue<Item> EmptyValue_{Item}` keeps the generated worker
+but leaves a client of `EmptyValue<Count>` without an implementation.
+For a numeric table, check its offset name, column types and rows.
 For a call to a known fragment, look under `expansions`. Each entry
 lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,

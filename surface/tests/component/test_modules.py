@@ -816,6 +816,25 @@ pub fn answer():word
         self.assertNotEqual(before, request('api', **query)['fingerprint'])
         self.assertEqual(request('run', **call)['observation']['result'], 3)
 
+    def test_generated_method_binding_selects_a_private_type(self):
+        source = """type Width = word
+pub family Build name
+  method {name}<T>(result?:word) ok result err -
+  bind {name}<Width> value
+fn value():word => 42
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build Pick\n'
+                    'pub fn answer():word => Pick<word>()?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 42)
+        for edit in (('Width = word', 'Width = u8'), ('  bind {name}<Width> value\n', '')):
+            args['files']['data.vive'] = source.replace(*edit)
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_family_exports_a_constructor_with_a_private_field_type(self):
         source = """type Width = word
 pub family Build name

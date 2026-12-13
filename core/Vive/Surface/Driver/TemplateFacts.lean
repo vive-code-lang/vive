@@ -296,7 +296,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     let row := row.trimLeft
     let starts := Frame.FamilyDirective.starts row
     starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
-      Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic"].any starts))
+      Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic"].any starts || deferredHead row))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let local_ := fixedInputs f b passed f.parameters.size
@@ -349,6 +349,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         continue
     let raw := f.body[j]!.toSubstring.drop ((selected.at? j).elim f.indent (·.indent))
     unless groups || typed || candidate raw do continue
+    if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
+      let settings := if Frame.Interface.starts raw || Source.Bodies.logicalHead raw then region.settings else []
+      unread := j :: settings ++ unread
+      unless groups || typed do continue
     let (last,text) := Frame.FamilyBody.group f.body j
     let text := if !text.contains '{' then text else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
@@ -392,7 +396,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let tail := ts.extract (i+1) ts.size
       let closure := head.text == "fn" && tail[0]?.any (fun n => ["(",":"].contains n.text)
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
-      let public_ := i == 1 && ts[0]!.text == "pub"
+      let policy := i == 2 && ts[0]!.text == "pub" && ts[1]!.text == "policy"
+      let public_ := policy || (i == 1 && ts[0]!.text == "pub")
       let assembly := i == 1 && head.text == "fn" && Source.Headers.assemblyPrefix ts
       let signature := head.text == "signature"
       let emitted := !f.statements && !closure && (i == 0 || public_ || assembly) && Source.Rows.topLevel raw
@@ -420,7 +425,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
       if let some h := shape then
         if emitted then
-          let form := if assembly then "asm fn" else head.text
+          let form := if assembly then "asm fn" else if policy then "policy " ++ head.text else head.text
           let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
           modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h⟩}
         if typed then
