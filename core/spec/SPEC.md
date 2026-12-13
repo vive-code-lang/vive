@@ -373,7 +373,9 @@ Recursive components undergo ordinary admission after linking. An inference hole
 #### File-authored procedures
 
 The `pub` marker on a declaration family or fragment applies to its
-source name. Each generated procedure retains its own visibility.
+source name. A dotted invocation selects the full name from that
+scope. For example, when `q.Read` supplies `data:bytes`, `..q.Read`
+introduces `data` and `..src:q.Read` introduces `src.data`. Each generated procedure retains its own visibility.
 The Surface reader substitutes a declaration family's trailing defaults
 when the caller omits them. The resulting operands undergo the same name,
 type and ownership checks as explicitly supplied text. A statement fragment

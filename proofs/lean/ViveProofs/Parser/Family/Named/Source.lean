@@ -27,7 +27,8 @@ theorem Document.distinct (h : Document (Signature statements) path row lineNum 
 
 theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
     fs.lookup? out.name = some out.family ∧ out.family.statements = statements := by
-  obtain ⟨_,_,_,⟨_,_,lookup,tag,_⟩,_⟩ := h
+  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,tag,_⟩,_⟩ := h
+  rw [key] at lookup
   exact ⟨lookup,tag⟩
 
 def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none

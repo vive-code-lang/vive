@@ -1369,6 +1369,9 @@ them. Parentheses and commas also work, as in
 To share the queues across files, put
 `pub signature Queues edit left right:slots<Job>` in `queues.vive`.
 After `imports queues`, a worker can take `..Queues` directly.
+With a qualified binding `q.Queues`, write `fn visit(..q.Queues)`.
+To name the inputs `work.left` and `work.right`, use
+`fn visit(..work:q.Queues)`. The name of the group is still `q.Queues`.
 The declaring file supplies the types, modes, field selections and
 argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
@@ -2102,6 +2105,11 @@ an exact file relative to the caller, even for `"std/bitmap.vive"`.
 For a filename such as `"my steps.vive"`, choose a qualifier with
 `as steps`. A public import lists the names callers should see.
 A private declaration cannot be selected or re-exported.
+
+Mark a template for export with `pub family`, `pub fragment` or
+`pub asm fragment`. The marker applies to the template name. Each
+generated declaration has its own visibility. Use a qualified binding
+as in `instantiate layout.Rows` or `expand layout.Count(row)`.
 
 ### Visit and copy record fields
 
