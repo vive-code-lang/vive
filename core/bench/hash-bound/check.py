@@ -32,11 +32,9 @@ def unobserved(source, target):
     """Omit native allocation markers while retaining the policy import and algorithm."""
     policies = os.path.relpath(HERE / "policies.vive", target.parent)
     program = source.read_text().replace('"policies.vive"', f'"{policies}"')
-    for name, symbol, inputs in (("observe", "bound_marker", "phase:word opened:word"),
-                                 ("mark", "policy_churn_marker", "phase:word")):
-        frame = f"in {inputs} ok = err ="
-        program = program.replace(f"extern c proc {name} = {symbol} {frame}",
-                                  f"proc {name} {frame}\n  return ok\nend")
+    for frame, symbol in (("observe(phase opened)", "bound_marker"),
+                          ("mark(phase)", "policy_churn_marker")):
+        program = program.replace(f"extern c fn {frame} = {symbol}", f"fn {frame}\n  return")
     target.write_text(program)
     return target
 

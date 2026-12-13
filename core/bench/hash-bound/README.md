@@ -2,7 +2,17 @@
 
 Use `hash-policy-reserved-collisions` to measure a reserved set whose keys all share a digest. The dispersed case changes the hash policy, and the growing case exercises reallocation under the same collisions. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/hash/hash_policy_probe/case.toml)
 
-Import `hash_policy.vive` to choose a builder when constructing a map or set. The collection owns it, and each lookup borrows it to compute the digest. A separate ordinary word map indexes the distinct digests and owns probing and table growth. An arena stores the original key/value pairs, including distinct keys with equal full digests. Removal returns an original pair and makes its slot available for reuse. The API accepts the key itself and has no entry point for caller-supplied precomputed digests. [Collection implementation](../../std/hash_policy.vive) · [Builder examples](policies.vive)
+Import [`std.hash_policy`](../../std/hash_policy.vive) to choose a [builder](policies.vive).
+The collection owns it. Each lookup borrows the builder and hashes the query.
+A directory of chain heads points into a slot arena. Each cell holds the
+original pair and its digest. A probe compares keys with matching digests,
+and growth reuses the saved digests. Removing a pair frees its slot.
+
+The [word histories](words.vive) share a signature for both builders.
+The [dual history](dual.vive) keeps two builders installed at once.
+The [constructor](constructor.vive) retries with the returned builder.
+The [owning cases](owners.vive) end each query before reading the resident
+loans. [Churn](churn.vive) refills holes and drains the remaining entries.
 
 ## Check a policy
 
