@@ -216,16 +216,28 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
   emit site [if scalar == .word then "set" else "dup",tmp,x]
   return tmp
 
+/-- The dispatcher receives the written frame followed by the lexical
+    captures. Hidden roles are named for their enclosing places. -/
+def workerFrame (site : Site) (target : String) (c : Callable) (args : List String) :
+    Compile (String × List (Source.Formal × String)) := do
+  let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
+    return (f, ← workerArgument site (c.mode f) x f.type)
+  let some closure := (← get).localCalls[target]? | return (target, actuals)
+  let hidden ← closure.actuals.mapM fun (x,mode) => do
+    let f : Source.Formal := {
+      name := x, type := ← placeType x, live := true
+      mode := if mode == .read then .read else if mode == .edit then .edit else .place}
+    return (f, ← workerArgument site mode x f.type)
+  return (closure.target, actuals ++ hidden)
+
+def workerWords (row : String × List (Source.Formal × String)) := row.1 :: row.2.map Prod.snd
+
 private def workerCall (callArgs : Token → Compile CallArguments) : Compile (List String) := do
   let (site,words) ← singleOperation callArgs true
   let _ :: target :: args := words | return words.drop 1
   let some c ← lookupCall (site.token target) | return target :: args
-  let fs := c.frame.formals
-  unless fs.length == args.length do return target :: args
-  let actuals ← (fs.zip args).mapM fun (f,x) => workerArgument site (c.mode f) x f.type
-  let some closure := (← get).localCalls[target]? | return target :: actuals
-  let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
-  return closure.target :: actuals ++ hidden
+  unless c.frame.formals.length == args.length do return target :: args
+  return workerWords (← workerFrame site target c args)
 
 def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
   if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
