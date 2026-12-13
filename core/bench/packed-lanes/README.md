@@ -9,7 +9,10 @@ whole-element load, cursor advance, helper call and store in the
 scalar loop. The [lane proof](../../../proofs/lean/ViveProofs/Renderer/Views/Mapping/Lane.lean)
 relates the selected physical byte to the shifted word. Run
 `./vive coverage core/bench/packed-lanes/selection.vive lane2be`
-from the repository root to see both C profiles.
+from the repository root to see both C profiles. For the whole row, run
+`./vive coverage core/bench/packed-lanes/packed-row.vive extract_packed`.
+The generic loop advances by the input pitch and writes consecutive
+output cells. The proof covers the partial writes that remain on refusal.
 
 The Core reference-machine proofs cover returning scalar paths with jumps and word assignments. The aligned selector picks a physical byte at every supported width and byte order. Preserving iteration order gives the same memory at every prefix, including overlapping views. Disjoint ranges also permit sampling the entire prefix from entry memory. C rendering and the host compiler remain trusted. [Reference proofs](../../Vive/Core/Optimize/Loops/ElementSemantics.lean)
 

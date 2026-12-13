@@ -82,7 +82,10 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
         if (scale && base > UINT64_MAX / scale) return false;
         if (!vv_loop_offset(base * scale, subtract_offset, offset, &first)) return false;
     }
-    if (first > extent || width > extent - first) return false;
+    if (first > extent) return false;
+    if (!down && width == step && step)
+        return count <= (extent - first) / step;
+    if (width > extent - first) return false;
     return !step || count - 1 <= (down ? first : extent - first - width) / step;
 }
 

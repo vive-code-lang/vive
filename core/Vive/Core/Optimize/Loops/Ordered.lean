@@ -19,10 +19,6 @@ private def Window.union (a b : Window) : Window :=
 
 private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option Window := do
   guard (s.scale ≥ 0 && s.offset ≥ 0 && s.step ≥ 0)
-  -- A bare cursor with an unknown origin already measures a byte interval.
-  -- Keep its start and count together. A scaled or shifted address benefits
-  -- from a window that also discharges the address arithmetic.
-  guard (base.isSome || s.scale != 1 || s.offset != 0)
   -- When the span follows a unit-step counter, its absolute index is
   -- bounded by the limit. Use the field offset at index zero.
   let base ← if s.base == .reg counter && s.scale == s.step then some (⟨none,0,0⟩ : Linear) else base
@@ -34,7 +30,9 @@ private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option W
 private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans : Array Span) : Preflight := Id.run do
   unless trip.UnitAscent do
     return {separate := spans}
-  let bases := defs.entryBases r trip.limit spans
+  -- An independent stream keeps its own origin. Look for a common
+  -- entry bound only when several fields can share one window.
+  let bases := if spans.size > 1 then defs.entryBases r trip.limit spans else #[]
   let mut result : Preflight := {}
   let mut positions : Std.HashMap Nat Nat := {}
   for s in spans, i in [:spans.size] do
@@ -47,28 +45,18 @@ private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans :
     else result := {result with separate := result.separate.push s}
   return result
 
-private def Window.includes (w part : Window) :=
-  w.view == part.view && part.fixed ≤ w.fixed && part.rate ≤ w.rate &&
-  w.fixed < UInt64.size && w.rate < UInt64.size
-
-/-- Check the actual guard emitted for this stream. A separate span must
-    match exactly. A merged window can be larger, never smaller. -/
-private def Preflight.covers (fit : Preflight) (t : Trip) (s : Span) (base : Option Linear) :=
-  fit.separate.contains s ||
-    (decide t.UnitAscent && (window? t.counter s base).any (fun part => fit.windows.any (·.includes part)))
-
-/-- Check proposed stream guards against the final loop, without relying on
-    branch decisions supplied to the scheduler. Bulk lowering also consumes
-    source and destination streams directly, so recheck their identities. -/
-def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool := Id.run do
+/-- The approved plan already proves each window covers its fields. Replay
+    the trip and stream identities against the graph without proposed branch
+    decisions, including any bulk source and destination. -/
+def Approved.validates (c : Approved p r) (defs : Definitions p) : Bool := Id.run do
   if c.spans.isEmpty && c.bulk.isNone then return true
+  unless c.fit.windows.all (fun w => w.fixed < UInt64.size && w.rate < UInt64.size) do return false
   let f := defs.facts r c.guards
   unless f.trip == some c.trip do return false
   let derived := deferredIndex fun _ => Arithmetic.translated p r f c.trip
-  let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
-  for s in c.spans, i in [:c.spans.size] do
+  for s in c.spans do
     unless spanAt? f.accesses s.pc == some s || spanAt? derived.get s.pc == some s do return false
-    unless f.effects.get.stableExtent s.view && c.fit.covers c.trip s (bases[i]?).join do return false
+    unless f.effects.get.stableExtent s.view do return false
   if let some b := c.bulk then
     unless bulk? p r f c.trip c.spans c.arithmetic.highZero == some {b with disjoint := false} do return false
   return true
@@ -163,11 +151,11 @@ def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
 def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Plan p) := do
   match plan with
   | .counted r candidates =>
-    let accepted := candidates.filter (·.validates defs.get r)
+    let accepted := candidates.filter (·.validates defs.get)
     guard (!accepted.isEmpty)
     return .counted r accepted
-  | .shared r c =>
-    guard (c.validates defs.get r)
+  | .shared _ c =>
+    guard (c.toApproved.validates defs.get)
     return plan
   | _ => return plan
 

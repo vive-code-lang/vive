@@ -152,7 +152,7 @@ private def guarded (g : Checked) : IO Unit := do
   let some t := f.trip | throw (IO.userError "no trip")
   let s := f.accesses[0]!
   let candidate : Loops.Ordered.Counted := {trip := t,spans := #[s],fit := {separate := #[s]}}
-  check (candidate.validates defs r && (candidate.approve? p r).isSome) "matching guarded span rejected"
+  check ((candidate.approve? p r).any (·.validates defs)) "matching guarded span rejected"
   -- Consistent span and trip metadata still cannot authorize changing the
   -- actual index update on the backedge, or silently crossing a new entry.
   let changed := p.withCode (p.code.map fun
@@ -161,9 +161,10 @@ private def guarded (g : Checked) : IO Unit := do
   check (candidate.approve? changed r).isNone "the trip no longer governs the original backedge"
   for altered in [{s with width := 1}, {s with step := 0}, {s with view := s.view + 1}] do
     let forged := {candidate with spans := #[altered], fit := {separate := #[altered]}}
-    check (!forged.validates defs r && (forged.approve? p r).isNone) "guarded access no longer matches the checked loop"
+    check (forged.approve? p r).isNone "guarded access no longer matches the checked loop"
   let short := {candidate with fit := {windows := #[⟨s.view,0,1⟩]}}
-  check (!short.validates defs r) "a one-byte window covered a four-byte field"
+  check ((short.approve? p r).any fun a => a.fit.windows.isEmpty && a.fit.separate == #[s])
+    "a short window must restore the four-byte field guard"
   let packed := {candidate with bulk := some ⟨.copy s,.view s,[],.done,false⟩}
   check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
   let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩

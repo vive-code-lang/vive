@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Ordered.Span.Origin
+import ViveProofs.Renderer.Ordered.Span.Geometry
 
 /-! The last-address check uses the available space in the direction
     of travel. A zero step admits the same address at every lap. -/
@@ -15,9 +16,24 @@ private theorem skip (h : TestAt .specified ctx x true) : TestAt .specified ctx 
   refine TestAt.flag ?_
   simp [Expr.eval,ran,same]
 
-private theorem tail (a : Arguments) (k : UInt64) :
+/-- In a forward stream of consecutive cells, the endpoint is the
+    origin plus the count times the cell width. -/
+private theorem quotient (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0)
+    (small : k ≤ a.extent) (dir : a.down = false) (stride : a.width = a.step) (positive : a.step ≠ 0) :
+    decide (a.count ≤ (a.extent-k) / a.step) = a.within k := by
+  have scaled := Runtime.unscaled a.count a.step (a.extent-k)
+  simp [positive] at scaled
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq, scaled, admitted nz, bound, distance, room, dir,
+    Bool.false_eq_true, ↓reduceIte, stride, UInt64.toNat_sub_of_le _ _ small]
+  have next : a.count.toNat * a.step.toNat = (a.count.toNat - 1) * a.step.toNat + a.step.toNat := by
+    rw [←Nat.succ_mul, show (a.count.toNat-1).succ = a.count.toNat by omega]
+  rw [UInt64.le_iff_toNat_le] at small
+  omega
+
+theorem finish (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0) :
     let ctx := (.name "first",number k)::a.inputs
-    TestAt .specified ctx Expected.missing (a.missing k) ∧ TestAt .specified ctx Expected.within (a.enough k) := by
+    Expected.function_.finish.eval .specified ctx = some (a.within k,ctx) := by
   let ctx := (.name "first",number k)::a.inputs
   let get := lookup ctx
   have first : WordInput get Vive.C.Scalar.Ordered.Runtime.Expected.first k := Runtime.read rfl
@@ -27,29 +43,47 @@ private theorem tail (a : Arguments) (k : UInt64) :
   have step : WordInput get Expected.step a.step := Runtime.read rfl
   have down : Expected.down.eval get = some (truth a.down) := Runtime.flag rfl
   have remaining : WordInput get Expected.tail (a.extent-k) := extent.minus first
-  have bound := (Runtime.more first extent).either (Runtime.more width remaining)
-  refine ⟨bound,?_⟩
-  have room : WordInput get Expected.room (a.room k) := select down first (remaining.minus width)
-  have zero := WordAt.isZero step.2
-  by_cases h : a.step = 0
-  · simp only [h,beq_self_eq_true] at zero
-    simpa [Arguments.enough,Expected.within,h] using skip zero
-  · have le := TestAt.flag (Words.cmp .le count.dec.2 (room.div step h).2)
-    exact zero.either le
-
-theorem finish (a : Arguments) (k : UInt64) :
-    let ctx := (.name "first",number k)::a.inputs
-    Expected.function_.finish.eval .specified ctx = some (a.within k,ctx) := by
-  obtain ⟨miss,within⟩ := tail a k
-  simp only [Expected.function_,miss.branch,within.ret,Arguments.within]
-  cases a.missing k <;> rfl
+  have high : TestAt .specified ctx Expected.outside (a.extent < k) := Runtime.more first extent
+  change (Body.branch _ _ _).eval .specified ctx = _
+  rw [high.branch]
+  by_cases late : a.extent < k
+  · simp [late,Arguments.within,Arguments.missing]
+    rfl
+  simp only [late,decide_false,Bool.false_eq_true,↓reduceIte]
+  have up : TestAt .specified ctx (.unary .logicalNot Expected.down) (!a.down) := by
+    apply TestAt.flag
+    rw [Expr.eval,down]
+    cases a.down <;> rfl
+  have test : TestAt .specified ctx Expected.consecutive (!a.down && a.width == a.step && a.step != 0) :=
+    (up.both (TestAt.flag (Words.cmp .eq width.2 step.2))).both (WordAt.flag step.2)
+  rw [test.branch]
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq,bne_iff_ne] at h
+    have full : TestAt .specified ctx Expected.full (a.count ≤ (a.extent-k) / a.step) :=
+      WordAt.le count.2 (remaining.div step h.2).2
+    rw [full.ret, quotient a k nz (UInt64.not_lt.mp late) h.1.1 h.1.2 h.2]
+  have short : TestAt .specified ctx Expected.incomplete (a.extent-k < a.width) := Runtime.more width remaining
+  have within : TestAt .specified ctx Expected.within (a.enough k) := by
+    have room : WordInput get Expected.room (a.room k) := select down first (remaining.minus width)
+    have zero := WordAt.isZero step.2
+    by_cases h : a.step = 0
+    · simp only [h,beq_self_eq_true] at zero
+      simpa [Arguments.enough,Expected.within,h] using skip zero
+    · have le := TestAt.flag (Words.cmp .le count.dec.2 (room.div step h).2)
+      exact zero.either le
+  simp only [short.branch,within.ret,Arguments.within,Arguments.missing,late,decide_false,Bool.false_or]
+  cases decide (a.extent-k < a.width) <;> rfl
 
 theorem evaluated (c : Checked header) (a : Arguments) : c.run a = some a.accepts := by
   have count : WordInput (lookup a.inputs) Expected.count a.count := Runtime.read rfl
   have empty : test a.inputs Expected.function_.empty = some (a.count == 0) := tested (WordAt.isZero count.2)
   simp only [Checked.run,c.same,c.lib.accepted.1,Function.call,empty,Option.bind_eq_bind,Option.some_bind,first,Arguments.accepts]
-  cases a.count == 0
-  · cases a.source <;> first | rfl | simp [finish]
+  cases empty_ : a.count == 0
+  · have nz : a.count.toNat > 0 := by
+      have ne := beq_eq_false_iff_ne.mp empty_
+      exact Nat.pos_of_ne_zero fun h => ne (UInt64.toNat_inj.mp h)
+    cases a.source <;> first | rfl | simp [finish _ _ nz]
   · rfl
 
 end ViveProofs.Renderer.Ordered.Span

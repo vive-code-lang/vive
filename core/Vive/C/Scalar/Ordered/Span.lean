@@ -22,14 +22,18 @@ def mul := Expr.binary .mul base scale
 def excessive (limit : Expr) := Expr.andAlso scale (.binary .gt base (.binary .div limit scale))
 
 def tail := Expr.binary .sub extent first
-def missing := Expr.orElse (.binary .gt first extent) (.binary .gt width tail)
+def outside := Expr.binary .gt first extent
+def incomplete := Expr.binary .gt width tail
+def consecutive := Expr.andAlso (.andAlso (.unary .logicalNot down) (.binary .eq width step)) step
+def full := Expr.binary .le count (.binary .div tail step)
 def room := Expr.cond down first (.binary .sub tail width)
 def far := Expr.binary .le (.binary .sub count one) (.binary .div room step)
 def within := Expr.orElse (.unary .logicalNot step) far
 
 def function_ : Function :=
   ⟨.unary .logicalNot count,variable_ "subtract_base",.orElse sign (excessive offset),
-   .binary .sub offset mul,excessive maxWord,mul,sign,offset,.branch missing failed (.ret within)⟩
+   .binary .sub offset mul,excessive maxWord,mul,sign,offset,
+    .branch outside failed (.branch consecutive (.ret full) (.branch incomplete failed (.ret within)))⟩
 end Expected
 
 structure Checked (header : String) where

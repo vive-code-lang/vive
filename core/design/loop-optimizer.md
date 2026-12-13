@@ -1651,9 +1651,15 @@ second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
-and the entry facts that justify each merged window. Predecessor lists
-and equations use the original instruction numbers even when the loop
-body is noncontiguous. On each internal edge admitted by the guards,
+and the entry facts that justify each merged window. A single stream
+with its own cursor keeps that origin in its guard. For consecutive
+forward cells, the [span helper](../runtime/vive_views.h) divides the
+remaining bytes by the cell width and compares the result with the
+lap count. A stream indexed by the loop counter can use the limit
+directly.
+
+Predecessor lists and equations use the original instruction numbers
+even when the loop body is noncontiguous. On each internal edge admitted by the guards,
 the table supplies a predecessor equation for every fact required at
 the next instruction. Success and refusal share one recurrence check
 when their target, write set and assignment are identical.

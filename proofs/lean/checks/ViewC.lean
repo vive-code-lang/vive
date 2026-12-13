@@ -256,6 +256,13 @@ run_cmd
     throwError "accepted a little-endian lane index in a big-endian map"
 
 run_cmd
+  -- The generic packed-row loop advances its output cursor independently
+  -- of both the element count and the input pitch.
+  let source ← Vive.Compiler.load "../../core/bench/packed-lanes/packed-row.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "extract_packed")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "extract_packed" (origin := source) (profile := some true))
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/bench/byte-map/continuation.vive"
   let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible_pair")
   let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible_pair" (origin := source) (profile := some true))
