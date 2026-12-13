@@ -10,7 +10,8 @@ open ViveProofs
 
 private abbrev Configure := Program → Result Program
 
-private abbrev Loaded (files : Vive.Source.Files) (f : Configure) := Result {p : Checked // fromFiles files f = .ok p}
+private abbrev Loaded (files : Vive.Source.Files) (f : Configure) :=
+  Result {p : Checked // (FileSource.of files).check f = .ok p}
 
 abbrev FileCertificate (files : Vive.Source.Files) (f : Configure) (root : String) :=
   Verified fun t : Surface.Translation files root f => Certificate t.selected
@@ -20,7 +21,8 @@ private def withInput (files : Vive.Source.Files) (input : Loaded files f) (root
     Result (FileCertificate files f root) := do
   let t ← show Result (Surface.Translation files root f) from do
     let ⟨p,h⟩ ← input
-    return ⟨p,h, ← Surface.select p (Selection.standalone p) (fileCatalog files p) root⟩
+    return ⟨p,((FileSource.of files).check_eq f).symm.trans h,
+      ← Surface.select p (Selection.standalone p) (fileCatalog files p) root⟩
   return ⟨t, ← check t.selected⟩
 
 structure Reader (direct : (name : String) → Result (FileCertificate files f name)) where
@@ -34,7 +36,7 @@ private def share (files : Vive.Source.Files) (input : Loaded files f) : Reader 
     let select := Surface.select p (Selection.standalone p) (fileCatalog files p)
     ⟨fun root => do
         let selected ← select root
-        return ⟨⟨p,loaded,selected⟩, ← check selected⟩,
+        return ⟨⟨p,((FileSource.of files).check_eq f).symm.trans loaded,selected⟩, ← check selected⟩,
       by
         intro root
         simp [select, withInput, bind, Except.bind]
@@ -42,13 +44,14 @@ private def share (files : Vive.Source.Files) (input : Loaded files f) : Reader 
 
 def admitted (files : Vive.Source.Files) (f : Configure) (p : Checked) (ok : fromFiles files f = .ok p) :
     Reader (fun root => Specification.certify files root f) :=
-  let prepared := share files (.ok ⟨p,ok⟩)
+  let checked := ((FileSource.of files).check_eq f).trans ok
+  let prepared := share files (.ok ⟨p,checked⟩)
   ⟨prepared.get, by
     intro n
     rw [prepared.same]
-    change _ = withInput files (Result.attach (fromFiles files f)) n
-    rw [Result.attach_ok ok]⟩
+    change _ = withInput files (Result.attach ((FileSource.of files).check f)) n
+    rw [Result.attach_ok checked]⟩
 
 def reader (files : Vive.Source.Files) (f : Configure) : Reader (fun root => Specification.certify files root f) :=
-  share files (Result.attach (fromFiles files f))
+  share files (Result.attach ((FileSource.of files).check f))
 end ViveProofs.Specification.FileReader
