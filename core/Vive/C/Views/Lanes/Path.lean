@@ -26,6 +26,7 @@ abbrev update (p : Plan) (dst : Place) := Expr.binary p.method.op (word dst) (wo
 
 abbrev less (p : Plan) := Expr.binary .lt (word p.range.cursor) p.range.limit.expr
 abbrev done (p : Plan) := Expr.binary .eq (word p.range.cursor) p.range.limit.expr
+abbrev canIncrement (p : Plan) := Expr.binary .le (word p.range.cursor) (number (UInt64.size-2).toUInt64)
 abbrev inc (p : Plan) := Expr.binary .add (word p.range.cursor) (number 1)
 abbrev within (p : Plan) := Expr.binary .lt (word p.range.cursor) (word (.field p.range.source "len"))
 
@@ -51,6 +52,7 @@ inductive Action (p : Plan) : Phase → Block → Phase → String → Prop wher
   | take (here : k.sampled) (pass : takes p e true) : Action p k (.branch e y n) k y
   | skip (here : k.sampled) (pass : takes p e false) : Action p k (.branch e y n) k n
   | reduce (target : p.target = some dst) : Action p .receiving (.assign dst (update p dst) l) .loaded l
+  | check : Action p .loaded (.branch (canIncrement p) y n) .loaded y
   | step : Action p .loaded (.assign p.range.cursor (inc p) l) .advanced l
 
 private def transition (p : Plan) (k : Phase) (b : Block) :
@@ -63,6 +65,7 @@ private def transition (p : Plan) (k : Phase) (b : Block) :
   | .read,.byte check t =>
     if ok : loads p check t then some ⟨(startPhase p,t.success),.sample ok⟩ else none
   | k,.branch e y n =>
+    if ok : k = .loaded ∧ e = canIncrement p then some ⟨(.loaded,y),ok.1.symm ▸ ok.2.symm ▸ .check⟩ else
     if valid : k.sampled then
       if ok : takes p e true then some ⟨(k,y),.take valid ok⟩ else
       if ok : takes p e false then some ⟨(k,n),.skip valid ok⟩ else none

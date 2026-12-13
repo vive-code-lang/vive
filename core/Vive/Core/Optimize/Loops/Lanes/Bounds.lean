@@ -382,6 +382,12 @@ theorem Plan.grouped_test (plan : Plan p) {first stop : UInt64} (member : test �
   by_cases present : test ∈ plan.pendingTests
   · have safe (w : UInt64) (read : input.word plan.counter = some w) : w.toNat + 1 < UInt64.size :=
       Nat.lt_of_le_of_lt (input.word_of_active first stop w initial active read) stop.toNat_lt
+    by_cases upper : test.left = .input plan.counter ∧ test.acceptsUpper (UInt64.size-2)
+    · refine test.upper_passes ?_ upper.2 got
+      intro w h
+      rw [upper.1] at h
+      have := safe w h
+      omega
     simp only [groupTests,Array.mem_filter,present,true_and] at omitted
     split at omitted <;> simp_all
     all_goals

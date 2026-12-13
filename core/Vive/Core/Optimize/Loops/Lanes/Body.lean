@@ -72,7 +72,7 @@ theorem Plan.fitted_eq (plan : Plan p) : plan.fittedMap = plan.body.fittedMap pl
 def Plan.groupTests (plan : Plan p) : Array Test :=
   plan.pendingTests.filter fun test => match test.addends? plan.body with
     | some (.input i,.literal 1) | some (.literal 1,.input i) => i != plan.counter
-    | _ => true
+    | _ => !(test.left == .input plan.counter && test.acceptsUpper (UInt64.size-2))
 
 /-- Once each row span fits, a remaining checked sum of its scaled
     coordinates cannot overflow. -/

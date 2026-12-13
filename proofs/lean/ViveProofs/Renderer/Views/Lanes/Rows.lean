@@ -68,6 +68,15 @@ theorem move (span : i < end_) (fit : i < a.len) (read : a.load? heap i = some x
   | take here rule => simp [Block.eval,accepted (present h here) ok rule]
   | skip here rule => simp [Block.eval,accepted (present h here) ok rule]
   | reduce hit => exact adds (h.keep x) hit (present h (ph:=.receiving) rfl)
+  | check =>
+    have upper := UInt64.toNat_lt end_
+    have lower := UInt64.lt_iff_toNat_lt.mp span
+    have room : i ≤ (UInt64.size-2).toUInt64 := UInt64.le_iff_toNat_le.mpr (by
+      change i.toNat ≤ 2^64-2
+      omega)
+    have cursor := (h.put x x.toUInt64).index
+    have pass := condition ((asWord cursor).le (asWord (eval_literal (word_range (UInt64.size-2).toUInt64))))
+    simp [Block.eval,frame,canIncrement,pass,room]
   | step =>
     have pos := h.put x x.toUInt64
     have add : C.Views.value (lookup w.vars (put k s x x.toUInt64)) (inc p) = some (i+1) := integer (CountedLoop.increased pos.index)

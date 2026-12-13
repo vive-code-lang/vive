@@ -1061,6 +1061,9 @@ uses the typed header frame and the program's input-retention facts.
 
 The grouped prefix excludes the loop limit. `Plan.grouped_test` proves
 that adding one to the loop counter cannot overflow in this prefix.
+The proof covers a check on the sum and a check that the counter is
+at most 2⁶⁴−2 before the increment. The [C path reader](../Vive/C/Views/Lanes/Path.lean)
+recognizes the latter after the byte load in a grouped scan.
 An inclusive loop runs its last iteration with the ordinary checks.
 In the [byte predicate examples](../bench/optimizer/byte-predicate-run/check.py),
 `prefix` returns the cursor and last byte. Its extra temporary for the

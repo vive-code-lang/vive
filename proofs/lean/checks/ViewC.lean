@@ -205,6 +205,7 @@ run_cmd
   head:
   guard i < stop else done
   guard data[i] < 133 else done
+  guard i <= 18446744073709551614 else done
   i +%= 1
   goto head
   done:
