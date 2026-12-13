@@ -1653,9 +1653,11 @@ The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
 and the entry facts that justify each merged window. A single stream
 with its own cursor keeps that origin in its guard. For consecutive
-forward cells, the [span helper](../runtime/vive_views.h) divides the
-remaining bytes by the cell width and compares the result with the
-lap count. A stream indexed by the loop counter can use the limit
+cells the [span helper](../runtime/vive_views.h) checks the number
+of whole cells available in the direction of travel. A backward
+stream counts from the exclusive end of its first cell. If that
+sum wraps, the result is smaller than one cell and a nonempty stream
+cannot fit. A stream indexed by the loop counter can use the limit
 directly.
 
 Predecessor lists and equations use the original instruction numbers

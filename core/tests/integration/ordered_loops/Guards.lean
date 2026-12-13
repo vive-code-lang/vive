@@ -26,7 +26,7 @@ def main : IO Unit := IO.FS.withTempDir fun tmp => do
   let mut spans := #[]
   let indices : List (Nat × Int × Int × Int) :=
     [(0,0,0,1), (0,1,0,4), (1,1,0,4), (7,1,0,-2), (7,-1,11,2), (1,3,-4,1), (max,1,1,-1),
-     (max-1,2,0,1), (max,1,0,1)]
+     (max-1,2,0,1), (max,1,0,1), (12,1,-4,-4), (max,1,0,-1)]
   for (base,scale,offset,step) in indices do
     for count in [0,1,3,max] do
       for (width,extent) in [(1,0),(1,1),(2,8),(4,12),(1,max)] do

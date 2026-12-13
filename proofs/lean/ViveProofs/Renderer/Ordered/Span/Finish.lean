@@ -16,19 +16,33 @@ private theorem skip (h : TestAt .specified ctx x true) : TestAt .specified ctx 
   refine TestAt.flag ?_
   simp [Expr.eval,ran,same]
 
-/-- In a forward stream of consecutive cells, the endpoint is the
-    origin plus the count times the cell width. -/
-private theorem quotient (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0)
+private theorem cells (a : Arguments) (size : UInt64) (nz : a.count.toNat > 0) (pos : a.step ≠ 0) :
+    a.count ≤ size / a.step ↔ distance a + a.step.toNat ≤ size.toNat := by
+  have h := Runtime.unscaled a.count a.step size
+  have n : (a.count.toNat-1).succ = a.count.toNat := by omega
+  rw [distance,←Nat.succ_mul,n]
+  simpa [pos] using h
+
+private theorem ascending (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0)
     (small : k ≤ a.extent) (dir : a.down = false) (stride : a.width = a.step) (positive : a.step ≠ 0) :
     decide (a.count ≤ (a.extent-k) / a.step) = a.within k := by
-  have scaled := Runtime.unscaled a.count a.step (a.extent-k)
-  simp [positive] at scaled
   apply Bool.eq_iff_iff.mpr
-  simp only [decide_eq_true_eq, scaled, admitted nz, bound, distance, room, dir,
+  simp only [decide_eq_true_eq, cells a _ nz positive, admitted nz, bound, room, dir,
     Bool.false_eq_true, ↓reduceIte, stride, UInt64.toNat_sub_of_le _ _ small]
-  have next : a.count.toNat * a.step.toNat = (a.count.toNat - 1) * a.step.toNat + a.step.toNat := by
-    rw [←Nat.succ_mul, show (a.count.toNat-1).succ = a.count.toNat by omega]
   rw [UInt64.le_iff_toNat_le] at small
+  omega
+
+/-- A wrapped exclusive end is smaller than one cell, so the
+    nonempty count also rules out overflow of the addition. -/
+private theorem descending (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0)
+    (dir : a.down = true) (stride : a.width = a.step) (positive : a.step ≠ 0) :
+    (decide (k+a.step ≤ a.extent) && decide (a.count ≤ (k+a.step) / a.step)) = a.within k := by
+  have key := UInt64.toNat_lt k
+  have wide := UInt64.toNat_lt a.step
+  have limit := UInt64.toNat_lt a.extent
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, decide_eq_true_eq, cells a _ nz positive, admitted nz, bound, room, dir,
+    ↓reduceIte, stride, UInt64.le_iff_toNat_le, UInt64.toNat_add]
   omega
 
 theorem finish (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0) :
@@ -44,26 +58,30 @@ theorem finish (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0) :
   have down : Expected.down.eval get = some (truth a.down) := Runtime.flag rfl
   have remaining : WordInput get Expected.tail (a.extent-k) := extent.minus first
   have high : TestAt .specified ctx Expected.outside (a.extent < k) := Runtime.more first extent
-  change (Body.branch _ _ _).eval .specified ctx = _
-  rw [high.branch]
-  by_cases late : a.extent < k
-  · simp [late,Arguments.within,Arguments.missing]
-    rfl
-  simp only [late,decide_false,Bool.false_eq_true,↓reduceIte]
-  have up : TestAt .specified ctx (.unary .logicalNot Expected.down) (!a.down) := by
-    apply TestAt.flag
-    rw [Expr.eval,down]
-    cases a.down <;> rfl
-  have test : TestAt .specified ctx Expected.consecutive (!a.down && a.width == a.step && a.step != 0) :=
-    (up.both (TestAt.flag (Words.cmp .eq width.2 step.2))).both (WordAt.flag step.2)
+  have test : TestAt .specified ctx Expected.consecutive (a.width == a.step && a.step != 0) :=
+    (TestAt.flag (Words.cmp .eq width.2 step.2)).both (WordAt.flag step.2)
+  change (Body.branch _ _ _).eval .specified ctx = some (a.within k,ctx)
   rw [test.branch]
   split
   · rename_i h
-    simp only [Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq,bne_iff_ne] at h
-    have full : TestAt .specified ctx Expected.full (a.count ≤ (a.extent-k) / a.step) :=
-      WordAt.le count.2 (remaining.div step h.2).2
-    rw [full.ret, quotient a k nz (UInt64.not_lt.mp late) h.1.1 h.1.2 h.2]
-  have short : TestAt .specified ctx Expected.incomplete (a.extent-k < a.width) := Runtime.more width remaining
+    simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at h
+    have dir : TestAt .specified ctx Expected.down a.down := TestAt.flag down
+    rw [dir.branch]
+    cases direction : a.down
+    · simp only [Bool.false_eq_true,↓reduceIte,high.branch]
+      by_cases late : a.extent < k
+      · simp [late,Arguments.within,Arguments.missing]
+        rfl
+      have full : TestAt .specified ctx (Expected.full Expected.tail) (a.count ≤ (a.extent-k) / a.step) :=
+        WordAt.le count.2 (remaining.div step h.2).2
+      simp only [late,decide_false,Bool.false_eq_true,↓reduceIte,full.ret,
+        ascending a k nz (UInt64.not_lt.mp late) direction h.1 h.2]
+    · have stop := first.plus step
+      have full : TestAt .specified ctx Expected.backward (k+a.step ≤ a.extent && a.count ≤ (k+a.step)/a.step) :=
+        (WordAt.le stop.2 extent.2).both (WordAt.le count.2 (stop.div step h.2).2)
+      simp only [↓reduceIte,full.ret,descending a k nz direction h.1 h.2]
+  have miss : TestAt .specified ctx (.orElse Expected.outside Expected.incomplete) (a.missing k) :=
+    high.either (Runtime.more width remaining)
   have within : TestAt .specified ctx Expected.within (a.enough k) := by
     have room : WordInput get Expected.room (a.room k) := select down first (remaining.minus width)
     have zero := WordAt.isZero step.2
@@ -72,8 +90,8 @@ theorem finish (a : Arguments) (k : UInt64) (nz : a.count.toNat > 0) :
       simpa [Arguments.enough,Expected.within,h] using skip zero
     · have le := TestAt.flag (Words.cmp .le count.dec.2 (room.div step h).2)
       exact zero.either le
-  simp only [short.branch,within.ret,Arguments.within,Arguments.missing,late,decide_false,Bool.false_or]
-  cases decide (a.extent-k < a.width) <;> rfl
+  simp only [miss.branch,within.ret,Arguments.within]
+  cases a.missing k <;> rfl
 
 theorem evaluated (c : Checked header) (a : Arguments) : c.run a = some a.accepts := by
   have count : WordInput (lookup a.inputs) Expected.count a.count := Runtime.read rfl

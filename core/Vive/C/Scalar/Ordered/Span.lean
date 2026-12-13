@@ -24,8 +24,10 @@ def excessive (limit : Expr) := Expr.andAlso scale (.binary .gt base (.binary .d
 def tail := Expr.binary .sub extent first
 def outside := Expr.binary .gt first extent
 def incomplete := Expr.binary .gt width tail
-def consecutive := Expr.andAlso (.andAlso (.unary .logicalNot down) (.binary .eq width step)) step
-def full := Expr.binary .le count (.binary .div tail step)
+def consecutive := Expr.andAlso (.binary .eq width step) step
+def full (bytes : Expr) := Expr.binary .le count (.binary .div bytes step)
+def stop := Expr.binary .add first step
+def backward := Expr.andAlso (.binary .le stop extent) (full stop)
 def room := Expr.cond down first (.binary .sub tail width)
 def far := Expr.binary .le (.binary .sub count one) (.binary .div room step)
 def within := Expr.orElse (.unary .logicalNot step) far
@@ -33,7 +35,8 @@ def within := Expr.orElse (.unary .logicalNot step) far
 def function_ : Function :=
   ⟨.unary .logicalNot count,variable_ "subtract_base",.orElse sign (excessive offset),
    .binary .sub offset mul,excessive maxWord,mul,sign,offset,
-    .branch outside failed (.branch consecutive (.ret full) (.branch incomplete failed (.ret within)))⟩
+    .branch consecutive (.branch down (.ret backward) (.branch outside failed (.ret (full tail))))
+      (.branch (.orElse outside incomplete) failed (.ret within))⟩
 end Expected
 
 structure Checked (header : String) where

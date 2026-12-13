@@ -69,6 +69,7 @@ static inline bool vv_loop_count(uint64_t start, uint64_t limit, bool down,
     return *count <= (down ? start : UINT64_MAX - start) / step;
 }
 
+/* For consecutive descending cells, a wrapped first + step fits zero cells. */
 static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
                                 uint64_t base, bool subtract_base, uint64_t scale,
                                 bool subtract_offset, uint64_t offset,
@@ -82,10 +83,12 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
         if (scale && base > UINT64_MAX / scale) return false;
         if (!vv_loop_offset(base * scale, subtract_offset, offset, &first)) return false;
     }
-    if (first > extent) return false;
-    if (!down && width == step && step)
+    if (width == step && step) {
+        if (down) return first + step <= extent && count <= (first + step) / step;
+        if (first > extent) return false;
         return count <= (extent - first) / step;
-    if (width > extent - first) return false;
+    }
+    if (first > extent || width > extent - first) return false;
     return !step || count - 1 <= (down ? first : extent - first - width) / step;
 }
 
