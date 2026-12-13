@@ -272,16 +272,17 @@ speed plan selects lanes for a single comparison to a literal, the
 C worker probes 16 bytes first. A failed probe goes straight to the
 scalar loop. Otherwise the worker tries groups of 128, 32 and 8 bytes,
 skipping widths that exceed the remaining readable span. A failed group
-leaves the cursor and last byte unchanged for the next, smaller group
-or the scalar loop. The cost estimate covers one 16-byte group. An
-explicit growth budget or lane width keeps the single-width schedule.
+leaves all scalar slots unchanged for the next, smaller group or the
+scalar loop. This includes the temporary used by a checked increment.
+The cost estimate covers one 16-byte group. An explicit growth budget
+or lane width keeps the single-width schedule.
 If every outside path bounds the limit below the entry threshold for
 automatic read-only byte scans, the C worker keeps only the scalar
 loop. For example, the short-input paths in [ASCII and common prefix
 scans](../std/byte_scans.vive) run on fewer than eight bytes and cannot
 reach the 16-byte group.
-The [C reader](../Vive/C/Views/Lanes/Syntax.lean) checks the same
-predicate and writes in every group. Its
+For `first_control`, the [C reader](../Vive/C/Views/Lanes/Syntax.lean)
+checks the same predicate and writes in every group. Its
 [execution proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Execution.lean)
 relates their combined progress to the scalar loop.
 
@@ -1062,9 +1063,11 @@ uses the typed header frame and the program's input-retention facts.
 The grouped prefix excludes the loop limit. `Plan.grouped_test` proves
 that adding one to the loop counter cannot overflow in this prefix.
 An inclusive loop runs its last iteration with the ordinary checks.
-The [byte predicate example](../bench/optimizer/byte-predicate-run/check.py)
-also increments an independent counter. If that increment overflows,
-the loop refuses and keeps the bytes it already wrote.
+In the [byte predicate examples](../bench/optimizer/byte-predicate-run/check.py),
+`prefix` returns the cursor and last byte. Its extra temporary for the
+checked increment is outside the C reader’s speed profile. `mark`
+increments an independent counter. If that increment overflows, the
+loop refuses and keeps the bytes it already wrote.
 
 A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
 32 bits of a sign-extended word. The generated C narrows it on assignment

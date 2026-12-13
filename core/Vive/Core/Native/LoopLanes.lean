@@ -133,9 +133,11 @@ private def automaticScan (e : Emitter) (p : Plan e.proc) : Bool :=
 private def bytePredicate (p : Plan proc) (s : Grouping) : Bool := Id.run do
   unless (s.batch matches .fixed _) && p.body.reads.size == 1 do return false
   let #[t] := s.tests | return false
-  let #[(_,value)] := p.writebacks | return false
-  let some (.read src) := p.body.node? value | return false
-  return src.unitByte && (value.other? t.left t.right).any (·.literal?.isSome)
+  match t.left, t.right with
+  | .literal _, v | v, .literal _ =>
+    let some (.read src) := p.body.node? v | return false
+    return src.unitByte
+  | _, _ => return false
 
 /-- Retain the original loop when its outside edges cannot enter a grouped byte scan. -/
 def unreachableScan (e : Emitter) (p : Plan e.proc) (minimum : Nat) : Bool :=

@@ -16,6 +16,15 @@ CHECKED = """pub fn mark src:mutbytes stop seed:word -> result:word
     count++
     i++
   return count
+
+pub fn prefix src:mutbytes stop start:word -> result:word
+  i := start
+  byte := 231
+  while i < stop
+    byte = word(src[i])
+    if byte > 132 break
+    i++
+  return (i << 8) ^ byte
 """
 
 def source(name, test, bump_first):
@@ -70,6 +79,8 @@ def cases(name, seed, accepts, bump_first):
                 else:
                     result = i << 8 ^ byte
                 yield name,bytes(data),stop,start,result,bytes(after)
+                if name == "unaligned_limit":
+                    yield "prefix", bytes(data), stop, start, result, bytes(data)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
