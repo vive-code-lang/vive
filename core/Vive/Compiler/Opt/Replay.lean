@@ -32,7 +32,7 @@ def Snapshot.withProbe (s : Snapshot) (input : ProbeInput) (failure : Option Pro
 private def Root.read (files : Source.Files) (root : String) : Result Root := do
   let program ← Compiler.fromFiles files
   let file := files.texts.head!.1
-  let name ← Entries.inFile program file root (Entries.published files file)
+  let name ← Entries.inspectFile program files file root
   return {program,name}
 
 private def Snapshot.source (s : Snapshot) : Result Root := do
