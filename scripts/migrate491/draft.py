@@ -175,9 +175,9 @@ def observe_files(paths, draft: Path, libraries=()):
     draft = draft.resolve()
     sources, events = {}, []
     providers = [str(p.resolve()) for p in libraries]
-    pending = [(path.resolve(), providers) for path in paths]
+    pending = [(path, providers, {path}) for path in map(Path.resolve, paths)]
     while pending:
-        path, selected = pending.pop()
+        path, selected, captured = pending.pop()
         if path in sources:
             if sources[path].libraries != selected:
                 sources[path].review(0, "the callers selected different providers")
@@ -187,8 +187,12 @@ def observe_files(paths, draft: Path, libraries=()):
         # The draft captures a brace graph as one unit. Its lexical members
         # share that unit's providers without separate physical visits.
         inherited = dict.fromkeys(src.labels.values(), selected) | src.inherited
-        pending.extend((p, inherited.get(str(p), [])) for p in src.sources
-                       if p != path and not p.is_relative_to(draft))
+        # The root has already resolved its closure. Revisiting an ancestor
+        # from a provider must not replace that original selection.
+        for p in src.sources:
+            if p not in captured and not p.is_relative_to(draft):
+                captured.add(p)
+                pending.append((p, inherited.get(str(p), []), captured))
         events.extend(traces)
     collect(sources, events)
     return sources

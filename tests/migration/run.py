@@ -535,6 +535,13 @@ pub fn main():word
 
 
 def imported_worker(work, draft, vive):
+    scopes = work / "worker_scopes"
+    archived("surface/tests/interfaces", scopes, ("client.vive", "provider.vive", "other.vive"))
+    client, provider = scopes / "client.vive", scopes / "provider.vive"
+    assert main(["--write", str(client), "--core-library", str(provider)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", client, "--entry", "client", "--inputs", "9")["status"] == "ok"
+    assert run(vive, "run", scopes / "other.vive", "--entry", "other_probe", "--inputs", "9")["status"] == "err"
+
     lib, app = work / "bits.vive", work / "client.vive"
     lib.write_text("places: word\ntype Byte = u8\nprivate type Limit = Byte\nprivate type Step = Byte\n"
                    "fragment Count dst\n  dst = clz(1)\n"
