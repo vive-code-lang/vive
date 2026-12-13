@@ -40,13 +40,16 @@ def insert_inputs(src, row, first, values, front):
     parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
     if parens:
         gap = ", " if len(row) > first + 2 else ""
-        text = ", ".join(values)
-        pos = row[first].end if front else row[-1].start
-        text = text + gap if front else gap + text
+        pos = row[first].end if front or not gap else row[-1].start
+        prefix, separator, suffix = ("", ", ", gap) if front else (gap, ", ", "")
     else:
         pos = row[first-1].end if front else row[-1].end
-        text = " " + " ".join(values)
-    src.replace(pos, pos, text, order=-2 if front else 1)
+        prefix, separator, suffix = " ", " ", ""
+    # Captures and numeric types can supply inputs to the same empty call.
+    left, right = src.added_inputs.setdefault(pos, ([], []))
+    if not (left or right):
+        src.replace(pos, pos, lambda _: prefix + separator.join(left + right) + suffix, order=-2 if front else 1)
+    (left if front else right).extend(values)
 
 
 def _expose(fragment, src, row, rows, gaps):

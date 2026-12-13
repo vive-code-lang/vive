@@ -174,6 +174,13 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   rawWidth b target
   let contextual := contextual (← get)
   let s := (← get).shapes
+  -- A signed instance needed no arm conversion, even when another
+  -- instance of the same family evaluated the choice in a word.
+  if (target.isNone || target.any s.isWord) && s.isInteger x && s.isInteger y then
+    let ty := (s.selectionType? false a b x y).getD "word"
+    for e in [a,b] do
+      preserve e.site ty "arm"
+      if let some n := negatedInteger? e then preserve e.site (toString n) "armMagnitude"
   if signedLiterals a b then
     unless direct do signedPair a b
   else if negativeAtom a || negativeAtom b then

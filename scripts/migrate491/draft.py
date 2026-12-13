@@ -56,6 +56,7 @@ class Draft(Source):
         self.code_blocks = {i: layout for i, layout in self.catalogs.items() if layout is not None}
         self.column_inputs = report["columnInputs"]
         self.static_lists = {}
+        self.added_inputs = {}
         self.origins = report["origins"]
         self.indents = {}
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))

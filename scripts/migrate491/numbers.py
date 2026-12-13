@@ -1,7 +1,10 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
+from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
 import re
+
+from .captures import insert_inputs
 
 
 def _shared_results(src):
@@ -73,6 +76,59 @@ def _fixed_encoding(expr, caller):
     return body.split(".")[0] not in caller and re.fullmatch(rf"(?:{head})(?:\.bits)+", body)
 
 
+def _choice_types(src, choices):
+    """Share one calculation type among arms with the same per-instance widths."""
+    if not choices:
+        return {}
+    rows, calls = {}, defaultdict(list)
+    for file in src.files.values():
+        for line, tokens in groupby(file.tokens, key=lambda t: t.line):
+            rows[file.path, line] = list(tokens)
+        for call, (owner, (header, bindings)) in file.trace("family_use"):
+            if Path(file.locate(owner)) == src.path:
+                calls[header].append(((file.path, call), tuple(sorted(dict(bindings).items()))))
+    owners, active = {}, None
+    for (path, line), row in rows.items():
+        if path != src.path:
+            continue
+        if active and row[0].column > rows[path, active][0].column:
+            owners[line] = active
+        else:
+            active = line if line in calls else None
+    used = {t.text for t in src.tokens}
+    parameters, result = {}, {}
+    for span, instances in choices.items():
+        common = set.intersection(*({key for key, ty in binding if widths == {ty}}
+                                    for binding, widths in instances.items()))
+        if len(common) == 1:
+            result[span], = common
+            continue
+        head = owners.get(src.position(span[0])[0])
+        inputs = defaultdict(set)
+        for site, binding in calls[head]:
+            inputs[site].update(instances.get(binding, {None}))
+        if not inputs or any(len(ts) != 1 or None in ts for ts in inputs.values()):
+            src.review(span[0], "pass a calculation type for the signed and word choices in this template")
+            continue
+        actual = tuple(sorted((site, next(iter(ts))) for site, ts in inputs.items()))
+        if (head, actual) not in parameters:
+            name, index = "choice_type", 1
+            while name in used:
+                name, index = f"choice_type{index}", index + 1
+            used.add(name)
+            parameters[head, actual] = name
+            row = rows[src.path, head]
+            first = next(i for i, token in enumerate(row) if token.text == "family") + 2
+            front = any(t.text == "=" for t in row[first:])
+            insert_inputs(src, row, first, [name], front)
+            for site, ty in actual:
+                args = rows[site]
+                first = {"instantiate": 2, "defaults": 3}.get(args[0].text, 1)
+                insert_inputs(src.files[site[0]], args, first, [ty], front)
+        result[span] = parameters[head, actual]
+    return result
+
+
 def rewrite(src):
     _shared_results(src)
     for pos, name in sorted(set(src.trace("word_constructor"))):
@@ -89,6 +145,7 @@ def rewrite(src):
     raw = _raw_literals(src) if events else {}
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
     negative = set()
+    arms, magnitudes = {}, defaultdict(set)
     for start, (ty, (reason, last)) in events:
         # A signed peer matters only if another instance needs a conversion.
         if reason == "peer" and start not in needed:
@@ -99,7 +156,7 @@ def rewrite(src):
             if not re.search(r"=>?\s*if\b.*\b(?:then|else)\s*$", before):
                 continue
         if last is None:
-            if reason not in ("literal", "negated", "offset"):
+            if reason not in ("literal", "negated", "offset", "arm", "armMagnitude"):
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
@@ -113,6 +170,14 @@ def rewrite(src):
             src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
+        if reason == "arm":
+            key = tuple(sorted(caller.items()))
+            arms.setdefault(span, {}).setdefault(key, set()).add(ty)
+            continue
+        if reason == "armMagnitude":
+            expr = raw.get(span[1]) or src.text[start:span[1]]
+            magnitudes[span].add(ty if _fixed_encoding(expr, caller) else None)
+            continue
         if reason == "offset":
             expr = raw[span[1]] or src.text[start:span[1]]
             offsets.setdefault(span, set()).add(ty if _fixed_encoding(expr, caller) else None)
@@ -147,10 +212,27 @@ def rewrite(src):
         else:
             src.review(span[0], "pass an integer literal for this numeric offset in each expansion")
 
-    for ((start, end), shift), (types, aliases) in casts.items():
+    mixed = {}
+    for span, instances in arms.items():
+        widths = set().union(*instances.values())
+        if (span, False) in casts and "word" in widths and len(widths) > 1:
+            mixed[span] = instances
+    selected = _choice_types(src, mixed)
+    for (span, shift), (types, aliases) in casts.items():
+        start, end = span
         # A bare shift with a word count needs no draft cast. Its narrower
         # instances must use the template parameter even if all report u32.
-        if len(aliases) == 1 and types != {"word"}:
+        if not shift and span in selected:
+            ty = selected[span]
+            if span in negative:
+                # The word instance checked or wrapped the subtraction from zero.
+                values = magnitudes[span]
+                if len(values) == 1 and None not in values:
+                    src.replace(start, end, f"{ty}(-{values.pop()})")
+                else:
+                    src.review(start, "pass the negative literal for each selected type")
+                continue
+        elif len(aliases) == 1 and types != {"word"}:
             ty, = aliases
         elif len(types) == 1:
             ty, = types
