@@ -63,61 +63,66 @@ def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
   ObjectShape.layoutQuery p.records <| types.filter fun t =>
     (l.cProduct? t).any fun r => (t matches .array ..) || r.fields.any (!·.ty.isScalar)
 
-/-- Share exact declarations between the translation unit and its C header. -/
-def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape.layoutOf p.records))
-    (t : Ty) (header := false) : Result String := do
-  let name := l.ctype t
-  let public_ := l.isPublicObject t
-  let render (f : C.Objects.Declarations.Form) := f.declaration name public_
-  let (decl, projection) ← match t with
-    | .array n e => pure (render (.array (l.ctype e) n), none)
-    | .named n args => do
-      let some r := l.products[n]? | throw s!"unknown product {n}"
-      if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
-      let labels := l.labels t
-      let typed := r.fieldsAt args
-      let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
-        ⟨l.ctype f.ty, labels.field i⟩
-      let projection := if header && public_ then
-          HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
-        else none
-      pure (render (.record (r.alignment.getD 1) fields), projection)
-    | _ => throw "expected a C product or array"
-  unless public_ do return decl
-  let size ← sizes.val t
-  let checks :=
-    ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
-      (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, {l.field t i}) == {offset}")).map
-      fun test => s!"static_assert({test}, \"Vive C object layout\");"
-  return String.intercalate "\n" (decl :: checks ++ projection.toList)
-
 /-- C and Rust carry the same discriminant before the union of active fields. -/
 def variantTagTypes (count : Nat) : String × String :=
   if count ≤ 256 then ("uint8_t","u8") else if count ≤ 65536 then ("uint16_t","u16") else ("size_t","usize")
 
-private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false)
-    (sizes : TypeQuery (ObjectShape.layoutOf p.records) := ⟨_,rfl⟩) : Result String := do
-  if let some host := l.hostBinding t then
-    let name := l.ctype t
-    return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
-      s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
-  let .named n args := t | throw "expected nominal type"
-  if let some record := l.products[n]? then
-    return ← objectDeclaration p l sizes t (header && record.vtable.isEmpty)
-  let some record := p.findRecord? n | throw s!"unknown type '{n}'"
-  if !record.cases.isEmpty then
-    let arms := (record.casesAt args).filterMap fun (_,arm) =>
-      let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
-      if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
-    let tagType := (variantTagTypes record.cases.length).1
-    let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
-    let header := if l.nullable.contains t then "" else tagType ++ " tag;"
-    return "typedef struct { " ++ header ++ union ++ "\n} " ++ l.ctype t ++ ";"
-  let fields := (← concreteFields p t).zipIdx.map fun (f,i) =>
-    "  " ++ l.ctype f.ty ++ " f" ++ toString i ++ ";"
-  let align := record.alignment.elim "" (fun a => s!"__attribute__((aligned({a}))) ")
-  return "typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
-    (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ l.ctype t ++ ";"
+private def variantDeclaration (l : Layout) (t : Ty) (r : Record) (args : List Ty) (name : String) :=
+  let arms := (r.casesAt args).filterMap fun (_,arm) =>
+    let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
+    if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
+  let tagType := (variantTagTypes r.cases.length).1
+  let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
+  let tag := if l.nullable.contains t then "" else tagType ++ " tag;"
+  "typedef struct { " ++ tag ++ union ++ "\n} " ++ name ++ ";"
+
+private def privateHeader (r : Record) (name decl : String) (fields : List String) :=
+  let shape := if r.cases.isEmpty then [toString (r.alignment.getD 1)] else
+    ["variant", toString r.cases.length] ++ r.cases.map (fun (_,count) => toString count)
+  let key := recordGuard name (shape ++ fields)
+  -- C++ readers use the same anonymous arm structs as the C11 worker.
+  let qualifier := if r.cases.isEmpty then "" else "__extension__ "
+  String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, qualifier ++ decl, "#endif"]
+
+/-- Products share a typedef printer. Private fields are indexed, and a
+    public object also carries its checked geometry and optional projection. -/
+def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape.layoutOf p.records))
+    (t : Ty) (header := false) (project := header) : Result String := do
+  let name := l.ctype t
+  let public_ := l.isPublicObject t
+  let (decl, fields, projection) ← match t with
+    | .array n e =>
+      let form := C.Objects.Declarations.Form.array (l.ctype e) n
+      pure (form.declaration name (public_ || header), [], none)
+    | .named n args => do
+      let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
+      if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
+      if let some host := l.hostBinding t then
+        let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
+          s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
+        return if header then privateHeader r name decl [] else decl
+      if r.isHostOwned then throw s!"opaque host type '{n}' has no concrete fields"
+      if !r.cases.isEmpty then
+        let decl := variantDeclaration l t r args name
+        return if header then privateHeader r name decl ((r.fieldsAt args).map (l.ctype ·.ty)) else decl
+      let labels := l.labels t
+      let typed := r.fieldsAt args
+      let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
+        ⟨l.ctype f.ty, labels.field i⟩
+      let form := C.Objects.Declarations.Form.record (r.alignment.getD 1) fields
+      let decl := form.declaration name public_
+      if header && !public_ then return privateHeader r name decl (fields.map (·.type_))
+      let projection := if project && public_ then
+          HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
+        else none
+      pure (decl, fields, projection)
+    | _ => throw "expected a C product or array"
+  unless public_ do return decl
+  let size ← sizes.val t
+  let offsets := fields.zipWith (fun f offset => s!"offsetof({name}, {f.name}) == {offset}") size.offsets
+  let checks := ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++ offsets).map
+      fun test => s!"static_assert({test}, \"Vive C object layout\");"
+  return String.intercalate "\n" (decl :: checks ++ projection.toList)
 
 private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
   "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *" ++ param ++ ")"
@@ -200,27 +205,6 @@ def headerTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
     | t => typeDependencies p t
   return types
 
-/-- A resident accessed through a shared pointer must have the same C++ type
-    in every inline entry. Reuse the compiled worker's declaration and give
-    each entry an alias. Dependencies precede their enclosing product. -/
-def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
-  let worker := {l with namePrefix := "vv_", separate := true}
-  let name := worker.ctype t
-  let decl ← match t with
-    | .array n elem =>
-      pure ((C.Objects.Declarations.Form.array (worker.ctype elem) n).declaration name true)
-    | .named n args => do
-      let some record := p.findRecord? n | throw s!"unknown type '{n}'"
-      let fields := (record.fieldsAt args).map fun f => worker.ctype f.ty
-      let shape := if record.cases.isEmpty then [toString (record.alignment.getD 1)] else
-        ["variant", toString record.cases.length] ++ record.cases.map (fun (_,count) => toString count)
-      let key := recordGuard name (shape ++ fields)
-      -- C++ readers use the same anonymous arm structs as the C11 worker.
-      let qualifier := if record.cases.isEmpty then "" else "__extension__ "
-      pure (String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, qualifier ++ (← emitRecord p worker t), "#endif"])
-    | _ => throw "expected a private product"
-  return if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
-
 def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
   let drops := b.stores.zipIdx.map fun (ty,i) =>
     let storage := l.ctype ty
@@ -281,13 +265,18 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
     if locate && l.isPublicObject t then .named (objectName t) text else {text}
   let sizes := l.objectSizes p l.types
   let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
-    if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
-      return some {text := ← headerProduct p l t}
     match t with
-    | .array .. => return some (declare t (← objectDeclaration p l sizes t))
+    | .array .. | .named .. =>
+      -- Residents shared by inline entries need a single C++ type.
+      if shared.contains t && !l.isPublicObject t then
+        let worker := {l with namePrefix := "vv_", separate := true}
+        let name := worker.ctype t
+        let decl ← objectDeclaration p worker sizes t true
+        let text := if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
+        return some {text}
+      return some (declare t (← objectDeclaration p l sizes t false locate))
     | .arrayPrefix n elem =>
       return some {text := "typedef struct { " ++ l.ctype (.array n elem) ++ " f0; size_t len; } " ++ l.ctype t ++ ";"}
-    | .named .. => return some (declare t (← emitRecord p l t locate sizes))
     | .ref e =>
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}

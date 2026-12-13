@@ -147,7 +147,7 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
   let sizes := l.objectSizes p types
   for t in types do
     if !(t matches .named .. | .array ..) then continue
-    let text ← if l.isPublicObject t then objectDeclaration p l sizes t true else headerProduct p l t
+    let text ← objectDeclaration p l sizes t true
     out := out.push (.named (l.ctype t) text)
   return out.toList ++ aliases p l types
 
