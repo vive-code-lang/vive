@@ -47,7 +47,7 @@ private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditRe
       if let some editor := (← get).editor? then leaveEdit site editor ok args
       else finish site ok
 
-def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
+def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Unit) : Read Context := do
   let ctx ← read
   let b ← liftM (header.read (← syntaxContext) Surface.Frame.Closure.binding)
   let owner := ctx.source.declaration.procedure.get!.name
@@ -60,6 +60,11 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
   let r := inherited (← get) ctx h storage
+  let h ← if h.needsResultType then do
+      let (inner,start) ← liftM (child ctx h r)
+      let (ty,_) ← liftM ((expressionType.run inner).run start)
+      pure (h.withResultType ty)
+    else pure h
   let (inner,start) ← liftM (child ctx h r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]

@@ -520,7 +520,7 @@ pub fn caller n other, data:bytes -> ordinal priority payload
   a b:u8 := u8(x)?
   return word(a) +% word(b)
 pub fn caller(word:word) -> ok wide shifted:word
-  step := fn(v:word):word => v +% 1
+  step := fn(v:word) => v +% 1
   shifted = 100 +% step(word(word))?
   if try invoke extend(word, wide)
     return 1, wide, shifted

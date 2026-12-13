@@ -589,7 +589,10 @@ still requires its call site to be unreachable in the assembled graph.
 
 The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
 connect lexical place lookups, closure captures and nested bindings to
-the Surface parser’s scope. The
+the Surface parser’s scope. For a local `step := fn(x:u8) => x +% n`,
+the [framed reader](../Vive/Compiler/Correspondence/Framed/Closures.lean)
+uses the types of `x` and the captured `n` to recover the result before
+checking the lifted procedure. The
 [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
 When an imported fragment calls a private helper, the

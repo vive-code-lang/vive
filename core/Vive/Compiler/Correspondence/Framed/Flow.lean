@@ -150,6 +150,15 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
 private def openInputs : Read Unit := do
   (← read).source.body.logical.openings.forM namePlace
 
+/-- An expression body has one synthetic return. Read its value with
+    the lexical inputs, captures and earlier local functions in scope. -/
+private def expressionType (body : List Flow) : Read String := do
+  let [.atom (_ :: words)] := body | throw "expected a local expression body"
+  openInputs
+  let expr ← liftM (Phrase.read (← syntaxContext) words Surface.Frame.valueExpression)
+  let ty ← (term expr).toInput.typeHint true
+  return (← read).calls.nominals.resolve (Surface.Frame.unanchored ty)
+
 def interpret (flow : List Flow) : Read Unit :=
   match flow with
   | [] => pure ()
@@ -159,7 +168,7 @@ def interpret (flow : List Flow) : Read Unit :=
       let owned := header.head?.any (·.val.text == "using") &&
         !header[1]?.any (fun t => [":",":="].contains t.val.text)
       let key := if owned then Surface.Frame.Logical.Layout.Line.usingName header.tokens.toArray 0 else 0
-      let ctx ← defineLocal (header.drop key) (openInputs *> interpret body)
+      let ctx ← defineLocal (header.drop key) (expressionType body) (openInputs *> interpret body)
       return ← withReader (fun _ => ctx) do
         if owned then atom (header.take (key+1))
         interpret rest
