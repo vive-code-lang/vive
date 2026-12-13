@@ -19,3 +19,17 @@ run_cmd
   let d ← IO.ofExcept (WordProcedure.certifyFile edited "rounded")
   if (Expression.certify c.source d.proc).isOk then
     throwError "accepted checked addition in place of wrapping addition"
+
+run_cmd
+  let files := fun target => Vive.Source.Files.embedded [
+    ("client.vive","import \"ops.vive\" as lane\npub fn step(n:word):word => " ++ target),
+    ("ops.vive","pub fn avg(a b bits:word):word\n  guard a != 0\n  return a")]
+  let packed ← IO.ofExcept (WordProcedure.certifyFile (← IO.ofExcept (files "lane.avg(n,3,8)")) "step")
+  let quoted ← IO.ofExcept (ViveProofs.Surface.certify (← IO.ofExcept (files "lane.`avg`(n,3,8)?")) "step")
+  let source ← IO.ofExcept (WordProcedure.authored quoted)
+  unless packed.checked.answer #[some (.word 17),none] == some 10 do
+    throwError "wrong packed average"
+  let some worker := quoted.selected.graph.findProc? "step" | throwError "missing quoted caller"
+  discard <| IO.ofExcept (Expression.certify source worker)
+  if (Expression.certify source packed.proc).isOk || (Expression.certify packed.source worker).isOk then
+    throwError "interchanged a packed operation and a quoted module call"

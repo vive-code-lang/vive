@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Tables
-import Vive.Core.IR.Lanes.Syntax
+import Vive.Surface.Lanes
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link.Frame
@@ -22,8 +22,8 @@ def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do
 
 def invoke (c : Source) (token : Surface.Token) (args : Array Surface.Expr)
     (values : List Symbol) : Build Symbol := do
-  if let some op := c.packed? token then return ← packed op values
-  let some (target,types) := c.names[token.text]? | throw s!"unknown expression callee '{token.text}'"
+  if let some op := Surface.Lanes.parse? token then return ← packed op values
+  let some (target,types) := c.callee? token | throw s!"unknown expression callee '{token.text}'"
   let t ← push (.call target (values ++ [.vacant]))
   for (ty,i) in types.zipIdx do
     if ty matches .bytes | .mutbytes then

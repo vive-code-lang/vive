@@ -124,8 +124,8 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
          "At least two Reference steps"]
       else ownership graph q.decl.name checks
-    if let .ok c := s.expression input then
-      if let .ok cert := Expression.certify (c.concrete named) q then return rows (expressions cert) owned
+    if let .ok c := s.expression input named then
+      if let .ok cert := Expression.certify c q then return rows (expressions cert) owned
     if transitive then return rows (control true) owned
     match Frame.certify s input graph named q with
     | .ok _ => return rows (control false) owned

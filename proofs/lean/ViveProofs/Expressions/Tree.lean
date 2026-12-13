@@ -108,7 +108,7 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
     obtain ⟨last, post, finish⟩ := op_
     refine ⟨first ++ last, pre.trans post, ?_⟩
     intro env vars size binds
-    simp [eval, packed_name chosen, unary, width]
+    simp [eval, chosen, unary, width]
     exact Simulates.bind (run size binds) fun next val => finish next.size val rfl
   | packedBinary chosen binary width left right l r =>
     obtain ⟨x,t,y,u,left_,right_,op_⟩ := packed_binary chosen binary width built
@@ -117,7 +117,7 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
     obtain ⟨last, post, finish⟩ := op_
     refine ⟨first ++ (mid ++ last), pre.trans (middle.trans post), ?_⟩
     intro env vars size binds
-    simp [eval, packed_name chosen, binary, width]
+    simp [eval, chosen, binary, width]
     exact Simulates.bind (run size binds) fun next val =>
       Simulates.bind (runMore next.size (Binds.emitted binds pre next)) fun more rhs =>
         finish more.size (more.holds val) rhs

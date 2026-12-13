@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Expression.Source
 import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Compiler.Correspondence.Selection.Instances
 
 /-! Read a single-result logical frame as a word expression. -/
 namespace Vive.Compiler.Correspondence
@@ -25,7 +26,8 @@ private def expressionRows (places : List String) (frame : Surface.Frame.Body) :
 
 /-- Interpret word-valued logical returns with the arithmetic mode at the
     defining site, including a local override of the enclosing file. -/
-def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expression.Source := do
+def Frame.Source.expression (s : Frame.Source) (input : Checked) (named : Selection.Names) :
+    Result Expression.Source := do
   if s.enclosing.isSome then throw "lifted commands must be read in their enclosing scope"
   let logical := s.body.logical
   let ps ← s.ports
@@ -38,14 +40,16 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expres
     let place : Link.Place := ⟨a.ty,true,true,true,a.value,none,none,none⟩
     pure (a.name,place)
   let body ← expressionRows (ps.map (·.name)) s.body
-  let mut names := {}
-  for token in s.body.tokens do
-    let some target := s.resolve token.text | continue
-    let some q := input.findProc? target | continue
-    let some out := q.decl.args.getLast? | continue
-    if out.ty != Ty.word || out.live then continue
+  let callee? := fun (t : Surface.Token) => do
+    guard (!t.isIntrinsic && !t.isConstructor && !t.isReceiver)
+    let target ← s.resolve t.text
+    let symbol ← Selection.symbolOf named ⟨target,[]⟩
+    let q ← input.findProc? target
+    let out ← q.decl.args.getLast?
+    guard (out.ty == Ty.word && !out.live)
     let args := q.decl.args.dropLast.map (·.ty)
-    if args.all accepts then names := names.insert token.text (target,args)
-  return {params := params.toArray,body,names,wrapping := logical.arithmetic.word == .wrapping}
+    guard (args.all accepts)
+    return (symbol,args)
+  return {params := params.toArray,body,callee?,wrapping := logical.arithmetic.word == .wrapping}
 
 end Vive.Compiler.Correspondence

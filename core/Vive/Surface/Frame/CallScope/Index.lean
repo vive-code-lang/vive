@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Lanes.Syntax
 import Vive.Source.Exports.Data
 import Vive.Source.Float
 import Vive.Source.Reachable
@@ -9,6 +8,7 @@ import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Tables
+import Vive.Surface.Lanes
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.TypeNames
 
@@ -213,7 +213,7 @@ private def scalarBuiltin (name : String) :=
   ["min","max","clz","ctz","sext","sar","mulhi"].contains name
 
 def wordBuiltin (t : Token) :=
-  scalarBuiltin t.text || (t.isIntrinsic && (Core.IR.LaneOp.parse? t.text).isSome)
+  scalarBuiltin t.text || (Lanes.parse? t).isSome
 
 def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
 

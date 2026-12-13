@@ -5,11 +5,6 @@ import ViveProofs.Arithmetic.Packed.Admission
 namespace ViveProofs.Expressions
 open Vive.Core Vive.Compiler.Correspondence
 
-theorem packed_name (chosen : Expression.Source.packed? c token = some fn) :
-    Vive.Surface.Lanes.parse? token = some fn := by
-  unfold Expression.Source.packed? at chosen
-  split at chosen <;> first | assumption | contradiction
-
 private theorem packed_fits (h : IR.LaneWidth.ofBits? bits = some w) : bits < 2 ^ 64 := by
   rw [(IR.LaneWidth.ofBits?_iff ..).mp h]
   cases w <;> decide
@@ -24,7 +19,7 @@ private theorem packed_computes (fn : IR.LaneOp) (w : IR.LaneWidth) (s : Express
   rw [same]
   exact binary_computes ..
 
-theorem packed_unary (chosen : Expression.Source.packed? c token = some fn)
+theorem packed_unary (chosen : Vive.Surface.Lanes.parse? token = some fn)
     (unary : fn.unary) (width : IR.LaneWidth.ofBits? bits = some w)
     (built : (Expression.expr c (.call token ⟨[a, .literal site bits]⟩)).run s = .ok (sym, st)) :
     ∃ x t, (Expression.expr c a).run s = .ok (x, t) ∧
@@ -37,7 +32,7 @@ theorem packed_unary (chosen : Expression.Source.packed? c token = some fn)
   cases end_
   exact ⟨x, t, left, packed_computes ..⟩
 
-theorem packed_binary (chosen : Expression.Source.packed? c token = some fn)
+theorem packed_binary (chosen : Vive.Surface.Lanes.parse? token = some fn)
     (binary : fn.unary = false) (width : IR.LaneWidth.ofBits? bits = some w)
     (built : (Expression.expr c (.call token ⟨[a, b, .literal site bits]⟩)).run s = .ok (sym, st)) :
     ∃ x t y u, (Expression.expr c a).run s = .ok (x, t) ∧ (Expression.expr c b).run t = .ok (y, u) ∧

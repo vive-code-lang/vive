@@ -12,39 +12,39 @@ namespace ViveProofs.Expressions
 open Vive.Surface (Expr)
 open Vive.Core Vive.Core.Reference Vive.Compiler.Correspondence
 
-private def readTree (c : Expression.Source) (e : Expr) : Option (PLift (WordTree c e)) :=
+private def readTree (e : Expr) : Option (PLift (WordTree e)) :=
   match e with
   | .name _ => some ⟨.name⟩
   | .literal .. => some ⟨.literal⟩
-  | .unary _ a => do return ⟨.unary (← readTree c a).down⟩
-  | .binary _ a b => do return ⟨.binary (← readTree c a).down (← readTree c b).down⟩
+  | .unary _ a => do return ⟨.unary (← readTree a).down⟩
+  | .binary _ a b => do return ⟨.binary (← readTree a).down (← readTree b).down⟩
   | .call t ⟨[a,.literal _ bits]⟩ => do
-    let ⟨fn, chosen⟩ ← (c.packed? t).attach
+    let ⟨fn, chosen⟩ ← (Vive.Surface.Lanes.parse? t).attach
     let ⟨_, width⟩ ← (IR.LaneWidth.ofBits? bits).attach
-    if unary : fn.unary then return ⟨.packedUnary chosen unary width (← readTree c a).down⟩ else none
+    if unary : fn.unary then return ⟨.packedUnary chosen unary width (← readTree a).down⟩ else none
   | .call t ⟨[a,b,.literal _ bits]⟩ => do
-    let ⟨fn, chosen⟩ ← (c.packed? t).attach
+    let ⟨fn, chosen⟩ ← (Vive.Surface.Lanes.parse? t).attach
     let ⟨_, width⟩ ← (IR.LaneWidth.ofBits? bits).attach
     if binary : fn.unary = false then
-      return ⟨.packedBinary chosen binary width (← readTree c a).down (← readTree c b).down⟩
+      return ⟨.packedBinary chosen binary width (← readTree a).down (← readTree b).down⟩
     else none
-  | .propagate _ (.call t args) => do return ⟨.propagate (← readTree c (.call t args)).down⟩
+  | .propagate _ (.call t args) => do return ⟨.propagate (← readTree (.call t args)).down⟩
   | _ => none
 termination_by sizeOf e
 
-private def readBlock (c : Expression.Source) : (ss : List Framed.Statement) → Option (PLift (WordBlock c ss))
-  | [.returnValues true [e]] => do return ⟨.ret (← readTree c e).down⟩
-  | .assign _ _ e :: ss => do return ⟨.assign (← readTree c e).down (← readBlock c ss).down⟩
+private def readBlock : (ss : List Framed.Statement) → Option (PLift (WordBlock ss))
+  | [.returnValues true [e]] => do return ⟨.ret (← readTree e).down⟩
+  | .assign _ _ e :: ss => do return ⟨.assign (← readTree e).down (← readBlock ss).down⟩
   | _ => none
 
 structure WordProcedure (c : Expression.Source) (q : CheckedProc) where
   translation : Expression.Certificate c q
-  fragment : WordBlock c c.body
+  fragment : WordBlock c.body
   params : c.params.all (·.2.ty == .word)
 
 /-- Classify the original expression tree of a checked translation. -/
 def fromExpression (cert : Expression.Certificate c q) : Result (WordProcedure c q) := do
-  let some fragment := readBlock c c.body | throw "requires assignments and a return of word expressions"
+  let some fragment := readBlock c.body | throw "requires assignments and a return of word expressions"
   if params : c.params.all (·.2.ty == .word) then return ⟨cert,fragment.down,params⟩
   else throw "requires unsigned word parameters"
 
@@ -74,8 +74,7 @@ namespace WordProcedure
     expression names exactly as in the selected graph. -/
 def authored (tr : ViveProofs.Surface.Translation files root) : Result Expression.Source := do
   let s ← fileSources files tr.input root
-  let c ← s.expression tr.input
-  return c.concrete tr.selected.named
+  s.expression tr.input tr.selected.named
 
 /-- An expression certificate tied to the source files and selected
     root. `checked.exec` gives its word result for every input tuple. -/
