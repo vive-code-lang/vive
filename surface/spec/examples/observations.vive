@@ -36,6 +36,10 @@ pub record Cell repr C ready:bool score:u16 derive copy forget
 
 pub fn score(rows:view<Cell>, i:word):u16 => rows[i].score
 
+pub fn read_cell(rows:view<Cell>, i:word) -> value:Cell ! original:view<Cell>
+  on fail fail rows
+  return rows[i]
+
 pub fn initialize(edit rows:mutview<Cell>, i:word):u16
   rows[0] = Cell(true, 258)
   return score(rows, i)?

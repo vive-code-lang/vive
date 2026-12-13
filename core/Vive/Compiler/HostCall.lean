@@ -70,23 +70,11 @@ inductive Value where
   | bytes (data : ByteArray) (writable : Bool)
   | span (data : Array UInt64)
   | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
+  | object (shape : ObjectShape) (data : Reference.Value)
 
 structure Argument where
   name : String
   value : Value
-
-def Argument.input (a : Argument) : HostInput :=
-  match a.value with
-  | .word _ n => .word n
-  | .boolean b => .boolean b
-  | .fp p bits => .fp p bits
-  | .bytes data writable => if writable then .mutbytes data else .bytes data
-  | .span data => .span data.toSubarray
-
-def Argument.word? (a : Argument) : Option UInt64 :=
-  match a.value with
-  | .word _ n => some n
-  | _ => none
 
 def Argument.byteRegion (a : Argument) : Option Bool :=
   match a.value with
@@ -120,12 +108,18 @@ def windowStride (records : List Record) : Ty → Result Nat
 /-- Raw bytes arrive in storage order. Typed windows count complete elements. -/
 def Argument.bind (a : Argument) (records : List Record) (ty : Ty) (regions : Array ByteArray) :
     Result (Reference.Value × Array ByteArray) := do
-  if ty.isTypedView then
-    let .bytes data _ := a.value | throw s!"{a.name} expects bytes"
+  let atom := fun (x : HostInput) => x.bindAtom ty regions
+  match a.value with
+  | .word _ n => atom (.word n)
+  | .boolean b => atom (.boolean b)
+  | .fp p bits => atom (.fp p bits)
+  | .span data => atom (.span data.toSubarray)
+  | .object _ value => return (value,regions)
+  | .bytes data writable =>
+    unless ty.isTypedView do return ← atom (if writable then .mutbytes data else .bytes data)
     let stride ← windowStride records ty
     unless data.size % stride == 0 do throw s!"{a.name} needs whole {stride}-byte elements"
     return (.byteView ⟨regions.size,0,data.size / stride⟩,regions.push data)
-  a.input.bindAtom ty regions
 
 end HostCall
 
@@ -142,17 +136,11 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
   let exits := d.hostResults (← d.hostEntryResults (objects := true))
-  unless exits.fields.all (fun (s,_) => s.ty.hostResultRep?.isSome || s.ty.isWindow) do
-    throw "use an external oracle for this result ABI"
   let label := d.hostLabel
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read {s with name := label s.name} value
   return ⟨args,exits,d.args.zipIdx.filter (·.1.hostEdit),label⟩
-
-def prepare (p : Checked) (root : String) (inputs : List String)
-    (names : String → Option String := fun _ => none) : Result HostCall :=
-  prepareWith p root inputs (fun s x => Argument.prepare s x names)
 
 /-- Values from just the selected exit and all persistent edits. -/
 structure Observation where

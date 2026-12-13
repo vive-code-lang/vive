@@ -23,11 +23,17 @@ private structure ReferenceProbe where
   abi : HostCall
   observed : HostCall.Observation
   windows : HostCall.Windows
+  objects : Std.HashMap Ty ObjectShape
   failure : Option ProbeFailure
   ns : Nat
 
 private def observe (entry : Root) (r : Request) : ExceptT String IO ReferenceProbe := do
   let abi ← liftExcept (HostCall.prepare entry.program entry.name r.inputs entry.typeLabel)
+  let mut objects : Std.HashMap Ty ObjectShape := {}
+  for (s,_) in abi.results.fields ++ abi.edits do
+    unless s.ty.hostResultRep?.isSome || s.ty.isWindow || objects.contains s.ty do
+      let shape ← liftExcept (HostCall.objectShape entry.program.records s.ty false)
+      objects := objects.insert s.ty shape
   let start ← IO.monoNanosNow
   let host ← liftExcept (prepareHostEntry entry.program entry.name true)
   let (stop,mem) ← liftExcept (abi.invoke host 100000 {})
@@ -43,7 +49,7 @@ private def observe (entry : Root) (r : Request) : ExceptT String IO ReferencePr
         let stride ← liftExcept (HostCall.windowStride host.program.records s.ty)
         windows := windows.insert i ⟨input,first,n,n*stride⟩
   let difference := r.expected.bind fun j => abi.expectedDifference j observed
-  return ⟨abi, observed, windows, difference.map (ProbeFailure.mk "reference"), elapsed⟩
+  return ⟨abi, observed, windows, objects, difference.map (ProbeFailure.mk "reference"), elapsed⟩
 
 structure ProbeRun where
   report : Json
@@ -57,11 +63,8 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
   let name ← if guards && r.worker.isSome then
     (·.worker) <$> IO.ofExcept (entry.select r.worker)
     else pure entry.name
-  let (unit,worker,alignment) ← IO.ofExcept <| entry.cExport r (byValue := !abi.results.no.isEmpty) fun lowering unit =>
-    -- Reference models aligned bases, including for a typed view opened over raw input.
-    let alignment := lowering.graph.records.foldl (fun a record =>
-      if lowering.layout.products.contains record.name then max a (record.alignment.getD 1) else a) 8
-    (unit,if guards then lowering.worker? name else none,alignment)
+  let (unit,worker,layout) ← IO.ofExcept <| entry.cExport r (byValue := !abi.results.no.isEmpty) fun lowering unit =>
+    (unit,if guards then lowering.worker? name else none,lowering.layout)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
   if let some path := r.saveC then IO.FS.writeFile path code
@@ -72,7 +75,8 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl ref.windows alignment unit.publicHeader)
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl
+      ref.windows ref.objects layout unit.publicHeader)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow
@@ -81,7 +85,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let execution ← IO.Process.output {cmd := exe.toString}
     let endRun ← IO.monoNanosNow
     let (native,callNs,nativeDifference) ← if execution.exitCode == 0 then do
-      let (value,ns,diff) ← IO.ofExcept (abi.native ref.observed execution.stdout)
+      let (value,ns,diff) ← IO.ofExcept (abi.native entry.program.records ref.objects ref.observed execution.stdout)
       pure (value,toJson ns,diff)
     else do
       let code := toJson execution.exitCode.toNat

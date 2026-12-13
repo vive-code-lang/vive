@@ -33,7 +33,7 @@ private partial def members (scalar : Ty → String → String → String) (shap
       members scalar field s!"{bytes} + {off}" s!"{value}.{labels.field i}" loadArrays depth (labels.child i) selected (i :: path)
     String.intercalate " " (actions.filter (!·.isEmpty))
 
-private def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape)
+def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape)
     (bytes value : String) (selected : ArrayPaths := {}) : String :=
   members (fun _ => move load) shape bytes value load (labels := labels) (selected := selected)
 

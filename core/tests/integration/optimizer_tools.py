@@ -246,7 +246,28 @@ def borrowed_results(tmp):
         assert run['match'] and run['native'] == dict(status='ok' if part else 'err', result=part,
                                                        mutableBytes=[[1, 204, 2, 1, 0, 187, 51, 68]]), run
     assert 'whole 4-byte elements' in opt('probe', source, 'cells', '--', 'hex:0102', '0', '1', fail=True)
+    for data, target in [('hex:01cc0201', dict(status='ok', result={'ready': True, 'score': 258})),
+                         ('hex:02cc0201', dict(status='err', result=None, error='hex:02cc0201'))]:
+        run = json.loads(opt('probe', source, 'read_cell', '--', data, '0'))
+        assert run['match'] and run['native'] == target, run
     raw = tmp/'raw.vive'
+    raw.write_text("""pub fn swap(edit xs:f32[2], publish:bool) -> value:f32[2]
+  first := xs[0]
+  xs[0] = xs[1]
+  xs[1] = first
+  guard publish
+  return xs
+""")
+    pair = ['bits:2147483648', 'bits:2143289344']  # Negative zero and a quiet NaN.
+    for publish in (True, False):
+        target = dict(status='ok' if publish else 'err', result=pair if publish else None, edits={'xs': pair})
+        run = json.loads(opt('probe', raw, 'swap', '--expect', json.dumps(target), '--',
+                             json.dumps(pair[::-1]), json.dumps(publish)))
+        assert run['match'] and run['native'] == target, run
+    wrong = dict(status='err', result=None, edits={'xs': pair[::-1]})
+    run = json.loads(opt('probe', raw, 'swap', '--expect', json.dumps(wrong), '--', json.dumps(pair[::-1]),
+                         'false', status=1))
+    assert run['firstDifference']['path'] == ['edits', 'xs', 0], run
     raw.write_text('pub fn open(src:bytes, start:word) -> row:view<u16>\n  view.open row src start 1 ?\n')
     for offset, expected in [('0', 'hex:abcd'), ('1', None)]:
         run = json.loads(opt('probe', raw, 'open', '--', 'hex:abcdef', offset))

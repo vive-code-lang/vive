@@ -305,7 +305,7 @@ For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, t
 
 The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Both `./dev probe` and `./dev opt probe` accept `--runtime DIR` to select the headers and `runtime.c` for this run. Pass it again when replaying a saved case. With `./dev probe --assembly`, the saved assembly uses the same headers.
 
-The probe compares the exit, its ordered payload and all scalar and byte edits. If the declaration returns values on refusal, the probe calls a struct-returning wrapper and checks those values under `error`. Otherwise it uses the pointer wrapper and checks that refusal preserves every output sentinel. See [named host results](../bench/host-results/README.md).
+The probe compares the exit, its ordered payload and all persistent edits. If the declaration returns values on refusal, the probe calls a struct-returning wrapper and checks those values under `error`. Otherwise it uses the pointer wrapper and checks that refusal preserves every output sentinel. See [named host results](../bench/host-results/README.md).
 
 Try the [packet reader](../../surface/spec/examples/observations.vive) to check a loan.
 
@@ -313,15 +313,23 @@ Try the [packet reader](../../surface/spec/examples/observations.vive) to check 
 ./dev opt probe surface/spec/examples/observations.vive packet -- hex:0003410042 0
 ```
 
-Both reports should contain `"result":"hex:410042"` and `"edits":{"pos":5}`. For a byte or typed window on either exit, the probe checks the length and address within the input before reading the bytes. A wrong interval gives a `window` difference even if the contents agree. Empty windows retain the parent’s address. For other object results, call the procedure from an entry that returns scalars or windows.
+Both reports should contain `"result":"hex:410042"` and `"edits":{"pos":5}`. For a byte or typed window on either exit, the probe checks the length and address within the input before reading the bytes. A wrong interval gives a `window` difference even if the contents agree. Empty windows retain the parent’s address.
 
-Typed inputs use `hex:` with complete elements. Reference uses little-endian storage. C uses native byte order. The caller aligns its input arrays for the reachable C layouts, as Reference assumes. Offsets inside a byte array still have to satisfy the element’s alignment. Try a subrange of two padded records.
+Typed window inputs use `hex:` with complete elements. Reference uses little-endian storage. C uses native byte order. The caller aligns its input arrays for the reachable C layouts, as Reference assumes. Offsets inside a byte array still have to satisfy the element’s alignment. Try a subrange of two padded records.
 
 ```sh
 ./dev opt probe surface/spec/examples/observations.vive cells -- hex:01cc112200bb3344 1 2
 ```
 
 The procedure edits the first record and returns the second. Expect `"result":"hex:00bb3344"` and `"mutableBytes":[[1,204,2,1,0,187,51,68]]`. The returned length is one element. Its snapshot includes all four bytes.
+
+Pass a public, copyable `repr C` record or fixed array as one JSON argument, such as `'{"ready":true,"score":258}'` or `'[1,2]'`. The probe compares initialized fields in results and edits on either exit. Try returning a record on success and the input window on refusal.
+
+```sh
+./dev opt probe surface/spec/examples/observations.vive read_cell -- hex:01cc0201 0
+```
+
+Both results contain `{"ready":true,"score":258}`. The record omits the padding byte `cc`. Index 1 refuses with `"error":"hex:01cc0201"`, including that byte. On a mismatch, `firstDifference.path` follows field names and array indices to the differing value. For other object results, use a wrapper that returns a supported value.
 
 Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 

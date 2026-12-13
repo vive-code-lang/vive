@@ -74,7 +74,23 @@ private partial def ofJson (rs : List Record) (names : String → Option String)
     let .str text := v | throw s!"{name} expects text"
     return ← (HostInput.text text).bindAtom t
   let arg ← Argument.ofJson {name,ty := t} v names
-  arg.input.bindAtom t
+  arg.bind rs t
+
+/-- The probe may open public snapshots with a concrete C layout. -/
+def objectShape (rs : List Record) (t : Ty) (input : Bool) : Result ObjectShape := do
+  let records := Foreign.snapshotRecords rs input
+  unless Foreign.admitsSnapshot records t do
+    throw s!"use an external oracle for {t.spelling} {if input then "inputs" else "results"}"
+  ObjectShape.ofType records t
+
+def prepare (p : Checked) (root : String) (inputs : List String)
+    (names : String → Option String := fun _ => none) : Result HostCall :=
+  prepareWith p root inputs fun s x => do
+    unless s.ty matches .array .. | .named .. do return ← Argument.prepare s x names
+    let shape ← objectShape p.records s.ty true
+    let json ← (JsonInput.parse x).mapError fun why => s!"{s.name}: {why}"
+    let (v,_) ← ofJson p.records names s.name s.ty json #[]
+    return ⟨s.name,.object shape v⟩
 
 /-- Encode an ABI carrier so a JSON reader can return it without losing bits. -/
 def scalarJson (t : Ty) (bits : UInt64) : Json :=
@@ -92,7 +108,7 @@ private def windowText (rs : List Record) (mem : Reference.Memory) (t : Ty)
   return data.foldl ByteLiterals.appendHexByte "hex:" view.start (view.start + view.length*size)
 
 /-- Serialize selected values before releasing their backing. -/
-private partial def encoded (rs : List Record) (mem : Reference.Memory) (t : Ty)
+partial def encoded (rs : List Record) (mem : Reference.Memory) (t : Ty)
     (v : Reference.Value) : Result Json := do
   if let some bits := Reference.ObjectCodec.raw? v then return scalarJson t bits
   if let .byteView view := v then return .str (← windowText rs mem t view)
