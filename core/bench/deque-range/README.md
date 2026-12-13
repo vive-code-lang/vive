@@ -8,7 +8,7 @@ Each GCC 13 and Clang 18 sanitizer build matched 5,704 Rust ranges, checked 6,00
 
 ## Resident traversal
 
-The benchmark constructs the deque with checked Vive code or Rust 1.88, sets aside the same middle element as a pivot, and times only the query. The wrapped layout pushes the first quarter in reverse onto the front so its logical order equals the contiguous layout. Each element comparison contributes to the output. Both payloads use the same keys. The owning element holds two heap-allocated words. [Vive workload](resident/workload.vive) · [Rust workload](resident/stock.rs) · [Fixture](resident/fixture.c)
+The benchmark constructs the deque with checked Vive code or Rust 1.88, sets aside the same middle element as a pivot, and times only the query. The [driver](resident/measure.py) resolves the constructor, traversal and release symbols from the manifest that accompanies the generated C. The wrapped layout pushes the first quarter in reverse onto the front so its logical order equals the contiguous layout. Each element comparison contributes to the output. Both payloads use the same keys. The owning element holds two heap-allocated words. [Vive workload](resident/workload.vive) · [Rust workload](resident/stock.rs) · [Fixture](resident/fixture.c)
 
 The table shows paired Vive/Rust ratios at 65,536 elements for a wrapped deque. The interior scans cover the middle three quarters, including both physical segments.
 

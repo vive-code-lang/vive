@@ -11,6 +11,8 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[2]
+sys.path.insert(0,str(CORE))
+from bench.host_oracle import export_workers
 sys.path.insert(0,str(CORE/"bench/owned-vector"))
 from paired_lifecycle import ARMS,CLOCK,LAYOUTS,SIZES,measure,write_ratios
 
@@ -53,7 +55,12 @@ def call(*args):
     return sp.check_output(list(map(str,args)),text=True)
 
 
-def build(out,support,*,workload=HERE,kinds=KINDS,fixture=HERE/"fixture.c"):
+def traversal(source, kind):
+    unit, names = export_workers(CORE, source, kind, "vive_" + kind, ["traverse"])
+    return unit, names["traverse"]
+
+
+def build(out,support,*,workload=HERE,kinds=KINDS,fixture=HERE/"fixture.c",emit=traversal):
     cc,rust=os.getenv("CC","clang-18"),os.getenv("RUSTC","rustc")
     cflags=["-O3","-std=c11","-march=x86-64-v3"]
     rflags=["--edition=2021","--crate-type=staticlib","-Copt-level=3","-Ctarget-cpu=x86-64-v3","-Cpanic=abort"]
@@ -63,9 +70,9 @@ def build(out,support,*,workload=HERE,kinds=KINDS,fixture=HERE/"fixture.c"):
     for kind in kinds:
         owner=kind.endswith("_owner")
         sub=out/kind;sub.mkdir(exist_ok=True)
-        symbol=call("lean","--run",support/"Worker.lean",workload/"workload.vive",kind,"traverse").strip()
+        unit,symbol=emit(workload/"workload.vive",kind)
         workers[kind]=symbol
-        (sub/"unit.c").write_text(call(CORE/".lake/build/bin/nativeC","export",workload/"workload.vive",kind,"vive_"+kind))
+        (sub/"unit.c").write_text(unit)
         call(cc,*cflags,"-I",CORE/"runtime","-I",sub,f"-DOWNER={int(owner)}",f"-DTRAVERSE={symbol}",
              "-DVIVE_OBSERVE=0","-c",fixture,"-o",sub/"vive.o")
         call(rust,*rflags,*(["--cfg","owner"] if owner else []),workload/"stock.rs","-o",sub/"stock.a")
@@ -107,7 +114,7 @@ def check(out,*,workload=HERE,kinds=KINDS,modes=MODES,oracle=expected):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--support",type=Path,default=CORE/"bench/slice-match/query-only",help="checked worker resolver and same common bridge from ddfb0e01")
+    p.add_argument("--support",type=Path,default=CORE/"bench/slice-match/query-only",help="directory containing the resident timing bridge")
     p.add_argument("--out",type=Path,required=True);p.add_argument("--cpu",type=int)
     args=p.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     build(out,args.support.resolve());check(out)

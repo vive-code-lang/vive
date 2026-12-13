@@ -8,13 +8,12 @@ struct fixture { RING ring; };
 
 struct fixture *state_make(uint64_t n, uint64_t mode) {
     struct fixture *s = malloc(sizeof *s);
-    assert(s && MAKE(&s->ring, &n, &mode));
+    assert(s && MAKE(&s->ring, n, mode));
     return s;
 }
 
 bool state_query(const struct fixture *s, uint64_t mode, uint64_t *result) {
-    const RING *root = &s->ring;
-    return TRAVERSE(&root, &mode, result);
+    return TRAVERSE(&s->ring, mode, result);
 }
 
 void state_drop(struct fixture *s) {

@@ -5,12 +5,12 @@ from itertools import product
 from pathlib import Path
 import argparse
 import json
-import re
 import sys
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE))
+from bench.host_oracle import export_workers, worker_declaration
 runner = import_module("bench.slice-chunks.traversal.measure")
 KINDS = ("range_word", "range_owner")
 MODES = range(16)
@@ -43,19 +43,18 @@ def expected(n, mode):
 
 def build(out):
     support = CORE / "bench/slice-match/query-only"
-    source = HERE / "workload.vive"
     records = {}
-    for kind in KINDS:
-        sub = out / kind
-        sub.mkdir(exist_ok=True)
-        ops = {}
-        for op, proc in [("MAKE", "make_" + kind.split("_")[1]), ("RELEASE", "release")]:
-            ops[op] = runner.call("lean", "--run", support / "Worker.lean", source, kind, proc).strip()
-        unit = runner.call(CORE / ".lake/build/bin/nativeC", "export", source, kind, "vive_" + kind)
-        ring = re.search(rf"static inline (?:bool|int) {ops['MAKE']}\((vv_type_[0-9]+) \*restrict a0,", unit).group(1)
-        (sub / "ring.h").write_text(f"#define RING {ring}\n" + "".join(f"#define {k} {v}\n" for k, v in ops.items()))
+
+    def emit(source, kind):
+        make = "make_" + kind.split("_")[1]
+        unit, names = export_workers(CORE, source, kind, "vive_" + kind, [make, "traverse", "release"])
+        ring = worker_declaration(unit, names["release"])[2].split()[0]
+        ops = dict(MAKE=names[make], RELEASE=names["release"])
+        (out / kind / "ring.h").write_text(f"#define RING {ring}\n" + "".join(f"#define {k} {v}\n" for k, v in ops.items()))
         records[kind] = dict(ring=ring, **ops)
-    runner.build(out, support, workload=HERE, kinds=KINDS, fixture=HERE / "fixture.c")
+        return unit, names["traverse"]
+
+    runner.build(out, support, workload=HERE, kinds=KINDS, fixture=HERE / "fixture.c", emit=emit)
     (out / "deque-bindings.json").write_text(json.dumps(records, indent=2) + "\n")
 
 
