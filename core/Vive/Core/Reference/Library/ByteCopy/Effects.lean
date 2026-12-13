@@ -5,11 +5,11 @@ import Vive.Core.Reference.Library.ByteCopy.Code
     newly reserved space and advances the logical index. -/
 namespace Vive.Core.Reference.Library.ByteCopy
 
-def Mode.counter (k : Mode) := if k=.zero then 5 else 6
+def Mode.counter (k : Mode) := match k with | .zero => 5 | .buffer => 6 | .vector => 7
 def Mode.size (k : Mode) := match k with | .zero => 0 | .buffer => 4 | .vector => 5
-def Mode.value (k : Mode) := match k with | .zero => 4 | .buffer => 5 | .vector => 7
-def Mode.dst (k : Mode) := if k=.vector then 2 else 1
-def Mode.item (k : Mode) := if k=.vector then 4 else 2
+def Mode.value (k : Mode) := match k with | .zero => 4 | .buffer => 5 | .vector => 6
+def Mode.dst (k : Mode) := if k=.vector then 4 else 1
+def Mode.item (k : Mode) := if k=.vector then 8 else 2
 def Mode.guard (k : Mode) : Op := .cmp .lt (.reg k.counter) (.reg k.size)
 def Mode.fetch (k : Mode) : Op := if k=.zero then .set 4 (.reg 5) else .byteLoad k.value 0 (.reg k.counter) .u8
 def Mode.arg_ (k : Mode) : Arg := if k=.zero then .lit 0 else .reg k.value
@@ -20,8 +20,7 @@ def Mode.cell (k : Mode) (r : Request) (i : Nat) := some (Value.octet (k.bytes r
 def Mode.fetched (k : Mode) (r : Request) (i : Nat) := k.header r i (k.loaded r i)
 def Mode.narrowed (k : Mode) (r : Request) (i : Nat) := k.work r i i (k.loaded r i) (k.cell r i)
 def Mode.inserted (k : Mode) (r : Request) (i : Nat) := k.work r i (i+1) (k.loaded r i) none
-def Mode.update (k : Mode) (r : Request) (i : Nat) := k.work r i (i+1) (k.last r i) none
-def Mode.return_ (k : Mode) (r : Request) (i : Nat) := k.header r (i+1) (k.last r i)
+def Mode.return_ (k : Mode) (r : Request) (i : Nat) := k.header r (i+1) (k.loaded r i)
 
 variable {k : Mode} {r : Request} {i : Nat}
 local notation "after" => mem k r
@@ -60,12 +59,9 @@ theorem insert (h : i<r.len) : run_ (k.narrowed r i) after k.insert=.ok ⟨true,
   have grow : (k.items r i).push (.octet (k.bytes r i))=k.items r (i+1) := (advance ..).symm
   simp only [Mode.insert,runOp,old,val,room,↓reduceIte,grow,bind,Except.bind,pure,Except.pure]
   cases k <;> rfl
-theorem clean : run_ (Mode.vector.inserted r i) (mem .vector r) (.drop 7)=.ok ⟨true,Mode.vector.update r i,mem .vector r⟩ := by
-  have v : liveAt (Mode.vector.inserted r i) 7=.ok (.word (Mode.vector.bytes r i).toUInt64) := rfl
-  simp only [runOp,v,Reference.release,bind,Except.bind,pure,Except.pure]; rfl
-theorem bump : run_ (k.update r i) after k.bump=.ok ⟨true,k.return_ r i,after⟩ := by
-  have n : readArg (k.update r i) (.reg k.counter)=.ok i.toUInt64 := by cases k <;> rfl
-  have one : readArg (k.update r i) (.lit 1)=.ok 1 := rfl
+theorem bump : run_ (k.inserted r i) after k.bump=.ok ⟨true,k.return_ r i,after⟩ := by
+  have n : readArg (k.inserted r i) (.reg k.counter)=.ok i.toUInt64 := by cases k <;> rfl
+  have one : readArg (k.inserted r i) (.lit 1)=.ok 1 := rfl
   have eq : IR.Bin.add.eval i.toUInt64 1=(i+1).toUInt64 := by simp [IR.Bin.eval]
   simp only [Mode.bump,runOp,n,one,eq,bind,Except.bind,pure,Except.pure]; cases k <;> rfl
 

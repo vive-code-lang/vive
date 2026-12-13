@@ -62,8 +62,7 @@ def build : Adapter.Implementation (spec (mode zero)) p q where
     · exact ((refused body).before (prepared body reply)).extend (by omega)
     · have done := loop (p:=p) (r:=r) (i:=0) (last:=none) body r.len (Nat.zero_add _)
       have successful := done.before ((prepared body reply).trans (middle body))
-      have price : (mode zero).price=6 := by cases zero <;> rfl
-      exact successful.extend (by rw [price]; omega)
+      exact successful.extend (by omega)
 omit body
 def read? [DecidableEq Instr] (zero : Bool) (p : Checked) (q : CheckedProc) :=
   (body? q (code "" (mode zero)) (mode zero).slots).map fun body => build (zero:=zero) (p:=p) body.down

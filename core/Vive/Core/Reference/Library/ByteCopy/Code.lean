@@ -29,23 +29,20 @@ def code (name : String) : Mode → List Instr
     .step (.put 1 2) 11 3,.step (.bin .add 6 (.reg 6) (.lit 1)) 12 12,
     .jump 7,.ret true]
   | .vector => [
-    .step (.len 5 0) 1 1,
-    .step (.call name [] [5,3] []) 2 14,
-    .step (.init 2 (.reg 3)) 3 14,
-    .step (.set 6 (.lit 0)) 4 4,
-    .step (.cmp .lt (.reg 6) (.reg 5)) 5 11,
-    .step (.byteLoad 7 0 (.reg 6) .u8) 6 13,
-    .step (.scalar 4 (.octetOfWord (.reg 7))) 7 13,
-    .step (.put 2 4) 8 13,
-    .step (.drop 7) 9 9,
-    .step (.bin .add 6 (.reg 6) (.lit 1)) 10 10,
-    .jump 4,.step (.pack 1 [2,5]) 12 12,.ret true,
-    .step (.drop 2) 14 14,.ret false]
-def Mode.slots (k : Mode) := if k=.vector then 6 else 5
+    .step (.len 2 0) 1 1,
+    .step (.call name [] [2,3] []) 2 5,
+    .step (.init 4 (.reg 3)) 3 5,
+    .jump 6,.step (.drop 4) 5 5,.ret false,
+    .step (.len 5 0) 7 7,.step (.set 7 (.lit 0)) 8 8,
+    .step (.cmp .lt (.reg 7) (.reg 5)) 9 14,
+    .step (.byteLoad 6 0 (.reg 7) .u8) 10 4,
+    .step (.scalar 8 (.octetOfWord (.reg 6))) 11 4,
+    .step (.put 4 8) 12 4,.step (.bin .add 7 (.reg 7) (.lit 1)) 13 13,
+    .jump 8,.step (.pack 1 [4,2]) 15 15,.ret true]
+def Mode.slots (k : Mode) := if k=.vector then 7 else 5
 abbrev Shape (q : CheckedProc) (k : Mode) (name : String := "") := Body q (code name k) k.slots
-def Mode.enter (k : Mode) := if k=.vector then 4 else 7
-def Mode.end_ (k : Mode) := if k=.vector then 11 else 13
-def Mode.price (k : Mode) := if k=.vector then 7 else 6
+def Mode.enter (k : Mode) := if k=.vector then 8 else 7
+def Mode.end_ (k : Mode) := k.enter + 6
 def Mode.work (k : Mode) (r : Request) (i filled : Nat) (last cell : Option Value) : Slots :=
   let b := some (k.prefix_ r filled)
   let n := word r.count
@@ -53,14 +50,13 @@ def Mode.work (k : Mode) (r : Request) (i filled : Nat) (last cell : Option Valu
   match k with
   | .zero => #[n,b,cell,n,last,j,n]
   | .buffer => #[Bytes.view r.view,b,cell,n,n,last,j]
-  | .vector => #[Bytes.view r.view,none,b,word (k.capacity r).toUInt64,cell,n,j,last]
+  | .vector => #[Bytes.view r.view,none,n,word (k.capacity r).toUInt64,b,n,last,j,cell]
 def Mode.header (k : Mode) (r : Request) (i : Nat) (last : Option Value) := k.work r i i last none
 def Mode.loaded (k : Mode) (r : Request) (i : Nat) := if k=.zero then word i.toUInt64 else word (k.bytes r i).toUInt64
-def Mode.last (k : Mode) (r : Request) (i : Nat) := if k=.vector then none else k.loaded r i
 def mem (k : Mode) (r : Request) := (k.result r).2
 def started (k : Mode) (r : Request) (q : CheckedProc) (i : Nat) (last : Option Value) := (⟨q,k.enter,k.header r i last⟩ : Machine.Frame)
 def cycle (k : Mode) (r : Request) (q : CheckedProc) (i : Nat) (last : Option Value) (p : Checked) (n : Nat) :=
-  Machine.exec p r.policy (n+k.price) (started k r q i last) [] (mem k r)=
-    Machine.exec p r.policy n (started k r q (i+1) (k.last r i)) [] (mem k r)
+  Machine.exec p r.policy (n+6) (started k r q i last) [] (mem k r)=
+    Machine.exec p r.policy n (started k r q (i+1) (k.loaded r i)) [] (mem k r)
 
 end Vive.Core.Reference.Library.ByteCopy
