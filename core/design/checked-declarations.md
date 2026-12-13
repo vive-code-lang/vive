@@ -1347,6 +1347,11 @@ to read a saved row. In the `Vive.Core.Declarations` namespace,
 `Procedure.ofJson` and `Nominal.ofJson` return the published signature or
 a diagnostic. A saved signature does not establish admission of a linked body.
 
+A named integer has `kind` set to `domain` and a `name`. A declaration
+such as `domain Tag = u8` has `"storage":"u8"`. A declaration such as
+`domain Offset = -5..=9` has `"bounds":[-5,9]` with inclusive endpoints.
+An interval has no declared bit width.
+
 For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
 needs a valid view and checks that the field fits. The layout describes

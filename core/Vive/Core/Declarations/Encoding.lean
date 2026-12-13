@@ -14,6 +14,10 @@ def typeJson (t : Ty) : Value := match t with
   | .host (.record name) => object [("kind", .string "host-record"), ("name", encode name)]
   | .host (.slice elem) => unary "host-slice" (typeJson (.host elem.type))
   | .var name => object [("kind", .string "parameter"), ("name", encode name)]
+  | .integer (.fixed name rep) =>
+    object [("kind", .string "domain"), ("name", encode name), ("storage", encode rep.spelling)]
+  | .integer (.interval name lo hi) =>
+    object [("kind", .string "domain"), ("name", encode name), ("bounds", encode (lo,hi))]
   | .named "mutslice" [e] => unary "mutslice" (typeJson e)
   | .named name args => object [("kind", .string "nominal"), ("name", encode name),
       ("arguments", .array (args.map typeJson))]
@@ -28,7 +32,7 @@ def typeJson (t : Ty) : Value := match t with
   | .compact e => unary "compact" (typeJson e)
   | .ref e => unary "ref" (typeJson e)
   | .slice e => unary "slice" (typeJson e)
-  | .host .text | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
+  | .host .text | .boolean | .word | .octet | .integer (.structural _) | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
     object [("kind", encode t.spelling)]
 decreasing_by
   · cases elem <;> simp [HostView.Element.type]

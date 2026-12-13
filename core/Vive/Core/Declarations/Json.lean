@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Encoding
-import Vive.Core.TypeConstructors
+import Vive.Core.Aliases
 import Vive.JsonInput.Tree
 
 /-! The checked declaration interface and its structured types in Lean JSON. -/
@@ -43,6 +43,14 @@ private def readType (j : Lean.Json) (read : JsonInput.Part j → Result Ty) : R
     let .host (.slice e) := Ty.sharedSlice (← child ()) | throw "invalid checked host slice element"
     return .host (.slice e)
   | "parameter" => return .var (← j.getObjValAs? String "name")
+  | "domain" =>
+    let name ← j.getObjValAs? String "name"
+    let spec ← match JsonInput.member j "storage" with
+      | some rep => pure [← rep.val.getStr?]
+      | none => do
+        let (lo,hi) ← j.getObjValAs? (Int × Int) "bounds"
+        pure [toString lo,"..=",toString hi]
+    return .integer (← IntType.declared name spec)
   | "nominal" =>
     let name ← j.getObjValAs? String "name"
     let some args := JsonInput.member j "arguments" | throw s!"missing type arguments of '{name}'"

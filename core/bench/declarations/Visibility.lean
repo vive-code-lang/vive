@@ -1,6 +1,11 @@
 import Vive.Core.IR
+import Vive.Core.Declarations.Json
 
 namespace Vive.Core.Declarations
+
+-- Identical value ranges can have different bit-operation permissions.
+#guard [IntType.fixed "Offset" ⟨true,.u8⟩, .interval "Offset" (-128) 127].all fun d =>
+  (typeOfJson (Lean.toJson (typeJson (.integer d)))).toOption == some (.integer d)
 
 /-- Host-owned records and borrowed interfaces are opaque. A private record
     or resource can be opened only in its declaring module. -/
