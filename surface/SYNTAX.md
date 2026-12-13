@@ -3267,7 +3267,10 @@ For `x = 255`, this returns 510. With `expand Twice(word, n, x + 1)`,
 the addition in the argument uses bytes and refuses at 255. Write
 `word(x) + 1` to widen before adding.
 
-Pass every caller place that the body uses. In this example the
+Pass every caller place that the body uses, including the record
+opened by `with edit` or the collection in `edit rows[i] as row?`.
+If the body calls a local function from the caller, pass its name
+as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.
 
 ```vive

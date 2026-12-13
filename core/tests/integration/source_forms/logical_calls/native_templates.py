@@ -38,6 +38,45 @@ pub fn caller(x:word) -> a b c:word
 """, [WORD])
         self.assertEqual(observe(fn, 50), (8, 50, 58))
 
+    def test_fragment_call_keeps_its_binding(self):
+        source = """fn worker(n:word):word => n +% 17
+fragment Choose(place dst, syntax callback)
+  left := worker(2)?
+  dst = left +% callback(3)?
+namespace job
+  fn worker(n:word):word => n +% 43
+  fn named() -> value:word
+    expand Choose(value, worker)
+pub fn caller(base:word) -> a b c:word
+  worker := fn(n:word) => n +% base
+  expand Choose(a, worker)
+  return a, worker(4)?, job_named()?
+"""
+        self.assertEqual(observe(self.export(source, [WORD]), 10), (32, 14, 65))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.split("\n", 1)[1])
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "defining scope")
+
+    def test_fragment_editor_requires_an_input(self):
+        source = """record Pair x y:word derive copy forget
+fragment Update(place row, place buf)
+  with edit row as ..
+    edit buf[0] as cell?
+      cell = 3
+pub fn caller() -> a b c:word
+  row := Pair(1, 2)
+  buf:u8[2] := ..0
+  expand Update ..
+  return row.x, row.y, word(buf[0])
+"""
+        self.assertEqual(observe(self.export(source, [])), (1, 2, 3))
+        for name in ("row", "buf"):
+            inputs = "place buf" if name == "row" else "place row"
+            self.source.write_text(source.replace("place row, place buf", inputs))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 f"needs an input for '{name}'")
+
     def test_fragment_physical_forwarding(self):
         fn = self.export("""fn shift(by:word, edit n:word) -> value:word
   n +%= by

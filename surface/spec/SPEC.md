@@ -2313,7 +2313,9 @@ definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.
 
 A statement fragment names each place it uses through an input or a
-private binding. A bare forwarding range in its body selects from
+private binding. This includes the root of an opened product or
+an element edit. A namespace or local function in the caller cannot
+redirect a literal call in the fragment. A bare forwarding range selects from
 those bindings. If the caller supplies a range or an expression
 containing one as syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.

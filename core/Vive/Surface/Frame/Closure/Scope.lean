@@ -47,9 +47,11 @@ def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
   return Logical.Layout.Line.word ts next ":=" && Logical.Layout.Line.functionBody ts (next+1)
 
 structure Selection where
-  store : String
+  source : Token
   index : Expr
   failure? : Option String
+
+def Selection.store (sel : Selection) := sel.source.text
 
 /-- A region selection names the type at the address instead of a collection. -/
 def Selection.regionType? (sel : Selection) : Option String :=
@@ -77,6 +79,7 @@ def binding : Parse Binding := do
   let compact := [":",":="].contains (← Surface.peekAt 1).text
   if site.text == "edit" && !compact then
     discard Surface.take
+    let source ← Surface.peek
     let store ← parseWord ["["]
     Surface.expect "["
     let index ← valueExpression
@@ -92,7 +95,7 @@ def binding : Parse Binding := do
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
-    return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?⟩⟩
+    return ⟨key, none, false, t "fn", params, some ⟨{source with text:=store},index,failure?⟩⟩
   let t ← parseName
   let atType ← Surface.peekAt 1
   let spec := (← localAnnotation).map atType.toSite.token

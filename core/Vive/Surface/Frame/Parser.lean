@@ -117,7 +117,7 @@ def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (cal
 
 def callAt (t : Token) : Compile String := do
   let st ← get
-  match st.calls.definitionTarget? st.logical.qualifier t with
+  match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
   | .ok none => callTarget t.text
   | .ok (some target) => pure target
   | .error e => problem t e

@@ -122,7 +122,9 @@ def read (run : Compile Unit) : Compile Token := do
       else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind parent.cursor.path h ts true)
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"
-  let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
+  let storage ← match b.selection? with
+    | none => pure []
+    | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
   let (h,compiled,captures) ← body run b.fn.toSite h tokens storage editor?
   let decl := h.declaration
