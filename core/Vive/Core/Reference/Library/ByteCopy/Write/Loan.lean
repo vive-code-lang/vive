@@ -35,13 +35,11 @@ theorem lend (held : liveAt s root = .ok (.buffer capacity (resident xs))) :
   simp only [runOp,lendOctets,held,bind,Except.bind,pure,Except.pure,material]
   rfl
 
-private theorem trimmed (m : Memory) (tail : m.vacantRegions.contains (m.regions.size-1)=false) :
-    forIn (m:=Result) [:m.vacantRegions.size] (OctetLifetime.store m) OctetLifetime.Store.tick =
-      .ok (OctetLifetime.store m) := by
-  rw [Std.Range.forIn_eq_forIn_range']
-  cases List.range' _ _ _ with
-  | nil => rfl
-  | cons x xs => simp [List.forIn_cons,OctetLifetime.Store.tick,OctetLifetime.Store.last,OctetLifetime.store,tail,bind,pure,Except.bind,Except.pure]
+open OctetLifetime in
+private theorem popped (m : Memory) (tail : m.vacantRegions.contains (m.regions.size-1) = false) :
+    reclaimRegion (issued m written) m.regions.size = m := by
+  simp only [reclaimRegion,Store.retire,store,issued,Array.size_push,beq_self_eq_true,↓reduceIte,Store.shorten,Array.pop_push]
+  rw [Store.trim.eq_def,dif_neg (by simp [Store.last,tail])]
 
 theorem reclaim (tail : m.vacantRegions.contains (m.regions.size-1)=false)
     (loan : readByteView s dst = .ok (view m old)) (held : liveAt s root = .ok (.buffer capacity xs)) :
@@ -53,8 +51,7 @@ theorem reclaim (tail : m.vacantRegions.contains (m.regions.size-1)=false)
     rw [getElem!_pos _ _ (by simp)];simp
   simp only [runOp,returnOctets,loan,held,region,payload,bind,Except.bind,pure,Except.pure,
     Bool.not_true,Bool.false_eq_true,↓reduceIte]
-  simp only [issued,Array.size_push,beq_self_eq_true,↓reduceIte,Array.pop_push]
-  erw [trimmed m tail]
+  rw [popped m tail]
   rfl
 /-! A completed field copy writes exactly its contiguous destination
     window. Mapping the result back to residents preserves both ends. -/

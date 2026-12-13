@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Operands
+import Vive.Core.Reference.RegionStore
 import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
@@ -104,18 +105,7 @@ def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) 
     let .buffer cap _ := value | throw "reference: expected an exclusive buffer"
     pure (.buffer cap (mem.regions[view.region]!.data.map Value.octet))
   let some region := view.region.stored? | return (value,mem)
-  let mut regions := mem.regions
-  let mut vacant := mem.vacantRegions
-  if region + 1 == regions.size then
-    regions := regions.pop
-    for _ in [:vacant.size] do
-      if !vacant.contains (regions.size-1) then break
-      vacant := vacant.erase (regions.size-1)
-      regions := regions.pop
-  else
-    regions := regions.set! region ByteArray.empty
-    vacant := vacant.insert region
-  return (restored,{mem with regions, vacantRegions := vacant})
+  return (restored,reclaimRegion mem region)
 
 /-- Raw object windows share the byte region. Readers decode a fresh value
     and check every restricted field before publishing it. -/

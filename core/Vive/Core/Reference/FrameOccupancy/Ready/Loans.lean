@@ -50,8 +50,6 @@ private theorem allRange (r : Std.Range) (s : β) {f : Nat → β → Result (Fo
   rw [Std.Range.forIn_eq_forIn_range']
   exact traverseList _ s (fun i _ => take i)
 
-private abbrev Regions := MProd (Array ByteArray) (Std.HashSet Nat)
-
 theorem Matches.closeLoan (seen : Matches rs args row slots) (ok : returnsLoan row i j edit) :
     ∃ pair, returnOctets slots m i j edit = .ok pair := by
   obtain ⟨_,view⟩ := seen.byteView ok.1
@@ -65,17 +63,7 @@ theorem Matches.closeLoan (seen : Matches rs args row slots) (ok : returnsLoan r
     cases shape
   all_goals
     simp only [returnOctets,view,root,bind,Except.bind,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure,Except.pure]
-    split <;> try exact ⟨_,rfl⟩
-    split
-    · generalize eq : (forIn (_ : Std.Range) _ _ : Result Regions) = result
-      have success : ∃ t, result = .ok t := by
-        rw [←eq]
-        apply allRange
-        intro _ _
-        split <;> exact ⟨_,rfl⟩
-      obtain ⟨⟨_,_⟩,rfl⟩ := success
-      exact ⟨_,rfl⟩
-    · exact ⟨_,rfl⟩
+    split <;> exact ⟨_,rfl⟩
 
 def integerSlice (row : Facts) (i : Nat) : Bool :=
   match row[i]!.kind with | some (.slice t) => (Ty.slice t).isIntegerSlice | _ => false

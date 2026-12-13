@@ -5,8 +5,6 @@ namespace Vive.Core.Reference.OctetLifetime
 namespace Store
 variable {s t : Store} {i r : Nat}
 
-def mark (s : Store) (r : Nat) : Store := ⟨s.fst.set! r ByteArray.empty,s.snd.insert r⟩
-
 theorem mark_read (s : Store) (r i : Nat) :
     (s.mark r).read i = if i = r then none else s.read i := by
   by_cases e : r = i
@@ -22,11 +20,6 @@ theorem Packed.mark (ok : s.Packed) (room : r+1 < s.fst.size) : (s.mark r).Packe
     · omega
     · exact ok.bounds _ previous
   · simp [Store.mark,Array.set!_eq_setIfInBounds,Std.HashSet.contains_insert,show r ≠ s.fst.size-1 by omega,ok.tail]
-
-def last (s : Store) := s.fst.size-1
-
-def shorten (s : Store) : Store := ⟨s.fst.pop,s.snd⟩
-def absorb (s : Store) : Store := ⟨s.fst.pop,s.snd.erase s.last⟩
 
 theorem Packed.shorten (ok : s.Packed) : s.shorten.Bounded := by
   intro i before
@@ -60,32 +53,30 @@ theorem absorb_read (s : Store) (hole : s.snd.contains s.last) : s.absorb.read =
   · have same := shorten_read s i
     simpa [shorten,absorb,read,Std.HashSet.contains_erase,eq,Ne.symm eq] using same
 
-def tick (_ : Nat) (s : Store) : Result (ForInStep Store) :=
-  if !s.snd.contains s.last then pure (.done s) else pure (.yield s.absorb)
+theorem trimmed (s : Store) : s.trim.read = s.read ∧ (s.Bounded → s.trim.Packed) := by
+  fun_induction trim s with
+  | case1 s h ih =>
+    rw [trim.eq_def,dif_pos h]
+    simp only [Bool.and_eq_true] at h
+    exact ⟨ih.1.trans (absorb_read s h.2),fun well => ih.2 well.absorb⟩
+  | case2 s h =>
+    rw [trim.eq_def,dif_neg h]
+    refine ⟨rfl,fun well => ⟨well,?_⟩⟩
+    cases empty_ : s.snd.isEmpty
+    · simpa [empty_] using h
+    · exact Std.HashSet.contains_of_isEmpty empty_
 
-private theorem exhausted (h : s.snd.size = 0) : s.snd.contains s.last = false := by
-  apply Std.HashSet.contains_of_isEmpty
-  simp [Std.HashSet.isEmpty_eq_size_eq_zero,h]
+theorem retire_read (s : Store) (r i : Nat) : (s.retire r).read i = if i = r then none else s.read i := by
+  simp only [retire,beq_iff_eq]
+  split
+  · rw [(trimmed _).1,shorten_read,show s.last = r by unfold last; omega]
+  · exact s.mark_read _ _
 
-/-- The executable loop has exactly enough iterations to remove all
-    trailing holes. Every iteration leaves all occupied bytes intact. -/
-theorem trimmed (well : s.Bounded) {ticks : List Nat} (enough : s.snd.size ≤ ticks.length)
-    (run : forIn ticks s tick = .ok t) : t.Packed ∧ t.read = s.read := by
-  induction ticks generalizing s with
-  | nil =>
-    cases run
-    exact ⟨⟨well,exhausted (by simpa using enough)⟩,rfl⟩
-  | cons i rest ih =>
-    rw [List.forIn_cons] at run
-    cases last_ : s.snd.contains s.last <;> simp [tick,last_,bind,Except.bind,pure,Except.pure] at run
-    · cases run; exact ⟨⟨well,last_⟩,rfl⟩
-    · have low : s.absorb.snd.size ≤ rest.length := by
-        simp only [List.length_cons] at enough
-        simp [absorb,Std.HashSet.size_erase,Std.HashSet.mem_iff_contains,last_]
-        omega
-      obtain ⟨compact,eq⟩ := ih well.absorb low run
-      exact ⟨compact,eq.trans (absorb_read _ last_)⟩
+theorem Packed.retire (ok : s.Packed) (bound : i < s.fst.size) : (s.retire i).Packed := by
+  simp only [Store.retire,beq_iff_eq]
+  split
+  · exact (trimmed _).2 ok.shorten
+  · exact ok.mark (by omega)
 
 end Store
-
 end Vive.Core.Reference.OctetLifetime

@@ -19,7 +19,7 @@ theorem lent (ran : runOp policy s m (.object (.lend i src count elem)) = .ok ou
 /-- Only an editable materialized loan can change its source. Returning
     an immutable descriptor leaves the original frame and heap intact. -/
 theorem returned (closed : returnOctets s m i src edit = .ok (v,after)) :
-    ∃ view, readByteView s i = .ok view ∧ (¬view.external → after = m) ∧
+    ∃ view, readByteView s i = .ok view ∧ after = view.region.stored?.elim m (reclaimRegion m) ∧
       after = {m with regions := after.regions, vacantRegions := after.vacantRegions} ∧
       ((liveAt s src = .ok v ∧ s.set! src (some v) = s) ∨
         (edit ∧ view.external ∧ ∃ cap xs, liveAt s src = .ok (.buffer cap xs) ∧
@@ -43,15 +43,13 @@ theorem returned (closed : returnOctets s m i src edit = .ok (v,after)) :
     | none =>
       simp only [key] at more
       cases more
-      exact ⟨fun _ => rfl,rfl,.inl ⟨held,same⟩⟩
+      exact ⟨by simp [key],rfl,.inl ⟨held,same⟩⟩
     | some region =>
       have external : view.external := by simp [ByteView.external,key]
       simp only [key] at more
-      split at more
-      all_goals
-        first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
-        refine ⟨fun no => (no external).elim,rfl,?_⟩
-        first | exact .inl ⟨held,same⟩ | exact .inr ⟨rfl,external,_,_,held,rfl⟩
+      cases more
+      refine ⟨by simp [key],rfl,?_⟩
+      first | exact .inl ⟨held,same⟩ | exact .inr ⟨rfl,external,_,_,held,rfl⟩
 
 theorem held (closed : returnOctets s m i src false = .ok (v,after)) : liveAt s src = .ok v := by
   obtain ⟨_,_,_,_,unchanged | ⟨edit,_⟩⟩ := returned closed
@@ -109,7 +107,8 @@ theorem immutable_restore (returns : op.restore? = some (i,src))
       s.set! src (some v) = s ∧ n = m := by
     obtain ⟨_,r,mem,_,same⟩ := returned raw
     cases Except.ok.inj (read.symm.trans r)
-    exact ⟨(same.resolve_right (fun mod => immutable mod.2.1)).2, mem immutable⟩
+    have none_ : view.region.stored? = none := by simpa [ByteView.external] using immutable
+    exact ⟨(same.resolve_right (fun mod => immutable mod.2.1)).2, by simpa [none_] using mem⟩
   cases op <;> try contradiction
   case returnOctets =>
     cases returns

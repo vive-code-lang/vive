@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Backing
+import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.RegionStore
 
 namespace Vive.Core.Reference.OctetLifetime
 open Interleaving (valid)
-
-/-- The two fields used by the temporary loan allocator. Interior
-    vacancies are kept until the last occupied region above them ends. -/
-abbrev Store := MProd (Array ByteArray) (Std.HashSet Nat)
-def store (m : Memory) : Store := ⟨m.regions,m.vacantRegions⟩
 
 namespace Store
 
