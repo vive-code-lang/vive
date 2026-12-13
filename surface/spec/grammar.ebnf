@@ -383,14 +383,14 @@ logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
 logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
+(* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
                 | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
-logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", role-type ], ( ":=" | "=" ), logical-value ] ;
+logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
-(* One initializer supplies the same value to every name in its group. *)
-logical-local = ( CORE-NAME | family-name ), [ "?" ], { CORE-NAME }, [ ":", role-type ], [ "=", logical-value ] ;
+logical-local = ( CORE-NAME | family-name ), { CORE-NAME }, [ ":", role-type ] ;
 logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } )
                | "view", CORE-NAME, [ ":", role-type ], ":=", logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
@@ -533,8 +533,8 @@ c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
-scoped-function = "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ), [ "move" ], "fn" ;
-lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":=" ), [ "move" ], "fn"
+scoped-function = "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ":=", [ "move" ], "fn" ;
+lexical-binding = CORE-NAME, [ ":", place-type ], ":=", [ "move" ], "fn"
                 | scoped-function ;
 lexical-head = lexical-binding, [ procedure-signature ] ;
 lexical-value-body = [ procedure-signature ], "=>", logical-body-results ;
