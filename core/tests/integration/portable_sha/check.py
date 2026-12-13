@@ -86,16 +86,16 @@ def main():
         root = Path(name)
         directory = root / HERE.relative_to(CORE)
         directory.mkdir(parents=True)
-        # Preserve relative imports while editing a private copy of the stream.
-        shutil.copytree(CORE / "std", root / "std")
+        stream = root / "std/sha_stream.vive"
+        stream.parent.mkdir()
+        shutil.copy(CORE / "std/sha_stream.vive", stream)
         source = (HERE / "contexts.vive").read_text()
         for family in ("sha1", "sha256"):
             file = directory / (family + ".vive")
-            file.write_text(source + "\nproc run_block in data:mutbytes ok = err =\n"
+            file.write_text(source + "\npub proc run_block in data:mutbytes ok = err =\n"
                             f"  call {family}_compress_portable data ?\n  return ok\nend\n")
             schedule(file, "run_block", list(blocks(family)))
 
-        stream = root / "std/sha_stream.vive"
         template = stream.read_text()
         reset = "    pos = blockAt\n"
         frames = list(updates())
