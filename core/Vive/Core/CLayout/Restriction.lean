@@ -6,6 +6,7 @@ import Vive.HostView.Schema.Selection
 /-! A record projection preserving each required nominal keeps the
     entire successful postorder, including its layout identifiers. -/
 namespace Vive.Core.Native.Layout
+open Ty (inlineFields)
 open HostView.Schema (select find_select find_omitted)
 open Analysis.Postorder (ofRoots transfer)
 open Analysis.Reachable (admits_iff_finite_solution)
@@ -36,8 +37,14 @@ private theorem branches (ok : ParamStep.children (inlineFields rs) t = .ok cs) 
   · exact ⟨[],by simp [ParamStep.children,inlineFields,find_omitted h],by simp⟩
 
 private theorem plain (ok : Ty.embedsHostOwned rs t = false) : Ty.embedsHostOwned (select rs keep) t = false := by
-  change (t.collectParams (inlineFields rs)).isNone = false at ok
-  change (t.collectParams (inlineFields (select rs keep))).isNone = false
+  simp only [Ty.embedsHostOwned,List.findM?_id] at ok ⊢
+  by_cases h : !t.isScalar && ((select rs keep).find? (·.isHostOwned)).isSome
+  case neg => simp only [Bool.eq_false_iff.mpr h,Bool.false_and]
+  rw [Bool.and_eq_true] at h
+  obtain ⟨r,m,host⟩ := List.find?_isSome.mp h.2
+  have orig : (rs.find? (·.isHostOwned)).isSome :=
+    List.find?_isSome.mpr ⟨r,(HostView.Schema.mem_select.mp m).1,host⟩
+  simp only [h.1,orig,h.2,Bool.true_and] at ok ⊢
   have some_ (v : Option (List String)) : v.isNone = false ↔ v.isSome = true := by cases v <;> simp
   have input := (some_ _).mp ok
   have out : (t.collectParams (inlineFields (select rs keep))).isSome := by

@@ -3,6 +3,7 @@ import Vive.Core.CLayout.Finite
 import Vive.Core.Requirements.Permissions
 
 namespace Vive.Core.Native.Layout
+open Ty (inlineFields)
 open Typing.Nominals (Admitted Shapes finite_types)
 open Analysis.Reachable (admits_iff_finite_solution)
 
@@ -15,13 +16,10 @@ inductive Embeds (rs : List Record) : Ty → Prop where
   | field (row : rs.find? (·.name == n) = some r) (value : r.isHostOwned = false)
       (member : f ∈ r.fieldsAt args) (child : Embeds rs f.ty) : Embeds rs (.named n args)
 
-def inlineFields (rs : List Record) : Ty → Option ParamStep
-  | .array _ e | .arrayPrefix _ e => some (.element e)
-  | .named name args =>
-    match rs.find? (·.name == name) with
-    | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
-    | none => some (.done [])
-  | _ => some (.done [])
+private theorem Embeds.hasHost (h : Embeds rs t) : ∃ r ∈ rs, r.isHostOwned := by
+  induction h with
+  | owned row host => exact ⟨_,List.mem_of_find?_eq_some row,host⟩
+  | array _ ih | arrayPrefix _ ih | field _ _ _ _ ih => exact ih
 
 private abbrev contents (rs : List Record) := ParamStep.children (inlineFields rs)
 
@@ -82,14 +80,15 @@ private theorem accepts (bounded : Admitted rs) (safe : ¬Embeds rs t) :
     exact ⟨ys,ys_,fun _ hy => (inside _).mpr (all _ hy)⟩
 
 theorem embeds_iff (bound : Admitted rs) : Ty.embedsHostOwned rs t ↔ Embeds rs t := by
-  change (t.collectParams (inlineFields rs)).isNone ↔ _
+  simp only [Ty.embedsHostOwned,Bool.and_eq_true,List.findM?_id,List.find?_isSome]
   constructor
-  · intro h
+  · rintro ⟨_,h⟩
     apply Classical.byContradiction
     intro no
     have yes := accepts bound no
     cases read : t.collectParams (inlineFields rs) <;> simp [read] at *
   · intro h
+    refine ⟨⟨by cases h <;> rfl,h.hasHost⟩,?_⟩
     have no := rejects h
     cases read : t.collectParams (inlineFields rs) <;> simp [read] at *
 

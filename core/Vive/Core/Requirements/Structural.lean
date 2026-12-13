@@ -110,14 +110,17 @@ def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
   | _ => none
 
 /-- Store descriptors do not embed their element payload in the descriptor. -/
+def Ty.inlineFields (rs : List Record) : Ty → Option ParamStep
+  | .array _ e | .arrayPrefix _ e => some (.element e)
+  | .named name args =>
+    match rs.find? (·.name == name) with
+    | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
+    | none => some (.done [])
+  | _ => some (.done [])
+
 def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
-  (t.collectParams fun
-    | .array _ e | .arrayPrefix _ e => some (.element e)
-    | .named name args =>
-      match rs.find? (·.name == name) with
-      | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
-      | none => some (.done [])
-    | _ => some (.done [])).isNone
+  (!t.isScalar && (rs.findM? (m := Id) (·.isHostOwned)).isSome) &&
+    (t.collectParams (Ty.inlineFields rs)).isNone
 
 def Slot.canForget (s : Slot) : Bool :=
   s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
