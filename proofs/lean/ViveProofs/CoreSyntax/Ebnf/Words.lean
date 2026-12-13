@@ -189,6 +189,10 @@ private theorem token_first {g k right ws} {P : String → Prop}
   · rintro ⟨_,_,rfl,⟨t,rfl,val⟩,d⟩; exact ⟨t,_,rfl,val,d⟩
   · rintro ⟨t,_,rfl,val,d⟩; exact ⟨[t],_,rfl,⟨t,rfl,val⟩,d⟩
 
+theorem coreName_first : Accepts g (.seq (.token "CORE-NAME") right) ws ↔
+    ∃ name rest, ws = name :: rest ∧ Grammar.Lexical.PhysicalName name ∧ Accepts g right rest :=
+  token_first (fun _ => by simp only [token_iff,vocabulary,Grammar.Lexical.physical_iff])
+
 theorem operandName_iff : Accepts g (.token "OPERAND-NAME") ws ↔ ∃ text, ws = [text] ∧ StorageOp.OperandName text := by
   simp only [token_iff,vocabulary,decide_eq_true_eq]
 

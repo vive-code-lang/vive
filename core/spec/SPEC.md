@@ -664,6 +664,8 @@ Within one case, a type applies to the preceding untyped payload names. In `opaq
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
 
+To match a slot named `call`, start the instruction with `` match `call` ``. Bare `match call` starts an invocation. Quote an input named `with` before the case list, as in ``match call choose `with` with One value -> hit | Empty -> miss``.
+
 For a variant declared with a case named `else`, write ``inject result `else` old`` or ``case result `else` old -> hit other``. The backticks keep the case name separate from a refusal edge. Core's `match` patterns and `return result else old` use the declared name directly.
 
 An inferred `match call` resolves its operands like an ordinary call.
@@ -2078,8 +2080,8 @@ storage-workers = "parallel", storage-target, { storage-operand }, "|", storage-
                   "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
 storage-branch = NAME, { OPERAND-NAME }, "->", LABEL ;
 storage-branches = storage-branch, { "|", storage-branch } ;
-storage-match = "match", OPERAND-NAME, storage-branches ;
-storage-match-call = "match", "call", storage-target, { storage-operand }, [ "else", LABEL ], "with", storage-branches ;
+storage-match = "match", CORE-NAME, storage-branches ;
+storage-match-call = "match", "call", storage-target, { storage-operand | CORE-NAME }, [ "else", LABEL ], "with", storage-branches ;
 storage-return = "return", OPERAND-NAME, NAME, { storage-operand } ;
 storage-call = ( storage-direct | storage-child ), [ edges ]
              | "tail", storage-target, [ [ "with" ], storage-cut ]
@@ -2091,7 +2093,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. For the role named `` `else` ``, write `` @`else` ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-A `CORE-NAME` permits backticks around a declared case or selected child name. An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+A `CORE-NAME` permits backticks around a declared case, selected child or match operand. An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

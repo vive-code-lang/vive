@@ -16,29 +16,30 @@ namespace Variant
 open Grammar (Rules Rule)
 open Grammar.Rule (ref literal token)
 open Vive.Frontend.Body (appendStatement resolveCall)
+open Vive.Core.Syntax.Variants (matchSlot)
 
-def matching := Rule.seq (literal "match") (.seq (token "OPERAND-NAME") (ref "storage-branches"))
+def matching := Rule.seq (literal "match") (.seq (token "CORE-NAME") (ref "storage-branches"))
 
 def Linked (g : Rules) := Schema g ∧ g.lookup "storage-match" = some matching
 
 instance : Decidable (Linked g) := by unfold Linked; infer_instance
 
 theorem syntax_iff (link : Linked g) :
-    Accepts g (ref "storage-match") ("match"::value::ws) ↔ CoreSyntax.StorageOp.OperandName value ∧ ∃ as_, Arms ws as_ ∧ Declared as_ := by
+    Accepts g (ref "storage-match") ("match"::value::ws) ↔ Grammar.Lexical.PhysicalName value ∧ ∃ as_, Arms ws as_ ∧ Declared as_ := by
   rw [reference link.2,matching,keyword]
-  simp only [operandName_first,arms_iff link.1,List.cons.injEq,true_and,exists_eq_left']
+  simp only [coreName_first,arms_iff link.1,List.cons.injEq,true_and,exists_eq_left']
   constructor
   · rintro ⟨_,_,⟨rfl,rfl⟩,valid,h⟩; exact ⟨valid,h⟩
   · rintro ⟨valid,h⟩; exact ⟨_,_,⟨rfl,rfl⟩,valid,h⟩
 
 theorem direct (src : (ln : Line).words = "match"::value::ws) (plain : value ≠ "call") :
-    appendStatement resolve records p ln = .ok q ↔ Produced records p ln value ws q := by
+    appendStatement resolve records p ln = .ok q ↔ Produced records p ln (matchSlot value) ws q := by
   simp [appendStatement,src,plain,match_iff]
 
 theorem dispatch (link : Linked g) (src : (ln : Line).words = "match"::value::ws) (plain : value ≠ "call") :
     (Accepts g (ref "storage-match") ln.words ∧ appendStatement resolve records p ln = .ok q) ↔
-      CoreSyntax.StorageOp.OperandName value ∧ ∃ r arms, VariantOf records p value r ∧ Arms ws arms ∧
-        Declared arms ∧ Coverage r arms ∧ q = compile p ln value arms := by
+      Grammar.Lexical.PhysicalName value ∧ ∃ r arms, VariantOf records p (matchSlot value) r ∧ Arms ws arms ∧
+        Declared arms ∧ Coverage r arms ∧ q = compile p ln (matchSlot value) arms := by
   rw [direct src plain,src,syntax_iff link]
   constructor
   · rintro ⟨⟨v,a,read_,named⟩,r,arms,h,other,cover_,result⟩

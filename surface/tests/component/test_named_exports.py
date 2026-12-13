@@ -47,6 +47,27 @@ pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`uni
             self.assertEqual(result['observation']['result'], expected)
             self.assertEqual(self.replay(unit, x), result['observation'])
 
+    def test_match_places_can_share_the_call_and_with_keywords(self):
+        source = """variant Choice = One value:word | Empty derive forget
+fn step(take `call`:Choice):Choice
+  match `call`
+    One(n) => return One(n +% 1)
+    Empty => return Empty()
+fn pick(take `with`:Choice):word = core(out)
+  match call step `with` with One out -> hit | Empty -> miss
+  hit: return ok
+  miss: set out 9
+  return ok
+end
+pub fn run(x:word):word
+  if x == 0 return pick(Choice.Empty())?
+  return pick(Choice.One(x))?
+"""
+        unit = request('emit-core-export', path='match.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 7)['result'], 8)
+        self.assertEqual(self.replay(unit, 0)['result'], 9)
+
     def test_variant_tag_and_private_slot_can_both_be_named_else(self):
         source = """variant Choose = else value:word | Zero derive copy forget
 fn make(`else`:word):Choose

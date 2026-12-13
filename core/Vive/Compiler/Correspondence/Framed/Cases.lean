@@ -221,7 +221,7 @@ private def variantCases (site : Site) (x : String) (v : Surface.Frame.VariantSh
   unless v.shared do request x .take
   effect site "match" [x]
   let cases ← arms.mapM fun arm => variantArm site v arm done_
-  let header := Command.effect "match" (x :: List.intercalate ["|"] (cases.map Prod.fst)) .next
+  let header := Command.effect "match" (Core.Syntax.Variants.matchArgs x (cases.map Prod.fst)) .next
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   if cases.any Prod.snd then mark site done_
 

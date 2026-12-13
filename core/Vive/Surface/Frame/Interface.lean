@@ -93,7 +93,7 @@ private def dispatch (calls : Callables) (d : Source.Declaration) (receiver meth
       if !borrowed && retains exit_ then body := body.push (emit ["inject",self.name,SourceSlots.operandName tag,slot])
       body := body.push (emit ["return",outcome])
   let start := #[{d.header with content := .text ("locals" :: locals.toList)},
-                 {d.header with content := .text (["match",self.name] ++ List.intercalate ["|"] arms.toList)}]
+                 {d.header with content := .text ("match" :: Core.Syntax.Variants.matchArgs self.name arms.toList)}]
   let proc := Source.Declaration.worker d.header worker {signature with member := none} (start ++ body)
   return #[proc, binding d.header method (receiver :: args) worker]
 

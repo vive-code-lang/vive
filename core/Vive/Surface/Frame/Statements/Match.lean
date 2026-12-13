@@ -223,7 +223,7 @@ private def variantMatch (site : Site) (subject : String) (v : VariantShape)
       payload := payload.push dst
     return (tag,tag.text :: payload.toList ++ ["->",target])
   exhaustive site v.name v.cases.keysArray arms fun tag _ => tag.text
-  let dispatch := ["match",subject] ++ List.intercalate ["|"] (arms.toList.map Prod.snd)
+  let dispatch := "match" :: Core.Syntax.Variants.matchArgs subject (arms.toList.map Prod.snd)
   modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
 
 open Expressions (PreparedCall)

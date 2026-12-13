@@ -64,6 +64,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
     out ← problemAt line.location do
       let (inputs,arms) ← Vive.Source.splitClause "with" rest
       let (args,suffix) := inputs.span (· != "else")
+      let args := args.map Syntax.Variants.matchSlot
       let edge ← match suffix with
         | [] => pure ["?"]
         | ["else",label] => pure ["else",label]
@@ -82,7 +83,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
       let slot : Slot := {
         name := held, ty := result.slot.ty.subst bindings, location := some line.location
         origins := result.slot.origins.bind (·.mapM actualOf id) }
-      let call := {line with content := ["call",spec] ++ actuals ++ edge}
+      let call := {line with content := ["call",spec] ++ Vive.Source.Call.operandWords (some actuals) ++ edge}
       Syntax.Variants.matchValue records {out with locals := out.locals ++ [slot], body := out.body.push call} line held arms
   return ({out with labels := out.labels ++ d.labels.map fun (n,i) => (n,starts[i]!)},⟨some d.locals,results⟩)
 

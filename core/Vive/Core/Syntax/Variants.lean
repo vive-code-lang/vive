@@ -6,6 +6,11 @@ import Vive.SourceSlots.Names
 
 namespace Vive.Core.Syntax.Variants
 
+/-- Resolve a quoted match operand to its slot. The protected `else`
+    spelling is itself the physical name of that slot. -/
+def matchSlot (word : String) :=
+  if word == SourceSlots.quotedElse then word else Source.memberName word
+
 /-- A selected arm takes its payload from an owned value or borrows it from a shared view. The
     final miss is unreachable for a value constructed by any declared case. -/
 def matchValue (records : List Record) (p : Proc) (line : Line) (name : String)

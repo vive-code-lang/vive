@@ -126,7 +126,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
     return emit d {raw with content := .text ["return","ok"]}
   | "match" =>
     let value :: arms := args | return emit d raw
-    Syntax.Variants.matchValue input.records d raw value arms
+    Syntax.Variants.matchValue input.records d raw (Syntax.Variants.matchSlot value) arms
   | "parallel" => parallel s input d raw args
   | "tail" =>
     let yes := s!"(tail {d.body.size} ok)"

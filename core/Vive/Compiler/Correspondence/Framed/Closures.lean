@@ -51,7 +51,7 @@ private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditRe
     return (arm, places, ← label)
   let cases := routes.map fun (arm,args,dst) =>
     arm.exit.tag :: args ++ arm.kept.map (·.actual) ++ ["->",dst]
-  effect site "match" (place :: List.intercalate ["|"] cases)
+  effect site "match" (Core.Syntax.Variants.matchArgs place cases)
   for (arm,args,dst) in routes do
     mark site dst
     if let .leave ok _ := arm.exit then

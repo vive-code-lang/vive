@@ -98,7 +98,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   match ln.words with
   | "match" :: "call" :: target :: rest =>
     return {p with body := p.body.push (← resolveCall resolve p.params {ln with content := "match call" :: target :: rest} target)}
-  | "match" :: value :: arms => Syntax.Variants.matchValue records p ln value arms
+  | "match" :: value :: arms => Syntax.Variants.matchValue records p ln (Syntax.Variants.matchSlot value) arms
   | "return" :: result :: arm :: fields =>
     return {p with body := (p.body.push {ln with content := ["inject",result,SourceSlots.operandName arm] ++ fields}).push {ln with content := ["return","ok"]}}
   | "call.isolated" :: name :: rest =>

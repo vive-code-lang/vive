@@ -10,6 +10,10 @@ def alternatives (words : List String) : List (List String) :=
     | s, arm :: rest => (s :: arm) :: rest
     | s, [] => [[s]]) [[]]
 
+/-- A bare `call` after `match` introduces an invocation. -/
+def matchArgs (subject : String) (arms : List (List String)) : List String :=
+  (if subject == "call" then "`call`" else subject) :: List.intercalate ["|"] arms
+
 /-- The next type applies to preceding payload names in the same arm. -/
 def typedArm : List String → List String
   | tag :: fields => Source.memberName tag :: Source.sharedTypes fields

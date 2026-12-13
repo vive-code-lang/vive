@@ -100,7 +100,7 @@ private def dispatch (site : Site) (place : String) (result : EditResult) (actua
     pure (arm,places, ← freshLabel)
   let branches := arms.map fun (arm,places,dst) =>
     arm.exit.tag :: places ++ arm.kept.map (·.actual) ++ ["->",dst]
-  emit site (["match",place] ++ List.intercalate ["|"] branches)
+  emit site ("match" :: Core.Syntax.Variants.matchArgs place branches)
   for (arm,places,dst) in arms do
     Expressions.mark site dst
     if let .leave ok _ := arm.exit then
