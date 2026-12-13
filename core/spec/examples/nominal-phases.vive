@@ -1,9 +1,9 @@
 record Active
-record Cancelled
-resource Job<Phase> handle:word
-record Envelope<T> item:T
+pub record Cancelled
+pub resource Job<Phase> handle:word
+pub record Envelope<T> item:T
 
-proc phase_keep in value:Envelope<Job<Active>> ok value err value
+pub proc phase_keep in value:Envelope<Job<Active>> ok value err value
   return ok
 end
 

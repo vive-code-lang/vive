@@ -1,12 +1,13 @@
-import left.vive
-import right.vive
+import "left.vive" (ReplaceAt)
+import "right.vive" (ReverseChunk)
+import std.slice_chunks_mut (visit_mut_chunk)
 
-private proc edit_right<P> in left:mutslice<word> right:mutslice<word> state:P ok = err =
+proc edit_right<P> in left:mutslice<word> right:mutslice<word> state:P ok = err =
   call visit_mut_chunk<P,word> right state ?
   return ok
 end
 
-proc binding_case in at:word result?:word ok = result err =
+pub proc binding_case in at:word result?:word ok = result err =
   locals data:buffer<word> item:word state:ReplaceAt reverse:ReverseChunk index:word replacement:word calls:word h:word
   buffer.init data 3 ?
   set item 11

@@ -1,6 +1,7 @@
-import ../../std/word_byte_search.vive
+import std.word_byte_search (word_byte_window_find)
+import std.word_byte_window (WordByteWindow, word_byte_window, word_byte_window_prefix, word_byte_window_sub)
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals data:buffer<word> words:slice<word> parent:WordByteWindow@words child:WordByteWindow@words item:word value:word at:word
   buffer.init data 4 ?
   set item 0x1020304050607080

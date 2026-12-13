@@ -1,7 +1,7 @@
-import ../../std/compaction.vive
+import std.compaction (compact_finish)
 
 # Remove the first word. The unread word must move before the buffer can close.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals vec:buffer<word> cur:compact<word> item:word
   buffer.init vec 11 else empty
   set item 41

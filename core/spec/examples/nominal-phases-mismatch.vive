@@ -1,4 +1,4 @@
-import nominal-phases.vive
+import "nominal-phases.vive" (Cancelled, Envelope, Job, phase_keep)
 
 proc mismatched_phase in value:Envelope<Job<Cancelled>> ok value err value
   call phase_keep value else refused

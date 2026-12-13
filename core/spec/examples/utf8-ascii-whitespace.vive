@@ -1,7 +1,8 @@
-import ../../std/utf8_view.vive
+import std.utf8_view (Utf8AsciiWords, Utf8Str, utf8_as_str, utf8_ascii_words_next, utf8_ascii_words_next_back, utf8_str_len, utf8_str_split_ascii_whitespace, utf8_str_trim_ascii)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
 
 # The back word includes the two bytes of a nonbreaking space.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals body:Utf8String text:ref<Utf8String> whole:Utf8Str@text trimmed:Utf8Str@text iter:Utf8AsciiWords@text item:Utf8Str@text back:word front:word
   call utf8_string_from_bytes "  red blue  " body ?
   ref.local text body

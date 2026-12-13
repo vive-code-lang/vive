@@ -1,7 +1,7 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetRange, btree_set_init, btree_set_range, btree_set_range_next, btree_set_range_next_back, btree_set_range_try_clone, btree_set_try_insert)
 
 # In [3, 7), both positions borrow the same tree and advance independently.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals tree:BTreeSet<word> root:ref<BTreeSet<word>> key:word low:word high:word lower:ref<word> upper:ref<word> original:BTreeSetRange<word>@root copy:BTreeSetRange<word>@root a:ref<word> b:ref<word> first:word last:word
   call btree_set_init<word> tree 4 ?
   set key 2

@@ -1,8 +1,8 @@
-import ../../std/compaction.vive
+import std.compaction (compact_finish)
 
 # Keep the back item in an earlier front vacancy. Exhausting the unread
 # interval must leave that kept item in the original vector.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals vec:buffer<word> cur:compact<word> item:word h:word
   buffer.init vec 4 else refused
   set item 1

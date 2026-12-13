@@ -1,7 +1,8 @@
-import ../../std/utf8_view.vive
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_as_bytes, utf8_str_get)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
 
 # The borrowed subview is x y x. Both positions are relative to its first x.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals string:Utf8String root:ref<Utf8String> whole:Utf8Str@root view:Utf8Str@root part:slice<u8> needle:u8 first:word last:word pair:word
   call utf8_string_from_bytes "AAéxyx!" string ?
   ref.local root string

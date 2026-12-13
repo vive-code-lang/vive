@@ -1,6 +1,6 @@
-import ../../std/word_product.vive
+import std.word_product (product)
 
-proc main in out?:word ok = out err =
+pub proc main in out?:word ok = out err =
   locals input:word high:word
   set input 0xffffffffffffffff
   call product input input high out ?

@@ -1,6 +1,6 @@
-import ../../bench/static-methods/order.vive
+import "../../bench/static-methods/order.vive" (scan_ascending, scan_descending)
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals count:word a:word b:word c:word pivot:word reject:word ascending:word descending:word
   set count 3
   set a 1

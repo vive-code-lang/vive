@@ -1,9 +1,9 @@
-import ../../std/slice_chunks_mut.vive
-import ../../std/slice_edit.vive
+import std.slice_chunks_mut (SliceChunksMut, slice_chunks_mut, slice_chunks_mut_close, slice_chunks_mut_next, slice_chunks_mut_next_back, visit_mut_chunk)
+import std.slice_edit (edit_mut_item, slice_get_mut)
 
 record ChunkEdit index:word halt:word visits:word edits:word
 
-private proc change in state:ChunkEdit item:word ok = err =
+proc change in state:ChunkEdit item:word ok = err =
   locals index:word halt:word visits:word edits:word
   unpack state index halt visits edits
   add edits edits 1
@@ -18,7 +18,7 @@ refuse:
 end
 bind edit_mut_item<ChunkEdit,word> change
 
-private proc visit in part:mutslice<word> state:ChunkEdit ok = err =
+proc visit in part:mutslice<word> state:ChunkEdit ok = err =
   locals index:word halt:word visits:word edits:word at:word
   unpack state index halt visits edits
   add visits visits 1
@@ -89,7 +89,7 @@ failed:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals partial:word out_of_range:word
   call chunk_edit_case 1 0 1 partial ?
   call chunk_edit_case 0 2 0 out_of_range ?

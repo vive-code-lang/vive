@@ -1,7 +1,7 @@
-import ../../std/btree.vive
+import std.btree (BTreeMap, BTreeProjection, BTreeValues, btree_init, btree_projection_try_clone, btree_try_insert, btree_values, btree_values_next)
 
 # An owning value remains in the original map after both positions are gone.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals tree:BTreeMap<word,owner> root:ref<BTreeMap<word,owner>> original:BTreeProjection<word,owner,BTreeValues>@root copy:BTreeProjection<word,owner,BTreeValues>@root key:word payload:owner held:ref<owner>
   call btree_init<word,owner> tree 2 ?
   set key 7

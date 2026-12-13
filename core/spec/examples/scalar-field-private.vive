@@ -1,4 +1,4 @@
-import scalar-field-owner.vive
+import "scalar-field-owner.vive" (FieldSample)
 
 proc hidden_key in sample:ref<FieldSample> out?:word ok = out err =
   set out sample.tag

@@ -1,7 +1,7 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapIter, heap_init, heap_iter, heap_iter_clone, heap_iter_next, heap_push)
 
 # The item borrows the heap after both independent positions have closed.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals heap:BinaryHeap<owner> value:owner root:ref<BinaryHeap<owner>> original:HeapIter<owner>@root copy:HeapIter<owner>@root item:ref<owner>
   call heap_init<owner> heap 1 ?
   owner.from value 42 112 else held_heap

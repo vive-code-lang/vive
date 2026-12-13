@@ -1,7 +1,7 @@
-import ../../std/owned_hash_map.vive
-import ../../std/owned_hash_set.vive
+import std.owned_hash_map (HashMap, map_capacity, map_drop, map_init)
+import std.owned_hash_set (HashSet, set_capacity, set_drop, set_init)
 
-proc main in total?:word ok total err -
+pub proc main in total?:word ok total err -
   locals map:HashMap<word,word> keys:HashSet<word> map_view:ref<HashMap<word,word>> keys_view:ref<HashSet<word>> reserve:word pairs:word members:word
   set reserve 0
   call map_init map reserve ?

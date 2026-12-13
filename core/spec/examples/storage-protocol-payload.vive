@@ -1,4 +1,4 @@
-import ../../std/buffer_session.vive
+import std.buffer_session (SessionEnd, SessionMessage, SessionNext, SessionSender, session_send)
 
 record Header
 record Packet field:word
