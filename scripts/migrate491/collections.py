@@ -6,6 +6,7 @@ from pathlib import Path
 _NAMES = {
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {"deque_len_ref": "deque_len"}),
+    **dict.fromkeys(("deque_iter_mut.vive", "deque_mut_slices.vive", "deque_search.vive"), {}),
     "btree.vive": {
         "btree_read_len": "btree_len",
         "btree_get_word": "btree_copy",
@@ -58,6 +59,15 @@ def local_name(src, name):
 # Replacements for written edits, in receiver and query order. An explicit
 # invoke without modes already borrows an owner to fill a reference role.
 _EDITS = {
+    **{f"{seq}_{op}": ("",) for seq in ("list", "deque")
+       for op in ("front", "back", "iter", "iter_next", "iter_next_back")},
+    **dict.fromkeys(("deque_get", "deque_range", "deque_runs", "deque_binary_search_by", "deque_search_probe",
+                     "deque_filter_probe", "deque_iter_mut_len", "deque_mut_slices_lengths", "list_cursor_current"), ("",)),
+    **dict.fromkeys(("deque_contains", "deque_lower_bound", "deque_upper_bound", "deque_binary_search"), ("", "")),
+    **dict.fromkeys(("deque_iter_len", "deque_run_len", "list_iter_len"), (None, "")),
+    **dict.fromkeys(("deque_binary_search_by_key", "deque_binary_search_by_key_with_settlement"), ("", None, "")),
+    "deque_run_get": ("", "", ""),
+    "list_contains": ("&", "&"),
     **dict.fromkeys(("map_contains", "set_contains", "btree_contains", "btree_set_contains",
                      "btree_get_word"), ("&", "&")),
     **dict.fromkeys(("map_remove", "map_take_entry", "set_take", "set_erase", "btree_take",
@@ -134,7 +144,7 @@ def _replace_set(src, name, t, i):
                "Handle refusal on the error exit, which keeps the offered key")
 
 
-def _call(src, i, name, module, qualified, physical):
+def _call(src, i, name, module, qualified, physical, positions):
     ts = src.tokens
     t = ts[i]
     i += 1
@@ -173,7 +183,7 @@ def _call(src, i, name, module, qualified, physical):
         for j, arg in enumerate(args):
             if len(arg) > 1 and arg[1].text == ":":
                 label = arg[0].text
-                j = {"map": 0, "set": 0, "tree": 0, "key": 1, "query": 1}.get(label, len(edits))
+                j = positions.get(label, len(edits))
                 if label in labels:
                     src.replace(arg[0].start, arg[0].end, labels[label])
                 arg = arg[2:]
@@ -218,6 +228,8 @@ def rewrite(src):
     ts = src.tokens
     inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}
+    positions = {s["name"]: {p["name"]: i for i, p in enumerate(s["parameters"])}
+                 for s in src.signatures if s["kind"] == "logical"}
     plain = defaultdict(list)
     for i, t in enumerate(ts):
         qualified = i >= 2 and ts[i - 1].text == "."
@@ -234,7 +246,8 @@ def rewrite(src):
         if site in receivers:
             continue
         physical = site in inferred or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
-        if _call(src, i, name, module, qualified, physical):
+        spelling = qualifier + "." + name if qualified else t.text
+        if _call(src, i, name, module, qualified, physical, positions.get(spelling, positions.get(name, {}))):
             pending.discard((t.line, name))
             if not qualified and name == t.text and name in _NAMES[module]:
                 plain[name].append(t)

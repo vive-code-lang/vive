@@ -1,0 +1,19 @@
+import std/owned_deque.vive
+import std/linked_list.vive
+
+private fn peek(edit parent:&Deque<word>):word
+  using cursor := deque_iter(edit parent)?
+  n := deque_iter_len(parent, iter: edit cursor)?
+  using item := deque_iter_next(deq: edit parent, iter: edit cursor)?
+  let first:word
+  dup first item
+  return n +% first
+
+fn main():word
+  using xs := list_init<word>(1)?
+  list_push_back(edit xs, word(23))?
+  key := word(23)
+  found := list_contains(list: edit xs, query: edit key)?
+  using q := deque_init<word>(1)?
+  deque_push_back(edit q, word(13))?
+  return peek(&q)? +% 100 *% found

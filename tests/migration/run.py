@@ -37,6 +37,7 @@ OUTCOMES = {
     "residents": 10212020,
     "schemas": 5,
     "scopes": 19,
+    "sequence_reads": 114,
     "templates": 307,
     "values": 46,
 }
