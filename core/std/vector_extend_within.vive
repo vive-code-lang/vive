@@ -15,7 +15,7 @@ namespace vector_extend
     invoke vector_reserve vec count ?
     let end pos:word
     pos, end = first, stop
-    pack edit vec pos end
+    pack(edit, vec, pos, end)
     return
 
   # The original element borrows this exact edit, so append must wait until the
@@ -32,14 +32,14 @@ namespace vector_extend
     fail
 
   pub fn within_put<T>(edit edit, take clone:T) ! clone
-    unpack edit vec pos stop
+    unpack(edit, vec, pos, stop)
     guard pos < stop else refused
     buffer.put vec clone else refused
     pos +%= 1
-    pack edit vec pos stop
+    pack(edit, vec, pos, stop)
     return
     refused:
-    pack edit vec pos stop
+    pack(edit, vec, pos, stop)
     fail
 
   pub fn within_finish<T>(take edit) -> vec ! edit
@@ -49,11 +49,11 @@ namespace vector_extend
       fail
 
   pub fn within_into_partial<T>(take edit) -> vec ! vec
-    unpack edit vec pos stop
+    unpack(edit, vec, pos, stop)
 
   # Reserve once, then copy the original elements directly into the vacant tail.
   pub fn copy_within<T>(edit vec, first stop)
     let edit
     invoke from_within .. ?
-    unpack edit vec begin end
+    unpack(edit, vec, begin, end)
     buffer.extend_within vec begin end ?

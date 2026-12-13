@@ -24,20 +24,20 @@ namespace deque
     invoke truncate ring target ?
     ready:
     remaining = need
-    pack edit ring need
+    pack(edit, ring, need)
     return
 
   pub fn resize_put<T>(edit edit, take item) -> remaining ! item
-    unpack edit ring need
+    unpack(edit, ring, need)
     guard need == 0 -> refused, append
     append:
     invoke deque_push_back ring item else refused
     need--
     remaining = need
-    pack edit ring need
+    pack(edit, ring, need)
     return
     refused:
-    pack edit ring need
+    pack(edit, ring, need)
     fail
 
   pub fn resize_finish<T>(take edit) -> ring ! ring

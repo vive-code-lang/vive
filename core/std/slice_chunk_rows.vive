@@ -1,4 +1,4 @@
-import std.slice_chunks_mut (slice_chunks_mut)
+import std.slice_chunks_mut (slice_chunks_mut, slice_visit_mut_child_range)
 
 pub opaque record ChunkRowShape width count:word
 pub opaque record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape

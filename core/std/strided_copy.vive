@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_copy (byte_copy)
+import std.byte_copy (byte_copy, byte_copy_bulk)
 import std.byte_plane (byte_plane, byte_plane_mut, byte_plane_row, byte_plane_row_mut)
 import std.byte_ranges (byte_move, byte_repeat_prefix)
 import std.strided_disjoint (byte_rows_relation)
