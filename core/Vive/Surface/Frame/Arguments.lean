@@ -112,8 +112,7 @@ def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActua
   contextualInputs windows args c ||
     (c.frame.logical.any (fun h => h.defaults?.isSome || h.inputPaths?.isSome) && args.any FrameActual.range)
 
-/-- Use the expression reader for typed literals. A named place is
-    still read at dispatch, including a binding called true or false. -/
+/-- Use the expression reader for typed literals. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
   if name == "true" || name == "false" then
@@ -151,11 +150,24 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
   let names := inputLabels callee.frame.logical
   declaredOperands "input" site defaults fields (·.name) args expr unlabel literal (inputLabel names)
 
+private def CallOperand.term (x : CallOperand) (site : Site) (parent? : Option Expr := none) : Expr :=
+  let base := fun n => parent?.getD (.name (site.token n))
+  match x with
+  | .place n => base n
+  | .window n i count => .window (base n) site i count
+  | .resident e => e
+
+/-- A full frame inherits each live role's mode. A written loan
+    already carries its own marker. -/
+def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : CallOperand)
+    (parent? : Option Expr := none) : Expr :=
+  let e := arg.term site parent?
+  let marker := (c.mode f).argument
+  if marker.isEmpty || (e matches .unary {text := "&", ..} _) then e
+  else .unary (site.token marker) e
+
 private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
-  let value := match a.value with
-    | .place n => .name (site.token n)
-    | .resident e => e
-    | .window n i len => .window (.name (site.token n)) site i len
+  let value := a.value.term site
   match a.label? with
   | some label => .binary (label.toSite.token ":") (.name label) value
   | none => value

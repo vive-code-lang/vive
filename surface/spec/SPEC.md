@@ -826,8 +826,9 @@ binding. A consumed input returned on success, a type conversion,
 repeated destinations or a possible backedge still require staging.
 Both exits keep their declared ownership obligations.
 
-In a value call, a scalar argument supplies its value at its evaluation
-position. Type aliases and parameters preserve that rule. In
+A call reads each scalar or by-value input at its position in the operand list.
+This holds for result calls, `invoke` and call tests, including inputs
+whose types are aliases or parameters. In
 `combine(n, ready, bump(edit n ready)?)?`, the first two arguments
 retain their earlier values. The edits remain visible to the caller
 on either exit of `combine`.
@@ -836,8 +837,9 @@ When a later argument can edit an earlier input of type `T`, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.
 An unrelated owner passed to the same call can remain borrowed.
-An explicit `invoke` supplies the current contents of its frame places
-at dispatch.
+Edits, transfers and physical places without a read or value mode
+retain their storage identity. To read the updated scalar, evaluate the
+edit in a separate statement before the call.
 
 A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bump(edit b)?)?`, the second argument cannot edit `b` or `b.x` while `&b.x` is live. An edit confined to a disjoint sibling `b.y` is permitted. To read after a conflicting edit, perform the edit in a separate statement, retain its result and then call `inspect`. [Argument cases](../../core/tests/integration/source_forms/frame_places.py)
 
@@ -1595,10 +1597,8 @@ selects the row once and lends its disjoint mutable and shared fields.
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
 the read and the edit refer to one row, selected before `step`.
-Each written bound is evaluated in argument order. In a logical
-call, a scalar value argument preceding an edit observes the earlier
-value. A bare scalar place in a positional `invoke` supplies its
-value at dispatch, after the bounds have been evaluated. The shared
+Each written bound is evaluated in argument order. A scalar read
+preceding an edit observes the earlier value, including in `invoke`. The shared
 and edited windows MUST be disjoint. Both exits recover the row
 at its captured index. See the [indexed call tests](../../core/tests/integration/source_forms/logical_calls/windows.py).
 
@@ -1619,8 +1619,8 @@ keeps its meaning. [Literal inputs](../../core/tests/integration/source_forms/fr
 
 For example, `if try vector_swap(edit values,
 i, i + 7)` computes the second index before invoking the swap. Expressions
-and bounds evaluate in their written order. A bare name supplies its place
-at dispatch. If an operand refuses, the enclosing failure handler runs.
+and bounds evaluate in their written order. If an operand refuses, the
+enclosing failure handler runs.
 Once the call starts, `if try` selects the branch for its exit.
 [Computed inputs](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
@@ -4067,9 +4067,9 @@ publishes the result only on success.
 An integer read, arithmetic result or conversion can fill a known
 integer destination when the destination admits the entire source
 interval. This includes value arguments, constructor fields, results,
-word indices, integer byte stores and truth tests. A positional frame
-call widens a named input at dispatch, after evaluating its computed
-operands. A byte store still checks whether the value fits its layout.
+word indices, integer byte stores and truth tests. A frame call widens
+the input read at its argument position. A byte store still checks
+whether the value fits its layout.
 Arithmetic and any explicit conversion
 finish in their own domains before the value widens. For a byte `i`,
 `row[i + 1]` therefore refuses at 255 even if the row has 257 elements.

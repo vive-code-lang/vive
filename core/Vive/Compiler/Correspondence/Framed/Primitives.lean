@@ -82,14 +82,12 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs : Bindings := []) (positional := false) : Read Unit := do
-  let dispatch? ← if positional then some <$> label else pure none
-  let args ← callee.evaluate given (dispatch? := dispatch?)
+    (outputs : Bindings := []) : Read Unit := do
+  let args ← callee.evaluate given
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
   let frame := CallFrame.mk callee.signature row outputs none
   if !outputs.isEmpty then freshResults site callee.signature frame.row
   let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
-  if let some at_ := dispatch? then mark site at_
   let first ← checkpoint site
   let edge ← args.val.testedEdge edge
   effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
@@ -110,15 +108,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
-  let base := fun n => parent?.getD (.name (site.token n))
-  let expr : Surface.Expr := match arg with
-    | .place n => base n
-    | .window n i count => .window (base n) site i count
-    | .resident e => e
-  let marker := (c.signature.mode f).argument
-  let loan := match expr with | .unary op _ => op.text == "&" | _ => false
-  let marked := if marker.isEmpty || loan then expr else .unary (site.token marker) expr
-  (term marked).toInput
+  (term (c.signature.frameInput site f arg parent?)).toInput
 
 /-- The receiving signature assigns a mode to each live frame position.
     Projected windows go directly to the callee. Vacant positions
@@ -147,7 +137,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     let outputs ← (fs.filter (!·.live)).mapM fun f => do
       let some key := places.lookup f.name | throw "expected a result place"
       return (f.name,key)
-    issueFrame c site inputs.toList edge outputs true
+    issueFrame c site inputs.toList edge outputs
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
