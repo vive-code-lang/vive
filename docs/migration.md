@@ -330,6 +330,9 @@ four members. If you relied on it to load `Peer.vive`, add a separate
 
 ### Distinguish nested static loop variables
 
+Add `pub` to code families and static tables used by other files.
+This also publishes any lookup the family declares.
+
 In `static for n in [i]`, an inner `static for n in ..2` now
 binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner
 body used `i` for that index, name the inner variable `j` and use

@@ -116,10 +116,11 @@ def locatedRow : Parse (Nat × Array String) := do
 
 def tableLine : Parse (Array (Nat × Array String)) := series locatedRow moreTableRows
 
-def tableName : Parse Token := do
+def tableName : Parse (Bool × Token) := do
+  let exported ← accept "pub"
   expect "static"
   expect "table"
-  identifier
+  return (exported, ← identifier)
 
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/

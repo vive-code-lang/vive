@@ -78,7 +78,7 @@ theorem spelling (hit : x ∈ (members grouped row).toList) :
 def endRow (n : Nat) := original (n+1) "end"
 
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
-  ∃ types data out, Intro file ((Vive.Source.tokens lines[pos]!).drop 1) (pos+1) types data out ∧ row ∈ out.toList
+  ∃ types data out, Intro file ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) types data out ∧ row ∈ out.toList
 
 theorem row_origin (plan : Expansion path lines pos previous fs books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :

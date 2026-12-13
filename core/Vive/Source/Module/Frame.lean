@@ -16,7 +16,7 @@ def familyHead (s : Substring) :=
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
-  RowHead.begins row ["codes"] || Headers.numericTableHead row ||
+  codesHead row || Headers.numericTableHead row ||
   logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
@@ -43,6 +43,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut tables := {}
   let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
+    if exportedOnly && !d.exported && ["codes","static"].contains d.words.head! then continue
     let mut d := d
     if d.header.words.head? == some "codes" then
       d ← Surface.Frame.CodeColumns.qualify d id

@@ -24,10 +24,9 @@ structure FrameSource where
   privateCases : Surface.Frame.Codes := {}
   deriving Inhabited
 
-/-- Only the defining file can name its private cases. Imported interfaces
-    and archived module headers expose the public families. -/
+/-- Keep private cases and rows in the defining file's scope. -/
 def FrameSource.localScope (s : FrameSource) : FrameInterface :=
-  if s.privateCases.direct.isEmpty then s.scope
+  if s.privateCases.direct.isEmpty && s.privateCases.staticTables.isEmpty then s.scope
   else {s.scope with codes := s.privateCases.includeDirect s.scope.codes}
 
 end Vive.Source
