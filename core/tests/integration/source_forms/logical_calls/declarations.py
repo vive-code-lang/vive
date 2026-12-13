@@ -476,15 +476,14 @@ fn caller(x:word) -> a b c:word
             ("types Ring: Absent\n", "unknown type 'RingAbsent'"),
             ("private type LanePacket = RingPacket\n", "already in scope"),
             ("types Lane: Packet\nrecord Packet value:word\n", "already in scope"),
-            ("types Lane:\n", "expected types Prefix"),
+            ("types Lane: *\n", "expected types Prefix"),
         ]:
             path.write_text(imports + source)
             self.assert_rejected([VIVE, "check", path], message)
 
-    def test_open_types(self):
-        (self.work / "scope.vive").write_text("""types Lane: *
+    def test_selected_generic_types(self):
+        (self.work / "scope.vive").write_text("""types Lane: Hidden
 struct LaneKey value:word
-struct LaneItem value:word
 struct SignalKey count:word
 private record LaneHidden field:word derive copy forget zero(field: word.max)
 record LaneBox<Key> value:Key derive copy forget
@@ -492,9 +491,7 @@ fn hide(x:word) -> value:Hidden = Hidden(x)
 fn reveal(value:Hidden) -> x:word = value.field
 """)
         imports = "imports scope\n"
-        fn = self.export(imports + """types Signal: *
-types Lane: *
-types Lane: Key
+        fn = self.export(imports + """types Lane: Box Hidden Key
 struct Item exact:word
 fn caller(Key:word) -> a b c:word
   let empty:Hidden = ..0
@@ -508,12 +505,6 @@ fn caller(Key:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 7) == (7, 8, 9)
         self.check_framed()
-
-        path = self.source
-        for prefixes in [("Lane", "Signal"), ("Signal", "Lane")]:
-            source = imports + "".join(f"types {p}: *\n" for p in prefixes)
-            path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
-            self.assert_rejected([VIVE, "check", path], "Key")
 
     def test_method_group_shadows_shorter_outer_path(self):
         source = """signature Base box:word
@@ -560,7 +551,7 @@ fn caller(n:word) -> observed original other:word
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
     def test_local_calls(self):
-        (self.work / "lane.vive").write_text("""calls lane: *
+        (self.work / "lane.vive").write_text("""calls lane: adjust
 struct LanePacket value:word
 private fn lane_adjust(x:word) -> n:word = x +% 2
 fn lane_advance(x:word) -> n:word = adjust(x)?
@@ -571,9 +562,7 @@ fn other_advance(x:word) -> n:word = 50
 """)
         imports = "imports lane\n"
         fn = self.export(imports + """types Lane: Packet
-calls lane: *
-calls other: *
-calls lane: advance
+calls lane: advance echo
 namespace other
 fn lane_advance(x:word) -> n:word = 100
 fn apply(x:word) -> n:word = advance(x)?
@@ -595,8 +584,7 @@ fn caller(x:word) -> a b c:word
         for source, message in [
             ("fn caller(x:word) -> n:word = adjust(x)?\n", "unknown"),
             ("calls lane: advance advance\n", "already in scope"),
-            ("calls lane: *\ncalls other: *\nfn caller(x:word) -> n:word = advance(x)?\n", "ambiguous procedure"),
-            ("calls lane: *\nfn caller(advance:word) -> n:word = advance(0)?\n", "unknown procedure"),
+            ("calls lane: *\n", "expected calls Prefix"),
             ("calls lane: adjust\n", "unknown procedure 'lane_adjust'"),
             ("calls lane: missing\n", "unknown procedure 'lane_missing'"),
             ("calls lane: advance\nfn advance(x:word) -> n:word = x\n", "already in scope"),

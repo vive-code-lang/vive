@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-types HashMap: *
-types Hm: *
+types Hm: Bucket
 imports hash_buckets sparse_clear buffer_growth
 pub imports empty_value
 

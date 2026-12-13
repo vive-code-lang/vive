@@ -76,12 +76,9 @@ def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
   let qualifier := (st.logical.map (·.qualifier)).getD ""
-  let target ← liftM <| st.calls.resolveTarget st.shapes st.signature qualifier name
-  if !target.missingCalls.isEmpty then
-    modify fun s => {s with missingCalls := s.missingCalls.insertMany target.missingCalls}
-  if let some ty := target.missingType? then
-    modify fun s => {s with missingTypes := s.missingTypes.insert ty}
-  return target.name
+  let (target,missing) := st.calls.resolveTarget qualifier name
+  if let some key := missing then rememberMiss key
+  return target
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do

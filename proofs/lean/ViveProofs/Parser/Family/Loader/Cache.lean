@@ -27,14 +27,13 @@ private def expansions (f : Files) (env : FamilyMap) :=
   let index := Thunk.mk fun _ => f.declarationIndex {} {} env
   f.expansions (fun path => f.importedFamilies env path) (fun path => f.declarationCodes {} path index)
 
-def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Except String Vive.Source.HeaderScopes :=
+def plans (f : Files) (env : FamilyMap) (base : Types) : Except String Vive.Source.HeaderScopes :=
   let sources := expansions f env
-  let scopes := (callers f focus seed).map fun path => (path,Vive.Source.importsFor f.dependencies path)
-  let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
+  let types := f.headerTypes base (f.dimensions sources {})
   f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
 
-def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) :=
-  (plans f env focus seed base).toOption.getD (fun _ => {})
+def bindings (f : Files) (env : FamilyMap) (base : Types) :=
+  (plans f env base).toOption.getD (fun _ => {})
 
 def Candidate (f : Files) (env : FamilyMap) (types : Vive.Source.HeaderScopes) (key : String) (item : String × String) (p : FrameSource) :=
   item.1 = key ∧ f.declaredModule? key = none ∧
@@ -121,7 +120,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     ∃ f, start.bindFileNames = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
        (callers f focus seed ≠ [] ∧ ∃ env, f.availableFamilies = .ok env ∧
-          Cached f env (bindings f env focus seed types) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
+          Cached f env (bindings f env types) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
   unfold Files.bindHeaders at h
@@ -140,7 +139,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     unfold Files.planHeaders at build
     obtain ⟨scopes,plan,ready⟩ := bind_ok build
     cases Except.ok.inj ready
-    change plans linked env focus seed types = .ok scopes at plan
+    change plans linked env types = .ok scopes at plan
     obtain ⟨p,read,h⟩ := bind_ok h
     cases Except.ok.inj h
     refine ⟨env,loaded,?_,?_⟩

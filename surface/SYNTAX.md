@@ -2270,26 +2270,19 @@ choose its own `Packet`. To choose a name independently of the prefix,
 write `private type Row = LanePacket`. A binding covers the whole file,
 including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls/declarations.py).
 
-You can also write `types Lane: *`. Each short name selects the
-corresponding visible type, so `Packet` in the example above still
-refers to `LanePacket`. A declared `Packet` or a generic parameter
-named `Packet` has priority. If two families provide a `Packet`,
-choose one with `types Lane: Packet` or use the full name.
-
-The same prefix selects code families in a logical body and in
+Use an exact selection for code families in a logical body and in
 declaration templates that follow the selection. With
-`codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
+`codes LanePhase = Queued=4 Done=9` and `types Lane: Phase`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
 A later `static codes` block can use `Phase.len` and `Phase::Done`.
 A type such as `u8[Phase.len]` reserves one byte per member.
-If two opened prefixes supply `Phase`, use `LanePhase` or select
-`types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+[Package example](../core/tests/integration/packages/import_types.py)
 
 ### Declare types under one public prefix
 
 Write `namespace types Sensor` before the first declaration in a family.
-It opens `types Sensor: *` and publishes the following types and code
-families under `Sensor`.
+It publishes the following types and code families under `Sensor` and
+binds each declaration to its written name inside the file.
 
 ```vive
 namespace types Sensor
@@ -2324,12 +2317,6 @@ line, as in `calls lane: advance observe`. Every explicit selection
 must resolve, even one you have yet to use. If a dependency removes
 `lane_observe` or introduces its own `observe`, a cached build
 reports the conflict just as a fresh build would.
-
-`calls lane: *` lets a short call name select a visible procedure
-in the `lane_` family. For example, `advance(x)?` selects `lane_advance`
-when the current scope has no `advance`. Existing bindings, parameters
-and primitive operations take priority. If two opened families supply
-`advance`, choose one with `calls lane: advance` or call `lane_advance`.
 
 To split a namespace across files, put `pub imports steps` in
 `lane.vive`. A file with `imports lane` and `namespace lane` can
