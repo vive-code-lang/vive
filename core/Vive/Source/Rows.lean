@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Text.Scan
 
 /-! Streaming the physical rows of a source file. Crossing a line
     boundary advances by one byte past the end of its content. A
@@ -11,24 +10,6 @@ def lineEnd (s : String) (i : Nat) : Nat :=
     if s.getUtf8Byte i h == '\n'.toNat.toUInt8 then i else lineEnd s (i+1)
   else i
 termination_by s.utf8ByteSize - i
-
-@[inline] private def newline (b : UInt8) : Text.ByteStep :=
-  if b == '\n'.toNat.toUInt8 then .stop else .next
-
-private theorem newlineReader (s : String) : Text.ByteReader s newline (lineEnd s) := by
-  intro i
-  rw [lineEnd]
-  unfold newline
-  split
-  · split <;> rfl
-  · rfl
-
-private def lineScan (s : String) (i : Nat) :=
-  (Text.scanPrefix s newline (lineEnd s) (newlineReader s) i).val
-
-@[csimp] private theorem lineEnd_eq : lineEnd = lineScan := by
-  funext s i
-  exact (Text.scanPrefix ..).property.symm
 
 namespace Rows
 
