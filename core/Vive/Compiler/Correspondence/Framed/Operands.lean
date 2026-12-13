@@ -436,11 +436,8 @@ def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
   if width == 1 then return index
   if let some n := index.toNat? then
     if n * width < UInt64.size then return toString (n * width)
-  let offset ← temporary
-  let high ← temporary
-  effect s "mulhi" [high,index,toString width]
-  effect s "eq" [high,"0"] .propagate
-  arithmetic (s.token "*%") index (toString width) (some offset)
+  effect s "le" [index,toString ((UInt64.size - 1) / width)] .propagate
+  arithmetic (s.token "*%") index (toString width) none
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) (byte : Bool) : Read String := do
   if let some ⟨name,kind,_⟩ ← indexedTable? base then

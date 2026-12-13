@@ -24,7 +24,7 @@ structure Scale where
   width : Nat
   deriving Inhabited
 
-private def maxIndex (width : UInt64) := 0xffffffffffffffff / width
+def maxIndex (width : UInt64) := 0xffffffffffffffff / width
 
 theorem maxIndex_exact (x w : UInt64) (pos : 0 < w.toNat) :
     x ≤ maxIndex w ↔ IR.Bin.mulHi.eval x w = 0 := by

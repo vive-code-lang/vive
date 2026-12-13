@@ -230,6 +230,8 @@ def Fitted.terms? (q : Fitted) (op : Op) (base : Arg) (scale step : Nat) : Optio
   | .high, .bin .mulHi _ x y => (q.input? x y).map fun a => [unscaled a base scale step]
   | .aboveBase, .cmp .le x y => some [unscaled x base scale 0, unscaled y base scale step]
   | .aboveLap, .cmp .le x y => some [unscaled x base 0 step, unscaled y base scale step]
+  | .scaled, .cmp .le x (.lit n) =>
+    if Loops.Arithmetic.wordMax / q.unit ≤ n.toNat then some [unscaled x base scale step] else none
   | _, _ => none
 
 def Fitted.at? (q : Fitted) (p : CheckedProc) (pc : Nat) (spans : Array Span) : Option (List Equation) := do

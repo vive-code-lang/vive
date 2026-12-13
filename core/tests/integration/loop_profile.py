@@ -102,11 +102,11 @@ def guarded_cells():
     assert {s['view']: (s['base'], s['scale'], s['step']) for s in spans} == {
         'src': ('%row', 8, 4), 'dst': ('%first', 4, 4)}
     product, = variant['fittedArithmetic']
-    assert product['kind'] == 'highZero'
+    assert product['kind'] == 'scaledIndex'
     assert product['unit'] == 4 and spans[product['span']]['view'] == 'dst'
     marked, = [o for o in plans(source, 'mark_cells', None) if o['disposition'] == 'selected']
     run, = marked['variants']
-    assert {site['kind'] for site in run['fittedArithmetic']} == {'highZero'}
+    assert {site['kind'] for site in run['fittedArithmetic']} == {'scaledIndex'}
     # Both arms retain the cursor bound. Scaling it needs no separate loop.
     for name in ('color_cells', 'relative_cells'):
         chosen, = [o for o in plans(source, name, None) if o['disposition'] == 'selected']

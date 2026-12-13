@@ -5,7 +5,7 @@ import Std.Data.HashSet.Basic
 namespace Vive.Core.Optimizer.Elision.Stream
 
 inductive FittedKind where
-  | high | aboveBase | aboveLap
+  | high | aboveBase | aboveLap | scaled
   deriving BEq, DecidableEq
 
 /-- Identify the fitted span and the factor applied to an unscaled sum. -/

@@ -13,9 +13,6 @@ def Test.acceptsUpper (test : Test) (cap : Nat) : Bool :=
   | true, .eq, .literal n => cap == 0 && n == 0
   | _, _, _ => false
 
-def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
-  test.acceptsUpper (StoredWord.argBound bounds (test.left.boundArg bounds))
-
 /-- Two contiguous fields with the same layout transfer their bytes in iteration order. -/
 structure Transfer where
   source : Span
@@ -86,10 +83,6 @@ def Body.addressSum (body : Body) (x y : Value) (spans : List Span) : Bool :=
     (s.base == some (.word a) && step == b) || (s.base == some (.word b) && step == a)
   | _, _ => false
 
-def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=
-  test.fitted bounds || (test.addends? body).any fun (x,y) =>
-    StoredWord.argBound bounds (x.boundArg bounds) + StoredWord.argBound bounds (y.boundArg bounds) < UInt64.size
-
 /-- A reverse transfer clips from its first wrapped address. Only the
     other spans guarantee that the mathematical address fits. -/
 def Body.fittedSpans (body : Body) : List Span :=
@@ -99,6 +92,10 @@ def Body.fittedSpans (body : Body) : List Span :=
 structure ClippedBounds where
   spans : List Span
   upper : StoredWord.Bounds
+
+@[inline] def Test.fittedMap (test : Test) (body : Body) (bounds : ClippedBounds) : Bool :=
+  let cap := Value.capIn bounds.upper bounds.spans
+  test.acceptsUpper (cap test.left) || (test.addends? body).any fun (x,y) => cap x + cap y < UInt64.size
 
 def Body.clippedBounds (body : Body) : Thunk ClippedBounds :=
   deferredIndex fun _ =>
@@ -124,18 +121,18 @@ inductive MapChecks where
 def Body.mapChecks (body : Body) (bounds : Thunk StoredWord.Bounds) : MapChecks :=
   let clipped := body.clippedBounds
   if !body.stores.isEmpty && !body.readsAfterStore &&
-      (body.tests.all (·.fittedMap body bounds.get) ||
-        body.tests.all fun t => t.fittedMap body clipped.get.upper || t.fittedCells body clipped.get.spans)
+      (body.tests.all (·.fittedMap body ⟨[],bounds.get⟩) ||
+        body.tests.all fun t => t.fittedMap body clipped.get || t.fittedCells body clipped.get.spans)
   then .fitted
   else .checked (Thunk.mk fun _ => body.tests.filter fun t =>
-    !(t.fittedMap body bounds.get || t.fittedMap body clipped.get.upper))
+    !(t.fittedMap body ⟨[],bounds.get⟩ || t.fittedMap body clipped.get))
 
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
   (body.mapChecks bounds).isFitted
 
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=
-  test.fitted bounds || (test.addends? body).any fun (x,y) => t.exactSum counter x y
+  test.acceptsUpper (test.left.capIn bounds []) || (test.addends? body).any fun (x,y) => t.exactSum counter x y
 
 /-- The stored value comes from one contiguous input of the same layout. -/
 def Body.copiedFields? (body : Body) : Option Transfer := do

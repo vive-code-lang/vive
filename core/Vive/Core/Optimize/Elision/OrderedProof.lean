@@ -112,7 +112,7 @@ theorem Approved.translated (c : Approved p r) (member : span ∈ c.spans.toList
     (origin : span.scale = ↑(scale * unit)) (rate : span.step = ↑(step * unit)) (offset : span.offset = 0)
     {lhs rhs k : UInt64} (left : lhs.toNat ≤ scale * b.toNat) (right : rhs.toNat ≤ step * j)
     (factor : k.toNat ≤ unit) :
-    (lhs + rhs).toNat = lhs.toNat + rhs.toNat ∧
+    ((lhs + rhs).toNat = lhs.toNat + rhs.toNat ∧ (lhs + rhs).toNat ≤ Arithmetic.wordMax / unit) ∧
       IR.Cmp.le.eval lhs (lhs + rhs) ∧ IR.Cmp.le.eval rhs (lhs + rhs) ∧
       IR.Bin.mulHi.eval (lhs + rhs) k = 0 ∧ IR.Bin.mulHi.eval k (lhs + rhs) = 0 := by
   have room := (c.endpoint member shape start control stop base counted gate visited).2
@@ -128,6 +128,10 @@ theorem Approved.translated (c : Approved p r) (member : span ∈ c.spans.toList
   have exact_ : (lhs + rhs).toNat = lhs.toNat + rhs.toNat := by
     rw [UInt64.toNat_add,Nat.mod_eq_of_lt small]
   have fits : (lhs + rhs).toNat * k.toNat < 2^64 := by rw [exact_]; omega
+  refine ⟨⟨exact_,?_⟩,?_⟩
+  · rw [exact_,Nat.le_div_iff_mul_le positive]
+    unfold Arithmetic.wordMax UInt64.size
+    omega
   simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,IR.Bin.eval,exact_,Nat.mul_comm k.toNat,
     Nat.div_eq_of_lt (exact_ ▸ fits)]
 
@@ -234,6 +238,14 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
       have sum : v = lhs + rhs := read right record.2
       rw [lo,sum]
       exact (both 0 (by simp)).2.2.1
+    · split at issued <;> try contradiction
+      intro l v left right
+      cases issued
+      simp at record
+      have sum : l = lhs + rhs := read left record
+      cases right
+      simp only [sum,IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le]
+      exact Nat.le_trans (both 0 (by simp)).1.2 (by assumption)
 
 theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (code : Access.streamAt p span.pc = some a)

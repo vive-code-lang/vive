@@ -33,11 +33,10 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     exact (integer (loaded (slot _ _ q))).trans (integer val).symm
 
 include typed cur in
-private theorem fittedHigh {k : UInt64} (area : Selected f loc pc r) (term : ViewC.Group.Preheader.Term f pc false e)
-    (index : Computes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e lane)
-    (active : (r.audit.rows.getD pc {}).active || r.spec.trip.postTest)
-    (span : r.spec.windows.any (fun w => decide (w.position = lane.scale k.toNat))) (pos : 0 < k.toNat) :
-    WordVal (C.Views.lookup f.worker.vars cs) (C.Scalar.WordExpressions.wordBinary .mulHi e (.literal .u64 k.toNat)) 0 := by
+private theorem scaled (ok : Scaled f pc loc e k) :
+    ∃ v, WordVal (C.Views.lookup f.worker.vars cs) e v ∧ 0 < k.toNat ∧ v.toNat*k.toNat < 2^64 := by
+  cases ok
+  rename_i r lane area term index active span pos
   obtain ⟨entry,i,x,y,n,tr⟩ := cur.ordinals.counted r area.1 cur.live area.2.1
   obtain ⟨j,last⟩ := tr.opened.finalTest
   have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
@@ -50,10 +49,7 @@ private theorem fittedHigh {k : UInt64} (area : Selected f loc pc r) (term : Vie
   have exact_ := same.exact_ nonneg (by omega)
   have value_ : Renderer.Views.Ordinal.number lane entry i = (v.toNat:Int) := by omega
   rw [value_,←Int.natCast_mul] at hi
-  have fits : v.toNat*k.toNat < 2^64 := by rw [Nat.mul_comm]; omega
-  have zero : IR.Bin.mulHi.eval v k = 0 := by simp [IR.Bin.eval,Nat.div_eq_of_lt fits]
-  rw [←zero]
-  exact Product.high (Product.full val (eval_literal (word_range k)))
+  exact ⟨v,val,pos,by rw [Nat.mul_comm]; omega⟩
 
 include typed cur in
 theorem alias {b a : Block} (rule : Alias f pc loc b a) : b.eval f.worker.vars cs heap = a.eval f.worker.vars cs heap := by
@@ -61,9 +57,19 @@ theorem alias {b a : Block} (rule : Alias f pc loc b a) : b.eval f.worker.vars c
   | @memo pos expr site read =>
     have same := reload typed cur read
     cases site <;> simp only [ViewC.Iteration.Site.bind,Block.eval,C.Views.packed,C.Views.access,same] <;> rfl
-  | high area term index active span pos =>
-    have val := fittedHigh typed cur area term index active span pos
-    simp only [Block.eval,integer val]
+  | @high e k _ _ fits =>
+    obtain ⟨v,val,_,small⟩ := scaled typed cur fits
+    have zero : IR.Bin.mulHi.eval v k = 0 := by simp [IR.Bin.eval,Nat.div_eq_of_lt small]
+    have result : WordVal (C.Views.lookup f.worker.vars cs)
+        (C.Scalar.WordExpressions.wordBinary .mulHi e (.literal .u64 k.toNat)) 0 := by
+      rw [←zero]
+      exact Product.high (Product.full val (eval_literal (word_range k)))
+    simp only [Block.eval,integer result]
     rfl
+  | @bound e k _ _ n fits ok =>
+    obtain ⟨v,val,pos,small⟩ := scaled typed cur fits
+    have le := Nat.le_trans ((Nat.le_div_iff_mul_le pos).mpr (Nat.le_pred_of_lt small)) ok
+    have test_ := condition ((asWord val).le (asWord (eval_literal (word_range n))))
+    simp [Block.eval,test_,UInt64.le_iff_toNat_le,le]
 
 end ViveProofs.Renderer.Views.Iteration

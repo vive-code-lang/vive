@@ -544,7 +544,7 @@ only from a single comparison edge. A failed window preflight and
 a refusal by the callee reach the same target. Either rules out a
 unique comparison there.
 
-An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+An unsigned sum is checked against an operand, and a product is checked for a zero high half. For a packed cell of width `w`, the equivalent test is `i <= word.max / w`. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 The forward word analysis and the [backward bit-demand proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Operands.lean)
 both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero and one bits.
@@ -958,14 +958,13 @@ exclusive loan can settle overlap for the entire table. If a check fails,
 the scalar loop reads each selected record in order and preserves all
 writes before the first missing record.
 
-In the same file, `lookup_cells` multiplies both the byte key and
-the output index by four using checked arithmetic. The key is at
-most 255. The output index needs a different argument. Within the
-prefix that fits, its scaled address fits in a word. Both products
-therefore have a zero high word. The planner checks this once per
-loop. It uses the second bound only while the output fits. The
-[proof](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) names the
-physical addresses it assumes are representable.
+In the same file, `lookup_cells` reads and writes four-byte cells.
+Each index must be at most `word.max / 4`. The input key is at
+most 255. The output index fits within the prefix where its
+scaled address stays inside the view. The planner uses that
+prefix to bound both direct operands and expressions built from
+them. The [proof](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
+names the physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 The compiler collects the tightest bound for each cursor when a
@@ -1451,18 +1450,16 @@ It has no contracts for other workers.
 - An authored `region_expr` permits contraction within its expression. [Arithmetic planning](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean) checks the caller's control flow, windows and conversion domains. An [`ordered` recurrence](../Vive/Core/Optimize/ArithmeticRegion/Ordered.lean) constrains the loop that carries the dependency. [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) can justify a constrained IEEE operation on sums of squares. Unknown inputs keep library domain-error handling.
 
 Use `samples.u32le[i]?` to read cell `i` in an arithmetic region.
-When the checked multiplication tests its own high word for zero,
-the region checks the index against `UINT64_MAX / 4` before running
+The region checks the index against `UINT64_MAX / 4` before running
 the data loop. The [bound proof](../Vive/Core/Optimize/ArithmeticRegion/Window.lean)
 covers any positive cell width. On overflow the original worker runs
 from entry, preserving earlier writes and the source refusal.
-When the next scaled access checks the same product and the high
-word has no other readers, the shape helper checks the index once.
-The [reduction proof](../../proofs/lean/ViveProofs/Arithmetic/Ambient/Region/Walk.lean)
-follows both source instructions. In the ordered fallback, the
-[C reader](../Vive/Core/Native/ViewC/Iteration/Reload.lean) accepts a
-constant zero for the high word only inside a loop whose fitted
-byte span covers that product. The [energy examples](../tests/integration/ambient_region/energy.vive)
+The same preflight can cover an explicit high-word test. The
+[reduction proof](../../proofs/lean/ViveProofs/Arithmetic/Ambient/Region/Walk.lean)
+follows either form. In the ordered fallback, the
+[C reader](../Vive/Core/Native/ViewC/Iteration/Reload.lean) checks
+that a fitted byte span covers the product before accepting an
+omitted index test or a constant high word of zero. The [energy examples](../tests/integration/ambient_region/energy.vive)
 exercise single reductions, matrix rows and an ordered fold.
 
 ## Which schedules share an implementation
@@ -1674,10 +1671,11 @@ The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/O
 and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
 without importing the searches that select them.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
-proves that the high word is zero (`highZero`) or that the sum is at
-least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
-use of the high word sees the same value. When a rule fails validation,
-the optimizer can retain the other rule and the access proof.
+proves that the index meets its literal upper bound (`scaledIndex`),
+that the high word of a product is zero (`highZero`), or that a sum
+is at least the base (`aboveBase`) or the lap term (`aboveLap`).
+When a rule fails validation, the optimizer can retain other
+arithmetic facts and the access proof.
 The same rule applies if the loop cursor begins at a cell chosen by the
 caller. In `mark_cells`, an early return can succeed before a short
 buffer runs out. The original loop handles that case when the whole
@@ -1713,10 +1711,11 @@ On short spans the first and last fixed-size stores cover every byte
 and agree wherever they overlap. If the starting offset is unknown
 and the index is a byte cursor, the guard checks the start and the
 number of bytes together. For a scaled index such as `4 * i`, the
-limit can also bound the multiplication. For a checked element index,
-a bulk transfer can cross the zero test when the approved span proves
-the high word of that product is zero. A fill restores that zero in any
-local that keeps it. A local that keeps the final byte offset recovers
+limit can also bound the multiplication. For example, `copy_rgb`
+copies three-byte cells at `src + i` and `dst + i`. Fitting both spans
+proves that the additions and the byte offsets fit, so a bulk copy
+can cross all four tests. For an explicit product, a fill restores
+zero in any local that keeps the high word. A local that keeps the final byte offset recovers
 it from the fitted first offset and the number of cells.
 The final scalar lap computes other observed values. If the span exceeds the destination,
 the original writes stop at the first incomplete cell and keep the

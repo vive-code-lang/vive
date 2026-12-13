@@ -152,7 +152,7 @@ private def trace? (homes : Homes proc) (effects : EffectPlan) (region : Region)
   let body := lap.body
   guard (body.stores.isEmpty && body.windows.isEmpty)
   let clipped := body.clippedBounds
-  guard (body.tests.all fun t => t.fittedMap body clipped.get.upper || fitsOperand body homes t)
+  guard (body.tests.all fun t => t.fittedMap body clipped.get || fitsOperand body homes t)
   guard (body.reads.all (·.cursor == index))
   guard (body.terms.all fun t => t matches .read _ | .scalar (.binary ..) | .binary .. | .select ..)
   let .term inc ← lap.frame[index]! | none

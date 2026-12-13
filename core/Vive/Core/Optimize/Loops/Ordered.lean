@@ -58,7 +58,7 @@ def Approved.validates (c : Approved p r) (defs : Definitions p) : Bool := Id.ru
     unless spanAt? f.accesses s.pc == some s || spanAt? derived.get s.pc == some s do return false
     unless f.effects.get.stableExtent s.view do return false
   if let some b := c.bulk then
-    unless bulk? p r f c.trip c.spans c.arithmetic.highZero == some {b with disjoint := false} do return false
+    unless bulk? p r f c.trip c.spans c.arithmetic == some {b with disjoint := false} do return false
   return true
 
 private theorem Bulk.covered_backing (b : Bulk) :
@@ -140,12 +140,12 @@ def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
   guard (!facts.isEmpty)
   -- A failed operand equation must not discard an independently
   -- certified rule or the original access preflight.
-  -- A bulk lap may depend on the high words we are dropping.
+  -- A bulk lap may depend on the arithmetic facts we are dropping.
   let retry := fun retained => ({c with arithmetic.facts := retained, bulk := none} : Counted).check? p r local_
-  let sums := facts.filter fun _ f => f.kind != .high
+  let sums := facts.filter fun _ f => f.kind matches .aboveBase | .aboveLap
   if !sums.isEmpty && sums.size < facts.size then
     if let some ready := retry sums then return ready
-    if let some ready := retry (facts.filter fun _ f => f.kind == .high) then return ready
+    if let some ready := retry (facts.filter fun _ f => f.kind matches .high | .scaled) then return ready
   retry {}
 
 def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Plan p) := do
@@ -215,7 +215,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
         if eligible s && !proved s.pc then streams := streams.push s
     arithmetic := Arithmetic.select defs r streams
     if !arithmetic.facts.isEmpty then
-      bulk := bulk? p r f trip streams arithmetic.highZero
+      bulk := bulk? p r f trip streams arithmetic
     let covered := fun pc => arithmetic.taken pc || defs.decisions.contains pc
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then
       fields := plan

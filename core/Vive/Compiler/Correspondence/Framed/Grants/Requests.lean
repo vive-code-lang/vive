@@ -95,12 +95,11 @@ def byteProduct (p : Frame.Order.Program) (width : Nat) (cut bytes : Snapshot) :
   | .lit n,.lit x => x.toNat == n.toNat * width
   | src,.reg dst => Id.run do
     let k := bytes.copied
-    let some (.step (.bin .mulHi high x m) ok _) := p.read (k-3) | return false
-    let some (.step (.cmp .eq test zero) yes no) := p.read (k-2) | return false
+    let some (.step (.cmp .le x limit) yes no) := p.read (k-2) | return false
     let some (.step (.bin .mul d a b) next _) := p.read (k-1) | return false
-    return k ≥ 3 && ok == k-2 && yes == k-1 && no != yes && next == k &&
-      x == src && m == .lit width.toUInt64 && test == .reg high && zero == .lit 0 &&
-      d == dst && a == src && b == m
+    return k ≥ 2 && yes == k-1 && no != yes && next == k &&
+      x == src && limit == .lit ((UInt64.size - 1) / width).toUInt64 &&
+      d == dst && a == src && b == .lit width.toUInt64
   | _,_ => false
 
 inductive Extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat)

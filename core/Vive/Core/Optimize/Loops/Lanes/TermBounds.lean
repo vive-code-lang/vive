@@ -114,7 +114,7 @@ private theorem Span.cursorCap_fits (s : Span) (live : (s.address? input).isSome
     omega
   · exact StoredWord.word_le_max w
 
-private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
+theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
     (bound : Bounded values bounds) (observed : v.eval? input values = some w) :
     w.toNat ≤ v.capIn bounds spans := by
   cases v with

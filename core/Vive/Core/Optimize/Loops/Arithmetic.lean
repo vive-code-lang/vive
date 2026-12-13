@@ -160,8 +160,15 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
   let mut memo : Memo := {}
   let mut growths : Std.HashMap SSA.Value (Option Growth) := {}
   for pc in r.members do
-    if pc == r.header || defs.decisions.contains pc then continue
+    if pc == r.header then continue
     let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
+    -- Bulk validates each crossed test even when a scalar decision already fixes its edge.
+    if let (.le,.use v,.literal n) := (cmp,a,b) then
+      if let some src := units.get[v]? then
+        if wordMax / src.unit ≤ n.toNat then
+          out := {out with facts := out.facts.insert pc {src with kind := .scaled}}
+          continue
+    if defs.decisions.contains pc then continue
     let some test := SSA.WordFacts.noWrap? p cmp a b | continue
     if let some (site,q) := fitted? p r units.get pc a test then
       out := {out with facts := out.facts.insert site q}

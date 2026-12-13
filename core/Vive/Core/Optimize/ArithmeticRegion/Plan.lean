@@ -337,7 +337,13 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
     | _ =>
       if (cursor.instruction p.code[pc]!).during.observable then throw ⟨.observableOperation, pc⟩
       throw ⟨.unsupportedOperation, pc⟩
-  let checks := p.code.mapIdx (fun pc op => checksFor payload op scales[pc]! calls[pc]!)
+  let mut checks := Array.emptyWithCapacity p.code.size
+  for op in p.code, pc in [:p.code.size] do
+    checks := checks.push (checksFor payload op scales[pc]! calls[pc]!)
+    -- The successful edge preflights this very index, including its scale.
+    let .step (.cmp .le a (.lit n)) next _ := op | continue
+    if scales[next]!.any (fun s => a == s.index && maxIndex s.width.toUInt64 ≤ n) then
+      flow := flow.set! pc (.jump next)
   let succ := edges flow
   let forest := Vive.ControlFlow.LoopForest.discover succ
   check forest.irreducible.isEmpty .unstructured

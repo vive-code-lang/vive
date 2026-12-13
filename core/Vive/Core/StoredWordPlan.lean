@@ -65,7 +65,7 @@ def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : B
 
 /-- Visit each instruction once, even inside nested loops. At a loop
     header we need the next load indexed by a slot other than its cursor,
-    and the next scaling of that cursor. For loads it suffices to remember
+    and the next bound or scaling of that cursor. For loads it suffices to remember
     the nearest index and the first load with a different index. -/
 private def needed (p : CheckedProc) : Bool := Id.run do
   let size := p.code.size
@@ -87,6 +87,7 @@ private def needed (p : CheckedProc) : Bool := Id.run do
         index := i
         load := pc
     | some (.step (.bin .shr ..) ..) => shifted := true
+    | some (.step (.cmp .le (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
       if scale.isEmpty then scale := Array.replicate p.decl.slotCount size

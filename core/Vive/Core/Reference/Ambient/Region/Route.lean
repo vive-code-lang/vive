@@ -27,6 +27,10 @@ inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Na
   | keep (read : canRetain r) (tail : Walk d q pc facts rs finish target) : Walk d q pc facts (r::rs) finish target
   | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
       Walk d q pc facts rs finish target
+  | limit (source : r.scale? d = some (i,w)) (known : r.needs d ⊆ facts)
+      (check : q.code[pc]? = some (.step (.cmp .le (.reg i) (.lit n)) yes no))
+      (positive : 0 < w.toNat) (bound : (2^64 - 1) / w.toNat ≤ n.toNat)
+      (tail : Walk d q yes facts (r::rs) finish target) : Walk d q pc facts (r::rs) finish target
   | scaled (source : r.scale? d = some (i,w)) (known : r.needs d ⊆ facts)
       (high : q.code[pc]? = some (.step (.bin .mulHi scratch (.reg i) (.lit w)) test no))
       (zero : q.code[test]? = some (.step (.cmp .eq (.reg scratch) (.lit 0)) yes bad))
@@ -60,6 +64,13 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
             let ⟨last,tail⟩ ← walk d q target fuel pc facts rs
             return ⟨last,.keep kept tail⟩
           match op with
+          | .cmp .le (.reg i) (.lit n) =>
+            let (_,w) ← r.scale? d
+            if ok : r.scale? d = some (i,w) ∧ r.needs d ⊆ facts ∧
+                0 < w.toNat ∧ (2^64 - 1) / w.toNat ≤ n.toNat then
+              let ⟨last,tail⟩ ← walk d q target fuel yes facts (r::rs)
+              return ⟨last,.limit ok.1 ok.2.1 hit ok.2.2.1 ok.2.2.2 tail⟩
+            none
           | .bin .mulHi dst (.reg i) (.lit w) =>
             if ok : r.scale? d = some (i,w) ∧ r.needs d ⊆ facts ∧
                 dst < q.decl.slots.length ∧ dst ∉ facts.map Prod.fst then

@@ -793,8 +793,8 @@ run_cmd do
       let .ordered bound := e.binding | throwError "missing ordered postlude"
       let some q := p.findProc? name | throwError "missing source root"
       let some _ := Native.ViewC.Region.Ordered.validate bound.kernel bound.final p q | throwError "wrong source postlude"
-      let high := s!"vv_word_product(s{bound.final.cursor}, UINT64_C(8)).hi"
-      if (read (defs.map (·.replace high "UINT64_C(0)"))).isOk then
+      let check := s!"s{bound.final.cursor} <= UINT64_C({(UInt64.size - 1) / 8})"
+      if (read (defs.map (·.replace check "UINT64_C(0) <= UINT64_C(0)"))).isOk then
         throwError "accepted an unchecked product outside the fitted loop"
       let reorder := defs.map (·.replace "vectorize(disable)" "vectorize(enable)")
       if (read reorder).isOk then throwError "accepted a directive enabling loop vectorization"

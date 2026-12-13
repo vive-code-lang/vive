@@ -64,6 +64,12 @@ private theorem operation {r : Rule} (hit : q.code[pc]? = some (.step raw yes no
   rw [←form,product,commuted] at h
   simp [Machine.advance,hit,h,bind,Except.bind,pure,Except.pure]
 
+private theorem checkedIndex (hit : q.code[pc]? = some (.step (.cmp .le (.reg i) (.lit n)) yes no))
+    (read : readArg s (.reg i) = .ok x) (fits : x.toNat ≤ n.toNat) :
+    Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok (.next ⟨q,yes,s⟩ [] m) := by
+  have lit : readArg s (.lit n) = .ok n := rfl
+  simp [Machine.advance,hit,runOp,read,lit,IR.Cmp.eval,UInt64.le_iff_toNat_le,fits,bind,Except.bind,pure,Except.pure]
+
 private theorem checkedProduct (high : q.code[pc]? = some (.step (.bin .mulHi dst (.reg i) (.lit w)) test no))
     (zero : q.code[test]? = some (.step (.cmp .eq (.reg dst) (.lit 0)) yes bad))
     (place : dst < s.size) (read : readArg s (.reg i) = .ok x) (fits : x.toNat*w.toNat < 2^64) :
@@ -98,6 +104,11 @@ theorem walkWith (area : Synchronized ctx m rs) (proof : Walk d q pc facts rs fi
   | jump hit _ ih =>
     obtain ⟨t,passed,eq⟩ := ih area ok from_
     exact ⟨t,passed,fun a b c e => (Execution.after (jump hit)).trans (eq a b c e)⟩
+  | limit source known hit pos bound _ ih =>
+    obtain ⟨x,read,fit⟩ := scale_fits _ source (ok _ (.head _)) (keep from_.known known)
+    have le := Nat.le_trans ((Nat.le_div_iff_mul_le pos).mpr (Nat.le_pred_of_lt fit)) bound
+    obtain ⟨t,passed,eq⟩ := ih area ok from_
+    exact ⟨t,passed,fun a b c e => (Execution.after (checkedIndex hit read le)).trans (eq a b c e)⟩
   | scaled source known high zero place fresh _ ih =>
     obtain ⟨x,read,fit⟩ := scale_fits _ source (ok _ (.head _)) (keep from_.known known)
     rw [←from_.size] at place

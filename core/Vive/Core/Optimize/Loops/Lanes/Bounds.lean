@@ -241,10 +241,11 @@ private theorem Test.fittedCells_passes (test : Test) (body : Body)
   exact Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ s.scaleFits.1) valid
 
 private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bounded values bounds)
-    (computed : body.values? input = some values) (fit : test.fittedMap body bounds = true)
-    (got : test.eval? input values = some answer) : answer = true := by
+    (computed : body.values? input = some values) (fit : test.fittedMap body ⟨spans,bounds⟩ = true)
+    (got : test.eval? input values = some answer) (live : liveSpans input spans := by simp [liveSpans]) :
+    answer = true := by
   rcases Bool.or_eq_true_iff.mp fit with fixed | sum
-  · exact test.upper_passes (fun _ h => test.left.bound_of_eval bound h) fixed got
+  · exact test.upper_passes (fun _ h => test.left.capIn_of_eval live bound h) fixed got
   cases h : test.addends? body with
   | none => simp [h] at sum
   | some pair =>
@@ -252,7 +253,7 @@ private theorem Test.fittedMap_passes (test : Test) (body : Body) (bound : Bound
     simp [h,Option.any] at sum
     apply test.addends_pass body computed h _ got
     intro a b hx hy
-    exact Nat.lt_of_le_of_lt (Nat.add_le_add (x.bound_of_eval bound hx) (y.bound_of_eval bound hy)) sum
+    exact Nat.lt_of_le_of_lt (Nat.add_le_add (x.capIn_of_eval live bound hx) (y.capIn_of_eval live bound hy)) sum
 
 /-- Only spans with nonwrapping addresses bound the arithmetic used
     to reach a cell. In particular a reverse transfer supplies no bound. -/
@@ -270,13 +271,13 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed fits got
   · have fits := (Array.all_eq_true_iff_forall_mem.mp fitted) test member
     rcases Bool.or_eq_true_iff.mp fits with upper | product
-    · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed upper got
+    · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed upper got physical
     · exact test.fittedCells_passes plan.body computed physical product got
 
 private theorem Plan.pending_of_unfit (plan : Plan p) (unfit : ¬plan.fittedMap) :
     plan.pendingTests = plan.body.tests.filter (fun t =>
-      !(t.fittedMap plan.body plan.wordBounds.get ||
-        t.fittedMap plan.body (plan.body.upperBounds plan.body.fittedSpans))) := by
+      !(t.fittedMap plan.body ⟨[],plan.wordBounds.get⟩ ||
+        t.fittedMap plan.body plan.body.clippedBounds.get)) := by
   simp only [Plan.fittedMap,Plan.pendingTests,plan.checks_eq,Body.mapChecks] at unfit ⊢
   split
   · simp_all only [MapChecks.isFitted,if_pos,not_true_eq_false]
@@ -296,7 +297,7 @@ theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
   rcases omitted with ordinary | fitted
   · rw [plan.bounds_eq] at ordinary
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed ordinary got
-  · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got
+  · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got physical
 
 theorem Plan.fittedRow_test (plan : Plan p) (fit : plan.fittedRow = true) (member : test ∈ plan.body.tests)
     (physical : liveSpans input plan.body.fittedSpans)

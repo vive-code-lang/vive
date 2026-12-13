@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Body
+import Vive.Core.Optimize.Loops.Ordered.Guards
 import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.Optimize.Loops.Backing.Descriptor
 import Vive.Core.Optimize.Loops.WordPath
@@ -73,8 +74,7 @@ private def fillByte? (layout : ByteLayout) (source : Arg) : Option Arg := do
   return .lit byte
 
 def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Array Span)
-    (highZero : Nat → Bool := fun _ => false) :
-    Option Bulk := do
+    (arithmetic : Arithmetic.Plan := {}) : Option Bulk := do
   guard (!trip.postTest && trip.test == r.header && spans.size ≤ 2)
   let slots := p.decl.slots.toArray
   let mut lap := ({} : Lap).uses [.reg trip.counter,trip.limit]
@@ -86,7 +86,11 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     | .jump dst => pc := dst
     | .step (.cmp .eq a (.lit 0)) yes _ =>
       let .computed hi := lap.value a | none
-      guard (highZero hi)
+      guard (arithmetic.highZero hi)
+      pc := yes
+    | .step (.cmp .le a b) yes _ =>
+      guard (arithmetic.facts.contains pc)
+      lap := lap.uses [a,b]
       pc := yes
     | .step op yes _ => lap ← lap.step slots pc op; pc := yes
     | _ => none
@@ -124,7 +128,7 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
   -- A write through an argument belongs in the final ordered iteration.
   let firstLocal := p.decl.args.length
   let localWord := fun i => i ≥ firstLocal && slots[i]!.ty == .word
-  let zero := fun i => match lap.writes[i]! with | .computed hi => highZero hi | _ => false
+  let zero := fun i => match lap.writes[i]! with | .computed hi => arithmetic.highZero hi | _ => false
   let offset := fun i => localWord i && (lap.writes[i]! == address || zero i)
   let remainder :=
     if rest.isEmpty then Remainder.done

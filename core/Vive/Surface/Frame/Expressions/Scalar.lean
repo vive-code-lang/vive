@@ -314,12 +314,11 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     still be an exact product in a wrapping arithmetic scope. -/
 def cellOffset (site : Site) (width : Nat) (ordinal : String) : Compile String := do
   if width == 1 then return ordinal
+  let limit := wordMax / width
   if let some n := ordinal.toNat? then
-    if n <= wordMax / width then return toString (width * n)
-  let size := toString width
-  let offset ← freshWord
-  checkProduct site ordinal size
-  arithmetic (site.token "*%") ordinal size (some offset)
+    if n <= limit then return toString (width * n)
+  emit site ["le",ordinal,toString limit,"?"]
+  arithmetic (site.token "*%") ordinal (toString width) (wordOnly := true)
 
 def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
     (bits : String) (dest : Option String) (expected : Option String := none) : Compile String :=
