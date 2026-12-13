@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Callees
 import Vive.Surface.Authoring.Graph
-import Vive.Surface.Authoring.Query
+import Vive.Analysis.Reachable.Fold
 import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.AuthoredFrames
 
@@ -68,6 +68,10 @@ private structure FrameSources where
   scopes : Std.HashMap String (Thunk (Except String Frame.Callables))
   documents : Std.HashMap String (Thunk (Except String FrameDocument))
 
+private structure FrameDescription where
+  row : Json
+  family? : Option (String × Thunk Json) := none
+
 private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (name : String)
     (selected : Bool) : Except String FrameDescription := do
   let file := p.issuedIn.getD p.origin
@@ -103,53 +107,93 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
       return ⟨row,some family⟩
   return {row := row.setObjVal! "body" "no single authored body"}
 
-/-- Resolve a worker in its issuing file, then describe its authored source. -/
-def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Except String CheckedFrames := do
+structure ContextQuery where
+  entry : String
+  expand : Array String
+  dependencies : Bool
+  structured : Bool
+
+private structure Member where
+  decl : Core.Proc
+  calls : Array String
+  deriving Inhabited
+
+/-- Show one signature for each direct callee, even when its body is omitted. -/
+private def renderMembers (i : Input) (docs : FrameSources) (members : Std.HashMap String Member)
+    (bodies : Std.HashSet String) : Except String (List (String × Json)) := do
+  let mut selected := bodies
+  for name in bodies do selected := selected.insertMany (members.get! name).calls
+  let aliases := frameAliases i
+  -- Include named intermediates from visible bodies. Compiler-only
+  -- carriers such as task observation tickets have no source label.
+  let named := fun (slot : Core.Slot) =>
+    let refs := Core.Declarations.typeReferences [slot.ty]
+    !refs.isEmpty && refs.all docs.types.bindings.contains
+  let mut used := []
+  let mut rows := []
+  let mut families : Std.HashMap String Json := {}
+  for name in selected do
+    let member := members.get! name
+    let p := member.decl
+    let body := bodies.contains name
+    let rendered ← frameRow docs p member.calls name body
+    rows := (name,rendered.row) :: rows
+    if let some (key,family) := rendered.family? then
+      unless families.contains key do families := families.insert key family.get
+    let locals := if body then p.locals.filter named else []
+    let env := docs.scopes[p.issuedIn.getD p.origin]?.bind (·.get.toOption)
+    let c := env.bind (·.own[p.sourceName]?)
+    used := (p.args ++ locals).map (·.ty) ++ (c.elim [] fun d => aliases d.typeParams d.frame) ++ used
+  let mut fields := [("functions",Json.mkObj rows),("omitted_functions",toJson (members.size - selected.size))]
+  unless families.isEmpty do fields := ("families",Json.mkObj families.toList) :: fields
+  return fields ++ reachableTypes i docs.types false [] used
+
+/-- Resolve each worker in its issuing file. Source-only requests still
+    validate every selector, without opening bodies or rendering signatures. -/
+def frameContext (i : Input) (files : CapturedSources) (q : ContextQuery) : Except String Json := do
   let path := i.root.file.get!
   let scope ← i.files.callScope path
   let labels := Std.HashMap.ofList (files.capture.logicalFiles.toList.reverse.map fun (name,path) => (path,name))
-  let qualified := fun key name => if key == path then name else labels.getD key key ++ "::" ++ name
-  let names := Std.HashMap.ofList <| i.checked.procs.map fun q =>
-    let p := q.decl
-    (p.name,qualified (p.issuedIn.getD p.origin) p.sourceName)
-  let resolve := fun file name =>
-    let worker := i.files.names[file]?.bind (·.procedures[name]?)
-    names.getD (worker.getD name) (qualified file name)
-  let docs := Thunk.mk fun _ =>
-    let scopes := Std.HashMap.ofList <| i.files.texts.map fun (file,_) =>
-      (file,Thunk.mk fun _ => if file == path then .ok scope else i.files.callScope file)
-    let documents := files.texts.map fun file src => Thunk.mk fun _ => frameDocument file src
-    ({labels,scopes,documents,types := Driver.fileTypeNames i.files scope} : FrameSources)
-  let mut members : Std.HashMap String FrameMember := {}
-  for q in i.checked.procs do
-    let name := names.get! q.decl.name
+  let names := Std.HashMap.ofList <| i.checked.procs.map fun proc =>
+    let p := proc.decl
+    let file := p.issuedIn.getD p.origin
+    (p.name,if file == path then p.sourceName else labels.getD file file ++ "::" ++ p.sourceName)
+  let mut members : Std.HashMap String Member := {}
+  for proc in i.checked.procs do
     let mut calls := #[]
-    if structured then
-      let edges ← q.callSites
-      let targets := edges.map fun (target,_) => names.get! target
+    if q.structured then
+      let targets := (← proc.callSites).map fun (target,_) => names.get! target
       calls := (Std.HashSet.ofList targets).toArray.qsort
-    let render := fun selected => frameRow docs.get q.decl calls name selected
-    members := members.insert name ⟨calls,render⟩
+    members := members.insert (names.get! proc.decl.name) ⟨proc.decl,calls⟩
   let selector := fun name =>
-    if members.contains name || !scope.contains name then name
-    else resolve path name
-  let types := fun (selected bodies : Std.HashSet String) =>
-    let labels := docs.get.types
-    let aliases := frameAliases i
-    -- Include named intermediates from visible bodies. Compiler-only
-    -- carriers such as task observation tickets have no source label.
-    let named := fun (slot : Core.Slot) =>
-      let refs := Core.Declarations.typeReferences [slot.ty]
-      !refs.isEmpty && refs.all labels.bindings.contains
-    let roots := i.checked.procs.flatMap fun p =>
-      let name := names.get! p.decl.name
-      if !selected.contains name then [] else
-      let locals := if bodies.contains name then p.decl.locals.filter named else []
-      let file := p.decl.issuedIn.getD p.decl.origin
-      let env := docs.get.scopes[file]?.bind (·.get.toOption)
-      let c := env.bind (·.own[p.decl.sourceName]?)
-      (p.decl.args ++ locals).map (·.ty) ++ c.elim [] fun d => aliases d.typeParams d.frame
-    reachableTypes i labels false [] roots
-  return ⟨members,selector,types⟩
+    if members.contains name || !scope.contains name then name else
+      let worker := i.files.names[path]?.bind (·.procedures[name]?)
+      names.getD (worker.getD name) name
+  let entry := selector q.entry
+  let roots := entry :: q.expand.toList.map selector
+  for name in roots do
+    unless members.contains name do
+      return Json.mkObj [("selection_error",toJson s!"procedure does not exist: {name}")]
+  let reply := fun fields =>
+    let boundaries := Json.mkObj [("revision","source bytes only; compiler and libraries unbound"),
+      ("core_admission","checked"),("calls","direct checked targets")]
+    let desc := Json.mkObj ([("module",toJson i.name),("entry",toJson entry),("boundaries",boundaries)] ++ fields)
+    Json.mkObj [("profile","frame"),("description",desc)]
+  unless q.structured do return reply []
+
+  let bodies ← if q.dependencies then do
+      let found ← Analysis.Reachable.foldFromRoots roots id (fun n => .ok (members.get! n).calls.toList) (fun _ _ => ()) ()
+      pure found.members
+    else pure (Std.HashSet.ofList roots)
+  let scopes := Std.HashMap.ofList <| i.files.texts.map fun (file,_) =>
+    (file,Thunk.mk fun _ => if file == path then .ok scope else i.files.callScope file)
+  let documents := files.texts.map fun file src => Thunk.mk fun _ => frameDocument file src
+  let types := Driver.fileTypeNames i.files scope
+  let docs : FrameSources := {labels,scopes,documents,types}
+  let mut callers := #[]
+  for (name,member) in members do
+    if member.calls.contains entry then callers := callers.push name
+  let fields ← renderMembers i docs members bodies
+  return reply (("callers",toJson callers.qsort) :: fields)
 
 end Vive.Surface.Authoring

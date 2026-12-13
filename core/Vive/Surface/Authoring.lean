@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Authoring.Graph
-import Vive.Surface.Authoring.Context
 import Vive.Surface.Authoring.Frames
 
 namespace Vive.Surface.Authoring
@@ -14,25 +13,12 @@ private def query (obj : Json) : Except String ContextQuery := do
     entry, expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[],
     dependencies := enabled obj "dependencies", structured := enabled obj "context"}
 
-private def reply (selected : Except String Json) : IO Json := do
-  match selected with
-  | .ok value => return value
-  | .error err =>
-    if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
-    throw <| IO.userError err
-
-private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSources)
-    (q : ContextQuery) : Except String Json := do
-  let frames ← checkedFrames input files q.structured
-  let desc ← frames.describe input.name q
-  return Json.mkObj [("profile","frame"),("description",desc)]
-
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
 def context (req : Driver.FileRequest) : IO Json := do
   let q ← IO.ofExcept (query req.options)
   let input ← Driver.FrameRequest.load req
   let files := CapturedSources.ofFiles input.files input.providers
-  let value ← reply (frameContext input files q)
+  let value ← IO.ofExcept (frameContext input files q)
   let lib ← ModuleGraph.library
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
