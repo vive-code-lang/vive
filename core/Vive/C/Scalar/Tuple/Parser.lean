@@ -23,6 +23,28 @@ def decline : Option ResultType → Tokens → Option Tokens
     return rest
   | _,_ => none
 
+/-- Designated refusal initializers can omit members. C zeroes those
+    members and C++ requires assignments in declaration order. -/
+private def errorFields : List (Variable × Variable) → Nat → Tokens → Option (List (Option Nat) × Tokens)
+  | [],_,.symbol "}" :: .symbol ";" :: ts => some ([],ts)
+  | (field,tmp) :: rest,i,ts => do
+    let (slot,tail) := match ts with
+      | .symbol "," :: .symbol "." :: .name key :: .symbol "=" :: .name src :: tail =>
+        if key == field.name && src == tmp.name then (some i,tail) else (none,ts)
+      | _ => (none,ts)
+    let (fields,tail) ← errorFields rest (i+1) tail
+    return (slot :: fields,tail)
+  | _,_,_ => none
+
+def failure (result : Option ResultType) (start : Nat) (locals : List Variable) (ts : Tokens) :
+    Option (Option (List (Option Nat)) × Tokens) := do
+  let some ty := result.filter (·.refused) | return (none,← decline result ts)
+  let .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
+      .symbol "{" :: .symbol "." :: .name "refused" :: .symbol "=" :: .name "true" :: rest := ts | none
+  guard (tag == ty.tag)
+  let (fields,tail) ← errorFields (ty.fields.zip locals) start rest
+  return (some fields,tail)
+
 private def extent (names : List String) : Tokens → Option (Nat × Tokens)
   | .name ptr :: .symbol "," :: .name "sizeof" :: .symbol "*" :: .name obj :: rest => do
     guard (ptr == obj)

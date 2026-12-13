@@ -13,7 +13,8 @@ import ViveProofs.Renderer.Views.Group.Fuel
 
     `returns` provides a C outcome for every completed source run.
     `refusal` retains the worker's final byte heap while preserving
-    each caller result word. `rejected` handles preflight failure
+    each result pointer. A marked structure contains the designated
+    words and zeroes all other fields. `rejected` handles preflight failure
     before entering the worker. `defined` covers every fuel budget. -/
 namespace ViveProofs.Renderer.Views.ABI
 open Vive Vive.Core Reference
@@ -112,7 +113,7 @@ theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.region
     simp
 
 theorem refusal (done : Completed source a.original policy (h.logical a.header.wrapper.outputs.length) m (some (false,xs)) final) :
-    ∃ fuel, run a.product clang header macros fuel h m.regions = .returned (decline a.header.wrapper) final.regions ∧
+    ∃ fuel, run a.product clang header macros fuel h m.regions = .returned (refusalReply a.header.wrapper (fields a.header.wrapper xs)) final.regions ∧
       (a.header.wrapper.byValue = false → ∀ i < a.header.wrapper.outputs.length, h.read i final.regions = h.read i m.regions) := by
   obtain ⟨fuel,_,_,ret,effect⟩ := returns a rt macros ok done
   obtain ⟨rfl,rfl⟩ := effect.publication

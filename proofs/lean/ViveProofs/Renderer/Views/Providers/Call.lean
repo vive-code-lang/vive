@@ -98,7 +98,7 @@ theorem entered (good : Admitted h.addresses (wrapper a).regions) (link : Helper
 theorem exposure (ok : Supplied (wrapper a) h m) (rep : Represents a status slots obs final) (area : Confines a h m final) :
     ∃ reply heap, publicResult (wrapper a) h (.stop status slots final.regions) = .returned reply heap ∧
       Effect (wrapper a) h m obs final reply heap := by
-  obtain ⟨reply,heap,done,obs_⟩ := ABI.finished_of (ABI.signature a.shape) rep ok.admitted
+  obtain ⟨reply,heap,done,obs_⟩ := ABI.finished_of (ABI.signature a.shape) a.errors rep ok.admitted
     (fun ptr => (ok.destinations ptr).after area)
   exact ⟨reply,heap,done,area.weaken (fun _ _ => ABI.writes_of a.modes ok.args),obs_⟩
 

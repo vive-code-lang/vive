@@ -71,6 +71,7 @@ theorem Certificate.exec :
   obtain ⟨fuel,reply,heap,ran,effect⟩ := ABI.returns c.artifact runtime macros (input.supplied c adm dest) src
   have response := effect.answer adm
   rw [lanes c x] at response
+  simp only [ABI.refusalReply,c.plain] at response
   exact ⟨fuel,reply,heap,ran,response,contents c input adm effect.publication⟩
 
 /-- Refusal on the scalar check leaves the written prefix in place and

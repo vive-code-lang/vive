@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Views.ABI.Results
 import ViveProofs.Renderer.Views.ABI.Regions
 
 /-! The public reply has three cases. Refusal ends at the worker's
-    final heap, with a false flag or a zeroed result structure. On
+    final heap. A marked structure carries designated refusal words. On
     success, the source result words are returned in the structure
     or written to the caller's word objects in declaration order. -/
 namespace ViveProofs.Renderer.Views.ABI
@@ -14,7 +14,7 @@ open Renderer.Optimization (Observation)
 def Response (w : Wrapper) (h : Caller) (seen : Observation) (final : Memory) (reply : Reply) (heap : Heap) : Prop :=
   match seen with
   | none => False
-  | some (false,_) => reply = decline w ∧ heap = final.regions
+  | some (false,raw) => reply = refusalReply w (fields w raw) ∧ heap = final.regions
   | some (true,raw) =>
     let values := fields w raw
     Complete w raw ∧
@@ -59,7 +59,8 @@ theorem Response.view (out : Response w h obs final reply heap) (adm : Admitted 
       · exact out.2.2.2.keepsView adm mode mem inside ptr
       · rw [out.2.2]
 
-theorem finished_of (sig : Signature q.decl w) (body : WorkerReceipt g q vars ok c obs final)
+theorem finished_of (sig : Signature q.decl w) (errors : w.errors = q.decl.errorSlots w.byValue)
+    (body : WorkerReceipt g q vars ok c obs final)
     (adm : Admitted h.addresses w.regions)
     (present : Destinations w h final.regions) :
     ∃ reply heap, finish w h (.returned ok c final.regions) = .returned reply heap ∧
@@ -70,7 +71,7 @@ theorem finished_of (sig : Signature q.decl w) (body : WorkerReceipt g q vars ok
   obtain ⟨raw,rfl⟩ := value
   simp only [finish,Vive.C.Scalar.StatusTest.boolean]
   cases ok
-  · exact ⟨decline w,final.regions,rfl,rfl,rfl⟩
+  · exact ⟨_,final.regions,rejected_of sig errors body,rfl,rfl⟩
   · obtain ⟨supplied,slots⟩ := fields_of sig body
     let values := fields w raw
     simp only [slots,↓reduceIte]
@@ -90,6 +91,6 @@ theorem finished (body : a.represents ok c obs final)
     (present : Destinations a.header.wrapper h final.regions) :
     ∃ reply heap, finish a.header.wrapper h (.returned ok c final.regions) = .returned reply heap ∧
       Response a.header.wrapper h obs final reply heap  :=
-  finished_of (signature a.layout) body adm present
+  finished_of (signature a.layout) a.errors body adm present
 
 end ViveProofs.Renderer.Views.ABI

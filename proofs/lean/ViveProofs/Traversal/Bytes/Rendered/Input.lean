@@ -22,13 +22,15 @@ structure Certificate (s : Source.Files) (req : Compiler.Rendered.Request) (root
   model : Walk.Public.Certificate source.input artifact.original
   args : artifact.header.wrapper.inputs.map Mode.kind = signature
   outputs : artifact.header.wrapper.outputs.length = 2
+  plain : artifact.header.wrapper.errors = none
 
 def certify (req : Compiler.Rendered.Request) (s : Source.Files) (root : String) : Result (Certificate s req root) := do
   let source ← ViveProofs.Surface.certify s root
   let a ← Renderer.Views.inspect req source.input root
   let some model := Walk.Public.certify? source.input a.original | throw "different traversal behavior"
-  if shape : a.header.wrapper.inputs.map Mode.kind = signature ∧ a.header.wrapper.outputs.length = 2 then
-    return ⟨source,a,model,shape.1,shape.2⟩
+  if shape : a.header.wrapper.inputs.map Mode.kind = signature ∧ a.header.wrapper.outputs.length = 2 ∧
+      a.header.wrapper.errors = none then
+    return ⟨source,a,model,shape.1,shape.2.1,shape.2.2⟩
   throw "different public byte traversal parameters"
 
 abbrev Certificate.wrapper (c : Certificate snap req root) := c.artifact.header.wrapper

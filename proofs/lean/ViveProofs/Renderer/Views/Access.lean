@@ -40,7 +40,7 @@ def query (m : Memory) (d : Descriptor) (i v : UInt64) : Probe := ⟨{},m,ABI.vi
     publishes the bytes into the result object. Refusal preserves the
     worker's final heap and the initial value of that object. -/
 def ReplyTo (w : Wrapper) (h : Caller) (m : Memory) (x : Answer) (reply : Reply) (heap : Heap) :=
-  ABI.Answer w h m x.final (if x.success then some [x.value] else none) reply heap
+  ABI.Answer w h m x.final (if x.success then some [x.value] else none) reply heap (ABI.refusalReply w [x.value])
 
 variable {a : Artifact req source root origin} {h : Caller} {m : Memory} {op : Operation} {d : Descriptor} {i v : UInt64}
 
@@ -84,7 +84,7 @@ include rt in
 theorem Service.retained (service : Service a .writeThenRefuse) (ok : ABI.Supplied a.header.wrapper h m)
     (got : h.inputs = [.view d,.word i,.word v]) (within : i < d.len) (width : v ≤ 255) :
     ∃ fuel heap, d.store? m.regions i v.toUInt8 = some heap ∧
-      ABI.run a.product clang header macros fuel h m.regions = .returned (ABI.decline a.header.wrapper) heap ∧
+      ABI.run a.product clang header macros fuel h m.regions = .returned (ABI.refusalReply a.header.wrapper [19]) heap ∧
       (a.header.wrapper.byValue = false → h.read 0 heap = h.read 0 m.regions) := by
   obtain ⟨fuel,reply,heap,run,out⟩ := service.call rt macros ok got
   have fits : (query m d i v).storable := by

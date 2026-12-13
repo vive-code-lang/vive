@@ -37,14 +37,10 @@ private theorem receivedWord {s : Slots} {i : Nat} (live : Typed.Payload rs .wor
     cases found : s[i]? <;> simp [found] at eq
     rw [eq]
 
-private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q vars true c (some (true,raw)) m)
-    (valid : j < w.outputs.length) :
-    let i := w.inputs.length+j
+private theorem received (body : WorkerReceipt g q vars ok c (some (ok,raw)) m)
+    (decl : q.decl.args[i]? = some slot) (ty : slot.ty = .word) (needed : q.decl.liveOnExit ok slot) :
     raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
-  let i := w.inputs.length+j
-  change raw[i]? = _ ∧ C.Views.readWord c i = _
   obtain ⟨s,seen,types,h⟩ := body
-  obtain ⟨slot,decl,_,ty,needed⟩ := sig.output j valid
   have has := types i slot decl
   rw [ty,needed] at has
   obtain ⟨x,out,value⟩ := receivedWord has
@@ -54,6 +50,61 @@ private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q vars
     simp [inside,out]
   change raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i)
   simp [got,field,C.Views.readWord,h.atWord value (.inl inside)]
+
+private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q vars true c (some (true,raw)) m)
+    (valid : j < w.outputs.length) :
+    let i := w.inputs.length+j
+    raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
+  obtain ⟨slot,decl,_,ty,needed⟩ := sig.output j valid
+  exact received body decl ty needed
+
+private theorem designated {p : Proc} (declared : p.errorSlots value = some indices) (hit : some i ∈ indices) :
+    ∃ slot, p.args[i]? = some slot ∧ slot.live = false ∧ p.liveOnExit false slot := by
+  unfold Proc.errorSlots at declared
+  cases value <;> simp only [Bool.false_eq_true,guard,↓reduceIte,Option.bind_none,Option.bind_some] at declared
+  · contradiction
+  · rw [Proc.withHostExit_eq] at declared
+    split at declared <;> try contradiction
+    simp at declared
+    subst indices
+    obtain ⟨⟨slot,k⟩,mem,eq⟩ := List.mem_map.mp hit
+    obtain ⟨mem,fresh⟩ := List.mem_filter.mp mem
+    simp only at eq
+    split at eq
+    · rename_i live
+      cases Option.some.inj eq
+      exact ⟨slot,by simpa using List.mem_zipIdx_iff_getElem?.mp mem,by simpa using fresh,live⟩
+    · contradiction
+
+theorem rejected_of (sig : Signature q.decl w) (errors : w.errors = q.decl.errorSlots w.byValue)
+    (body : WorkerReceipt g q vars false c (some (false,raw)) m) :
+    reject w c m.regions = .returned (refusalReply w (fields w raw)) m.regions := by
+  cases mask : w.errors with
+  | none => simp [reject,refusalReply,mask]
+  | some indices =>
+    have ready : indices.mapM (fun i => i.elim (some 0) (C.Views.readWord c)) =
+        some (indices.map fun i => i.elim 0 fun j => (fields w raw)[j-w.inputs.length]!) := by
+      apply mapValues
+      intro idx hit
+      cases idx with
+      | none => rfl
+      | some i =>
+        obtain ⟨s,decl,fresh,live⟩ := designated (errors.symm.trans mask) hit
+        have lower : w.inputs.length ≤ i := by
+          by_cases bound : i < w.inputs.length
+          · obtain ⟨a,there,active,_⟩ := sig.input i _ (List.getElem?_eq_getElem bound)
+            cases Option.some.inj (there.symm.trans decl)
+            simp [fresh] at active
+          · omega
+        have inside := (List.getElem?_eq_some_iff.mp decl).1
+        have size := sig.arity
+        have fit : i-w.inputs.length < w.outputs.length := by omega
+        have offset : w.inputs.length+(i-w.inputs.length) = i := by omega
+        obtain ⟨a,there,_,ty,_⟩ := sig.output _ fit
+        rw [offset] at there
+        cases Option.some.inj (there.symm.trans decl)
+        simpa [fields,fit,offset] using (received body decl ty live).2
+    simp only [reject,refusalReply,mask,ready]
 
 theorem fields_of (sig : Signature q.decl w) (body : WorkerReceipt g q vars true c (some (true,raw)) m) :
     Complete w raw ∧ staged w c = some (fields w raw) :=

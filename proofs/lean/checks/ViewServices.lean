@@ -56,7 +56,7 @@ run_cmd
   let bad := {mapped.product.unit with definitions := swapped}
   if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
     throwError "accepted a quotient in place of the required remainder"
-  let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
+  let decimal ← Vive.Compiler.load "../../core/std/ascii_digits.vive"
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
 
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
@@ -93,7 +93,7 @@ run_cmd
 
   -- The selected bit goes to the byte allocation and then moves
   -- into the output slot. Changing that bit affects both results.
-  let classify ← IO.ofExcept (Vive.Compiler.fromSource "proc classify in dst:mutbytes result?:word ok = result err =
+  let classify ← IO.ofExcept (Vive.Compiler.fromSource "pub proc classify in dst:mutbytes result?:word ok = result err =
   locals tag:word octet:word
   bytes.load octet dst 0 ?
   lt octet 128 -> low high
@@ -139,7 +139,9 @@ end")
     throwError "accepted a bulk fill whose byte differs from the ordinary store"
 
   let dir := "../../surface/tests/libraries/"
-  let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
+  -- Replay the archived physical declarations with explicit export visibility.
+  let retained ← IO.FS.readFile (dir ++ "mutable-bytes/provider.vive")
+  let raw ← IO.ofExcept (Vive.Compiler.fromSource (retained.replace "\nproc " "\npub proc "))
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
     ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
   for (name,op) in ops do
@@ -268,3 +270,21 @@ run_cmd
     if (defn.splitOn "ff_split_report(").length > 1 then defn.replace "if (!" "if (" else defn
   if (read {prod with unit := {prod.unit with definitions := reversed}}).isOk then
     throwError "accepted a provider that published the other exit's result"
+
+run_cmd
+  -- A returned code of zero must still distinguish refusal from a bad pointer.
+  let p ← IO.ofExcept (Vive.Compiler.fromSource "pub proc sample in dst:mutbytes first?:word code?:word ok = first code err = code
+  set code 0
+  bytes.store dst 0 19 ?
+  set first 7
+  return ok
+end")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) p "sample")
+  let w := a.header.wrapper
+  unless ABI.refusalReply w [7,0] == .refused [0,0] && ABI.decline w == .record false [0,0] do
+    throwError "lost the refusal marker or published an uninitialized result"
+  for changed in [".refused = true", ".refused = true, .out_first = x1", ".refused = true, .out_code = x1"] do
+    let text := a.header.text.replace ".refused = true, .out_code = x2" changed
+    let product := {a.product with unit := {a.product.unit with definitions := [text]}}
+    if (Native.ViewC.inspect a.original "vive_bytes" true product).isOk then
+      throwError "accepted a different refusal slot"

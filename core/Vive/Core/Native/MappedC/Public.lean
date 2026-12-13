@@ -66,13 +66,6 @@ def memberNames (p : Proc) : List String :=
   let label := p.hostLabel
   (p.args.filter (!·.live)).zipIdx.map fun (s,i) => foreignField (label s.name) i
 
-def errorSlots (p : Proc) (byValue : Bool) : Option (List (Option Nat)) := do
-  guard byValue
-  let slots := p.withHostExit false p.args.length fun live =>
-    (p.args.zipIdx.filter (!·.1.live)).map fun (s,i) => if live s then some i else none
-  guard (slots.any (·.isSome))
-  return slots
-
 structure Image (rs : List Record) (b : Binding) (q : CheckedProc) (symbol : String)
     (byValue : Bool) (text : String) where
   args : List Kind
@@ -90,7 +83,7 @@ structure Image (rs : List Record) (b : Binding) (q : CheckedProc) (symbol : Str
   ordered : wrapper.checks.ordered wrapper.footprints
   checks : Guards.Complete wrapper.checks wrapper.footprints
   members : byValue → wrapper.head.outputs.map (·.name) = memberNames q.decl
-  errors : wrapper.errors = errorSlots q.decl byValue
+  errors : wrapper.errors = q.decl.errorSlots byValue
 
 def inspect (rs : List Record) (b : Binding) (q : CheckedProc) (symbol : String)
     (byValue : Bool) (text : String) : Result (Image rs b q symbol byValue text) :=
@@ -105,7 +98,7 @@ def inspect (rs : List Record) (b : Binding) (q : CheckedProc) (symbol : String)
             w.byValue = byValue ∧ w.call.actuals.length = args.length+n ∧ w.call.staged.length = n then
           if checks : w.checks.ordered w.footprints ∧ w.checks.Complete w.footprints then
             if reply : (byValue → w.head.outputs.map (·.name) = memberNames q.decl) ∧
-                w.errors = errorSlots q.decl byValue then
+                w.errors = q.decl.errorSlots byValue then
               .ok ⟨args,n,d,storage,w,parsed,s.1,s.2.1,s.2.2.1,s.2.2.2.1,s.2.2.2.2.1,s.2.2.2.2.2,checks.1,checks.2,reply.1,reply.2⟩
             else .error "mapped result members differ from the declared outputs"
           else .error "mapped wrapper guards differ from the declared footprint"

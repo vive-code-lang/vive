@@ -68,7 +68,7 @@ private def splitParams : List Param → Option (List Input × List Scalar.Varia
     return ([],outputs)
 
 def declaration (text : String) : Option (Signature × Tokens) := do
-  let (rtype,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text
+  let (rtype,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text true
   let (inputs,pointers) ← splitParams params
   match rtype with
   | none => return (⟨name,inputs,pointers,none⟩,ts)

@@ -92,7 +92,7 @@ theorem declined (ok : c.wrapper.footprints.Admitted h)
 theorem published_refusal (ok : c.wrapper.footprints.Admitted h)
     (reply : c.wrapper.invoke h worker caller = returned)
     (no : ¬c.wrapper.call.status.accepts returned.status)
-    (fields : Vive.Core.Native.MappedC.errorSlots q.decl style = some indices)
+    (fields : q.decl.errorSlots style = some indices)
     (ready : indices.mapM (fun i => i.elim (some 0) (c.wrapper.stagedWord returned)) = some values) :
     c.wrapper.run rt h worker caller = .refused values returned.after_ := by
   simp only [admitted c runtime typed ok,reply,Wrapper.finish,if_neg no,Wrapper.failure,c.errors,fields,ready]

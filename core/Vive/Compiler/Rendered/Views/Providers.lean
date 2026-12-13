@@ -18,6 +18,7 @@ structure Artifact (r : Request) (src tgt : Checked) (root : String) (action : R
   chain : Chain src tgt root header.wrapper.target product.unit v
   modes : chain.image.definition.worker.params.map C.Views.Variable.mode = header.wrapper.modes
   shape : ViewC.shape chain.image.proc = some (header.wrapper.inputs.map C.Views.Mode.kind,header.wrapper.outputs.length)
+  errors : header.wrapper.errors = chain.image.proc.decl.errorSlots header.wrapper.byValue
 
 def read (r : Request) (src tgt : Checked) (root : String) (action : Result C.Export)
     (choices : List Optimization.Worker := []) (v : Protocol := .words) : Result (Artifact r src tgt root action v) := do
@@ -28,8 +29,9 @@ def read (r : Request) (src tgt : Checked) (root : String) (action : Result C.Ex
     let inspect := fun g (_ : Core.Typing.Notes) => ViewC.Providers.read v src g root w.target u
     let c ← composeWith src tgt root w.target u inspect choices .byValue
     if ok : c.image.definition.worker.params.map C.Views.Variable.mode = w.modes ∧
-        ViewC.shape c.image.proc = some (w.inputs.map C.Views.Mode.kind,w.outputs.length) then
-      return ⟨e,covered,c,ok.1,ok.2⟩
+        ViewC.shape c.image.proc = some (w.inputs.map C.Views.Mode.kind,w.outputs.length) ∧
+        w.errors = c.image.proc.decl.errorSlots w.byValue then
+      return ⟨e,covered,c,ok.1,ok.2.1,ok.2.2⟩
     throw "different public and worker signatures"
   throw "inconsistent source provider declarations"
 

@@ -24,9 +24,10 @@ namespace ABI
 open C.Views (Admitted Heap Region Descriptor)
 open C.Views.Public (Wrapper)
 
-def Answer (w : Wrapper) (h : Caller) (m final : Memory) (output : Option (List UInt64)) (reply : Reply) (heap : Heap) : Prop :=
+def Answer (w : Wrapper) (h : Caller) (m final : Memory) (output : Option (List UInt64)) (reply : Reply) (heap : Heap)
+    (refusal := decline w) : Prop :=
   match output with
-  | none => reply = decline w ∧ heap = final.regions ∧
+  | none => reply = refusal ∧ heap = final.regions ∧
       (w.byValue = false → ∀ i < w.outputs.length, h.read i heap = h.read i m.regions)
   | some xs =>
     if w.byValue then reply = Reply.record true xs ∧ heap = final.regions
@@ -35,7 +36,7 @@ def Answer (w : Wrapper) (h : Caller) (m final : Memory) (output : Option (List 
 variable {w : Wrapper} {h : Caller} {m final : Memory}
 
 theorem Effect.answer (fx : Effect w h m (some (ok,raw)) final reply heap) (adm : Admitted h.addresses w.regions) :
-    Answer w h m final (if ok then some (fields w raw) else none) reply heap := by
+    Answer w h m final (if ok then some (fields w raw) else none) reply heap (refusalReply w (fields w raw)) := by
   have out := fx.publication
   cases ok
   · obtain ⟨rfl,rfl⟩ := out

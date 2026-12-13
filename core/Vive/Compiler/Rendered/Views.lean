@@ -33,6 +33,7 @@ structure Artifact (r : Request) (source : Checked) (name : String) (output : Re
   image : ViewC.Group.Image graph name header.wrapper.target product.unit fields
   arguments : image.definition.worker.params.map C.Views.Variable.mode = header.wrapper.modes
   layout : ViewC.shape image.proc = some (header.wrapper.inputs.map C.Views.Mode.kind,header.wrapper.outputs.length)
+  errors : header.wrapper.errors = image.proc.decl.errorSlots header.wrapper.byValue
 
 private def attach {source graph : Checked} (e : Emission r source name output) (path : Path source name graph)
     (typed : ∃ notes, Core.Typing.WellTyped graph name notes)
@@ -40,7 +41,8 @@ private def attach {source graph : Checked} (e : Emission r source name output) 
   let ⟨cfg,im⟩ := pack
   if passed : im.definition.worker.params.map C.Views.Variable.mode = e.header.wrapper.modes then
     if shape : ViewC.shape im.proc = some (e.header.wrapper.inputs.map C.Views.Mode.kind,e.header.wrapper.outputs.length)
-    then .ok ⟨e,graph,path,typed,cfg,im,passed,shape⟩ else .error "different source and worker signatures"
+        ∧ e.header.wrapper.errors = im.proc.decl.errorSlots e.header.wrapper.byValue
+    then .ok ⟨e,graph,path,typed,cfg,im,passed,shape.1,shape.2⟩ else .error "different source and worker signatures"
   else .error "different C argument passing modes"
 
 def inspect (e : Emission req source root output) (optimized : Candidate)

@@ -129,7 +129,7 @@ include runtime c in
     word. Unselected members are zero, and caller storage is unchanged. -/
 theorem declared_refusal (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
     (repr_ : Represents (program e).schema e.proc e.wrapper space heap mem xs)
-    (declared : errorSlots e.proc.decl e.byValue = some fields)
+    (declared : e.proc.decl.errorSlots e.byValue = some fields)
     (returned : source e policy xs mem fuel = .ok (.returned false slots,mem)) :
     e.wrapper.runBody e.product.unit.definitions (runtime.library.link hints) heap space caller fuel =
       .refused (errorValues fields slots) caller := by

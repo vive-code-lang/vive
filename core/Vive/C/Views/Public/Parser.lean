@@ -40,6 +40,7 @@ structure Wrapper where
   grouped : Option Grouped
   status : Scalar.StatusTest
   strict : Bool
+  errors : Option (List (Option Nat)) := none
   deriving Repr, DecidableEq
 
 def Wrapper.permits (w : Wrapper) (control : Bool) := control || !w.strict
@@ -86,9 +87,10 @@ def parse (text : String) : Option Wrapper := do
   let tmp := out.map Scalar.Variable.name
   guard (distinct sig call.target descriptors tmp cached)
   guard (call.supplied inputs)
-  guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out (← decline ts))
+  let (errors,ts) ← Scalar.Parser.Tuple.failure sig.result sig.inputs.length out ts
+  guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out ts)
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
-  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict⟩
+  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict,errors⟩
 
 end Parser
 end Public

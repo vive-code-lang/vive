@@ -229,7 +229,8 @@ import ViveProofs.Renderer.Views.ABI.Profile
     worker through return. Source and C admit the same completed
     observations, accounting for publication into each word result
     object or into a returned structure. A refusal retains the
-    worker's final byte heap and the caller's old word results.
+    worker's final byte heap and each caller-owned result pointer.
+    A marked result structure carries its initialized refusal words.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
     mutable-byte library for arbitrary admitted inputs.

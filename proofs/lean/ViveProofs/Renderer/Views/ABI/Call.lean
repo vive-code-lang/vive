@@ -14,6 +14,7 @@ open Vive.C Views Views.Public
 inductive Reply where
   | flag (success : Bool)
   | record (success : Bool) (fields : List UInt64)
+  | refused (fields : List UInt64)
   deriving Repr, DecidableEq
 
 inductive Result where
@@ -32,13 +33,26 @@ def accept (w : Wrapper) (h : Caller) (outputs : List UInt64) (m : Heap) : Resul
 def staged (w : Wrapper) (slots : Slots) : Option (List UInt64) :=
   (List.range w.outputs.length).mapM fun i => readWord slots (w.inputs.length+i)
 
+def refusalReply (w : Wrapper) (words : List UInt64) : Reply :=
+  match w.errors with
+  | none => decline w
+  | some indices => .refused (indices.map fun index => index.elim 0 fun i => words[i-w.inputs.length]!)
+
+def reject (w : Wrapper) (slots : Slots) (heap : Heap) : Result :=
+  match w.errors with
+  | none => .returned (decline w) heap
+  | some indices =>
+    match indices.mapM (fun index => index.elim (some 0) (readWord slots)) with
+    | none => .undefined
+    | some values => .returned (.refused values) heap
+
 def finish (w : Wrapper) (h : Caller) : Views.Status → Result
   | .returned ok slots m =>
     if w.status.accepts (if ok then 1 else 0) then
       match staged w slots with
       | none => .undefined
       | some words => accept w h words m
-    else .returned (decline w) m
+    else reject w slots m
   | .undefined => .undefined
   | .running _ => .running
 

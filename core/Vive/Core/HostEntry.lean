@@ -64,4 +64,12 @@ def Proc.wordEntryResult (d : Proc) : Result Nat := do
     throw "value entry needs a non-generic procedure with only word arguments"
   return result
 
+/-- Initialized members of a marked result structure, in declaration order. -/
+def Proc.errorSlots (p : Proc) (byValue : Bool) : Option (List (Option Nat)) := do
+  guard byValue
+  let slots := p.withHostExit false p.args.length fun live =>
+    (p.args.zipIdx.filter (!·.1.live)).map fun (s,i) => if live s then some i else none
+  guard (slots.any (·.isSome))
+  return slots
+
 end Vive.Core

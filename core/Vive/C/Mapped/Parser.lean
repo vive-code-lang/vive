@@ -49,28 +49,6 @@ private def distinct (head : Signature) (locals cached : List String) (call : Sc
   let ptr := if head.result.isSome then [] else head.outputs.map Variable.name
   allDistinct (head.name :: call.target :: args ++ ptr ++ locals ++ cached ++ call.staged.map Variable.name ++ reserved)
 
-/-- Designated refusal initializers can omit members. C zeroes those
-    members and C++ requires assignments in declaration order. -/
-private def errorFields : List (Variable × Variable) → Nat → Tokens → Option (List (Option Nat) × Tokens)
-  | [],_,.symbol "}" :: .symbol ";" :: ts => some ([],ts)
-  | (field,tmp) :: rest,i,ts => do
-    let (slot,tail) := match ts with
-      | .symbol "," :: .symbol "." :: .name key :: .symbol "=" :: .name src :: tail =>
-        if key == field.name && src == tmp.name then (some i,tail) else (none,ts)
-      | _ => (none,ts)
-    let (fields,tail) ← errorFields rest (i+1) tail
-    return (slot :: fields,tail)
-  | _,_,_ => none
-
-private def failure (head : Signature) (locals : List Variable) (ts : Tokens) :
-    Option (Option (List (Option Nat)) × Tokens) := do
-  let some ty := head.result.filter (·.refused) | return (none,← Scalar.Parser.Tuple.decline head.result ts)
-  let .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
-      .symbol "{" :: .symbol "." :: .name "refused" :: .symbol "=" :: .name "true" :: rest := ts | none
-  guard (tag == ty.tag)
-  let (fields,tail) ← errorFields (ty.fields.zip locals) head.inputs.length rest
-  return (some fields,tail)
-
 def parse (kinds : List Kind) (text : String) : Option Wrapper := do
   let (head,ts) ← signature kinds text
   let decline := Scalar.Parser.Tuple.decline head.result
@@ -79,7 +57,7 @@ def parse (kinds : List Kind) (text : String) : Option Wrapper := do
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
   guard (call.staged.length == head.outputs.length && call.staged.all (·.ty == .u64))
   guard (distinct head vars cached call && call.supplied args)
-  let (errors,ts) ← failure head call.staged ts
+  let (errors,ts) ← Scalar.Parser.Tuple.failure head.result head.inputs.length call.staged ts
   guard (Scalar.Parser.Tuple.publication head.result head.outputs call.staged ts)
   return ⟨head,checks,call,errors⟩
 
