@@ -21,7 +21,8 @@ abbrev rowCell := ref "static-family-cell"
 abbrev coreName := Rule.token "CORE-NAME"
 def catalogPath := coreName ⋅ many (literal "." ⋅ coreName)
 def symbol := word ⋅ many (literal "." ⋅ ident)
-def qualified (member : Rule) := symbol ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ ident)
+def root := Rule.token "CORE-NAME" ⋅ many (literal "." ⋅ ident)
+def qualified (member : Rule) := root ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ ident)
 def indexKey := Rule.alt word (ref "code-number")
 def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
 def adjacentItems (item : Rule) := item ⋅ many item
@@ -58,7 +59,7 @@ def values : Rules := [
   ("code-value", ref "catalog-name" ⋅ ref "code-selector"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
   ("code-name", ident), ("code-name", ref "reserved-word"),
-  ("family-symbol", symbol ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
+  ("family-symbol", root ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 

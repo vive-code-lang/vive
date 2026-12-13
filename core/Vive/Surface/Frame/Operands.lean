@@ -32,17 +32,13 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word
 
-/-- Resolve field paths and numeric intrinsics using the enclosing declarations. -/
+/-- Resolve field paths and constructor names using the enclosing declarations. -/
 private partial def resolveSymbols (symbols : ValueNames) (e : Expr) : Expr :=
   let visit := resolveSymbols symbols
   match e with
   | .unary t a => .unary t (visit a)
   | .binary t a b => .binary t (visit a) (visit b)
-  | .call t args =>
-    let args := args.map visit
-    match symbols.operation? t with
-    | none => .call t args
-    | some op => if !op.isConstructor && extremum op.text then extremumCall op args else .call op args
+  | .call t args => .call ((symbols.operation? t).getD t) (args.map visit)
   | .field base f => selectedField symbols (visit base) f
   | .index base at_ i => .index (visit base) at_ (visit i)
   | .window base at_ pos n =>

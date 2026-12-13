@@ -20,7 +20,7 @@ import Vive.Surface.IntegerConstant
 namespace Vive.Surface.Frame.StaticWord
 
 inductive NameUse where
-  | annotation | conversion | intrinsic | fields
+  | annotation | conversion | fields
 
 abbrev TypeAt := Site → String → NameUse → Option String
 
@@ -38,9 +38,6 @@ def Scope.operator? (scope : Scope) (op : Token) : Option IntegerOp :=
 
 def Scope.typeAt? (s : Scope) (site : Site) (name : String) (role : NameUse) :=
   s.lexical?.elim (some name) (fun f => f site name role)
-
-def Scope.intrinsic (s : Scope) (op : Token) :=
-  op.isIntrinsic || (!op.isConstructor && (s.typeAt? op.toSite op.text .intrinsic).isSome)
 
 def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
   | some taken => .ok (!taken)
@@ -60,12 +57,6 @@ def resolve (names : TypeNames) (owner? : Site → Option Source.FileExports)
     unless role matches .annotation do
       let procedure := match owner with | some o => o.procedures.contains head | none => callable head
       guard (!procedure)
-    if role matches .intrinsic then
-      let nominal := match owner with
-        | some o => o.nominals.contains head
-        | none => (names.lookup? head).isSome
-      guard (bound.isNone && !nominal)
-      return head
     if let some key := bound then return key
     if let some o := owner then return ← (o.nominals : TypeNames).literal? names head
     return names.getD head head
@@ -304,7 +295,7 @@ def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
 
 def applyCall (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int :=
-  if op.text == "maskof" && scope.intrinsic op then applyMask scope path op args arg
+  if op.text == "maskof" && op.isIntrinsic then applyMask scope path op args arg
   else if h : op.text = "in bytes" ∧ args.size = 2 then do
     byteMember path (← arg ⟨0, by omega⟩) args[1]
   else applyWord path op args.size arg
@@ -499,20 +490,18 @@ private def closedWindow? (payload first count : Expr) : Option Expr := do
   if width == 64 then return selected
   return op "&" selected (.literalAt field.toSite (2^width-1))
 
-/-- Procedures are absent during expansion. Resolve the integer operators
-    here. Runtime set members arrive with their lexical bindings intact. -/
-def selections (scope : Scope) : Expr → Expr
-  | .field x key => .field (selections scope x) key
+/-- Resolve windows on the bits of a constant integer. -/
+def selections : Expr → Expr
+  | .field x key => .field (selections x) key
   | e@(.index payload site start) =>
-    (closedWindow? (selections scope payload) (selections scope start) (.literalAt site 1)).getD e
+    (closedWindow? (selections payload) (selections start) (.literalAt site 1)).getD e
   | e@(.window payload _ start count) =>
-    (closedWindow? (selections scope payload) (selections scope start) count).getD e
-  | .unary op e => .unary op (selections scope e)
-  | .binary op x y => .binary op (selections scope x) (selections scope y)
+    (closedWindow? (selections payload) (selections start) count).getD e
+  | .unary op e => .unary op (selections e)
+  | .binary op x y => .binary op (selections x) (selections y)
   | e@(.call t args) =>
     if t.role matches .integer _ then e else
-    let xs := args.attach.map fun a => selections scope a.val
-    if extremum t.text && scope.intrinsic t then extremumCall {t with role := .intrinsic} xs else .call t xs
+    .call t (args.attach.map fun a => selections a.val)
   | e => e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
@@ -526,7 +515,7 @@ def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := 
     return n
   | .unary {text := "-", ..} (.literal _ n) => return -(n : Int)
   | _ =>
-    let e := selections scope e
+    let e := selections e
     if let .error site := isBoolean e (some scope) then
       failAt path site "S_SYNTAX" "expected a literal set member or a constant integer expression"
     eval path e.site (plan scope path e)
@@ -537,7 +526,7 @@ def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) :
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), typeName? := scope.types?,
      encoding? := scope.encoding?, scalarEndpoint? := scope.scalarEndpoint?}
-  let e := selections scope e
+  let e := selections e
   match isBoolean e with
   | .ok b =>
     let p := plan scope path e
@@ -570,8 +559,8 @@ def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) 
   return (← named scope path (tokens.extract start stop) site,stop)
 
 /-- A whole `nameof` initializer supplies a code member's spelling. -/
-def nameOf? (scope : Scope) (ts : Array Token) : Option (Token × Nat) := do
-  guard (ts[0]?.any (fun t => t.text == "nameof" && scope.intrinsic t) && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
+def nameOf? (ts : Array Token) : Option (Token × Nat) := do
+  guard (ts[0]?.any (·.operandName.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
   let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
   let comma := ts[c.pos]?.any (·.text == ",")
   guard (comma || !Template.adjacent ts (c.pos-1))
@@ -579,7 +568,7 @@ def nameOf? (scope : Scope) (ts : Array Token) : Option (Token × Nat) := do
 
 def computed (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do
-  let some (family,start) := nameOf? scope ts | return (← named scope path ts site).spelling scope
+  let some (family,start) := nameOf? ts | return (← named scope path ts site).spelling scope
   let n := (← named scope path (ts.extract start (ts.size-1)) site).number
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
   let some g := codes.groupAt? family | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)

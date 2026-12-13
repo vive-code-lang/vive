@@ -268,7 +268,7 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
       ∃ r, (inputHint books op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
         let child := fun (i : Fin args.size) z =>
           EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z ∧ InputFits op i r z
-        if op.text = "maskof" ∧ books.intrinsic op then Mask.Value books args child v
+        if op.text = "maskof" ∧ op.isIntrinsic then Mask.Value books args child v
         else if h : op.text = "in bytes" ∧ args.size = 2 then
           ∃ x, child ⟨0, by omega⟩ x ∧ ByteMember x args[1] v
         else Applied op args.size child v

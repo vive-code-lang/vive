@@ -150,7 +150,7 @@ def NumericOrBound (word : String) :=
 def Value (s : Cursor) (v : String) (t : Cursor) (bare actual := false) : Prop :=
   let w := (token s).text
   if Quoted w then (Vive.Core.ByteLiterals.decode w).isOk ∧ w = v ∧ advance s = t
-  else if Vive.Surface.Frame.Family.placeCell w actual then
+  else if Vive.Surface.Frame.Family.placeCell w then
     ∃ fields u, CellFields actual (advance s) fields u ∧ Qualified bare (spelling w fields) u v t actual
   else NumericOrBound w ∧ w = v ∧ advance s = t
 
@@ -161,7 +161,7 @@ theorem value_iff : Reads (Frame.Family.value bare actual) s v t ↔ Value s v t
   · simp only [q,↓reduceIte]
     cases Vive.Core.ByteLiterals.decode (token s).text <;> simp [Except.isOk,Except.toBool]
   · simp only [if_neg q,pure_bind]
-    by_cases id : Vive.Surface.Frame.Family.placeCell (token s).text actual
+    by_cases id : Vive.Surface.Frame.Family.placeCell (token s).text
     · simp only [id,↓reduceIte,reads_bind,cellFields_iff,qualified_iff]
       constructor
       · rintro ⟨_,u,⟨xs,f,rfl⟩,member⟩; exact ⟨xs,u,f,member⟩

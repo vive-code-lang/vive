@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Intrinsic.Values
 import Vive.Surface.Syntax.Scope
 
 /-! Interpret projected places, named operands and ranges in an expression. -/
@@ -43,14 +44,6 @@ def catalogName? (src : Expr) : Option Token := do
   let (root,fields) ← src.namedSelector?
   guard (Identifier.valid root.text true)
   return {root with text := ".".intercalate (root.text :: fields)}
-
-def extremum (name : String) := name == "min" || name == "max"
-
-/-- Only a resolved built-in extremum folds from the left. Every pair
-    keeps its own promotion, evaluation order and source location. -/
-def extremumCall (t : Token) (args : Array Expr) : Expr :=
-  if args.size < 2 then .call t args
-  else args.foldl (fun x y => .binary t x y) args[0]! 1
 
 /-- A cut, possibly followed by selections, computes a new receiver. -/
 def clipped : Expr → Bool

@@ -54,7 +54,7 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
 
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨ctx.calls,ctx.shapes,ctx.logical.inputGroups,id,ctx.shapes.placeEvidence ctx.inputViews.lookup,
-    hint,contextualFloat,callAt⟩
+    hint,callAt⟩
 
 def operandLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩

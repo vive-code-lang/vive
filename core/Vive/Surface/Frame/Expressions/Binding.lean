@@ -89,9 +89,6 @@ def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
   let [result] := obs.results | problem op "bind all task results together"
   return (obs.ticket, result)
 
-def intrinsicReflection (t : Token) : Compile Bool :=
-  if Callables.reflectionBuiltin t.text then intrinsicAvailable t else pure false
-
 private def numberHint (hint : Compile String) : Compile String := do
   let ty ← hint
   let s ← get
@@ -99,7 +96,7 @@ private def numberHint (hint : Compile String) : Compile String := do
 
 def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
   for arg in args do
-    unless ← contextualFloat arg do
+    unless contextualFloat arg do
       if let some ty ← floatName? (← numberHint (hint arg)) then return ty
   return "f64"
 
@@ -206,11 +203,11 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       let #[_,a,b] := args | problem t "expected two conditional values"
       let s ← get
       return s.shapes.choiceType s.calls.storageType? a b (← bindingHint true a) (← bindingHint true b)
-    if ← staticFloat t then return "f64"
+    if t.intrinsic "static" then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}
-    if (← floatIntrinsic? resolved).isSome then return ← floatInputType (bindingHint true) args
-    if ← intrinsicReflection resolved then return if target == "nameof" then "bytes" else "word"
+    if t.floatIntrinsic?.isSome then return ← floatInputType (bindingHint true) args
+    if t.intrinsic "nameof" then return "bytes"
     if t.isIntrinsic then return if ownerAllocation target then "owner" else "word"
     if let .fromBits ty := t.role then return ty
     if let some ty ← numericConstructor? resolved then return ty

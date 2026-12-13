@@ -53,7 +53,7 @@ def invalid_inputs(root):
                  'type T = u8\nfn get<T:integer>():word\n'
                  '  static n := T.max\n  return n\npub fn bad():word => get<u16>()?',
                  'type max = u8\npub fn bad():word\n'
-                 '  static n := max(1, 2)\n  return word(n)',
+                 '  static n := `max`(1, 2)\n  return word(n)',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
                  'pub fn bad(row:Row, col:Col):bool => row == col',
                  'pub fn bad():i8 => 128', 'pub fn bad(x:range<0,9>):range<0,9> => x +% 1']:

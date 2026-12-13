@@ -130,7 +130,35 @@ private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme word.
   obtain rfl := openingMark atom mark
   rcases mark with rfl | rfl <;> rcases group with ⟨_,bad⟩ | ⟨_,bad⟩ <;> contradiction
 
+open Grammar.Lexer in
+private theorem escapedName (h : Lexeme ('`' :: tail)) : ThroughQuote '`' tail := by
+  cases h with
+  | name n => exact ((by unfold Lexical.Initial; decide : ¬Lexical.Initial '`') n.1).elim
+  | number n => exact ((by decide : ¬Digit none '`') n.first).elim
+  | punctuation p => exact ((by decide +kernel : '`' ∉ singles) p.begins).elim
+  | quoted _ body => exact body
+
+private theorem placeWord (atom : t.text = "<eof>" ∨ Lexeme t.text.toList) (root : Frame.placeWord t.text) :
+    vocabulary.token "CORE-NAME" t := by
+  rw [Lexical.core_name_iff]
+  simp [Frame.placeWord, Frame.placeName, private_inaccessible atom] at root
+  rcases root with name | quoted
+  · exact .inl (Grammar.Lexer.name_hyphen ((Lexical.name_iff _).mp name))
+  rcases atom with eof | lex
+  · rw [eof] at quoted
+    contradiction
+  cases e : t.text with
+  | mk data =>
+    cases data with
+    | nil => rw [e] at quoted; contradiction
+    | cons c cs =>
+      have mark : c = '`' := by simpa [e, String.front] using quoted
+      subst c
+      rw [e] at lex
+      exact .inr ⟨cs,rfl,escapedName lex⟩
+
 structure Atom (t : Token) : Prop where
+  root : Frame.placeWord t.text → vocabulary.token "CORE-NAME" t
   separate : ¬Frame.Family.pathCell t.text
   name : Frame.Family.indexSymbol t.text → Vive.Identifier.valid t.text
   bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
@@ -152,7 +180,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨notPath atom,?_,?_,?_⟩
+  refine ⟨placeWord atom,notPath atom,?_,?_,?_⟩
   · simp [Frame.Family.indexSymbol,Frame.Family.rootName,Frame.placeName,private_inaccessible atom,unbound atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by

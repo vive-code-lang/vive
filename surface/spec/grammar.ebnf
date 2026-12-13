@@ -188,7 +188,7 @@ static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
+family-symbol = ( CORE-NAME | family-name ), { ".", ( IDENT | family-name ) },
                 ( "::", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
                 | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;

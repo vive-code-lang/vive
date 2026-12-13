@@ -1359,7 +1359,17 @@ procedure. A type application such as `set<T>(x)` still names a generic procedur
 Vive 1.x preserves this choice for existing programs when adding instructions.
 [Colliding names](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-In an expression, `lane.avg(n, 3, 8)` and the other packed operations
+In an expression, the unquoted names `min`, `max`, `clz`, `ctz`, `sext`,
+`sar`, `mulhi`, `static`, `sqrt`, `fma`, `maskof` and `nameof` denote
+built-in operations. A new declaration cannot change `min(a,b)`.
+To call a visible procedure or constructor of that name, write
+`` `min`(a,b) `` or qualify it, as in `ops.min(a,b)`. A type application
+such as `min<T>(a,b)` still names a declaration. A static row preserves
+the choice. In `` static for op in [max, `max`] ``, `op(a,b)` computes
+the maximum in the first row and calls the declaration in the second.
+[Value operations](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
+`lane.avg(n, 3, 8)` and the other packed operations
 keep their meaning when a module or local receiver has the same name.
 The operation name itself captures no place in a local function.
 A scalar's eligible `T.from_bits(n)` constructor also takes precedence
@@ -1533,8 +1543,8 @@ Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` ins
 
 Use `sizeof<T>()` and `alignof<T>()` for the inline size and alignment
 of a type in bytes. Both expressions produce a `word` at specialization.
-They accept one type argument and no values. A procedure or constructor
-of the same name takes precedence. [Core's layout rules](../../core/spec/SPEC.md#object-layout-and-allocation)
+They accept one type argument and no values. Quote the name to call a
+declaration with this form, as in `` `sizeof`<T>() ``. [Core's layout rules](../../core/spec/SPEC.md#object-layout-and-allocation)
 apply even when `T` has no `repr C`. For example, `sizeof<buffer<Row>>()`
 measures the descriptor. Use `sizeof<Row>()` for the spacing of inline
 rows, and include each allocation separately when accounting for owned
@@ -1866,7 +1876,7 @@ A header can pin the body to `[checked]`, `[wrapping]` or `[trap]` immediately a
 
 `arithmetic trap` and `[trap]` use the same integer widths and checks as checked arithmetic. Overflow, a zero divisor, an invalid shift or a failed integer conversion causes a [Core fault](../../core/spec/SPEC.md#vc-001). Explicit wrapping operators still wrap. The policy applies to the operation after its operands are evaluated. Calls use their own policies. Bounds checks, guards and ordinary callee refusals still follow the enclosing refusal handler. A fault bypasses that handler and unwinds the call stack. Earlier writes to borrowed storage remain visible.
 
-A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32` or `f64`. Both binary operands have the same precision. Each operation evaluates at that precision, including intermediate results. Write `sqrt(x)` for the square root and `fma(a, b, c)` to compute the exact product of `a` and `b` plus `c` with one rounding. Each argument is evaluated once from left to right. The inputs and result have one floating precision. Decimal operands take that precision, or default to `f64` if no operand or receiving place specifies it. A visible procedure or constructor takes precedence. Assignment between floating places copies the bit pattern, including the sign of zero. The `.bits` property on a floating place returns its representation as a word. For an unsigned word, the numeric constructor invokes the conversion for its lexical arithmetic policy. A floating value may be returned directly, including from a single-expression body. A tuple assigned to declared floating places snapshots its right-hand operands before publishing.
+A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32` or `f64`. Both binary operands have the same precision. Each operation evaluates at that precision, including intermediate results. Write `sqrt(x)` for the square root and `fma(a, b, c)` to compute the exact product of `a` and `b` plus `c` with one rounding. Each argument is evaluated once from left to right. The inputs and result have one floating precision. Decimal operands take that precision, or default to `f64` if no operand or receiving place specifies it. Assignment between floating places copies the bit pattern, including the sign of zero. The `.bits` property on a floating place returns its representation as a word. For an unsigned word, the numeric constructor invokes the conversion for its lexical arithmetic policy. A floating value may be returned directly, including from a single-expression body. A tuple assigned to declared floating places snapshots its right-hand operands before publishing.
 
 A parameter `T:float` accepts `f32` or `f64`. A public or private function
 can combine several floating parameters with other type parameters.
@@ -1908,13 +1918,9 @@ The built-in `min` and `max` accept two or more operands. Each call with
 additional operands expands from the left. For example, `min(a b c d)`
 expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
-the next operand. A visible procedure or constructor takes precedence
-over an unqualified built-in word operation and uses its own declared arguments.
-A template resolves constructors and built-in operations in its defining scope,
-including word, floating-point and type or label queries.
-An argument supplied by the caller uses the caller's scope. In one
-expression a literal `min` can therefore select a minimum and a
-syntax argument can call the client's procedure named `min`.
+the next operand. A fragment can use `min` and accept a syntax argument
+such as `` `min` `` for the caller's procedure. Each declaration is
+resolved in the scope that supplies its name.
 
 Integer `min(a,b)`, `max(a,b)` and `if test then a else b` use the
 common integer type of `a` and `b`. A bare literal must fit that type.
@@ -1968,8 +1974,7 @@ For example, `static(7 / 2)` yields 3.5 and `static(sqrt(2))` yields
 the nearest value to the square root of two. The expression
 `static((16777216 + 1) - 16777216)` yields zero in `f32` and one in
 `f64`. The expression cannot read a variable or invoke a declared
-procedure or constructor. A visible declaration named `static`, `sqrt`
-or `fma` takes precedence.
+procedure or constructor.
 The result has the same native behavior as a literal. It raises no
 host floating-point exceptions and adds no rounding-mode requirement.
 Ordinary and ambient operations around it retain their own policies.
@@ -2650,8 +2655,7 @@ A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
 set the bit. Refusal stops evaluation at that condition and follows
 the usual refusal continuation. Each selected code must be below 64,
-even with a false condition or wrapping arithmetic. In a logical body, a declared callable
-or constructor named `maskof` takes precedence.
+even with a false condition or wrapping arithmetic.
 
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A place named `Family` takes precedence if it is visible at that
 site. In a fragment, `Family.len` and `Family.field[i]` can select a
@@ -2664,7 +2668,7 @@ selects the catalog.
 
 The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family.len`. In this directive the family name is resolved at compile time. `tabulate Family.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. [Inline C and C++ callers](../../core/design/packages.md#tabulate-an-indexed-value) can share the compiled table.
 
-In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
+In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup.
 
 A visible variant also supplies a code family. For `variant Answer = Empty | Data value:word`,
 `Answer::Empty` is 0, `Answer::Data` is 1 and `Answer.len` is 2. Read
@@ -4028,7 +4032,7 @@ static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
+family-symbol = ( CORE-NAME | family-name ), { ".", ( IDENT | family-name ) },
                 ( ":", ":", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
                 | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | relative-code | INT | FLOAT | BYTE-STRING ;

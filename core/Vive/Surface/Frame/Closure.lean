@@ -53,7 +53,7 @@ private def localName (calls : Callables) (cursor : Cursor) (binding : Token) : 
   -- A lexical function has a name but needs no slot.
   if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
   else if let some values := cursor.values? then
-    if Callables.reservedValue name || (calls.scopeAt? binding.toSite).any (·.nominals.contains name) then
+    if (calls.scopeAt? binding.toSite).any (·.nominals.contains name) then
       let source := fun site => (calls.owner? site).map fun s => (s.file,s.instance?)
       let scope := source binding.toSite
       let operation? := fun (t : Token) =>

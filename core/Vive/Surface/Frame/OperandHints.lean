@@ -16,7 +16,6 @@ structure OperandHints (m : Type → Type) (α : Type) where
   term : α → Expr
   declared : Expr → Option String
   ordinary : α → m String
-  floating : Expr → m Bool
   target : Token → m String
 
 /-- A fixed operand wins. Otherwise a decimal defaults to f64,
@@ -75,7 +74,7 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
   | .unary {text := "..", ..} e | .propagate _ e => h.evidence e
   | e => do
     if let some signed := literalSign? e then return if signed then .signed else .literal
-    if ← h.floating e then return .floating
+    if contextualFloat e then return .floating
     let .call t ⟨args⟩ := e | return .typed
     if t.text == "." then return .literal
     let mut peers := []

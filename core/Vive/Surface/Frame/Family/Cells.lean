@@ -69,7 +69,7 @@ def pathCell (s : String) :=
   (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
     Text.scan s (fun c => c != '[' && c != '.') != s.utf8ByteSize && !Core.ByteLiterals.binary s
 
-def placeCell (s : String) (actual := false) := rootName actual s || pathCell s
+def placeCell (s : String) := placeWord s || pathCell s
 
 /-- Forward a table or parenthesized expression as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
@@ -81,7 +81,7 @@ def value (bare actual := false) : Parse String := do
   if Core.ByteLiterals.quoted t.text then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
-  if placeCell t.text actual then
+  if placeCell t.text then
     qualified (← cellFields actual t.text) bare actual
   else if t.text.front.isDigit || (Codes.qualified? t.text).isSome || groupCell t.text then
     return t.text

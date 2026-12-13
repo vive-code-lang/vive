@@ -25,7 +25,7 @@ private theorem term_iff :
 
 def Value (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Constant) :=
   ∃ source, Term (input books path ts site) source ∧
-    let e := Frame.StaticWord.selections books source
+    let e := Frame.StaticWord.selections source
     isBoolean e = .ok v.boolean ∧ hint books e = v.hint ∧ Evaluates books path e v.number
 
 theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
@@ -33,7 +33,7 @@ theorem value_iff : value books path ts site = .ok v ↔ Value books path ts sit
   simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input books path ts site),Value]
   refine exists_congr fun e => and_congr_right fun _ => ?_
   cases v
-  cases isBoolean (Frame.StaticWord.selections books e) <;> simp [expectedBool,failAt,bind_result,eval_iff,plan_hint,pure,Except.pure]
+  cases isBoolean (Frame.StaticWord.selections e) <;> simp [expectedBool,failAt,bind_result,eval_iff,plan_hint,pure,Except.pure]
   constructor
   · rintro ⟨_,v,rfl,b,rep⟩
     exact ⟨b,rep,v⟩

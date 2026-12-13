@@ -135,35 +135,25 @@ def callTarget (name : String) : Compile String := do
   if let some key := missing then rememberMiss key
   return target
 
-/-- A literal operator in a template has no access to caller declarations.
-    Ordinary reflection keys and extrema use the active lexical scope. -/
+/-- Resolve template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
-    (qualifier : String) (extrema : Bool) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
-  if !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
+    (qualifier : String) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
+  if calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
   else some {
     operation? := fun t => do
-      if t.isIntrinsic || t.isConstructor then return t
-      if let some owner := calls.owner? t.toSite then
-        if let some scope := calls.scopeOf? owner then
-          let name := Source.Targets.name t.text
-          let constructor := scope.nominals.contains name || (owner.inputs?.isSome &&
-            (qualifiedMember? name).any fun (root,tag,_) =>
-              (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
-          let receiver := name.contains '.' && Id.run do
-            let root := name.takeWhile (· != '.')
-            return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
-          guard (constructor || receiver || Callables.reservedValue name)
-          guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
-          let role : TokenRole := if constructor then .constructor else if receiver then .receiver t.selectorSite else .intrinsic
-          return {t with role}
-      let n := t.text
-      if extremum n then
-        let target := (calls.resolveTarget qualifier n).1
-        guard (extremum target && !calls.contains target)
-      else
-        guard (Callables.reflectionBuiltin n && !calls.contains n && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)))
-      guard (shapes.lookup? (calls.nominals.resolve n)).isNone
-      return t }
+      guard (!t.isIntrinsic && !t.isConstructor)
+      let owner ← calls.owner? t.toSite
+      let scope ← calls.scopeOf? owner
+      let name := Source.Targets.name t.text
+      let constructor := scope.nominals.contains name || (owner.inputs?.isSome &&
+        (qualifiedMember? name).any fun (root,tag,_) =>
+          (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
+      let receiver := name.contains '.' && Id.run do
+        let root := name.takeWhile (· != '.')
+        return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
+      guard (constructor || receiver)
+      guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
+      return {t with role := if constructor then .constructor else .receiver t.selectorSite} }
 
 def callAt (t : Token) : Compile String := do
   let st ← get

@@ -9,13 +9,6 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site Expr)
 open Surface.Frame (BytePool)
 
-def intrinsicAvailable (ctx : Context) (t : Surface.Token) : Bool :=
-  t.isIntrinsic || (!ctx.calls.contains t.text &&
-    (ctx.source.environment.shapes.lookup? (ctx.calls.nominals.resolve t.text)).isNone)
-
-def intrinsicName (ctx : Context) (t : Surface.Token) : Bool :=
-  t.text == "nameof" && intrinsicAvailable ctx t
-
 def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let some (root,field) := Surface.Frame.tableBase? base | return none
   let ctx ← read

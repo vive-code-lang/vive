@@ -117,18 +117,6 @@ def hostStorage? (e : Expr) : Read (Option String) := do
   let calls := (← read).calls
   return (← hostPath? e).bind (calls.hostStorage? ·.type)
 
-def staticFloat (ctx : Context) (t : Surface.Token) : Bool :=
-  t.text == "static" && (ctx.targetAt t).toOption == some "static" && intrinsicAvailable ctx t
-
-def floatIntrinsic? (ctx : Context) (t : Surface.Token) : Option Source.FloatIntrinsic := do
-  let op ← Source.FloatIntrinsic.ofName? t.text
-  guard (intrinsicAvailable ctx t)
-  return op
-
-def contextualFloat (ctx : Context) : Expr → Bool :=
-  Surface.Frame.floatContext (m := Id) (staticFloat ctx) fun t =>
-    (ctx.targetAt t).toOption.any fun target => (floatIntrinsic? ctx {t with text := target}).isSome
-
 def numberHint (hint : Read String) : Read String := do
   let ty ← hint
   let ctx ← read
@@ -207,11 +195,11 @@ def typeFor : Expr → Read String
       let shapes := (← read).source.environment.shapes
       return shapes.choiceType (← read).calls.storageType? a b (← typeFor a) (← typeFor b)
     let ctx ← read
-    if staticFloat ctx t then return "f64"
+    if t.intrinsic "static" then return "f64"
     let target ← liftM (ctx.targetAt t)
     let resolved := {t with text := target}
-    if (floatIntrinsic? ctx resolved).isSome then return ← floatFor args
-    if intrinsicName ctx resolved then return "bytes"
+    if t.floatIntrinsic?.isSome then return ← floatFor args
+    if t.intrinsic "nameof" then return "bytes"
     if t.isIntrinsic then return if Surface.ownerAllocation target then "owner" else "word"
     if let .fromBits ty := t.role then return ty
     if let some ty := ctx.numericConstructor? resolved then return ty
@@ -229,7 +217,7 @@ where
   floatFor : List Expr → Read String
     | [] => pure "f64"
     | a :: args => do
-      unless contextualFloat (← read) a do
+      unless Surface.Frame.contextualFloat a do
         if let some ty ← floatName? (← numberHint (typeFor a)) then return ty
       floatFor args
 

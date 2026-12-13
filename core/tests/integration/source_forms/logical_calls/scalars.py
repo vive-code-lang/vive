@@ -110,7 +110,8 @@ pub fn caller [wrapping] (x:word) -> below stepped raw:word
         self.assert_rejected([VIVE, "check", self.source], "outside u8")
 
     def test_static_extrema_preserve_each_pair(self):
-        source = """pub fn caller(x:u8) -> least wrapped found:word
+        source = """fn max(a b c:word):word => a + b + c
+pub fn caller(x:u8) -> least wrapped found:word
   static low := min(255 +% 1, 2, u8(1), word(7))
   static top := max(u8(1), max(2 255))
   return low, top +% 1, x in [max(1, 2, 3)]
@@ -119,7 +120,7 @@ pub fn caller [wrapping] (x:word) -> below stepped raw:word
         assert observe(fn, 3) == (0, 0, 1)
         assert observe(fn, 4) == (0, 0, 0)
         self.check_framed()
-        self.source.write_text("fn max(a b c:word):word => a + b + c\n" + source)
+        self.source.write_text(source.replace("max(1, 2, 3)", "`max`(1, 2, 3)"))
         self.assert_rejected([VIVE, "check", self.source], "constant integer expression")
         self.source.write_text("pub fn caller():word\n  static top := max(2 255\n")
         self.assert_rejected([VIVE, "check", self.source], "expected ), found <eof>")
@@ -266,12 +267,26 @@ pub fn caller(on:bool) -> matched total valid:word
         self.source.write_text(text.replace("word(Positive", "(Positive"))
         self.assert_rejected([VIVE, "check", self.source], "Convert bool to word")
 
+    def test_value_operations_survive_new_declarations(self):
+        fn = self.export("""fn sizeof<T:integer>():word => 19
+fn max(a b:word):word => 123
+pub fn caller(n:word) -> best sum difference:word
+  total := 0
+  static for op in [max, `max`]
+    total +%= op(n,4)
+  return max(n,4), total, `sizeof`<u16>()? - sizeof<u16>()
+""", [WORD])
+        assert observe(fn, 17) == (17, 140, 17)
+        self.check_framed()
+        self.source.write_text("pub fn caller(n:word):word => `max`(n,4)")
+        self.assert_rejected([VIVE, "check", self.source], "unknown procedure 'max'")
+
     def test_literal_extrema_take_the_peer_width(self):
         fn = self.export("""fn max(a b:word):word => a + b + 256
 pub fn caller(x:u8) -> least low wide:word
   a := min(255 +% 1, 2, x)
   y := x +% min(255 +% 1, 2)
-  return a, y +% 255, x +% max(1, 2)
+  return a, y +% 255, x +% `max`(1, 2)
 """, [c.c_uint8])
         assert observe(fn, 1) == (0, 0, 260)
         assert observe(fn, 255) == (0, 254, 514)
@@ -286,8 +301,8 @@ fn min(a b c:word):word => a + b + c + 256
 pub fn caller(x:u8) -> combined direct small:word
   max := fn(a b c:word) => a + b + c
   y := 0
-  expand Pick(y, x, min)
-  return y, min(1, 2, 3), max(1, 2, 3)
+  expand Pick(y, x, `min`)
+  return y, `min`(1, 2, 3), `max`(1, 2, 3)
 """, [c.c_uint8])
         assert observe(fn, 1) == (263, 262, 6)
         assert observe(fn, 255) == (517, 262, 6)
@@ -318,12 +333,12 @@ pub fn caller() -> bits count root:word
   sqrt := fn(n:word) => n + 20
   let x:word
   expand Bits x
-  return x, ctz(1), sqrt(1)
+  return x, `ctz`(1), `sqrt`(1)
 """, [])
         assert observe(fn) == (0x4000000000000003, 11, 21)
         self.check_framed()
 
-    def test_constructor_binding_can_shadow_a_word_operation(self):
+    def test_quotes_distinguish_constructors_from_word_operations(self):
         (self.work / "bits.vive").write_text("""pub record Choice n:word derive copy forget
 pub fragment Rank(place result)
   result = clz(1) + min(4, 7)
@@ -333,8 +348,8 @@ type clz = u8
 pub fn caller(x:word) -> built scalar field:word
   n := 0
   expand Rank n
-  value := min(x)
-  return n, clz(x), value.n
+  value := `min`(x)
+  return n, `clz`(x), value.n
 """, [WORD])
         assert observe(fn, 7) == (67, 7, 7)
         self.check_framed()
@@ -539,7 +554,7 @@ fn max(edit trace:mutview<word>, id x):word
   if x == 0 fail
   return x
 pub fn caller(edit trace:mutview<word>, a b c) -> selected nested order
-  chosen := min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
+  chosen := min(`max`(edit trace, 1 a)?, `max`(edit trace, 2 b)?, `max`(edit trace, 3 c)?)
   return chosen, min(min(a b), c), trace[0]
 """, [OUT, c.c_size_t, WORD, WORD, WORD])
         trace = (WORD * 1)()

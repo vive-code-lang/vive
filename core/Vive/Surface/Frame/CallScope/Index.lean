@@ -8,7 +8,6 @@ import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Tables
-import Vive.Surface.Lanes
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.TypeNames
 
@@ -208,19 +207,6 @@ def freshWorker (s : Callables) (stem : String) := Id.run do
   let mut name := stem
   while s.reservedWorkers.get.contains name || s.contains name || s.hidden.contains name do name := name.push '_'
   return name
-
-private def scalarBuiltin (name : String) :=
-  ["min","max","clz","ctz","sext","sar","mulhi"].contains name
-
-def wordBuiltin (t : Token) :=
-  scalarBuiltin t.text || (Lanes.parse? t).isSome
-
-def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
-
-/-- Builtin operations that produce a value. -/
-def reservedValue (name : String) :=
-  scalarBuiltin name || reflectionBuiltin name || name == "static" ||
-    (Source.FloatIntrinsic.ofName? name).isSome || (Source.LayoutQuery.fromCall? name).isSome
 
 def get! (s : Callables) (name : String) := (s.find? name).get!
 

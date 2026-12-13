@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
-import Vive.Core.IR.Lanes.Syntax
+import Vive.Surface.Intrinsic.Values
 import Vive.Surface.IntegerOp
 import Vive.Surface.Syntax.Lists
 
@@ -17,7 +17,14 @@ def qualifiedIntrinsic (name : String) := ownerAllocation name || (Core.IR.LaneO
     has its written spelling. An explicit type application ends in `>`. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
-  if members.isEmpty || first.text.front == '`' then return t
+  if first.text.front == '`' then return t
+  if members.isEmpty then
+    let name := (t.privateSpelling? t.text).getD t.text
+    let builtin := if name.back == '>' then
+      (c.tokenAt c.pos).text == ")" && (Source.LayoutQuery.fromCall? (name.takeWhile (· != '<'))).isSome
+      else valueIntrinsic name
+    if builtin then return {t with text := name, role := .intrinsic}
+    return t
   let selector := (c.tokenAt (c.pos-2)).text
   let builtinRoot := first.text == "lane" || first.text == "owner" ||
     (t.role matches .qualified _ (some "lane") | .qualified _ (some "owner"))
@@ -156,7 +163,7 @@ mutual
         while ← accept "." do fields := fields.push (← Parser.applicationName (← identifier))
         if ← accept "(" then
           let name := (← get).expressionTarget t root fields
-          return .call name (← Parser.arguments Parser.argument)
+          return name.callExpr (← Parser.arguments Parser.argument)
         else pure ((← get).fieldExpr root fields)
   partial_fixpoint
 

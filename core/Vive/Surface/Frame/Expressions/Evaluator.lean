@@ -105,7 +105,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
   if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest).map Prod.fst)
-  let explicit ← contextualFloat e
+  let explicit := contextualFloat e
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
     if explicit then
@@ -334,7 +334,7 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
   if let some t := ty then
     if let some path ← sharedSequence? e t eval.coordinateInput then return path
     if ← isFloatType t then
-      if (decimalAtom? e).isSome || (← contextualFloat e) then return ← eval.value e (some (← freshSlot t))
+      if (decimalAtom? e).isSome || contextualFloat e then return ← eval.value e (some (← freshSlot t))
     if !(e matches .name _) && ((← get).shapes.boolean t || (← isFixedInteger t)) then
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected

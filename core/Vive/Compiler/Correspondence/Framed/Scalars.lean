@@ -27,17 +27,17 @@ private def floatOp : String → Option (String × IEEE.Binary)
 
 /-- A closed expression rounds each literal and each operation at the
     destination precision without reading a place or invoking a procedure. -/
-private def decimalBits (ctx : Context) (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
+private def decimalBits (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
   | .name n | .literal n _ => if n.isBase10 then some (IEEE.ofDecimal p n.text) else none
-  | .unary t x => if t.text == "-" then (decimalBits ctx p x).map (IEEE.negate p) else none
+  | .unary t x => if t.text == "-" then (decimalBits p x).map (IEEE.negate p) else none
   | .binary t x y => do
     let (_,op) ← floatOp t.text
-    return op.apply p (← decimalBits ctx p x) (← decimalBits ctx p y)
+    return op.apply p (← decimalBits p x) (← decimalBits p y)
   | .call t ⟨args⟩ => do
-    let op ← floatIntrinsic? ctx {t with text := ← (ctx.targetAt t).toOption}
+    let op ← t.floatIntrinsic?
     match op, args with
-    | .sqrt, [x] => return IEEE.sqrt p (← decimalBits ctx p x)
-    | .fma, [a,b,c] => return IEEE.fma p (← decimalBits ctx p a) (← decimalBits ctx p b) (← decimalBits ctx p c)
+    | .sqrt, [x] => return IEEE.sqrt p (← decimalBits p x)
+    | .fma, [a,b,c] => return IEEE.fma p (← decimalBits p a) (← decimalBits p b) (← decimalBits p c)
     | _,_ => none
   | _ => none
 
@@ -46,7 +46,7 @@ def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let ctx ← read
   let some widths := (← typeOf slot).bind ctx.source.environment.shapes.floatPrecisions?
     | throw "decimal requires a floating place"
-  let some encodings := widths.mapM (fun p => (decimalBits ctx p e).map fun bits => toString bits.toNat)
+  let some encodings := widths.mapM (fun p => (decimalBits p e).map fun bits => toString bits.toNat)
     | throw "expected a closed decimal expression"
   effect site "fp.from_bits" (slot :: encodings)
   return slot

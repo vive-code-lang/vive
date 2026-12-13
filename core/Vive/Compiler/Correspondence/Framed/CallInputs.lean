@@ -24,7 +24,7 @@ structure Callee where
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
   ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,Input.term,
     scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true),
-    pure ∘ contextualFloat ctx,fun t => liftM (ctx.targetAt t)⟩
+    fun t => liftM (ctx.targetAt t)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
@@ -220,7 +220,7 @@ def Input.pass (term : Input) (ty : String) (expected : Option String) : Read St
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
-    if (Surface.Frame.decimalAtom? term.term).isSome || contextualFloat (← read) term.term then
+    if (Surface.Frame.decimalAtom? term.term).isSome || Surface.Frame.contextualFloat term.term then
       return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))

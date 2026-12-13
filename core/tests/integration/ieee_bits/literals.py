@@ -18,15 +18,16 @@ def static_scope(work):
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
     for name in ('static', 'sqrt', 'fma'):
-        src.write_text(f'fn {name}(x:word):word => x + 1\npub fn shadow():word => {name}(2)?\n')
+        src.write_text(f'fn {name}(x:word):word => x + 1\npub fn shadow():word => `{name}`(2)?\n')
         assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'shadow']))['result'] == 3
     src.write_text('pub fn f32(x:word):word => x + 1\n')
     p = subprocess.run([NATIVE, 'export', src, 'f32', 'vive_f32'], capture_output=True)
     assert p.returncode and b'primitive numeric conversion' in p.stderr, p.stderr
-    src.write_text('fn sqrt(x:word):word => x + 1\npub fn use():f64 => static(sqrt(2))\n')
+    src.write_text('fn sqrt(x:word):word => x + 1\npub fn use():f64 => static(`sqrt`(2))\n')
     p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
     assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
-    src.write_text("""pub fn constant [checked ambient] ():word
+    src.write_text("""fn sqrt(x:word):word => x + 1
+pub fn constant [checked ambient] ():word
   x:f32 := static(fma(1.0001220703125, 0.9998779296875, -sqrt(1)))
   return x.bits
 """)

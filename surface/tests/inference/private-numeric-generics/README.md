@@ -1,7 +1,8 @@
 # Specialize a private integer function
 
 In the [example](candidate.vive), `max<T:integer>(a b:T):T` compares two
-values of the same type. The calls from `run_count` and `run_twin` use
+values of the same type. Write `` `max`(a,b)? `` to call this function.
+The calls from `run_count` and `run_twin` use
 different types even though both admit 0 through 2. In `run_literals`, the
 declared result `Byte` supplies the type for the two literals.
 

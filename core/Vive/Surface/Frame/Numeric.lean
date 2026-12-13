@@ -335,28 +335,21 @@ def literalSign? : Expr → Option Bool
 
 def contextualInteger (e : Expr) := (literalSign? e).isSome
 
-/-- A decimal expression without a typed operand can take a peer's
-    precision. Name resolution distinguishes intrinsics from procedures. -/
-def floatContext {m : Type → Type} [Monad m] (constant builtin : Token → m Bool) (e : Expr) : m Bool := visit e
-where
-  visit : Expr → m Bool
-    | .name t => pure t.isDecimal
-    | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
-      return ((decimalAtom? a).isSome || (← visit a)) &&
-        ((decimalAtom? b).isSome || (← visit b))
-    | .call t ⟨args⟩ => do
-      if ← constant t then return true
-      unless (Source.FloatIntrinsic.ofName? t.text).isSome do return false
-      unless ← builtin t do return false
-      for arg in args do
-        unless (decimalAtom? arg).isSome || (← visit arg) do return false
-      return true
-    | .unary _ e => visit e
-    | .binary op a b => do
-      if (extremum op.text && (decimalAtom? a).isSome) || (← visit a) then
-        return (decimalAtom? b).isSome || (← visit b)
-      return (decimalAtom? a).isSome && (← visit b)
-    | _ => pure false
+/-- A decimal expression without a typed operand can take a peer's precision. -/
+def contextualFloat : Expr → Bool
+  | .name t => t.isDecimal
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ =>
+    ((decimalAtom? a).isSome || contextualFloat a) && ((decimalAtom? b).isSome || contextualFloat b)
+  | .call t ⟨args⟩ => t.intrinsic "static" || t.floatIntrinsic?.isSome &&
+      args.attach.all (fun arg => (decimalAtom? arg.val).isSome || contextualFloat arg.val)
+  | .unary _ e => contextualFloat e
+  | .binary op a b =>
+    if (extremum op.text && (decimalAtom? a).isSome) || contextualFloat a then
+      (decimalAtom? b).isSome || contextualFloat b
+    else (decimalAtom? a).isSome && contextualFloat b
+  | _ => false
+decreasing_by
+  all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 private def untyped : Expr → Bool
   | .boolean .. => true

@@ -120,9 +120,6 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
     (dest expected : Option String) : Compile String := do
   let args := #[a,b]
   let s ← get
-  -- A new declaration in this scope can change an unqualified operator
-  -- into a call the next time the package is checked.
-  unless t.isIntrinsic do discard <| hasCall (← callTarget t.text)
   let target := (← dest.mapM placeType).join <|> expected
   if let some ty := s.shapes.selectionType? a b (← numberType a) (← numberType b) target then
     let pick := fun x y out => do
@@ -165,8 +162,9 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
   let context := (← dest.mapM placeType).join <|> expected
-  if let some x ← eval.inject? t args context dest checked then return x
-  if ← staticFloat t then
+  unless t.isIntrinsic do
+    if let some x ← eval.inject? t args context dest checked then return x
+  if t.intrinsic "static" then
     let #[expr] := args | problem t "static expects one floating expression"
     return ← floatConstant t expr dest
   if t.text == "if word" then
@@ -192,23 +190,22 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let x ← if ← isFloatType ty then eval.wordInput arg else eval.word arg
     return ← fromRawBits t.toSite ty repr x dest expected
   let t := targetToken t (← callAt t)
-  if args.isEmpty then
+  if t.isIntrinsic && args.isEmpty then
     let name := Source.Targets.name t.text
     if let some query := Source.LayoutQuery.fromCall? name then
-      if ← intrinsicAvailable {t with text := name} then
-        let (_, [ty]) ← liftM (Core.nameArg t.text)
-          | problem t s!"{name} expects one type argument"
-        let out ← resultPlace dest
-        emit t.toSite [query.op,out,ty]
-        return out
-  if let some op ← floatIntrinsic? t then
+      let (_, [ty]) ← liftM (Core.nameArg t.text)
+        | problem t s!"{name} expects one type argument"
+      let out ← resultPlace dest
+      emit t.toSite [query.op,out,ty]
+      return out
+  if let some op := t.floatIntrinsic? then
     unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
     let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
     let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
     return ← floatArithmetic t.toSite ty t.text inputs.toList dest
-  if ← intrinsicReflection t then
-    if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
+  if t.intrinsic "maskof" then return ← eval.value (← codeMask t args) dest expected
+  if t.intrinsic "nameof" then
     if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
     if args.size == 2 then
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
@@ -220,7 +217,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let out ← match dest with | some d => pure d | none => freshSlot "owner"
     emit t.toSite (t.text :: out :: (inputs.toList ++ ["?"]))
     return out
-  if Callables.wordBuiltin t && (← intrinsicAvailable t) then
+  if t.wordBuiltin then
     if extremum t.text then problem t "min and max require at least two operands"
     let args ← eval.operands args
     let r ← resultPlace dest

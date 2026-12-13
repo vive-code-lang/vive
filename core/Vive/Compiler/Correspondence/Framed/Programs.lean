@@ -456,7 +456,7 @@ def inputViews (ctx : Context) (s : Environment) :=
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
-  let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier true c.localCalls.contains
+  let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier c.localCalls.contains
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,

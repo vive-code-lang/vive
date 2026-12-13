@@ -13,7 +13,7 @@ open Surface.Frame (clipped)
 
 private def floatInputType (args : List Input) : Read String := do
   for arg in args do
-    unless contextualFloat (← read) arg.term do
+    unless Surface.Frame.contextualFloat arg.term do
       if let some ty ← floatName? (← arg.numberType) then return ty
   return "f64"
 
@@ -265,29 +265,28 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let context := (← dst.mapM typeOf).join <|> expected
-  if (Surface.Frame.contextualCase? ctx.source.environment.shapes token.text context).isSome then
+  if !token.isIntrinsic && (Surface.Frame.contextualCase? ctx.source.environment.shapes token.text context).isSome then
     if let some out ← construct? token.toSite token.text args context dst checked then return out
-  if staticFloat ctx token then
+  if token.intrinsic "static" then
     let [arg] := args | throw "static expects one decimal expression"
     return ← decimal token.toSite arg.term dst
   let target ← liftM (ctx.targetAt token)
   let resolved := {token with text := target}
-  if args.isEmpty then
+  if token.isIntrinsic && args.isEmpty then
     let name := Source.Targets.name target
     if let some query := Source.LayoutQuery.fromCall? name then
-      if intrinsicAvailable ctx {token with text := name} then
-        let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
-        let out ← result dst
-        effect token.toSite query.op [out,ty]
-        return out
-  if let some op := floatIntrinsic? ctx resolved then
+      let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
+      let out ← result dst
+      effect token.toSite query.op [out,ty]
+      return out
+  if let some op := token.floatIntrinsic? then
     unless args.length == op.arity do throw "incorrect floating operand count"
     let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun arg => arg.pass ty (some ty)
     return ← floatArithmetic token.toSite ty target inputs dst
-  if target == "maskof" && intrinsicAvailable ctx resolved then return ← flagMask token terms dst
-  if intrinsicName ctx resolved then
+  if token.intrinsic "maskof" then return ← flagMask token terms dst
+  if token.intrinsic "nameof" then
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst
     | [family,tag] =>
@@ -303,7 +302,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let out ← result dst "owner"
     effect token.toSite target (out :: values) .propagate
     return out
-  if Surface.Frame.Callables.wordBuiltin resolved && intrinsicAvailable ctx resolved then
+  if token.wordBuiltin then
     return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? resolved then
     let [arg] := args | throw "expected one numeric conversion input"
@@ -366,8 +365,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     ordered reader evaluates its operands. Derive generic evidence
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
-  let target ← liftM ((← read).targetAt t)
-  if (floatIntrinsic? (← read) {t with text := target}).isSome then return ← floatInputType args
+  if t.floatIntrinsic?.isSome then return ← floatInputType args
   let fallback := do
     if t.text == "[]" then return ← arrayType args
     if let some (ty,.named record) ← constructorType? t none then
