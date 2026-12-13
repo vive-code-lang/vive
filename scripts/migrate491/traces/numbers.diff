@@ -160,7 +160,7 @@
 +  if let .unary op arg := e then
 +    if op.text == "~" then discard <| migrationWord arg
 +    if op.text == "-" && !(negatedInteger? e).isSome && !(arg matches .boolean ..) then
-+      Numbers.rawWidth arg (← dest.mapM integerType?).join
++      Numbers.rawWidth arg (← dest.mapM integerType?).join (some op.toSite)
    let e ← eval.prepareSelection e
    if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
 @@ -319,4 +339,5 @@

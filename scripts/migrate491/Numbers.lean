@@ -18,23 +18,32 @@ private def digit (site : Site) (bit : Bool) : Compile Unit :=
 
 /-- A projection on a word immediate passed the number through. A typed
     receiver allocated a slot, even if its value was constant. -/
-private def immediate : Expr → Bool
-  | .literal .. => true
-  | .field x {text := "bits", ..} => immediate x
-  | .call {text := "word", ..} ⟨[x]⟩ => !(x matches .literal ..) && immediate x
-  | _ => false
+private def immediate? : Expr → Option Nat
+  | .literal _ n => some n
+  | .field x {text := "bits", ..} => immediate? x
+  | .call {text := "word", ..} ⟨[x]⟩ => if x matches .literal .. then none else immediate? x
+  | _ => none
 
-def rawWidth (e : Expr) (target : Option String) : Compile Unit := do
-  let some ty := target.filter (← get).shapes.fixedInteger | return
-  if immediate e then
+def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := none) : Compile Unit := do
+  let shapes := (← get).shapes
+  let some ty := target.filter shapes.fixedInteger | return
+  let some d := shapes.integerDomain? ty | return
+  let literal := immediate? e
+  let negated := negatedInteger? e
+  if !d.unrestricted then
+    let n? := literal.map Int.ofNat <|> negated.map fun n => -(Int.ofNat n)
+    if let some n := n? then
+      if !d.contains n && (n >= 0 || d.rep.signed) then
+        let offset := if subtract?.isSome then s!"(0 - {n})" else toString n
+        return ← preserve (subtract?.getD e.site) offset "offset"
+  if literal.isSome then
     preserve e.site ty (if e matches .literal .. then "literal" else "value")
-  else if let some magnitude := negatedInteger? e then
-    if magnitude == 0 || (← get).shapes.canBeNegative ty then preserve e.site ty "negated"
-  else if let some d := (← get).shapes.integerDomain? ty then
-    unless d.contains 0 && d.contains 1 do
-      match e with
-      | .boolean _ bit | .unary {text := "-", ..} (.boolean _ bit) => digit e.site bit
-      | _ => pure ()
+  else if let some magnitude := negated then
+    if magnitude == 0 || d.lo < 0 then preserve e.site ty "negated"
+  else unless d.contains 0 && d.contains 1 do
+    match e with
+    | .boolean _ bit | .unary {text := "-", ..} (.boolean _ bit) => digit e.site bit
+    | _ => pure ()
 
 /-- A direct int.bits write kept the destination's low bits. -/
 def representation (field : Token) (target : Option String) : Compile Unit := do
@@ -148,14 +157,13 @@ def interval (args : Array Expr) (types : Array String) (peer? : Option String) 
     for e in args do
       if !integerAtom e && contextual e then preserve e.site "word"
 
-/-- A bare shift inherited the count's type, even in a word destination. -/
+/-- Constrain the shift itself. Its immediate need not inhabit the count's refinement. -/
 def shift (op : Token) (a : Expr) (count : String) : Compile Unit := do
   unless (IntegerOp.shift? op.text).isSome do return
   let some ty := (← placeType count).filter (← get).shapes.fixedInteger | return
-  if let .boolean site bit := a then
-    digit site bit
-    preserve op.toSite ty
-  else if integerAtom a then preserve a.site ty
+  if let .boolean site bit := a then digit site bit
+  else unless integerAtom a || (immediate? a).isSome do return
+  preserve op.toSite ty "shift"
 
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
 def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y : String) (target : Option String)
