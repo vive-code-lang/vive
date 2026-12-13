@@ -45,9 +45,10 @@ pub family HashBuckets prefix Cell
 
     # Choose the smallest power-of-two backing at or above cap that fits need.
     fn buckets edit cap, need
+      static max_start := word.max >> 1
       while true
         if live_capacity(cap)? >= need return
-        guard cap <= i64.max.bits
+        guard cap <= max_start
         cap +%= cap
         cap .= max(8)
 
