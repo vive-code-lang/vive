@@ -3,7 +3,7 @@ import outcomes (N)
 
 family Observe name
   pub fn name(raw:word) -> tag:word first:word last:word
-    value := entry.name(N(raw))?
+    value := entry.{name}(N(raw))?
     ordinal := value.tag
     match value
       Value(v) => return ordinal, word(v), 0
