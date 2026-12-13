@@ -1,8 +1,8 @@
-private table values u8
+table values u8
   7 8
 end
 
-proc main in out?:word ok out err -
+pub proc main in out?:word ok out err -
   locals index:word
   set index 2
   call values index else outside

@@ -1,8 +1,8 @@
 record Root n:word
-private record Position anchored Root index:word
-private record Adapter anchored Root first:Position count:word last:Position
+opaque record Position anchored Root index:word
+opaque record Adapter anchored Root first:Position count:word last:Position
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals owner:Root view:ref<Root> p:Position@view q:Position@view adapter:Adapter@view n:word next:word count:word
   set n 41
   pack owner n

@@ -1,7 +1,7 @@
-private record Children<T> cells:slots<T>
-private record Node value:word children:Children<Node>
+opaque record Children<T> cells:slots<T>
+opaque record Node value:word children:Children<Node>
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals cells:slots<Node> children:Children<Node> leaf:Node parent:Node value:word
   slots.init cells 0 ?
   pack children cells

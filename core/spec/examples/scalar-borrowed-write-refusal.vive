@@ -1,6 +1,6 @@
-private record Pair left:word right:word
+opaque record Pair left:word right:word
 
-private proc relation in view:ref<Pair> bias:word other:word out?:word ok = out err =
+proc relation in view:ref<Pair> bias:word other:word out?:word ok = out err =
   locals x:ref<word> y:ref<word> value:word order:word equal:word same:word
   ref.field x view left
   ref.field y view right

@@ -1,4 +1,4 @@
-private proc adjust in gate:word value:word unused?:word ok = unused err =
+proc adjust in gate:word value:word unused?:word ok = unused err =
   add value value 5
   eq gate 0 ?
   set unused 17
@@ -19,7 +19,7 @@ joined:
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals success:word refused:word direct:word
   call selected 0 success ?
   call selected 1 refused ?

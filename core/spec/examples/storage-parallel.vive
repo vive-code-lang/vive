@@ -1,9 +1,9 @@
-private proc worker in input:word out?:word ok = out err =
+proc worker in input:word out?:word ok = out err =
   add out input 1
   return ok
 end
 
-proc main in out?:word ok out err -
+pub proc main in out?:word ok out err - !{spawn}
   locals first:word second:word a:word b:word
   set first 7
   set second 11

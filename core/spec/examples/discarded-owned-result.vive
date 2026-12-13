@@ -1,4 +1,4 @@
-private proc take_owner in source:owner result?:owner ok result err source
+proc take_owner in source:owner result?:owner ok result err source
   move source result
   return ok
 end

@@ -1,4 +1,4 @@
-private proc increment in item:word visits:word ok = err =
+proc increment in item:word visits:word ok = err =
   add visits visits 1
   add item item visits
   eq visits 1 -> accepted refused
@@ -8,7 +8,7 @@ refused:
   return err
 end
 
-private proc edit_right in left:mutslice<word> right:mutslice<word> visits:word ok = err =
+proc edit_right in left:mutslice<word> right:mutslice<word> visits:word ok = err =
   # Index two fits the root but lies just beyond the right child.
   edit.call increment right 2 visits -> failed outside
 outside:
@@ -22,7 +22,7 @@ failed:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals root:buffer<word> item:word visits:word
   buffer.init root 3 ?
   set item 5

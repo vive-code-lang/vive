@@ -1,5 +1,5 @@
 bytefields Header 8 kind:u8@0
-private record ExtentValue extent:word
+opaque record ExtentValue extent:word
 
 proc extent_clash in Header:ref<ExtentValue> out?:word ok = out err =
   set out Header.extent

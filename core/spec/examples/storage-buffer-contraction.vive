@@ -1,5 +1,5 @@
 # The outer buffer keeps the nested owner across relocation, then releases its empty backing.
-proc main in out?:word ok = out err =
+pub proc main in out?:word ok = out err =
   locals outer:buffer<buffer<word>> inner:buffer<word> item:word room:word
   buffer.init outer 5 ?
   buffer.init inner 1 else outer_only

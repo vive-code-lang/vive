@@ -1,4 +1,4 @@
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals values:buffer<word> item:word len:word
   buffer.init values 4 ?
   set item 7

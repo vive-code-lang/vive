@@ -1,4 +1,4 @@
-private proc inspect_grandchildren in near:mutslice<word> far:mutslice<word> incoming:word seen:word entries:word ok = err =
+proc inspect_grandchildren in near:mutslice<word> far:mutslice<word> incoming:word seen:word entries:word ok = err =
   locals data:slice<word> first:ref<word>
   add entries entries 1
   slice.view data far ?
@@ -13,7 +13,7 @@ refused:
   return err
 end
 
-private proc split_right in left:mutslice<word> right:mutslice<word> incoming:word seen:word entries:word ok = err =
+proc split_right in left:mutslice<word> right:mutslice<word> incoming:word seen:word entries:word ok = err =
   # Five fits the root but exceeds the four-element right child.
   split.call inspect_grandchildren right 5 incoming seen entries -> failed valid
 valid:
@@ -25,7 +25,7 @@ failed:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals root:buffer<word> item:word incoming:word seen:word entries:word
   buffer.init root 5 ?
   set item 7

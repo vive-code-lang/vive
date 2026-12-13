@@ -1,6 +1,6 @@
 # Rotate [7, 11, 13] to [11, 13, 7]. Extending the range through slot 3
 # must refuse without changing any of the three values.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals cells:slots<word> item:word tens:word units:word
   slots.init cells 4 ?
   set item 7

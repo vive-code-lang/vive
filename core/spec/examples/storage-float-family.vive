@@ -1,6 +1,6 @@
 resource Permit serial:word
 
-private proc take_neg<T:float> in permit:Permit items:buffer<T> value?:T ok = value err =
+proc take_neg<T:float> in permit:Permit items:buffer<T> value?:T ok = value err =
   buffer.take items value else empty
   fp.neg value value
   return ok

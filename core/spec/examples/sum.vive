@@ -1,5 +1,5 @@
-# Hand-authored Core counterpart of Surface S0 sum_to, not compiler output.
-proc main in n i total ok total:word err -
+# Independent system-machine counterpart of sum_to.
+pub proc main in n i total ok total:word err -
   set n 20
   call sum_to with n i total -> done failed
 done:

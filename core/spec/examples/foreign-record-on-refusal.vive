@@ -1,7 +1,7 @@
-private record Reading count:word offset:word
+opaque record Reading count:word offset:word
 extern c proc read = vive_reading_provider in request:word row?:Reading ok = row err = row
 
-proc main in answer?:word ok = answer err =
+pub proc main in answer?:word ok = answer err =
   set answer 0
   return ok
 end

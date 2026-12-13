@@ -1,11 +1,11 @@
-private proc overwrite in data:mutbytes ok = err =
+proc overwrite in data:mutbytes ok = err =
   locals value:word
   set value 88
   bytes.store data 0 value ?
   return ok
 end
 
-proc main in - ok - err -
+pub proc main in - ok - err -
   call overwrite "tag" ?
   return ok
 end

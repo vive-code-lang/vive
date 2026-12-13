@@ -1,9 +1,9 @@
-private proc reverse_tail in left:mutslice<word> right:mutslice<word> ok = err =
+proc reverse_tail in left:mutslice<word> right:mutslice<word> ok = err =
   slice.reverse right ?
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals root:buffer<word> item:word
   buffer.init root 4 ?
   set item 7

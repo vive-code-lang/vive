@@ -1,10 +1,10 @@
-record Holder value:word
+pub record Holder value:word
 
-proc holder in h:Holder ok = err =
+pub proc holder in h:Holder ok = err =
   return ok
 end
 
-proc root in raw:word out?:word ok = out err =
+pub proc root in raw:word out?:word ok = out err =
   locals x:f64
   fp.from_bits x raw
   fp.sqrt x x

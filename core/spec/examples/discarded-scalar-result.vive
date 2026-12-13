@@ -24,7 +24,7 @@ refused:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals count:word
   set count 3
   call root count result ?

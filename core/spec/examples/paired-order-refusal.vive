@@ -1,6 +1,6 @@
 record PairRoot value:word
-private record Position anchored PairRoot index:word
-private record PairPosition paired left right left:Position right:Position
+opaque record Position anchored PairRoot index:word
+opaque record PairPosition paired left right left:Position right:Position
 
 proc reverse_pair in a:ref<PairRoot> b:ref<PairRoot> pos:PairPosition@a&b out?:PairPosition@b&a ok a b err a b out
   move pos out

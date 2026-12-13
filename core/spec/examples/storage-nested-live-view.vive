@@ -1,9 +1,9 @@
-private proc reverse_grandchild in first:mutslice<word> rest:mutslice<word> ok = err =
+proc reverse_grandchild in first:mutslice<word> rest:mutslice<word> ok = err =
   slice.reverse rest ?
   return ok
 end
 
-private proc split_while_reading in left:mutslice<word> right:mutslice<word> cut:word ok = err =
+proc split_while_reading in left:mutslice<word> right:mutslice<word> cut:word ok = err =
   locals data:slice<word>
   slice.view data left ?
   split.call reverse_grandchild right cut -> done refused

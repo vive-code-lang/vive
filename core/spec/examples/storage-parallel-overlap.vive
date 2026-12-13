@@ -1,4 +1,4 @@
-private proc keep in x:word ok = err =
+proc keep in x:word ok = err =
   return ok
 end
 

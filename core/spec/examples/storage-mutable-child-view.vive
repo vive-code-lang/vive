@@ -1,5 +1,5 @@
 # Read the right child's two-element window, then end its loan before swapping.
-private proc inspect in left:mutslice<word> right:mutslice<word> seen?:word ok left right seen err left right
+proc inspect in left:mutslice<word> right:mutslice<word> seen?:word ok left right seen err left right
   locals view:slice<word> width:word item:ref<word>
   slice.view view right ?
   slice.len width view
@@ -18,7 +18,7 @@ failed:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals root:buffer<word> item:word seen:word
   buffer.init root 3 ?
   set item 7

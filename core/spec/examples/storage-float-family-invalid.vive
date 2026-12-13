@@ -1,4 +1,4 @@
-private proc decode<T:float> in raw:word value?:T ok = value err =
+proc decode<T:float> in raw:word value?:T ok = value err =
   fp.from_bits value raw
   return ok
 end

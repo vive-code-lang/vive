@@ -1,4 +1,4 @@
-private record Position anchored mutbytes index:word
+opaque record Position anchored mutbytes index:word
 
 proc write_at_start in data:mutbytes ok = err =
   bytes.store data 0 1 ?
