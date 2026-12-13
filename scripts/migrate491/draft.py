@@ -39,6 +39,7 @@ class Draft(Source):
         self.braced = report["braced"]
         self.imports = report["imports"]
         self.origins = report["origins"]
+        self.indents = {}
         self.signatures = report["signatures"]
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))
@@ -50,6 +51,7 @@ class Draft(Source):
 
     def authored(self, filename, line, column):
         """Follow the compiler's reverse substitution history for an expanded row."""
+        column += self.indents.get((str(filename), line), 0)
         rows = self.origins.get(str(filename))
         if rows:
             file, line, changes, _, _ = rows[line - 1]
@@ -68,7 +70,13 @@ class Draft(Source):
         return data["result"]
 
     def collect(self, events, sources):
+        # Static layout drops indentation after template expansion. Undo it first.
+        for name, path, shifts in events:
+            if name == "indent":
+                self.indents.update(((path, line), width) for line, width in shifts)
         for name, site, payload in events:
+            if name == "indent":
+                continue
             if isinstance(site, str):
                 src = sources.get(Path(site))
             else:
