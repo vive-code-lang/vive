@@ -38,7 +38,9 @@ theorem Bound.settled (x : Bound plan inv p q term_ input)
   generalize method_eq : x.supply.method = method at encoding path_
   cases path_ with
   | same | bridge => contradiction
-  | sibling b => cases h : b.layout <;> simp [Siblings.Call.method,Siblings.opening,h,Method.encoding?] at encoding
+  | sibling b =>
+    cases part : b.part? <;> cases layout : b.layout <;>
+      simp [Siblings.Call.method?,part,Siblings.opening,layout,Method.encoding?] at encoding
   | issued r h src dst held ended =>
     obtain ⟨ok,plain⟩ := ended kind encoding
     exact ⟨r,h,src,dst,encoding,held.issued size run site here,plain,ok.occurs _ here run site done tail_ ret⟩
