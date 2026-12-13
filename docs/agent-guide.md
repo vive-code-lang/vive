@@ -939,7 +939,7 @@ fn last(): word
   return vector_pop(edit xs)?
 ```
 
-The set consumes duplicates. The vector keeps first occurrences, so popping gives 4. Popping an empty vector refuses.
+The set consumes duplicates, so popping gives 4. Empty pop refuses. `set_try_insert` returns duplicates on refusal. `set_replace` returns `None` or `Some(old)`, or refuses with the offer.
 
 | Generic vector operation | Contract |
 | --- | --- |

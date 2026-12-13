@@ -1,4 +1,4 @@
-imports hash_table_storage packed_bytes sparse_clear
+imports hash_table_storage packed_bytes sparse_clear option
 
 # Metadata holds twice as many bucket heads as dense slots, followed by
 # one next link per dense slot. Links store index + 1; zero ends a chain.
@@ -190,94 +190,57 @@ fn contains<K> edit set edit query:K -> found
 
 namespace
 
-fn set_insert<K> edit set take item -> inserted ! item
-  let hash
-  unpack set ..
-  value.hash hash item
-  set_find .. i else absent
-  drop(item)
-  inserted = 0
-  goto done
-  absent:
-  follow = 0
-  on fail goto broken_item
+# Reuse the vacant link unless growth moves the chain to a new directory.
+private fn set_insert_at<K> edit cells meta mask top free, hash val pred take item ! item
+  let i
+  follow := word(0)
   if free != 0
     i = free - 1
-    at = mask + 1 + i
-    owner.load free meta at ?
-    goto put
-  cap = cells.capacity
-  if top >= cap
-    growth = 2
-    chained_capacity_grow cap growth else refused
-    set_rehash .. cap else refused
-    # Prior pred belongs to the old directory. Prepend to the new head instead.
-    pred = hash & mask
-    owner.load follow meta pred ?
-  i = top
-  top++
-  at = mask + 1 + i
-  put:
-  owner.store meta at follow ?
-  link = i + 1
-  owner.store meta pred link ?
+    free = meta[mask + 1 + i]?
+  else
+    cap := cells.capacity
+    if top >= cap
+      growth := word(2)
+      invoke chained_capacity_grow cap growth ?
+      invoke set_rehash .. cap ?
+      pred = hash & mask
+      follow = meta[pred]?
+    i = top
+    top++
+  meta[mask + 1 + i] = follow
+  meta[pred] = i + 1
   slots.put cells i item ?
-  inserted = 1
-  done:
-  pack set ..
-  return
-  refused:
-  pack set ..
-  fail
-  broken_item:
-  fault()
 
-# Replacement keeps the original chain link. The caller receives the displaced
-# resident on a hit or its own candidate if an insertion cannot grow.
-private record HashSetReturned<K> replaced:word key:K
+fn set_try_insert<K> edit set take key ! key
+  with edit set as ..
+    let hash
+    value.hash hash key
+    if try set_find(.., item: key) fail
+    invoke set_insert_at .. key ?
+
+fn set_insert<K> edit set take item -> inserted ! item
+  with edit set as ..
+    let hash
+    value.hash hash item
+    if try set_find(..)
+      drop item
+      return 0
+    invoke set_insert_at .. ?
+    return 1
 
 namespace set
 
-fn replace<K> edit set take key ! returned:HashSetReturned<K>
-  let cells, meta, mask, free, hash, pred, i, old:K, inserted
-  unpack set ..
-  value.hash hash key
-  on fail goto broken
-  if try find(.., key, hash, pred, i)
-    slots.take cells i old ?
-    slots.put cells i key else broken_old
-    pack set ..
-    replaced = 1
-    pack returned replaced old
-    fail
-  # The miss already located the zero link. With spare dense storage,
-  # install the key there without walking the same bucket a second time.
-  guard free == 0 else insert
-  guard top < cells.capacity else insert
-  at = mask + 1
-  at += top
-  owner.store meta at 0 ?
-  link = top + 1
-  owner.store meta pred link ?
-  slots.put cells top key ?
-  top = link
-  pack set ..
-  return
-  insert:
-  pack set ..
-  if try insert(set, key, inserted) return
-  replaced = 0
-  pack returned ..
-  fail
-  broken:
-  fault()
-  broken_old:
-  fault()
-
-fn replace_result<K>(take returned:HashSetReturned<K>) -> key ! key
-  unpack returned ..
-  if replaced != 0 return
-  fail
+# Replacement keeps the chain link and transfers the displaced resident.
+fn replace<K> edit set take key -> displaced:Option<K> ! key
+  with edit set as ..
+    let hash
+    value.hash hash key
+    if try find(.., item: key)
+      slots.take cells idx old ?
+      if !try slots.put(cells, idx, key) then fault()
+      return Some(move old)
+    invoke insert_at .. key ?
+    return None()
 
 # A bucket or preceding slot points to this resident. Replace that link with
 # its successor, then put the vacant slot on the free list.

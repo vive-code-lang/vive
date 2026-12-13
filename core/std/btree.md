@@ -8,7 +8,7 @@ A word, word owner, or structurally ordered record can be a key. Mark fields wit
 | --- | --- |
 | Create a tree or inspect its size | `btree_init` reserves space for the requested entry count and returns no tree on refusal. Read the size with `btree_len`. The set equivalents are `btree_set_init` and `btree_set_len`. |
 | Keep the existing binding | `btree_try_insert` moves both inputs on success. A duplicate or allocation refusal returns the map, candidate key and value. `btree_set_try_insert` returns the set and candidate. |
-| Consume duplicates | `btree_insert_if_absent` returns 1 for a new pair. On an equal key it drops both offers, retains the original pair and returns 0. |
+| Consume duplicates | `btree_insert_if_absent` returns 1 for a new pair. On an equal key it drops both offers, retains the original pair and returns 0. `btree_set_insert_if_absent` applies the same rule to its key. |
 | Replace a value | `btree_put` keeps the resident key, installs the offered value and drops the old value and offered key. Both this and `btree_insert_if_absent` require implicit disposers and return both offers on allocation refusal. [Insertion example](tests/collections/insertion.vive) |
 | Read an entry without removing it | Use a [borrowed lookup](#borrowed-lookups), or start a [shared scan](#shared-iteration). Try the [runnable bounded scan](borrowed-iteration.md#walk-a-bounded-set). |
 | Edit the value or insert on a miss | [Open an entry](#occupied-and-vacant-entries). To replace the key itself, [recover the displaced key](#replacing-an-equal-key). |
@@ -66,7 +66,7 @@ A vacant ticket saves the leaf and insertion position. If both the leaf and the 
 
 ## Replacing an equal key
 
-`btree_set_replace` returns a `BTreeSetReplace<K>`. Match `Inserted`, `Displaced old` or `Refused candidate`. The caller receives the original resident on displacement and the original candidate on refusal, with its settlement duty. The caller can keep this result while making further edits to the set. [Resource-key client](../bench/btree-order/keys.vive)
+`btree_set_replace` returns `None` on insertion or `Some(old)` on replacement. The [option](option.vive) owns the displaced key, including its settlement duty, and can outlive further edits to the set. On refusal the caller keeps the incoming key. [Resource-key client](../bench/btree-order/keys.vive)
 
 `btree_replace_or_vacant` replaces the key in its existing map slot on a hit, preserving the value and returning the former key without allocating. On a miss the vacant ticket holds the map and candidate. Insert a value or recover both with `btree_vacant_close`. [Replacement checks and timings](../bench/btree-order/README.md#replacing-a-resident-set-key)
 
