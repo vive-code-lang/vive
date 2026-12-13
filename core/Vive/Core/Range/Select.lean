@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.RangeBounds
 import Vive.Core.Range.Search
 import Vive.Core.Optimize.BytePredicates
@@ -39,7 +40,7 @@ private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.
 /-- A repeated-byte run clips its own extent before checking any bytes.
     An entry bound would emit a second copy of the same scan. -/
 private def repeatedReads (proc : CheckedProc) : Array Nat := Id.run do
-  let loops := Thunk.mk fun _ => Loops.discover proc
+  let loops := deferredIndex fun _ => Loops.discover proc
   let mut covered := #[]
   for pc in [:proc.code.size] do
     let some src := ByteScan.Source.read? proc pc | continue
@@ -72,7 +73,7 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
   let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
-  let clipped := Thunk.mk fun _ => repeatedReads proc
+  let clipped := deferredIndex fun _ => repeatedReads proc
   let mut p : Plan proc := {}
   for r in rules do
     let uses := sites.filterMap fun (pair,pc) => if pair == (r.storage,r.index) then some pc else none

@@ -38,18 +38,6 @@ def Predicate.isAscii : Predicate → Bool
   | .atom t => t.isAscii
   | _ => false
 
-/-- A uniform rejecting edge may be taken directly. With multiple targets,
-    the scalar comparison at the first differing byte selects the actual edge. -/
-inductive Rejections where
-  | one (pc : Nat)
-  | distinct
-  deriving DecidableEq
-
-def Rejections.add (exits : Rejections) (pc : Nat) : Rejections :=
-  match exits with
-  | .one first => if first == pc then exits else .distinct
-  | .distinct => .distinct
-
 structure Plan where
   view : Nat
   cursor : Nat
@@ -58,17 +46,17 @@ structure Plan where
   predicate : Predicate
   finish : Nat
   short : Nat
-  rejections : Rejections
+  /-- Rejection at the final test. Only a single test can dispatch directly. -/
+  lastReject : Nat
   unchanged : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true
 
 /-- A word scan replaces the whole test only if a differing byte leaves
-    the loop. A second character class may still accept it. -/
-def Plan.byteRun? (s : Plan) (region : Option Loops.Region) : Option (Arg × Nat) := do
+    the loop. Inlining defers region discovery until the equality is known. -/
+@[macro_inline] def Plan.byteRun? (s : Plan) (region : Option Loops.Region) : Option (Arg × Nat) := do
   let key ← s.predicate.repeated?
-  let .one miss := s.rejections | none
   let loop ← region
-  guard (!loop.contains miss)
-  return (key, miss)
+  guard (!loop.contains s.lastReject)
+  return (key, s.lastReject)
 
 private inductive Edge where
   | advance
@@ -83,19 +71,19 @@ private def edge (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Edge :=
 
 /-- One decision can accept or reject immediately and delegate its other
     outcome to the next comparison. -/
-private def combine (test : Test) (yes no : Edge) (following : Nat → Option (Predicate × Rejections)) :
-    Option (Predicate × Rejections) := do
+private def combine (test : Test) (yes no : Edge) (following : Nat → Option (Predicate × Nat)) :
+    Option (Predicate × Nat) := do
   match yes,no with
-  | .advance,.exit miss => return (.atom test,.one miss)
+  | .advance,.exit miss => return (.atom test,miss)
   | .advance,.compare next =>
     let (rest,miss) ← following next
     return (.either test rest,miss)
-  | .exit finish,.compare next =>
+  | .exit _,.compare next =>
     let (rest,miss) ← following next
-    return (.both test.flip rest,miss.add finish)
+    return (.both test.flip rest,miss)
   | _,_ => none
 
-private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → Option (Predicate × Rejections)
+private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → Option (Predicate × Nat)
   | 0 => none
   | fuel+1 => do
     let (test,yes,no) ← ByteScan.testAt? p pc s.value
@@ -108,9 +96,9 @@ private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → O
     A read failure and a comparison failure can have different successors. -/
 def plan? (p : CheckedProc) (s : ByteScan.Source) : Option Plan := do
   guard (s.strict && s.readOnly)
-  let (predicate,rejections) ← chain p s s.next p.code.size
+  let (predicate,lastReject) ← chain p s s.next p.code.size
   if fixed : (s.limit :: predicate.bounds).all (fun a => a != .reg s.cursor && a != .reg s.value) = true then
-    return ⟨s.view,s.cursor,s.value,s.limit,predicate,s.finish,s.short,rejections,fixed⟩
+    return ⟨s.view,s.cursor,s.value,s.limit,predicate,s.finish,s.short,lastReject,fixed⟩
   none
 
 /-- When both failures return immediately and neither changed slot is visible,

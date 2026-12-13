@@ -54,12 +54,11 @@ theorem Predicate.repeated_eq (read : Arg → UInt64) (p : Predicate) (byte : UI
     simp only [beq_iff_eq]
     exact eq_comm
 
-theorem Rejections.add_one (exits : Rejections) (uniform : exits.add pc = .one dst) :
-    exits = .one dst ∧ pc = dst := by
-  cases exits with
-  | distinct => simp [add] at uniform
-  | one first =>
-    by_cases same : first = pc <;> simp_all [add]
+theorem Plan.byteRun_iff (s : Plan) :
+    s.byteRun? (some loop) = some (bound,miss) ↔
+      s.predicate.repeated? = some bound ∧ s.lastReject = miss ∧ loop.contains s.lastReject = false := by
+  cases key : s.predicate.repeated? <;> cases exit : loop.contains s.lastReject <;>
+    simp [byteRun?,key,exit,guard,failure]
 
 theorem Plan.keeps_operand (s : Plan) (operand : a ∈ s.limit :: s.predicate.bounds)
     (written : i = s.cursor ∨ i = s.value) : a ≠ .reg i := by
