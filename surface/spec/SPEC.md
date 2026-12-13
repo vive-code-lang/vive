@@ -1203,8 +1203,8 @@ The path can end with a receiver call taking no explicit arguments,
 as in `any [first second].advance()? == first`. Each call uses ordinary
 method resolution and the written propagation marker. A comparison
 takes a signed integer literal, a code member or a name with optional
-field selectors. Names resolve in the enclosing scope. A cell, field
-or method result can supply the condition directly.
+field selectors. Names resolve in the enclosing scope. Only a Boolean
+cell, field or method result can supply the condition directly.
 
 The first false condition decides `all`. The first true condition
 decides `any`. Each visited subject is evaluated before its bound.
@@ -1213,12 +1213,12 @@ subsequent calls and comparisons. A refusal propagates when its
 operand is reached. A later indexed place or method is evaluated
 only if the preceding tests leave the answer open.
 
-The result is zero or one. Negation applies to the whole test.
+The result is Boolean. Negation applies to the whole test.
 `!any [x y] == 7` means both values differ from 7.
 The test ends before a comma separating arguments or a result rule’s `=>`.
 A following `&&` or `||` belongs to the surrounding expression.
 For other operators, enclose the complete test in parentheses,
-as in `1 + (any [a b c])`. Places named `all` and `any` retain their
+as in `(any [a b c]) == expected`. Places named `all` and `any` retain their
 usual index and window syntax, such as `all[i]` and `any[start, count]`.
 [Example](../../core/tests/integration/source_forms/column_predicates.vive) ·
 [Method and bound](../../core/tests/integration/source_forms/column_methods.vive) ·
@@ -1329,9 +1329,9 @@ A single expression arm returns its result from the enclosing procedure, even if
 
 A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
-A signed integer condition uses the declared type's comparison with zero. `if n`, `while n` and `guard n` test `n != 0`. The negated form `!n` tests `n == 0`. Each reached operand is evaluated once.
+Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A numeric destination that admits both 0 and 1 can receive a predicate as 0 for false or 1 for true. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.
 
-A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s error exit when the test fails. `guard i < limit else exhausted;` sends failure to a local label. `guard i < limit -> inside, exhausted;` names both successors. In all three forms the operands are evaluated once. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
+`guard i < limit` takes the procedure’s refusal exit when the test fails. `guard i < limit else exhausted` sends failure to a local label. `guard i < limit -> inside, exhausted` names both successors. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
 ### Select word arithmetic and floating precision
 
@@ -2035,7 +2035,7 @@ chooses its own scope. The subject can still hold any word.
 assigned code values set. With just the family name, `maskof(Color)`
 includes every member. In `maskof(Color, Red, Blue: enabled)`, the
 `Red` bit is set unconditionally. The `Blue` bit is set if `enabled`
-is nonzero. Member names resolve in the selected family. The expression
+is true. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.
 
 In a logical body, a code member's `.mask` projection is its one-bit word mask.
@@ -4084,7 +4084,7 @@ publishes the result only on success.
 An integer read, arithmetic result or conversion can fill a known
 integer destination when the destination admits the entire source
 interval. This includes value arguments, constructor fields, results,
-word indices, integer byte stores and truth tests. A positional frame
+word indices and integer byte stores. A positional frame
 call widens a named input at dispatch, after evaluating its computed
 operands. A byte store still checks whether the value fits its layout.
 Arithmetic and any explicit conversion

@@ -176,15 +176,6 @@ def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : C
 
 def freshWord := freshSlot "word"
 
-/-- A nonzero test consumes this word before either continuation runs.
-    The final operator runs after both operands finish. No loan or cleanup
-    names this word, and concurrent workers have their own frames. -/
-def conditionWord : Compile String := do
-  if let some dst := (← get).conditionSlot then return dst
-  let dst ← freshWord
-  modify fun s => {s with conditionSlot := some dst}
-  return dst
-
 /-- Introduce a lexical name after its backing slot has been selected. -/
 def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"

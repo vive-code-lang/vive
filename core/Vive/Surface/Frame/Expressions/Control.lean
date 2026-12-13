@@ -91,10 +91,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
         mark t.toSite label; emitFailure t.toSite
       mark t.toSite next
       return
-  let x ← evaluator.wordInput e
-  if let some zero ← signedZero? e.site x then
-    Observe.test "!=" false x "0" none refusal[1]?
-    return ← emit e.site (["eq",zero,"0"] ++ refusal)
+  let x ← evaluator.conditionInput e
   Observe.test ">" false x "0" none refusal[1]?
   emit e.site (["lt","0",x] ++ refusal)
 

@@ -98,14 +98,13 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let some d := shapes.integerDomain? ty | problem op "bitwise complement requires an integer"
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
-  let x ← if op.text == "!" then eval.wordInput arg
+  let x ← if op.text == "!" then eval.conditionInput arg
     else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "!" =>
     let r ← resultPlace dest
-    let (l,rhs) ← zeroOperands op.toSite x
     Observe.choice "==" x "0" r 1 0
-    emit op.toSite ["select.eq",r,l,rhs,"1","0"]
+    emit op.toSite ["select.eq",r,x,"0","1","0"]
     return r
   | "-" =>
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
@@ -113,20 +112,21 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   | _ => problem op "unknown unary word operator"
 
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
-    (dest expected : Option String) (test : Bool) : Compile String := do
+    (dest expected : Option String) : Compile String := do
   if op.text == "&&" || op.text == "||" then return ← eval.materialize e dest
-  if op.text == "^" && (← isBoolean dest) then
+  if op.text == "^" && ((← isBoolean dest) || (dest.isNone && (← bindingType e) == "bool")) then
+    let out ← dest.elim (freshSlot "bool") pure
     let (x,y) ← Observe.group do
       let x ← holdBefore lhs (← eval.input lhs (some "bool")) rhs
       return (x,← eval.input rhs (some "bool"))
-    emit op.toSite ["bool-xor",dest.get!,x,y]
-    return dest.get!
+    emit op.toSite ["bool-xor",out,x,y]
+    return out
   let mixed := commonArithmetic op.text
   let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed
   let (y,x) ← if mixed then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
-  arithmetic op x y dest expected (test := test)
+  arithmetic op x y dest expected
 
 private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args : Array Expr)
     (dest expected : Option String) (checked : Bool) : Compile String := do
@@ -140,7 +140,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if let (.literal _ first, .literal _ second) := (yes, no) then
       if (← placeType result).any (← get).shapes.isWord then
         let truth := fun _ => do
-          let x ← eval.wordInput test
+          let x ← eval.conditionInput test
           Observe.choice "!=" x "0" result first second
           pure ("eq",x,"0",true)
         let (op,left,right,reversed) ← match test with
@@ -283,7 +283,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   return results[0]!
 
 def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
-    (expected : Option String := none) (checked := false) (test := false) : Compile String := do
+    (expected : Option String := none) (checked := false) : Compile String := do
   let e ← eval.prepareSelection e
   if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
   if let some (site,payload,start,width) ← bitField? bindingType e then
@@ -340,7 +340,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .boolean s b => assignBoolean s dest b
   | .name t => assignSlot t.toSite dest (← resolve t.text)
   | .unary op arg => eval.unary op arg dest expected
-  | .binary op lhs rhs => eval.binary e op lhs rhs dest expected test
+  | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
   | .field base field => eval.readField e base field dest
   | .index base s idx => eval.readIndex e base s idx dest
   | .call t args => eval.callValue e t args dest expected checked

@@ -86,7 +86,7 @@ def integerOperands (site : Site) (a b : String) : Read (String × String) := do
     integerInto site (some domain) out src
     return out
 
-def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
+def calculate (t : Token) (a b : String) (dst : Option String)
     (expected : Option String := none) : Read String := do
   let (b,a) ← if Surface.Frame.commonArithmetic t.text then integerOperands t.toSite b a else pure (b,a)
   if let some ty ← floatPlace? a then
@@ -104,11 +104,11 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
     return ← receiveNumber t.toSite ty dst expected fun slot => do
       if (Surface.IntegerOp.shift? t.text).isSome then
         let shift := if types.isWord ty then fun out x y => do
-          discard <| arithmetic t x y (some out) false
+          discard <| arithmetic t x y (some out)
         else compute
         types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) shift
       else compute slot a b
-  arithmetic t a b dst test
+  arithmetic t a b dst
 
 def minus (t : Token) (a : String) (dst expected : Option String) : Read String := do
   if let some ty ← floatPlace? a then return ← typed t.toSite dst ty "fp.neg" [a]

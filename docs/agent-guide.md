@@ -139,7 +139,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 ## 3. Choose arithmetic before writing expressions
 
-`word` is unsigned 64-bit. Use `u8 u16 u32 u64 i8 i16 i32 i64 bool f32 f64`. Word conditions test nonzero. Comparisons assign 0 or 1. `type Delta = range<-60,60,i16>` fixes inclusive bounds and storage. `type Index = word` aliases word. Separate structs distinguish roles.
+`word` is unsigned 64-bit. Use `u8 u16 u32 u64 i8 i16 i32 i64 bool f32 f64`. Conditions require `bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds and storage. `type Index = word` aliases word.
 
 ### Range, width and order of evaluation
 

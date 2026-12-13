@@ -12,9 +12,8 @@ namespace Vive.Surface.Frame
 namespace Expressions
 
 mutual
-  private partial def value (e : Expr) (dest expected : Option String)
-      (checked test : Bool) : Compile String :=
-    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected checked test
+  private partial def value (e : Expr) (dest expected : Option String) (checked : Bool) : Compile String :=
+    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected checked
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
       (expected : Option String) (test? : Option TestedCall) : Compile (Array String) :=
