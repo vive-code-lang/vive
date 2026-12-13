@@ -20,9 +20,10 @@ def Native.exportHeader (ieee : Bool) : String := Native.workerHeader "vive_core
 
 /-- Layout types include the fields of nested aggregates. Scalar workers
     still validate ranges when they write several results. -/
-def Native.Layout.exportHeader (l : Native.Layout) (ieee : Bool) : String :=
+def Native.Layout.exportHeader (l : Native.Layout) (ieee needsRanges : Bool) : String :=
   let header :=
-    if l.types.all Ty.isScalar then "vive_ranges.h"
+    if l.types.all Ty.isScalar then
+      if needsRanges then "vive_ranges.h" else "vive_words.h"
     else if l.types.any (· matches .slots _ | .destinations _) then "vive_slots.h"
     else if l.types.any (· matches .owner | .cell _ | .buf _ | .compact _) then "vive_buffers.h"
     else "vive_views.h"
@@ -61,7 +62,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none =>
       Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
-  let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]
+  let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment wrapper.needsRanges]
   let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let d := decl.decl

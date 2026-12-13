@@ -106,6 +106,8 @@ structure WrapperOptions extends FrameOptions where
 
 structure Wrapper extends Interface where
   code : String
+  /-- Bound frames and ordinary wrappers with address checks use the range helpers. -/
+  needsRanges : Bool := true
   typeExtents : List TypeExtent := []
   prototype? : Option Prototype := none
   inlineBorrowed : String := ""
@@ -367,7 +369,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
+  return { code, signature, prototype? := some api, typedHeader, typeExtents,
+           needsRanges := sharedFrame || !ranges.isEmpty, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              let fields := publication.members (member (HostView.Rust.rawResult Object.rustType))
              let views := outputs.fields.any fun (s,_) => s.ty.isView || s.ty matches .slice _

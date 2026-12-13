@@ -183,7 +183,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
   -- Redirect direct calls only. Taking the address still names the external ABI.
-  let preamble := layout.exportHeader l.fpEnvironment ++ "\n" ++
+  let preamble := layout.exportHeader l.fpEnvironment wrapper.needsRanges ++ "\n" ++
     s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n"
   return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
 
@@ -256,14 +256,10 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let root := recipe.root
   let symbol := recipe.symbol
   let routed ← recipe.workerContexts l protect
-  let mut decls := [l.layout.exportHeader l.fpEnvironment]
   let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
   let cleanupFP := cleanup && (l.entryFP || (recipe.flags.testBit 4 && !symbol.startsWith StorageProvider.effectPrefix))
-  if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
   let runtime := l.frames.runtime || recipe.runtime
-  if runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
-  if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
@@ -296,6 +292,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         return w.code
       return workers ++ extra ++ frames
     pure (output.flatten, none, none)
+  let needsRanges := !recipe.companions.isEmpty || host.all (·.needsRanges)
+  let mut decls := [l.layout.exportHeader l.fpEnvironment needsRanges]
+  if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
+  if runtime then decls := "#include \"vive_frame.h\"" :: decls
+  if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
   let tableReads := Std.HashMap.ofList recipe.literalReads
   let definitions ← (if recipe.host then pure [] else
     if tableReads.contains root then (graph.procedure root).map fun q =>
