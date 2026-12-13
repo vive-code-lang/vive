@@ -7,7 +7,7 @@ import Lean
     no expected answers; literal comparisons belong to the Python receiver. -/
 open Vive.Core Lean
 
-partial def decodeInput (input : Json) : Except String HostInput := do
+partial def decodeInput (names : Vive.Source.FileNames) (input : Json) : Except String HostInput := do
   match ← input.getObjValAs? String "kind" with
   | "word" =>
     let value ← input.getObjValAs? Nat "value"
@@ -17,23 +17,26 @@ partial def decodeInput (input : Json) : Except String HostInput := do
   | "record" =>
     let name ← input.getObjValAs? String "name"
     let fields ← input.getObjValAs? (Array Json) "fields"
-    return .record name (← fields.toList.mapM decodeInput)
+    return .record (names.nominals.getD name name) (← fields.toList.mapM (decodeInput names))
   | "slice" =>
     let items ← input.getObjValAs? (Array Json) "items"
-    return .slice (← items.toList.mapM decodeInput)
+    return .slice (← items.toList.mapM (decodeInput names))
   | _ => throw "unsupported host-input kind"
 
 def main (args : List String) : IO UInt32 := do
   let [source,tape] := args | IO.eprintln "expected Core source and input tape"; return 2
-  let program ← Vive.Compiler.load source
+  let path ← IO.FS.realPath source
+  let files ← Vive.Source.load path
+  let names := files.names.getD path.toString {}
+  let program ← Vive.Compiler.checkFiles files
   let rows ← IO.ofExcept (← Vive.JsonInput.readFile tape).getArr?
   let mut observations : Array Json := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
     let procedure ← IO.ofExcept (row.getObjValAs? String "procedure")
     let values ← IO.ofExcept (row.getObjValAs? (Array Json) "inputs")
-    let inputs ← IO.ofExcept (values.toList.mapM decodeInput)
-    let (result,regions) ← IO.ofExcept (runHostObserved program procedure inputs)
+    let inputs ← IO.ofExcept (values.toList.mapM (decodeInput names))
+    let (result,regions) ← IO.ofExcept (runHostObserved program (names.symbol procedure) inputs)
     observations := observations.push (Json.mkObj [
       ("id",toJson id), ("ok",toJson result.ok),
       ("words",toJson (result.outputs.map (fun (_,value) => value.toNat))),

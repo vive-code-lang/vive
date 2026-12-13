@@ -1,34 +1,34 @@
-import provider.vive
+import "provider.vive" (Bag, Row, compare_at, field_write, local_edit, read_at, read_forward, write_index)
 
-proc read_repeated in val bag:Bag position:word out?:word ok = out err =
+pub proc read_repeated in val bag:Bag position:word out?:word ok = out err =
   call read_forward bag position position out else refused
   return ok
 refused:
   return err
 end
 
-proc read_literal in val bag:Bag position:word out?:word ok = out err =
+pub proc read_literal in val bag:Bag position:word out?:word ok = out err =
   call read_at bag 0 position out else refused
   return ok
 refused:
   return err
 end
 
-proc text_repeated in val bag:Bag position:word out?:word ok = out err =
+pub proc text_repeated in val bag:Bag position:word out?:word ok = out err =
   call compare_at bag position position out else refused
   return ok
 refused:
   return err
 end
 
-proc text_literal in val bag:Bag position:word out?:word ok = out err =
+pub proc text_literal in val bag:Bag position:word out?:word ok = out err =
   call compare_at bag 0 position out else refused
   return ok
 refused:
   return err
 end
 
-proc val_write in val bag:Bag position:word out?:word ok = out err =
+pub proc val_write in val bag:Bag position:word out?:word ok = out err =
   locals value:word
   call local_edit bag position position value else refused
   add out value position
@@ -38,7 +38,7 @@ refused:
   return ok
 end
 
-proc named_write in val bag:Bag position:word out?:word ok = out err =
+pub proc named_write in val bag:Bag position:word out?:word ok = out err =
   locals other:word value:word
   set other position
   call write_index bag position other value else refused
@@ -49,7 +49,7 @@ refused:
   return ok
 end
 
-proc named_field in val bag:Bag position:word out?:word ok = out err =
+pub proc named_field in val bag:Bag position:word out?:word ok = out err =
   locals other:word value:word
   set other position
   call field_write bag position other value else refused
