@@ -39,7 +39,7 @@ private theorem projected (layout : Materialization.Layout base size pairs xs) (
     | direct | loan => exact .carry
 
 theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
-    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c.decl original) c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨⟨key,ts⟩,picked,rest⟩ := Result.bind_ok ok
@@ -78,15 +78,17 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
   refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
     ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩,?_⟩
-  change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
+  change Issued (stream b) (stream out) (annotated callee original) (operation target tys filled.actuals.toList)
   rw [←last]
   cases Except.ok.inj done
-  exact (put final ln same orig_ _ _ _).appended (Stream.appending _ _)
+  have notes : metadata (annotated callee ln) = metadata (annotated callee original) :=
+    congrArg (annotated callee) same
+  exact (put final (annotated callee ln) notes orig_ _ _ _).appended (Stream.appending _ _)
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/
 theorem invocation {frames : Frames visible d} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
-    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) {ln with content := .invoke inv} c.op :=
+    ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) (annotated c.decl {ln with content := .invoke inv}) c.op :=
   invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 
 end ViveProofs.CoreSyntax.Policy.Transport

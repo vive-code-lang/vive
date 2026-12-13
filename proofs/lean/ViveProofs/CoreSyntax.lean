@@ -554,8 +554,11 @@ after declaration binding. Every ordinary worker there has a
 variant matching, argument preparation, field placement, loan
 release and SSA allocation. It identifies the requested and selected
 target, the bound input list, the selected types and the argument
-indices in the final instruction. `Route.same` preserves every
-annotation on the source row. `Published.restriction` recovers the
+indices in the final instruction. `Route.issuer` preserves the
+lexical provider. `Route.authority` shows that the checked row
+requires spawn authority exactly when the incoming row requires it
+or the lexical declaration grants it. `Route.same` preserves all
+other annotations. `Published.restriction` recovers the
 solver’s review of the policy at its final PC. `Restriction.resources`
 discharges that policy when the caller has no type parameters.
 These results follow from successful closed admission.
