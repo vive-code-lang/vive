@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Syntax.RawProc
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Frame
 
 /-! Lexical map headers retain their optional reversal and captured
     context. A leading reverse marker is consumed before the
@@ -25,7 +25,20 @@ theorem option_iff : MapHeader.readCapture ws = .ok cap ↔ ws = options cap := 
 
 def reversal (rev : Bool) := if rev then ["reverse"] else []
 
-def words (h : MapHeader) := h.name :: (reversal h.reverseInput ++ [h.src,h.dst,h.mapper] ++ options h.capture)
+def tail (cap : Option MapCapture) (a : Option Bool) := options cap ++ Header.authorityWords a
+
+private theorem split_tail (cap : Option MapCapture) (a : Option Bool) :
+    Vive.Source.splitSpawn (tail cap a) = (a,options cap) := by
+  cases cap with
+  | none => cases a with
+    | none => rfl
+    | some b => cases b <;> rfl
+  | some c =>
+    cases c <;> cases a with
+    | none => rfl
+    | some b => cases b <;> rfl
+
+def words (h : MapHeader) := h.name :: (reversal h.reverseInput ++ [h.src,h.dst,h.mapper] ++ tail h.capture h.spawn?)
 
 def HeaderForm (args : List String) (h : MapHeader) :=
   args = words h ∧ (h.reverseInput = false → h.src ≠ "reverse") ∧ Name h.mapper
@@ -50,22 +63,23 @@ theorem header_iff : MapHeader.parse ws = .ok h ↔ HeaderForm ws h := by
     · rename_i n args
       split at ok
       · rename_i src dst mapper opts source
+        simp only [Header.splitSpawn_eq] at ok
         obtain ⟨cap,read,more⟩ := bind_iff.mp ok
         obtain ⟨_,id,e⟩ := bind_iff.mp more
         obtain ⟨valid,rfl⟩ := identifier_iff.mp id
         cases e
         obtain ⟨prefix_,yes⟩ := flag _ source
-        rw [option_iff.mp read] at prefix_
-        exact ⟨by simpa [words] using congrArg (n :: ·) prefix_,yes,valid⟩
+        rw [←Header.suffix opts, option_iff.mp read] at prefix_
+        exact ⟨by simpa [words,tail] using congrArg (n :: ·) prefix_,yes,valid⟩
       · cases ok
     · cases ok
   · rintro ⟨rfl,flag_,id⟩
-    obtain ⟨n,a,b,worker,cap,rev⟩ := h
+    obtain ⟨n,a,b,worker,cap,rev,grant⟩ := h
     have key := identifier_iff.mpr ⟨id,rfl⟩
     have params := option_iff.mpr (rfl : options cap = options cap)
     cases rev
     · have no := flag_ rfl
-      simp [MapHeader.parse,words,reversal,no,key,params,bind,Except.bind,pure,Except.pure]
-    · simp [MapHeader.parse,words,reversal,key,params,bind,Except.bind,pure,Except.pure]
+      simp [MapHeader.parse,words,split_tail,reversal,no,key,params,bind,Except.bind,pure,Except.pure]
+    · simp [MapHeader.parse,words,split_tail,reversal,key,params,bind,Except.bind,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.Physical.Maps

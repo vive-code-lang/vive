@@ -1691,9 +1691,9 @@ byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 layout-entry = NAME, ":", byte-layout ;
 storage-layouts = "layouts", NAME, layout-entry, { layout-entry }, NL ;
 layout-use = byte-layout | NAME | NAME, ":", NAME ;
-storage-map = [ "private" ], "map", LAYOUT-NAME, [ "reverse" ],
+storage-map = [ "pub" ], "map", LAYOUT-NAME, [ "reverse" ],
               ( layout-use, layout-use | "inplace", layout-use ),
-              NAME, [ "with", ( "word" | "bytes" ) ], NL ;
+              NAME, [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -4377,10 +4377,16 @@ A map applies a mapper to unsigned elements in a declared byte layout.
 
 | Declaration | Arguments | Visitation |
 | --- | --- | --- |
-| `[private] map name [reverse] input-layout output-layout mapper` | Read-only `src:bytes`, writable `dst:mutbytes`, vacant word result | Destination advances from the start. With `reverse`, source starts at the last element. |
-| `[private] map name inplace layout mapper` | Exclusive `plane:mutbytes`, vacant word result | Each element replaces its own input in forward order. |
+| `[pub] map name [reverse] input-layout output-layout mapper` | Read-only `src:bytes`, writable `dst:mutbytes`, vacant word result | Destination advances from the start. With `reverse`, source starts at the last element. |
+| `[pub] map name inplace layout mapper` | Exclusive `plane:mutbytes`, vacant word result | Each element replaces its own input in forward order. |
 
-Both forms declare a nongeneric procedure. Add `with word` or `with bytes`
+Both forms declare a private nongeneric procedure. Use `pub map` to export it.
+The generated loop calls the mapper and follows the same spawn rules as a
+written procedure. A public map whose mapper requires authority must end in
+`!{spawn}`, after any context option. A private map infers the requirement
+unless the declaration ends in `!{}` or `!{spawn}`.
+
+Add `with word` or `with bytes`
 after the mapper name to place a live context argument immediately before
 the result. The mapper must be nongeneric and retain the element word and
 any context on both ordinary exits. It can allocate, refuse or fault.

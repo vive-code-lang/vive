@@ -41,7 +41,7 @@ theorem declaration_visible (d : Declaration) : Visible d.header.words d.words :
 
 theorem stable_words {d : Declaration} (auth : d.header.words = visibleHeader raw)
     (kind : d.words.head? = some k)
-    (stable : k ∉ ["proc","method","extern","asm","ambient","table","policy","private"]) :
+    (stable : k ∉ ["proc","method","extern","asm","ambient","table","map","policy","private"]) :
     d.header.words = raw := by
   obtain ⟨tail,args⟩ := List.head?_eq_some_iff.mp kind
   have shape := declaration_visible d
