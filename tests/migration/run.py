@@ -33,6 +33,7 @@ OUTCOMES = {
     "lengths": 1212,
     "loans": 10,
     "maps": 258,
+    "names": 272,
     "numbers": 260,
     "numeric_tables": 403,
     "ordered": 1791,

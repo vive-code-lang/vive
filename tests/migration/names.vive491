@@ -1,0 +1,14 @@
+fn marked(flag:bool):word => if flag then 9 else 0
+
+fn add(true:word):word
+  false := true + 7
+  return false
+
+pub fn main():word
+  invoke marked(true, true)?
+  value := add(true)?
+  return Demo_caller(value)?
+
+namespace Demo
+fn u8(x:word):word => x + 256
+fn caller(x:word):word => word(u8(x)?)
