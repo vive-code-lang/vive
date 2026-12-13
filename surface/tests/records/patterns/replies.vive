@@ -1,0 +1,31 @@
+import std.result (Result)
+
+pub domain Wide = 0..=255
+pub domain Count = 0..=17
+pub domain At = 0..=3
+pub domain Mark = 0..=3
+pub domain Code = 0
+
+pub record Pair left:Count ready:bool derive copy forget
+pub record Fault code:Code at:At retry:bool derive copy forget
+pub record Left left:Count ready:bool derive copy forget
+pub record Right left:Count ready:bool derive copy forget
+
+pub type Success = Result<Pair,Code>
+pub type Failure = Result<Count,Fault>
+pub variant Reply = Produced mark:Mark row:Left tail:bool | Compared a:Left b:Right | Refused code:Code derive copy forget
+
+pub fn success(n:Wide, flag:bool):Success
+  if flag return Success.Ok(Pair(Count(n), true))
+  return Success.Err(0)
+
+pub fn failure(n:Wide, flag:bool):Failure
+  if flag
+    if n == 0 return Failure.Err(Fault(0, 0, false))
+    return Failure.Err(Fault(0, At(n), true))
+  return Failure.Ok(Count(n))
+
+pub fn reply(n:Wide, flag:bool):Reply
+  if n == 0 return Reply.Refused(0)
+  if flag return Reply.Produced(1, Left(Count(n), true), false)
+  return Reply.Compared(Left(1, true), Right(Count(n), false))

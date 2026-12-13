@@ -1,16 +1,15 @@
-module shapes;
-pub domain Wide = 0..63;
-pub domain Count = 0..17;
-pub record Pair { left:Count; ready:Bool; }
-pub record Bundle { item:Pair; bonus:Count; }
-record Hidden { value:Count; }
+pub domain Wide = 0..=63
+pub domain Count = 0..=17
+pub record Pair left:Count ready:bool derive copy forget
+pub record Bundle item:Pair bonus:Count derive copy forget
+record Hidden value:Count derive copy forget
 
-pub make(n:Wide,flag:Bool)->Pair { return Pair(Count(n),flag); }
-pub copy(value:Pair)->Pair {
-    saved := value;
-    value = Pair(0,false);
-    return saved;
-}
-pub wrap(value:Pair)->Bundle { return Bundle(value,1); }
-pub unwrap(value:Bundle)->Pair { return value.item; }
-hidden(value:Pair)->Pair { return value; }
+pub fn make(n:Wide, flag:bool):Pair => Pair(Count(n), flag)
+pub fn copy(seed:Pair):Pair
+  value := seed
+  saved := value
+  value = Pair(0, false)
+  return saved
+pub fn wrap(value:Pair):Bundle => Bundle(value, 1)
+pub fn unwrap(value:Bundle):Pair => value.item
+fn hidden(value:Pair):Pair => value

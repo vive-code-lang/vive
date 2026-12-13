@@ -1,21 +1,10 @@
-module records;
-domain Wide = 0..63;
-domain Count = 0..17;
-domain Tiny = 0..0;
-record Pair { left:Count; ready:Bool; }
+import shapes (Count, Pair, Wide, copy as echo)
 
-echo(value:Pair)->Pair {
-    saved := value;
-    value = Pair(0,false);
-    return saved;
-}
-
-pub run(n:Wide,flag:Bool)->Wide {
-    original := Pair(Count(n),flag);
-    copied := original;
-    original = Pair(0,false);
-    returned := echo(copied);
-    (left,ready) := returned;
-    if ready { return Wide(left) + 1; }
-    return Wide(left);
-}
+pub fn run(n:Wide, flag:bool):Wide
+  original := Pair(Count(n), flag)
+  copied := original
+  original = Pair(0, false)
+  returned := echo(copied)?
+  unpack returned left ready
+  if ready return Wide(left) + 1
+  return Wide(left)

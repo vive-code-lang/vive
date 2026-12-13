@@ -1,22 +1,18 @@
-module pattern_scope_local;
-pub domain Byte = 0..63;
-pub domain Code = 0..63;
-pub domain Wide = 0..255;
-domain Done = 0..0;
-resource Reader using close_reader;
-open_reader() -> Result[Reader,Code];
-read_reader(edit h:Reader) -> Result[Byte,Code];
-close_reader(take h:Reader) -> Result[Done,Code];
+import "../../../pattern-in-scope/provider.vive" (Byte, Code, Reply, open_reader, settle, unwind)
+import std.result (Result)
 
-record Pair { value:Byte; ready:Bool; }
+record Pair value:Byte ready:bool derive copy forget
+type PairReply = Result<Pair,Code>
 
-pub run(work_code:Code) -> Result[Byte,Code] {
-  using keep h := open_reader();
-  Ok(row) := make_pair(work_code) else { return Err(work_code); }
-  done := close_reader(h)?;
-  return Ok(row.value);
-}
+fn make_pair(code:Code):PairReply => PairReply.Ok(Pair(Byte(code), true))
 
-make_pair(code:Code)->Result[Pair,Code] {
-  return Ok(Pair(Byte(code),true));
-}
+pub fn run(work_code:Code):Reply
+  if !try invoke open_reader(held, issue)
+    return Reply.Err(Code(issue))
+  on fail
+    invoke unwind held either
+  prior := match make_pair(work_code)?
+    Ok(row) => Reply.Ok(row.value)
+    Err(_) => Reply.Err(work_code)
+  on fail fail
+  return settle(move held, prior, false)?

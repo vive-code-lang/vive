@@ -1,33 +1,31 @@
-module nestedlib;
-pub domain Wide = 0..63;
-domain Count = 0..17;
-domain Unrelated = 0..99;
-record Leaf { value:Count; ready:Bool; }
-record Bundle { item:Leaf; bonus:Count; }
-record Unused { mark:Bool; }
+pub domain Wide = 0..=63
+domain Count = 0..=17
+domain Unrelated = 0..=99
+record Leaf value:Count ready:bool derive copy forget
+record Bundle item:Leaf bonus:Count derive copy forget
+record Unused mark:bool derive copy forget
 
-snapshot(value:Bundle)->Bundle {
-    saved := value;
-    value = Bundle(Leaf(0,false),0);
-    return saved;
-}
-extract(value:Bundle)->Leaf { return value.item; }
+fn snapshot(seed:Bundle):Bundle
+  value := seed
+  saved := value
+  value = Bundle(Leaf(0, false), 0)
+  return saved
+fn extract(value:Bundle):Leaf => value.item
 
-pub run(n:Wide,flag:Bool)->Wide {
-    leaf := Leaf(Count(n),flag);
-    original := Bundle(leaf,1);
-    projected := original.item;
-    leaf = Leaf(0,false);
-    copied := original;
-    original = Bundle(Leaf(0,false),0);
-    returned := snapshot(copied);
-    copied = Bundle(Leaf(0,false),0);
-    child := extract(returned);
-    (item,bonus) := returned;
-    (left,ready) := item;
-    (projected_left,_) := projected;
-    (child_left,_) := child;
-    total:Wide := Wide(projected_left) + Wide(child_left) + Wide(bonus);
-    if ready { return total + 1; }
-    return total;
-}
+pub fn run(n:Wide, flag:bool):Wide
+  leaf := Leaf(Count(n), flag)
+  original := Bundle(leaf, 1)
+  projected := original.item
+  leaf = Leaf(0, false)
+  copied := original
+  original = Bundle(Leaf(0, false), 0)
+  returned := snapshot(copied)?
+  copied = Bundle(Leaf(0, false), 0)
+  child := extract(returned)?
+  unpack returned item bonus
+  unpack item left ready
+  unpack projected projected_left _
+  unpack child child_left _
+  total:Wide := Wide(projected_left) + Wide(child_left) + Wide(bonus)
+  if ready return total + 1
+  return total

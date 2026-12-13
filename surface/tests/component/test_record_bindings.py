@@ -1,152 +1,51 @@
-"""Independent irrefutable copyable record-binding checks; author execution unrun.
-
-Sources and reused values were frozen before implementation.
-"""
-from contextlib import contextmanager
-import hashlib
-import json
+"""Unpack records and compare the independent snapshot and single-evaluation cases."""
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tools import context
+from surface.tests.records.bindings.check import RECORDS, examples
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/records/bindings'
-
-
-def fixture(row, cases):
-    recipe = row
-    if 'positive' in row:
-        row = next(item for item in cases['accepted'] if item['id'] == row['positive'])
-    files = {name: (PACKET / source).read_text() for name, source in row['files'].items()}
-    if 'file' in recipe:
-        for old, new in recipe.get('replace_once', []):
-            if files[recipe['file']].count(old) != 1:
-                raise ValueError('literal replacement must match once: ' + repr(old))
-            files[recipe['file']] = files[recipe['file']].replace(old, new)
-        files[recipe['file']] += recipe.get('append', '')
-    return files
+BINDINGS = RECORDS / "bindings"
 
 
-def expected_api(identity):
-    imported = identity == 'P03-imported-public-call-rhs'
-    prefix = 'shapes.' if imported else ''
-    module = 'application' if imported else 'nestedlib' if identity == 'P02-child-record-bindings' else 'records'
-    value = {'profile': 'scalar-0', 'module': module,
-             'domains': {prefix + 'Wide': [0, 63]},
-             'functions': {'run': {'parameters': [['n', prefix + 'Wide'], ['flag', 'Bool']],
-                                   'result': prefix + 'Wide'}}}
-    wire = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
-    return {**value, 'fingerprint': hashlib.sha256(wire).hexdigest()}
+def run(path, inputs, entry="run"):
+    return request("run", path=str(path), entry=entry, inputs=encode(inputs))["observation"]
+
+
+def replay(test, folder):
+    with tempfile.TemporaryDirectory() as tmp:
+        exported = Path(tmp) / "export.vive"
+        for source, rows in [*examples(folder), *examples(folder / "actor")]:
+            lowered = request("emit-core-export", path=str(source), entry="run", outputDir=tmp)
+            test.assertTrue(lowered["mappings"])
+            exported.write_text(lowered["core"])
+            for row in rows:
+                n, flag = row["inputs"]
+                value = row["expected"]["value"]
+                expected = {"status": "err" if value is None else "ok", "result": value}
+                for path in (source, exported):
+                    with test.subTest(case=row["id"], path=path.name):
+                        test.assertEqual(run(path, [n, bool(flag)]), expected)
 
 
 class RecordBindings(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = json.loads((PACKET / 'CASES.json').read_text())
+    def test_ordered_fields_nested_copies_and_single_evaluation(self):
+        replay(self, BINDINGS)
 
-    @contextmanager
-    def checked(self, files):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name, text in files.items():
-                (root / name).write_text(text)
-            yield load(root / 'source.vive')
-
-    def case(self, identity):
-        return next(row for row in self.cases['accepted'] if row['id'] == identity)
-
-    def test_literal_recipes_and_fifteen_explicit_replays_preserve_original_values(self):
-        self.assertEqual(len(self.cases['accepted']), 7)
-        self.assertEqual(len(self.cases['refused']), 14)
-        self.assertEqual(len(self.cases['behaviors']), 15)
-        for row in [*self.cases['accepted'], *self.cases['refused']]:
-            self.assertIn('source.vive', fixture(row, self.cases))
-        for row in self.cases['behaviors']:
-            location, identity = row['reused_from'].split('#')
-            old = json.loads((ROOT / location).read_text())['behaviors']
-            prior = next(item for item in old if item['id'] == identity)
-            for key in ('inputs', 'expected', 'first_failure', 'ordering_observation'):
-                self.assertEqual(row.get(key), prior.get(key))
-        self.assertEqual(self.cases['abi']['word_inputs'], 2)
-        self.assertEqual(self.cases['abi']['word_outputs'], 1)
-
-    def test_all_forms_preserve_exact_public_scalar_api(self):
-        for row in self.cases['accepted']:
-            with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
-                self.assertEqual(checked.api('run'), expected_api(row['id']))
-                self.assertNotIn('records', checked.api('run'))
-                self.assertEqual(set(checked.observation['resources']), set())
-
-    def test_both_emitters_preserve_standalone_or_linked_module_maps(self):
-        for row in self.cases['accepted']:
-            files = fixture(row, self.cases)
-            with self.subTest(case=row['id']), self.checked(files) as checked:
-                for strategy in ('inline', 'shared'):
-                    with self.subTest(strategy=strategy):
-                        core, mapping = export(checked, 'run', calls=strategy)
-                        self.assertTrue(core)
-                        self.assertTrue(mapping)
-                        sources = set()
-                        for position in mapping:
-                            self.assertIs(type(position['core_line']), int)
-                            self.assertGreaterEqual(position['core_line'], 1)
-                            self.assertLessEqual(position['core_line'], len(core.splitlines()))
-                            self.assertGreaterEqual(position['line'], 1)
-                            self.assertGreaterEqual(position['column'], 1)
-                            if len(files) == 1:
-                                self.assertIsNone(position.get('source'))
-                            elif position.get('source'):
-                                self.assertIn(position['source'], files)
-                                sources.add(position['source'])
-                        self.assertEqual(sources, set() if len(files) == 1 else set(files))
-                        # Pure values/maps are not runtime helper-call counters.
-
-    def test_bindings_context_closes_ordered_scalar_and_child_record_types(self):
-        for row in self.cases['accepted']:
-            with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
-                view = context.describe(checked, 'run', dependencies=True)
-                if row['id'] == 'P02-child-record-bindings':
-                    records = {'Leaf': [['value', 'Count'], ['ready', 'Bool']],
-                               'Bundle': [['item', 'Leaf'], ['bonus', 'Count']]}
-                    domains = {'Wide': [0, 63], 'Count': [0, 17]}
-                elif row['id'] == 'P03-imported-public-call-rhs':
-                    records = {'shapes.Pair': [['left', 'shapes.Count'], ['ready', 'Bool']],
-                               'shapes.Bundle': [['item', 'shapes.Pair'], ['bonus', 'shapes.Count']]}
-                    domains = {'shapes.Wide': [0, 63], 'shapes.Count': [0, 17]}
-                else:
-                    records = {'Pair': [['left', 'Count'], ['ready', 'Bool']]}
-                    if row['id'] == 'P04-one-field-record':
-                        records['Box'] = [['item', 'Pair']]
-                    domains = {'Wide': [0, 63], 'Count': [0, 17]}
-                self.assertEqual(view['records'], records)
-                self.assertEqual(view['domains'], domains)
-                self.assertIsInstance(json.dumps(view), str)
-
-    def test_arity_duplicate_scope_nominal_and_excluded_forms_refuse(self):
-        for row in self.cases['refused']:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(fixture(row, self.cases)):
-                    pass
-            self.assertEqual(caught.exception.code, row['expected']['code'])
-            self.assertGreaterEqual(caught.exception.token.line, 1)
-            self.assertGreaterEqual(caught.exception.token.column, 1)
-
-    def test_optional_multifield_trailing_comma_preserves_emitted_behavior(self):
-        with self.checked(fixture(self.case('P01-scalar-bindings'), self.cases)) as ordinary:
-            with self.checked(fixture(self.case('P05-multifield-trailing-comma'), self.cases)) as trailing:
-                self.assertEqual(ordinary.api('run'), trailing.api('run'))
-                for strategy in ('inline', 'shared'):
-                    def emit(checked):
-                        return export(checked, 'run', calls=strategy)
-                    left, left_map = emit(ordinary)
-                    right, right_map = emit(trailing)
-                    self.assertEqual(left, right)
-                    normalize = lambda rows: [(row['core_line'], row.get('source')) for row in rows]
-                    self.assertEqual(normalize(left_map), normalize(right_map))
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_unpack_requires_distinct_typed_places_and_consumes_the_record(self):
+        prefix = "import shapes (Pair, Bundle, Count)\npub fn run():word\n  row := Pair(1, true)\n"
+        probes = [
+            ("let left:Count\nunpack row left", "has 2 fields"),
+            ("unpack row a a", "duplicate slot in record transfer"),
+            ("let left:word\nn := 5\nunpack n left", "is not a record"),
+            ("unpack row x y\nunpack row u v", "not definitely live"),
+            ("if row.ready\n  unpack row x y\nreturn word(x)", "unknown place 'x'"),
+            ("box := Bundle(row, 0)\nlet other:Bundle\nunpack box other _", "expected Pair, found Bundle"),
+            ("copy := shapes.hidden(row)?", "shapes.hidden"),
+        ]
+        for body, reason in probes:
+            source = prefix + "  " + body.replace("\n", "\n  ") + "\n  return 0\n"
+            with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
+                request("inspect", path=str(BINDINGS / "cases.vive"), source=source)

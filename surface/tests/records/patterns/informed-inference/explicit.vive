@@ -1,22 +1,12 @@
-module pattern_ok;
-domain Wide=0..255;
-domain Count=0..17;
-domain Code=0..0;
-record Pair { left:Count; ready:Bool; }
-make(n:Wide,flag:Bool)->Result[Pair,Code] {
-    if flag { return Ok(Pair(Count(n),true)); }
-    return Err(0);
-}
-pub run(n:Wide,flag:Bool)->Wide {
-    original := make(n,flag);
-    stored := original;
-    original = Err(0);
-    Ok(row) := stored else { return 50; }
-    stored = Err(0);
-    saved := row;
-    row = Pair(0,false);
-    if saved.ready { return read(saved) + 1; }
-    return read(saved);
-}
+import "../replies.vive" (Wide, Pair, success)
 
-read(value:Pair)->Wide { return Wide(value.left); }
+pub fn run(n:Wide, flag:bool):Wide
+  match success(n, flag)?
+    Ok(row) =>
+      saved := snapshot<Pair>(row)?
+      value := Wide(saved.left)
+      if row.ready return value + 1
+      return value
+    Err(_) => return 50
+
+fn snapshot<T>(value:T):T => value

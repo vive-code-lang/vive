@@ -1,30 +1,21 @@
-# Refutable bindings of copyable record payloads
+# Match a record payload
 
-Root adopts the [contract](CONTRACT.md) and freezes [literal cases](CASES.json)
-before implementation under #346. Existing Ok/Err/contextual named syntax captures
-exact scalar/record snapshots. Sixteen manual/control rows compare three binding/
-ordinary-match pairs; loop exits/discards are separate admission-only Sources.
-Ten refusal recipes retain terminal fallback, scope, arity, nominal and qualified-
-head restrictions. No owning/using expansion or new grammar/native ABI. Original
-record-pattern exclusions retain forecasts with deliberate Source adoption.
-The original freeze preceded implementation; pure results do not prove runtime call counts.
+[The provider](replies.vive) returns a stored `Result` or a variant with
+several payloads. Use `?` on the invocation, then [match the returned
+value](ok-match.vive). A stored `Err` is a case of that value. In a
+[named alternative](named-match.vive), each field has its declared type.
+`Left` and `Right` have the same fields and remain distinct types.
+See [compound payloads](../../../spec/SPEC.md#s-outcome-008).
 
-Eight blind methods and one separately informed exact-input inference pair pass.
-98 record/59 pattern methods pass per Python mode plus77 units. Actual
-inline/shared replay passes32 Reference/64 native observations at O0/O2; pre-code
-ordinary-match controls separately pass14/28. Loop/discard Sources are admission/
-emission only. Informed using controls reuse retained provider metadata: unrelated
-records preserve scalar admission, while actual record patterns reject S_SCOPE.
-The explicit/inferred private helper pair emits identical Core text. Historical
-pattern exclusions are adopted explicitly; no original CASE/value changes.
-Core source/build/ABI/review lock remain unchanged; paired draft121/contract132
-passes. Pure outcomes are not runtime call-count evidence. Raw development receipts are retained with actual bases/dirty paths.
+[Run both checks](../bindings/README.md) to compare 16 [original outcomes](CASES.json)
+before and after export and through the C client. The [vector examples](actor/README.md)
+also distinguish one evaluation of the producer from two.
 
-```sh
-.venv/bin/python -B -m unittest surface.tests.component.test_record_patterns
-.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-record-patterns \
-  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
-  --packet surface/tests/records/patterns
-```
+The component tests exercise [loop exits](loop-exits.vive),
+[discarded fields](discards.vive) and [generic inference](informed-inference/inferred.vive).
+They also reopen two exports that match a value before [consuming a reader](../../pattern-in-scope/README.md).
+In [one](informed-using/scalar-unrelated-record.vive) the caller imports
+the concrete result alias without importing its generic constructor.
 
-[Retained milestone](../PATTERNS-20261112.md) restores the raw development receipts exactly.
+See the [original experiments](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/records/patterns)
+for the earlier syntax, refusal recipes and measurements.

@@ -1,40 +1,26 @@
-# Irrefutable copyable record bindings
+# Unpack a record
 
-Root selects `(left,ready) := expression;` and singleton `(only,) := expression;`
-with optional multi-field trailing commas. The [contract](CONTRACT.md), Sources
-and [expected cases](CASES.json) are frozen before implementation. RHS evaluates
-once before publishing new bindings; declaration order and exact scalar/child
-nominal snapshot types are preserved. Repeated `_` discards still evaluate guards.
+`unpack row left ready` consumes `row` and places its fields in declaration
+order. Use `_` to [discard a field](discards.vive) or [`..`](trailing.vive)
+to use the field names. For a [one-field wrapper](single.vive), name just
+one destination. Unpack a nested record in a [second step](nested.vive).
+See [record identity and fields](../../../spec/SPEC.md#s-record-001).
 
-Seven positives/fourteen refusals and fifteen explicitly reused value/trap rows
-precede implementation. Root adopts the proposed codes, including S_SYNTAX for
-excluded empty/grouped-single/bare/nominal/nested/typed/else pattern forms.
-No field-shape inference, owning/outcome/host field or native ABI is added.
-
-Inputs were frozen at `dadf02f60` before implementation. Six Source methods
-pass; actual Core/Reference/native replay passes30 Reference/60 native explicitly
-reused observations across inline/shared and O0/O2. Pure values/emitted text do not establish
-RHS call counts. The [separate actor](actor/README.md) first passes an ordinary pre-change
-baseline2 Reference/4 native, then post-change baseline/binding/admitted duplicated
-RHS6 Reference/12 native. The observed scalar8/8/9 discriminates one vector effect
-from two; the Reference heap is empty after release. These are finite effects,
-not native allocator instrumentation or a general call-count theorem.
-No minimum2x token, speed/size or native theorem claim follows.
-
-
-Forty-eight focused normal methods,91 optimized methods and77 unit methods pass.
-The canonical grammar includes the form and a ninth candidate syntax example;
-paired draft115/contract126 passes. Source APIs/word transport and Core code/build/
-ABI/source lock remain unchanged. Internal origin tracing returns unavailable for
-this unqualified statement shape; no new public custody facts are exposed.
+After building the Vive tools, run these checks from the repository root.
+The second command also needs a C compiler and the pinned Lean toolchain.
 
 ```sh
-.venv/bin/python -B -m unittest surface.tests.component.test_record_bindings
-.venv/bin/python -B surface/tests/records/runtime.py /tmp/vive-record-bindings \
-  --lake /path/to/lake --packet surface/tests/records/bindings
+python3 -m unittest surface.tests.component.test_record_bindings surface.tests.component.test_record_patterns
+python3 surface/tests/records/bindings/check.py
 ```
 
-The actor replay uses its explicit Core provider and independent Reference heap
-expectations in actor/CASES.json. Keep the original pure rows, prior baseline and
-admitted wrong-policy observation separate. Raw receipts are retained for the
-next batched evidence checkpoint.
+The component tests replay the seven binding examples and the
+[stored alternatives](../patterns/README.md) before and after Core export.
+They check arity, nominal identity, scope and use after a consuming unpack.
+The C client compares 37 outcomes, including untouched output places on
+refusal. The [vector examples](actor/README.md) also compare six Reference
+allocation and release histories.
+
+The 15 pure binding outcomes come from [the original cases](CASES.json).
+For the earlier syntax, source edits and results, see the
+[original experiments](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/records/bindings).

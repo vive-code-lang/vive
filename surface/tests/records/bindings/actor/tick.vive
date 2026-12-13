@@ -1,0 +1,21 @@
+import std.owned_vector (Vector, vector_pop, vector_push)
+import std.result (Result)
+
+pub domain Wide = 0..=63
+pub domain Item = 0..=17
+pub record Pair left:Item ready:bool derive copy forget
+pub type Reply = Result<Pair,word>
+
+pub fn tick(edit owner:Vector<word>, item:Item, flag:bool):Pair
+  if !try vector_push(edit owner, word(item)) return Pair(0, false)
+  return Pair(item, flag)
+
+pub fn tick_reply(edit owner:Vector<word>, item:Item, flag:bool):Reply
+  return Reply.Ok(tick(edit owner, item, flag)?)
+
+pub fn score(edit owner:Vector<word>, left:Item, ready:bool):Wide
+  length:Item := 0
+  while try vector_pop(edit owner)
+    length += 1
+  if ready return Wide(left) + Wide(length)
+  return Wide(left)
