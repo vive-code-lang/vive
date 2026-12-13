@@ -108,6 +108,16 @@ class Module:
         return {"Word": "word", "Bool": "bool", "Words": "span", "words": "span",
                 "Bytes": "mutbytes" if mode == "edit" else "bytes"}.get(name, name)
 
+    def owns(self, ty):
+        if isinstance(ty, dict):
+            return any(map(self.owns, ty.get("Result", ())))
+        name = self.lexical(ty)
+        if name in self.resources:
+            return True
+        if name in self.products:
+            return any(self.owns(t) for _, t in self.products[name])
+        return any(self.owns(t) for fields in self.tags.get(name, {}).values() for t in fields)
+
     def declaration(self, d, spawn, policy):
         name = d["name"]["text"]
         visibility = "pub " if d["public"] else ""
@@ -116,13 +126,15 @@ class Module:
                 return visibility + domain(d)
             case "record":
                 fields = [f"{f['name']['text']}:{self.type(reference(f['type']))}" for f in d["fields"]]
-                return f"{visibility}record {name} {' '.join(fields)} derive copy forget"
+                derive = "" if self.owns(name) else " derive copy forget"
+                return f"{visibility}record {name} {' '.join(fields)}{derive}"
             case "sum":
                 arms = []
                 for v in d["variants"]:
                     fields = "".join(f" field{i}:{self.type(reference(t))}" for i, t in enumerate(v["payload"]))
                     arms.append(v["tag"]["text"] + fields)
-                return f"{visibility}variant {name} = {' | '.join(arms)} derive copy forget"
+                derive = "" if self.owns(name) else " derive copy forget"
+                return f"{visibility}variant {name} = {' | '.join(arms)}{derive}"
             case "resource" if self.resources.get(name) in self.plans:
                 if name in self.backing:
                     return f"{visibility}resource {name} backing:{self.backing[name]}"

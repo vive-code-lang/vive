@@ -60,6 +60,13 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 
 The [buffer example](../tests/migration/buffer.vive491) gives a growable buffer a nominal resource type. Its checked bindings borrow, edit or unpack the backing inside the defining module. The [caller](../tests/migration/buffer-relay.vive491) evaluates checked value arguments in written order before transferring the owner. If an argument refuses, the caller still settles the owner. After transfer, the helper settles it. If a private terminal must run in a caller, migration looks for a public helper with the same owner type and checked provider mapping. Otherwise it requests review.
 
+The same example’s `advance` function transfers a ticket to a provider.
+Success returns a new owner. Refusal returns the original ticket and a
+bounded error code. Migration takes each field from its checked exit slot
+and checks the code before moving the ticket. If the check fails, it
+settles the ticket. A record or variant that contains an owner cannot
+derive `copy` or `forget`.
+
 ## What to look for in the patch
 
 | Draft behavior | What the 1.0 caller should see |

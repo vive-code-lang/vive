@@ -442,6 +442,11 @@ def check(draft, vive):
                 check_calls(path, [Call("run", (7,), 0, deny=0, attempts=1),
                                    Call("run", (8,), None, attempts=1),
                                    Call("run", (9,), None, attempts=1)], ROOT / "core")
+                check_calls(path.with_name("client.vive"), [
+                    Call("advance", (0,), 5, attempts=1),
+                    Call("advance", (7,), 7, attempts=1),
+                    Call("advance", (8,), None, attempts=1),
+                ], ROOT / "core")
                 path.write_text("import client as p\nfn abandon(take value:p.Ticket)\n  drop value\n")
                 failed = subprocess.run([vive, "check", path], capture_output=True, text=True)
                 assert failed.returncode and "no implicit disposer" in failed.stderr, failed

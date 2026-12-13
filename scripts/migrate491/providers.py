@@ -30,14 +30,55 @@ def target(plan):
 
 
 def stored(fn, tag, value):
-    args = fn.ty(fn.checked["result"]).removeprefix("Result")
-    return f"Result.{tag}{args}({value})"
+    name, opening, parameters = fn.ty(fn.checked["result"]).partition("<")
+    return f"{name}.{tag}{opening}{parameters}({value})"
+
+
+def payload(fn, plan, args, tag, fields):
+    """Exit slots follow constructor order. A singleton needs no word slot."""
+    edge = plan[tag.lower()]
+    types = list(map(fn.ty, fields))
+    slots = iter(edge["outputs"])
+    singleton = edge["singleton"]
+    if len(edge["outputs"]) + (singleton is not None) != len(types):
+        raise Review(f"project the {tag} payload of {fn.name}")
+    values, live, checks = [], [], []
+    for ty in types:
+        if singleton is not None and ty not in fn.module.resources:
+            values.append(str(singleton))
+            continue
+        i = next(slots)
+        value = args[i]
+        if ty in fn.module.resources:
+            if ty in fn.module.backing:
+                owner = fn.fresh("owner")
+                fn.emit(2, f"{owner} := {ty}(move {value})")
+                value = owner
+            live.append((value, fn.module.resources[ty], None))
+            value = "move " + value
+        elif ty != plan["formals"][i]["type"]:
+            value = f"{ty}({value})"
+            checks.append(len(values))
+        values.append(value)
+    # A returned owner still needs settlement if checking its sibling refuses.
+    if live and checks:
+        fn.duties.recovery(2, live)
+        for index in checks:
+            name = fn.fresh("field")
+            fn.emit(2, f"{name} := {values[index]}")
+            values[index] = name
+        fn.emit(2, "on fail fail")
+    return ", ".join(values)
 
 
 def wrapper(fn, plan):
     """Project each exit by its checked slot index, including returned inputs."""
     result = fn.checked["result"]
-    if (not isinstance(result, dict) or "Result" not in result or plan["stored"] or
+    if isinstance(result, dict) and "Result" in result:
+        arms = {"Ok": [result["Result"][0]], "Err": [result["Result"][1]]}
+    else:
+        arms = fn.module.tags.get(fn.ty(result), {})
+    if (arms.keys() != {"Ok", "Err"} or plan["stored"] or
             plan.get("wordViews") or plan.get("resident")):
         raise Review(f"adapt the stored or borrowed results of {fn.name}")
     args = [None] * len(plan["formals"])
@@ -62,25 +103,10 @@ def wrapper(fn, plan):
         if args[i] is None:
             args[i] = fn.fresh(formal["name"])
     fn.emit(1, f"if try invoke {target(plan)}({', '.join(args)})")
-    for tag, ty in zip(("Ok", "Err"), result["Result"]):
+    for tag in ("Ok", "Err"):
         if tag == "Err":
             fn.emit(1, "else")
-        edge = plan[tag.lower()]
-        ty = fn.ty(ty)
-        if len(edge["outputs"]) == 1 and edge["singleton"] is None:
-            i = edge["outputs"][0]
-            value = args[i]
-            if ty in fn.module.backing:
-                value = f"{ty}(move {value})"
-            elif ty in fn.module.resources:
-                value = "move " + value
-            elif ty != plan["formals"][i]["type"]:
-                value = f"{ty}({value})"
-        elif not edge["outputs"] and edge["singleton"] is not None:
-            value = str(edge["singleton"])
-        else:
-            raise Review(f"project the {tag} payload of {fn.name}")
-        fn.emit(2, "return " + stored(fn, tag, value))
+        fn.emit(2, "return " + stored(fn, tag, payload(fn, plan, args, tag, arms[tag])))
 
 
 class Duties:

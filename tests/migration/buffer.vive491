@@ -17,3 +17,18 @@ pub finish(take slot:Ticket, expected:word)->Result[Small,Zero] {
     if word(value) != expected { return Err(0); }
     return Ok(value);
 }
+resource Held using settle;
+sum Shift { Ok(Held,Zero), Err(Ticket,Small) }
+promote(take before:Ticket, mode:word)->Shift = promote;
+settle(take item:Held)->Result[Zero,Zero] = settle;
+pub advance(mode:word)->word {
+    match open(5) {
+        Err(_) => { return 0; }
+        Ok(x) => {
+            match promote(x,mode) {
+                Ok(held,ok) => { done := settle(held); return 5 + word(ok); }
+                Err(kept,cause) => { done := close(kept); return word(cause); }
+            }
+        }
+    }
+}

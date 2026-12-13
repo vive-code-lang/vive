@@ -7,3 +7,16 @@ fn read_item(edit slot:buffer<word>) -> item:word
   buffer.take slot item ?
 fn close_slot(take slot:buffer<word>)
   drop slot
+resource Held item:buffer<word>
+proc promote in before:buffer<word> mode:word after?:Held code?:word ok mode after err before mode code
+  eq mode 0 -> moved kept
+moved:
+  pack after before
+  return ok
+kept:
+  set code mode
+  return err
+end
+fn settle(take item:Held)
+  unpack(item,slot)
+  drop slot
