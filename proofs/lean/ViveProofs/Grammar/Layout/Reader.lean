@@ -54,7 +54,7 @@ private def rows {p : List Token → Prop} (prev : Token) (levels : List Nat) (m
     else if later : prev.line < t.line then
       if outside : mode.complete then
         let s ← shift t levels
-        rows t s.val.2 (enter s.val.2 t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
+        rows t s.val.2 (enter t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
           rw [List.reverseAux,prepend]
           exact finish _ (.next ok.down later outside s.property h))
       else
@@ -71,7 +71,7 @@ def read (raw : List Token) : Except String {ts // Valid raw ts} := do
   | t :: rest =>
     let ok ← plain t
     let s ← shift t [1]
-    rows t s.val.2 (enter s.val.2 t rest) rest (t :: s.val.1.reverseAux []) (fun ys h => by
+    rows t s.val.2 (enter t rest) rest (t :: s.val.1.reverseAux []) (fun ys h => by
       rw [List.reverseAux,prepend]
       exact .start ok.down s.property h)
 

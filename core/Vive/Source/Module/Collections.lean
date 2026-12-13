@@ -23,7 +23,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
     let name := qualify (raw.splitOn "<").head!
     if kind == "variant" then
-      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
+      let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after (Rows.nesting r.slice 0)).byte⟩
       let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
       return state.includeVariant d.header qualify
     unless kind == "codes" do return state

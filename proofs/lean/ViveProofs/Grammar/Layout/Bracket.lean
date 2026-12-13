@@ -92,7 +92,7 @@ theorem Bounds.valid {p : Brackets} (h : Bounds p) (sorted : Sorted p.raw) (unma
       · exact (h.body _ b).2
   have run := complete sorted others inner
   have armed : tableStart p.first (pre++[p.right]) := by simpa [pre] using h.start
-  have startMode : enter [1] p.first (pre++[p.right]) = .table := by simp [enter,armed]
+  have startMode : enter p.first (pre++[p.right]) = .table := by simp [enter,armed]
   rw [←startMode] at run
   have start := Valid.start fst shift run
   rw [←h.layout]

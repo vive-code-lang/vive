@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.LocalNames
 import Vive.Source.Comments
+import Vive.Source.Rows.Tokens
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.VariantCodes
@@ -39,35 +40,40 @@ def declarations (src : String) : CodeRows := Id.run do
       else info := {info with groups := info.groups.push r}
   return info
 
-/-- The count reader stops at a second comma or an inner dimension.
-    Only lex a row when one count can contain a symbolic expression. -/
-private def symbolic (row : Substring) : Bool := Id.run do
-  let mut i := (row.dropWhile fun c => c != '<' && c != '[').startPos
-  let mut close : Option Char := none
-  let mut expression := false
-  while i < row.stopPos do
-    let c := row.str.get i
-    i := row.str.next i
-    match c with
-    | '[' | ',' =>
-      close := some (if c == '[' then ']' else '>')
-      expression := false
-    | ':' | '.' | '+' | '-' | '*' | '/' | '%' | '(' => expression := true
-    | ']' | '>' =>
-      if expression && close == some c then return true
-      close := none
-    | _ => pure ()
-  return false
+open Surface.Lexer (ascii)
 
-/-- Symbolic counts can occur in any body or header in the final expansion. -/
-def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
-  Rows.foldl src collect {} {}
+/-- Check for a possible count before lexing the complete logical row.
+    A comment or closing delimiter beyond the first operator cannot
+    cancel a count that continues onto the next line. -/
+private def symbolic (row : Substring) :=
+  scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize)
+    (Nat.min_le_right ..) false false
 where
-  collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames := Id.run do
-    unless symbolic r.slice do return counts
-    let .ok ts := lex "" r.slice.toString r.number | return counts
+  scan (src : String) (i stop : Nat) (bound : stop ≤ src.utf8ByteSize)
+      (angles count : Bool) : Bool :=
+    if h : i < stop then
+      let c := src.getUtf8Byte i (by omega)
+      if c == ascii '[' || angles && c == ascii ',' then scan src (i+1) stop bound angles true
+      else if c == ascii '<' then scan src (i+1) stop bound true false
+      else if !count || c == ascii ']' || c == ascii '>' then scan src (i+1) stop bound angles false
+      else if c == ascii ':' || c == ascii '.' || c == ascii '+' || c == ascii '-' ||
+          c == ascii '*' || c == ascii '/' || c == ascii '%' || c == ascii '(' then true
+      else scan src (i+1) stop bound angles count
+    else count
+  termination_by stop-i
+
+/-- A continuation can introduce a count absent from its opening row.
+    Bind each lexical group once, with the sites of all its operands. -/
+def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
+  (Rows.foldl src collect {} ({},0)).1
+where
+  collect (state : Frame.TypeNames × Nat) (r : Row) := Id.run do
+    if r.number ≤ state.2 then return state
+    unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return state
+    let .ok (ts,last) := Rows.tokens "" r | return state
     let uses := Frame.Dimension.uses ts
-    return uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) counts
+    let counts := uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) state.1
+    return (counts,last.number)
 
 /-- An index in an inline expression uses its lexical values. -/
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token :=

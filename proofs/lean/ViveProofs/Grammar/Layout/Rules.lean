@@ -49,24 +49,20 @@ def boundary (left right : Token) :=
 
 inductive Mode where
   | table
-  | single
   | row (depth : Nat)
   deriving DecidableEq
 
 def Mode.complete : Mode → Bool
-  | .single | .row 0 => true
+  | .row 0 => true
   | _ => false
 
 def within (mode : Mode) (t : Token) : Mode :=
   match mode with
   | .table => if t.text == "]" then .row 0 else .table
-  | .single => .single
   | .row d => .row (Vive.Surface.Frame.Logical.Rows.depthAfter t.text d)
 
-def enter (levels : List Nat) (t : Token) (rest : List Token) : Mode :=
-  if tableStart t rest then .table else
-  let imports := t.text == "import" || (t.text == "pub" && rest.head?.any (·.text == "import"))
-  if levels == [1] && !imports then .single else within (.row 0) t
+def enter (t : Token) (rest : List Token) : Mode :=
+  if tableStart t rest then .table else within (.row 0) t
 
 def gap (mode : Mode) (left right : Token) :=
   if mode = .table then boundary left right else []
@@ -82,14 +78,14 @@ inductive Rows : Token → List Nat → Mode → List Token → List Token → P
       (after : Rows t levels (within mode t) xs ys) :
       Rows prev levels mode (t :: xs) (gap mode prev t ++ t :: ys)
   | next (ok : marker t = false) (later : prev.line < t.line) (outside : Mode.complete mode)
-      (shift : Shift t levels marks next) (after : Rows t next (enter next t xs) xs ys) :
+      (shift : Shift t levels marks next) (after : Rows t next (enter t xs) xs ys) :
       Rows prev levels mode (t :: xs) (newline prev :: (marks ++ t :: ys))
 
 /-- A token list with markers inserted according to the offside rule.
     The input ends just before the lexer's EOF marker. -/
 inductive Valid : List Token → List Token → Prop
   | empty : Valid [] []
-  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels (enter levels t xs) xs ys) :
+  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels (enter t xs) xs ys) :
       Valid (t :: xs) (marks ++ t :: ys)
 
 end ViveProofs.Grammar.Layout

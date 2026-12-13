@@ -456,7 +456,9 @@ pub family Grid(Name,Width)
   pub record Name
     source:u8[Lane.len]
     reply:u8[Width.len]
-  pub type RowSize = array<u8,Lane::First + Width::First>
+  pub type RowSize = array<u8,(
+Lane::First +
+Width::First)>
   pub fn extent():word => sizeof<u8[Lane.len + Width.len + Issued.len]>()
   pub fn agree_fields(row:Name):word => shape(row.source,row.reply)?
   proc shape in x:array<Issued,Lane.len> y:array<u8,Width.len> n?:word ok = n err =

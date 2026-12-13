@@ -32,7 +32,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with groups := next.groups.includeTable {d with header := expanded.locate d.header}}
       continue
     if variantHead row.toSubstring then
-      let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
+      let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1) (FamilyBody.after row 0)
       let text := String.intercalate "\n" (lines.extract i stop).toList
       let d ← (Source.Headers.indentedProduct path text (i+1) none (indexOnly := true)).mapError (expanded.locateError (some path))
       next := {next with groups := next.groups.includeVariant (expanded.locate d.header)}

@@ -65,7 +65,8 @@ pub fn rate():word
 
 
 def packed_empty(work):
-    owner = package(work, "meters", """pub opaque record Meter read n:word derive forget zero(n: 7)
+    owner = package(work, "meters", """pub opaque record Meter read n:word derive forget zero(n:
+7)
 pub fn __vive_empty_Meter():word => 42
 """)
     invoke(owner, "pack", "--body", "__vive_empty_Meter", "-o", work / "meters.vpkg")

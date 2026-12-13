@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies.Dispatch
+import Vive.Source.Rows.Tokens
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Syntax.Bounds
@@ -145,17 +146,38 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     return tag :: (← fieldGroup line payload defaultType codes)
   return "=" :: List.intercalate ["|"] arms
 
-/-- The raw reader keeps nested type arguments and their whitespace in
-    one word. Recover each start column before binding its constituents. -/
-def wordTokens (row : Row) (words : List String) : Array Token := Id.run do
-  let mut rest := row.slice
+/-- Keep the gaps between located tokens, including line breaks.
+    A comment contributes no text to a stored array dimension. -/
+private def nominalRow (path : String) (r : Row) : Except String (Row × Cursor) := do
+  if Rows.nesting r.slice 0 == 0 then return (r,r.after)
+  let (ts,stop) ← Rows.tokens path r
+  let mut text := ""
+  let mut line := r.number
   let mut column := 1
+  for t in ts.pop do
+    if t.line != line then
+      text := text ++ String.mk (List.replicate (t.line-line) '\n')
+      line := t.line
+      column := 1
+    text := text ++ String.mk (List.replicate (t.column-column) ' ') ++ t.text
+    column := t.column + t.text.length
+  return (⟨r.number,text.toSubstring⟩,stop)
+
+private def advance (s : Substring) (pos : Nat × Nat) :=
+  s.foldl (fun (line,col) c => if c == '\n' then (line+1,1) else (line,col+1)) pos
+
+/-- The raw reader keeps nested type arguments and their whitespace in
+    one word. Recover each site before binding its constituents. -/
+def wordTokens (row : Row) (words : List String) (grouped := false) : Array Token := Id.run do
+  let mut rest := row.slice
+  let mut pos := (row.number,1)
   let mut out := #[]
   for word in words do
     let next := rest.trimLeft
-    column := column + (next.startPos.byteIdx - rest.startPos.byteIdx)
-    out := out.push ((Site.atPosition row.number column).token word)
-    column := column + word.length
+    pos := if grouped then advance {rest with stopPos := next.startPos} pos
+      else (pos.1,pos.2 + (next.startPos.byteIdx - rest.startPos.byteIdx))
+    out := out.push ((Site.atPosition pos.1 pos.2).token word)
+    pos := if grouped then advance word.toSubstring pos else (pos.1,pos.2+word.length)
     rest := next.drop word.length
   return out
 
@@ -167,7 +189,8 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
   let site := Site.atPosition line start
   let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') then do
     let ts ← lex path ty line
-    let args := ts.pop.toList.map fun t => {t with toSite := Site.atPosition line (start + t.column - 1)}
+    let args := ts.pop.toList.map fun t =>
+      if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
     pure (bindTypeNames route args)
     else pure ((route site ty).elim (.error (site.token ty)) .ok)
   match bound with
@@ -177,18 +200,18 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/
 private def memberTypes (route? : Option TypeLookup) (path kind : String)
-    (row : Row) (words : List String) (skip := 0) : Except String (List String) := do
+    (row : Row) (words : List String) (skip := 0) (grouped := false) : Except String (List String) := do
   let some route := route? | return words
   let mut previous := ""
   let mut result := []
-  for t in wordTokens row words, i in [0:words.length] do
+  for t in wordTokens row words grouped, i in [0:words.length] do
     let w := t.text
     let rhs := (kind == "type" && previous == "=") || (previous == "anchored" && !w.contains ':')
     let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
     if i >= skip && offset < w.length && w.front != '@' then
       let ty := (w.drop offset).takeWhile (· != '=')
       let bound ← if kind == "proc" && ty == "vacant" then pure ty else
-        memberType route path ty row.number (t.column + offset)
+        memberType route path ty t.line (t.column + offset)
       result := (if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)) :: result
     else result := w :: result
     previous := w
@@ -242,21 +265,24 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
     fieldGroup line words defaultType codes
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
-    let words ← memberTypes route? (header.file.getD "<source>") kind r (nominalTokens r.slice)
-    let word :: _ := words | return (state,{})
+    let path := header.file.getD "<source>"
+    let (input,stop) ← nominalRow path r
+    let skip := r.after.extent stop
+    let words ← memberTypes route? path kind input (nominalTokens input.slice) 0 (stop.number != r.number)
+    let word :: _ := words | return (state,skip)
     let line : Line := ⟨r.number,words,header.file,1⟩
     unless state.2.isEmpty do line.problem "derive must end the product"
-    if word == "derive" then return ((state.1,words),{})
+    if word == "derive" then return ((state.1,words),skip)
     if kind == "variant" then
       if words.contains "|" then line.problem "put each variant case on its own indented line"
       let marker := if state.1.isEmpty then "=" else "|"
-      return ((state.1.push marker ++ words.toArray,[]),{})
+      return ((state.1.push marker ++ words.toArray,[]),skip)
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
     let words ← complete line words
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
-    return ((state.1 ++ words.toArray,[]),{})) start (#[],[])
+    return ((state.1 ++ words.toArray,[]),skip)) start (#[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map (packedOffset ∘ fieldName)
@@ -275,7 +301,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none) : Except String Declaration := do
-  let start := ({number := first - 1} : Cursor).row text
+  let (start,after) ← nominalRow (file.getD "<source>") (({number := first - 1} : Cursor).row text)
   let raw := nominalTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then
@@ -285,10 +311,10 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     | _,(_,_, "packed" :: _) => pure (words,none)
     | some bind,(_,_,kind :: name :: tail) => do
       let route := withParameters bind (productName kind name)
-      let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length)
+      let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first)
       pure ((nominalHeader typed).2,some route)
     | _,_ => pure (words,none)
-  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes indexOnly route?
+  let d ← productDeclaration ⟨first,words,file,1⟩ after text defaultType codes indexOnly route?
   return {d with exported}
 
 end Vive.Source.Headers

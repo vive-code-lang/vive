@@ -95,13 +95,12 @@ def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cu
       body := Vive.Surface.Frame.CodeColumns.annotate d.body} = .ok (t,ds)
 
 def indentedStop (text : String) (r : Row) :=
-  if Vive.Source.staticTable r.slice then (File.findBy Vive.Source.Rows.bodyStep r.after 0 (remaining text r.after)).1
-  else boundary text r
+  (File.findBy Vive.Source.Rows.bodyStep r.after (Vive.Source.Rows.nesting r.slice 0) (remaining text r.after)).1
 
 theorem indentedStop_eq (h : CursorAt text r.after) : indentedStop text r =
-    (if Vive.Source.staticTable r.slice then Vive.Source.Rows.bodyEnd text r.after else endIndented text r.after) := by
+    Vive.Source.Rows.bodyEnd text r.after (Vive.Source.Rows.nesting r.slice 0) := by
   obtain ⟨_,tail⟩ := remaining_trace h
-  simp only [indentedStop,Vive.Source.Rows.bodyEnd,tail.seekBy_eq,boundary_eq h]
+  simp only [indentedStop,Vive.Source.Rows.bodyEnd,tail.seekBy_eq]
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = indentedStop text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
@@ -193,7 +192,7 @@ theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt t
   · exact cur
   · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
   · exact rows.resume cur
-  · rw [eq,indentedStop_eq cur]; split <;> exact cur.seekBy _ _
+  · rw [eq,indentedStop_eq cur]; exact cur.seekBy _ _
   · exact cur.through auth _
 
 theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :

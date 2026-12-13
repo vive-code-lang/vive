@@ -29,13 +29,20 @@ pub fn caller(n:word):word => sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
         self.check_framed()
 
     def test_grouped_dimensions(self):
-        (self.work / "tiles.vive").write_text("module tiles\npub type Tile = u8[(2+3)*4]\n")
+        (self.work / "tiles.vive").write_text("module tiles\npub type Tile = u8[(2\n+3)*4]\n")
         fn = self.export("""import tiles as t
 codes Width = First Last
-type Row = u16[(Width.len + 3) * 2]
+type Row = u16[(Width.len # ) [
++ 3) * 2]
 record Grid
-  cells:Row[(Width.len + 1) * 2]
-pub fn caller(n:word):word => sizeof<Grid>() +% sizeof<t.Tile>() +% n
+  cells:Row[(Width.len /* ) */
++ 1) * 2]
+fn width(
+  tile:&u8[
+Width.len * 10]):word => tile.len
+pub fn caller(n:word):word
+  tile:t.Tile := ..0
+  return sizeof<Grid>() +% width(&tile)? +% n
 """, [WORD])
         assert observe(fn, 1)[0] == 141
         self.check_framed()
