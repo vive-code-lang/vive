@@ -1,141 +1,72 @@
 import std.binary_heap (BinaryHeap, HeapDrain, heap_as_slice, heap_capacity, heap_drain, heap_drain_close, heap_drain_finish_empty, heap_drain_len, heap_drain_next, heap_drain_next_back, heap_init, heap_pop, heap_push)
 
-proc insert(heap:BinaryHeap<owner>, id:word) ok = err =
-  locals x:owner tail:word
-  xor tail id 90
-  owner.from x id tail ?
-  call heap_push<owner> heap x else retained
-  return ok
-retained:
-  drop x
-  return err
-end
+type Heap = BinaryHeap<owner>
+type Drain = HeapDrain<owner>
+places: word
+arithmetic wrapping
 
-proc snapshot(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
-  locals view:slice<owner> size:word cap:word
-  call heap_capacity<owner> heap cap ?
-  call heap_as_slice<owner> heap view ?
-  slice.len size view
-  drop view
-  mul h h 33
-  add h h cap
-  mul h h 33
-  add h h size
-  return ok
-end
+fn insert edit heap:Heap, id
+  let item:owner
+  tail := id ^ 90
+  owner.from item id tail ?
+  using on fail item
+  heap_push(edit heap, move item)?
 
-proc count(drain:HeapDrain<owner>, left?:word) ok = left err =
-  locals r:ref<HeapDrain<owner>>
-  ref.local r drain
-  call heap_drain_len<owner> r left else refused
-  drop r
-  return ok
-refused:
-  drop r
-  return err
-end
+fn snapshot heap:&Heap edit h
+  cap := heap_capacity(heap)
+  using view := heap_as_slice(heap)?
+  h = (h * 33 + cap) * 33 + view.len
 
-proc observe(item:owner, h:word) ok h err h
-  locals id:word
-  owner.load id item 0 else failed
-  mul h h 33
-  add h h id
-  drop item
-  return ok
-failed:
-  drop item
-  return err
-end
+fn advance edit scan:Drain, step mode -> item:owner
+  side := if mode < 2 then mode else mode ^ step
+  if side & 1 == 0 return heap_drain_next(edit scan)?
+  return heap_drain_next_back(edit scan)?
 
-pub proc heap_drain_trace(n:word, shape:word, limit:word, mode:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<owner> drain:HeapDrain<owner> r:ref<BinaryHeap<owner>> item:owner i:word id:word cap:word left:word step:word side:word h:word
-  add cap n 2
-  call heap_init<owner> heap cap ?
-  set i 0
-fill:
-  lt i n else before
-  eq shape 0 -> ascending order
-order:
-  eq shape 1 -> descending interleave
-ascending:
-  set id i
-  jump push
-descending:
-  sub id n 1
-  sub id id i
-  jump push
-interleave:
-  shr id i 1
-  and side i 1
-  eq side 0 -> push high
-high:
-  sub id n id
-  sub id id 1
-push:
-  call insert heap id else fail_heap
-  add i i 1
-  jump fill
-before:
-  set h 7
-  ref.local r heap
-  call snapshot r h else bad_ref
-  drop r
-  call heap_drain<owner> heap drain else fail_heap
-  set step 0
-next:
-  call count drain left else fail_drain
-  mul h h 33
-  add h h left
-  eq left 0 -> exhausted nonempty
-nonempty:
-  drop left
-  call heap_drain_finish_empty<owner> drain heap -> fail_heap retained
-retained:
-  eq step limit -> close direction
-direction:
-  and side mode 1
-  lt mode 2 -> choose mixed
-mixed:
-  xor side side step
-  and side side 1
-choose:
-  eq side 0 -> front back
-front:
-  call heap_drain_next<owner> drain item -> consume fail_drain
-back:
-  call heap_drain_next_back<owner> drain item -> consume fail_drain
-consume:
-  call observe item h else fail_drain
-  add step step 1
-  jump next
-exhausted:
-  call heap_drain_next<owner> drain item -> extra check_back
-check_back:
-  call heap_drain_next_back<owner> drain item -> extra finish
-finish:
-  call heap_drain_finish_empty<owner> drain heap -> empty fail_drain
-close:
-  call heap_drain_close<owner> drain heap -> empty fail_drain
-empty:
-  ref.local r heap
-  call snapshot r h else bad_ref
-  drop r
-  call insert heap n else fail_heap
-  ref.local r heap
-  call snapshot r h else bad_ref
-  drop r
-  call heap_pop<owner> heap item else fail_heap
-  call observe item h else fail_heap
-  drop heap
-  set result h
-  return ok
-extra:
-  drop item
-fail_drain:
-  call heap_drain_close<owner> drain heap -> fail_heap fail_drain
-bad_ref:
-  drop r
-fail_heap:
-  drop heap
-  return err
-end
+fn exhausted edit scan:Drain
+  if try invoke heap_drain_next(edit scan, front)
+    drop front
+    fail
+  if try invoke heap_drain_next_back(edit scan, back)
+    drop back
+    fail
+
+fn walk edit heap:Heap, limit mode edit h
+  scan := heap_drain(move heap)?
+  on fail
+    while !try invoke heap_drain_close(move scan, heap)
+      continue
+  step := 0
+  while true
+    left := heap_drain_len(&scan)?
+    h = h * 33 + left
+    if left == 0
+      exhausted(edit scan)?
+      heap = heap_drain_finish_empty(move scan)?
+      return
+    # A nonempty drain must refuse to finish and retain the cursor.
+    if try invoke heap_drain_finish_empty(move scan, heap) fail
+    if step == limit
+      heap = heap_drain_close(move scan)?
+      return
+    using item := advance(edit scan, step, mode)?
+    h = h * 33 + item[0]
+    step += 1
+
+fn rank_at n shape i -> id
+  match shape
+    0 => id = i
+    1 => id = n - 1 - i
+    _ => id = if i & 1 == 0 then i >> 1 else n - (i >> 1) - 1
+
+pub fn heap_drain_trace n shape limit mode -> result
+  using heap := heap_init<owner>(n + 2)?
+  for i in ..n
+    insert(edit heap, rank_at(n, shape, i))?
+  h := 7
+  snapshot(&heap, edit h)?
+  walk(edit heap, limit, mode, edit h)?
+  snapshot(&heap, edit h)?
+  insert(edit heap, n)?
+  snapshot(&heap, edit h)?
+  using item := heap_pop(edit heap)?
+  return h * 33 + item[0]

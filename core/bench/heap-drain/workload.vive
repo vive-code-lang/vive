@@ -1,163 +1,55 @@
 import std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_close, heap_drain_finish_empty, heap_drain_next, heap_drain_next_back, heap_init, heap_len, heap_push)
 
-# Choose how many originals to transfer before early close. Both full
-# directions explicitly finish the exhausted drain.
-proc drain_cutoff(n:word, mode:word, limit?:word) ok = limit err =
-  set limit n
-  eq mode 4 -> zero early
-early:
-  eq mode 5 -> prefix half
-prefix:
-  select.lt limit n 16 n 16
-  return ok
-half:
-  eq mode 6 else done
-  shr limit n 1
-  return ok
-zero:
-  set limit 0
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc drain_step<T>(drain:HeapDrain<T>, mode:word, step:word, item?:T) ok = item err =
-  locals back:word
-  eq mode 1 -> front fixed
-fixed:
-  eq mode 2 -> tail mixed
-mixed:
-  and back step 1
-  eq back 0 -> front tail
-front:
-  call heap_drain_next<T> drain item ?
-  return ok
-tail:
-  call heap_drain_next_back<T> drain item ?
-  return ok
-end
+fn drain_cutoff n mode -> limit
+  match mode
+    4 => limit = 0
+    5 => limit = min(n, 16)
+    6 => limit = n >> 1
+    _ => limit = n
 
-proc recover<T>(drain:HeapDrain<T>, n:word, limit:word, heap?:BinaryHeap<T>) ok n limit heap err drain n limit
-  eq n limit -> exhaust close
-exhaust:
-  call heap_drain_finish_empty<T> drain heap ?
-  return ok
-close:
-  call heap_drain_close<T> drain heap ?
-  return ok
-end
+fn drain_step<T> edit scan:HeapDrain<T>, mode step -> item:T
+  if mode == 2 || (mode != 1 && step & 1 != 0)
+    return heap_drain_next_back(edit scan)?
+  return heap_drain_next(edit scan)?
 
-pub proc drain_word(n:word, mode:word, h?:word) ok = h err =
-  locals heap:BinaryHeap<word> drain:HeapDrain<word> item:word value:word i:word limit:word size:word step:word
-  call heap_init<word> heap n ?
-  set h 7
-  set i 0
-fill:
-  lt i n else begin
-  sub value n i
-  set item value
-  call heap_push<word> heap item else failed_item
-  add i i 1
-  jump fill
-begin:
-  eq mode 0 -> length transfer
-transfer:
-  call drain_cutoff n mode limit else cleanup
-  call heap_drain<word> heap drain else cleanup
-  set step 0
-next:
-  lt step limit else finish
-  call drain_step<word> drain mode step item else bad_drain
-  set value item
-  mul h h 33
-  add h h value
-  drop item
-  add step step 1
-  jump next
-finish:
-  call recover<word> drain n limit heap else bad_drain
-  eq mode 7 -> refill length
-refill:
-  shr limit n 1
-  set i 0
-more:
-  lt i limit else length
-  sub value limit i
-  set item value
-  call heap_push<word> heap item else failed_item
-  add i i 1
-  jump more
-length:
-  call heap_len<word> heap size else cleanup
-  mul h h 33
-  add h h size
-  drop heap
-  return ok
-bad_drain:
-  call heap_drain_close<word> drain heap -> cleanup bad_drain
-failed_item:
-  drop item
-cleanup:
-  drop heap
-  drop h
-  return err
-end
+static for T owned in [word false, owner true]
+  fn fill_{T} edit heap:BinaryHeap<T>, n
+    for i in ..n
+      value := n - i
+      static if owned
+        let item:owner
+        tail := value ^ 90
+        owner.from item value tail ?
+        using on fail item
+        heap_push(edit heap, move item)?
+      static else
+        heap_push(edit heap, move value)?
 
-pub proc drain_owner(n:word, mode:word, h?:word) ok = h err =
-  locals heap:BinaryHeap<owner> drain:HeapDrain<owner> item:owner value:word tail:word i:word limit:word size:word step:word
-  call heap_init<owner> heap n ?
-  set h 7
-  set i 0
-fill:
-  lt i n else begin
-  sub value n i
-  xor tail value 90
-  owner.from item value tail else cleanup
-  call heap_push<owner> heap item else failed_item
-  add i i 1
-  jump fill
-begin:
-  eq mode 0 -> length transfer
-transfer:
-  call drain_cutoff n mode limit else cleanup
-  call heap_drain<owner> heap drain else cleanup
-  set step 0
-next:
-  lt step limit else finish
-  call drain_step<owner> drain mode step item else bad_drain
-  owner.load value item 0 else bad_item
-  mul h h 33
-  add h h value
-  drop item
-  add step step 1
-  jump next
-finish:
-  call recover<owner> drain n limit heap else bad_drain
-  eq mode 7 -> refill length
-refill:
-  shr limit n 1
-  set i 0
-more:
-  lt i limit else length
-  sub value limit i
-  xor tail value 90
-  owner.from item value tail else cleanup
-  call heap_push<owner> heap item else failed_item
-  add i i 1
-  jump more
-length:
-  call heap_len<owner> heap size else cleanup
-  mul h h 33
-  add h h size
-  drop heap
-  return ok
-bad_item:
-  drop item
-bad_drain:
-  call heap_drain_close<owner> drain heap -> cleanup bad_drain
-failed_item:
-  drop item
-cleanup:
-  drop heap
-  drop h
-  return err
-end
+  fn walk_{T} edit heap:BinaryHeap<T>, n mode edit h
+    limit := drain_cutoff(n, mode)
+    scan := heap_drain(move heap)?
+    on fail
+      while !try invoke heap_drain_close(move scan, heap)
+        continue
+    for step in ..limit
+      using item := drain_step(edit scan, mode, step)?
+      static if owned
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    if limit == n
+      heap = heap_drain_finish_empty(move scan)?
+    else
+      heap = heap_drain_close(move scan)?
+
+  pub fn drain_{T} n mode -> h
+    using heap := heap_init<T>(n)?
+    fill_{T}(edit heap, n)?
+    digest := 7
+    if mode != 0
+      walk_{T}(edit heap, n, mode, edit digest)?
+      if mode == 7 then fill_{T}(edit heap, n >> 1)?
+    return digest * 33 + heap_len(&heap)
