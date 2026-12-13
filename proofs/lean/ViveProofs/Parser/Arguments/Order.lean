@@ -81,7 +81,7 @@ private theorem aligned {pick : State → β → Option α}
   obtain ⟨rfl,rfl⟩ := (reads_pure _).mp fixed
   exact ⟨rfl,eq.symm ▸ order⟩
 
-def scope (s : State) : Vive.Source.InputGroups := (s.logical.map (·.inputGroups)).getD {}
+def scope (s : State) : Vive.Source.InputGroups := s.logical.inputGroups
 
 /-- Resolve qualified input groups before filling any remaining run. -/
 def grouped (s : State) (target : Option Vive.Source.LogicalCall) (args : List Expr) (fields : List β)

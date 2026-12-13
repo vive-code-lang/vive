@@ -105,10 +105,11 @@ private theorem actuals_window {op : Operation} {row : Actuals op}
   obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next
   obtain ⟨v,rfl⟩ := supplied_window source origin
   dsimp only at after_
-  cases sig with
-  | none => cases after_; exact ⟨v,rfl⟩
-  | some _ =>
-    obtain ⟨_,_,last⟩ := Core.Result.bind_ok after_
+  generalize sig.map Surface.Frame.Callable.layout = layout at after_
+  rcases layout with _ | ⟨_, _ | slots⟩
+  · cases after_; exact ⟨v,rfl⟩
+  · cases after_; exact ⟨v,rfl⟩
+  · obtain ⟨_,_,last⟩ := Core.Result.bind_ok after_
     obtain ⟨_,_,eq⟩ := Core.Result.bind_ok last
     cases eq
     exact ⟨v,rfl⟩
