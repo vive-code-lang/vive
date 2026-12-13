@@ -66,12 +66,13 @@ theorem rejectedCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n
   simp only [Scheduler.active,hit site]
   exact CallStep.runs site (.refused refused)
 
-theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) :
-    ∃ bs, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,⟨⟨parent,i,parked⟩,xs,[],y,n⟩ :: stack,
+theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) (parents : List (Nat × ByteView) := []) :
+    ∃ bs, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,⟨⟨parent,i,parked⟩,xs,parents,y,n⟩ :: stack,
       noGrants,banks,⟨plainCut,noGrants,ret,xs,tail⟩ :: saved⟩ w =
-      .ok (.active ⟨⟨parent,if ok then y else n,restoreArgs parked xs slots⟩,stack,noGrants,bs,saved⟩,w) := by
+      .ok (.active ⟨⟨parent,if ok then y else n,restoreArgs parked xs (restoreParents parents slots)⟩,
+        stack,noGrants,bs,saved⟩,w) := by
   simp only [Scheduler.active,hit site]
-  let k : Machine.Continuation := ⟨⟨parent,i,parked⟩,xs,[],y,n⟩
+  let k : Machine.Continuation := ⟨⟨parent,i,parked⟩,xs,parents,y,n⟩
   let s : Scheduler.Saved := ⟨plainCut,noGrants,ret,xs,tail⟩
   let a : Activation := ⟨⟨q,pc,slots⟩,k :: stack,noGrants,banks,s :: saved⟩
   have step := @ReturnStep.resumed a w ok k stack s saved noGrants rfl rfl rejoin

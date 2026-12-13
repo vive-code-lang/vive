@@ -20,22 +20,30 @@ private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
 
 /-- Distinct live caller views cannot share a byte when one has exclusive
     access. Regions themselves can be shared. -/
-def Exclusive (d : Proc) (s : Slots) : Prop :=
-  ∀ (i j : Nat) x y, i ≠ j → (d.slots[i]!.ty == .mutbytes) = true →
+def ExclusivePair (d : Proc) (s : Slots) (i j : Nat) : Prop :=
+  ∀ x y, i ≠ j → (d.slots[i]!.ty == .mutbytes) = true →
     s[i]! = some (.byteView x) → s[j]! = some (.byteView y) →
     ∀ r pos, covers x r pos → ¬covers y r pos
 
+def Exclusive (d : Proc) (s : Slots) : Prop := ∀ i j, ExclusivePair d s i j
+
+def ExclusiveOn (d : Proc) (s : Slots) (xs : List Nat) : Prop :=
+  ∀ i ∈ xs, ∀ j ∈ xs, ExclusivePair d s i j
+
 private theorem disjoint {c : Arm p arm} (capture : c.captures d) (right : Parallel.Arm)
-    (separate : ∀ i ∈ arm.slots, ∀ j ∈ right.slots, i ≠ j) (allowed : Exclusive d s) :
+    (separate : ∀ i ∈ arm.slots, ∀ j ∈ right.slots, i ≠ j)
+    (allowed : ∀ i ∈ arm.slots, ∀ j ∈ right.slots, ExclusivePair d s i j) :
     ∀ r i, c.writes s r i → ¬ reads (gather s right) r i := by
   intro r i ⟨j,x,write,v,touched⟩ ⟨k,y,w,read⟩
   obtain ⟨inside,hx⟩ := gather_origin v
   obtain ⟨other,hy⟩ := gather_origin w
   have writable := (capture.2 ⟨j,inside⟩).2 write
-  exact allowed _ _ x y (separate _ (List.getElem_mem inside) _ (List.getElem_mem other)) writable hx hy r i touched read
+  have l := List.getElem_mem inside
+  have r' := List.getElem_mem other
+  exact allowed _ l _ r' x y (separate _ l _ r') writable hx hy r i touched read
 
 private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique : arm.slots.Nodup)
-    (allowed : Exclusive d s) : Separated (inputs p c.proc) (gather s arm) := by
+    (allowed : ExclusiveOn d s arm.slots) : Separated (inputs p c.proc) (gather s arm) := by
   intro i j x y different grant vx vy
   obtain ⟨l,lx⟩ := gather_origin vx
   obtain ⟨r,ry⟩ := gather_origin vy
@@ -44,11 +52,12 @@ private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique 
     by_cases less : i < j
     · exact apart i j l r less
     · exact Ne.symm (apart j i r l (by omega))
-  exact allowed _ _ x y neq ((capture.2 ⟨i,l⟩).2 grant) lx ry
+  exact allowed _ (List.getElem_mem l) _ (List.getElem_mem r) x y neq ((capture.2 ⟨i,l⟩).2 grant) lx ry
 
 /-- Sibling separation follows from the caller's permissions and the
     checked capture map. There is no per-schedule hypothesis. -/
-theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed s m) (allowed : Exclusive q.decl s)
+theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed s m)
+    (allowed : ExclusiveOn q.decl s (c.site.left.slots ++ c.site.right.slots))
     (left : Realizes (gather s c.site.left) (inputs p c.left.proc) (gather s c.site.left))
     (right : Realizes (gather s c.site.right) (inputs p c.right.proc) (gather s c.site.right)) :
     Inputs c s m := by
@@ -57,9 +66,13 @@ theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed s m) (allowed 
     obtain ⟨_,hv⟩ := gather_origin h
     exact backed _ _ hv
   obtain ⟨l,r,apart⟩ := List.pairwise_append.mp c.site.separate
-  exact ⟨left,right,fit _,fit _,separateInputs c.actuals.1 l allowed,separateInputs c.actuals.2 r allowed,
-    disjoint c.actuals.1 _ apart allowed,
-    disjoint c.actuals.2 _ (fun i hi j hj => Ne.symm (apart j hj i hi)) allowed⟩
+  have lmem {i} (h : i ∈ c.site.left.slots) : i ∈ c.site.left.slots ++ c.site.right.slots := List.mem_append_left _ h
+  have rmem {i} (h : i ∈ c.site.right.slots) : i ∈ c.site.left.slots ++ c.site.right.slots := List.mem_append_right _ h
+  exact ⟨left,right,fit _,fit _,
+    separateInputs c.actuals.1 l fun i x j y => allowed i (lmem x) j (lmem y),
+    separateInputs c.actuals.2 r fun i x j y => allowed i (rmem x) j (rmem y),
+    disjoint c.actuals.1 _ apart fun i x j y => allowed i (lmem x) j (rmem y),
+    disjoint c.actuals.2 _ (fun i hi j hj => Ne.symm (apart j hj i hi)) fun i x j y => allowed i (rmem x) j (lmem y)⟩
 
 /-- There is exactly one slot for each captured token. -/
 theorem Conserves.position (kept : Conserves entry row) (incoming : k ∈ tokens entry) :

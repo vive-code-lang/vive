@@ -4,12 +4,16 @@ import Vive.Core.Reference.Interleaving.Transfers
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
 
+/-- Each pair names a frame and one of its input slots. A reborrow
+    stays within every input range on its path from the entry. -/
+abbrev Bounds := List (Nat × Nat)
+
 inductive Shape where
   | empty
   | value (d : Data)
   | reference (d : Data)
   | slice (d : Data)
-  | bytes (origin : Nat) (write : Bool)
+  | bytes (origin : Bounds) (write : Bool)
   | span | owner
   deriving Inhabited, DecidableEq
 
@@ -20,26 +24,57 @@ structure Origin where
 def Origin.valid (o : Origin) (m : Memory) : Prop :=
   Backed o.slots m ∧ Exclusive o.decl o.slots
 
-def Shape.origin? : Shape → Option Nat
+abbrev Frames := List Origin
+
+def Frames.valid (o : Frames) (m : Memory) := ∀ f ∈ o, f.valid m
+
+theorem Origin.valid.first (h : Origin.valid o m) : Frames.valid [o] m :=
+  fun _ present => (List.mem_singleton.mp present).symm ▸ h
+
+def Bounded (o : Frames) (origins : Bounds) (write : Bool) (v : ByteView) :=
+  origins ≠ [] ∧ ∀ pos ∈ origins, ∃ f parent, o[pos.1]? = some f ∧
+    f.slots[pos.2]! = some (.byteView parent) ∧ ByteOrigin.Within parent v ∧
+    (write = true → (f.decl.slots[pos.2]!.ty == .mutbytes) = true)
+
+theorem Bounded.narrow (h : Bounded o roots w v) (part : ByteOrigin.Within v x) : Bounded o roots w x := by
+  refine ⟨h.1, fun pos member => ?_⟩
+  obtain ⟨_,_,frame,held,extent,grant⟩ := h.2 pos member
+  exact ⟨_,_,frame,held,extent.then part,grant⟩
+
+theorem Bounded.grow (h : Bounded o roots w v) (more : o <+: after) : Bounded after roots w v := by
+  obtain ⟨extra,rfl⟩ := more
+  refine ⟨h.1,fun pos member => ?_⟩
+  obtain ⟨_,_,frame,rest⟩ := h.2 pos member
+  exact ⟨_,_,by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp frame).1,frame],rest⟩
+
+def Shape.origin? : Shape → Option Bounds
   | .bytes i _ => some i
   | _ => none
 
 def Shape.writable (a : Shape) := a matches .bytes _ true
 
-def Shape.holds (o : Origin) : Shape → Option Value → Prop
+def Shape.holds (o : Frames) : Shape → Option Value → Prop
   | .empty, v => v = none
   | .value d, v => ∃ x, v = some x ∧ d.accepts x
   | .reference d, v => ∃ x, v = some (.reference x) ∧ d.accepts x
   | .slice d, v => ∃ xs lo hi, v = some (.slice xs lo hi) ∧
       ∀ (i : Nat) x, (xs.toSubarray lo hi)[i]? = some x → d.accepts x
-  | .bytes i w, v => ∃ x, v = some (.byteView x) ∧ o.slots[i]! = v ∧ (o.decl.slots[i]!.ty == .mutbytes) = w
+  | .bytes i w, v => ∃ x, v = some (.byteView x) ∧ Bounded o i w x
   | .span, v => ∃ xs, v = some (.span xs)
   | .owner, v => ∃ id xs, v = some (.owner id xs)
 
 abbrev Shapes := Array Shape
 
-abbrev Fit (o : Origin) (row : Shapes) (s : Slots) :=
+abbrev Fit (o : Frames) (row : Shapes) (s : Slots) :=
   SlotRelation (Shape.holds o) row s
+
+theorem Shape.holds.grow (h : Shape.holds o a v) (more : o <+: after) : Shape.holds after a v := by
+  cases a <;> try exact h
+  obtain ⟨view,present,within⟩ := h
+  exact ⟨view,present,within.grow more⟩
+
+theorem Fit.grow (fit : Fit o a s) (more : o <+: after) : Fit after a s :=
+  ⟨fit.size,fun i => (fit.slot i).grow more⟩
 
 private theorem Fit.put (h : Fit o a s) (i : Nat) (ok : shape.holds o value) :
     Fit o (a.set! i shape) (s.set! i value) :=
@@ -73,9 +108,9 @@ theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
       cases ty : a[j]! <;> simp_all [Shape.origin?]
       have shape := h.slot j
       rw [ty] at shape
-      obtain ⟨v,hv,original,same⟩ := shape
+      obtain ⟨v,hv,within⟩ := shape
       simp only [initialView,← CallInventory.value_eq_join,hv,Option.map_some]
-      exact ⟨v,rfl,original.trans hv,same⟩
+      exact ⟨v,rfl,within⟩
 
 theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
     Fit o (gatherArgs a xs) (gatherArgs s xs) :=
@@ -142,17 +177,22 @@ theorem Fit.captures {c : Arm p arm} (h : Fit o a s) (ok : Captures c a) :
     Realizes (Interleaving.gather s arm) (inputs p c.proc) (Interleaving.gather s arm) :=
   (h.gather _).receives ok
 
-/-- Each exclusive descriptor came from a writable input and occurs
-    exactly once. Repeated read-only positions may retain one origin. -/
-def Permitted (q : Proc) (row : Shapes) : Prop :=
-  ∀ i : Fin row.size, (q.slots[i.val]!.ty == .mutbytes) = true → row[i.val]!.origin?.isSome = true →
-    row[i.val]!.writable = true ∧ ∀ j : Fin row.size, i.val ≠ j.val → row[i.val]!.origin? ≠ row[j.val]!.origin?
+def Shape.separate : Shape → Shape → Prop
+  | .bytes left _, .bytes right _ => ∃ x ∈ left, ∃ y ∈ right, x.1 = y.1 ∧ x.2 ≠ y.2
+  | _, _ => True
 
-instance (q row) : Decidable (Permitted q row) := by unfold Permitted; infer_instance
+instance (x y) : Decidable (Shape.separate x y) := by unfold Shape.separate; split <;> infer_instance
+
+/-- A writer needs permission at every enclosing range. Two captures
+    are disjoint if one common frame received them at distinct inputs. -/
+def Permitted (q : Proc) (row : Shapes) (xs : List Nat) : Prop :=
+  ∀ i ∈ xs, (q.slots[i]!.ty == .mutbytes) = true → row[i]!.origin?.isSome = true →
+    row[i]!.writable = true ∧ ∀ j ∈ xs, i ≠ j → row[i]!.separate row[j]!
+
+instance (q row xs) : Decidable (Permitted q row xs) := by unfold Permitted; infer_instance
 
 theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
-    ∃ root w, shape = .bytes root w ∧ o.slots[root]! = some (.byteView v) ∧
-      (o.decl.slots[root]!.ty == .mutbytes) = w := by
+    ∃ roots w, shape = .bytes roots w ∧ Bounded o roots w v := by
   cases shape with
   | empty => contradiction
   | value d =>
@@ -162,41 +202,54 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
     cases ‹Scalar› <;> contradiction
   | reference => obtain ⟨_,eq,_⟩ := used; cases eq
   | slice => obtain ⟨_,_,_,eq,_⟩ := used; cases eq
-  | bytes => obtain ⟨_,_,src,permission⟩ := used; exact ⟨_,_,rfl,src,permission⟩
+  | bytes =>
+    obtain ⟨_,eq,within⟩ := used
+    cases eq
+    exact ⟨_,_,rfl,within⟩
   | span => obtain ⟨_,eq⟩ := used; cases eq
   | owner => obtain ⟨_,_,eq⟩ := used; cases eq
 
-theorem Fit.origin (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
-    ∃ root w, i < a.size ∧ a[i]! = .bytes root w ∧ o.slots[root]! = some (.byteView v) ∧
-      (o.decl.slots[root]!.ty == .mutbytes) = w := by
-  have inside : i < a.size := by
-    rw [h.size]
-    by_cases valid : i < s.size
-    · exact valid
-    · rw [getElem!_neg s i valid] at byte; contradiction
-  have used := h.slot i
-  rw [byte] at used
-  obtain ⟨_,_,origin⟩ := Shape.byte used
-  exact ⟨_,_,inside,origin⟩
+theorem Fit.origin {i : Nat} (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
+    ∃ roots w, a[i]! = .bytes roots w ∧ Bounded o roots w v :=
+  Shape.byte (byte ▸ h.slot i)
 
-theorem Fit.valid (h : Fit o a s) (safe : Origin.valid o m) (allowed : Permitted d a) :
-    (Origin.mk d s).valid m := by
+theorem Fit.view (h : Fit o a s) (view : a[i]!.origin?.isSome) :
+    ∃ v, liveAt s i = .ok (.byteView v) ∧ readByteView s i = .ok v ∧
+      ∀ child, ByteOrigin.Within v child → a[i]!.holds o (some (.byteView child)) := by
+  have cell := h.slot i
+  cases eq : a[i]! <;> simp [eq,Shape.origin?] at view
+  rw [eq] at cell
+  obtain ⟨v,hv,bounds⟩ := cell
+  have held := liveAt_iff.mpr hv
+  exact ⟨v,held,by simp [readByteView,held,bind,Except.bind,pure,Except.pure],
+    fun child part => ⟨child,rfl,bounds.narrow part⟩⟩
+
+theorem Fit.valid (h : Fit o a s) (safe : Frames.valid o m) (allowed : Permitted d a xs) :
+    Backed s m ∧ ExclusiveOn d s xs := by
   constructor
   · intro i v byte
-    obtain ⟨_,_,_,_,parent,_⟩ := h.origin byte
-    exact safe.1 _ _ parent
-  · intro i j x y neq mutable vx vy
-    obtain ⟨l,edit,il,ref,lv,write⟩ := h.origin vx
-    obtain ⟨r,_,ir,other,rv,_⟩ := h.origin vy
-    obtain ⟨right,alone⟩ := allowed ⟨i,il⟩ mutable (by simp [ref,Shape.origin?])
-    have apart : l ≠ r := by
-      simpa only [ref,other,Shape.origin?,ne_eq,Option.some.injEq] using alone ⟨j,ir⟩ neq
+    obtain ⟨roots,_,_,known⟩ := h.origin byte
+    obtain ⟨pos,member⟩ := List.exists_mem_of_ne_nil roots known.1
+    obtain ⟨f,_,frame,held,within,_⟩ := known.2 pos member
+    exact within.backed ((safe f (List.mem_of_getElem? frame)).1 _ _ held)
+  · intro i hi j hj x y neq mutable vx vy region offset lhit rhit
+    obtain ⟨_,edit,ref,l⟩ := h.origin vx
+    obtain ⟨_,_,other,r⟩ := h.origin vy
+    obtain ⟨right,alone⟩ := allowed i hi mutable (by simp [ref,Shape.origin?])
     have editable : edit = true := by cases edit <;> simp_all [Shape.writable]
-    exact safe.2 l r x y apart (write.trans editable) lv rv
+    have apart := alone j hj neq
+    rw [ref,other] at apart
+    obtain ⟨u,hu,v,hv,same,distinct⟩ := apart
+    obtain ⟨f,_,frame,left,extent,grant⟩ := l.2 u hu
+    obtain ⟨_,_,frame',right',extent',_⟩ := r.2 v hv
+    rw [←same,frame] at frame'
+    cases frame'
+    exact (safe f (List.mem_of_getElem? frame)).2 _ _ _ _ distinct (grant editable) left right' _ _
+      (lhit.inside extent) (rhit.inside extent')
 
-theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Origin.valid o m)
-    (allowed : Permitted q.decl a) (left : Captures c.left a) (right : Captures c.right a) :
-    Inputs c s m := by
+theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid o m)
+    (allowed : Permitted q.decl a (c.site.left.slots ++ c.site.right.slots))
+    (left : Captures c.left a) (right : Captures c.right a) : Inputs c s m := by
   obtain ⟨fit,apart⟩ := h.valid safe allowed
   exact Inputs.ofCaller fit apart (h.captures left) (h.captures right)
 
@@ -212,15 +265,15 @@ def signature (p : Checked) (d : Proc) : Option Shapes := do
     match slot.ty with
     | .ref t => (layout p t).map .reference
     | .slice t => (layout p t).map .slice
-    | .bytes => some (.bytes i false)
-    | .mutbytes => some (.bytes i true)
+    | .bytes => some (.bytes [(0,i)] false)
+    | .mutbytes => some (.bytes [(0,i)] true)
     | .span => some .span
     | .owner => some .owner
     | t => (layout p t).map .value
   return shapes.toArray
 
 def Arguments (p : Checked) (d : Proc) (s : Slots) (m : Memory) : Prop :=
-  ∃ a, signature p d = some a ∧ Fit ⟨d,s⟩ a s ∧ (Origin.mk d s).valid m
+  ∃ a, signature p d = some a ∧ Fit [⟨d,s⟩] a s ∧ (Origin.mk d s).valid m
 
 def Shape.slots : DataSlots Shape where
   empty := .empty
@@ -229,7 +282,7 @@ def Shape.slots : DataSlots Shape where
   data? | .value d => some d | _ => none
   present s := s != .empty
 
-theorem Shape.models (o : Origin) : Shape.slots.Models (Shape.holds o) where
+theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
   vacant := rfl
   read := by
     intro c v d seen data
@@ -275,11 +328,18 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | length (kind : a[i]!.hasLength) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
   | span (kind : a[i]!.words) (start : word a x) (count : word a y) :
       Setup a (.openSpan d i x y) (a.set! d .span) true
+  | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
+      Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!) true
+  | release (kind : a[i]!.origin?.isSome) : Setup a (.drop i) (a.set! i .empty) false
 
 def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
   | .len d i => if h : a[i]!.hasLength then some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩ else none
   | .openSpan d i x y => if h : a[i]!.words ∧ word a x ∧ word a y then
       some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
+  | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
+      some ⟨(a.set! d a[i]!,true),.window h.1 h.2.1 h.2.2⟩ else none
+  | .drop i => if h : a[i]!.origin?.isSome then some ⟨(a.set! i .empty,false),.release h⟩
+      else (Shape.slots.rule? a (.drop i)).map fun r => ⟨r.val,.data r.property⟩
   | op => (Shape.slots.rule? a op).map fun r => ⟨r.val,.data r.property⟩
 
 theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
@@ -287,6 +347,17 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩) := by
   cases step with
   | data rule => exact rule.sound (Shape.models o) h
+  | release kind =>
+    obtain ⟨v,held,_,_⟩ := h.view kind
+    exact .inl ⟨_,by simp [runOp,held,Reference.release,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ rfl⟩
+  | window kind start count =>
+    obtain ⟨v,_,seen,narrow⟩ := h.view kind
+    obtain ⟨i,hi⟩ := h.word start
+    obtain ⟨n,hn⟩ := h.word count
+    cases cut : v.window i.toNat n.toNat
+    · exact .inr ⟨rfl,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
+    · exact .inl ⟨_,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
+        h.put _ (narrow _ (ByteView.window_within cut))⟩
   | length kind =>
     obtain ⟨n,seen⟩ := h.length kind
     exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,

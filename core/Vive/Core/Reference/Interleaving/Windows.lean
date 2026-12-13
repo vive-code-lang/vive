@@ -18,36 +18,80 @@ def Windowed (caller : Proc) (row : Shapes) (callee : Proc) (xs : List Nat) (ws 
 
 instance (d row f xs ws) : Decidable (Windowed d row f xs ws) := by unfold Windowed; infer_instance
 
-private def Shape.rename (d : Proc) (i : Nat) : Shape → Shape
-  | .bytes .. => .bytes i (editable d i)
-  | other => other
+/-- Preflight contributes one common frame for its selected windows.
+    Whole arguments retain the same bounds and permissions. -/
+def issued (o : Frames) (f : Origin) (ws : List CallWindow) : Frames :=
+  o ++ if ws.isEmpty then [] else [f]
 
-def rebase (row : Shapes) (d : Proc) (xs : List Nat) : Shapes :=
-  Array.ofFn fun j : Fin xs.length => row[xs[j]]!.rename d j.val
+def nextFrame (n : Nat) (ws : List CallWindow) := if ws.isEmpty then n else n+1
+
+theorem issued_length : (issued o f ws).length = nextFrame o.length ws := by
+  simp only [issued,nextFrame]; split <;> simp
+
+theorem issued_grows : o <+: issued o f ws := List.prefix_append ..
+
+/-- On either return, each projected argument restores its complete
+    parent descriptor before the caller receives the helper's results. -/
+private def parentsAt (row : Shapes) (xs : List Nat) (ws : List CallWindow) (out : Shapes) :=
+  ws.foldr (fun w r => r.set! w.position row[xs[w.position]!]!) out
+
+def resumed (row : Shapes) (xs : List Nat) (ws : List CallWindow) (out : Shapes) :=
+  restoreArgs (Shape.slots.clear row xs) xs (parentsAt row xs ws out)
+
+theorem Fit.resume (before : Fit o row s) (after : Fit o out returned)
+    (ran : prepareCall s xs ws = .ok (some (args,kept))) :
+    Fit o (resumed row xs ws out) (restoreArgs (moveArgs s xs) xs (restoreParents kept returned)) := by
+  have restore (ws : List CallWindow) (values parents)
+      (done : prepareWindows s xs ws values parents = .ok (some (args,kept))) :
+      ∃ cells, restoreParents kept returned = restoreParents parents cells ∧ Fit o (parentsAt row xs ws out) cells := by
+    induction ws generalizing values parents with
+    | nil => cases done; exact ⟨returned,rfl,after⟩
+    | cons w ws ih =>
+      obtain ⟨v,child,read,_,next⟩ := prepare_cons done
+      obtain ⟨cells,kept,fit⟩ := ih _ _ next
+      obtain ⟨raw,slot,typed⟩ := Result.bind_ok read
+      cases raw <;> cases typed
+      exact ⟨_,kept,fit.put _ (liveAt_iff.mp slot ▸ before.slot _)⟩
+  obtain ⟨_,eq,fit⟩ := restore ws _ [] ran
+  rw [eq]
+  exact SlotRelation.restore (before.clear xs _ _ (Shape.models o).vacant) xs fit
+
+theorem Frames.valid.issue (prior : Frames.valid o m) (fresh : Origin.valid f m) :
+    Frames.valid (issued o f ws) m := by
+  unfold issued
+  split
+  · simpa using prior
+  · intro unit member
+    rcases List.mem_append.mp member with old | last
+    · exact prior unit old
+    · cases List.mem_singleton.mp last; exact fresh
+
+private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
+  | some _, .bytes roots w => .bytes ((frame,i)::roots) (w && editable d i)
+  | _, other => other
+
+def rebase (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) : Shapes :=
+  Array.ofFn fun j : Fin xs.length => row[xs[j]]!.atWindow frame d j.val (window ws j.val)
 
 private inductive Received (s : Slots) : Option CallWindow → Option Value → Option Value → Prop where
   | whole : Received s none v v
   | part (cut : WindowSlice s w parent child) : Received s (some w) (some (.byteView parent)) (some (.byteView child))
 
 private theorem Received.shape {shape : Shape} (h : Received s win old new) (seen : Shape.holds o shape old)
-    (cell : args[i]! = new) : (shape.rename d i).holds ⟨d,args⟩ new := by
+    (cell : args[i]! = new) (picked : window ws i = win) :
+    (shape.atWindow o.length d i win).holds (issued o ⟨d,args⟩ ws) new := by
   cases h with
-  | whole =>
-    cases shape <;> try exact seen
-    obtain ⟨v,hv,_⟩ := seen
-    exact ⟨v,hv,cell,rfl⟩
-  | part _ =>
-    obtain ⟨_,_,rfl,_⟩ := Shape.byte seen
-    exact ⟨_,rfl,cell,rfl⟩
-
-private theorem Fit.readable (fit : Fit o row s) (view : row[i]!.origin?.isSome = true) :
-    ∃ v, readByteView s i = .ok v := by
-  have seen := fit.slot i
-  cases h : row[i]! <;> simp [h,Shape.origin?] at view
-  rw [h] at seen
-  obtain ⟨v,hv,_⟩ := seen
-  have load : liveAt s i = .ok (.byteView v) := by simp only [liveAt,← CallInventory.value_eq_join,hv]
-  exact ⟨v,by simp [readByteView,load,bind,Except.bind,pure,Except.pure]⟩
+  | whole => exact seen.grow issued_grows
+  | part cut =>
+    obtain ⟨roots,w,rfl,prior⟩ := Shape.byte seen
+    obtain ⟨_,_,_,_,hit⟩ := cut
+    have narrow := (prior.grow (issued_grows (f := Origin.mk d args) (ws := ws))).narrow (ByteView.window_within hit)
+    have someCut : ws.isEmpty = false := by cases ws <;> first | contradiction | rfl
+    refine ⟨_,rfl,by simp,fun pos member => ?_⟩
+    rcases List.mem_cons.mp member with rfl | earlier
+    · exact ⟨⟨d,args⟩,_,by simp [issued,someCut],cell,.refl _,fun both => (Bool.and_eq_true_iff.mp both).2⟩
+    · obtain ⟨_,_,frame,held,extent,allow⟩ := narrow.2 pos earlier
+      exact ⟨_,_,frame,held,extent,fun both => allow (Bool.and_eq_true_iff.mp both).1⟩
 
 private theorem prepared (ready : ∀ w ∈ ws, WindowInputs s xs w) (unique : (ws.map (·.position)).Nodup) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
@@ -144,12 +188,12 @@ theorem Portion.apart (left : Portion s parent x a) (right : Portion s parent y 
     in the new frame is backed, with exclusive writes even when one
     mutable input supplied multiple projected operands. -/
 theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
-    (base : Origin.valid ⟨d,s⟩ m) :
+    (base : Backed s m ∧ ExclusiveOn d s xs) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
-      Fit ⟨f,args⟩ (rebase row f xs) args ∧ Origin.valid ⟨f,args⟩ m := by
+      Fit (issued o ⟨f,args⟩ ws) (rebase o.length row f xs ws) args ∧ Origin.valid ⟨f,args⟩ m := by
   have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
     obtain ⟨inside,view,i,n⟩ := ok.2.2.1 w member
-    obtain ⟨_,v⟩ := fit.readable view
+    obtain ⟨_,_,v,_⟩ := fit.view view
     obtain ⟨_,x⟩ := fit.word i
     obtain ⟨_,y⟩ := fit.word n
     exact ⟨inside,_,_,_,v,x,y⟩
@@ -163,10 +207,10 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
   refine .inr ⟨args,kept,hit,?_,?_,?_⟩
   · refine ⟨by simp [rebase,size],fun j => ?_⟩
     by_cases valid : j < xs.length
-    · rw [getElem!_pos (rebase row f xs) j (by simp [rebase,valid])]
+    · rw [getElem!_pos (rebase o.length row f xs ws) j (by simp [rebase,valid])]
       simp only [rebase,Array.getElem_ofFn]
-      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl
-    · rw [getElem!_neg (rebase row f xs) j (by simpa [rebase] using valid), getElem!_neg args j (by omega)]
+      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl
+    · rw [getElem!_neg (rebase o.length row f xs ws) j (by simpa [rebase] using valid), getElem!_neg args j (by omega)]
       rfl
   · intro i v seen
     change args[i]! = _ at seen
@@ -190,6 +234,21 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     · rw [same,hk] at hl
       cases hl
       exact lx.apart ry (checked c ne same) touchedX touchedY
-    · exact base.2 _ _ l k same w hl hk _ _ (lx.inside touchedX) (ry.inside touchedY)
+    · exact base.2 _ (List.getElem_mem a.isLt) _ (List.getElem_mem c.isLt) l k same w hl hk _ _ (lx.inside touchedX) (ry.inside touchedY)
+
+def callShapes (frame : Nat) (row : Shapes) (d : Proc) (xs : List Nat) (ws : List CallWindow) :=
+  if ws.isEmpty then gatherArgs row xs else rebase frame row d xs ws
+
+theorem callSetup (fit : Fit o row s) (safe : Frames.valid o m)
+    (ok : ws.isEmpty = false → Permitted d row xs ∧ Windowed d row f xs ws) :
+    prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
+      Fit (issued o ⟨f,args⟩ ws) (callShapes o.length row f xs ws) args ∧ Frames.valid (issued o ⟨f,args⟩ ws) m := by
+  cases ws
+  · simpa only [issued,callShapes,List.isEmpty_nil,↓reduceIte,List.append_nil] using
+      Or.inr ⟨_,_,prepare_empty s xs,fit.gather xs,safe⟩
+  obtain ⟨allowed,ready⟩ := ok rfl
+  rcases ready.prepare fit (fit.valid safe allowed) with refused|⟨args,kept,take,shape,rights⟩
+  · exact .inl refused
+  · exact .inr ⟨_,_,take,shape,safe.issue rights⟩
 
 end Vive.Core.Reference.Interleaving.Entry

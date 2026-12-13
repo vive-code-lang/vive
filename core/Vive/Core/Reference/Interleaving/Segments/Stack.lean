@@ -54,6 +54,6 @@ theorem tick_return (site : c.code = some (.ret tag)) : Leads env c (c.return_ t
       (parked := (f.frame (env x)).caller.slots) (xs := f.args) (y := f.yes) (n := f.no)
       (stack := ks.map (·.frame (env x))) (banks := b) (saved := ss) (ret := bs) (tail := tail) site
     refine ⟨_,_,tick,mem,_,rfl,banks,ss,prior,?_⟩
-    simp [Cursor.actual,f.restored]
+    simp [Cursor.actual,f.restored,restoreParents]
 
 end Vive.Core.Reference.Interleaving.Segments

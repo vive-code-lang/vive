@@ -13,19 +13,22 @@ def authorized (o : Origin) : Addresses :=
     o.slots[pos]! = some (.byteView v) ∧ covers v r i
 
 theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,parents)))
-    (windows : Windowed d row child.decl xs ws) (allowed : Permitted d row)
-    (fit : Fit o row slots) (write : writes (inputs p child) given r i) :
+    (windows : Windowed d row child.decl xs ws) (allowed : Permitted d row xs)
+    (fit : Fit [o] row slots) (write : writes (inputs p child) given r i) :
     authorized o r i := by
   obtain ⟨j,v,right,live,whereAt⟩ := write
   rw [CallInventory.value_eq_join] at live
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
   obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
-  obtain ⟨root,w,atPos,binding,inRoot,mutable⟩ := fit.origin atSlot
+  obtain ⟨roots,w,shape,nonempty,below⟩ := fit.origin atSlot
   have edit := (windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)).1
-  have grant := (allowed ⟨_,atPos⟩ edit (by simp [binding,Shape.origin?])).1
+  have grant := (allowed _ (List.getElem_mem bound) edit (by simp [shape,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
-  exact ⟨root,parent,mutable.trans writable,inRoot,covers.inside part whereAt⟩
+  obtain ⟨root,member⟩ := List.exists_mem_of_ne_nil roots nonempty
+  obtain ⟨f,base,frame,held,within,allow⟩ := below root member
+  cases List.mem_singleton.mp (List.mem_of_getElem? frame)
+  exact ⟨_,base,allow writable,held,whereAt.inside (within.then part)⟩
 
 /-- A straight-line caller delegates to a complete certified graph.
     The caller may map the child's two answers onto either return. -/
@@ -35,8 +38,8 @@ inductive Route (p : Checked) (q : CheckedProc) : Nat → Shapes → Prop
       (next : Route p q y after) : Route p q pc row
   | delegate (site : q.code[pc]? = some (.step (.call name ts xs (w :: ws)) y n))
       (child : Execution.Certificate p name) (cut : Capabilities.callCut q pc child.proc.decl = plainCut)
-      (allowed : Permitted q.decl row) (windows : Windowed q.decl row child.proc.decl xs (w::ws))
-      (inputs : Receives p child.proc (rebase row child.proc.decl xs))
+      (allowed : Permitted q.decl row xs) (windows : Windowed q.decl row child.proc.decl xs (w::ws))
+      (inputs : Receives p child.proc (rebase 1 row child.proc.decl xs (w::ws)))
       (yes : q.code[y]? = some (.ret l)) (no : q.code[n]? = some (.ret r)) : Route p q pc row
 
 private def route (p : Checked) (q : CheckedProc) : (n pc : Nat) → (row : Shapes) → Option (PLift (Route p q pc row))
@@ -48,8 +51,8 @@ private def route (p : Checked) (q : CheckedProc) : (n pc : Nat) → (row : Shap
       let .ok child := Execution.certify p name | none
       match yes : q.code[y]?, no : q.code[n]? with
       | some (.ret _), some (.ret _) =>
-        if ok : Capabilities.callCut q pc child.proc.decl = plainCut ∧ Permitted q.decl row ∧
-            Windowed q.decl row child.proc.decl xs (w::ws) ∧ Receives p child.proc (rebase row child.proc.decl xs) then
+        if ok : Capabilities.callCut q pc child.proc.decl = plainCut ∧ Permitted q.decl row xs ∧
+            Windowed q.decl row child.proc.decl xs (w::ws) ∧ Receives p child.proc (rebase 1 row child.proc.decl xs (w::ws)) then
           return ⟨.delegate site child ok.1 ok.2.1 ok.2.2.1 ok.2.2.2 yes no⟩
         none
       | _,_ => none
@@ -87,7 +90,7 @@ def certify? (p : Checked) (name : String) : Option (Certificate p name) := do
 inductive Position (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slots)
     (initial : Memory) : Task → Memory → Prop
   | setup (history : History p policy q (entrySlots q args) pc slots)
-      (known : Fit ⟨q.decl,args⟩ row slots) (path : Route p q pc row) :
+      (known : Fit [⟨q.decl,args⟩] row slots) (path : Route p q pc row) :
       Position p policy q args initial (.active {frame := ⟨q,pc,slots⟩,held := noGrants,banks}) initial
   | child (c : Execution.Certificate p name) (k : Context) (work : ongoing t)
       (live : Execution.Invariant c policy given initial t m)
@@ -118,7 +121,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
         exact ⟨_,w,ran,.refl,.setup (.op prior site done) fit onward⟩
       · contradiction
     | @delegate _ name ts xs first ws y n _ l r site child cut allowed windows input yes no =>
-      rcases windows.prepare known (known.valid ready allowed) with refused|⟨given,parents,take,shape,safe⟩
+      rcases windows.prepare known (known.valid ready.first allowed) with refused|⟨given,parents,take,shape,safe⟩
       · exact ⟨_,w,rejectedCall site refused,.refl,.resume (.windowRefused prior site refused) no⟩
       obtain ⟨inner,v,ran,same⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
         (stack := []) (banks := banks) (saved := []) site take child.found child.body.ordinary cut
