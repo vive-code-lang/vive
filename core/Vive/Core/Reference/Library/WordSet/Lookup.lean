@@ -6,43 +6,18 @@ import Vive.Core.Reference.Library.WordSet.Model
     determines the physical predecessor address on either exit. -/
 namespace Vive.Core.Reference.Library.WordSet
 
-structure Cut where
-  before : List Nat
-  rest : List Nat
-def Cut.keep (i : Nat) (c : Cut) := {c with before := i::c.before}
-def splitAt (t : Table) (w : UInt64) : List Nat → Cut
-  | [] => ⟨[],[]⟩
-  | i::is => if t.get i=w then ⟨[],i::is⟩ else (splitAt t w is).keep i
-def found (c : Cut) := c.rest.head?
+def splitAt (t : Table) (w : UInt64) := Cut.split (fun i => t.get i==w)
 def locate (t : Table) (w : UInt64) := splitAt t w (t.chain w)
 def point (t : Table) (w : UInt64) := pred (home t.cap w) (locate t w).before
 def place? (t : Table) (w : UInt64) := found (locate t w)
 
-theorem halves_ (t : Table) (w : UInt64) (xs) : xs=(splitAt t w xs).before++(splitAt t w xs).rest := by
-  induction xs with
-  | nil => rfl
-  | cons i is ih =>
-    rw [splitAt]; split
-    · rfl
-    · exact congrArg (List.cons i) ih
-theorem divided (t : Table) (w : UInt64) : t.chain w=(locate t w).before++(locate t w).rest := halves_ ..
+theorem divided (t : Table) (w : UInt64) : t.chain w=(locate t w).before++(locate t w).rest := Cut.halves ..
 theorem hit_ (t : Table) (w : UInt64) (xs) (h : found (splitAt t w xs) = some i) : i ∈ xs ∧ t.get i=w := by
-  induction xs with
-  | nil => cases h
-  | cons j js ih =>
-    rw [splitAt] at h; split at h
-    · cases h; exact ⟨.head _,by assumption⟩
-    · obtain ⟨k,v⟩ := ih h; exact ⟨.tail _ k,v⟩
+  rw [splitAt,Cut.first] at h
+  have eq := List.find?_some h
+  exact ⟨List.mem_of_find?_eq_some h,eq_of_beq eq⟩
 theorem matching (t : Table) (w : UInt64) (xs) : (found (splitAt t w xs)).isSome ↔ ∃ i∈xs,t.get i=w := by
-  induction xs with
-  | nil => simp [found,splitAt]
-  | cons i xs ih =>
-    rw [splitAt]
-    by_cases e : t.get i = w
-    · rw [if_pos e]; exact iff_of_true rfl ⟨i,.head _,e⟩
-    · rw [if_neg e]
-      change (found (splitAt t w xs)).isSome ↔ _
-      rw [ih]; simp [e]
+  simp [splitAt,Cut.first]
 
 theorem member (h : t.Valid) (w : UInt64) : (place? t w).isSome = t.contains w := by
   apply Bool.eq_iff_iff.mpr

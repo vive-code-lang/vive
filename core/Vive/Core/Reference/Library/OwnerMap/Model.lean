@@ -13,11 +13,8 @@ open WordMap (Layout mask room)
 
 def home (n : Nat) (k : Key) := (k.hash &&& mask n).toNat
 theorem home_fit (n : Nat) (k : Key) : home n k<2^64 := UInt64.toNat_lt_size _
-theorem home_lt (layout : Layout n) (k : Key) (nz : 0<n) : home n k<n := by
-  have dec : mask n=(n-1).toUInt64 := (UInt64.ofNat_sub nz).symm
-  have fit := layout.fits
-  rw [home,dec,UInt64.toNat_and,UInt64.toNat_ofNat_of_lt' (show n-1<2^64 by omega)]
-  exact Nat.lt_of_le_of_lt (Nat.and_le_right ..) (by omega)
+theorem home_lt (layout : Layout n) (k : Key) (nz : 0<n) : home n k<n :=
+  Digest.bucket_lt _ layout.fits nz
 
 structure Pair where
   key : Key

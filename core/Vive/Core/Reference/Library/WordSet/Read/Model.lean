@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Erase
-import Vive.Core.Reference.Library.WordSet.Find.Reader
+import Vive.Core.Reference.Library.WordSet.Find
 
 /-! The word set reports physical count and capacity,
     membership, destructive lookup and disposal. An absent key

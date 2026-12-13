@@ -14,14 +14,8 @@ def bucket (c : Nat) (w : UInt64) := (hash w &&& mask c).toNat
 theorem fits (h : c≤limit) : words c < 2^64 := by unfold limit at h; unfold words dirs; omega
 theorem dir_fit (h : c≤limit) : dirs c < 2^64 := by have := fits h; unfold words at this; omega
 theorem cap_fit (h : c≤limit) : c < 2^64 := by have := fits h; unfold words at this; omega
-theorem bucket_lt (h : c≤limit) (pos : 0<c) (w : UInt64) : bucket c w < dirs c := by
-  have nz : 0<dirs c := by unfold dirs; omega
-  have le := UInt64.le_iff_toNat_le.mp (show hash w &&& mask c ≤ mask c from UInt64.and_le_right)
-  have n := UInt64.toNat_ofNat_of_lt' (dir_fit h)
-  unfold mask at le
-  have ok : 1 ≤ (dirs c).toUInt64 := UInt64.le_iff_toNat_le.mpr (by rw [n]; exact nz)
-  have lt : (mask c).toNat < dirs c := by rw [mask,UInt64.toNat_sub_of_le _ _ ok,n,UInt64.toNat_one]; omega
-  exact Nat.lt_of_le_of_lt le lt
+theorem bucket_lt (h : c≤limit) (pos : 0<c) (w : UInt64) : bucket c w < dirs c :=
+  Digest.bucket_lt _ (dir_fit h) (by unfold dirs;omega)
 theorem bucket_fit (c : Nat) (w : UInt64) : bucket c w < 2^64 := UInt64.toNat_lt _
 @[simp] theorem bucket_word (c : Nat) (w : UInt64) : (bucket c w).toUInt64 = hash w &&& mask c := UInt64.ofNat_toNat
 

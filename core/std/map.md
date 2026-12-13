@@ -373,7 +373,7 @@ On a set hit, `replace` returns `Some` of the displaced word.
 Its sparse take and put
 restore the same word at the same index without changing the directory
 or allocating memory. Insertion, replacement and membership use the
-[same borrowed chain search](../Vive/Core/Reference/Library/WordSet/Find/Model.lean).
+[same borrowed chain search](../Vive/Core/Reference/Library/SetProbe/Model.lean).
 On a miss, the search returns the terminal link. Insertion can reuse it
 until the directory grows. Packed-byte sets follow the same chain
 with a byte comparison, outside the word proof. Set `is_empty`

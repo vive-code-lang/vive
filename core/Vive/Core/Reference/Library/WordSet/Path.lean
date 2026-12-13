@@ -14,6 +14,32 @@ def pred (p : Addr) : List Nat → Addr
   | [] => p
   | i::rest => pred (.link i) rest
 
+structure Cut where
+  before : List Nat
+  rest : List Nat
+def Cut.keep (i : Nat) (c : Cut) := {c with before := i::c.before}
+def Cut.split (accept : Nat → Bool) : List Nat → Cut
+  | [] => ⟨[],[]⟩
+  | i::is => if accept i then ⟨[],i::is⟩ else (split accept is).keep i
+def found (c : Cut) := c.rest.head?
+
+theorem Cut.halves (p : Nat → Bool) (xs) : xs=(Cut.split p xs).before++(Cut.split p xs).rest := by
+  induction xs with
+  | nil => rfl
+  | cons i is ih =>
+    rw [Cut.split]; split
+    · rfl
+    · exact congrArg (List.cons i) ih
+
+theorem Cut.first (p : Nat → Bool) (xs) : found (Cut.split p xs) = xs.find? p := by
+  induction xs with
+  | nil => rfl
+  | cons i is ih =>
+    simp only [Cut.split,List.find?_cons]
+    cases p i
+    · exact ih
+    · rfl
+
 inductive Walk (d : Links) : Addr → List Nat → Prop where
   | nil : d p=0 → Walk d p []
   | more : d p=encode i → Walk d (.link i) tail → Walk d p (i::tail)
