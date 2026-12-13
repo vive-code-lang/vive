@@ -10,8 +10,6 @@ import Vive.Surface.Frame.Family.Integer
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
-def placeWord (word : String) := placeName word || word.front == '`'
-
 namespace Family
 
 /-- A template reads declaration paths. Actual operands also admit

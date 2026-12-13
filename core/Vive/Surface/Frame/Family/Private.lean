@@ -10,6 +10,7 @@ def privateStem := "vvlocal_"
 abbrev privateName := Identifier.privateName
 
 def placeName (text : String) := Identifier.valid text || privateName text
+def placeWord (word : String) := placeName word || word.front == '`'
 
 /-- Only marked tokens use this lexical namespace. An unescaped
     backtick cannot occur in a quoted symbol. The letter ends the

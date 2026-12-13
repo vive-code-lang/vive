@@ -75,7 +75,7 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
 
 def Symbol (ts : Array Token) (i : Nat) := (Vive.Surface.Frame.placeName ts[i]!.text ∨ ts[i]!.text.front = '`') ∨ Template.Hole ts i
 
-theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
+theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Frame.placeWord,Template.hole_iff]
 
 def Target (ts : Array Token) (i limit head : Nat) :=
   head < limit ∧ Symbol ts head ∧

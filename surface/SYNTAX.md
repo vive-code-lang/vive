@@ -68,6 +68,8 @@ when declaring or reading it. In `` fn read(`true`:word):word => `true` ``,
 the input label is `true`, so `read(true: 9)?` returns 9.
 Inside a fragment, `` `true` := 9 `` binds a private place.
 `guard true` tests the literal and `` dst = `true` `` stores 9.
+Keep the quotes in statements too. For example,
+`` read `out-bytes`[0] u8(start) `` reads one byte into `start`.
 
 For a longer body, put the statements on indented lines.
 This definition produces the same result.

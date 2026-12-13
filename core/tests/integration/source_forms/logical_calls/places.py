@@ -485,6 +485,38 @@ pub fn caller(i:word) -> lo hi original:word
         assert observe(fn, 1) == (10, 22, 1)
         self.check_framed("sourceProgram")
 
+    def test_quoted_column_cells_and_selectors(self):
+        fn = self.export("""record Row view:word derive copy forget
+pub fn caller(k:word):word
+  `left-row` := Row(k)
+  right := Row(1)
+  a b := each [`left-row`.`view` right.view]
+  if all [`left-row` right].`view` == `a` return b
+  return a +% b
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (1, 2)] == [1, 3]
+        self.check_framed("sourceProgram")
+
+    def test_quoted_statement_places(self):
+        fn = self.export("""record Limits lo hi:word derive copy forget
+pub fn caller(edit `out-bytes`:mutbytes, k:word) -> value:word
+  read `out-bytes`[0] u8(start)
+  `range` := Limits(1,3)
+  place `range`(lo hi)
+  `true`:word[2] := [lo,hi]
+  edit `true`[k] as n?
+    n += start
+  first `if`:word := 0
+  if k == 1 then first = `if` = `true`[k]
+  else `if` = `true`[k]
+  write `out-bytes`[1] u8(`if`)
+  value = first
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 2)(10, 0)
+        assert observe(fn, data, 2, 0)[0] == 0 and data[1] == 11
+        assert observe(fn, data, 2, 1)[0] == 13 and data[1] == 13
+        self.check_framed("sourceProgram", "sourceResidentEdit")
+
     def test_quoted_index_and_field_in_place_groups(self):
         fn = self.export("""record Cell view:word derive copy forget
 fn bump(edit left right:word)

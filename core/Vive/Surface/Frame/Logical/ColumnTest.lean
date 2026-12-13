@@ -7,14 +7,14 @@ import Vive.Surface.Syntax.Cursor
 namespace Vive.Surface.Frame.Logical.ColumnTest
 
 def suffix : Parse Nat := do
-  let path ← referenceFields ""
+  let path ← dottedFields identifier ""
   if !path.isEmpty && (← accept "(") then
     expect ")"
     discard (accept "?")
   let op ← peek
   if ["==","!=","<","<=",">",">="].contains op.text then
     discard take
-    if Identifier.valid (← peek).text then discard reference
+    if placeWord (← peek).text then discard (dottedFields identifier (← take).text)
     else
       discard (accept "-")
       discard (number (← take))

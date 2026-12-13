@@ -3917,7 +3917,13 @@ backticks. The quotes preserve the name in the public interface. For
 example, `` fn read(`true`:word):word => `true` `` accepts `read(true: 9)?`
 and returns 9. Quote a place such as `` `if` `` when an expression would
 otherwise start with a keyword. A quoted callee keeps its name in a test,
-even in `` if !try `in`(x) fail ``.
+an outcome match or a parallel call, even in `` if !try `in`(x) fail ``.
+[Worker and task names](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+
+Quoted places have the same roles in a typed group, a finite column, an indexed edit,
+a byte transfer, a host view or an `await`. For example,
+`` first = `if` = 7 `` writes both places, and
+`` write `out-bytes`[1] u8(`if`) `` writes 7 at byte offset 1.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
 
 The same rules hold in a statement fragment. After `` `true` := 9 ``,

@@ -187,7 +187,7 @@ def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
 /-- The marker immediately precedes the statement. An 'else if'
     continues the conditional and uses its own 'then' marker. -/
 def inlineStatement? (line : Array Token) (indented : Bool) :=
-  if !indented && Line.word line 0 "else" && line[1]?.any (fun t => t.text != "if" && placeName t.text) then
+  if !indented && Line.word line 0 "else" && line[1]?.any (fun t => t.text != "if" && placeWord t.text) then
     some 0
   else thenStatement? line indented
 

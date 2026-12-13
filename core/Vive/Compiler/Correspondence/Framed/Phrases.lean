@@ -299,7 +299,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let next := (← peekAt 1).text
   let binding := Frame.localHead (← get) next
   if binding matches .typed _ then return ← locals true
-  if ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
+  if ["read", "write"].contains first && Frame.placeWord next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
   if binding matches .tuple then
     let (targets,fresh) ← Frame.tupleHead

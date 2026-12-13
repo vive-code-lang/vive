@@ -295,7 +295,7 @@ def atom (words : Phrase) (resume : Read Unit := pure ()) : Read Unit := do
   let some first := words.head? | throw "empty statement"
   if let [op,key] := words then
     if op.val.text == "await" then
-      let task ← observation (.name key.val)
+      let task ← observation (.name key.val.placeKey.unquoted)
       effect op.val.toSite "unpack" [task.ticket]
       for src in task.results do effect op.val.toSite "drop" [src]
       return ← resume

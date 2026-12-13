@@ -332,7 +332,7 @@ private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : C
 
 def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit := do
   discard take
-  if placeName (← peekAt 1).text then
+  if placeWord (← peekAt 1).text then
     if ← accept "try" then return ← callMatch t.toSite false block
     if ← accept "parallel" then return ← callMatch t.toSite true block
   let source ← syntaxP valueExpression

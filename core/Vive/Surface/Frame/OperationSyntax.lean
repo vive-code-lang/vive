@@ -62,7 +62,7 @@ def primitiveName (name : String) :=
   else next == "<" || next == "["
 
 def testedOperation (t : Token) (negated : Bool) :=
-  (placeName t.text || t.text.front == '`') && !(negated && t.text == "in")
+  placeWord t.text && !(negated && t.text == "in")
 
 /-- A procedure’s physical frame is selected by invoke. -/
 inductive CallPrefix where
@@ -93,10 +93,10 @@ def CallPrefix.parse (worker := false) : Parse CallPrefix := do
     after `parallel` instead belong to a procedure with that name. -/
 def parallelHead : Parse (Option Site) := do
   let t ← Surface.peek
-  if t.text == "parallel" && placeName (← Surface.peekAt 1).text then
+  if t.text == "parallel" && placeWord (← Surface.peekAt 1).text then
     Surface.syntaxError t "use 'match parallel' for exit patterns or 'invoke parallel' for physical frames"
   unless t.text == "invoke" && (← Surface.peekAt 1).text == "parallel" &&
-      placeName (← Surface.peekAt 2).text do return none
+      placeWord (← Surface.peekAt 2).text do return none
   discard Surface.take
   return some (← Surface.take).toSite
 

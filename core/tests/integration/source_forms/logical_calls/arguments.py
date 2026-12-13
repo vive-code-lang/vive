@@ -19,6 +19,25 @@ class Arguments(Caller):
             self.source.write_text(source.replace(mode + "q)", mode + " q)"))
             self.assert_rejected([VIVE, "check", self.source], "procedure signature for 'set'")
 
+    def test_quoted_worker_and_task(self):
+        fn = self.export("""fn `plus-one`(edit n:word)
+  n +%= 1
+fn `is-one`(n:word)
+  guard n == 1
+pub fn caller(n:word):word !{spawn}
+  left right:word := n
+  invoke parallel `plus-one`(edit left) | `plus-one`(edit right)?
+  scope
+    `if` := spawn `plus-one`(edit right)?
+    await `if`
+  match try `is-one`(left)
+    ok => return right
+    err => return left +% right
+""", [WORD])
+        assert observe(fn, 0)[0] == 2
+        assert observe(fn, 5)[0] == 13
+        self.check_framed("sourceProgram", "sourceTaskObservations")
+
     def test_quoted_outcome_test(self):
         fn = self.export("""fn `guard-value`(n:word)
   guard n == 4

@@ -265,7 +265,7 @@ def assignLocals (first : Token) : Compile Unit := do
     return ← expect ";"
   expect "="
   let mut targets := #[first]
-  while placeName (← peek).text && (← peekAt 1).text == "=" do
+  while placeWord (← peek).text && (← peekAt 1).text == "=" do
     targets := targets.push (← name)
     expect "="
   let e ← prepareSelection (← syntaxP valueExpression)

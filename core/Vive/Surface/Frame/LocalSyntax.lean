@@ -46,13 +46,13 @@ def localHead (c : Cursor) (word : String) : LocalHead := Id.run do
   if word == "," then return .tuple
   if word == "=" || word == ":=" then return if expandsAt ts (next+1) then .tuple else .other
   if let some i := Logical.viewInitializer? ts c.pos then return .typed i
-  let stop := Logical.Calls.through ts.size (fun j => placeName ts[j]!.text) next
+  let stop := Logical.Calls.through ts.size (fun j => placeWord ts[j]!.text) next
   let typed := Logical.typedInitializer? ts (stop-1)
   if stop == next then return typed.elim .other .typed
   let tuple := ts[stop]?.any fun t => t.text == "=" || t.text == ":="
   if !tuple && typed.isNone then return .other
   let head := ts[c.pos]!.text
-  if !placeName head || Logical.Calls.reserved.contains head then return .other
+  if !placeWord head || Logical.Calls.reserved.contains head then return .other
   return typed.elim .tuple .typed
 
 def localAnnotation : Parse (Option String) := do

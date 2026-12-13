@@ -56,7 +56,7 @@ theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k
   cases head with
   | call => exact fits
   | names n =>
-    have one : namePart ts (k+1) := by simp [namePart,symbol,Frame.placeName,h.named]
+    have one : namePart ts (k+1) := by simp [namePart,symbol,Frame.placeWord,Frame.placeName,h.named]
     have two : namePart ts (k+2) := by simp [namePart,h.right,Template.hole_iff.mpr h]
     exact keeps n.names opened fits one two
 

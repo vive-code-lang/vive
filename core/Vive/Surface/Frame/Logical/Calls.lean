@@ -87,7 +87,7 @@ def attached (ts : Array Token) (i : Nat) :=
     | text => !["?","->",";",":="].contains text
 
 def symbol (ts : Array Token) (i : Nat) :=
-  placeName ts[i]!.text || ts[i]!.text.front == '`' || Template.hole ts i
+  placeWord ts[i]!.text || Template.hole ts i
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
@@ -115,7 +115,7 @@ def nameHead (ts : Array Token) (i : Nat) :=
 
 def editHead (ts : Array Token) (i limit : Nat) :=
   recordUpdate ts i limit ||
-    (ts[i]!.text == "edit" && placeName ts[i+1]!.text && (ts.extract i limit).any (·.text == "as"))
+    (ts[i]!.text == "edit" && placeWord ts[i+1]!.text && (ts.extract i limit).any (·.text == "as"))
 
 def first? (ts : Array Token) (start limit : Nat) (bare := nameHead ts start) : Option Nat := do
   let head := callee ts start limit

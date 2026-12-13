@@ -87,7 +87,7 @@ open scoped Vive.Surface.Pass.Recursion in
     field path go through the same resolution before any value is staged. -/
 def tupleHead : Parse (Array Token × Bool) := do
   let mut names := #[]
-  let spaced := placeName (← Surface.peekAt 1).text
+  let spaced := placeWord (← Surface.peekAt 1).text
   let symbols := (← get).values?
   repeat
     let root ← parseName
@@ -96,7 +96,7 @@ def tupleHead : Parse (Array Token × Bool) := do
     let key := if path == root.text then root else {root with text := selectedPath symbols path}
     names := names.push key
     if spaced then
-      unless placeName (← Surface.peek).text do break
+      unless placeWord (← Surface.peek).text do break
     else unless ← Surface.accept "," do break
   let fresh ← Surface.accept ":="
   if fresh then

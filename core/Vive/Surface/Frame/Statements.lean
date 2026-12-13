@@ -213,7 +213,7 @@ mutual
       set {s with pastLabel := true, labelPlaces := labels, labelDuties := duties}
       mark n.toSite n.text
     else if ["read","write"].contains t.text &&
-        placeName next && (← peekAt 2).text == "[" then fieldSequence
+        placeWord next && (← peekAt 2).text == "[" then fieldSequence
     else if binding matches .tuple then tupleAssign t block
     else if t.text == "place" && (next == ".." || placeWord next) then nameFields
     else if projected || (binding matches .store) then store (storeMatch t.toSite block)
@@ -229,7 +229,7 @@ mutual
       discard take; let n ← readLabel; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges
     else if t.text == "static" && next == "bytes" then bindStaticBytes t
-    else if t.text == "edit" && placeName next then discard closure
+    else if t.text == "edit" && placeWord next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
     else if t.text == "using" && next != "(" then usingPlace t closure
     else if t.text == "on" && next == "fail" then readHandler t statement
@@ -238,7 +238,7 @@ mutual
       readMatch t block
     else if t.text == "case" && next != "(" then
       problem t "case must be inside match"
-    else if t.text == "await" && placeName next then Tasks.await t
+    else if t.text == "await" && placeWord next then Tasks.await t
     else if t.text == "scope" && next == "<indent>" then Tasks.scope t statement block
     else if t.text == "retry" then retryBlock t block
     else if t.text == "with" then withBlock contents block

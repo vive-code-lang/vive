@@ -306,7 +306,7 @@ private def matchSubject : Parse (Expr × Option Surface.Token) := do
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false) : Read Unit := do
   if arms.isEmpty then throw "expected a match arm"
   if let marker :: rest@(next :: _) := subject then
-    if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
+    if Surface.Frame.placeWord next.val.text && ["try","parallel"].contains marker.val.text then
       return ← exitCases site rest arms (marker.val.text == "parallel")
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
   let ty := Surface.Frame.unanchored (← (term expr).toInput.typeHint true)

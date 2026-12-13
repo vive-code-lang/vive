@@ -134,7 +134,7 @@ def called (prev : String) :=
 def select (ts : Array Token) (i : Nat) (s : Scope) :=
   let t := ts[i]!
   if !(s.group? matches some .arguments) && (t.text == "for" || t.text == "place") &&
-      ts[i+1]?.any (fun next => placeName next.text || next.text == "..") then t.line
+      ts[i+1]?.any (fun next => placeWord next.text || next.text == "..") then t.line
   else if s.selection == t.line && !["in",":=",";","then","else"].contains t.text then s.selection
   else 0
 

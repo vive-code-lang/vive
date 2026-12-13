@@ -15,11 +15,11 @@ def reserved (word : String) :=
   ["if","in","match","spawn","await","move","edit","take"].contains word
 
 def head (t : Token) :=
-  (Frame.placeName t.text && !reserved t.text) || (t.text.front.isDigit && !t.isDecimal)
+  (Frame.placeWord t.text && !reserved t.text) || (t.text.front.isDigit && !t.isDecimal)
 
 def member (ts : Array Token) (start i : Nat) : Bool :=
-  ts[i]!.text == "." && start < i && Frame.placeName ts[start]!.text &&
-    ts[i+1]?.any (fun t => Identifier.valid t.text)
+  ts[i]!.text == "." && start < i && Frame.placeWord ts[start]!.text &&
+    ts[i+1]?.any (fun t => Frame.placeWord t.text)
 
 @[inline] def separated (ts : Array Token) (i : Nat) : Bool :=
   let item := ts[i]!
