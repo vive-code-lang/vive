@@ -98,17 +98,19 @@ The two individual trials succeed and the joint check rejects the batch.
 An edit can start on a logical function's first line and continue
 through its body. To bind a frequently used input field, propose the
 opening and its uses in one span. For example, replace
-`fn width row:&Bounds -> n:word = row.last - row.first` with
-`fn width row(first last):&Bounds -> n:word = last - first`.
+`fn width(row:&Bounds):word => row.last - row.first` with
+`fn width(row(first last):&Bounds):word => last - first`.
 The compiler reads the new header with the original namespace,
 type names and parameter defaults at each use of the declaration.
 The parameter names, types, permissions, results and refusal
 signature must match. Existing names at labels must still refer
 to the same places. An unchanged fragment between the opening
 and a field access can stay in the span if every changed line
-has a unique authored location in each expansion. A header produced
-by template substitution or deindentation is excluded from these
-first-line trials.
+has a unique authored location in each expansion. Inside a namespace,
+keep the group's indentation on each new line in the replacement.
+You may start the span at the header's first token or include its
+leading spaces. Headers containing substituted tokens still need a
+full package edit.
 
 ## Edit several definitions together
 

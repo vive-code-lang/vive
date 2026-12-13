@@ -172,6 +172,24 @@ private def Candidate.column? (edit : Candidate) (site : Surface.Frame.RowOrigin
     else guard (col + edit.original.length ≤ s.start || s.removed == s.inserted)
   return col
 
+/-- Deindentation removes only a prefix. A generated token can
+    carry bindings that cannot be recovered by reading a new header. -/
+private def margin? (site : Surface.Frame.RowOrigin) : Option Nat := do
+  guard (site.changes.all fun s => s.start == 0 && s.inserted == 0)
+  return site.column 1 - 1
+
+private def Candidate.dedent? (edit : Candidate) (margin : Nat) : Option Candidate := do
+  if margin == 0 then return edit
+  let strip := fun (text : String) => do
+    let rows ← (text.splitOn "\n").zipIdx.mapM fun (line,i) => do
+      let n := if i == 0 then margin - edit.column else margin
+      if i != 0 && line.isEmpty then return line
+      let spaces := line.take n
+      guard (spaces.length == n && spaces.toList.all Char.isWhitespace)
+      return line.drop n
+    return "\n".intercalate rows
+  return {edit with column := edit.column - margin, original := ← strip edit.original, text := ← strip edit.text}
+
 /-- An unchanged fragment can expand between the header and a field read.
     Match each changed line at its unique authored site in the expanded body. -/
 private def Candidate.mapped? (edit : Candidate) (ctx : Source.Bodies.Context) (source : String)
@@ -189,7 +207,7 @@ private def Candidate.mapped? (edit : Candidate) (ctx : Source.Bodies.Context) (
     let mut text := line
     if origin.file == site.file then
       if let some (x,y) := changed[origin.number]? then
-        guard (!found.contains origin.number && origin.changes.isEmpty)
+        guard (!found.contains origin.number && margin? origin == margin? site)
         let i := if origin.number == site.number then edit.column else 0
         guard (i <= line.length && (line.drop i).startsWith x)
         text := splice line i x.length y
@@ -280,11 +298,16 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
     for edit in candidates do
       if !(reads.getD edit.id .same).accepted then continue
       let verdict := Id.run do
-        if i == 0 && !site.changes.isEmpty then
+        let margin := margin? site
+        if i == 0 && margin.isNone then
           return reject "mapping" "Expansion changed the header. Check this edit in the full package."
-        let some col := edit.column? site |
-          return reject "mapping" "Expansion replaced part of the span. Try editing the literal text around it."
-        let start := doc.starts[i]! + col
+        let projected := match margin with
+          | some n => edit.dedent? n
+          | none => (edit.column? site).map fun col => {edit with column := col}
+        let some edit := projected |
+          return reject "mapping" (if margin.isSome then "Keep the group's indentation on each line."
+            else "Expansion replaced part of the span. Try editing the literal text around it.")
+        let start := doc.starts[i]! + edit.column
         let stop := start + edit.original.length
         let endOfRow := doc.starts[i+1]?.getD (doc.characterLength+1)
         let src := if start < endOfRow && stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
@@ -310,7 +333,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
         let sites := if removed == 1 && added == 1 && site.fragment.isSome &&
             edit.text.length != edit.original.length then
           -- A private name later on this line still belongs to the original token.
-          let delta : Surface.Frame.Replacement := {start := col, removed := edit.original.length, inserted := edit.text.length}
+          let delta : Surface.Frame.Replacement := {start := edit.column, removed := edit.original.length, inserted := edit.text.length}
           ctx.sites.set! first {site with changes := delta :: site.changes}
         else if ctx.sites.isEmpty || removed == added then ctx.sites else
           ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size

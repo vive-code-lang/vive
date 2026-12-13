@@ -10,12 +10,12 @@ def replacements(directory):
     first = root / 'first.vive'
     source = '''# αβ
 places item:u8
-pub fragment Reply()
+pub fragment Reply(syntax item)
   let item:u8
   item = 7
   return item
 pub fn narrow() -> n:word
-  expand Reply()
+  expand Reply(item)
 pub fn choose(flag:word) -> out:word
   if (flag != 0) return 2
   let x:word
@@ -47,13 +47,20 @@ pub fn read(row, ..Filter) -> n:word
   checked:
   return row.first & mask
 pub fn use_bounds(row, ..Filter) -> n:word => read(..)?
+namespace lane
+  signature: input:&Row
+  pub fn read(input, ..Filter):word
+    expand CheckMask(mask)
+    let x:word
+    x = input.first & mask
+    return x
 record Slot<T> first:T derive copy forget
 fn slot<T>(row:&Slot<T>) -> n:T => row.first
 static for name scalar in [tiny u8, big word]
   pub fn name(r:&Slot<scalar>) -> value:scalar => slot(r)?
 '''
     first.write_text(source)
-    (root / 'second.vive').write_text('import first (Reply)\nplaces item:word\npub fn wide() -> n:word\n  expand Reply()\n')
+    (root / 'second.vive').write_text('import first (Reply)\nplaces item:word\npub fn wide() -> n:word\n  expand Reply(item)\n')
     (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n')
 
     def span(before, after):
@@ -114,6 +121,19 @@ static for name scalar in [tiny u8, big word]
     report = invoke(*args, '--explain')
     assert report['trials'] == [True, True] and report['selected'] == [0, 1], report
     assert not report['joint'] and report['reason'] and not report['reasons'], report
+
+    header = source[source.index('  pub fn read(input'):source.index('record Slot')]
+    opened = header.replace('read(input', 'read(input(first)').replace('input.first', 'first')
+    changes.write_text(json.dumps([
+        span(header, opened),
+        span('read(input, ..Filter):word', 'read(input, ..Filter):u8'),
+        span('    let x:word\n    x = input.first & mask', '    x := input.first & mask'),
+        span(header, opened.lstrip()),
+    ]))
+    report = invoke(*args, '--explain')
+    assert report['trials'] == [True, False, True, False] and report['joint'], report
+    assert report['reasons']['1']['kind'] == 'header', report
+    assert report['reasons']['3']['kind'] == 'mapping', report
 
 
 if __name__ == "__main__":
