@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.receipts import frozen_sources
+
 r = import_module('surface.tests.host-ordering.algorithm.ablation.run_main')
 e, c = r.e, r.c
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -18,8 +20,10 @@ REVISION, BUILD = '1' * 40, '2' * 40
 class AblationMainRunner(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Only synthetic owned receipts go here; private state is external.
-        (r.ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
+        pins = r.c.receipt_freezes({"native_backend": "c"})
+        inputs = ((name, r.c.frozen_text(name, pin)) for name, pin in pins.items())
+        cls.enterClassContext(frozen_sources(r, inputs=inputs))
+        (r.ROOT / ".local/object-model-research").mkdir()
 
     def invoke(self, directory, failure=None, environment=None, actor_reply=None):
         objects = {name: format(i + 10, '040x') for i, name in enumerate(e.DEPENDENCIES)}

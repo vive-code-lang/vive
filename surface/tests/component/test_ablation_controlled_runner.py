@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.receipts import frozen_sources
+
 h = import_module('surface.tests.component.test_ablation_controlled_receiver')
 r = import_module('surface.tests.host-ordering.algorithm.ablation.run_controlled')
 e = h.e
@@ -16,8 +18,10 @@ e = h.e
 class ControlledLaunchBarriers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Only synthetic owned receipts go here; private state is external.
-        (r.ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
+        pins = r.c.receipt_freezes({"native_backend": "c"})
+        inputs = ((name, r.c.frozen_text(name, pin)) for name, pin in pins.items())
+        cls.enterClassContext(frozen_sources(r, inputs=inputs))
+        (r.ROOT / ".local/object-model-research").mkdir()
 
     def test_prerequisite_and_fresh_identity_stop_before_provider_execution(self):
         for case in ('changed-shared-object', 'changed-tool-identity'):
@@ -66,7 +70,7 @@ class ControlledLaunchBarriers(unittest.TestCase):
                     self.assertIn('fresh tool identity differs', report['error'])
 
     def test_fake_process_failure_retains_partial_streams_without_running_tools(self):
-        with tempfile.TemporaryDirectory(prefix='synthetic-ablation-controlled-', dir=e.ROOT / '.local/object-model-research') as directory:
+        with tempfile.TemporaryDirectory(prefix='synthetic-ablation-controlled-', dir=r.ROOT / '.local/object-model-research') as directory:
             output = Path(directory) / 'run'
             error = subprocess.TimeoutExpired(['git'], 30, output='partial output', stderr='partial error')
             with patch.object(r, 'run_process', side_effect=error), patch('sys.stderr', new_callable=io.StringIO):
@@ -80,10 +84,10 @@ class ControlledLaunchBarriers(unittest.TestCase):
             self.assertEqual(report['git_commands'][0]['outcome'], 'TimeoutExpired')
 
     def test_prior_retained_newline_changes_are_not_normalized_away(self):
-        with tempfile.TemporaryDirectory(prefix='synthetic-ablation-prior-', dir=e.ROOT / '.local/object-model-research') as directory:
+        with tempfile.TemporaryDirectory(prefix='synthetic-ablation-prior-', dir=r.ROOT / '.local/object-model-research') as directory:
             root = Path(directory); path = root / 'source.vive'
             path.write_bytes(b'line\r\n'); path.chmod(0o644)
-            receipt = dict(artifacts_relative=root.relative_to(e.ROOT).as_posix(), artifacts=[], source_files=[],
+            receipt = dict(artifacts_relative=root.relative_to(r.ROOT).as_posix(), artifacts=[], source_files=[],
                 protection={'$RUN_ROOT/source.vive': dict(mode='0644', text='line\n')})
             with self.assertRaises(ValueError): r.verify_main_files(receipt)
 

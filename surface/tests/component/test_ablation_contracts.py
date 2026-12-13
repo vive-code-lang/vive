@@ -101,15 +101,16 @@ class AblationContracts(unittest.TestCase):
         self.assertEqual([row['path'] for row in contracts.provider_sources()], [contracts.PROVIDER, contracts.HOST])
 
     def test_real_frozen_files_and_owned_filesystem_corruptions(self):
-        self.assertEqual(contracts.validate_materialization('A3'), contracts.arm_sources('A3'))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             rows = contracts.arm_sources('A0M')
             common = [contracts._record(path, path) for path in (contracts.PROVIDER, contracts.HOST, contracts.WRAPPERS)]
-            for row in rows + common:
+            paired = contracts.arm_sources('A3')
+            for row in rows + paired + common:
                 path = root / row['path']
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(row['text']); path.chmod(0o644)
+            self.assertEqual(contracts.validate_materialization('A3', root), paired)
             self.assertEqual(contracts.validate_materialization('A0M', root), rows)
             marker = root / rows[1]['path']
             marker.chmod(0o600)

@@ -6,15 +6,17 @@ from unittest.mock import patch
 
 
 @contextmanager
-def frozen_sources(evidence, *runners):
+def frozen_sources(evidence, *runners, inputs=None):
     """Give a simulated run the files its recorded revision actually contained."""
     with TemporaryDirectory() as d:
         root = Path(d).resolve()
         (root / ".local").mkdir()
-        for name in evidence.FREEZES:
+        if inputs is None:
+            inputs = ((name, evidence.frozen(name)) for name in evidence.FREEZES)
+        for name, text in inputs:
             path = root / name
             path.parent.mkdir(exist_ok=True, parents=True)
-            path.write_text(evidence.frozen(name))
+            path.write_text(text)
         with ExitStack() as patches:
             for module in (evidence, *runners):
                 patches.enter_context(patch.object(module, "ROOT", root))
