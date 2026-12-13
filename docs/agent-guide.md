@@ -2,11 +2,11 @@
 
 Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
-**By task.** Procedures §§2–4 · loans §5 · bytes and sequences §§6–7 · owners and collections §§8–9 · interfaces and templates §§10–11 · I/O and workers §12 · domains and exit handling §§13–14 · Core §15 · packages and C/C++ §16 · diagnostics §17.
+Sections 2–4 cover procedures, 5 loans, 6–7 bytes and sequences, 8–9 owners and collections, 10–11 interfaces and templates, 12 I/O and workers, 13–14 domains and exits, 15 Core, 16 packages and C/C++, 17 diagnostics.
 
 ## 1. Choose a source form and run it
 
-Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
+Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel needs no Lean. Full proofs require a checkout.
 
 Use `fn` for typed code, `proc` for physical slots and continuations. Export with `pub`. Add `vive.toml` for packages.
 
@@ -1694,7 +1694,7 @@ For `type Rows = owner[4]`, `locals p:array<Rows,prefix>` owns a prefix. `array.
 Generated headers group slots by type and mode. `?` marks one vacancy. `read` forbids writes. `val` edits a copy. `edit state:State` updates a retained object. `edit:word` names a slot. A typed list can include `@tx` or `%Message.empty`. Use `in` for untyped slots. `in x y:word` leaves x vacant. `=` preserves **liveness**. Values can change. Delay success-only writes.
 
 - `bytes.len n src` counts octets. `bytes.load x src i ?` and `bytes.store dst i x ?` access one. `bytes.read x src i u32be ?` and `bytes.write dst i u32be x ?` use byte offsets. Stores check extent and value first.
-- `owner.new data n ?` allocates n words. `owner.store data i x ?` writes a word. Read with `owner.load x data i ?` or `ref.load x loan i ?` on a shared reference. `drop data` disposes of a live owner.
+- `owner.new data n ?` allocates n words. Write with `owner.store data i x ?`. Read with `owner.load x data i ?` or shared `ref.load x loan i ?`. Release with `drop data`.
 
 `transfer.vive`
 
