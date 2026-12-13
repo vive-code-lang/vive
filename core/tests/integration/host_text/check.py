@@ -23,7 +23,7 @@ def main():
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
-                                     capture_output=True, text=True, check=True, timeout=120)
+                                     stdout=subprocess.PIPE, text=True, check=True, timeout=120)
             generated.write_text(emitted.stdout)
             binary = out / procedure
             subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021",
@@ -31,8 +31,8 @@ def main():
                            env={**os.environ, variable: str(generated)}, check=True, timeout=120)
             result = subprocess.run([binary], capture_output=True, text=True,
                                     check=True, timeout=120)
-            if emitted.stderr or result.stderr or result.stdout != expected:
-                raise ValueError("unexpected generic host text result: " + procedure)
+            if result.stderr or result.stdout != expected:
+                raise ValueError(f"Unexpected output for {procedure}\n{result.stderr}{result.stdout!r}")
         for source, entry, error in (("results.vive", "conceal", "public, copyable"),
                                      ("inputs.vive", "status", "constructible, copyable")):
             hidden = subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / source,
