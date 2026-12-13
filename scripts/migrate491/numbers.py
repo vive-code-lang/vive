@@ -5,7 +5,8 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from .captures import insert_inputs, parameter_range, syntax_names, syntax_scope
+from .captures import syntax_names, syntax_scope
+from .template_inputs import insert_inputs, parameter_range
 from .templates import argument_start
 
 _PROPERTIES = {"min", "max", "bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
@@ -182,6 +183,48 @@ def shared_value(src, instances):
     return value
 
 
+def _template_input(provider, head, base, actual, rows, partial):
+    key = head, tuple(actual.items()), partial.site if partial else None
+    if key in provider.instance_inputs:
+        return provider.instance_inputs[key]
+    if shared := provider.shared_templates.get(head[1]):
+        name = actual[shared.site]
+        bound = {t.text for t in provider.tokens if provider.template_lines.get(t.line, t.line) == head[1]}
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*", name) and name not in bound:
+            shared.supply(head, ["syntax " + name], lambda site: [actual[site]])
+            provider.instance_inputs[key] = name
+            return name
+    used = {t.text for t in provider.tokens} | set(provider.instance_inputs.values())
+    name, index = base, 1
+    while name in used:
+        name, index = f"{base}{index}", index + 1
+    if partial:
+        # Each selected fragment constrains only the callers that reached it.
+        # A selector that needs no width ignores the extra syntax.
+        for formal, fields in partial.widths:
+            if all(fields.get(site, v) == v for site, v in actual.items()):
+                fields.update(actual)
+                return formal
+        partial.widths.append((name, actual))
+        fields = actual
+        actual = {site: lambda site=site: fields.get(site, "word") for site, _ in partial.selections}
+    provider.instance_inputs[key] = name
+    row = rows[head]
+    first, end = parameter_range(row)
+    family = row[first - 2].text == "family"
+    row = row[:end]
+    front = any(t.text == "=" for t in row[first:])
+    insert_inputs(provider, row, first, [name if family else "syntax " + name], front)
+    for site, value in actual.items():
+        args = rows[site]
+        first = argument_start(args)
+        file = provider.files[site[0]]
+        if isinstance(value, _Encoding):
+            value = value.argument(file, args, first, provider, row)
+        insert_inputs(file, args, first, [value], front)
+    return name
+
+
 def instance_arguments(src, requests):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
@@ -193,7 +236,7 @@ def instance_arguments(src, requests):
         for call, (owner, (header, bindings)) in chain(file.trace("family_use"), file.trace("fragment_use")):
             calls[Path(file.locate(owner)), header].add(((file.path, call), tuple(sorted(dict(bindings).items()))))
 
-    def select(provider, pos, base, instances):
+    def select(provider, pos, base, instances, branch=None):
         common = set.intersection(*({key + suffix for key, arg in use.bindings for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
                                     for use, values in instances.items()))
@@ -201,13 +244,21 @@ def instance_arguments(src, requests):
             return common.pop()
         head = provider.path, provider.template_lines.get(provider.position(pos)[0])
         observed = {(u.site, u.bindings) for u in instances}
+        shared = provider.shared_templates.get(head[1])
+        partial = None
         if not calls[head] or calls[head] != observed:
-            provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
-            return
+            if branch and base == "operand_type":
+                plan, leaf = branch
+                needed = {k for k, targets in plan.selections.items() if leaf in targets}
+                if calls[head] == plan.selections.keys() and needed == observed:
+                    partial = plan
+            if partial is None:
+                provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
+                return
         inputs = defaultdict(dict)
         for use, values in instances.items():
             inputs[use.site].setdefault(use.parent, set()).update(values)
-        actual = []
+        actual = {}
         for site, parents in sorted(inputs.items()):
             caller = src.files[site[0]]
             value = shared_value(caller, parents)
@@ -217,31 +268,12 @@ def instance_arguments(src, requests):
                 if None in parents:
                     provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
                     return
-                value = select(caller, rows[site][0].start, base, parents)
+                target = (shared, head) if shared and shared.site == site else None
+                value = select(caller, rows[site][0].start, base, parents, target)
                 if value is None:
                     return
-            actual.append((site, value))
-        key = head, tuple(actual)
-        if key not in provider.instance_inputs:
-            used = {t.text for t in provider.tokens} | set(provider.instance_inputs.values())
-            name, index = base, 1
-            while name in used:
-                name, index = f"{base}{index}", index + 1
-            provider.instance_inputs[key] = name
-            row = rows[head]
-            first, end = parameter_range(row)
-            family = row[first - 2].text == "family"
-            row = row[:end]
-            front = any(t.text == "=" for t in row[first:])
-            insert_inputs(provider, row, first, [name if family else "syntax " + name], front)
-            for site, value in actual:
-                args = rows[site]
-                first = argument_start(args)
-                file = src.files[site[0]]
-                if isinstance(value, _Encoding):
-                    value = value.argument(file, args, first, provider, row)
-                insert_inputs(file, args, first, [value], front)
-        return provider.instance_inputs[key]
+            actual[site] = value
+        return _template_input(provider, head, base, actual, rows, partial)
 
     return {role: value for role, request in requests.items()
             if (value := select(src, *request)) is not None}

@@ -26,7 +26,7 @@ def rewrite(src):
     for line, col, paren, required, keys in src.trace("template_ranges"):
         # A trailing draft default was forwarded too. Preserve that choice
         # with explicit operands, keeping the marker for any required prefix.
-        names = ([".."] if required else []) + keys
+        names = ([".."] if required or line in src.shared_markers else []) + keys
         spelling = (", " if paren else " ").join(names) if keys else ".."
         pos = src.offset(line, col)
         ranges.setdefault(pos, set()).add(src.forwarded_heads.get(pos, spelling))
@@ -111,6 +111,12 @@ def _orders(row, first, header, mixed, actuals):
     ordered = sorted(keys, key=lambda k: k not in shared)
     if not fixed or ordered == keys:
         return
+    if move := move_defaults(row, first, header, keys, ordered):
+        yield fixed + added + ordered, move
+
+
+def move_defaults(row, first, header, keys, ordered):
+    """Move complete, independent defaults with their nested source edits."""
     bounds = []
     for key in keys:
         prev = row[row.index(header[key])-1]
@@ -119,13 +125,13 @@ def _orders(row, first, header, mixed, actuals):
     bounds.append(row[-1].start if parens else row[-1].end)
     cells = dict(zip(keys, pairwise(bounds)))
     for k, (_, stop) in cells.items():
-        if any(t.text in defaulted for t in row if header[k].end <= t.start < stop):
+        if any(t.text in keys for t in row if header[k].end <= t.start < stop):
             return
 
     def move(render):
         return "".join(render(*cells[k]) for k in ordered)
 
-    yield fixed + added + ordered, (bounds[0], bounds[-1], move)
+    return bounds[0], bounds[-1], move
 
 
 def lexical_defaults(src, row, first, inputs, rows, private, mixed):

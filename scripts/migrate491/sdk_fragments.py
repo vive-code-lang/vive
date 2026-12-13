@@ -4,8 +4,9 @@ from itertools import groupby
 from pathlib import Path
 import re
 
-from .captures import Fragment, insert_inputs, operands, worker_sites
+from .captures import Fragment, operands, worker_sites
 from .draft import _run
+from .template_inputs import insert_inputs
 
 
 def _apply(src, row, gap, before, after, slots, rebound):

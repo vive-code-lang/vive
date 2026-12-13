@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from . import templates
+from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
 
 @dataclass
@@ -44,31 +45,6 @@ class Fragment:
         return changed
 
 
-def parameter_range(row):
-    first = next(i for i, t in enumerate(row) if t.text in ("fragment", "family")) + 2
-    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
-    return first, end
-
-
-def insert_inputs(src, row, first, values, front):
-    parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
-    if parens:
-        gap = ", " if len(row) > first + 2 else ""
-        pos = row[first].end if front or not gap else row[-1].start
-        prefix, separator, suffix = ("", ", ", gap) if front else (gap, ", ", "")
-    else:
-        pos = row[first-1].end if front else row[-1].end
-        prefix, separator, suffix = " ", " ", ""
-    # Captures and numeric types can supply inputs to the same empty call.
-    left, right = src.added_inputs.setdefault(pos, ([], []))
-    if not (left or right):
-        def render(_):
-            inputs = (v() if callable(v) else v for v in left + right)
-            return prefix + separator.join(inputs) + suffix
-        src.replace(pos, pos, render, order=-2 if front else 1)
-    (left if front else right).extend(values)
-
-
 def _expose(fragment, src, row, rows, gaps, scopes):
     for site, name in sorted(fragment.literal_reads):
         provider, tokens = rows[site]
@@ -104,6 +80,9 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         roles = dict(zip(names, inputs))
         for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed):
             _insert_around(*plan)
+        return
+    if shared := src.shared_templates.get(row[0].line):
+        shared.supply((src.path, row[0].line), inputs, lambda _: names)
         return
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
@@ -640,6 +619,7 @@ def rewrite(files, sdk=()):
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
+    shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.conflicts or fragment.scratch or fragment.literal_reads:
             _expose(fragment, *rows[site], rows, gaps, scopes)

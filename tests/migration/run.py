@@ -41,6 +41,7 @@ OUTCOMES = {
     "parameter_capture": 309,
     "field_reads": 411,
     "fragment_bindings": 64,
+    "fragment_choice": 5,
     "field_capture": 12,
     "lanes": 5,
     "lengths": 1212,

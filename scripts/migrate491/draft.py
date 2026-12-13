@@ -61,6 +61,8 @@ class Draft(Source):
         self.added_inputs = {}
         self.template_lines = {}
         self.fragment_inputs = set()
+        self.shared_templates = {}
+        self.shared_markers = set()
         self.instance_inputs = {}
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.origins = report["origins"]
