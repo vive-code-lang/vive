@@ -1,0 +1,54 @@
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -343,4 +343,34 @@
+   return destinations
+ 
++private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
++    (frame tested : Bool) : Compile Unit := do
++  let state ← get
++  let fields := if frame then c.frame.formals else c.inputs
++  let cuts := tested && args.any fun a => (inputOperand a).1 matches .window ..
++  unless cuts || ((frame || fields.any (·.byValue)) && args.any mayEdit) do return
++  let edits ← InputEdits.collect state.path (editedOperands none) args
++  let mut delayed := false
++  let mut kinds := #[]
++  for a in args, f in fields, i in [:args.size] do
++    let (e,mark) := inputOperand a
++    let place := (placePath e).map fun (n,fs) => state.path (".".intercalate (n.text :: fs))
++    let window := e matches .window ..
++    let scalar := (← placeType (place.getD "")).any state.isScalar
++    let read_ := c.mode f == .read || f.byValue
++    let changed := place.any fun x => edits.toList.any fun (name,j) => i < j && name.any fun y =>
++      x == y || x.startsWith (y ++ ".") || y.startsWith (x ++ ".")
++    let held := !frame && (scalar || (← placeType (place.getD "")).any state.calls.abstractInput)
++    let readLater := read_ && mark.isEmpty && changed
++    delayed := delayed || (readLater && !held && (scalar || f.byValue))
++    let kind := if window then "window" else if readLater && held then "value"
++      else if place.isSome || (e matches .literal .. | .boolean ..) then "place"
++      else if read_ && mark.isEmpty then "value" else "selected"
++    kinds := kinds.push (kind,f.type.getD "")
++  if delayed || cuts then
++    let site := (state.cursor.path,t.line,t.column)
++    let data := Lean.Json.mkObj [("late",Lean.toJson delayed),("tested",Lean.toJson cuts),("inputs",Lean.toJson kinds)]
++    let event := Lean.Json.arr #[Lean.toJson "call_order",Lean.toJson site,data]
++    dbg_trace ("VIVE491 " ++ event.compress)
++
+ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
+     (expected : Option String := none)
+@@ -348,4 +378,5 @@
+   let ⟨t,_,callee⟩ := call
+   let args ← call.operands
++  reportOrder t callee args false test?.isSome
+   let hints ← if !callee.typeParams.isEmpty then do
+     let results ← match dests with
+@@ -470,4 +501,10 @@
+     unless args.length == formals.size do problem target "supply every frame position for this call"
+     callee? := some c
++  if let some c := known then
++    let exprs := args.toArray.map fun arg => match arg.value with
++      | .place n => Expr.name (target.toSite.token n)
++      | .window n a b => Expr.window (.name (target.toSite.token n)) target.toSite a b
++      | .resident e => e
++    reportOrder target c exprs true ((← peek).text != "?")
+   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
+   let mut saved : WindowCaptures := {}
