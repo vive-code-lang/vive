@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, DequeEntry, deque_close, deque_len, deque_open)
+import std.deque_storage (Deque, DequeEntry, deque_close, deque_len, deque_open)
 import std.iter_steps (IterSteps)
 
 # The half-open logical interval belongs to this cursor until it closes.
