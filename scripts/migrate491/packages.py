@@ -102,7 +102,7 @@ def public_siblings(manifest, roots, files):
                   if any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
 
 
-def manifest(src, additions=(), files=None):
+def manifest(src, additions=(), files=None, dependencies=()):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
@@ -141,10 +141,14 @@ def manifest(src, additions=(), files=None):
         except ValueError as e:
             src.review(base, str(e))
             return
-    if additions and std is None:
+    edges = dict(dependencies)
+    if additions:
+        edges["std"] = {"modules": additions}
+    for name in sorted(edges.keys() - data.get("dependencies", {}).keys()):
         nl = "\r\n" if "\r\n" in src.text else "\n"
-        lines = ["", "[dependencies.std]", "modules = " + json.dumps(additions), ""]
-        src.replace(len(src.text), len(src.text), nl.join(lines))
+        key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
+        fields = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
+        src.replace(len(src.text), len(src.text), nl.join(["", f"[dependencies.{key}]", *fields, ""]))
     if "language" not in data.get("package", {}):
         src.review(0, 'declare language = "1" in a [package] table')
     if "templates" in data.get("package", {}) or any(

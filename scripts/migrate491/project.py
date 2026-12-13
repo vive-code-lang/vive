@@ -1,6 +1,7 @@
 """Resolve package sources, including selected dependencies, with the draft tools."""
 from collections import defaultdict
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -28,6 +29,31 @@ def requests(draft, root, features):
                    features=package.features, exports=list(package.exports))
 
 
+class Selections:
+    """Make the used members of a draft dependency closure direct imports."""
+
+    def __init__(self, draft, directory):
+        self.draft, self.directory = draft, directory
+        self.modules = set()
+        self.dependencies = {}
+
+    def use(self, provider, module):
+        root = Path(provider["directory"])
+        if root == self.draft / "core/std":
+            self.modules.add(module.removeprefix("std."))
+            return
+        name = provider["identity"].split("@")[0]
+        if root == self.draft / "core/packages" / name:
+            edge = {"sdk": True}
+        else:
+            manifest = Path(provider["manifest"])
+            path = root if manifest.name == "vive.toml" else manifest
+            edge = {"path": os.path.relpath(path, self.directory)}
+        if provider["features"]:
+            edge["features"] = provider["features"]
+        self.dependencies[name] = edge
+
+
 def _standard_module(file):
     return "std." + ".".join(file.with_suffix("").parts)
 
@@ -53,21 +79,21 @@ def providers(catalogs, packages, draft):
                 for origin in origins:
                     # Prefer the definition to any re-export when both are selected.
                     if origin == path or origin not in result[name]:
-                        result[name][origin] = module
+                        result[name][origin] = module, package
         if root == draft / "core/std":
             # A draft caller could reach an indirectly loaded file without
             # a public edge. Select its defining module in that case.
             for path, names in exports.items():
                 module = _standard_module(Path(path).relative_to(root))
                 for name in names:
-                    result[name].setdefault(path, module)
+                    result[name].setdefault(path, (module, package))
         else:
             for path, name in catalog["members"]:
-                result[name].setdefault(path, key.split("@")[0])
+                result[name].setdefault(path, (key.split("@")[0], package))
     return result
 
 
-def import_dependencies(src, routes):
+def import_dependencies(src, routes, selection):
     """Spell dependency names that were available without an import."""
     from .collections import renamed
 
@@ -95,23 +121,26 @@ def import_dependencies(src, routes):
             origin = next(iter(choices))
         if origin not in explicit and origin in choices:
             member = renamed(src, origin, name)
-            src.dependency_names[name] = choices[origin] + "." + member
-            selected[choices[origin]].add(member if member == name else f"{member} as {name}")
+            module, package = choices[origin]
+            selection.use(package, module)
+            src.dependency_names[name] = module + "." + member
+            selected[module].add(member if member == name else f"{member} as {name}")
     src.dependency_imports = selected
-    return {key[4:] for key in selected if key.startswith("std.")}
 
 
-def qualify_imports(src, report, roots):
+def qualify_imports(src, report, packages, selection):
     for row in report["tree"]["imports"]:
         target = report["modules"].get(row["alias"]["text"])
         if not target:
             continue
         identity, module = target
         package = identity.split("@")[0]
-        if roots[identity] == src.draft / "surface/std":
+        provider = packages[identity]
+        if Path(provider["directory"]) == src.draft / "surface/std":
             src.value_modules[row["path"]["text"]] = module
             continue
         name = module if package == "std" else package + "." + module
+        selection.use(provider, name)
         src.dependency_names[row["alias"]["text"] + "."] = name + "."
         src.module_routes[row["path"]["text"]] = name
 
@@ -143,7 +172,7 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    manifests = {Path(r["manifest"]): set() for r in local}
+    manifests = {Path(r["manifest"]): Selections(draft, r["directory"]) for r in local}
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):
@@ -191,7 +220,7 @@ def observe_project(path: Path, draft: Path, features=()):
             if tree := info.get("migration"):
                 src.signatures.extend(tree.pop("api"))
                 tree["exports"] = package["exports"]
-                qualify_imports(src, tree, roots)
+                qualify_imports(src, tree, packages, manifests[manifest])
             src.module_prefix = modules.get(file, "")
 
     # Relative filenames in a mixed module refer to the active package's root.
@@ -206,7 +235,7 @@ def observe_project(path: Path, draft: Path, features=()):
         traces.append((name, site, payload))
     collect(sources, traces)
     for src in sources.values():
-        manifests[src.manifest].update(import_dependencies(src, dependencies[src.manifest]))
+        import_dependencies(src, dependencies[src.manifest], manifests[src.manifest])
     for package in local:
         bind(package, sources)
     return manifests, sources

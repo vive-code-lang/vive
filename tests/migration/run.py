@@ -51,7 +51,13 @@ def packages(work, draft, vive):
     helper, app = work / "helper", work / "app"
     helper.mkdir()
     app.mkdir()
-    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n')
+    limits = work / "limits"
+    limits.mkdir()
+    (limits / "range.toml").write_text('[package]\nname = "limits"\nversion = "1"\nsources = []\n'
+                                       '[features.small]\nsources = ["ceiling.vive"]\n')
+    (limits / "ceiling.vive").write_text("fn ceiling():word => 99\n")
+    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n'
+                                      '[dependencies]\nlimits = { path = "../limits/range.toml", features = ["small"] }\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
@@ -60,7 +66,7 @@ def packages(work, draft, vive):
                                      "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
-                                  '  n := ascii_decimal("36", 99)?\n'
+                                  '  n := ascii_decimal("36", ceiling()?)?\n'
                                   "  invoke bump n y ?\n"
                                   "  Twice y\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"

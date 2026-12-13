@@ -44,13 +44,13 @@ def propose(paths, draft, features=(), libraries=()):
     for src in files.values():
         modules = rewrite(src)
         if manifests and modules:
-            manifests[src.manifest].update(modules)
+            manifests[src.manifest].modules.update(modules)
             if "result" in modules:
                 src.dependency_names["Result"] = "std.result.Result"
     files = files.copy()
-    for path, modules in manifests.items():
+    for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src, sorted(modules), files)
+        packages.manifest(src, sorted(selection.modules), files, selection.dependencies)
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 
