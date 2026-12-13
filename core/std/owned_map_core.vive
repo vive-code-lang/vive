@@ -144,10 +144,11 @@ pub opaque record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
 namespace map_into
   static for field Mode Item Other left right in MapProjections
-    pub fn {field}s<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnly{Mode}> ! table
+    pub type HashMapInto{Mode}<K,V> = HashMapIntoProjection<K,V,MapOnly{Mode}>
+    pub fn {field}s<K,V>(take table:HashMap<K,V>) -> iter:HashMapInto{Mode}<K,V> ! table
       invoke iter table iter.inner?
 
-    pub fn {field}s_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnly{Mode}>) -> item:Item
+    pub fn {field}s_next<K,V>(edit iter:HashMapInto{Mode}<K,V>) -> item:Item
       invoke next iter.inner left right?
       drop(other)
 

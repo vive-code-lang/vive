@@ -193,6 +193,34 @@ pub fn peek<K,V>(map:&table.Map<K,V>, it:table.Values<K,V>@map) -> value:&V@map
   value = table.values_next(map,edit copy)?
 ```
 
+## Consume pairs, keys or values
+
+`into_iter(move map)` takes the map and returns an `IntoIter<K,V>`.
+`into_next` moves the next key and value to you, clearing their bucket.
+`into_len` counts unread pairs. `into_release_empty` releases the
+backing once the iterator is empty. If a pair remains, it refuses
+and returns the iterator intact.
+
+Use `into_keys` or `into_values` to keep one field per step.
+`into_keys_next` transfers the key and disposes of the value.
+`into_values_next` transfers the value and disposes of the key.
+If that other field requires explicit settlement, take both fields
+with `into_iter`. Both `IntoKeys<K,V>` and `IntoValues<K,V>` support
+`into_projection_len` and `into_projection_release_empty`.
+
+You can recover the unread pairs through `into_projection_pairs`.
+The `first_value` example transfers one value and gives the caller both fields of
+each remaining pair. On exhaustion it returns the original projection.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub fn first_value<V>(take entries:table.IntoValues<word,V>) -> value:V, tail:table.IntoIter<word,V> ! entries
+  value = table.into_values_next(edit entries)?
+  tail = table.into_projection_pairs(move entries)
+```
+
 ## Edit or extract a pair
 
 `table.filter(move map)` takes the map. Each successful `filter_next` returns
