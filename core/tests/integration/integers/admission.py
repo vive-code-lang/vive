@@ -25,6 +25,8 @@ def invalid_inputs(root):
                  'pub domain Count = 0..=255\nfn width<T:integer>():word => T.bit_width\n'
                  'fn read<T:integer>(x:T):word => width<T>()?\n'
                  'pub fn bad(c:Count):word => read(c)?',
+                 'record Counts bit_width:word\n'
+                 'fn bad<T:integer>(x:T, T:Counts):word => x.bits[..T.bit_width]',
                  'type Bad = range<0,256,u8>', 'pub fn bad(x:i16):i8 => x',
                  'type T = u8\nfn pass<T>(take x:T):T => move x\n'
                  'pub fn bad(val x:i64):u16 => pass(move x)?',

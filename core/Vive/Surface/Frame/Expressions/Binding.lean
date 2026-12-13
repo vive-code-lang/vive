@@ -153,14 +153,13 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
 
 /-- Distinguish scalar selectors from columns and sequence fields without evaluating
     the receiver or start. An omitted start needs no shift. -/
-def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
+def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Expr)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
   if (← indexedTable? (.field value field)).isSome then return none
   unless (← encodingType? (← typeOf value)).isSome do return none
-  let .literal _ width := count | problem field "expected a constant bit count"
-  if width > 64 then problem field "bit count exceeds word width"
+  if let .error message := checkBitCount count then problem field message
   let start := if first matches .literal _ 0 then none else some first
-  return some (field.toSite,.field value field,start,width)
+  return some (field.toSite,.field value field,start,count)
 
 private def isProducer : Expr → Bool
   | .awaitTask .. | .propagate _ (.call ..) => true

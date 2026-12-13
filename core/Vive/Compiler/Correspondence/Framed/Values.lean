@@ -320,7 +320,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
     root.coordinates.map Input.coordinateInput⟩
-  let resolve := bitSlice? root.toInput first n
+  let resolve := bitSlice? root.toInput first count
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst
     window.open site false dst

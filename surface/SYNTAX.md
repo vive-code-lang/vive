@@ -3097,9 +3097,7 @@ either type work the same way.
 Use a type’s properties to write a single operation for both float formats.
 
 ```vive
-static for read F in [exponent32 f32, exponent64 f64]
-  fn read(x:F) -> e:word
-    return x.bits[F.fraction_bits,F.exponent_bits]
+fn exponent<F:float>(x:F):word => x.bits[F.fraction_bits,F.exponent_bits]
 ```
 
 This extracts the encoded exponent. For a normal finite value, subtract
@@ -3108,13 +3106,12 @@ This extracts the encoded exponent. For a normal finite value, subtract
 them and `F.msb_mask` selects the top bit. These properties also work
 on integer types. For a signed endpoint, `i8.min.bits` gives the
 sign-extended word and `i8.min.bits & i8.bit_mask` gives 128.
-Each copy of the loop body uses the literals for its own format.
 
 In a generic function, the same properties produce words at
 specialization. For example, `fn one<F:float>():word => F.exponent_bias << F.fraction_bits`
 returns the encoding of 1. `one<f32>()?` gives `0x3f800000` and
-`one<f64>()?` gives `0x3ff0000000000000`. Use the family above
-when a bit window needs a literal count.
+`one<f64>()?` gives `0x3ff0000000000000`. A bit window accepts
+`T.bit_width`, `F.fraction_bits` or `F.exponent_bits` as its count.
 See [both calls and a signed sort key](../core/tests/integration/integers/generic.vive).
 
 Use `flags & ~mask` to clear the bits selected by `mask`.

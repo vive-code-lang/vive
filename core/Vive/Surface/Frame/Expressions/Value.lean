@@ -236,9 +236,10 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     (expected : Option String := none) (checked := false) : Compile String := do
   let e ← eval.prepareSelection e
   if let some selected ← fixedPacket? e then return ← eval.value selected dest expected checked
-  if let some (site,payload,start,width) ← bitField? bindingType e then
+  if let some (site,payload,start,count) ← bitField? bindingType e then
     let op := bitOperation site
-    let dst := if width == 64 then dest else none
+    let full := count matches .literal _ 64
+    let dst := if full then dest else none
     let selected ← match start with
       | none => eval.value payload dst
       | some first => do
@@ -246,8 +247,13 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
           let x ← holdBefore payload (← eval.word payload) first
           return (x,← eval.wordInput first)
         op ">>" x y dst
-    if width == 64 then return selected
-    return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
+    if full then return selected
+    let mask ← match count with
+      | .literal _ width => pure (toString (2 ^ width - 1 : Nat))
+      | _ => do
+        let offset ← op "-%" "64" (← eval.wordInput count) none
+        op ">>%" (toString wordMax) offset none
+    return ← op "&" selected mask dest
   if let some (base,ty) ← byteProjection? e then
     return ← eval.readByteView e base ty dest expected
   if booleanSyntax e then return ← eval.booleanValue e dest expected

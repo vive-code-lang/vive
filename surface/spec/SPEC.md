@@ -4002,8 +4002,11 @@ In a logical function, `x.bits[start,width]` returns a word. Bit zero
 is the least significant bit. Write `x.bits[start]` for one bit or
 `x.bits[..width]` for the low bits. Two literal endpoints also fix
 the width. For example, `x.bits[4..=7]` reads the four bits starting
-at bit 4. The width must be an integer
-literal from 0 through 64 after source expansion.
+at bit 4. After source expansion the width must be an integer literal
+from 0 through 64 or one of the type properties `bit_width`,
+`fraction_bits` or `exponent_bits`. Specialization determines the
+width in `x.bits[F.fraction_bits,F.exponent_bits]` for `F:float`.
+A value field with one of these names does not supply a static width.
 
 A scalar with a concrete representation of width `w` also supports
 `x.msb`, `x.low`, and `x.high`. They select bit `w - 1`, the low

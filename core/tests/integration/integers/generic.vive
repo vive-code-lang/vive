@@ -9,6 +9,8 @@ fn bucket<T:integer>(x:T):word
     bits = bits ^ T.msb_mask
   return bits >> (T.bit_width - 8)
 fn one<F:float>():word => F.exponent_bias << F.fraction_bits
+fn exponent<F:float>(x:F):word => x.bits[F.fraction_bits,F.exponent_bits]
+fn stored<T:integer>(x:T, start:word):word => x.bits[start,T.bit_width]
 fn earlier<T:integer>(a b:T):bool => a < b
 fn edge<T:integer>(x:T):T => if x == T.min then T.max else T.min
 fn convert<T:integer,U:integer>(x:T):U => U(x)?
@@ -25,6 +27,10 @@ pub fn bucket_signed(x:i16):word => bucket(x)?
 pub fn bucket_byte(x:Octet):word => bucket(x)?
 pub fn one32():word => one<f32>()?
 pub fn one64():word => one<f64>()?
+pub fn exponent32(bits:word):word => exponent(f32.from_bits(bits)?)?
+pub fn exponent64(bits:word):word => exponent(f64.from_bits(bits))?
+pub fn stored_byte(x:i8, start:word):word => stored(x, start)?
+pub fn stored_word(x start:word):word => stored(x, start)?
 pub fn bounded(x:Band):Band => advance(x)?
 pub fn signed(x:i8):i8 => advance(x)?
 pub fn band_edge(x:Band):Band => edge(x)?

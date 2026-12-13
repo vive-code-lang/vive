@@ -53,6 +53,18 @@ def integerConstant? (raw : String) : Except String (Option Int) := do
   if let some n ← Core.wordLiteral? raw then return some (.ofNat n.toNat)
   return integerMember? raw
 
+/-- A type's bit counts are positive and at most one word wide.
+    A value field with the same name is not a type query. -/
+def checkBitCount (count : Expr) : Except String Unit := do
+  if let .literal _ n := count then
+    if n > 64 then throw "bit count exceeds word width"
+    return
+  if let .field _ {role := .typeQuery _, text := op, ..} := count then
+    match Source.LayoutQuery.fromOp? op with
+    | some .width | some .fractionBits | some .exponentBits => return
+    | _ => pure ()
+  throw "expected a constant bit count"
+
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/
 def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) := do
