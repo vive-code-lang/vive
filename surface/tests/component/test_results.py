@@ -34,7 +34,7 @@ class ResultSourceContracts(unittest.TestCase):
             ("fn bad():Answer => Err(0)", "outside range"),
             ("fn bad(code:Error):Answer => Ok(code)", "expects N"),
             ("fn bad(n:N):Result<N,Missing> => Ok(n)", "unknown record 'Missing'"),
-            ("fn bad(n:N):Answer\n  if n == 0 return Ok(0)", "not definitely live"),
+            ("fn bad(n:N):Answer\n  if n == 0 return Ok(0)", "result of type Result<N,Error> is not definitely live"),
         ]:
             with self.subTest(extra=extra), self.assertRaisesRegex(Diagnostic, reason):
                 request("check", path=SOURCE, source=source + extra + "\n")

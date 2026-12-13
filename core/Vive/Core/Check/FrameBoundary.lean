@@ -18,7 +18,8 @@ private def stateError (d : Proc) (slot : Slot) (want : Bool) : String :=
     else s!"This child is still unobserved. Use '{name}' before leaving its scope."
   else
     let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
-    s!"'{name}' {reason}"
+    let label := if name == SourceSlots.anonymousResult then "The " ++ resultLabel slot else s!"'{name}'"
+    s!"{label} {reason}"
 
 def Check.requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result Unit := do
   -- Inline both the occupancy read and comparison to avoid boxing the expected state.

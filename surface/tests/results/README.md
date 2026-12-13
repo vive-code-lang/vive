@@ -19,6 +19,11 @@ The three runs produce
 {"status":"err","result":null}
 ```
 
+Every successful path must return a value. If `route` returns only
+when `n == 0`, the compiler identifies the missing result by its
+declared type. Return `Ok(n)` on the remaining path or refuse the
+invocation explicitly.
+
 ## Replay the independent rows
 
 Build Vive with the pinned Lake on your path. Choose a C compiler with
