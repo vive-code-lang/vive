@@ -18,10 +18,15 @@ def contains (s : FileExports) (name : String) :=
   ⟨f dest.procedures src.procedures, f dest.nominals src.nominals, templates dest.templates src.templates,
    f dest.codes src.codes, f dest.tables src.tables,dest.protocols,dest.inherent,dest.methods⟩
 
+/-- Most files leave several declaration groups empty. Reuse the
+    populated index when it is the only source of entries. -/
+@[inline] def overlay (dest src : Std.HashMap String α) :=
+  if src.isEmpty then dest else if dest.isEmpty then src else dest.union src
+
 def merge (dest src : FileExports) :=
-  {dest.update src (·.insertMany ·) with
-     protocols := dest.protocols.insertMany src.protocols
-     inherent := dest.inherent.insertMany src.inherent}
+  {dest.update src overlay with
+     protocols := overlay dest.protocols src.protocols
+     inherent := overlay dest.inherent src.inherent}
 
 /-- Build methods from declarations of one owner before adding imports.
     Neither a re-export nor a type alias can introduce a method on its target. -/
@@ -44,7 +49,7 @@ def qualify (dest src : FileExports) (alias : String) : FileExports :=
     let key := if n.startsWith ".." then ".." ++ alias ++ "." ++ n.drop 2 else alias ++ "." ++ n
     acc.insert key target) out
   let protocols := src.protocols.fold (fun acc n methods => acc.insert (alias ++ "." ++ n) methods) dest.protocols
-  {dest.update src add with protocols, inherent := dest.inherent.insertMany src.inherent}
+  {dest.update src add with protocols, inherent := overlay dest.inherent src.inherent}
 
 def select (dest src : FileExports) (name local_ : String) : FileExports :=
   let copy := fun (key label : String) (out members : Symbols) =>

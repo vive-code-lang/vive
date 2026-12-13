@@ -5,7 +5,7 @@ namespace Vive.Source
 
 /-- Both procedures and tables have callable workers. -/
 def FileExports.callableNames (members : FileExports) : Symbols :=
-  members.procedures.insertMany members.tables
+  FileExports.overlay members.procedures members.tables
 
 /-- Index every spelling of the same declaration in deterministic order. -/
 def Symbols.labels (symbols : Symbols) : String → List String :=

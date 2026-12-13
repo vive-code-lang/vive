@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Exports
+import ViveProofs.Parser.Family.Scope.Union
 
 /-! An import qualifier cannot change a short nominal binding. Of
     the provider's exports, only exact selections can affect it. -/
@@ -79,6 +80,24 @@ theorem binding (scope : ImportScope) (units : ExportIndex) (own : FileExports) 
   intro out d
   simp only [read,use_,takeLast,offer,selected_type]
   split <;> rfl
+
+theorem overlay (dest src : HashMap String α) (key : String) :
+    (FileExports.overlay dest src)[key]? = (src[key]? <|> dest[key]?) := by
+  unfold FileExports.overlay
+  split
+  · rw [HashMap.getElem?_of_isEmpty ‹src.isEmpty›]; rfl
+  split
+  · rw [HashMap.getElem?_of_isEmpty ‹dest.isEmpty›]
+    cases src[key]? <;> rfl
+  exact Parser.Family.Scope.overlay dest src key
+
+/-- Short nominal lookup before the independent collision check. -/
+theorem lexical_type (scope : ImportScope) (units : ExportIndex) (base own : FileExports)
+    (short : '.' ∉ key.toList) :
+    ((scope.bind units base).merge own).nominals[key]? =
+      (own.nominals[key]? <|> (scope.selected.toList.map (offer units key)).foldl takeLast base.nominals[key]?) := by
+  change (FileExports.overlay (scope.bind units base).nominals own.nominals)[key]? = _
+  rw [overlay,binding scope units base short]
 
 /-- Adding exports leaves an existing short name unchanged if the
     explicitly selected identity for that name stays the same. -/

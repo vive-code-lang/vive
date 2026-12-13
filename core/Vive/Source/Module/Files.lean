@@ -131,7 +131,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
       row.alias.elim paths (fun alias => paths.insert alias label)) {}
-    let types := (lexical.nominals.insertMany lexical.codes).insertMany lexical.tables
+    let types := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
     names := names.insert file ({toFileExports := lexical,imports,types,own,published := published.getD file {}} : FileNames)
     exports := exports.insert file public_
     if files.owners.contains file then moduleExports := moduleExports.insert owner public_
