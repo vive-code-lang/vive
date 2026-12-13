@@ -1,7 +1,8 @@
-import ../../bench/typed-slice-loans/lexical/forward_pair.vive
+import "../../bench/typed-slice-loans/lexical/forward_pair.vive" (edit_forwarded_halves)
+import std.owned_vector (Vector)
 
 # The right index refuses after the left cell and replacement have exchanged.
-proc main in out?:word ok = out err =
+pub proc main in out?:word ok = out err =
   locals root:Vector<word> item:word first:word second:word outcome:word
   buffer.init root 3 ?
   set item 10

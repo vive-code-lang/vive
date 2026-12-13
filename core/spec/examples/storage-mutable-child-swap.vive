@@ -1,7 +1,7 @@
-import ../../bench/typed-slice-loans/lexical/swaps.vive
+import "../../bench/typed-slice-loans/lexical/swaps.vive" (mutate_halves)
 
 # A successful left swap survives the right child's bounds refusal.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals root:buffer<word> item:word status:word
   buffer.init root 3 ?
   set item 7
