@@ -7,12 +7,13 @@ namespace Vive.Core.Reference.Library.Collection
 
 namespace Mutation
 inductive Edit where
-  | write | occupy | vacate | push | pop | replace | swap
+  | write | occupy | vacate | shift | push | pop | replace | swap
   | openCursor | closeCursor | next | nextBack | refill | lastKept | sliceItem
   deriving DecidableEq
 
 def Edit.space : Edit → Form
-  | .write => .owner | .occupy | .vacate => .sparse | .push | .pop | .replace | .swap | .openCursor => .buffer
+  | .write => .owner | .occupy | .vacate | .shift => .sparse
+  | .push | .pop | .replace | .swap | .openCursor => .buffer
   | .closeCursor | .next | .nextBack | .refill | .lastKept => .compact
   | .sliceItem => .slice
 def Edit.shared : Edit → Bool | .lastKept | .sliceItem => true | _ => false
@@ -39,6 +40,10 @@ def Edit.perform (kind : Edit) (table : Value) (i : Nat) (item : Value) : Update
     match rows[i]?.join with
     | some v => return_ (.indexed (count-1) (rows.set! i none)) v
     | none => keep table
+  | .shift,.indexed count rows,.word j =>
+    match rows[i]?.join, rows[j.toNat]? with
+    | some v, some none => return_ (.indexed count ((rows.set! i none).set! j.toNat v))
+    | _,_ => keep table
   | .push,.buffer n xs,v =>
     if xs.size≥n then keep table else return_ (.buffer n (xs.push v))
   | .pop,.buffer n xs,_ =>

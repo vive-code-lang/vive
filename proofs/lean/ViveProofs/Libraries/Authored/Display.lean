@@ -41,6 +41,7 @@ def demand : Demand → String
   | .shrink s n => "shrink("++s.name++", "++scalar n++")"
 def edit : Mutation.Edit → String
   | .write => "write" | .occupy => "fillSlot" | .vacate => "takeSlot"
+  | .shift => "moveSlot"
   | .push => "push" | .pop => "pop" | .replace => "replace" | .swap => "swap"
   | .openCursor => "openCursor" | .closeCursor => "closeCursor"
   | .next => "next" | .nextBack => "nextBack" | .refill => "keep" | .lastKept => "lastKept" | .sliceItem => "read"

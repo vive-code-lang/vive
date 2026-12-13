@@ -135,6 +135,12 @@ contract for **every** assignment. A query can instantiate the source
 with records or owners as well as words. The report identifies the
 particular type tuple checked.
 
+For `slots.move` within one sparse backing, `moveSlot` transfers the
+complete resident from an occupied source to a vacant destination.
+Either position can refuse the move, leaving the original frame
+unchanged. `Mutation.Target.exact` covers both results with the
+same occupied count and memory.
+
 `Sequence.sub_exact` and `split_exact` give absolute descriptor endpoints
 for the original backing array. `Iterator.skip_exact` and `step_exact`
 identify the indexed loan and the next interval for an anchored iterator,

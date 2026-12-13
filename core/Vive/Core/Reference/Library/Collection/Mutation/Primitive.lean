@@ -17,6 +17,7 @@ def Target.op (t : Target) := match t.edit with
   | .write => Op.store t.holder t.position t.scalar
   | .occupy => .sput t.holder t.position t.item
   | .vacate => .stake t.holder t.position t.item
+  | .shift => .smove t.holder t.position t.holder t.scalar
   | .push => .put t.holder t.item
   | .pop => .take t.holder t.item
   | .replace => .exchange t.holder t.position t.item
@@ -32,6 +33,8 @@ def target? : (op : Op) → Option {t : Target // t.op=op}
   | .store h i val => some ⟨{edit:=.write,holder:=h,position:=i,scalar:=val},rfl⟩
   | .sput h i v => some ⟨{edit:=.occupy,holder:=h,position:=i,item:=v},rfl⟩
   | .stake h i v => some ⟨{edit:=.vacate,holder:=h,position:=i,item:=v},rfl⟩
+  | .smove h i k j => if same : h=k then
+      some ⟨{edit:=.shift,holder:=h,position:=i,scalar:=j},by subst k;rfl⟩ else none
   | .put h v => some ⟨{edit:=.push,holder:=h,item:=v},rfl⟩
   | .take h v => some ⟨{edit:=.pop,holder:=h,item:=v},rfl⟩
   | .exchange h i v => some ⟨{edit:=.replace,holder:=h,position:=i,item:=v},rfl⟩
@@ -48,12 +51,12 @@ inductive Wire where | word (a : Arg) | item (n : Nat)
 def Wire.value (w : Wire) (s : Slots) := match w with
   | .word a => (readArg s a).map Value.word | .item i => liveAt s i
 def Target.wire (t : Target) := match t.edit with
-  | .write | .swap => Wire.word t.scalar
+  | .write | .swap | .shift => Wire.word t.scalar
   | .occupy | .push | .replace | .refill => .item t.item
   | _ => .word (.lit 0)
 
 def Target.output (t : Target) (s : Array α) (vacant revised removed : α) := match t.edit with
-  | .write | .swap => s.set! t.holder revised
+  | .write | .swap | .shift => s.set! t.holder revised
   | .occupy | .push => (s.set! t.item vacant).set! t.holder revised
   | .openCursor | .closeCursor => (s.set! t.holder vacant).set! t.item removed
   | .refill => (s.set! t.holder revised).set! t.item vacant
