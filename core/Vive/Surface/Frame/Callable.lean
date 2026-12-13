@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
 import Vive.Core.TypeBindings
+import Vive.Source.Signature.ResultTypes
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypeAnnotation
 import Vive.Surface.Frame.TypeNames
@@ -112,7 +113,7 @@ def inputs (c : Callable) := c.frame.formals.filter (·.live)
 
 /-- Logical results follow source order, including returned taken inputs.
     Physical results expose newly live places in frame order. -/
-private def results (c : Callable) (success : Bool) : List Source.Formal :=
+def results (c : Callable) (success : Bool) (types? : Option (Source.Formal → Option String) := none) : List Source.Formal :=
   match c.frame.logical with
   | some m =>
     match if success then m.success else m.failure with
@@ -126,14 +127,16 @@ private def results (c : Callable) (success : Bool) : List Source.Formal :=
       names.filterMap fun name => named[name]?
   | none =>
     let exit_ := if success then c.frame.ok else c.frame.err
-    let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
-      let parts := field.splitOn ":"
-      (parts.head!, parts[1]?)
-    c.frame.formals.filterMap fun f => do
-      if f.live then none else
-      let type ← named[f.name]?
-      if type == some "vacant" then none else
-      some {f with type := type <|> f.type}
+    if exit_.fields.isEmpty then [] else
+      let typeOf := types?.getD (c.frame.withTypes id)
+      let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
+        let parts := Source.splitFields field ':'
+        (parts.head!, parts[1]?)
+      c.frame.formals.filterMap fun f => do
+        if f.live then none else
+        let type ← named[f.name]?
+        if type == some "vacant" then none else
+        some {f with type := type <|> typeOf f}
 
 def successResults (c : Callable) := c.results true
 

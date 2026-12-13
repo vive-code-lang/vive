@@ -37,30 +37,21 @@ theorem Stable.map (stable : Stable f) (ws : List String) : signs (ws.map f) = s
     · simp [eq,(stable w).1,ih]
     · simp [(stable w).2 eq,eq,ih]
 
-private def fill (s : Signature) (w : String) :=
-  if w.contains ':' || w.startsWith "@" || w.startsWith "%" then w
-  else match s.formals.find? (·.name == w) with
-    | some f => f.type.elim w (fun ty => w ++ ":" ++ ty)
-    | none => w
+variable {lookup : String → Option String}
 
-private theorem filled {s : Signature} (ws : List String) : signs (ws.map (fill s)) = signs ws := by
-  have stable : Stable (fill s) := by
-    intro w
-    cases tag : w.startsWith "@"
-    · simp only [Bool.false_eq_true,false_implies,and_true]
-      unfold fill
-      split
-      · exact tag
-      split
-      · rename_i f _
-        cases f.type
-        · exact tag
-        · exact (leading w _).trans tag
-      · exact tag
-    · simp [fill,tag]
-  exact stable.map ws
-
-theorem exit_fields (s : Signature) (x : Exit) : signs (s.exitFields x) = outgoing s x := filled (x.tokens s.entry)
+theorem exit_fields (s : Signature) (x : Exit) : signs (s.exitFields x lookup) = outgoing s x := by
+  apply Stable.map
+  intro w
+  cases tag : w.startsWith "@"
+  · simp only [Bool.false_eq_true,false_implies,and_true]
+    unfold Signature.exitField
+    split
+    · exact tag
+    cases lookup w
+    · exact tag
+    · exact (leading w _).trans tag
+  · have mark : Vive.Source.hasMarker w '@' = true := tag
+    simp [Signature.exitField,mark,tag]
 
 private def fieldName (w : String) := (splitFields w ':').head!
 
@@ -76,21 +67,18 @@ private theorem fieldName_typed (name ty : String) : fieldName (name ++ ":" ++ t
 
 /-- Adding type annotations to bare exit names preserves every return destination. -/
 theorem exit_names (s : Signature) (e : Exit) :
-    (s.exitFields e).map (fun w => (splitFields w ':').head!) =
+    (s.exitFields e lookup).map (fun w => (splitFields w ':').head!) =
       (e.tokens s.entry).map (fun w => (splitFields w ':').head!) := by
-  change (s.exitFields e).map fieldName = (e.tokens s.entry).map fieldName
+  change (s.exitFields e lookup).map fieldName = (e.tokens s.entry).map fieldName
   simp only [Signature.exitFields,List.map_map]
   apply List.map_congr_left
   intro w _
-  dsimp only [Function.comp_apply]
+  dsimp only [Function.comp_apply, Signature.exitField]
   split
   · rfl
-  split
-  · rename_i f _
-    cases f.type
-    · rfl
-    · exact fieldName_typed w _
+  cases lookup w
   · rfl
+  · exact fieldName_typed w _
 
 def identities (fields : List Field) := fields.filterMap fun
   | .capability w => some w

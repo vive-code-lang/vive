@@ -58,44 +58,25 @@ private theorem lookup (s : Signature) (name : String) :
   generalize List.countP _ s.entry = bare
   by_cases single : bare ≤ 1 <;> simp [single,lookup]
 
-/-- Inherited entries carry their own type. Delay the input lookup until
-    an exit names a slot without spelling its type. -/
-private abbrev inputIndex (s : Signature) (_ : Exit) :=
-  Thunk.mk fun _ => Analysis.NameIndex.first Formal.name s.formals
-
-private def findInput (s : Signature) (token : String) :=
-  s.entry.findSome? fun
-    | .slot f => if f.name == token then some f else none
-    | _ => none
-
-private theorem findInput_eq (s : Signature) (token : String) :
-    findInput s token = s.formals.find? (·.name == token) := by
-  unfold findInput formals
-  generalize s.entry = fs
-  induction fs with
-  | nil => rfl
-  | cons f fs ih =>
-    cases f <;> try exact ih
-    case slot f => by_cases same : f.name = token <;> simp_all
-
-@[noinline] private def inputLookup (s : Signature) (e : Exit) : Thunk (Analysis.NameIndex (Option Formal)) :=
+/-- Both exits use the entry names. Delay lookup until a mask
+    names a bare slot. For singleton masks, search directly. -/
+@[noinline] private def inputs (s : Signature) : Thunk (Analysis.NameIndex (Option Formal)) :=
   Thunk.mk fun _ =>
-    if e.fields.tail.isEmpty then ⟨findInput s⟩
-    else Analysis.NameIndex.first Formal.name s.formals
+    let fs := s.formals
+    if s.ok.fields.tail.isEmpty && s.err.fields.tail.isEmpty then ⟨fun name => fs.find? (·.name == name)⟩
+    else Analysis.NameIndex.first Formal.name fs
 
-@[csimp] private theorem inputIndex_eq : inputIndex = inputLookup := by
-  funext s e
-  have direct : findInput s = fun token => s.formals.find? (·.name == token) := funext (findInput_eq s)
-  simp only [inputIndex,inputLookup,direct,Analysis.NameIndex.first,ite_self]
+/-- Preserve the explicit type of a flow-typed location and every grant. -/
+def exitField (lookup : String → Option String) (token : String) :=
+  if token.contains ':' || hasMarker token '@' || hasMarker token '%' then token
+  else (lookup token).elim token (fun ty => token ++ ":" ++ ty)
 
-/-- A bare exit name inherits its formal's type. An explicit type describes
-    the result of a flow-typed location. Omitted locations are vacant. -/
-def exitFields (s : Signature) (e : Exit) : List String :=
-  let formals := inputIndex s e
-  (e.tokens s.entry).map fun token =>
-    if token.contains ':' || hasMarker token '@' || hasMarker token '%' then token
-    else match formals.get.get token with
-      | some f => f.type.elim token (fun type => token ++ ":" ++ type)
-      | none => token
+def exitFields (s : Signature) (e : Exit) (lookup : String → Option String) :=
+  (e.tokens s.entry).map (exitField lookup)
+
+def masks (s : Signature) (typeOf : Formal → Option String) :=
+  let index := inputs s
+  let lookup := fun name => (index.get.get name).bind typeOf
+  (s.exitFields s.ok lookup, s.exitFields s.err lookup)
 
 end Vive.Source.Signature

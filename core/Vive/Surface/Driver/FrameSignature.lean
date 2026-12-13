@@ -106,7 +106,8 @@ private def exitText (paths : Paths) (owner token : String) : String :=
       let (name,ty) := display paths name (token.drop (name.length+1)) owner
       name ++ ":" ++ ty
 
-private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
+private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int)
+    (success : List Source.Formal) :
     List (String × String) := Id.run do
   let target := spellTarget target
   let name := if c.typeParams.isEmpty then target
@@ -120,7 +121,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let operands := c.frameOperands (spellPlace ∘ destination)
   let explicit := ("explicit", "invoke " ++ call name operands ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
-  let outputs := c.successResults.map destination
+  let outputs := success.map destination
   -- A caller can use any module qualifier as a scalar type parameter.
   let bits := name.endsWith ".from_bits" && !name.contains '`'
   let escape := (outputs.isEmpty && Frame.primitiveName name) || qualifiedIntrinsic name || bits
@@ -188,6 +189,8 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     {c with frame := names.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
+  let typeOf := c.frame.withTypes id
+  let results := c.results true (some typeOf)
   let visible := fun f =>
     let (name,ty) := slot paths owner f
     (name,if c.logical then logicalType ty else ty)
@@ -204,11 +207,13 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     parameters := c.inputs.map fun f =>
       let (name,ty) := visible f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
-    success := c.successResults.map visible
-    failure := c.failureResults.map visible
-    callTemplates := templates target c paths defaults
-    physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths owner (!c.logical)),
-      (c.frame.exitFields c.frame.ok).map (exitText paths owner),(c.frame.exitFields c.frame.err).map (exitText paths owner)⟩) }
+    success := results.map visible
+    failure := (c.results false (some typeOf)).map visible
+    callTemplates := templates target c paths defaults results
+    physical? := some (Thunk.mk fun _ =>
+      let (ok,err) := c.frame.masks typeOf
+      let render := exitText paths owner
+      ⟨c.frame.entry.map (entryText paths owner (!c.logical)),ok.map render,err.map render⟩) }
 
 def templateInput (input : TemplateInput) (spell : String → String) (bound? : Option String := none) :=
   let (mode,ty) := match input with

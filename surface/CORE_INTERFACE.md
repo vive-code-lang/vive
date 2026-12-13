@@ -54,7 +54,9 @@ its names with the group's type and mode. A separate `edit` input cannot
 change an earlier slot's vacancy. For `(out, view n:word) ok(=, out:word)
 err(=)`, `out` starts vacant and takes a word on success. `view n` lowers to
 Core's `read n`. The masks determine which slots remain live on each exit.
-An empty mask like `err()` lowers to Core’s `err -`.
+An empty mask like `err()` lowers to Core’s `err -`. For
+`proc choose(x, view n:word) ok(=, x) err(=, x:u8)`, `vive signature`
+shows `x` as a byte on both exits. The slot starts vacant.
 
 With exit masks, assign the live slots before
 `return` or `fail`. Each expression uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),

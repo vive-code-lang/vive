@@ -420,7 +420,10 @@ pub fn caller(read:word) -> a b c:word
             self.assert_rejected([VIVE, "check", self.source], why)
 
     def test_commas_end_physical_slot_groups(self):
-        fn = self.export("""proc choose(low, val, n:u8, edit spare:word, err:word) ok(low:u8, val, n, spare, err) err(=)
+        fn = self.export("""proc choose(low, val, n:u8, edit spare:word, err:word) ok(low, val, n, spare, err) err(=, low:u8)
+  if n == 0
+    low = 1
+    fail
   low, val = n, spare
   spare +%= err
 
@@ -428,9 +431,14 @@ pub fn caller(seed:word) -> a b flag:word
   n := u8(seed)?
   spare := 2
   marker := 1
-  invoke choose(byte, b, n, spare, marker)?
-  return word(byte), b, spare
+  if try invoke choose(byte, b, n, spare, marker)
+    return word(byte), b, spare
+  return word(byte), 0, spare
 """, [WORD])
+        sig = self.signature("choose")
+        assert sig["success"][0] == sig["failure"][0] == {"name": "low", "type": "u8"}
+        assert "low:u8" in sig["frame"]["ok"]
+        assert observe(fn, 0) == (1, 0, 2)
         assert observe(fn, 39) == (39, 2, 3)
 
     def test_shared_masks_stage_writes_and_close_resources(self):
