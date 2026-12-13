@@ -128,7 +128,7 @@ def cases(implicit):
 
 
 def rejects(tmp):
-    prefix = f'import {os.path.relpath(CORE / "std/deque_into_iter.vive", tmp)}\n'
+    prefix = "import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_next_back), std.deque_storage (Deque)\n"
     programs = [
         ("loan", "proc bad in q:Deque<word> ok = err =\n  locals v:ref<Deque<word>> it:DequeIntoIter<word>\n"
          "  ref.local v q\n  call deque_into_iter<word> q it else absent\n  drop v\n  drop it\n"

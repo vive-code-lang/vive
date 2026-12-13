@@ -102,8 +102,7 @@ def ring(n, steps, front, retry, deny):
 
 
 def rejects(tmp):
-    prefix = ''.join(f'import {os.path.relpath(CORE / "std" / name, tmp)}\n'
-                     for name in ("owned_deque.vive", "sparse_gap.vive"))
+    prefix = 'import std.owned_deque (Deque), std.sparse_gap (reserve_gap)\n'
     cases = (
         ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word> next:word cut:word\n"
          "  slots.borrow ref slots 0 else miss\n  set next 8\n  set cut 1\n  call reserve_gap<word> slots next cut else bad\n"
@@ -141,9 +140,9 @@ if __name__ == "__main__":
         # Changing the outcome of an empty move makes partial relocation observable.
         # Reuse the same public client so the allocator and custody checks stay identical.
         near = tmp / "partial.vive"
-        client = (HERE / "sparse.vive").read_text().replace(
-            "../../std/sparse_gap.vive", os.path.relpath(HERE / "stop_at_hole.vive", tmp))
-        near.write_text(client.replace("reserve_gap<owner>", "stop_at_hole<owner>"))
+        provider = os.path.relpath(HERE / "stop_at_hole.vive", tmp)
+        near.write_text((HERE / "sparse.vive").read_text().replace(
+            "std.sparse_gap (reserve_gap)", f'"{provider}" (stop_at_hole as reserve_gap)'))
         cases = [(4, target, cut, mask, -1) for target, cut, mask in
                  product((4, 5, 7), (0, 2, 4, 5), (0, 8, 10, 15))]
         c, cr = check(near, "gap_trace", cases, lambda *args: sparse(*args, stop_at_hole=True), sanitize, tmp)

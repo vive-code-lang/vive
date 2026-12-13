@@ -34,7 +34,7 @@ A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)
 without exposing its ring. End all element loans before moving it.
 
-`deque_init` reserves a ring for `Deque<T>`. Index 0 always denotes the logical front, including when the ring wraps in storage. `deque_len` and `deque_len_ref` read the number of live elements. `deque_capacity_ref` reads the number of slots. [Ring implementation](deque_storage.vive)
+`deque_init` reserves a ring for `Deque<T>`. Index 0 always denotes the logical front, including when the ring wraps in storage. `deque_len` reads the number of live elements. `deque_capacity_ref` reads the number of slots. [Ring implementation](deque_storage.vive)
 
 | Task | Operations | Contract |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_append, deque_capacity_ref, deque_init, deque_len_ref, deque_release_empty)
+import std.owned_deque (Deque, deque_append, deque_capacity_ref, deque_init, deque_len, deque_release_empty)
 
 namespace deque
   # Shrinking rebuilds into the ordinary rounded capacity. Requests in the
@@ -8,7 +8,7 @@ namespace deque
     let cap len:word, fresh:Deque<T>
     root := &deq
     invoke capacity_ref root cap else bad_read
-    invoke len_ref root len else bad_read
+    invoke len root len else bad_read
     guard cap != 0 else done
     target := max(len, minimum)
     guard (cap >> 1) >= target else done

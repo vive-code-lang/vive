@@ -1,6 +1,6 @@
-import ../../std/sparse_gap.vive
+import std.sparse_gap (reserve_gap)
 
-proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
+pub proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
   locals cells:slots<owner> view:ref<slots<owner>> item:owner i:word bits:word live:word id:word n:word
   slots.init cells cap else refused
   set i 0

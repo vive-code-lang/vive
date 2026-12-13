@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, DequeIter, deque_get, deque_init, deque_iter_next, deque_iter_next_back, deque_len_ref, deque_push_back, deque_push_front, deque_range)
+import std.owned_deque (Deque, DequeIter, deque_get, deque_init, deque_iter_next, deque_iter_next_back, deque_len, deque_push_back, deque_push_front, deque_range)
 
 proc layout in n:word mode:word front?:word ok = front err =
   locals wrapped:word
@@ -87,7 +87,7 @@ end
 proc traverse<T:ord> in root:ref<Deque<T>> mode:word h?:word ok = h err =
   locals pivot:ref<T> item:ref<T> it:DequeIter<T>@root n:word q:word mid:word op:word start:word stop:word code:word
   set h 7
-  call deque_len_ref<T> root n else refused
+  call deque_len<T> root n else refused
   eq n 0 -> done read
 read:
   shr mid n 1

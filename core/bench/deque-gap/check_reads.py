@@ -1,14 +1,13 @@
 """Check simultaneous borrowed deque ends and indexing through wrap, growth and refused pushes."""
 import argparse
 from itertools import product
-import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check import BINS, CORE, HERE, MASK, check
+from check import BINS, HERE, MASK, check
 
 
 def cases():
@@ -75,10 +74,10 @@ def expected(n, turns, index, front, deny):
 
 def rejects(tmp):
     procs = (
-        ("wrong_deque", "owned_deque.vive",
+        ("wrong_deque", "owned_deque (Deque, deque_front)",
          "proc bad in a:ref<Deque<word>> b:ref<Deque<word>> item?:ref<word>@b ok a b item err a b\n"
          "  call deque_front<word> a item else miss\n  return ok\nmiss:\n  return err\nend", "must derive from"),
-        ("held_cursor", "linked_list.vive",
+        ("held_cursor", "linked_list (ListCursor, list_cursor_current, list_cursor_step)",
          "proc bad in cur:ListCursor<word> dir:word ok = err =\n"
          "  locals src:ref<ListCursor<word>> item:ref<word>\n  ref.local src cur\n"
          "  call list_cursor_current<word> src item else miss\n"
@@ -87,7 +86,7 @@ def rejects(tmp):
     )
     for name, lib, body, reason in procs:
         path = tmp / f"{name}.vive"
-        path.write_text(f'import {os.path.relpath(CORE / "std" / lib, tmp)}\n{body}\n')
+        path.write_text(f'import std.{lib}\n{body}\n')
         r = subprocess.run([BINS / "vive", "check", path], capture_output=True, text=True)
         assert r.returncode and reason in r.stderr + r.stdout, (name, r)
 

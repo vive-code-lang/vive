@@ -377,12 +377,7 @@ namespace
       invalid:
       fail
 
-  pub fn list_len_ref<T>(list:&LinkedList<T>) -> len
-    return list_len(list)?
-
-  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty
-    invoke list_len_ref list count?
-    empty = count == 0
+  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty => list_len(list)? == 0
 
   fn list_read_node<T> edit list:&LinkedList<T> node -> item:&T
     let entries:&slots<T>
@@ -420,7 +415,7 @@ namespace list
     ref.word front field
     field = &list.last
     ref.word back field
-    invoke len_ref list left?
+    invoke len list left?
     pack iter ..
 
   pub fn iter_len<T> list:&LinkedList<T> edit iter:ListIter<T>@list -> n

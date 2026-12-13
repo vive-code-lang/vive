@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_back, deque_front, deque_get, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_rotate_left, deque_rotate_right)
 
-resource RingPending payload:owner
+pub resource RingPending payload:owner
 
-private proc make_pending in id:word item?:RingPending ok id item err id
+proc make_pending in id:word item?:RingPending ok id item err id
   locals data:owner check:word
   xor check id 90
   owner.from data id check else refused
@@ -12,7 +12,7 @@ refused:
   return err
 end
 
-private proc settle in item:RingPending h:word ok h err h
+proc settle in item:RingPending h:word ok h err h
   locals data:owner id:word check:word
   unpack item data
   owner.load id data 0 else free
@@ -26,7 +26,7 @@ free:
   return ok
 end
 
-private proc drain in q:Deque<RingPending> h:word ok h err h
+proc drain in q:Deque<RingPending> h:word ok h err h
   locals item:RingPending
 next:
   call deque_pop_front<RingPending> q item else empty
@@ -36,7 +36,7 @@ empty:
   return ok
 end
 
-private proc push in q:Deque<RingPending> item:RingPending front:word ok q front err q item front
+proc push in q:Deque<RingPending> item:RingPending front:word ok q front err q item front
   eq front 0 -> back first
 back:
   call deque_push_back<RingPending> q item else refused
@@ -49,7 +49,7 @@ refused:
 end
 
 # Rotate a full ring, refuse or retry its growth, then discharge every item.
-proc ring_trace in cap:word steps:word front:word retry:word result?:word ok cap steps front retry result err cap steps front retry
+pub proc ring_trace in cap:word steps:word front:word retry:word result?:word ok cap steps front retry result err cap steps front retry
   locals q:Deque<RingPending> item:RingPending i:word id:word h:word
   call deque_init<RingPending> q cap else refused
   set i 0
@@ -96,7 +96,7 @@ refused:
   return err
 end
 
-private proc fold_pending in item:ref<RingPending> h:word ok = err =
+proc fold_pending in item:ref<RingPending> h:word ok = err =
   locals data:ref<owner> x:word
   ref.field data item payload
   ref.load x data 0 else short
@@ -113,9 +113,9 @@ short:
 end
 
 # Keep both ends live during a possibly aliasing indexed read.
-private proc inspect_ring in view:ref<Deque<RingPending>> index:word h:word ok = err =
+proc inspect_ring in view:ref<Deque<RingPending>> index:word h:word ok = err =
   locals first:ref<RingPending> last:ref<RingPending> chosen:ref<RingPending> n:word
-  call deque_len_ref<RingPending> view n else failed
+  call deque_len<RingPending> view n else failed
   mul h h 33
   add h h n
   call deque_front<RingPending> view first else empty
@@ -157,7 +157,7 @@ failed:
   return err
 end
 
-proc ring_reads in n:word steps:word index:word front:word result?:word ok n steps index front result err n steps index front
+pub proc ring_reads in n:word steps:word index:word front:word result?:word ok n steps index front result err n steps index front
   locals q:Deque<RingPending> item:RingPending view:ref<Deque<RingPending>> i:word id:word h:word
   call deque_init<RingPending> q n else refused
   set h 7
@@ -213,7 +213,7 @@ refused:
   return err
 end
 
-proc ring_rotate in n:word steps:word count:word reverse:word result?:word ok = result err =
+pub proc ring_rotate in n:word steps:word count:word reverse:word result?:word ok = result err =
   locals q:Deque<RingPending> item:RingPending i:word h:word
   call deque_init<RingPending> q n else refused
   set i 0

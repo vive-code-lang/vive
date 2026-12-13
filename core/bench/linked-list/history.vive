@@ -1,6 +1,6 @@
-import ../../std/linked_list.vive
+import std.linked_list (LinkedList, ListCursor, ListVisit, list_append, list_back, list_contains, list_cursor, list_cursor_close, list_cursor_current, list_cursor_insert, list_cursor_open, list_cursor_remove, list_cursor_step, list_front, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_push_front, list_release_empty, list_reserve, list_split_off, list_visit_close)
 
-private proc emit in out:mutbytes pos:word value:word ok = err =
+proc emit in out:mutbytes pos:word value:word ok = err =
   bytes.write out pos u16le value else invalid
   add pos pos 2
   return ok
@@ -9,7 +9,7 @@ invalid:
 end
 
 # Return the current item without changing its position.
-private proc current in cur:ListCursor<word> value:word ok = err =
+proc current in cur:ListCursor<word> value:word ok = err =
   locals view:ref<ListCursor<word>> item:ref<word>
   ref.local view cur
   call list_cursor_current<word> view item else ghost
@@ -23,7 +23,7 @@ ghost:
   return ok
 end
 
-private proc cursor_op in cur:ListCursor<word> op:word arg:word value:word status:word old:word ok = err =
+proc cursor_op in cur:ListCursor<word> op:word arg:word value:word status:word old:word ok = err =
   locals visit:ListVisit<word> item:word mode:word
   lt op 2 -> step next_kind
 next_kind:
@@ -58,7 +58,7 @@ invalid:
   fault
 end
 
-private proc structure_op in list:LinkedList<word> donor:LinkedList<word> op:word arg:word value:word status:word old:word ok = err =
+proc structure_op in list:LinkedList<word> donor:LinkedList<word> op:word arg:word value:word status:word old:word ok = err =
   locals suffix:LinkedList<word> item:word n:word
   lt op 8 -> success push
 push:
@@ -122,10 +122,10 @@ invalid_suffix:
   fault
 end
 
-private proc snapshot in list:LinkedList<word> out:mutbytes pos:word reverse:word ok = err =
+proc snapshot in list:LinkedList<word> out:mutbytes pos:word reverse:word ok = err =
   locals cur:ListCursor<word> visit:ListVisit<word> view:ref<LinkedList<word>> first:ref<word> last:ref<word> n:word item:word a:word b:word
   ref.local view list
-  call list_len_ref<word> view n else bad_view
+  call list_len<word> view n else bad_view
   call list_front<word> view first else empty
   call list_back<word> view last else bad_first
   ref.word a first
@@ -168,7 +168,7 @@ refused:
   return err
 end
 
-proc list_trace in ops:bytes out:mutbytes result?:word ok = result err =
+pub proc list_trace in ops:bytes out:mutbytes result?:word ok = result err =
   locals list:LinkedList<word> donor:LinkedList<word> cur:ListCursor<word> cap:word i:word size:word pos:word op:word arg:word value:word old:word status:word now:word direction:word
   set cap 0
   call list_init<word> list cap else refused

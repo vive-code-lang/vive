@@ -16,19 +16,20 @@ scenarios = import_module('bench.deque-iteration.check')
 
 def sources(tmp):
     source = (scenarios.HERE/'trace.vive').read_text()
-    source = source.replace('../../std/deque_into_iter.vive', os.path.relpath(CORE/'std/list_into_iter.vive',tmp))
-    source = source.replace('DequeIntoIter<','ListIntoIter<').replace('Deque<','LinkedList<').replace('deque_','list_')
+    source = source.replace('std.deque_storage', 'std.linked_list')
+    source = source.replace('DequeIntoIter','ListIntoIter').replace('Deque','LinkedList').replace('deque_','list_')
     # Recover the linked list's exact remaining length at the same observation point.
-    source = source.replace('list_capacity_ref<','list_len_ref<')
+    source = source.replace('list_capacity_ref','list_len')
     typed, raw = tmp/'typed.vive', tmp/'raw.vive'
     typed.write_text(source)
+    source = '\n'.join(row for row in source.splitlines() if not row.startswith("import std.list_into_iter"))
     for a,b in [('ListIntoIter<','LinkedList<'),('list_into_next_back<','list_pop_back<'),
                 ('list_into_next<','list_pop_front<'),('list_into_len<','list_len<'),
                 ('list_into_release_empty<','list_release_empty<'),('list_into_iter<','raw_start<'),
                 ('list_into_remaining<','raw_recover<')]:
         source=source.replace(a,b)
     for name,err in [('raw_start','src'),('raw_recover','dst')]:
-        source += f'\nprivate proc {name}<T> in src:LinkedList<T> dst?:LinkedList<T> ok dst err {err}\n  move src dst\n  return ok\nend\n'
+        source += f'\nproc {name}<T> in src:LinkedList<T> dst?:LinkedList<T> ok dst err {err}\n  move src dst\n  return ok\nend\n'
     raw.write_text(source)
     return typed, raw
 
@@ -48,7 +49,7 @@ def outputs(cmd, rows):
 
 
 def rejected(tmp):
-    prefix='import '+os.path.relpath(CORE/'std/list_into_iter.vive',tmp)+'\n'
+    prefix='import std.list_into_iter (ListIntoIter, list_into_iter), std.linked_list (LinkedList, list_len)\n'
     cases = [
         ("pending", """resource P data:owner
 proc bad in iter:ListIntoIter<P> ok - err -
@@ -60,7 +61,7 @@ end
   locals n:word view:ref<LinkedList<word>> iter:ListIntoIter<word>
   ref.local view q
   call list_into_iter<word> q iter ?
-  call list_len_ref<word> view n ?
+  call list_len<word> view n ?
   fault
 end
 """, "live read span or reference"),

@@ -1,4 +1,4 @@
-pub import std.deque_storage (Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious, deque_capacity_ref, deque_close, deque_drop, deque_get, deque_init, deque_insert, deque_is_empty, deque_len, deque_len_ref, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve, deque_reserve_exact)
+pub import std.deque_storage (Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious, deque_capacity_ref, deque_close, deque_drop, deque_get, deque_init, deque_insert, deque_is_empty, deque_len, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve, deque_reserve_exact)
 import std.iter_steps (IterSteps, SequenceEnds)
 import std.ordered_bound (OrderedScan)
 
@@ -45,7 +45,7 @@ namespace deque
     invoke get deq 0 item ?
 
   pub fn back<T> ..Reader -> item:&T
-    invoke len_ref deq index?
+    invoke len deq index?
     guard index != 0
     index--
     invoke get .. ?

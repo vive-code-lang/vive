@@ -2,13 +2,12 @@
 import argparse
 from itertools import product
 from pathlib import Path
-import os
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check import BINS, CORE, HERE, MASK, check
+from check import BINS, HERE, MASK, check
 
 
 def cases():
@@ -43,8 +42,7 @@ def expected(n, steps, count, reverse, deny):
 
 def reject_live_borrow(tmp):
     source = tmp / "borrow.vive"
-    library = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
-    source.write_text(f"""import {library}
+    source.write_text("""import std.owned_deque (Deque, deque_front, deque_rotate_left)
 proc bad in q:Deque<word> count:word ok = err =
   locals view:ref<Deque<word>> item:ref<word>
   ref.local view q

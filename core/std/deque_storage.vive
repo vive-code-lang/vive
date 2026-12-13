@@ -189,9 +189,7 @@ namespace deque
     with move deq as ..
       slots.release_empty cells ?
 
-  pub fn len_ref<T> ..View -> len => len(..)?
-
-  pub fn is_empty<T> ..View -> empty => len_ref(..)? == 0
+  pub fn is_empty<T> ..View -> empty => len(..)? == 0
 
   pub fn capacity_ref<T> ..View -> cap => deq.cells.capacity
 

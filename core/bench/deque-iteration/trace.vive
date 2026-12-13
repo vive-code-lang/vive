@@ -1,8 +1,9 @@
-import ../../std/deque_into_iter.vive
+import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_len, deque_into_next, deque_into_next_back, deque_into_release_empty, deque_into_remaining)
+import std.deque_storage (Deque, deque_capacity_ref, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
 
-resource Pending id:word payload:owner
+pub resource Pending id:word payload:owner
 
-private proc create in id:word item?:Pending ok id item err id
+proc create in id:word item?:Pending ok id item err id
   locals data:owner guard:word tag:word
   xor guard id 90
   owner.from data id guard else refused
@@ -13,7 +14,7 @@ refused:
   return err
 end
 
-private proc settle in item:Pending h:word ok h err h
+proc settle in item:Pending h:word ok h err h
   locals id:word data:owner first:word second:word
   unpack item id data
   owner.load first data 0 else release
@@ -29,7 +30,7 @@ release:
   return ok
 end
 
-private proc drain_back in q:Deque<Pending> h:word ok h err h
+proc drain_back in q:Deque<Pending> h:word ok h err h
   locals item:Pending
 next:
   call deque_pop_back<Pending> q item else empty
@@ -41,7 +42,7 @@ end
 
 # Start from a sparse, tight or initially undersized ring and turn its head
 # before one more insertion. Any refused allocation still has an owner.
-private proc position in n:word turns:word mode:word q?:Deque<Pending> ok n turns mode q err n turns mode
+proc position in n:word turns:word mode:word q?:Deque<Pending> ok n turns mode q err n turns mode
   locals cap:word item:Pending i:word h:word
   lt mode 2 -> spare options
 spare:
@@ -84,7 +85,7 @@ refused:
   return err
 end
 
-proc deque_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
+pub proc deque_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
   locals q:Deque<Pending> iter:DequeIntoIter<Pending> item:Pending h:word left:word steps:word side:word view:ref<Deque<Pending>> cap:word
   call position n turns mode q else refused
   call deque_into_iter<Pending> q iter else bad_q
@@ -156,7 +157,7 @@ end
 
 # Dropping a disposable iterator releases the physical residents that were
 # never yielded. Recovering then dropping the deque has the same ownership.
-proc dispose_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
+pub proc dispose_trace in n:word turns:word plan:word mode:word result?:word ok = result err =
   locals cap:word q:Deque<owner> iter:DequeIntoIter<owner> item:owner i:word guard:word h:word steps:word side:word left:word
   add cap n 3
   call deque_init<owner> q cap else refused

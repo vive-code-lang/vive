@@ -133,7 +133,7 @@ def base : String → Option Rule
   | "deque_init" => some init
   | "deque_reserve" => some (reserve .reserve "geometric")
   | "deque_reserve_exact" => some (reserve .exact "exact")
-  | "deque_len" | "deque_len_ref" => some (read .len "Returns the length" (scalar 1 true))
+  | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
   | "deque_capacity_ref" => some (read .capacity "Returns the capacity" (scalar 1 true))
   | "deque_get" => some (read .get "Returns a shared reference to the indexed word" (borrow 2))
   | "deque_front" => some (endpoint .front)
