@@ -1,5 +1,6 @@
 pub import std.strided_range (AxisReach, IndexedRowRuns, LayoutAxis, MeasureAxis, MeasureLayout, PackedCells, PackedLines, PackedTraversal, SplitWordPairs, affine_slot_count, byte_layout_envelope, byte_row_offset, byte_rows_envelope, byte_rows_within, offset_progression, wrapping_last_offset)
 import std.strided_layout (byte_layout_axes, layout_relation)
+pub import std.strided_copy (byte_fill_rows)
 import std.byte_plane (byte_plane, byte_plane_mut_padded, byte_plane_padded, byte_plane_readable, byte_plane_row_mut)
 import "../../../bench/bit-reader/cursor.vive" (check_cursor)
 
@@ -16,8 +17,8 @@ pub fn layout_sample(width, shape strides:i64[]) -> first span relation
 
 # Copy the physical row's final byte through a logical writable projection.
 pub fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
-  using input := byte_plane_padded(edit src, ..)?
-  using output := byte_plane_mut_padded(edit dst, ..)?
+  using input := byte_plane_padded(src, ..)?
+  using output := byte_plane_mut_padded(dst, ..)?
   invoke byte_plane_readable src input y source ?
   invoke byte_plane_row_mut dst output y target ?
   if width > 0

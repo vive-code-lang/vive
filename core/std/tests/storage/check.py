@@ -56,6 +56,12 @@ def check(work):
         expected, after = paint(src, dst, *dims)
         words = tuple(WORD(n).value for n in dims)
         frames.append(Frame('paint', (src,), dst, words, expected, after))
+    # A partial pattern restarts on each row, even with negative pitch.
+    for start, pitch, image in [(6, -3, b'abaabaaba..'), (0, 4, b'aba.aba.aba'), (6, -2, None)]:
+        target = b'.' * 11
+        words = (start, WORD(pitch).value, 3, 3)
+        frames.append(Frame('byte_fill_rows', (b'ab',), target, words, image is not None,
+                            target if image is None else image))
     for length in [3, 4]:
         data = bytes.fromhex('81 a5 ef 42')[:length]
         frames.append(Frame('cursors', (), data, (), length == 4, data))
