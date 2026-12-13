@@ -49,7 +49,8 @@ def Mode (kind : String) : InputMode → Prop
 
 def inputs (v : Variant) (mode : InputMode) (names : List String) : Variant :=
   {v with inputModes := v.inputModes ++ names.map (·,mode)}
-def Registers (regs : List String) := ∀ r ∈ regs, Name r ∨ (Vive.Core.Assembly.registerRange? r).isSome
+def Registers (regs : List String) :=
+  ∀ r ∈ regs, Name (Vive.Core.Assembly.registerBase r) ∨ (Vive.Core.Assembly.registerRange? r).isSome
 def clobber (v : Variant) (regs : List String) : Variant := {v with clobbers := v.clobbers ++ regs}
 def instruction (v : Variant) (text : String) : Variant := {v with instructions := v.instructions.push text}
 

@@ -52,10 +52,14 @@ def Feature.parse (arch : Arch) (text : String) : Option Feature := do
     return .cpu (text.drop 4)
   | _,_ => none
 
+/-- MIPS uses a leading dollar sign in GNU register names. -/
+def registerBase (name : String) :=
+  if name.front == '$' then name.drop 1 else name
+
 /-- Keep each clobber in its authored form through checking and linking. -/
 def registerRange? (text : String) : Option (String × Nat × Nat) := do
   let [bank,range] := text.splitOn "[" | none
-  guard (Vive.Identifier.valid bank && range.endsWith "]")
+  guard (Vive.Identifier.valid (registerBase bank) && range.endsWith "]")
   let [low,high] := (range.dropRight 1).splitOn ".." | none
   let first ← low.toNat?
   let stop ← high.toNat?
@@ -63,7 +67,7 @@ def registerRange? (text : String) : Option (String × Nat × Nat) := do
   return (bank,first,stop)
 
 def validClobber (text : String) :=
-  Vive.Identifier.valid text || (registerRange? text).isSome
+  Vive.Identifier.valid (registerBase text) || (registerRange? text).isSome
 
 /-- An unconstrained input keeps its ordinary read-only register. -/
 inductive InputMode where | rm | scratch

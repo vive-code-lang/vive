@@ -24,7 +24,7 @@ private def group (roles : Roles) (names : Array String) (spelling : String) : E
     | none => do
       let [name] := names.toList | throw s!"expected one register role for '{physical}'"
       let bank :: suffix := reg.splitOn "." | throw s!"expected a register for '{name}'"
-      unless Vive.Identifier.valid bank && suffix.all (fun s => !s.isEmpty && s.toSubstring.all Char.isAlphanum) do
+      unless Vive.Identifier.valid (Core.Assembly.registerBase bank) && suffix.all (fun s => !s.isEmpty && s.toSubstring.all Char.isAlphanum) do
         throw s!"invalid register spelling '{physical}'"
       pure (bank,[physical])
   let mut bindings := roles.bindings

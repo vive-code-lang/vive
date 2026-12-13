@@ -93,7 +93,7 @@ private def range (names : Array String) (s : String) : Bool := Id.run do
   let [bank,tail] := s.splitOn "[" | return false
   let [a,b] := (tail.dropRight 1).splitOn ".." | return false
   let bound (x : String) := names.any (fun n => Frame.Family.unbraced n == x)
-  return Vive.Identifier.valid bank && tail.endsWith "]" && (bound a || bound b) &&
+  return Vive.Identifier.valid (Vive.Core.Assembly.registerBase bank) && tail.endsWith "]" && (bound a || bound b) &&
     (bound a || a.toNat?.isSome) && (bound b || b.toNat?.isSome)
 
 private def vocabulary (names : Array String) := { Ebnf.vocabulary with

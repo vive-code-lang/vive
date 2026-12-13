@@ -4090,7 +4090,7 @@ An instruction header may name a fixed register for the duration of its block.
 In `instructions sum:%xmm0 next:%xmm7`, the row `vaddps @next, @sum, @sum`
 emits `vaddps %xmm7, %xmm0, %xmm0`. A half-open range binds one name
 per register in order, as in `instructions low high:%zmm[2..4]`. The
-literal register spelling may include a percent sign or a dotted suffix
+literal register spelling may start with `%` or `$` and may include a dotted suffix
 such as `v0.4s`. Role names are distinct within the block.
 
 Prefix a register spelling with `!` to declare its clobber in the current
@@ -4119,8 +4119,10 @@ whose spelling matches an open role.
 Marked rows (`|` and `|>`) retain their own interpretation. A subsequent
 `instructions` block declares its own names. [Register role example](../tests/integration/native_assembly/lanes.vive)
 
-An `ASM-CLOBBER` is an `ASM-NAME` followed by an optional half-open range of
-decimal suffixes. The lower bound must be smaller than the upper bound.
+An `ASM-CLOBBER` is an `ASM-NAME` with an optional leading `$` and an
+optional half-open range of decimal suffixes. The `$` is part of the
+register name and remains in the emitted clobber. The lower bound
+must be smaller than the upper bound.
 For example, `k[1..3]` expands to `k1 k2` in the same position. The
 native emitter lists each register once in first-use order. The host
 compiler checks register names on the selected target.

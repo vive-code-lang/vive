@@ -42,7 +42,7 @@ private theorem each_exists {r : α → β → Prop} {xs : List α} :
 
 theorem registers : Accepts g regs ws ↔ Registers ws := by
   have item (w : String) : vocabulary.token "ASM-CLOBBER" w ↔
-      Name w ∨ (Vive.Core.Assembly.registerRange? w).isSome := by
+      Name (Vive.Core.Assembly.registerBase w) ∨ (Vive.Core.Assembly.registerRange? w).isSome := by
     change Vive.Core.Assembly.validClobber w ↔ _
     simp [Vive.Core.Assembly.validClobber,Grammar.Lexical.name_iff]
   exact ⟨fun h w m => (item w).mp (atom_list h w m),

@@ -132,6 +132,17 @@ pub fn apply(src:word) -> result:word
 """)
     arm = subprocess.check_output(command)
     assert b"add %[result], %[src], #(8*0)" in arm and b"add %[result], %[src], #(8*1)" in arm
+    source.write_text("""asm fn copy_bits src:word -> result:word
+  target __mips64 __mips_hard_float
+  instructions first second:!$f[0..2]
+    dmtc1 %[src], @first
+    mov.d @second, @first
+    dmfc1 %[result], @second
+end
+pub fn apply(src:word):word => copy_bits(src)?
+""")
+    mips = subprocess.check_output(command)
+    assert b"mov.d $f1, $f0" in mips and b'"$f0", "$f1"' in mips
     source.write_text(body.replace("Write(edit dst", "Write(dst").replace("put(edit dst", "put(dst"))
     refused = subprocess.run(command, capture_output=True)
     assert refused.returncode and b"requires edit" in refused.stderr
