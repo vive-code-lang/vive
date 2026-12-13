@@ -119,7 +119,7 @@ record Point ..Channels:u8
             self.grammar.check_example(text, "SPEC.md", first_line=40)
 
     def test_fragment_transfers_and_variant_bindings(self):
-        self.grammar.accepts("""places: word
+        program = """places: word
 variant Choice = Left x:word | Right
 fragment Scan()
   for i in 0..n
@@ -129,7 +129,11 @@ fn pick(take choice:Choice,n:word) -> out:word
   match choice
     Left(x) => return x
     Right => return 0
-""")
+"""
+        self.grammar.accepts(program)
+        self.grammar.accepts(program.replace("fragment Scan()", "fragment Scan() local i"))
+        with self.assertRaises(ValueError):
+            self.grammar.accepts(program.replace("fragment Scan()", "fragment Scan() local .."))
 
     def test_earlier_clients_still_parse(self):
         for path in sorted((ROOT / 'core/tests/integration/compatibility/1.0').glob('*.vive')):

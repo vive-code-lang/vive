@@ -145,8 +145,7 @@ generated-row = literal-table-line | catalog-call
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-binding = "static", family-parameter, ":=", logical-value ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | catalog-name ) ;
-fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
-fragment-local = family-parameter | ".." ;
+fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
 template-parameter = [ "place" | "static" | "syntax" ], family-parameter, [ ":", IDENT ], [ "=", template-argument ] ;

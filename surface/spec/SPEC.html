@@ -439,7 +439,11 @@ imports with commas. <code>as</code> gives a file-local qualifier. Without it,
 the qualifier is the last module component or the filename stem.
 For example, <code>import util.steps, "other steps.vive" as other</code> binds
 <code>steps.next</code> and <code>other.next</code> if each provider exports <code>next</code>.
-A qualifier cannot designate different providers in one file.</p>
+A qualifier cannot designate different providers in one file.
+A standalone type error can distinguish <code>steps.Cell</code> from <code>other.Cell</code>
+using the qualifiers in the file where the error occurs. If a type
+alias hides two distinct declarations with the same name, the
+diagnostic identifies their defining files.</p>
 <p>List exact selections in parentheses to bind short names. A selection
 can span several lines between the parentheses. Outside them a newline
 ends the import, even after a comma.
@@ -622,7 +626,10 @@ on either exit of <code>combine</code>.</p>
 <p>When a later argument can edit an earlier input of type <code>T</code>, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.
-An unrelated owner passed to the same call can remain borrowed.
+The caller releases a private copy after either exit or if preparation
+refuses. A record can derive <code>copy</code> alone when its fields permit
+explicit disposal. An unrelated owner can remain borrowed.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Copy and transfer examples</a>
 Edits, transfers and physical places without a read or value mode
 retain their storage identity. To read the updated scalar, evaluate the
 edit in a separate statement before the call.</p>
@@ -987,7 +994,9 @@ If the first destination is a statement keyword, use commas throughout
 its list, as in <code>read, write = flags(x)?</code>.
 <code>permit[i] = n</code> is an indexed write. A place named <code>permit</code> leaves
 <code>permit[] invoke f(x)?</code> unchanged. Likewise, <code>return [a, b]</code> and
-<code>fail [a, b]</code> provide array values even when those keywords name places.</p>
+<code>fail [a, b]</code> provide array values even when those keywords name places.
+Functions named <code>while</code> or <code>repeat</code> leave the loop headers
+<code>while (busy)</code> and <code>repeat (count)</code> unchanged.</p>
 <p>For one local, <code>x:T := expression</code> supplies the type of the new place. The
 initializer can read an outer <code>x</code>. End a label's line at the colon
 before a fresh binding. On one line, <code>label: x := value</code> binds a
@@ -1035,7 +1044,10 @@ can have a built-in integer type or a declared integer domain.</p>
 For example, <code>if size == 0 continue</code> advances the enclosing loop and
 <code>if pos == limit break</code> exits it. The condition is evaluated once. The same
 form accepts <code>goto label</code>, <code>return</code> and <code>fail</code> with their ordinary operands
-and targets. A condition with a multiline body requires that body to start
+and targets. The transfer follows the condition. In <code>if !state.fail return 7</code>,
+<code>fail</code> names a field and <code>return</code> begins the branch. A Boolean parameter
+named <code>fail</code> can likewise supply the whole condition in <code>if fail return 7</code>.
+A condition with a multiline body requires that body to start
 at the indentation of a child statement.</p>
 <p>Use <code>then</code> to put one complete statement in the branch. For example,
 <code>if enabled then rows[i].total +%= delta</code> reads the index and updates
@@ -1841,18 +1853,27 @@ same numeric constant, including signed zero and signed infinity.
 <p>A top-level <code>fragment Name(parameters)</code> defines a reusable sequence of source lines. An indented <code>expand Name(arguments)</code> inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand its own fragments or a public fragment under a qualified or selected name. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary <code>|</code> line retains its assembler text exactly. In a family, static expansion or fragment, start a line with <code>|&gt;</code> to substitute a braced integer or identifier. With <code>width</code> bound to 16, <code>|&gt; movq ${width}, %[result]</code> uses the immediate <code>$16</code>. Bare assembler words are literal. Inside an assembly leaf, an <code>instructions</code> header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An <code>expand</code> call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as <code>instructions sum:%xmm0</code>, substitutes the literal register for a whole operand named <code>@sum</code> in the block. A marked role can also occupy a complete component in an address such as <code>(%rax,@index,4)</code> or a brace suffix such as <code>@sum{@mask}</code>. With <code>instructions .. sum:%xmm0</code>, a bare <code>sum</code> operand also names that register. Write <code>sum:!%xmm0</code> to declare <code>xmm0</code> as a clobber of the current target at the same time. <a href="../../core/spec/SPEC.html#native-assembly">Register roles</a> A bare parameter named <code>instructions</code> still substitutes as usual. <a href="../../core/tools/native.md">Assembly templates</a> Execution and native-library exports use the owning procedure's existing frame.</p>
 <p>A template name can be a dotted path in the visible scope, as in
 <code>instantiate layout.Rows</code> or <code>expand layout.Count(row)</code>. The whole path
-identifies the template. A literal template or procedure call uses the lexical
+identifies the template. Literal template calls, procedure calls and constructors use the lexical
 bindings of the defining file, including private helpers. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
-Forwarding that name preserves its origin. A literal in a default
+Forwarding a name or selecting it from an inline list preserves its origin.
+For example, in <code>static for task in [read callback]</code> each iteration
+of <code>task(x)</code> uses the binding of its own cell. The template can use
+a private <code>read</code> even if its client supplies a different <code>read</code> for
+<code>callback</code>. The first component of a generated name supplies its scope.
+For example, <code>{task}_native</code> uses the cell's scope and <code>native_{task}</code>
+uses the template's. A literal in a default
 belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.</p>
 <p>For example, <a href="../../core/std/indexed_sort.vive"><code>IndexedQuick</code></a> takes
 <code>heap</code>, <code>insertion</code>, <code>partition</code> and <code>quick</code> as syntax parameters.
 <code>expand IndexedQuick ..</code> supplies those names from the caller.
-The fragment imports <code>order_small_partition</code> in its own file.</p>
+The fragment imports <code>order_small_partition</code> in its own file.
+Declaration families can use the same forwarding. For instance,
+<a href="../../core/std/byte_translate.vive"><code>instantiate ByteLookups(false, ..)</code></a>
+supplies the caller’s <code>byte_translate</code> and <code>translate_row_blocks</code> procedures.</p>
 <p>Every statement fragment invocation requires <code>expand</code>, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.</p>
 <p>An <code>asm fragment</code> or an <code>instructions</code> block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected <code>expand</code> call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, <code>static for</code> visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. <code>static if</code> and <code>static else</code> use the same condition and indentation rules as in a procedure. <code>static let</code> binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an <code>instructions</code> block, including rows supplied by a fragment, a bound <code>{name}</code> interpolates even after an immediate marker such as <code>#</code>. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with <code>expand</code>. See the <a href="../../core/tools/native.md">native assembly guide</a> for a complete example.</p>
 <p>Families, fragments and static loops accept both <code>name</code> and <code>{name}</code>
@@ -2035,23 +2056,17 @@ the same private place in that invocation. The registered key ends
 before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.</p>
-<p>With <code>local ..</code>, add the distinct bare names introduced in the
-fragment's logical rows. A parenthesized initializer can continue on
-the next physical line. This includes a simple group of names before
-<code>=</code> or <code>:=</code>, a typed group such as <code>a b:T := value</code>, a chain of
-assignments, every comma-separated group in a <code>let</code>,
-an initialized <code>using</code>, <code>place name = path</code>, <code>static let</code> and named
-loop binders. An inline conditional can introduce such a statement.
-Both branches contribute names. A <code>set</code> traversal item reuses its
-place. The wildcard excludes <code>_</code>, parameters and explicit locals in
-either spelling. It can occur once anywhere in the local list. Each
-inferred name behaves like a bare name listed there. Label names,
-field selections, indexed stores, composed names, calls and the
-caller's <code>..body</code> contribute no implicit names. List additional
-private names explicitly or make caller-visible names parameters.</p>
-<p>An implicit private assignment names one place across branches.
-<code>let</code>, <code>:=</code> and <code>using</code> introduce lexical bindings. A <code>static for</code>,
-<code>static expand</code> or <code>static let</code> can bind a private compile-time name.
+<p>A statement fragment makes bare names it declares private on each
+invocation. These include plain or typed groups before <code>:=</code>, groups
+in <code>let</code>, initialized <code>using</code> names, <code>place name = path</code> aliases,
+<code>static name := value</code> and loop binders. Parentheses can continue a
+declaration on another physical line. Both branches of an inline
+conditional contribute their declarations. The rule excludes <code>_</code>,
+parameters and explicit locals in either spelling.</p>
+<p>Assignments, label names, member selections, indexed stores, composed
+names, call destinations and a caller's <code>..body</code> introduce no private
+names. A <code>set</code> traversal item updates its existing place. List other
+private names in <code>local</code>. Use a parameter for a caller-visible name.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, <code>try</code> conditions,
 and calls restricted by <code>isolated</code> or <code>permit</code>. Captured places
@@ -2587,8 +2602,7 @@ generated-row = literal-table-line | catalog-call
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-binding = &quot;static&quot;, family-parameter, &quot;:=&quot;, logical-value ;
 static-header = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( family-rows | catalog-name ) ;
-fragment-header = [ &quot;pub&quot; ], [ &quot;asm&quot; ], &quot;fragment&quot;, template-head, [ &quot;local&quot;, fragment-local, { [ &quot;,&quot; ], fragment-local } ] ;
-fragment-local = family-parameter | &quot;..&quot; ;
+fragment-header = [ &quot;pub&quot; ], [ &quot;asm&quot; ], &quot;fragment&quot;, template-head, [ &quot;local&quot;, family-parameter, { [ &quot;,&quot; ], family-parameter } ] ;
 template-head = IDENT, &quot;(&quot;, [ template-names ], &quot;)&quot; | IDENT, { template-parameter } ;
 template-names = template-parameter, { &quot;,&quot;, template-parameter } ;
 template-parameter = [ &quot;place&quot; | &quot;static&quot; | &quot;syntax&quot; ], family-parameter, [ &quot;:&quot;, IDENT ], [ &quot;=&quot;, template-argument ] ;
@@ -4642,6 +4656,7 @@ allocation still needs its own lender. <a href="../../core/spec/SPEC.html#vc-001
 </table></div>
 <h4 id="join-two-procedures">Join two procedures</h4>
 <p>Use <code>match parallel left(inputs) | right(inputs)</code> to bind both workers' exits. Prepare the left call, then the right. The workers join before the selected arm runs. Give each pair of ordinary exits and <code>unstarted</code> its own arm, in any order. Bind results just as in <a href="#bind-the-two-exits-of-a-call">a single call</a>.</p>
+<p>A worker can borrow a local byte view. For two edits of one parent, write <code>match parallel mark(edit bytes[..cut], 1) | mark(edit bytes[cut..], 2)</code>. The parent evaluates the coordinates in argument order and lends the ranges together before launch. A shared cut or disjoint literal ranges establish separation. Failure to acquire the loans runs the caller’s refusal handler. If a worker refuses after launch, its sibling can still write. <a href="../../core/std/tests/sync/results.vive">Joined window example</a></p>
 <p>In the <a href="../../core/std/tests/sync/results.vive">two-job example</a>, the parent calls <code>arm(move a, left) | arm(move b, right)</code>. Each job becomes either an <code>Accepted</code> or a <code>Rejected</code> resource.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
@@ -4742,7 +4757,7 @@ pub fn norm3(a b c:word):word !{spawn}
 </table></div>
 <p><strong>Results.</strong> Use <code>await name</code> as an expression for one result. Bind several with <code>x,y := await name</code>. A standalone <code>await name</code> consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write <code>foreground f(inputs)?</code>.</p>
 <p><strong>Lifetime.</strong> Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.</p>
-<p><strong>Worker contract.</strong> The same worker safety, sharing and mobility rules apply as for <a href="#join-two-procedures">two procedures</a>. Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with <code>match parallel</code>.</p>
+<p><strong>Worker contract.</strong> The same worker safety, sharing and mobility rules apply as for <a href="#join-two-procedures">two procedures</a>. Workers must retain their inputs and have no refusal payload. A lone child without a foreground can return a <a href="../tests/component/test_scoped_tasks.py">mandatory resource</a>. Bind it with <code>await</code> and consume or transfer it. With peers, successful results must permit disposal if a peer refuses or a later launch is denied. Use <code>match parallel</code> to transfer inputs, receive mandatory results from peers or bind independent refusal payloads.</p>
 <p><a id="s-task-002"></a></p>
 <h4 id="s-task-002-disjoint-mutable-byte-windows">S-TASK-002 - Disjoint mutable byte windows</h4>
 <p>Workers can edit disjoint windows of a shared mutable byte view. For example, pass <code>edit data[..low]</code>, <code>edit data[low..high]</code> and <code>edit data[high..]</code> in ascending or descending address order. All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid. Shared readers can overlap one another.</p>
@@ -4981,7 +4996,7 @@ under that Reader, <code>Reader.read(&amp;r)?</code> supplies 5 and
 <code>Reader.read(&amp;r, 3)?</code> supplies 3.</p>
 <p>A generic implementation such as <code>impl&lt;T&gt; Read&lt;T&gt; for Cell&lt;T&gt;</code> applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.</p>
 <p>A receiver call <code>pair.advance(n)?</code> supplies <code>pair</code> as the first input. The file can select a declaration with <code>methods steps.increment as advance</code> or <code>methods Counter.advance</code> when <code>Counter</code> is an interface. A comma separates selections. Without <code>as</code>, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. The file that supplied the method name controls the selection. In a template, a literal <code>row.advance()</code> uses the template's selection even when the caller supplies <code>row</code>. Supplying <code>advance</code> through a syntax parameter uses the caller's selection. Forwarding or indexing the receiver preserves that choice. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. <a href="../../core/tests/integration/packages/import_methods.py">Imported receiver tests</a></p>
-<p>Without a selection, a <a href="#choosing-a-dynamic-implementation">dynamic receiver</a> or an interface-typed closure supplies the methods of its declared contract. A nominal type <code>Pair</code> can have an inherent procedure <code>Pair_advance</code> declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with <code>pub import layout (Pair as Row)</code> preserves its public inherent methods. A caller can use <code>row.advance(n)?</code> without a separate import of <code>Pair_advance</code>. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as <code>owner.grow</code> keeps its meaning.</p>
+<p>Without a selection, a <a href="#choosing-a-dynamic-implementation">dynamic receiver</a> or an interface-typed closure supplies the methods of its declared contract. A nominal type <code>Pair</code> can have an inherent procedure <code>Pair_advance</code> declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with <code>pub import layout (Pair as Row)</code> preserves its public inherent methods. A caller can use <code>row.advance(n)?</code> without a separate import of <code>Pair_advance</code>. If an inherent procedure is private, a literal method name supplied by its defining file can still call it from an exported template. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as <code>owner.grow</code> keeps its meaning.</p>
 <p>With <code>methods Accumulate.push</code>, a generic helper can write <code>state.push(n)?</code>. The qualified call is <code>Accumulate.push(edit state, n)?</code>. Explicit type arguments in <code>state.push&lt;Total, word&gt;(n)?</code> specialize the selected procedure. Otherwise Vive infers them from the receiver, its associated types and the arguments.</p>
 <p>The receiver can be a named place or a path through fields and indexed elements. Parentheses distinguish a method from a field read. In <code>rows[next()?].advance(n)?</code>, the caller evaluates <code>next()?</code> once before <code>n</code>. An <code>edit</code> first input requests exclusive access. A shared reference input borrows the place or passes an existing shared reference through. Both obey the ordinary loan rules. To transfer the receiver, name the function and pass <code>move</code> explicitly. <a href="../../core/tests/integration/callable/client.vive">Imported methods and returned loans</a></p>
 <h4 id="choosing-a-dynamic-implementation">Choosing a dynamic implementation</h4>
@@ -5454,7 +5469,7 @@ the provider. <a href="../../core/tests/integration/foreign_callback/README.md#l
 <h3 id="exporting-callable-entries">Exporting callable entries</h3>
 <p>Use <code>emit-core-export</code> to produce Core source for one entry, or <code>emit-core-exports</code> to produce a group. A native consumer selects a C symbol and ABI when it admits the resulting Core. For a packaged native library, see <a href="#s-build-004">S-BUILD-004</a> and the <a href="../BUILDING.md">build guide</a>.</p>
 <p><a id="s-export-001"></a>
-<strong>S-EXPORT-001 - Named callable modules.</strong> <code>--entry</code> selects the public declaration. By default the emitted Core procedure keeps its name. A distinct <code>--export-name</code> adds a forwarding tail call with the same frame. The bare name must match <code>[A-Za-z_][A-Za-z_0-9-]*</code> and avoid local and imported public procedure names. A generic alias inherits the original type parameters and bounds. An explicit parameter list must match the original. Existing private names in other files do not reserve a public export.</p>
+<strong>S-EXPORT-001 - Named callable modules.</strong> <code>--entry</code> selects the public declaration. By default the emitted Core procedure keeps its name. A distinct <code>--export-name</code> adds a forwarding tail call with the same frame. The bare name must match <code>[A-Za-z_][A-Za-z_0-9-]*</code> and be available in the emitted module. A qualified import leaves the bare names of its members available. A generic alias inherits the original type parameters and bounds. An explicit parameter list must match the original. Existing private names in other files do not reserve a public export.</p>
 <!-- vive:run -->
 
 <pre><code class="language-sh">output=$(mktemp -d)/reply.vive
@@ -5798,7 +5813,7 @@ mode mismatch identifies the formal and the required argument form.
 <a href="../README.md">Signature query</a></p>
 <h4 id="integer-inputs-and-results-in-json">Integer inputs and results in JSON</h4>
 <p><a id="s-tool-001"></a>
-<strong>S-TOOL-001 - Typed Reference calls.</strong> File and package <code>run --entry</code> commands bind live inputs in declaration order. A normal return gives <code>status: "ok"</code> and <code>result</code>. An ordinary refusal gives <code>status: "err"</code>, <code>result: null</code> and any refusal payload in <code>error</code>. One value appears directly. Several appear in declared exit order as an array. An empty success gives <code>[]</code>. On either exit, named inline edits appear in <code>edits</code>. A worker fault gives <code>status: "trap"</code> and exit status 1. The <code>mutableBytes</code> arrays show completed external writes in argument order, including writes before a fault.</p>
+<strong>S-TOOL-001 - Typed Reference calls.</strong> File and package <code>run --entry</code> commands bind live inputs in declaration order. A file lists public procedure re-exports under their selected names in <code>api</code>. A typed call, fixed-input build or callable export by that name selects the same defining procedure through any intermediate selections. A normal return gives <code>status: "ok"</code> and <code>result</code>. An ordinary refusal gives <code>status: "err"</code>, <code>result: null</code> and any refusal payload in <code>error</code>. One value appears directly. Several appear in declared exit order as an array. An empty success gives <code>[]</code>. On either exit, named inline edits appear in <code>edits</code>. A worker fault gives <code>status: "trap"</code> and exit status 1. The <code>mutableBytes</code> arrays show completed external writes in argument order, including writes before a fault.</p>
 <p>The following encodings apply at every nesting level.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
@@ -5847,7 +5862,7 @@ mode mismatch identifies the formal and the required argument form.
 </tbody>
 </table></div>
 <p>Use one <code>--inputs</code> token per input or a single JSON array of inputs. Bare decimal integer tokens accept the full carrier range. Inside JSON, a bare unsafe integer, quoted small integer, fractional integer, malformed decimal string or value outside the declared domain gives <code>S_INPUT</code>. Floating inputs also accept decimal literals and hexadecimal bit patterns. Quote a decimal negative zero inside JSON. A byte view takes <code>hex:</code> and a word span takes <code>span:</code>. JSON opens only copyable, forgettable aggregate representations whose fields are accessible to the caller. <a href="../BUILDING.md#pass-inputs-to-an-entry">Examples</a></p>
-<p>The <a href="../../proofs/lean/ViveProofs/Wire/Integer.lean">integer codec</a> characterizes exact input and output and the <a href="../../proofs/lean/ViveProofs/Wire/Binary64.lean">binary64 theorem</a> covers recovery by a binary64 reader. The <a href="../../proofs/lean/ViveProofs/Wire/Call.lean">scalar call theorem</a> relates the <a href="../../core/Vive/Compiler/HostCall/Typed.lean">typed caller’s</a> input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A <a href="#s-build-001">standalone executable</a>, a positional Core call and the <a href="../../core/spec/SPEC.html#vc-013">native ABI</a> expose their physical carriers.</p>
+<p>The <a href="../../proofs/lean/ViveProofs/Wire/Integer.lean">integer codec</a> characterizes exact input and output and the <a href="../../proofs/lean/ViveProofs/Wire/Binary64.lean">binary64 theorem</a> covers recovery by a binary64 reader. The <a href="../../proofs/lean/ViveProofs/Wire.lean">scalar call theorem</a> relates the <a href="../../core/Vive/Compiler/HostCall/Typed.lean">typed caller’s</a> input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A <a href="#s-build-001">standalone executable</a>, a positional Core call and the <a href="../../core/spec/SPEC.html#vc-013">native ABI</a> expose their physical carriers.</p>
 <h4 id="inspect-a-packages-public-callables">Inspect a package's public callables</h4>
 <p><a id="s-tool-002"></a>
 <strong>S-TOOL-002 - Checked package signatures.</strong> Run <code>./vive signature ROOT [--entry NAME]</code> on a source package or its <code>.vpkg</code> archive. Each public spelling selects the checked declaration that defines it, including a reexport from a dependency. If the package root and its module <code>packet</code> both publish <code>valid</code>, use <code>--entry valid</code> for the root and <code>--entry packet.valid</code> for the module. Omit <code>--entry</code> to list both. A private or unknown name gives <code>S_SIGNATURE</code>. Each supplied module descriptor MUST agree with its registered origin.</p>
