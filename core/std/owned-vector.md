@@ -278,6 +278,15 @@ selected Reference bound is $20+3k$ for $k$ residents discarded
 when the write extends the vector. An in-place or refused write
 discards none.
 
+The [byte append model](../Vive/Core/Reference/Library/ByteCopy/Append/Model.lean)
+covers both growth and the reserved path. Their selected Reference
+bounds are $21+6n$ and $9+6n$, respectively, for $n$ bytes appended.
+The [byte write model](../Vive/Core/Reference/Library/ByteCopy/Write/Model.lean)
+restores the exact memory after a temporary loan. It assumes a backed
+source and no vacant trailing region. Its bound is $29+8(n+k)$ for $n$
+bytes written and $k$ residents trimmed on extension. Both counts are
+zero on refusal.
+
 Starting with four live bytes `abcd` and capacity six,
 `vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
 Filling two positions at index one with `u8(33)` then yields `a!!yz`.

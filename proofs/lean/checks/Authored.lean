@@ -51,6 +51,10 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/owned_vector.vive"
   let lib ← IO.ofExcept (discover src)
+  for name in ["vector_extend_bytes","vector_extend_bytes_reserved","vector_write_bytes_reserved"] do
+    let req ← IO.ofExcept (lib.query name)
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
+    discard <| IO.ofExcept (model.certify req)
   let pair := Vive.Core.Ty.array 2 .octet
   for (name,ty) in [("vector_init",Vive.Core.Ty.word),("vector_get",.word),("vector_clear",.owner),
                     ("vector_push",.owner),("vector_insert",.owner),
