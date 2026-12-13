@@ -1,17 +1,31 @@
-# Private returned-call composition
+# Forward a ticket through private calls
 
-Checked private Source stages can return calls to other checked private stages
-with the same mapped stored-envelope contract. Each stage takes its original
-formal once, preserves the exact nominal and supplies scalar extras. Existing
-acyclic call admission and the global depth-12 limit apply; there is no leaf-only
-rule or additional hop budget.
+In the [receiver](../private-envelope-returns/receive.vive), `outer`
+passes the delivery to `middle`. The two calls in `middle` use the
+same type for the argument and the return value.
 
 ```vive
-stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Delivery {
-  wrapper_checked:Tiny := Tiny(wrapper_gate);
-  return stage_leaf(held,leaf_gate);
-}
+fn middle(take held:Delivery, leaf wrapper:Gate):Delivery
+  returned := relay(move held, wrapper)?
+  return relay(move returned, leaf)?
 ```
+
+If `wrapper` refuses, the first call settles the delivery and the
+second never runs. If `leaf` refuses, the second call settles what the
+first one returned. Each successful call transfers ownership to its
+caller.
+
+```sh
+./vive run surface/tests/modules/private-envelope-returns/receive.vive receive_chain 1 42 0 0 0
+./vive run surface/tests/modules/private-envelope-returns/receive.vive receive_chain 1 42 1 0 0
+./vive run surface/tests/modules/private-envelope-returns/receive.vive receive_chain 1 42 0 1 0
+```
+
+The first run returns `[0,42]`. Each of the next two reports
+`{"status":"err","result":null}`. The [replay](../private-envelope-returns/README.md)
+compares both chains with the [eight original cases](CASES.json).
+
+## Earlier qualification
 
 The [frozen contract](CONTRACT.md) and [eight literal contexts](CASES.json) precede
 implementation. Baseline `ee5ac2d4e` passes 12 expected statuses: eight control

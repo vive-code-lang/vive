@@ -15,7 +15,9 @@ python3 -m surface.tests.envelope_cases
 The example returns `[0,42]`. A refused allocation produces a successful
 denial with `[0,7]`. A gate of 1 refuses the call. The replay uses nine
 direct cases and eight [call cases](../private-envelope-call-returns/CASES.json)
-with two chains. Reference checks results, faults and remaining elements.
+with two chains. [Trace a refusal through the chain](../private-envelope-call-returns/README.md)
+to see which helper settles the ticket. Reference checks results, faults
+and remaining elements.
 C checks both the output-pointer and returned-struct layouts at O0, O2 and
 with address and undefined-behavior sanitizers. It also runs the
 [imported writer cases](../public-envelope-returns/README.md).
