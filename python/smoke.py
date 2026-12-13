@@ -443,10 +443,18 @@ def loan_results(work):
     src.mkdir()
     (src / "vive.toml").write_text(
         '[package]\nlanguage="1"\nname="loans"\nversion="1"\n'
-        '[exports]\npacket="vive_packet"\ntrim="vive_trim"\n[native]\nsignatures="api"\n')
+        '[exports]\npacket="vive_packet"\ntrim="vive_trim"\nfind="vive_find"\n'
+        '[native]\nsignatures="api"\nvalue_roots=["vive_trim", "vive_find"]\n')
     example = ROOT / "surface/spec/examples/observations.vive"
-    (src / "lib.vive").write_text(example.read_text() +
-        "\npub fn trim(edit xs:mutview<u32>, i:word) -> rest:mutview<u32>@xs => xs[i..]\n")
+    (src / "lib.vive").write_text(example.read_text() + """
+pub fn trim(edit xs:mutview<u32>, i:word) -> rest:mutview<u32>@xs => xs[i..]
+
+pub record Label repr C code:word derive copy forget
+pub fn find(src:bytes, reason:&Label, at:word) -> body:bytes@src ! code:&word@reason
+  code = &reason.code
+  body = src[at..]
+  drop(code)
+""")
     product = work / "loans.so"
     vive.build(src, product, cc=CC, cache=work / "cache")
     api = Bindings(C.CDLL(str(product)), "api")
@@ -461,11 +469,19 @@ def loan_results(work):
     assert pos.value == 7 and C.string_at(body.data, body.len) == b"A\0B"
 
     cells = (C.c_uint32 * 3)(12, 34, 56)
-    rest = View()
-    assert api.bind("vive_trim")(cells, len(cells), 1, C.byref(rest))
+    trimmed = api.bind("vive_trim")(cells, len(cells), 1)
+    assert trimmed.ok
+    rest = trimmed.out_rest
     assert rest.len == 2 and rest.data == C.addressof(cells) + 4
     C.c_uint32.from_address(rest.data).value = 123
     assert list(cells) == [12, 123, 56]
+
+    find = api.bind("vive_find")
+    reason = Word(17)
+    found = find(data, len(data), C.byref(reason), 2)
+    assert found.ok and found.out_body.data == C.addressof(data) + 2
+    refused = find(data, len(data), C.byref(reason), 11)
+    assert refused.refused and refused.out_code == C.addressof(reason)
 
 
 def resize_owner(work):

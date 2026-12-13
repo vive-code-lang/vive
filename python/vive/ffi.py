@@ -21,6 +21,17 @@ class Reader(C.Structure):
     _fields_ = [("value", C.c_void_p), ("domain", C.c_void_p)]
 
 
+class _Types(dict):
+    def __missing__(self, name):
+        if name.endswith("*"):
+            return C.c_void_p
+        if name.startswith("vv_read_"):
+            return Reader
+        if name in ("vv_bytes", "vv_mutbytes", "vv_slice"):
+            return View
+        raise KeyError(name)
+
+
 class _Owner:
     __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_state", "_drop_type")
 
@@ -75,12 +86,7 @@ class Bindings:
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
         self._results = document.get("results", {})
-        self._types = _SCALARS.copy()
-        for name in spellings:
-            if name.endswith("*"):
-                self._types[name] = C.c_void_p
-            elif name.startswith("vv_read_"):
-                self._types[name] = Reader
+        self._types = _Types(_SCALARS)
         self._owners = {}
         if names := document.get("owners"):
             layouts = ((C.c_size_t * 3) * len(names)).in_dll(library, "vv_owners_" + symbol)

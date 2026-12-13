@@ -304,10 +304,10 @@ If the declaration returns values on refusal, check `reply.refused` before
 reading them. Faults and input rejection clear both flags. Supply a matching
 type for a product nested in the result just as for a by-value argument.
 
-To borrow a returned slice or window, use the pointer interface. Add
+To borrow a slice or window, add
 [`packet` and its `BE16` alias](../surface/spec/examples/observations.vive)
 to `packet/reader.vive`. Add `packet = "vive_packet"` under `[exports]`.
-Leave `vive_packet` out of `value_roots`.
+The default interface writes a descriptor on success.
 
 ```python
 import ctypes as C
@@ -324,6 +324,11 @@ assert body.data == C.addressof(data) + 2 and pos.value == 5
 saved = C.string_at(body.data, body.len)
 assert saved == b"A\0B"
 ```
+
+If you include `vive_packet` in `value_roots`, call
+`reply = packet(data, len(data), C.byref(pos))` and read
+`reply.out_body` when `reply.ok` is true. Window and slice fields are
+`View` objects. A reference field holds the address of the borrowed value.
 
 `View` holds an address and a count. For `bytes` or `mutbytes`, the count
 is in bytes. For `T[]`, `view<T>` or `mutview<T>`, it is in elements.
