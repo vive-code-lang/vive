@@ -46,9 +46,7 @@ fn map_case<P> take builder:P, mode -> result
   observe(5, status)?
   for i in ..(n + status)
     # The query must be gone before the retained resident loans are read.
-    let key value:&owner
-    using query := box(i)?
-      key value = policy_map_get_key_value(map, query)?
+    key value := policy_map_get_key_value(map, box(i)?)?
     on fail fault()
     h = (33 * h + key[0]) * 33 + value[0]
   observe(4, status)?
@@ -80,16 +78,11 @@ fn set_case<P> take builder:P, mode -> result
   status h := offer_set(edit set, rank)?
   observe(5, status)?
   for i in ..(n + status)
-    let key:&owner
-    using query := box(i)?
-      key = policy_set_get(set, query)?
+    key := policy_set_get(set, box(i)?)?
     on fail fault()
     h = 33 * h + key[0]
 
-  let taken:owner
-  using query := box(3)?
-    taken = policy_set_take(edit set, query)?
-  using taken
+  using taken := policy_set_take(edit set, box(3)?)?
     on fail fault()
     h = 33 * h + taken[0]
     observe(6, 0)?

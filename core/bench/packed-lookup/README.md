@@ -29,10 +29,12 @@ The driver prints a native summary for each operation followed by the reference 
 The [measurement driver](measure.py) runs two Vive arms, Rust and C++. Each arm reserves a table, builds it with `n` owned keys, makes `n` permuted queries, reads the resident key length and end bytes, and destroys the collection. The map also allocates and reads a separate two-word value per key. Input and query buffers are ready before timing. Short IDs contain 7–10 bytes, long IDs add a shared 17-byte path, and the mixed cases miss on every fourth query.
 
 The [fixture](fixture.vive) defines `LookupMap` and `LookupSet` for both the
-[borrowing](borrowed.vive) and [copying](copying.vive) clients. Its `next_key`
-lends one length-prefixed payload and advances the cursor. A truncated input
-key refuses construction. A truncated final query counts as a miss in the
-[lookup loop](lifecycle.vive).
+[borrowing](borrowed.vive) and [copying](copying.vive) clients. The copying
+client lends a fresh `packed_from(...)?` query to each lookup. The caller
+frees the copy on either outcome. A hit still borrows the collection.
+The fixture’s `next_key` lends one length-prefixed payload and advances
+the cursor. A truncated input key refuses construction. A truncated final
+query counts as a miss in the [lookup loop](lifecycle.vive).
 
 The copying Vive arm constructs and frees one temporary key per lookup. The allocation audit checks for exactly `n` extra allocations compared with borrowing. Rust queries boxed byte slices by slice, and C++ uses transparent span queries. All arms use the same structural hash.
 

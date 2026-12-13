@@ -13,8 +13,9 @@ The [dual history](dual.vive) keeps two builders installed at once.
 These clients import the builder types by name so `vive loops` can select
 a worker such as `policy_find<word,word,RotateBuilder>`.
 The [constructor](constructor.vive) retries with the returned builder.
-The [owning cases](owners.vive) end each query before reading the resident
-loans. [Churn](churn.vive) refills holes and drains the remaining entries.
+The [owning cases](owners.vive) lend `box(i)?` to each lookup. The caller
+frees the query before reading the original key or value.
+[Churn](churn.vive) refills holes and drains the remaining entries.
 
 ## Check a policy
 
