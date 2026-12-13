@@ -772,7 +772,7 @@ one row. The scheduling check compares the actual worker actions and edges.
 
 | Query field | What to inspect |
 | --- | --- |
-| `librarySemantics` | What result and instruction bound does the reader prove for this selected library operation? See the [operation models](../Vive/Core/Reference/Library/). |
+| `librarySemantics` | What result and instruction bound does the reader prove for this selected library operation? See the [operation models](../Vive/Core/Reference/Library/) and [word map and set example](../std/map.md#check-a-word-operation). |
 | `referenceFrame` | Live and suspended slots, nested storage, exact loan roots, and release records through calls and faults. |
 | `scheduledOwnership`, `hostedExecution` | Ownership and storage in all workers and their parked callers after any successful finite sequence of scheduler steps. A hosted run includes resources held outside the task tree. |
 | [`octetLoans`](../Vive/Compiler/Coverage/Octets.lean) | For an immutable grant, the descriptor retains exactly the live source’s selected bytes. Issuance leaves the region store unchanged and accepted byte windows stay backed across changes to that store. For a materialized loan, the report covers the fresh region, shared return or exclusive writeback, and retirement. A worker graph with both forms lists both sets of guarantees. [Issuance proofs](../Vive/Core/Reference/OctetLifetime/Issue.lean) |

@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Order
-import Vive.Compiler.Coverage.Libraries.WordMap
+import Vive.Compiler.Coverage.Libraries.WordHash
 import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Compiler.Coverage.Libraries.WordDeque
-import Vive.Compiler.Coverage.Libraries.WordSet
 import Vive.Compiler.Coverage.Libraries.UTF8
 import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
@@ -86,12 +85,12 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
 
 
 /-- Each reader checks the selected graph against a functional specification. -/
-def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
+def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
-  | _ => Libraries.set? p proc <|> Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
+  | _ => Libraries.wordHash? p proc named <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
     Libraries.order? p proc
 
 end Vive.Compiler.Coverage

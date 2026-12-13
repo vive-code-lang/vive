@@ -40,10 +40,9 @@ import ViveProofs.Libraries.Authored.Catalog.Allocation
 import ViveProofs.Libraries.Authored.Catalog.Partitions
 import ViveProofs.Libraries.Authored.Catalog.Storage
 import ViveProofs.Libraries.Authored.Catalog.Collection
-import ViveProofs.Libraries.Authored.Catalog.Map
+import ViveProofs.Libraries.Authored.Catalog.Hash
 import ViveProofs.Libraries.Authored.Catalog.Deque
 import ViveProofs.Libraries.Authored.Catalog.Vector
-import ViveProofs.Libraries.Authored.Catalog.Set
 
 /-! Select an independent specification by authored procedure
     name and type tuple. The reader checks its implementation
@@ -52,7 +51,7 @@ namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
 private def families : List Registry :=
-  [Catalog.basic,Catalog.set,Catalog.Vector.get,Catalog.Deque.get,Catalog.Map.get,
+  [Catalog.basic,Catalog.hash,Catalog.Vector.get,Catalog.Deque.get,
    Catalog.Windows.registry,Catalog.Linked.registry,Catalog.LinkedOwned.registry,Catalog.Storage.registry,
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,

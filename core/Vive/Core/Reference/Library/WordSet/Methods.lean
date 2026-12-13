@@ -1,17 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Rule
-import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Adapter.Contract
 import Vive.Core.Reference.Library.WordSet.Read.Provider
 import Vive.Core.Reference.Library.WordSet.Init.Provider
 import Vive.Core.Reference.Library.WordSet.Clear.Provider
 import Vive.Core.Reference.Library.WordSet.Write.Provider
 
 /-! Core word-set operations on their raw slot frames. -/
-namespace ViveProofs.Libraries.Authored
-open Vive.Core
+namespace Vive.Core.Reference.Library.WordSet.Methods
+open Adapter Adapter.Raw
+variable [DecidableEq Instr]
 
-namespace Catalog
-open Reference Reference.Library Adapter
 def setModel := "A consistent word set with distinct residents, valid bucket and free-list links, and 3×capacity<2^64"
 private def raw := "Vive.Core.Reference.Library.WordSet."
 def setInit := rule (raw++"Init.Provider.spec") "A word reserve"
@@ -40,7 +38,7 @@ def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
     | _ => "Retains all inputs and memory"
   rule (raw++"Read.Provider.spec") setModel success refusal frame "slots below high water mark"
     (WordSet.Read.Provider.spec q) (WordSet.Read.Provider.certify? q)
-def set : Registry
+def get : Registry
   | "set_init",[.word] => some setInit
   | "set_clear",[.word] => some setClear
   | "set_insert_if_absent",[.word] => some (setWrite true)
@@ -53,6 +51,5 @@ def set : Registry
   | "set_take",[.word] => some (setRead .take "Removes and returns the exact resident")
   | "set_erase",[.word] => some (setRead .erase "Removes the resident matching the borrowed key")
   | _,_ => none
-end Catalog
 
-end ViveProofs.Libraries.Authored
+end Vive.Core.Reference.Library.WordSet.Methods

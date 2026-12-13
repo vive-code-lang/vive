@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.map as table
+import std.set as members
+
+pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
+  value = table.get(map,key)?
+
+pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
+  value = table.remove(edit map,key)?
+
+pub fn close(take drain:table.Drain<word,word>) -> map:table.Map<word,word> ! drain
+  map = table.drain_close(move drain)?
+
+pub fn present(set:&members.Set<word> key:&word) -> yes:word
+  yes = members.contains(set,key)
+
+pub fn absent(set:&members.Set<word> key:&word) -> yes:word
+  yes = members.contains(set,key)
+  yes = 1 -% yes
+
+pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
+  value = table.get(map,key)?

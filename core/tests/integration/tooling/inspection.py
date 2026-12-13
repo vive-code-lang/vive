@@ -450,6 +450,12 @@ def package_entries():
 
 
 def owned_collections():
+    rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]
+    proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
+    for caller, worker in (("find", "map_get"), ("pop", "map_remove"),
+                           ("close", "map_drain_close"), ("present", "set_contains")):
+        assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
+    assert proofs["absent"] is None and proofs["held"] is None
     # The interpreted hash calls follow their key setup in newly allocated PCs.
     collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
     service = collection["proofs"]["serviceExecution"]

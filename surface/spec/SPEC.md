@@ -5753,14 +5753,14 @@ An owning iterator takes custody of the allocation. Each successful step transfe
 | Write | Equal key already present |
 | --- | --- |
 | `try_insert` | Refuse and return the offered pair. |
-| `insert` | Keep the resident pair, dispose of the offered pair and report that no insertion occurred. |
+| `insert_if_absent` | Keep the resident pair, dispose of the offered pair and report that no insertion occurred. |
 | `put` | Keep the resident key, install the offered value and dispose of the offered key and displaced value. |
 
 A successful write to a missing key stores the offered pair. A refusal returns the offered inputs. The disposal requirements differ. See the [map guide](../../core/std/map.md) for the input modes, copy and borrow operations, and text-key validation.
 
 <a id="s-library-033"></a>
 <a id="s-library-043"></a>
-**S-LIBRARY-033 and S-LIBRARY-043 - Removal.** Removing a value disposes of the stored key. Taking an entry returns the stored key and value together. Either operation refuses for an absent key. The edited map remains live on both exits.
+**S-LIBRARY-033 and S-LIBRARY-043 - Removal.** `remove` returns the stored value and disposes of the stored key. `remove_entry` returns the stored key and value together. Both borrow the query key and refuse for an absent key. The edited map remains live on both exits.
 
 <a id="s-library-036"></a>
 <a id="s-library-037"></a>

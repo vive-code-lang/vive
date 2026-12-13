@@ -146,7 +146,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
     resourceReports name units ++
-    (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
+    (librarySemantics graph target named).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
 

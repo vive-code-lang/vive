@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Iteration.Discard.Loop
+import Vive.Core.Reference.Library.Call
 
 /-! Check public owner transfer, borrowed or editable length, drain
     recovery and both consuming finalizers on the selected graph. -/
@@ -8,6 +9,33 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Iteration
 
 open Adapter
+
+namespace Discard
+
+/-- Forward the counted recovery loop through an ordinary two-slot call. -/
+private def recoverCall (w : Worker p (Implementation Mode.recover.spec p)) (empty : VacantLocals proc 0)
+    (site : proc.code[0]? = some (.step (.call w.name [] [0,1] []) yes no))
+    (finish : proc.code[yes]? = some (.ret true)) :
+    Implementation Mode.recover.spec p proc := by
+  refine ⟨w.cert.cost.next.next,?_⟩
+  intro x
+  unfold Call.runs Machine.frame
+  rw [entry_vacant_locals empty,show Array.replicate 0 (none : Option Value) = #[] from rfl,Array.append_empty]
+  rw [Cost.next_bound,Cost.next_bound]
+  refine w.call site rfl (w.cert.executes x) (Nat.le_refl 2) (ready:=(Mode.recover.spec x).out) rfl ?_
+  exact ⟨_,ret finish,rfl⟩
+
+def recover? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) :
+    Option (Implementation Mode.recover.spec p proc) :=
+  Mode.recover.certify? p proc <|> do
+    let .step _ yes no ← proc.code[0]? | none
+    let w ← Worker.find? p proc 0 (Mode.recover.certify? p)
+    if h : VacantLocals proc 0 ∧ proc.code[0]? = some (.step (.call w.name [] [0,1] []) yes no) ∧
+        proc.code[yes]? = some (.ret true) then
+      return recoverCall w h.1 h.2.1 h.2.2
+    none
+
+end Discard
 
 private def dispose {s : Bool} (w : Discard.Certificate p proc k) :
     let e := Inspect.env (.public_ (.release k)) (s := s)

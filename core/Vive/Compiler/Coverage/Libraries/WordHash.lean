@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Libraries.Report
+import Vive.Core.Instantiation.Names
+import Vive.Core.Reference.Library.WordMap.Methods
+import Vive.Core.Reference.Library.WordSet.Methods
+
+namespace Vive.Compiler.Coverage.Libraries
+open Core Reference.Library ProofReport
+open JsonOutput (Value encode)
+
+private def anchor (name : String) (result : Value) : Value :=
+  if name.startsWith "map_into_" || name.startsWith "map_drain" then
+    withField (withField result "operation" (encode name))
+      "section" (encode "Owning word-map resource operations")
+  else
+    let id := match name with
+      | "map_remove" => "S-LIBRARY-033"
+      | "map_put" => "S-LIBRARY-034"
+      | "map_contains" | "map_is_empty" => "S-LIBRARY-035"
+      | "map_reserve" | "map_shrink_to" | "map_shrink_to_fit" => "S-LIBRARY-036"
+      | "map_clear" => "S-LIBRARY-037"
+      | "map_remove_entry" => "S-LIBRARY-043"
+      | _ => if name.startsWith "set_" then "VC-007" else "S-LIBRARY-032"
+    operation id name result
+
+/-- The first callee selects a candidate. Its contract must certify
+    the selected caller, including its own exits and fuel. -/
+def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value := do
+  let symbol ← target? proc 0
+  let worker ← (p.procedure symbol).toOption
+  let instance_ ← InstanceNames.instanceOf named symbol
+  let name := worker.decl.sourceName
+  let some method := WordMap.Methods.get name instance_.types <|> WordSet.Methods.get name instance_.types | none
+  let proof ← method.read? p proc
+  let text := method.meaning
+  let claim := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+    [text.success,text.refusal,text.frame]
+    [text.input,"Arbitrary allocation policy and memory. Output slots are initially vacant"]
+  let cost := proof.cost
+  let sized := if cost.rate == 0 then counted claim [("maxReferenceInstructions",encode cost.fixed)]
+    else withField claim "referenceInstructionBound" (encode s!"{cost.fixed} + {cost.rate} × ({text.unit})")
+  return anchor name (withField sized "model" (encode text.model))
+
+end Vive.Compiler.Coverage.Libraries

@@ -132,6 +132,32 @@ pub fn mark(edit seen:members.Set<word>, take key:word) -> inserted:word ! key
 or `erase` to dispose of it. Both preserve the query and refuse a miss.
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
+## Check a word operation
+
+The [example callers](../tests/integration/tooling/hash.vive) borrow a value,
+remove a value, recover a drained map and test membership. From the repository root, run
+
+```sh
+./vive coverage core/tests/integration/tooling/hash.vive find
+```
+
+Read `proofs.librarySemantics` in the export row. When the caller starts
+with a call to a registered worker, the reader selects its [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
+[set](../Vive/Core/Reference/Library/WordSet/Methods.lean) contract. The
+reader checks the caller's exits, slot contents, memory effects and
+Reference instruction bound. It requires word keys and word map values.
+The `absent` caller inverts the membership result, so the membership
+contract does not apply. The `held` caller stores owners, outside the
+word model. Both omit this field. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
+for the other guarantees and native trust assumptions.
+
+The [Lean check](../../proofs/lean/checks/WordHash.lean) covers the
+registered workers and their direct callers. From `proofs/lean`, run
+
+```sh
+VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean
+```
+
 ## Carrying a loan
 
 To return a field together with its revision, the store declares the type

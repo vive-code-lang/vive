@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Catalog.Projection
-import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Clear.Read
@@ -11,15 +10,12 @@ import Vive.Core.Reference.Library.WordMap.Iteration.Read
 
 /-! Raw word map lifecycle, hash lookup, mutation and iteration.
     Shared queries and returned keys retain their physical loans. -/
-namespace ViveProofs.Libraries.Authored
-open Vive.Core
+namespace Vive.Core.Reference.Library.WordMap.Methods
+open Adapter Adapter.Raw
+variable [DecidableEq Instr]
 
-namespace Catalog
-open Reference Reference.Library Adapter
-namespace Map
-open WordMap
-private def valid := "A valid table of distinct word keys and values, with its load and probe invariants"
-private def cursor := "A word-map cursor with no live items before its position"
+private def valid := "Distinct word keys and word values in a table with legal width, bounded load and reachable entries"
+private def cursor := "A word-map cursor at or before the end of a legal table, with no live items before its position"
 private def always := "Always succeeds"
 private def miss := "Refuses an absent key"
 private def noSpace := "Refuses unrepresentable capacity or denied allocation"
@@ -43,11 +39,11 @@ def read (q : WordMap.Query) (result : String) (layout := scalar 1 true) :=
   fromFamily (model "Inspect.spec" result (if q=.get then miss else always)
     (if q=.release then release else unchanged) "probe depth")
     layout (WordMap.Inspect.spec q) (fun p => WordMap.Inspect.paths p q)
-def membership : Layout :=
+def membership : Adapter.Layout :=
   let args := [(Layout.Place.input 0).loan,(Layout.Place.input 1).loan]
   let input := args ++ [.vacant]
   ⟨input,.tag (.output 2) 0,args ++ [.output 3],input⟩
-def keyed (pair : Bool) : Layout :=
+def keyed (pair : Bool) : Adapter.Layout :=
   let args := [Layout.Place.input 0,(Layout.Place.input 1).loan]
   let out := (if pair then [(Layout.Place.input 1).loan] else []) ++ [(Layout.Place.output 3).loan]
   let input := args++List.replicate out.length Layout.Place.vacant
@@ -65,7 +61,7 @@ def remove (pair : Bool) :=
     miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width")
     layout (Remove.spec raw) (fun p => Remove.paths p raw)
 
-def lifecycle (q : Iteration.Operation) (layout : Layout) (result frame unit input : String) :=
+def lifecycle (q : Iteration.Operation) (layout : Adapter.Layout) (result frame unit input : String) :=
   let task := Iteration.Task.public_ q
   fromFamily (model "Iteration.Inspect.spec" result always frame unit input)
     layout (Iteration.Inspect.spec task) (fun p => Iteration.Inspect.paths (Iteration.reader p q))
@@ -76,8 +72,8 @@ def count (k : Iteration.Kind) := lifecycle (.count k) (scalar 1 true) "Returns 
   unchanged "constant" cursor
 def drop (k : Iteration.Kind) := lifecycle (.release k) (scalar 1) "Disposes every remaining pair and the backing"
   release "remaining slots plus live pairs" cursor
-def cursorTask (q : Iteration.Task) (result refusal frame unit : String) : Rule :=
-  ⟨model "Iteration.Inspect.spec" result refusal frame unit cursor,_,.counted,Iteration.Inspect.spec q,
+def cursorTask (q : Iteration.Task) (result refusal frame unit : String) : Raw.Contract :=
+  ⟨model "Iteration.Inspect.spec" result refusal frame unit cursor,_,Iteration.Inspect.spec q,
     fun p => (Iteration.Inspect.paths (Iteration.Inspect.reader p q)).certify?⟩
 def next (k : Iteration.Kind) := cursorTask (.next k) "Removes and returns the next key and value in bucket order"
   "Refuses an exhausted cursor" "Retains all remaining pairs and the backing. Preserves memory" "vacant slots scanned"
@@ -106,12 +102,12 @@ def closeProjection :=
     ⟨input,.original,[.vacant],input⟩ (Iteration.Inspect.spec task)
     (fun p => Iteration.Inspect.paths (Iteration.Inspect.reader p task))
 
-def closeAll : Rule :=
+def closeAll : Raw.Contract :=
   let mode := Iteration.Discard.Mode.recover
   ⟨model "Iteration.Discard.Mode.spec" "Disposes every remaining pair and returns the empty table" always
-    "Transfers the map with capacity and memory retained" "remaining slots plus live pairs" cursor,_,.counted,mode.spec,mode.certify?⟩
+    "Transfers the map with capacity and memory retained" "remaining slots plus live pairs" cursor,_,mode.spec,Iteration.Discard.recover?⟩
 
-def method : String → Option Rule
+def method : String → Option Raw.Contract
   | "map_init" => some init
   | "map_clear" => some clear
   | "map_reserve" => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
@@ -148,7 +144,5 @@ def get : Registry
   | "map_into_projection_pairs",[.word,.word,_] => some pairs
   | "map_into_projection_release_empty",[.word,.word,_] => some closeProjection
   | _,_ => none
-end Map
-end Catalog
 
-end ViveProofs.Libraries.Authored
+end Vive.Core.Reference.Library.WordMap.Methods
