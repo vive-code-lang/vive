@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import format.vive
+import "format.vive" (sample_info, sample_layout, sample_range)
 
 # Both the FFmpeg sample block and its optional pointer array use av_free.
-resource SampleAllocation handle:word
+pub resource SampleAllocation handle:word
 
-private foreign trusted nounwind proc malloc_block c vive_sample_malloc in bytes:word handle?:word ok = handle err =
-private foreign trusted nounwind proc calloc_table c vive_sample_calloc in output:word planes:word handle?:word ok = handle err =
-private foreign trusted nounwind proc clear_table c vive_sample_clear in output:word ok - err -
-private foreign trusted nounwind proc free_block c vive_sample_free in handle:word ok - err -
-private foreign trusted nounwind proc install c vive_sample_install in slots:word lineout:word handle:word planes:word line:word bytes:word silence:word ok = err =
-private foreign trusted nounwind proc copy_plane c vive_sample_copy_plane in dst:word src:word index:word to:word from:word bytes:word ok = err =
-private foreign trusted nounwind proc fill_plane c vive_sample_fill_plane in dst:word index:word at:word bytes:word silence:word ok = err =
+extern c proc malloc_block = vive_sample_malloc in bytes:word handle?:word ok = handle err =
+extern c proc calloc_table = vive_sample_calloc in output:word planes:word handle?:word ok = handle err =
+extern c proc clear_table = vive_sample_clear in output:word ok - err -
+extern c proc free_block = vive_sample_free in handle:word ok - err -
+extern c proc install = vive_sample_install in slots:word lineout:word handle:word planes:word line:word bytes:word silence:word ok = err =
+extern c proc copy_plane = vive_sample_copy_plane in dst:word src:word index:word to:word from:word bytes:word ok = err =
+extern c proc fill_plane = vive_sample_fill_plane in dst:word index:word at:word bytes:word silence:word ok = err =
 
-private proc allocation_address in block:SampleAllocation address?:word ok block address err block
+proc allocation_address in block:SampleAllocation address?:word ok block address err block
   locals handle:word
   unpack block handle
   set address handle
@@ -20,7 +20,7 @@ private proc allocation_address in block:SampleAllocation address?:word ok block
   return ok
 end
 
-private proc allocation_dispose in block:SampleAllocation ok - err -
+proc allocation_dispose in block:SampleAllocation ok - err -
   locals handle:word
   unpack block handle
   call free_block handle -> done done
@@ -30,7 +30,7 @@ end
 
 # A successful install publishes the sample block into slots[0]. Until that
 # call succeeds, the allocation stays an explicit disposal obligation here.
-proc sample_alloc in slots:word lineout:word channels:word samples:word fmt:word align:word result?:word ok = result err =
+pub proc sample_alloc in slots:word lineout:word channels:word samples:word fmt:word align:word result?:word ok = result err =
   locals stride?:word total?:word planes?:word count?:word blocksize?:word start?:word active?:word silence?:word ptr?:word address?:word owner:SampleAllocation zero:word
   call sample_layout channels samples fmt align stride total planes else invalid
   set zero 0
@@ -54,7 +54,7 @@ end
 
 # Allocate the pointer array first, including for formats/counts whose inner
 # sample allocation will be refused. FFmpeg publishes NULL on either failure.
-proc sample_alloc_array in output:word lineout:word channels:word samples:word fmt:word align:word result?:word ok = result err =
+pub proc sample_alloc_array in output:word lineout:word channels:word samples:word fmt:word align:word result?:word ok = result err =
   locals width?:word planar?:word alt?:word planes:word ptr?:word owner:SampleAllocation address?:word status?:word saved:word
   call sample_info fmt width planar alt else packed
   eq planar 1 -> separate packed
@@ -86,7 +86,7 @@ failed:
   return ok
 end
 
-proc sample_copy in dst:word src:word dst_offset:word src_offset:word count:word channels:word fmt:word moved?:word ok = moved err =
+pub proc sample_copy in dst:word src:word dst_offset:word src_offset:word count:word channels:word fmt:word moved?:word ok = moved err =
   locals planes?:word block?:word to?:word bytes?:word silence?:word from:word i:word
   call sample_range fmt channels dst_offset count planes block to bytes silence ?
   mul from src_offset block
@@ -101,7 +101,7 @@ done:
   return ok
 end
 
-proc sample_silence in dst:word offset:word count:word channels:word fmt:word moved?:word ok = moved err =
+pub proc sample_silence in dst:word offset:word count:word channels:word fmt:word moved?:word ok = moved err =
   locals planes?:word block?:word at?:word bytes?:word silence?:word i:word
   call sample_range fmt channels offset count planes block at bytes silence ?
   set i 0
