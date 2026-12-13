@@ -11,13 +11,13 @@ CORE = HERE.parents[1]
 def provider_boundary(native, tmp, flags):
     leaf=tmp/'foreign.vive'
     source=('extern c proc leaf = vv_slots_find in value:word out?:word ok value out err value\n'
-            'proc entry in value:word out?:word ok value out err value\n  call leaf value out -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n')
+            'pub proc entry in value:word out?:word ok value out err value\n  call leaf value out -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n')
     argv=[native,'export',leaf,'entry','vive_read_word','--trust-foreign-module',leaf]
     for symbol in ("vv_slots_find", "vv_byte_mismatch", "vv_byte_word_mismatch", "vv_fill_uniform", "vv_fill_ends"):
         leaf.write_text(source.replace('vv_slots_find', symbol))
         refusal = subprocess.run(argv, capture_output=True, text=True)
         assert refusal.returncode == 1 and not refusal.stdout and f"'{symbol}' conflicts" in refusal.stderr, refusal
-    leaf.write_text(source.replace('c vv_slots_find ', 'c vv_slots_find_external '))
+    leaf.write_text(source.replace('vv_slots_find', 'vv_slots_find_external'))
     unit=tmp/'foreign.c'
     unit.write_bytes(subprocess.check_output(argv))
     provider=tmp/'provider.c'

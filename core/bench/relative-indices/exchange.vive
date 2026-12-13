@@ -1,5 +1,5 @@
 # The alternate edge reaches the same swap without adding the base.
-private proc exchange in data:buffer<word> val base:word val count:word val i:word val j:word val alternate:word ok = err =
+proc exchange in data:buffer<word> val base:word val count:word val i:word val j:word val alternate:word ok = err =
   locals left:word right:word
   eq alternate 0 -> translated direct
 direct:
@@ -16,7 +16,7 @@ swap:
   return ok
 end
 
-proc exchange_words in base:word count:word i:word j:word alternate:word result?:word ok = result err =
+pub proc exchange_words in base:word count:word i:word j:word alternate:word result?:word ok = result err =
   locals data:buffer<word> n:word value:word status:word
   buffer.init data 4 ?
   set n 0

@@ -1,7 +1,7 @@
 # Prepared words: order count, index count, then order and index tokens.
 # A token is (shared exact-name symbol << 2) | (non-simple path << 1) | descending.
 # Index tokens have non-simple path = 0. Preparation does not compare fields.
-proc ordering_compact in data:owner result order_len index_len cursor index_pos order_token index_token polarity delta ok data:owner result:word err data:owner result:word
+pub proc ordering_compact in data:owner result order_len index_len cursor index_pos order_token index_token polarity delta ok data:owner result:word err data:owner result:word
   set result 0
   set order_len 0
   set index_len 0

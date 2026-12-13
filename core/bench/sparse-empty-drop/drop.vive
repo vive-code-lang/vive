@@ -1,6 +1,6 @@
 # Each owner is tagged with its original position. Some values move to a second
 # table before both tables are destroyed. The allocator records final order.
-proc drop_slots in cap:word mask:word mode:word h?:word ok = h err =
+pub proc drop_slots in cap:word mask:word mode:word h?:word ok = h err =
   locals src:slots<owner> dst:slots<owner> i:word bit:word tail:word item:owner target:word n:word m:word
   slots.init src cap else refused
   slots.init dst cap else drop_src

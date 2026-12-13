@@ -40,7 +40,7 @@ def rejections(tmp):
            'slots.borrow r vec 0 -> close miss\nclose:\ndrop r\nreturn ok\nmiss:\nref.word x r\nreturn err', 'not definitely live')
     reject(tmp, 'drop_parameter', 'proc bad in r:ref<word> ok r err r', 'drop r\nreturn ok', 'cannot be dropped')
     reject(tmp, 'move', word+' s:ref<word>', 'ref.local r x\nmove r s\ndrop s\nreturn ok', 'cannot be moved')
-    reject(tmp, 'escape', 'proc bad in x:word out?:ref<word> ok x out err x', 'ref.local out x\nreturn ok', 'must remain live on both exits')
+    reject(tmp, 'escape', 'proc bad in x:word out?:ref<word> ok x out err x', 'ref.local out x\nreturn ok', 'needs an explicit origin @input')
     reject(tmp, 'record_escape', 'proc bad in - ok - err -', 'return ok', 'cannot be stored', 'record Bad loan:ref<word>')
     reject(tmp, 'buffer_escape', 'proc bad in vec:buffer<ref<word>> ok = err =', 'return ok', 'cannot be stored')
     reject(tmp, 'nested', 'proc bad in rec:Outer ok = err =\n locals root:ref<Outer> child:ref<word>',

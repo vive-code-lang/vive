@@ -1,7 +1,7 @@
 resource Held tag:word payload:owner
 
 # Settle even a partially initialized store without assuming it is dense.
-private proc settle in cells:slots<Held> cap:word ok cap err cap
+proc settle in cells:slots<Held> cap:word ok cap err cap
   locals i:word item:Held tag:word payload:owner
 restart:
   set i 0
@@ -21,7 +21,7 @@ done:
   return ok
 end
 
-proc shift_trace in out:mutbytes cap:word mask:word first:word stop:word dest:word result?:word ok = result err =
+pub proc shift_trace in out:mutbytes cap:word mask:word first:word stop:word dest:word result?:word ok = result err =
   locals cells:slots<Held> item:Held payload:owner tag:word second:word i:word bits:word at:word live:word accepted:word value:word
   slots.init cells cap else refused
   set i 0

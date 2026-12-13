@@ -1,4 +1,4 @@
-proc divide in a:word b:word mode:word part:word out?:word ok = out err =
+pub proc divide in a:word b:word mode:word part:word out?:word ok = out err =
   locals q:word r:word
   eq mode 0 -> plain aliased
 plain:
@@ -48,7 +48,7 @@ refused:
 end
 
 # AMR’s base-five fields keep the first output live across the second division.
-proc split_digits in a:word result?:word ok = result err =
+pub proc split_digits in a:word result?:word ok = result err =
   locals rest:word digit:word
   divmod result rest a 25 ?
   divmod digit rest rest 5 ?
