@@ -47,15 +47,15 @@ private def fromSuccess (q : CheckedProc) (pc : Nat) := (q.code.toList.zipIdx).a
   | .step _ yes no => (yes != pc || i+1 == pc) && no != pc
   | _ => true
 
-private def opens (p : Checked) (q : CheckedProc) (gate : Nat) (sessionOrigin : String) :
+private def opens (p : Checked) (q : CheckedProc) (gate : Nat) (sessionOrigin target : String) :
     IO ((Nat × Nat) × (Nat × Nat)) := do
-  let some decl := p.findProc? "session_open" | throw <| IO.userError "missing session_open"
+  let some decl := p.findProc? target | throw <| IO.userError "missing session_open"
   unless decl.decl.origin == sessionOrigin do throw <| IO.userError "unknown open provider"
   unless gate ≥ 2 && fromSuccess q gate && fromSuccess q (gate-1) do
     throw <| IO.userError "expected two consecutive opens on every path to dispatch"
   let openPair := fun (pc : Nat) => do
-    let .step (.call "session_open" _ [tx,rx] []) yes _ ← q.code[pc]? | none
-    guard (yes == pc+1)
+    let .step (.call name _ [tx,rx] []) yes _ ← q.code[pc]? | none
+    guard (name == target && yes == pc+1)
     return (tx,rx)
   let some one := openPair (gate-2) | throw <| IO.userError "missing first open"
   let some two := openPair (gate-1) | throw <| IO.userError "missing second open"
@@ -78,43 +78,48 @@ private def actions (ports : Fin 2 × Fin 2) (word : List Event) : IO (List (Act
     | .receive => pure (.recv ports.2 .word)
     | _ => throw <| IO.userError "early close"
 
-private def declaredIn (p : Checked) (origin name : String) : Bool :=
-  (p.records.find? (·.name == name)).any (·.origin == origin)
+/-- A source label names the record published and declared by this file. -/
+private def declaredIn (files : Vive.Source.Files) (p : Checked) (origin label name : String) : Bool :=
+  (files.exports.getD origin {}).nominals[label]? == some name &&
+    (p.records.find? (·.name == name)).any (·.origin == origin)
 
-private def wordProtocol (p : Checked) (owned : String) : Nat → Ty → Bool
-  | _+1, .named "WireEnd" [] => declaredIn p owned "WireEnd"
-  | n+1, .named "WireStep" [_, .word, tail] =>
-    declaredIn p owned "WireStep" && wordProtocol p owned n tail
+private def wordProtocol (owned : String → String → Bool) : Nat → Ty → Bool
+  | _+1, .named name [] => owned "WireEnd" name
+  | n+1, .named name [_, .word, tail] => owned "WireStep" name && wordProtocol owned n tail
   | _, _ => false
 
-private def portType (p : Checked) (owned kind : String) : Ty → Bool
-  | .named name [tail] => name == kind && declaredIn p owned name && wordProtocol p owned 128 tail
+private def portType (owned : String → String → Bool) (kind : String) : Ty → Bool
+  | .named name [tail] => owned kind name && wordProtocol owned 128 tail
   | _ => false
 
-private def capturesFit (p : Checked) (owned session : String) (arm : Parallel.Arm) : Bool :=
+private def capturesFit (files : Vive.Source.Files) (p : Checked) (owned session : String) (arm : Parallel.Arm) : Bool :=
   (p.findProc? arm.name).any fun q =>
-    let message := fun (r : Record) => r.origin == session && r.name == "SessionMessage"
-    Captures.twoPorts (portType p owned "WireSender") (portType p owned "WireReceiver")
+    let wire := declaredIn files p owned
+    let message := fun (r : Record) => declaredIn files p session "SessionMessage" r.name
+    Captures.twoPorts (portType wire "WireSender") (portType wire "WireReceiver")
       (Captures.contents p.records message) 128 q.decl.args
 
 def main (args : List String) : IO Unit := do
   let owned :: session :: paths := args | throw <| IO.userError "expected owned_channel.vive, buffer_session.vive and clients"
   for path in paths do
     IO.println path
-    let raw ← Vive.Compiler.load path
+    let files ← Vive.Source.load path
+    let raw ← IO.ofExcept (Vive.Compiler.fromFiles files)
     let p ← IO.ofExcept <| raw.reachable "net"
     let (q, before) ← site raw
     let (_, after) ← site p
     unless before.gate == after.gate && before.left.slots == after.left.slots && before.right.slots == after.right.slots do
       throw <| IO.userError "dispatch captures changed during lowering"
-    unless capturesFit p owned session after.left && capturesFit p owned session after.right do
+    unless capturesFit files p owned session after.left && capturesFit files p owned session after.right do
       IO.println "inconclusive: worker captures do not fit two channels carrying words"
       continue
     let left ← worker p owned after.left
     let right ← worker p owned after.right
     let some a := left | continue
     let some b := right | continue
-    let (first,second) ← opens raw q before.gate session
+    let some target := (files.exports.getD session {}).procedures["session_open"]?
+      | throw <| IO.userError "missing exported session_open"
+    let (first,second) ← opens raw q before.gate session target
     let l ← channels after.left first second
     let r ← channels after.right first second
     unless l.1 != r.1 && l.2 != r.2 do throw <| IO.userError "channel endpoints are not unique"

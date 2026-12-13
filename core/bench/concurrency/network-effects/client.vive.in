@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import @SESSION@
+import std.buffer_session (SessionEnd, SessionMessage, SessionNext, SessionReceiver, SessionSender, session_abort_receiver, session_abort_sender, session_finish_receiver, session_finish_sender, session_message, session_open, session_payload, session_receive, session_send)
 
 record NumberTag
 record BitTag
@@ -8,7 +8,7 @@ type Numbers = SessionNext<NumberTag,word,NumberTail>
 type BitTail = SessionNext<BitTag,word,SessionEnd>
 type Bits = SessionNext<BitTag,word,BitTail>
 
-private proc prepare<Tag> in value:word msg?:SessionMessage<Tag,word> ok value msg err value
+proc prepare<Tag> in value:word msg?:SessionMessage<Tag,word> ok value msg err value
   locals data:buffer<word> copy:word
   buffer.init data 1 ?
   set copy value
@@ -20,14 +20,14 @@ failed:
   return err
 end
 
-private proc discard<Tag> in msg:SessionMessage<Tag,word> ok - err msg
+proc discard<Tag> in msg:SessionMessage<Tag,word> ok - err msg
   locals data:buffer<word>
   call session_payload<Tag,word> msg data ?
   drop data
   return ok
 end
 
-private proc receive_one<Tag,Tail> in rx:SessionReceiver<SessionNext<Tag,word,Tail>> next?:SessionReceiver<Tail> value?:word ok next value err rx
+proc receive_one<Tag,Tail> in rx:SessionReceiver<SessionNext<Tag,word,Tail>> next?:SessionReceiver<Tail> value?:word ok next value err rx
   locals msg:SessionMessage<Tag,word> data:buffer<word> wait:word
   set wait 1
   call session_receive<Tag,word,Tail> rx wait next msg ?
@@ -44,7 +44,7 @@ end
 
 @WORKERS@
 
-proc net in first:word second:word bit0:word bit1:word a?:word b?:word c?:word d?:word ok = a b c d err =
+pub proc net in first:word second:word bit0:word bit1:word a?:word b?:word c?:word d?:word ok = a b c d err = !{spawn}
   locals wt:SessionSender<Numbers> wr:SessionReceiver<Numbers> bt:SessionSender<Bits> br:SessionReceiver<Bits> word0:SessionMessage<NumberTag,word> word1:SessionMessage<NumberTag,word> reply0:SessionMessage<BitTag,word> reply1:SessionMessage<BitTag,word> x:word y:word z:word w:word u:word v:word
   and u bit0 1
   and v bit1 1

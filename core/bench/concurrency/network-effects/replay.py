@@ -24,7 +24,7 @@ WRAPPED = (
 def worker(role, actions):
     outgoing, incoming = role, 1 - role
     body = [
-        f"private proc {ROLES[role]} in tx:SessionSender<{PLANS[outgoing]}> "
+        f"proc {ROLES[role]} in tx:SessionSender<{PLANS[outgoing]}> "
         f"rx:SessionReceiver<{PLANS[incoming]}> first:SessionMessage<{TAGS[outgoing]},word> "
         f"second:SessionMessage<{TAGS[outgoing]},word> a?:word b?:word ok a b err a b",
         f"  locals tx1:SessionSender<{TAILS[outgoing]}> tx2:SessionSender<SessionEnd> "
@@ -77,7 +77,7 @@ def model_scripts():
 def check(case, actions, out):
     template = (HERE / "client.vive.in").read_text()
     bodies = "\n\n".join(worker(i, steps) for i, steps in enumerate(actions))
-    text = template.replace("@SESSION@", os.path.relpath(SESSION, out)).replace("@WORKERS@", bodies)
+    text = template.replace("@WORKERS@", bodies)
     source = out / f"{case}.vive"
     source.write_text(text)
     bin_dir = CORE / ".lake/build/bin"

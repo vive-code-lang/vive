@@ -17,7 +17,7 @@ def variants(pipeline):
         "  buffer.take data value else empty\n",
         "  buffer.take data value else empty\n  eq value 0 -> spin consume\nspin:\n  jump spin\nconsume:\n",
     )
-    requester, server = pipeline.split("private proc server")
+    requester, server = pipeline.split("proc server")
     alternate = """  eq a 0 -> alternate_read step1
 alternate_read:
   call receive_one<NumberTag,SessionEnd> rx1 rx2 b else alternate_read
@@ -25,7 +25,7 @@ alternate_send:
   call session_send<BitTag,word,BitTail> tx first wait tx1 else alternate_send
   jump step3
 """
-    yield "choice", requester + "private proc server" + server.replace("step1:\n", alternate + "step1:\n", 1)
+    yield "choice", requester + "proc server" + server.replace("step1:\n", alternate + "step1:\n", 1)
 
 
 def run(out):

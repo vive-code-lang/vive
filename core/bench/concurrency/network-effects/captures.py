@@ -11,7 +11,7 @@ def third_receiver(pipeline, boxed):
     receiver = "SessionReceiver<Numbers>"
     field = "box" if boxed else "spare"
     ty = f"Holder<{receiver}>" if boxed else receiver
-    header, server = pipeline.split("private proc server ")
+    header, server = pipeline.split("proc server ")
     server, root = server.split("proc net ")
     server = server.replace("b?:word ok a b err a b", f"b?:word {field}:{ty} ok a b {field} err a b {field}")
     server = server.replace("NumberTail> rx rx1 a", "NumberTail> spare rx1 a")
@@ -36,11 +36,11 @@ def third_receiver(pipeline, boxed):
              "\n{rx}:\n  call session_abort_receiver<Numbers> spareRx else {rx}\n")
     root = root.replace("done:\n", close.format(begin="done", tx="done_tx", rx="done_rx"))
     root = root.replace("discard_reply1:\n", close.format(begin="close_spares", tx="spare_tx", rx="spare_rx") + "discard_reply1:\n")
-    return header + "private proc server " + server + "proc net " + root
+    return header + "proc server " + server + "proc net " + root
 
 
 def additional_input(pipeline, ty, *, declaration="", scratch="", init=None, release="drop extra"):
-    header, server = pipeline.split("private proc server ")
+    header, server = pipeline.split("proc server ")
     server, root = server.split("proc net ")
     if declaration:
         header = header.replace("record NumberTag", declaration + "\nrecord NumberTag", 1)
@@ -56,7 +56,7 @@ def additional_input(pipeline, ty, *, declaration="", scratch="", init=None, rel
             cleanup = release.format(retry=label)
             skip = "no_extra:\n" if outcome == "err" else ""
             root = root.replace(f"  return {outcome}", f"{label}:\n  {cleanup}\n{skip}  return {outcome}", 1)
-    return header + "private proc server " + server + "proc net " + root
+    return header + "proc server " + server + "proc net " + root
 
 
 def cases(pipeline):
