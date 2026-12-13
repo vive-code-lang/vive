@@ -1,3 +1,2 @@
-module zero_numeric_inputs;
-pub zero[T]()->Bool { return true; }
-pub run()->Bool { return zero(); }
+fn zero<T:integer>():bool => true
+pub fn run():bool => zero()?

@@ -1,4 +1,3 @@
-module lexical_bool_zero;
-pub domain Count=0..9;
-zero[Bool]()->Bool { return 0; }
-pub run()->Count { return zero(); }
+pub domain Count = 0..=9
+fn zero<Bool:integer>():Bool => 0
+pub fn run():Count => zero()?

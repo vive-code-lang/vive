@@ -1,3 +1,2 @@
-module fixed_domain_result;
-pub domain Count=0..9;
-pub wrong[T](a:T)->Count { return Count(a); }
+pub domain Count = 0..=9
+pub fn fixed<T:integer>(a:T):Count => Count(a)

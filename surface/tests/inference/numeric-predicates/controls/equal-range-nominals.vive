@@ -1,7 +1,4 @@
-module equal_range_nominals;
-pub domain Count=0..9;
-domain Other=0..9;
-pub same[T](a:T,b:T)->Bool { return a==b; }
-pub less[T](a:T,b:T)->Bool { return a<b; }
-pub within[T](value:T,low:T,high:T)->Bool { return low<=value && value<=high; }
-pub run(a:Count,b:Count)->Bool { return same(a,Other(b)); }
+pub domain Count = 0..=9
+domain Other = 0..=9
+fn same<T:integer>(a b:T):bool => a == b
+pub fn run(a b:Count):bool => same(a, Other(b))?

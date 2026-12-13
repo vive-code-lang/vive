@@ -49,6 +49,9 @@ It follows the selected `Byte` instance and retains the provider’s
 `Offset`. See [proof coverage](../../../../core/design/checked-declarations.md#check-proof-coverage)
 for what this result establishes.
 
+To return a Boolean independently of the operand type, write an
+[integer predicate](../numeric-predicates/README.md).
+
 For examples with a different visibility boundary, see a
 [private function](../private-numeric-generics/README.md) or an
 [archived definition](../package-numeric-schemes/README.md). The

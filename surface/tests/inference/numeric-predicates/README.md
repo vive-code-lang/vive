@@ -1,22 +1,53 @@
-# Numeric predicates with input-grounded specialization
+# Return a Boolean from a generic comparison
 
-This packet is frozen before permission. Reusable same/less/within schemes return
-intrinsic Bool; exact numeric T comes from typed numeric arguments. Bool result
-context, Bool auxiliaries and unanchored literals cannot choose T. The eight
-manual histories preserve true/false-as-value versus raw refusal, exact private
-nominals and whole output guards. Monomorphic predicates use different equivalent
-expressions; public/private Source schemes and archive-only clients share those
-expectations. Runtime repetitions do not add independent histories.
+The [library](library/source.vive) compares integers of the caller’s
+type `T`. Its result is always `bool`. A false result is an ordinary
+success. For a numeric result, the
+[count client](client_count/source.vive) converts it to `Bit`,
+a domain containing 0 and 1.
 
-Concrete two-input wrappers explicitly convert predicate results to numeric
-Bit0..1. The incumbent package ProbeABI remains word-only. No direct native Bool
-result transport, generic native entry, numeric default, new schema or key is
-introduced. The omitted private relay contracts exercise ordinary watched input/
-result discovery. A named-sum match tests fixed-result metadata anchoring. Raw
-DeclaredBool.lean distinguishes intrinsic Bool from a same-spelled declared type.
+From the repository root, compare the same arguments both ways.
 
-Original tests and prior T-result cohorts remain frozen. Only the named old
-package Bool-result actor is adopted additively. Other fixed results, Result,
-effects, provider bindings, modes and owning/view closures stay excluded.
-Old baselines and actual Source/Core/reference/native outcomes must be recorded
-separately; this packet itself claims no execution or performance result.
+```sh
+samples=surface/tests/inference/numeric-predicates
+work=$(mktemp -d)
+cp -R "$samples/client_count" "$work/"
+./vive package pack "$samples/library" --cache "$work/cache" --no-summaries -o "$work/predicate-library.vpkg"
+./vive package run "$work/client_count" --cache "$work/cache" --entry client.direct --inputs '[2,3]'
+./vive package run "$work/client_count" --cache "$work/cache" --entry client.run_same --inputs '[2,3]'
+```
+
+Both calls succeed. The first returns JSON `false`, the second returns
+0. You can remove the temporary directory when finished.
+
+In this package’s C interface, the function returns a Boolean call
+status and writes the result to a `uint64_t *`. A successful comparison
+writes 1 for true or 0 for false. An input outside `Count` returns false
+and leaves the result destination untouched. The typed command rejects
+that input before the call.
+
+## Choose the operand type
+
+The predicate’s result gives no evidence about `T`. The
+[untyped integer literals](controls/ambiguous-literals.vive) 1 and 2
+default to `word`. When [no input supplies a type](controls/only-bool-auxiliary.vive),
+supply it explicitly, as in `flag<u8>(true)?`.
+
+A [match](controls/match-anchor.vive) can infer `bool` from two different
+predicates. Here the payload and limit give both calls type `Count`.
+
+## Replay the cases
+
+```sh
+python3 -m unittest surface.tests.component.test_numeric_predicates
+```
+
+The [test](../../component/test_numeric_predicates.py) compares the
+[eight original cases](EXPECTED.json) using imported, private and
+concrete functions, then places the producer offline and runs two
+archive clients. The [direct Boolean cases](DIRECT_BOOL.json) cover
+success with each truth value and an invalid input.
+
+The [earlier qualification](QUALIFIED.md) and
+[transport correction](TRANSPORT_CORRECTION.md) describe their original
+source forms and tools.

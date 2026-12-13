@@ -1,12 +1,17 @@
 [package]
-name="count_predicate_client"
-version="1"
+language = "1"
+name = "count_predicate_client"
+version = "1"
+
 [dependencies]
-predicate_library={artifact="../predicate-library.vpkg"}
+predicate_library = { artifact = "../predicate-library.vpkg" }
+
 [[module]]
-name="client"
-surface=["source.vive"]
+name = "client"
+sources = ["source.vive"]
+
 [exports]
-"client.run_same"="vive_predicate_same"
-"client.run_within"="vive_predicate_within"
-"client.run_private"="vive_predicate_private"
+"client.run_same" = "vive_predicate_same"
+"client.run_within" = "vive_predicate_within"
+"client.run_private" = "vive_predicate_private"
+"client.direct" = "vive_direct"
