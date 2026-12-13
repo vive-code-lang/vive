@@ -20,11 +20,11 @@ private inductive Issue (p : Checked) (policy : RunPolicy) (grant : Provider.Sup
     (exit : q.code[ret]? = some (.ret true)) :
     Issue p policy grant (.call name ts xs ws) before (restoreArgs (moveArgs before xs) xs (restoreParents parents returned))
 
-private abbrev Relation := Option Value → Option Value → Option Value → Prop
+private abbrev Relation := Nat → Option Value → Option Value → Option Value → Prop
 
 private def Holds (s : LoanSplit) (r : Relation) (u v : Slots) : Phase → Prop
   | .input => v[s.parent]? = u[s.parent]?
-  | .issued => r u[s.parent]! v[s.left]! v[s.right]!
+  | .issued => r u.size u[s.parent]! v[s.left]! v[s.right]!
   | .lost => True
 
 private structure Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r : Relation) : Prop where
@@ -38,15 +38,13 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
   let reached := fun (q : CheckedProc) (initial : Slots) pc (values : Slots) =>
     ∃ a, Reach [(0,Phase.input)] (s.next issues q.code) (pc,a) ∧ Holds s r initial values a
   have edge {q initial pc slots op y n t} (ok : Bool) (site : q.code[pc]? = some (.step op y n))
-      (ih : reached q initial pc slots) (possible : ok ∨ negative op)
+      (width : slots.size = initial.size) (ih : reached q initial pc slots) (possible : ok ∨ CallFrame.canRefuse op)
       (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = slots[i]?)
       (issued : ok = true → issues op → Holds s r slots t .issued) :
       reached q initial (if ok then y else n) t := by
     obtain ⟨a,prior,known⟩ := ih
-    refine ⟨s.step issues a op ok,.step prior (by simp [next,site];rfl) ?_,?_⟩
-    · rcases possible with yes | no
-      · simp [yes]
-      · cases ok <;> simp [no]
+    refine ⟨_,.step prior ?_ (CallFrame.outcome (facts := a) (next := s.step issues a) site possible),?_⟩
+    · simp [next,site]
     cases a with
     | lost => trivial
     | input =>
@@ -55,7 +53,7 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
       · rename_i done
         obtain ⟨yes,make⟩ := Bool.and_eq_true_iff.mp done
         change slots[s.parent]? = initial[s.parent]? at known
-        simpa [Holds,CallInventory.value_eq_join,known] using issued yes make
+        simpa [Holds,CallInventory.value_eq_join,width,known] using issued yes make
       · split
         · exact (kept _ ‹_›).trans known
         · trivial
@@ -73,38 +71,66 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     | jump _ site ih =>
       obtain ⟨a,prior,known⟩ := ih
       exact ⟨a,.step prior (by simp [next,site];rfl) (by simp),known⟩
-    | op _ site raw ih =>
-      exact edge _ site ih ((runOp_outcome raw).imp_right fun h => by simp [negative,h])
+    | op past site raw ih =>
+      exact edge _ site past.frame_size ih (CallFrame.ordinary raw)
         (fun _ h => CallFrame.primitive_frame raw h)
         (fun ok h => valid.result h (.primitive (grant := supply) raw ok))
-    | denied _ site can ih =>
-      exact edge false site ih (.inr (by cases Provider.mayDeny can <;> rfl)) (fun _ _ => rfl) (by simp)
-    | windowRefused _ site _ ih =>
-      exact edge false site ih (.inr rfl) (fun _ _ => rfl) (by simp)
-    | scheduled _ site obs ih =>
-      exact edge _ site ih (by cases obs <;> first | exact .inl rfl | exact .inr rfl | simp [negative])
+    | denied past site can ih =>
+      exact edge false site past.frame_size ih (.inr (CallFrame.denied (Provider.mayDeny can))) (fun _ _ => rfl) (by simp)
+    | windowRefused past site _ ih =>
+      exact edge false site past.frame_size ih (.inr rfl) (fun _ _ => rfl) (by simp)
+    | scheduled past site obs ih =>
+      exact edge _ site past.frame_size ih (CallFrame.scheduled obs)
         (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
-    | call _ site prep found run exitAt ih _ =>
-      apply edge _ site ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
+    | call past site prep found run exitAt ih _ =>
+      apply edge _ site past.frame_size ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
       intro ok h
       rw [ok] at exitAt
       exact valid.result h (.call prep (by rwa [Checked.findProc?_eq]) run exitAt)
-    | native _ site prep found leaf _ ih =>
-      apply edge _ site ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
+    | native past site prep found leaf _ ih =>
+      apply edge _ site past.frame_size ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
       intro _ h
       rw [valid.local_ h (by rwa [Checked.findProc?_eq])] at leaf
       contradiction
   obtain ⟨a,visited,law⟩ := at_
   have accepted := (Bool.and_eq_true_iff.mp test).2
-  cases result : reachableFromRoots [(0,Phase.input)] (s.next issues q.code) with
+  cases result : extendFromRoots [(0,Phase.input)] (s.next issues q.code) {} with
   | error _ => rw [result] at accepted; cases accepted
   | ok rows =>
-    obtain ⟨_,hit,closed⟩ := reachableFromRoots_exact result
+    obtain ⟨_,seen⟩ := (extendFromRoots_iff (by simp [Closed])).mp ⟨rows,result⟩
+    obtain ⟨_,hit,closed⟩ := reachableFromRoots_exact seen
     obtain ⟨_,ok,_⟩ := closed _ ((hit _).mpr visited)
     simp only [next,exit] at ok
     split at ok
     · subst a; exact law
     · contradiction
+
+private def copies (i j : Nat) : Op → Bool
+  | .object (.reborrow dst src) => dst == j && src == i
+  | _ => false
+
+/-- Follow an intact descriptor to a particular output on every success. -/
+def forwards (i j : Nat) (q : CheckedProc) :=
+  (LoanSplit.mk i j j).checked (copies i j) q
+
+theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
+    (run : Provider.History p policy grant q initial pc values) (exit : q.code[pc]? = some (.ret true)) :
+    values[j]! = initial[i]! := by
+  have valid : Valid ⟨i,j,j⟩ p (copies i j)
+      (fun n x y _ => j < n → y = x) := by
+    refine ⟨?_,by simp [copies],fun seen => ?_⟩
+    · intro _ _ op u v made step room
+      unfold copies at made
+      split at made <;> try contradiction
+      simp only [Bool.and_eq_true,beq_iff_eq] at made
+      obtain ⟨rfl,rfl⟩ := made
+      cases step with
+      | primitive raw _ =>
+        obtain ⟨item,read,done⟩ := Result.bind_ok raw
+        cases done
+        exact (liveAt_iff.mp (liveAt_set_self room item)).trans (liveAt_iff.mp read).symm
+    · cases seen <;> rfl
+  exact succeeds _ valid accepted run exit inside
 
 def Descends (parent child : Option Value) (width := 1) : Prop :=
   ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
@@ -156,7 +182,7 @@ private theorem prefix_ (raw : runOp policy before m (.object (.view dst src (.l
     exact installed (readByteView_iff.mp read) rfl ⟨rfl,Nat.le_refl _,by simp; omega⟩
 
 private theorem lens (input output : Nat) :
-    Valid ⟨input,output,output⟩ p (opens input output) (fun x y _ => Descends x y) := by
+    Valid ⟨input,output,output⟩ p (opens input output) (fun _ x y _ => Descends x y) := by
   refine ⟨?_,by simp [opens],fun seen => ?_⟩
   · intro policy grant op u v made executed
     unfold opens at made
@@ -234,7 +260,7 @@ private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
     (exit : q.code[ret]? = some (.ret true)) :
-    Holds s (ChildrenAt width) src (restoreArgs (moveArgs src xs) xs (restoreParents parents values)) .issued := by
+    Holds s (fun _ => ChildrenAt width) src (restoreArgs (moveArgs src xs) xs (restoreParents parents values)) .issued := by
   simp only [windows,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,bne_iff_ne] at accepted
   obtain ⟨⟨⟨⟨⟨⟨aw,bw⟩,ne⟩,left⟩,right⟩,apart⟩,facts⟩ := accepted
   have units : ∀ w ∈ [a,b], w.stride = width := by simp [aw,bw]
@@ -251,7 +277,7 @@ private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width
     exact separate pos swapped (narrowed prep right (fun w hit _ => units w hit)) (narrowed prep left (fun w hit _ => units w hit))
       (returned x prep r run exit) (returned y prep l run exit)
 
-private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (ChildrenAt width) := by
+private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (fun _ => ChildrenAt width) := by
   refine ⟨?_,?_,?_⟩
   · intro policy grant op u v made executed
     unfold issues at made

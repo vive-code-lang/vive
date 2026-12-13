@@ -221,16 +221,8 @@ private def siblingWorker (t : Token) (loans : List Core.Ty) : Compile String :=
   let key := Sibling.key types
   let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-    let mut body := #[["locals","size:word"]]
-    let mut cleanup := [["return","err"]]
-    for (v,i) in loans.zipIdx do
-      let src := s!"src{i}"
-      let dst := s!"dst{i}"
-      let (length,op) := if v.isTypedView then ("view.len","view.open") else ("bytes.len","bytes.window")
-      body := body.push [length,"size",src]
-      body := body.push [op,dst,src,"0","size","else",s!"bad{i}"]
-      cleanup := [s!"bad{i}:"] :: (if i == 0 then cleanup else ["drop",s!"dst{i-1}"] :: cleanup)
-    let lines := body.push ["return","ok"] ++ cleanup.toArray
+    let body := (Array.range types.length).map fun i => ["borrow.place",s!"dst{i}",s!"src{i}"]
+    let lines := body.push ["return","ok"]
     return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
   return worker.target
 

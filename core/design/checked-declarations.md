@@ -790,10 +790,12 @@ still needs to be transferred or disposed of.
 
 A tested call can read `data[..n]` and edit `data[n,n]` when
 `data` is a mutable byte view, an octet array or a byte buffer.
-A private worker lends the two disjoint ranges together. It can also
-lend a literal empty window alongside the whole view. The [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
-checks that the worker returns each requested descriptor and that it reaches
-the caller’s next invocation intact. In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),
+Call preflight checks both ranges. A private worker lends them together
+using `borrow.place` to return each prepared descriptor intact. It can
+also lend a literal empty window alongside the whole view. The
+[projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
+follows each descriptor to the caller’s next invocation.
+In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),
 an oversized range takes the caller’s failure path before the copy starts.
 If the copy writes before refusing, its error arm sees both the error and the write.
 

@@ -228,7 +228,7 @@ pub fn caller(src:bytes, width i:word) -> accepted value returned:word
             data = (c.c_uint8 * 4)(4, 7, 8, 9)
             assert observe(fn, data, len(data), width) == result
             assert list(data) == changed
-        self.check_framed()
+        self.check_framed("renderedViews", "renderedObjects")
 
         # Both kinds of stored octets regain their edited contents on refusal.
         for storage in ["data:u8[4] := ..0", """let data:buffer<u8>

@@ -469,21 +469,12 @@ private def siblingWorker (site : Surface.Site) (loans : List Core.Ty) : Read St
   let types := loans.map (·.spelling)
   let (worker,created) ← intern .exchange (Surface.Frame.Sibling.key types)
   if created then
-    let mut steps := #[]
-    let mut unwind := [Command.finish false]
-    for (ty,i) in loans.zipIdx do
-      let src := s!"src{i}"
-      let dst := s!"dst{i}"
-      let bad := s!"bad{i}"
-      let (length,op) := if ty.isTypedView then ("view.len","view.open") else ("bytes.len","bytes.window")
-      steps := steps.push (Command.effect length ["size",src] .next)
-      steps := steps.push (.effect op [dst,src,"0","size"] (.otherwise bad))
-      if i > 0 then unwind := .effect "drop" [s!"dst{i-1}"] .next :: unwind
-      unwind := .label bad :: unwind
+    let steps := (Array.range types.length).map fun i =>
+      Command.effect "borrow.place" [s!"dst{i}",s!"src{i}"] .next
     let body : Program := {
       origin := .siblings site (Surface.Frame.Sibling.frame types)
-      scopePath := (← get).program.scopePath, locals := #[("size","word")]
-      commands := (steps.push (.finish true) ++ unwind.toArray).map (site,·)}
+      scopePath := (← get).program.scopePath
+      commands := (steps.push (.finish true)).map (site,·)}
     modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
   return worker.target
 

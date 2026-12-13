@@ -1,92 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Image
+import Vive.Core.Optimize.LoanSplitProof
 
 /-! When a call lends disjoint byte ranges, its grant worker returns
-    each prepared range intact. Check the read of the descriptor length,
-    its reborrow and the result at every successful return. -/
+    each prepared descriptor intact. Check the direct reborrow and
+    its publication on every successful exit. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants.Siblings
 open Core Reference
 open Frame.Order (Performs Actual Event)
-
-private theorem length (step : Performs g d policy s (.len n src) sample ok t)
-    (held : liveAt s src = .ok (.byteView view)) (room : n < s.size) :
-    readArg t (.reg n) = .ok view.length.toUInt64 := by
-  cases step with
-  | primitive ran =>
-    simp only [runOp,readLength,held,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at ran
-    cases ran
-    simp only [readArg,liveAt_set_self room,bind,Except.bind,pure,Except.pure]
-  | denied no => contradiction
-  | scheduled no => cases no
 
 def opening (layout : Option ObjectShape.Layout) (first count : Arg) :=
   layout.elim (.bytes first count) fun row => Method.view first count ⟨⟨row,.same⟩,rfl⟩
 
 @[simp] private theorem opening_coordinates (layout : Option ObjectShape.Layout) :
     (opening layout first count).coordinates = [first,count] := by cases layout <;> rfl
-
-private theorem whole (step : Performs g d policy s ((opening layout (.lit 0) (.reg n)).operation dst src) sample true t)
-    (held : liveAt s src = .ok (.byteView view)) (room : dst < s.size)
-    (size : readArg s (.reg n) = .ok view.length.toUInt64) (fit : view.length.toUInt64.toNat = view.length) :
-    liveAt t dst = .ok (.byteView view) := by
-  obtain ⟨_,_,ran,ok,_,rfl⟩ := Method.executed step
-  obtain ⟨_,_,raw,image,slots⟩ := Method.image ran ok
-  cases Except.ok.inj (held.symm.trans raw)
-  cases layout
-  · cases image with
-    | bytes same start count projected =>
-      cases same
-      cases start
-      cases Except.ok.inj (size.symm.trans count)
-      simp [ByteView.window,fit] at projected
-      subst_vars
-      rw [slots]
-      exact liveAt_set_self room _
-  · cases image with
-    | view same start count _ =>
-      cases same
-      cases start
-      cases Except.ok.inj (size.symm.trans count)
-      simp [fit] at slots
-      rw [slots]
-      exact liveAt_set_self room _
-
-private def reborrow (layout : Option ObjectShape.Layout) (src dst n : Nat) : Consumer (Bool × Bool) :=
-  ⟨dst, (false,false),fun op ok (measured,ready) =>
-    (decide (op = .len n src) || (measured && Frame.Homes.stable op n),
-     (measured && ok && decide (op = (opening layout (.lit 0) (.reg n)).operation dst src)) || (ready && Frame.Homes.stable op dst)),
-    Prod.snd⟩
-
-private def steady (src : Nat) : Instr → Bool
-  | .step op .. => Frame.Homes.stable op src
-  | _ => true
-
-private theorem reborrowed {q : CheckedProc} (keep : q.code.all (steady src))
-    (run : Actual g q policy initial pc s log) (bound : n < initial.size ∧ dst < initial.size)
-    (start : liveAt initial src = .ok (.byteView v)) (fit : v.length.toUInt64.toNat = v.length) :
-    liveAt s src = .ok (.byteView v) ∧ ∃ state, (reborrow layout src dst n).Seen g q pc state ∧
-      (state.1 = true → readArg s (.reg n) = .ok v.length.toUInt64) ∧
-      (state.2 = true → liveAt s dst = .ok (.byteView v)) := by
-  induction run with
-  | start => exact ⟨start,_,.initial,by simp [reborrow],by simp [reborrow]⟩
-  | jump _ at_ ih =>
-    obtain ⟨held,m,seen,read_,given⟩ := ih
-    exact ⟨held,m,seen.jump at_,read_,given⟩
-  | localTransfer _ no => contradiction
-  | @act i before events op y z sample ok t past at_ took ih =>
-    obtain ⟨held,⟨measured,ready⟩,seen,read_,given⟩ := ih
-    obtain ⟨inside,eq⟩ := Array.getElem?_eq_some_iff.mp at_
-    have same := Array.all_eq_true.mp keep _ inside
-    rw [eq] at same
-    refine ⟨(Frame.Lifetime.unchanged (key:=.reg src) took same).trans held,_,seen.act at_ took,?_,?_⟩
-    · simp only [reborrow,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq]
-      rintro (rfl | ⟨read,kept⟩)
-      · exact length took held (past.size.symm ▸ bound.1)
-      · exact (sameArg (Frame.Lifetime.unchanged (key:=.reg n) took kept)).trans (read_ read)
-    · simp only [reborrow,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq]
-      rintro (⟨⟨read,rfl⟩,rfl⟩ | ⟨sent,kept⟩)
-      · exact whole took held (past.size.symm ▸ bound.2) (read_ read) fit
-      · exact (Frame.Lifetime.unchanged (key:=.reg dst) took kept).trans (given sent)
 
 structure Call where
   parent : Nat
@@ -112,44 +39,31 @@ abbrev Positions (b : Call) :=
   b.part ∈ b.windows ∧ b.args[b.part.position]? = some b.parent ∧
   b.last ∈ b.windows ∧ Analysis.ListCounts.Last b.args b.parent b.last.position ∧ Analysis.ListCounts.Last b.args b.dst b.out
 
-private def returning (q : CheckedProc) (i : Nat) := q.code[i]? matches some (.ret true)
+abbrev Worker (b : Call) (q : CheckedProc) :=
+  q.decl.nativeLeaf = none ∧ b.args.length = q.decl.args.length ∧ LoanSplit.forwards b.part.position b.out q
 
-abbrev Worker (b : Call) (g : Checked) (q : CheckedProc) :=
-  q.decl.nativeLeaf = none ∧ b.args.length = q.decl.args.length ∧
-  b.args.length < q.decl.slots.length ∧ q.code.all (steady b.part.position) ∧
-  ∀ pc m, (reborrow b.layout b.part.position b.out b.args.length).Seen g q pc m → returning q pc → m.2 = true
-
-private theorem copied {args : Slots} (checked : b.Worker g q) (positions : b.Positions)
+private theorem copied {args : Slots} (checked : b.Worker q) (positions : b.Positions)
     (ready : prepareCall s b.args b.windows = .ok (some (args,parents)))
     (history : Provider.History g policy supply q (entrySlots q args) pc back)
     (ret : q.code[pc]? = some (.ret true)) :
     ∃ v child, s[b.parent]! = some (.byteView v) ∧
       (restoreParents parents back)[b.out]! = some (.byteView child) ∧ WindowSlice s b.part v child := by
-  obtain ⟨_,arity,scratch,unchanged,passes⟩ := checked
+  obtain ⟨_,arity,passes⟩ := checked
   obtain ⟨⟨_,single⟩,range_,use_,base,_,_,dst⟩ := positions
   have fits := fun w h => (range_ w h).1
   have n := prepare_size ready
   have size := entrySlots_width (q:=q) (n.trans arity)
-  obtain ⟨_,trace⟩ := Frame.Order.traced history
   rcases prepare_exact b.windows (preparedInputs ready fits) single with no|⟨_,_,prep,all⟩
   · rw [ready] at no; cases no
   cases Option.some.inj (Except.ok.inj (prep.symm.trans ready))
   obtain ⟨v,child,source,target,cut⟩ := all b.part use_
-  have bounded : child.length.toUInt64.toNat = child.length := by
-    obtain ⟨_,_,_,_,h⟩ := cut
-    unfold ByteView.window at h
-    split at h <;> try contradiction
-    cases Option.some.inj h
-    simp
-  have input : liveAt (entrySlots q args) b.part.position = .ok (.byteView child) := by
-    rw [liveAt_iff,entrySlots_value (n.symm ▸ fits _ use_)]
-    exact target
   have space : b.out < (entrySlots q args).size := by
-    rw [size]; exact Nat.lt_trans (List.getElem?_eq_some_iff.mp dst.1).1 scratch
-  obtain ⟨_,m,seen,_,take_⟩ := reborrowed (layout := b.layout) unchanged trace ⟨size.symm ▸ scratch,space⟩ input bounded
+    have output := (List.getElem?_eq_some_iff.mp dst.1).1
+    simpa [size,Proc.slots,←arity] using Nat.lt_add_right q.decl.locals.length output
   refine ⟨v,child,by simpa [base] using source,?_,cut⟩
-  rw [restore_plain_value ready (fun w h => (range_ w h).2)]
-  exact liveAt_iff.mp (take_ (passes pc m seen (by simp [returning,ret])))
+  rw [restore_plain_value ready (fun w h => (range_ w h).2),LoanSplit.forwarded passes space history ret,
+    entrySlots_value (n.symm ▸ fits _ use_)]
+  exact target
 
 /-- The caller sees a successful projection and the same child in
     the returned frame. Keep its coordinates until their use. -/
@@ -184,7 +98,7 @@ structure Valid (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) 
   slot : b.dst < q.decl.slots.length
   roles : b.Positions
   stable : b.method.coordinates.all (Frame.Lifetime.stable b.op)
-  helper : ∃ w, g.findProc? b.name = some w ∧ b.Worker g w
+  helper : ∃ w, g.findProc? b.name = some w ∧ b.Worker w
   consumed : ∀ pc state, b.flow.Seen g q pc state → consumes q actuals pc → state = true
 
 private theorem accept (h : b.Valid g q actuals) (width : s.size = q.decl.slots.length)
@@ -244,12 +158,9 @@ def check (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) : Opti
   | some w =>
     if outer : b.parent < q.decl.slots.length ∧ b.dst < q.decl.slots.length ∧ b.Positions ∧
         b.method.coordinates.all (Frame.Lifetime.stable b.op) then
-      if inner : w.decl.nativeLeaf = none ∧ b.args.length = w.decl.args.length ∧
-          b.args.length < w.decl.slots.length ∧ w.code.all (steady b.part.position) then
-        let passed ← ((reborrow b.layout b.part.position b.out b.args.length).checkAt g w (returning w) "missing child").toOption
+      if worker : b.Worker w then
         let kept ← (b.flow.checkAt g q (consumes q actuals) "missing view grant").toOption
-        return ⟨outer.1,outer.2.1,outer.2.2.1,outer.2.2.2,
-          ⟨w,target,inner.1,inner.2.1,inner.2.2.1,inner.2.2.2,passed.down⟩,kept.down⟩
+        return ⟨outer.1,outer.2.1,outer.2.2.1,outer.2.2.2,⟨w,target,worker⟩,kept.down⟩
     none
 
 def candidate? (g : Checked) (q : CheckedProc) (dst : Nat) : Instr → Option Call
