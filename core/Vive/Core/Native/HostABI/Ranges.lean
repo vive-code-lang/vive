@@ -51,6 +51,9 @@ private def pairCount (readers writers : Nat) :=
     for dense sets, accounting for the extra work of ordering each writer.
     This also bounds the generated tests per region on large signatures. -/
 private def useIndex (regions : List Region) (results readers writers pairs : Nat) : Bool := Id.run do
+  -- With only outputs, every pair needs a test. At 48 destinations
+  -- the ordered index already replaces over a thousand comparisons.
+  if regions.isEmpty then return results ≥ 48
   let total := readers + writers
   if pairs ≤ 16 * total then return false
   let fixedReaders := regions.countP fun r => r.fixed && !r.writable

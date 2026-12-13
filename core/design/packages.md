@@ -3739,7 +3739,9 @@ A wide signature can require hundreds of pairwise checks. The wrapper can
 sort the writable address ranges once, check neighboring writers, then
 search for a conflict with each read-only range. Only the temporary index
 moves. This first check includes the binding frame, results and every
-borrowed row. Small signatures compare ranges directly. See the
+borrowed row. A wide status return with only result pointers also
+uses this index. The worker still publishes each value through its
+original pointer. Small signatures compare ranges directly. See the
 [separation proof](../Vive/Core/ByteRanges/Sorted.lean) and
 [binding cost study](../../benchmarks/studies/core/compiler_exports/README.md#host-binding-costs).
 

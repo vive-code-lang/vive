@@ -16,19 +16,23 @@ def check_wide_call(work):
     class Span(c.Structure):
         _fields_ = [("data", c.c_void_p), ("len", c.c_size_t)]
 
-    count = 40
+    count = 64
     places = " ".join(f"w{i}" for i in range(count))
     source = work / "wide.vive"
     source.write_text(f"""pub fn copy_first(edit {places}:mutbytes, rows:slice<bytes>) -> n:word
   row := rows[0]
   w0[0] = row[0]
   n = rows.len
+
+pub fn ordinals() -> {places}:word
+  return {", ".join(map(str, range(count)))}
 """)
-    unit, lib = work / "wide.c", work / "wide.so"
-    with unit.open("wb") as stream:
-        subprocess.run([EXPORT, "export", source, "copy_first", "vive_copy_first"], stdout=stream, check=True)
-    subprocess.run([os.environ.get("CC", "clang"), "-O2", "-shared", "-fPIC", "-I", RUNTIME, unit, "-o", lib], check=True)
-    call = c.CDLL(str(lib)).vive_copy_first
+    lib = work / "wide.so"
+    subprocess.run([EXPORT, "export-many", source, work, "--public-prefix", "vive_"], check=True)
+    subprocess.run([os.environ.get("CC", "clang"), "-O2", "-shared", "-fPIC", "-I", RUNTIME,
+                    work / "vive_copy_first.c", work / "vive_ordinals.c", "-o", lib], check=True)
+    host = c.CDLL(str(lib))
+    call = host.vive_copy_first
     call.argtypes = [c.c_void_p, c.c_size_t] * count + [c.POINTER(Span), c.c_size_t, c.POINTER(c.c_uint64)]
     call.restype = c.c_bool
     data = (c.c_uint8 * (2 * count + 1))()
@@ -49,6 +53,17 @@ def check_wide_call(work):
     rows[2] = reader
     writers[2] = (base + 1, 1)
     assert not run() and data[0] == 17
+
+    # Only the temporary range index may be reordered.
+    labels = host.vive_ordinals
+    labels.argtypes, labels.restype = [c.c_void_p] * count, c.c_bool
+    values = (c.c_uint64 * count)()
+    addresses = [c.byref(values, i * c.sizeof(c.c_uint64)) for i in range(count)]
+    for order in (range(count), range(count - 1, -1, -1), [(7 * i) % count for i in range(count)]):
+        assert labels(*(addresses[i] for i in order))
+        assert [values[i] for i in order] == list(range(count))
+    before = values[:]
+    assert not labels(*addresses[:-1], addresses[0]) and values[:] == before
 
 
 def main():
