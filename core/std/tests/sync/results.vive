@@ -7,37 +7,37 @@ places: word
 
 private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected
   unpack job id
-  if reject
+  if reject != 0
     pack error id
     fail
   pack ok id
 
-fn outcomes(left, right) -> state
+pub fn outcomes(left, right) -> state
   let a b:Job
-  x, y = 29, 10
+  x, y := 29, 10
   pack a x
   pack b y
-  parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
-  both:
-  unpack w x
-  unpack v y
-  return x +% y
-  first:
-  unpack w x
-  unpack f y
-  return x -% y
-  second:
-  unpack e x
-  unpack v y
-  return x *% y
-  neither:
-  unpack e x
-  unpack f y
-  return x ^ y
-  refused:
-  unpack a x
-  unpack b y
-  return y -% x
+  match parallel arm(move a, left) | arm(move b, right)
+    ok(w), ok(v) =>
+      unpack w x
+      unpack v y
+      return x +% y
+    ok(w), err(f) =>
+      unpack w x
+      unpack f y
+      return x -% y
+    err(e), ok(v) =>
+      unpack e x
+      unpack v y
+      return x *% y
+    err(e), err(f) =>
+      unpack e x
+      unpack f y
+      return x ^ y
+    unstarted =>
+      unpack a x
+      unpack b y
+      return y -% x
 
 # Two incoming aliases can read the same octet through separate views.
 type Bias = u8

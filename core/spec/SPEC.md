@@ -2094,6 +2094,8 @@ A fallible `parallel` names five continuations. Four describe the possible pairs
 
 A graph supplied through `Compiler.fromFiles` with a program transformation must satisfy the slot conditions at the physical unstarted successor as well as the start successor. The unstarted edge carries the incoming state, including vacant results. An authored total fork directs both edges to the first worker. A transformed gate that jumps directly to a return requiring the workers’ results fails definite-initialization checking. [Refusal edges](../Vive/Core/Check/Refusals.lean) · [Typed dispatch](../../proofs/lean/ViveProofs/Execution/Image.lean)
 
+Surface [matches both exits](../../surface/spec/SPEC.md#join-two-procedures) by mapping each tag pair to one of these continuations. A pattern binds the result slots directly, including a taken input returned in its original slot.
+
 In the [two-worker example](examples/storage-parallel.vive), each worker adds one to its input. Starting the workers with 7 and 11 gives 8 and 12, so the joined branch returns 20. If the launch is refused, the parent receives its original inputs and returns `7 + 11 = 18`. The other three continuations share a label because the parent returns `err` when either worker refuses.
 
 | Continuation of `parallel` | Left frame available to parent | Right frame available to parent |

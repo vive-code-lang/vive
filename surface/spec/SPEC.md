@@ -4491,6 +4491,22 @@ A value function declares the type of the value it returns. When that type is `R
 
 In the [returned-match example](examples/returned-match.vive), `choose(0)` returns `Err(0)`. Its caller enters the `Err` arm and computes a quotient. With `mode = 0` the quotient is 10. With `mode = 1` the denominator is zero, so evaluating the arm traps. A nonzero input selects the `Ok` arm and skips the division.
 
+#### Bind the two exits of a call
+
+`match try f(inputs)` evaluates one call. Supply its live inputs in the usual modes. Write one `ok` arm and one `err` arm in either order. Within each arm, bind the results in the order declared on that exit, including any returned taken inputs. The bindings are local to the arm. Use `..` to fill named roles and `_` to drop a result if its type permits disposal. An empty exit uses the bare tag.
+
+For `fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job`, the refusal returns the job in its original slot. The [caller](../../core/tests/integration/source_forms/logical_calls/results.py) binds it under a new name.
+
+```vive
+  match try classify(move offer, reject)
+    err(code, recovered) =>
+      unpack recovered n
+      return n +% code
+    ok(id) => return id
+```
+
+A failure while computing an input follows the caller's refusal path. After entry, the selected arm receives exactly the declared exit payload. No tagged object is constructed. For two workers, [match both exits](#join-two-procedures).
+
 #### Declaring and calling a value function
 
 A value function starts with its name. The `fn` keyword introduces a [logical procedure](#s-frame-002). Ordinary public value functions MUST expose closed parameter and result types. An explicit [numeric scheme](#s-infer-003) closes its dependent types at each requested instance. A private function can use [monomorphic inference](#s-infer-001) when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, [S-INFER-004](#s-infer-004) permits an omitted private result when its copyable type is determined. A declaration without a body must identify an interface requirement, a declared host binding or an explicit [checked library binding](#s-library-001).
@@ -5761,21 +5777,21 @@ The parent keeps borrowed storage live until every started worker has joined. Wr
 
 #### Join two procedures
 
-Write the input and result places of each worker in physical frame order. Consider a worker with the signature `arm(take job:Job, reject:word) -> ok:Accepted ! error:Rejected`. The parent passes one job to each call and names five continuations in order. [Complete program](../../core/std/tests/sync/results.vive)
+Use `match parallel left(inputs) | right(inputs)` to bind both workers' exits. Prepare the left call, then the right. The workers join before the selected arm runs. Give each pair of ordinary exits and `unstarted` its own arm, in any order. Bind results just as in [a single call](#bind-the-two-exits-of-a-call).
 
-```vive
-parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
-```
+In the [two-job example](../../core/std/tests/sync/results.vive), the parent calls `arm(move a, left) | arm(move b, right)`. Each job becomes either an `Accepted` or a `Rejected` resource.
 
-| Label | Left worker | Right worker | Owners the parent receives |
-| --- | --- | --- | --- |
-| `both` | Succeeds | Succeeds | `w:Accepted`, `v:Accepted` |
-| `first` | Succeeds | Refuses | `w:Accepted`, `f:Rejected` |
-| `second` | Refuses | Succeeds | `e:Rejected`, `v:Accepted` |
-| `neither` | Refuses | Refuses | `e:Rejected`, `f:Rejected` |
-| `refused` | Unstarted | Unstarted | `a:Job`, `b:Job` |
+| Pattern | Owners available in the arm |
+| --- | --- |
+| `ok(w), ok(v)` | `w:Accepted`, `v:Accepted` |
+| `ok(w), err(f)` | `w:Accepted`, `f:Rejected` |
+| `err(e), ok(v)` | `e:Rejected`, `v:Accepted` |
+| `err(e), err(f)` | `e:Rejected`, `f:Rejected` |
+| `unstarted` | `a:Job`, `b:Job` |
 
-On the first four paths both workers run to an ordinary exit. On the fifth path both incoming frames remain intact. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
+A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
+
+For explicit frame destinations, `parallel left(frame) | right(frame) -> both, first, second, neither, refused` uses the table's row order. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
 
 A total `fork` has no ordinary unstarted continuation. The Reference interpreter runs both workers of a total fork even when its launch policy would refuse a fallible `parallel`. For native total forks, serial fallback requires both workers to be isolated. [Core worker admission and launch behavior](../../core/spec/SPEC.md#vc-008)
 
