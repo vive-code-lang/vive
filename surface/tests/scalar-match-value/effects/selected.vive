@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "../../../spec/examples/support/fields.vive" as fields (Gate)
+pub domain Byte = 0..=255
+domain Tiny = 0
+variant Reply = Ok value:Byte | Err derive copy forget
+
+fn probe(gate:Gate):Reply
+  fields.mark(10)?
+  if gate == 0 return Reply.Ok(17)
+  return Reply.Err()
+
+fn choose(tag:word, value:Byte, reject:Gate):Byte
+  fields.mark(tag)?
+  checked := Tiny(reject)
+  return value
+
+pub fn run(gate reject:Gate):Byte
+  picked:Byte := match probe(gate)?
+    Ok(value) => choose(20, value, reject)?
+    Err => choose(30, 33, reject)?
+  fields.mark(40)?
+  return picked
+
+fn pick(gate reject:Gate):Byte
+  match probe(gate)?
+    Ok(value) => return choose(20, value, reject)?
+    Err => return choose(30, 33, reject)?
+
+pub fn control(gate reject:Gate):Byte
+  picked := pick(gate, reject)?
+  fields.mark(40)?
+  return picked

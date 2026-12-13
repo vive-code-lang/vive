@@ -1,5 +1,27 @@
 # Scalar match values
 
+The [current example](../../spec/examples/scalar-match-value.vive) exercises
+a positive domain and a boolean join. The [effect source](effects/selected.vive)
+compares an inline match with a call to a helper that returns from each arm.
+Run both from the repository root after building the compiler.
+
+```sh
+python3 -m unittest surface.tests.component.test_scalar_match_value
+```
+
+The test compares the original six scalar rows and two boolean outcomes
+in Reference and C, with a short arm and a block that uses `yield`.
+Both effect entries use the original four rows. C checks the exact call
+order and the untouched output on refusal. Reference checks the selected
+result using a local replacement for the foreign stamp operation.
+
+## Earlier qualification
+
+The observations below and [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/scalar-match-value)
+describe an earlier grammar and API. Their fences on records, stored
+results, transfers and task contexts no longer describe scalar match
+admission. See the [current rule](../../spec/SPEC.md#s-outcome-016).
+
 A known numeric-domain or Bool context can receive an exhaustive match value.
 The selected arm writes a fresh vacant Core word, then common computation
 continues. No zero or default value is invented for `Positive = 2..9`.
