@@ -22,9 +22,8 @@ def member (ts : Array Token) (start i : Nat) : Bool :=
     ts[i+1]?.any (fun t => Identifier.valid t.text)
 
 @[inline] def separated (ts : Array Token) (i : Nat) : Bool :=
-  let prev := ts[i-1]!
   let item := ts[i]!
-  item.line != prev.line || prev.endColumn < item.column
+  ts[i-1]!.atEnd fun line column => item.line != line || column < item.column
 
 def cut (ts : Array Token) (start i : Nat) (cells : Array (Array Token)) :=
   if start == i then cells else cells.push (ts.extract start i)

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.SetList
 import ViveProofs.Parser.Layout.Calls.Runs
+import ViveProofs.Parser.Cursor
 
 /-! A comma belongs precisely before each cell after the first in a
     complete plain list. Static binders retain their separators. -/
@@ -33,14 +34,14 @@ theorem Closed.item (h : Closed ts start stop) (low : start < i) (high : i < sto
     Signed ts[i-1]! ts[i]! ∨
       ((Vive.Identifier.valid ts[i]!.unquoted.text true ∨ ts[i]!.text.front.isDigit ∨
         ∃ n, ts[i+1]? = some n ∧ Signed ts[i]! n) ∧
-       (i = start+1 ∨ ts[i]!.line ≠ ts[i-1]!.line ∨ ts[i-1]!.endColumn < ts[i]!.column)) := by
+       (i = start+1 ∨ ts[i]!.line ≠ (spellingEnd ts[i-1]!).1 ∨ (spellingEnd ts[i-1]!).2 < ts[i]!.column)) := by
   have hit := h.1.accepts i low high
   let pair := fun (s n : Token) =>
     s.text == "-" && s.line == n.line && s.endColumn == n.column && n.text.front.isDigit
   change (pair ts[i-1]! ts[i]! ||
     ((Vive.Identifier.valid ts[i]!.unquoted.text true || ts[i]!.text.front.isDigit || ts[i+1]?.any (pair ts[i]!)) &&
      (i == start+1 || Column.separated ts i))) = true at hit
-  cases next : ts[i+1]? <;> simpa [next,pair,Signed,Column.separated,and_assoc,or_assoc] using hit
+  cases next : ts[i+1]? <;> simpa [next,pair,Signed,Column.separated,atEnd_eq,and_assoc,or_assoc] using hit
 
 def Internal (ts : Array Token) (i collection k : Nat) :=
   i ≠ collection ∧ header ts i ∧

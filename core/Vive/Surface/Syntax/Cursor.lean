@@ -241,8 +241,9 @@ termination_by tokens.size - pos
 /-- A gap before the opener selects comparison. Inserted tokens can
     share their predecessor's position. -/
 @[inline] def Parser.applicationEnd (tokens : Array Token) (i : Nat) (root next : Token) :=
-  if next.text == "<" && next.line == root.line &&
-      (next.column == root.endColumn || next.column == root.column) then angleEnd tokens (i+1) 1
+  if next.text == "<" &&
+      (root.atEnd (fun l c => next.line == l && next.column == c) || root.insertedBefore next) then
+    angleEnd tokens (i+1) 1
   else none
 
 /-- A type's spelling may join names to punctuation, but never to another word. -/

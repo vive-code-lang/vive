@@ -205,7 +205,7 @@ private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id
 
 /-- The last body token is the parser's end marker. -/
 def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)
-    (out : Array Token) : Except String (Array Token) := do
+    (out : Array Token) (depth := 0) : Except String (Array Token) := do
   if h : i+1 < ts.size then
     let groups := scopes i
     let t := ts[i]
@@ -214,13 +214,17 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
       let root := t.unquoted.text
       if groups.widths.contains root then
         if let some (name,key,stop) := member? groups ts (i+1) root then
+          -- A dotted selection contains no parentheses of its own.
+          let last := ts[stop-1]!
+          unless depth != 0 || t.line == last.line do
+            failAt path t.toSite "S_SIGNATURE" "enclose a continued input selection in parentheses"
           let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
-          let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
-          return ← write path scopes ts (max stop (i+1)) (out.push value)
+          let value := ({t with text := name, role} : Token).through last
+          return ← write path scopes ts (max stop (i+1)) (out.push value) depth
         -- A bare keyword keeps its meaning. A qualifier can also name an import.
         unless prev == ".." || ["::","."].contains ts[i+1].text || reserved t.text do
           failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
-    return ← write path scopes ts (i+1) (out.push t)
+    return ← write path scopes ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
   else return out.push ts.back!
 termination_by ts.size - i
 decreasing_by all_goals omega

@@ -357,7 +357,9 @@ finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
 column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
-positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
+positional-cell = ( place-path | computed-word, { ".", name-part } ),
+                  { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", CORE-NAME } }
+                | family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
 argument-cell = [ place-path, ":" ], positional-cell | argument-range ;

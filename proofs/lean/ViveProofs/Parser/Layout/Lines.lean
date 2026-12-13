@@ -6,15 +6,29 @@ import Vive.Surface.Frame.Logical.Rows
     recognizes an adjacent colon pair or a compound colon spelling. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Rows (scan depthAfter stop)
+open Vive.Surface.Frame.Logical.Rows (continued scan depthAfter stop)
 
-/-- The depth at a token counts the active opening parentheses. At a
-    physical line break, a positive depth extends this row and a zero
-    depth starts the next. -/
+/-- A preceding token can contain the parentheses that reached this line. -/
+def Continued (ts : Array Token) (i : Nat) :=
+  ∃ col, ts[i-1]!.continuation? = some (ts[i]!.line,col)
+
+theorem continued_iff : continued ts i ↔ Continued ts i := by
+  unfold continued Continued
+  cases ts[i-1]!.continuation? with
+  | none => simp
+  | some p => cases p; simp
+
+theorem breakBefore_iff : Frame.Logical.Rows.breakBefore ts i ↔
+    ts[i]!.line ≠ ts[i-1]!.line ∧ ¬Continued ts i := by
+  rw [←continued_iff]
+  simp [Frame.Logical.Rows.breakBefore]
+
+/-- At a new physical line, an open parenthesis or a folded spelling
+    reaching that line extends the row. -/
 inductive Span (ts : Array Token) (within : Nat → Bool) : (row depth start stop : Nat) → Prop where
   | final (last : ¬ (i < ts.size ∧ within i)) : Span ts within line d i i
-  | next (live : i < ts.size ∧ within i) (diff : ts[i]!.line ≠ line) : Span ts within line 0 i i
-  | token (live : i < ts.size ∧ within i) (read : ts[i]!.line = line ∨ d ≠ 0)
+  | next (live : i < ts.size ∧ within i) (diff : ts[i]!.line ≠ line ∧ ¬Continued ts i) : Span ts within line 0 i i
+  | token (live : i < ts.size ∧ within i) (read : (ts[i]!.line = line ∨ d ≠ 0) ∨ Continued ts i)
       (more : Span ts within ts[i]!.line (depthAfter ts[i]!.text d) (i+1) j) : Span ts within line d i j
 
 theorem Span.forward (x : Span ts within row d i j) : i ≤ j := by induction x <;> omega
@@ -43,19 +57,23 @@ theorem Span.progress (x : Span ts within ts[start]!.line d start last)
     (live : start < ts.size ∧ within start) : start < last := by
   cases x with
   | final h => contradiction
-  | next _ h => contradiction
+  | next _ h => exact (h.1 rfl).elim
   | token _ _ more => exact more.forward
 
-/-- The scanner never splits neighboring tokens on one physical line. -/
+/-- A token’s first and last lines both belong to its logical row. -/
 theorem Span.follows (x : Span ts within row d i j) (lo : i ≤ k) (hi : k < j)
-    (next : k+1 < ts.size ∧ within (k+1)) (same : ts[k+1]!.line = ts[k]!.line) : k+1 < j := by
+    (next : k+1 < ts.size ∧ within (k+1))
+    (same : ts[k+1]!.line = ts[k]!.line ∨ Continued ts (k+1)) : k+1 < j := by
   induction x with
   | final | next => omega
   | @token i _ _ _ _ _ more ih =>
     by_cases here : k = i
     · subst k
-      rw [←same] at more
-      exact more.progress next
+      generalize depthAfter ts[i]!.text _ = depth at more
+      cases more with
+      | final h => contradiction
+      | next _ h => exact (same.elim h.1 h.2).elim
+      | token _ _ tail => exact tail.forward
     · exact ih (by omega) hi
 
 def qualifier (ts : Array Token) (i : Nat) :=
@@ -87,7 +105,7 @@ private theorem scan_row (h : scan ts line enabled i prev within d = (last,hit))
     split at h
     · rename_i same
       obtain ⟨rest,flag⟩ := scan_row h
-      have here : ts[i]!.line = line ∨ d ≠ 0 := by simpa [getElem!_pos ts i initial] using same
+      have here : (ts[i]!.line = line ∨ d ≠ 0) ∨ Continued ts i := by simpa [getElem!_pos ts i initial,continued_iff] using same
       have span : Span ts within ts[i]!.line (depthAfter ts[i]!.text d) (i+1) last := by
         simpa only [getElem!_pos ts i initial] using rest
       refine ⟨.token next here span,?_⟩
@@ -97,13 +115,29 @@ private theorem scan_row (h : scan ts line enabled i prev within d = (last,hit))
       cases prev <;> cases enabled <;> simp_all <;> rfl
     · rename_i different
       cases h
-      have ne : ts[i]!.line ≠ line ∧ d = 0 := by simpa [getElem!_pos ts i initial] using different
-      rw [ne.2]
-      exact ⟨.next next ne.1,by simp [unmarked]⟩
+      have ne : (ts[i]!.line ≠ line ∧ d = 0) ∧ ¬Continued ts i := by simpa [getElem!_pos ts i initial,continued_iff] using different
+      rw [ne.1.2]
+      exact ⟨.next next ⟨ne.1.1,ne.2⟩,by simp [unmarked]⟩
   · rename_i done
     cases h
     exact ⟨.final done,by simp [unmarked]⟩
 termination_by ts.size-i
+
+theorem reaches_iff : Frame.Logical.Rows.reaches ts first last depth ↔
+    ts[first]!.line = ts[last]!.line ∨
+      ∃ k, last < k ∧ Span ts (fun i => i ≤ last) ts[first]!.line depth first k := by
+  unfold Frame.Logical.Rows.reaches
+  cases h : scan ts ts[first]!.line false first false (fun i => i ≤ last) depth with
+  | mk k hit =>
+    have row := (scan_row h).1
+    simp only [Bool.or_eq_true,beq_iff_eq,decide_eq_true_eq]
+    constructor
+    · rintro (same | valid)
+      · exact .inl same
+      · exact .inr ⟨k,valid,row⟩
+    · rintro (same | ⟨j,valid,span⟩)
+      · exact .inl same
+      · exact .inr (row.unique span ▸ valid)
 
 theorem scanSpan : scan ts line enabled i prev within = (last,hit) ↔
     Span ts within line 0 i last ∧ (hit = true ↔ prev = true ∨ enabled = true ∧ Qualified ts i last) := by
@@ -142,7 +176,7 @@ theorem Extent.progress (s : Extent ts ts[i]!.line i j) (live : i+1 < ts.size) :
 
 theorem Extent.follows (s : Extent ts row i j) (lo : i ≤ k) (hi : k < j)
     (next : k+2 < ts.size) (same : ts[k+1]!.line = ts[k]!.line) : k+1 < j :=
-  s.2.follows lo hi ⟨by omega,by simp; omega⟩ same
+  s.2.follows lo hi ⟨by omega,by simp; omega⟩ (.inl same)
 
 theorem scan_iff (initial : i < ts.size) : scan ts line enabled i prev = (last,hit) ↔
     Extent ts line i last ∧ (hit = true ↔ prev = true ∨ enabled = true ∧ Qualified ts i last) := by

@@ -3,10 +3,25 @@ import Vive.Surface.Lexer
 
 namespace Vive.Surface.Frame.Logical.Rows
 
+/-- A single ASCII punctuation byte. Longer spellings cannot be delimiters. -/
+@[inline] def singleByte (word : String) : UInt8 :=
+  if h : word.utf8ByteSize = 1 then word.getUtf8Byte 0 (by omega) else 0
+
 /-- Only parentheses keep an ordinary expression open across physical rows.
     A token inside a string has its quotes, and comments produced no tokens. -/
 @[inline] def depthAfter (word : String) (depth : Nat) :=
-  if word == "(" then depth + 1 else if word == ")" then depth - 1 else depth
+  let mark := singleByte word
+  if mark == Lexer.ascii '(' then depth + 1 else if mark == Lexer.ascii ')' then depth - 1 else depth
+
+/-- Folding a multi-line arithmetic placeholder removes its parentheses.
+    The closing brace still belongs to the continuation. -/
+@[inline] def continued (tokens : Array Token) (i : Nat) :=
+  tokens[i-1]!.continuation?.any (fun p => p.1 == tokens[i]!.line)
+
+/-- At top level a physical break ends the logical row unless the
+    preceding word contains the parentheses that crossed it. -/
+@[inline] def breakBefore (ts : Array Token) (i : Nat) :=
+  ts[i]!.line != ts[i-1]!.line && !continued ts i
 
 /-- End of a logical row. The flag records a possible qualified code
     spelling in its complete set of operands. Sites stay on their authored
@@ -15,7 +30,7 @@ namespace Vive.Surface.Frame.Logical.Rows
     (inside : Nat → Bool := fun i => i < tokens.size-1) (depth := 0) : Nat × Bool :=
   if h : pos < tokens.size ∧ inside pos then
     let tok := tokens[pos]
-    if tok.line == row || depth != 0 then
+    if tok.line == row || depth != 0 || continued tokens pos then
       let found := qualified || codes && tok.text.contains ':' && !(tok.text matches ":" | ":=")
       scan tokens tok.line codes (pos+1) found inside (depthAfter tok.text depth)
     else (pos,qualified)
@@ -41,6 +56,12 @@ theorem scan_progress (active : pos+1 < tokens.size) :
 
 def stop (ts : Array Token) (i : Nat) (limit := ts.size-1) :=
   (scan ts ts[i]!.line false i false (fun j => j < limit)).1
+
+/-- A replacement can span a physical break only inside the current
+    logical row. Start at the nesting depth of the surrounding expression. -/
+def reaches (ts : Array Token) (first last depth : Nat) :=
+  ts[first]!.line == ts[last]!.line ||
+    last < (scan ts ts[first]!.line false first false (fun i => i ≤ last) depth).1
 
 theorem advance (inside : i < ts.size) (active : i < limit) : i < stop ts i limit := by
   rw [stop,scan,dif_pos ⟨inside,by simpa using active⟩,getElem!_pos ts i inside]
@@ -71,13 +92,14 @@ termination_by ts.size-pos
 decreasing_by omega
 
 @[inline] def depthBefore (word : String) (depth : Nat) :=
-  if word == ")" then depth + 1 else if word == "(" then depth - 1 else depth
+  let mark := singleByte word
+  if mark == Lexer.ascii ')' then depth + 1 else if mark == Lexer.ascii '(' then depth - 1 else depth
 
 /-- Reverse search from the last token of a complete row. -/
 def start (ts : Array Token) (i : Nat) (depth := 0) : Nat :=
   let t := ts[i]!
   let depth := depthBefore t.text depth
-  if i > 0 && (depth != 0 || ts[i-1]!.line == t.line) then start ts (i-1) depth else i
+  if i > 0 && (depth != 0 || !breakBefore ts i) then start ts (i-1) depth else i
 termination_by i
 decreasing_by simp_all; omega
 

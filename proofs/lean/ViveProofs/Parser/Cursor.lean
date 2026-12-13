@@ -10,6 +10,28 @@ namespace ViveProofs.Parser
 open Vive.Surface
 open scoped Pass.Recursion
 
+/-- The exclusive end of an authored spelling in lexer coordinates. -/
+def spellingEnd (t : Token) := t.continuation?.getD (t.line,t.endColumn)
+
+theorem atEnd_eq (t : Token) (f : Nat → Nat → α) :
+    t.atEnd f = f (spellingEnd t).1 (spellingEnd t).2 := by
+  unfold Token.atEnd spellingEnd
+  cases t.continuation? <;> rfl
+
+theorem through_sites (first last : Token)
+    (ordered : first.line = (spellingEnd last).1 → first.column ≤ (spellingEnd last).2) :
+    (first.through last).toSite = first.toSite ∧ (first.through last).role = first.role ∧
+      spellingEnd (first.through last) = spellingEnd last := by
+  refine ⟨rfl,rfl,?_⟩
+  unfold Token.through
+  rw [atEnd_eq]
+  generalize spellingEnd last = p at *
+  unfold spellingEnd
+  by_cases same : first.line = p.1
+  · have le := ordered same
+    simp [same,Token.endColumn,Nat.add_sub_of_le le]
+  · simp [same]
+
 theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
     t.operandName = t := by
   simp [Token.operandName,Token.privateSpelling?,plain]

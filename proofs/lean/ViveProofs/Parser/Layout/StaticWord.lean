@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.CodeScope
 import ViveProofs.Parser.Expression
+import ViveProofs.Grammar.Lexer.Parentheses
 
 namespace ViveProofs.Parser.Layout.CodeScope
 open Vive
@@ -43,6 +44,18 @@ theorem computed_iff : Frame.Dimension.fold length? e = some w ↔ Constant leng
     | literal => rfl
     | length key path len => simp [Frame.Dimension.fold,key,path,len,guard]
     | binary op _ _ result left right => simp [Frame.Dimension.fold,op,left,right,result,guard,Except.toOption]
+
+theorem opener_iff : Formula.opener ts i ↔ i+1 < ts.size ∧
+    ts[i]!.text = "{" ∧ ts[i+1]!.text = "(" ∧ Frame.Template.adjacent ts i := by
+  unfold Formula.opener
+  split
+  · rename_i h
+    have a := Grammar.Lexer.Parentheses.singleByte_eq ts[i].text (c:='{') (by decide) (by decide)
+    have b := Grammar.Lexer.Parentheses.singleByte_eq ts[i+1].text (c:='(') (by decide) (by decide)
+    rw [getElem!_pos ts i (by omega),getElem!_pos ts (i+1) h]
+    simp only [Bool.and_eq_true,beq_iff_eq,a,b,h,true_and,and_assoc]
+  · rename_i h
+    simp [h]
 
 theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)) :
     ∃ stem start e t w, Formula.head? ts i = some (stem,start) ∧

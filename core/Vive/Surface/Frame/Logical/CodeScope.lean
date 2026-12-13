@@ -20,14 +20,18 @@ inductive Spelling where
   | join (word : String) (extra : Nat)
 
 @[specialize] def spell (edit : Nat → Except String Spelling)
-    (ts : Array Token) (i : Nat) (out : Array Token) : Except Issue (Array Token) :=
+    (ts : Array Token) (i : Nat) (out : Array Token) (depth := 0) : Except Issue (Array Token) :=
   if h : i+1 < ts.size then
     let t := ts[i]
     match edit i with
     | .error msg => .error (t.toSite,msg)
-    | .ok .keep => spell edit ts (i+1) (out.push t)
-    | .ok .comma => spell edit ts (i+1) ((out.push (t.toSite.token ",")).push t)
-    | .ok (.join word extra) => spell edit ts (i+1+extra) (out.push {t.toSite.token word with width := t.widthThrough ts[i+extra]!})
+    | .ok .keep => spell edit ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
+    | .ok .comma => spell edit ts (i+1) ((out.push (t.toSite.token ",")).push t) (Rows.depthAfter t.text depth)
+    | .ok (.join word extra) =>
+      if Rows.reaches ts i (i+extra) depth then
+        let computed := {t with text := word,role := .ordinary}
+        spell edit ts (i+1+extra) (out.push (computed.through ts[i+extra]!)) depth
+      else .error (t.toSite,"keep the line break in the computed word inside parentheses")
   else .ok (out.push ts.back!)
 termination_by ts.size-i
 
@@ -45,8 +49,10 @@ def prepare (path : String) (ts : Array Token) :=
 
 namespace Formula
 
-def opener (ts : Array Token) (i : Nat) :=
-  ts[i]?.any (·.text == "{") && ts[i+1]?.any (·.text == "(") && Template.adjacent ts i
+@[inline] def opener (ts : Array Token) (i : Nat) :=
+  if h : i+1 < ts.size then
+    Rows.singleByte ts[i].text == Lexer.ascii '{' && Rows.singleByte ts[i+1].text == Lexer.ascii '(' && Template.adjacent ts i
+  else false
 
 def present (ts : Array Token) : Bool := Id.run do
   for i in [:ts.size] do

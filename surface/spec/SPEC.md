@@ -1673,6 +1673,13 @@ including the left margin. The next statement follows the indentation
 at the start of the logical row. Its end is the first newline after all parentheses
 close. Strings and comments keep their ordinary lexical meaning.
 
+A computed word or selected input such as `p.x` can span lines in
+one logical row. Its first token gives the diagnostic site. Its last
+token determines whether the next token touches it. For example,
+`add(p.x ..)?` still needs a space or comma before `..` when you
+break the line after `p.`. The same rule applies to the result group
+in `return x{(i)} y`. [Token boundary proof](../../proofs/lean/ViveProofs/Parser/Cursor.lean)
+
 In a logical procedure, simple result names can form
 a space-separated group, as in its header. `first second = pair(x)?`
 writes both results. `first second := pair(x 3)?`
@@ -4226,7 +4233,8 @@ finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
 column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
-positional-cell = place-path, { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", CORE-NAME } }
+positional-cell = ( place-path | computed-word, { ".", name-part } ),
+                  { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", CORE-NAME } }
                 | family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;

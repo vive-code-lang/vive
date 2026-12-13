@@ -2374,6 +2374,9 @@ The [SHA-2 schedule](../core/std/sha2_rounds.vive)
 uses this pattern to name the earlier words for each round.
 Use a parenthesized argument list for calls that contain a computation,
 as in `read_word(src, {(4 * i)})?`.
+You can break the calculation across lines inside its parentheses.
+In `read{(i)}<word>(x)?`, keep `<` next to `}` even if you put
+`i` on a later line.
 
 To step back in a ring, write `w{(i - 1 + 4) % 4}`. The temporary
 value of `i - 1` may be negative. A final negative value such as

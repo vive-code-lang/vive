@@ -116,8 +116,9 @@ def words (ts : Array Token) (start stop : Nat) :=
 /-- The opener touches the authored name. Generated tokens at the
     same site can share a column. No declarations affect this choice. -/
 def Candidate (root : Token) (s : Cursor) (stop : Nat) :=
-  (token s).line = root.line ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 0 stop ∧
-    ((token s).column = root.endColumn ∨ (token s).column = root.column)
+  (((token s).line = (spellingEnd root).1 ∧ (token s).column = (spellingEnd root).2) ∨
+    (root.line = (token s).line ∧ root.column = (token s).column)) ∧
+  (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 0 stop
 
 theorem Candidate.opener (h : Candidate root s stop) (live : s.pos < s.tokens.size) :
     s.tokens[s.pos].operandName.text = "<" := by
@@ -179,7 +180,7 @@ private theorem Look.before (h : Look ts p depth level stop) (positive : depth >
 theorem Candidate.balanced (h : Candidate root s stop) :
     opens (words s.tokens s.pos stop) = closes (words s.tokens s.pos stop) ∧
       ∀ i, s.pos < i → i < stop → closes (words s.tokens s.pos i) < opens (words s.tokens s.pos i) := by
-  have tail := h.2.2.1
+  have tail := h.2.2
   have extent := tail.extent
   have pos : s.pos < s.tokens.size := by omega
   have eq := h.opener pos
@@ -192,7 +193,7 @@ theorem Candidate.balanced (h : Candidate root s stop) :
 
 theorem Candidate.extent (h : Candidate root s stop) :
     s.pos < stop ∧ stop < s.tokens.size ∧ Follower s.tokens[stop]? := by
-  obtain ⟨a,b,c⟩ := h.2.2.1.extent
+  obtain ⟨a,b,c⟩ := h.2.2.extent
   exact ⟨by omega,b,c⟩
 
 def suffixAt (s : Cursor) (stop : Nat) :=
@@ -212,8 +213,15 @@ inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
       (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
 
 theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
-  unfold Candidate applicationEnd
-  split <;> simp_all [←angleEnd_iff,and_assoc,and_comm,and_left_comm]
+  unfold Candidate applicationEnd Token.insertedBefore
+  rw [atEnd_eq]
+  split
+  · rename_i hit
+    simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at hit
+    simp [hit.1,hit.2,angleEnd_iff]
+  · rename_i miss
+    simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at miss
+    exact iff_of_false (by simp) (fun h => miss ⟨h.2.1,h.1⟩)
 
 theorem application_step :
     applicationName root s =
@@ -266,7 +274,7 @@ theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with
   | same _ => exact .refl
   | @typed stop _ args _ _ =>
-    have pos := args.2.2.1.extent.1
+    have pos := args.2.2.extent.1
     exact ⟨rfl,show s.pos ≤ stop by omega⟩
 
 end ViveProofs.Parser.Applications

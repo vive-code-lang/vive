@@ -98,6 +98,8 @@ structure Token extends Site where
   role : TokenRole := .ordinary
   /-- Width of the authored spelling before substitution. -/
   width : Nat := text.length
+  /-- Exclusive end of a spelling folded across physical lines. -/
+  continuation? : Option (Nat × Nat) := none
   deriving Inhabited, Repr
 
 /-- A resolved column cannot denote a local place. -/
@@ -114,8 +116,15 @@ def Site.forwarded (s : Site) (text : String) : Token := {s with text, role := .
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
   {site.token (SourceSlots.spelling col.family) with role := .column col}
 
-/-- Exclusive end of the authored spelling, in Unicode scalars. -/
+/-- Exclusive end of a single-line spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
+
+/-- Read the exclusive end in lexer coordinates without allocating a
+    position for each test of an ordinary inter-token gap. -/
+@[inline] def Token.atEnd (t : Token) (read : Nat → Nat → α) : α :=
+  match t.continuation? with
+  | some p => read p.1 p.2
+  | none => read t.line t.endColumn
 
 /-- An inserted delimiter takes the next token's position. -/
 abbrev Token.insertedBefore (mark next : Token) :=
@@ -123,6 +132,14 @@ abbrev Token.insertedBefore (mark next : Token) :=
 
 /-- One rewritten word spans its first and last authored spellings. -/
 def Token.widthThrough (t last : Token) := last.endColumn - t.column
+
+/-- Keep the first token's diagnostic site and the last token's boundary.
+    Group projections and arithmetic placeholders can span physical lines. -/
+def Token.through (t last : Token) : Token :=
+  let stop := last.atEnd Prod.mk
+  let same := t.line == stop.1
+  {t with width := if same then stop.2 - t.column else t.width
+          continuation? := if same then none else some stop}
 
 /-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=

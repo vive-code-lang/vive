@@ -723,7 +723,8 @@ pub fn caller(x) -> sum last input
   let value:word
   static for f in [add_]
     static for i in ..3
-      value = f{(i - 1 + Cycle.len) % Cycle.len}(x)?
+      value = f{(i - 1
+        + Cycle.len) % Cycle.len}(x)?
       total +%= value
   static for i in 4..2
     total = {(1 / 0)}
@@ -734,6 +735,28 @@ pub fn caller(x) -> sum last input
         bad = self.work / "negative.vive"
         bad.write_text("fn negative():word => {(0 - 1)}\n")
         self.assert_rejected([VIVE, "check", bad], "unsigned word")
+
+    def test_multiline_operand_boundaries(self):
+        source = """places: word
+signature Input x
+fn add1<T>(a b:word):word => a +% b +% sizeof<T>()
+pub fn caller ..p:Input -> total a c
+  static i := 1
+  b := 4
+  sum1 := add{(
+    i)}<word>(p.
+    `x` ..)?
+  return sum{(
+    i)} p.x b
+"""
+        assert observe(self.export(source, [WORD]), 7) == (19, 7, 4)
+        for before, after, error in [
+            ("`x` ..", "`x`..", "expected ), found .."),
+            ("i)}", "i)\n    }", "computed word inside parentheses"),
+            ("p.x b", "p\n    .x b", "input selection in parentheses"),
+        ]:
+            self.source.write_text(source.replace(before, after))
+            self.assert_rejected([VIVE, "check", self.source], error)
 
     def test_imported_read_fragment(self):
         (self.work / "walk.vive").write_text("""fragment Next(place position)

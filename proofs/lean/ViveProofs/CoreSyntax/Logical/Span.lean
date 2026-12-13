@@ -19,7 +19,7 @@ private theorem closed (ts : List Vive.Surface.Token) (free : ∀ t ∈ ts, t.te
   induction ts with
   | nil => rfl
   | cons t ts ih =>
-    have first : depthAfter t.text 0 = 0 := by simp [depthAfter,free t (by simp)]
+    have first : depthAfter t.text 0 = 0 := by simp [Grammar.Lexer.Parentheses.depthAfter_eq,free t (by simp)]
     simp only [List.foldl_cons,first]
     exact ih (fun x m => free x (.tail _ m))
 

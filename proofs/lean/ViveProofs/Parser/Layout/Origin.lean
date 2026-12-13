@@ -48,7 +48,7 @@ open Frame.Logical.CodeScope Static
 /-- Joined names and inserted commas retain the operator site and final marker. -/
 private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array Token) (i : Nat)
     (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList)
-    (ok : spell edit ts i out = .ok result) :
+    (ok : spell edit ts i out depth = .ok result) :
     Traced ts.toList result.toList ∧ result.back? = ts.back? := by
   rw [spell] at ok
   split at ok
@@ -65,6 +65,7 @@ private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array 
       simp only [Array.push_toList]
       exact (prior.append (by simpa [Traced] using mark ",")).append (by simpa [Traced] using keep)
     · rename_i word extra _
+      split at ok <;> try contradiction
       apply emitted edit ts _ (i+1+extra) nonempty _ ok
       simp only [Array.push_toList]
       exact prior.append (by
@@ -130,7 +131,7 @@ private def Result (path : String) (ts : Array Token) : Except String (Array Tok
 
 private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroups) (ts out : Array Token)
     (i : Nat) (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
-    Result path ts (write path inputs ts i out) := by
+    Result path ts (write path inputs ts i out depth) := by
   rw [write]
   split
   · rename_i h
@@ -138,7 +139,7 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
     have push (t) (loc : Located ts[i] t) : Traced ts.toList (out.push t).toList := by
       rw [Array.push_toList]
       exact prior.append (Traced.cons ⟨_,mem,loc⟩ (by simp [Traced]))
-    have next := emitted path inputs ts _ (i+1) nonempty (push _ .refl)
+    have next := emitted (depth:=Frame.Logical.Rows.depthAfter ts[i].text depth) path inputs ts _ (i+1) nonempty (push _ .refl)
     dsimp only
     simp only [pure_bind,bind_pure]
     generalize (if i == 0 then "" else ts[i-1]!.text) = prev
@@ -147,8 +148,10 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
       · split
         · rename_i name key stop _
           split
-          · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
-          · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
+          · split
+            · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
+            · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
+          · exact ⟨_,mem,_,rfl⟩
         · split
           · exact next
           · exact ⟨_,mem,_,rfl⟩

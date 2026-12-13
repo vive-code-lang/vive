@@ -2,6 +2,7 @@
 import Vive.Surface.Syntax
 import Vive.Surface.Column
 import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.Logical.Rows
 
 /-! Positional groups in logical calls, constructors and results. Read cells after
     substitution so an instantiated mode or operator keeps its meaning. -/
@@ -36,7 +37,7 @@ def active (ts : Array Token) (i depth := 0) (results := false) : Bool :=
     let t := ts[i]
     let prev := ts[i-1]
     let marked := transferWord prev.text
-    let results := results && (depth != 0 || t.line == prev.line)
+    let results := results && (depth != 0 || !Rows.breakBefore ts i)
     if marked && !ts[i+1]?.any (fun next => next.text == "," || next.text == ")") then true
     else if t.text == "(" then active ts (i+1) (depth+1) results
     else if t.text == ")" then active ts (i+1) (depth-1) results
@@ -50,7 +51,7 @@ abbrev reserved := Column.reserved
 
 inductive Group where
   | arguments
-  | results (line : Nat)
+  | results
   deriving Inhabited
 
 -- A static expression can end at the slice boundary before an EOF is appended.
@@ -58,7 +59,7 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
   ts[i]?.all fun t => t.text == "," ||
     match g with
     | .arguments => t.text == ")" && !ts[i+1]?.any (·.text == ":=")
-    | .results line => t.line != line || [";","<dedent>","\n","<eof>","else"].contains t.text ||
+    | .results => Rows.breakBefore ts i || [";","<dedent>","\n","<eof>","else"].contains t.text ||
         (t.text == "or" && ts[i+1]?.any (·.text == "return"))
 
 /-- Logical places use contextual names. The static row grammar supplies
@@ -142,13 +143,12 @@ def select (ts : Array Token) (i : Nat) (s : Scope) :=
 def current (ts : Array Token) (i : Nat) (s : Scope) : Scope :=
   let t := ts[i]!
   let selection := select ts i s
-  if let some (.results line) := s.group? then
-    if t.line != line || t.text == ";" then {selection} else {s with selection}
+  if (s.group? matches some .results) && (Rows.breakBefore ts i || t.text == ";") then {selection}
   else {s with selection}
 
 def start? (ts : Array Token) (i : Nat) (s : Scope) (top : Bool) : Option Group :=
   if ts[i]!.text == "," then s.group?
-  else if top && s.selection == 0 && resultHead ts i then some (.results ts[i]!.line)
+  else if top && s.selection == 0 && resultHead ts i then some .results
   else none
 
 def step (p : Prefix) (ts : Array Token) (i : Nat) (word : String) : Prefix × Separator :=
@@ -165,23 +165,17 @@ def step (p : Prefix) (ts : Array Token) (i : Nat) (word : String) : Prefix × S
     else (.value,.none)
   | _ => (.value,.none)
 
-/-- A closing delimiter resumes the enclosing list on its new physical
-    line, where a comma can start another run of positional results. -/
-def Scope.resume (s : Scope) (line : Nat) :=
-  if let some (.results before) := s.group? then
-    if line == before then s else {s with group? := some (.results line)}
-  else s
-
 def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
     Scope × List Scope × Separator :=
   let word := ts[i]!.text
   let s := current ts i s
-  if word == "(" then
+  let mark := Rows.singleByte word
+  if mark == Lexer.ascii '(' then
     let call := s.selection == 0 && called ts[i-1]!.text
     let scope := if call then beginning .arguments ts (i+1) else {}
     (scope, {s with head := .value}::outer, .none)
-  else if word == "[" then ({}, s::outer, .none)
-  else if word == ")" || word == "]" then ((outer.headD {}).resume ts[i]!.line, outer.drop 1, .none)
+  else if mark == Lexer.ascii '[' then ({}, s::outer, .none)
+  else if mark == Lexer.ascii ')' || mark == Lexer.ascii ']' then (outer.headD {}, outer.drop 1, .none)
   else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, .none)
   else
     let (p,m) := step s.head ts i word

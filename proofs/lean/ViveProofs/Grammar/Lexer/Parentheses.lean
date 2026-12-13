@@ -7,10 +7,54 @@ import ViveProofs.Text.Window
     parentheses by byte. Each delimiter is a complete punctuation token. -/
 namespace ViveProofs.Grammar.Lexer.Parentheses
 open Vive.Source.Rows (plainDepth)
-open Vive.Surface.Lexer (ascii)
+open Vive.Surface.Lexer (ascii byteAt)
 open Text (Suffix width window)
-open Vive.Surface.Frame.Logical.Rows (depthAfter)
+open Vive.Surface.Frame.Logical.Rows (singleByte depthAfter depthBefore)
 open Lexical (SignedDigits Exponent FloatTail)
+
+theorem singleByte_eq (s : String) (small : Ascii c) (nz : c.toNat ≠ 0) :
+    singleByte s = ascii c ↔ s = String.mk [c] := by
+  have zero : (0 : UInt8) ≠ ascii c := by
+    intro e
+    apply nz
+    rw [←small.value,←e]
+    rfl
+  have first : singleByte s = ascii c ↔ s.utf8ByteSize = 1 ∧ s.toList.head? = some c := by
+    rw [←(Suffix.start s).head_eq small nz]
+    by_cases one : s.utf8ByteSize = 1
+    · simp [singleByte,byteAt,one]
+    · simp [singleByte,one,zero]
+  rw [first]
+  constructor
+  · rintro ⟨len,hit⟩
+    have size := (Suffix.start s).size
+    cases words : s.toList with
+    | nil => rw [words] at hit; contradiction
+    | cons x xs =>
+      rw [words] at hit
+      have eq := Option.some.inj hit
+      subst x
+      have tail : xs = [] := by
+        by_cases ne : xs = []
+        · exact ne
+        · have pos := Text.width_pos ne
+          rw [words,Text.width_cons,small.size] at size
+          omega
+      exact String.ext (words.trans (by rw [tail]))
+  · rintro rfl
+    exact ⟨by change width [c] = 1; simp [small.size],rfl⟩
+
+theorem depthAfter_eq (word : String) (d : Nat) :
+    depthAfter word d = if word == "(" then d+1 else if word == ")" then d-1 else d := by
+  have op := singleByte_eq word (c:='(') (by decide) (by decide)
+  have cl := singleByte_eq word (c:=')') (by decide) (by decide)
+  simp only [depthAfter,beq_iff_eq,op,cl]
+
+theorem depthBefore_eq (word : String) (d : Nat) :
+    depthBefore word d = if word == ")" then d+1 else if word == "(" then d-1 else d := by
+  have op := singleByte_eq word (c:='(') (by decide) (by decide)
+  have cl := singleByte_eq word (c:=')') (by decide) (by decide)
+  simp only [depthBefore,beq_iff_eq,op,cl]
 
 def countPlain (depth : Option Nat) (c : Char) :=
   if ¬Ascii c || c == '"' || c == '`' || c == '#' || c == '/' then none
@@ -121,7 +165,7 @@ private theorem absent (no : ∀ m, bracket m → m ∉ xs) (ready : xs.foldl co
     intro eq; cases eq; exact no c hp (by simp)
   have l : String.mk xs ≠ "(" := ne (.inl rfl)
   have r : String.mk xs ≠ ")" := ne (.inr rfl)
-  simp [depthAfter,l,r,same]
+  simp [depthAfter_eq,l,r,same]
 
 private theorem token (tag : Lexeme xs) (ready : xs.foldl countPlain (some d) = some n) :
     depthAfter (String.mk xs) d = n := by
@@ -138,7 +182,7 @@ private theorem token (tag : Lexeme xs) (ready : xs.foldl countPlain (some d) = 
     cases p with
     | @one c _ =>
       by_cases par : bracket c
-      · rcases par with rfl|rfl <;> simpa [countPlain,depthAfter,show Ascii '(' by decide,show Ascii ')' by decide] using ready
+      · rcases par with rfl|rfl <;> simpa [countPlain,depthAfter_eq,show Ascii '(' by decide,show Ascii ')' by decide] using ready
       · apply absent _ ready
         intro m h; simp only [List.mem_singleton]; rintro rfl; exact par h
     | two hit =>
@@ -171,7 +215,7 @@ theorem projection (scan : Scan path site src result) (ok : result = .ok ts)
     (ready : src.foldl countPlain (some d) = some n) :
     ts.foldl (fun z t => depthAfter t.text z) d = n := by
   induction scan generalizing ts d with
-  | eof => cases ok; cases ready; simp [depthAfter,Vive.Surface.Site.token]
+  | eof => cases ok; cases ready; simp [depthAfter_eq,Vive.Surface.Site.token]
   | reject _ => cases ok
   | @consume c cs piece rest site result best live tail ih =>
     cases result with

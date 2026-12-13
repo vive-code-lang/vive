@@ -215,7 +215,7 @@ theorem Candidate.trail (h : Candidate root s stop) (sep : Separated (spellings 
   have live : s.pos < s.tokens.size := by omega
   have begin_ := h.opener live
   rw [spellings_cons _ live range.1] at sep numbers ⊢
-  have walk := (h.2.2.1.trail (by decide)).parts sep (List.forall_mem_cons.mp numbers).2
+  have walk := (h.2.2.trail (by decide)).parts sep (List.forall_mem_cons.mp numbers).2
   simp [ready,begin_,Pending] at walk
   refine ⟨s.tokens[s.pos].operandName,_,?_,begin_,walk⟩
   simp [marks,emit,begin_]
