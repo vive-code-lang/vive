@@ -82,14 +82,7 @@ theorem link_names (done : link p scope [] = .ok methods) (lex : scope.Lexical r
     exact (List.Sublist.map _ List.filter_sublist).subset
   · intro table b q impls inv present n hn
     rcases List.mem_cons.mp hn with rfl | other
-    · apply List.mem_map.mpr
-      refine ⟨q,?_,rfl⟩
-      unfold ProcedureScope.resolveBinding at present
-      split at present
-      · exact lex.resolves present
-      · rcases (ProcedureScope.resolveAt_private present).2.2 with own | linked
-        · exact lex.resolves own
-        · exact linked.1
+    · exact List.mem_map.mpr ⟨q,lex.resolvesBinding present,rfl⟩
     · exact inv ((List.Sublist.map _ List.filter_sublist).subset other)
 
 theorem inherit_methods : (Methods.inheritPromises p).methods = p.methods := by

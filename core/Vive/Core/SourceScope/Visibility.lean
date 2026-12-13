@@ -323,4 +323,15 @@ theorem resolveAt_private {s : ProcedureScope} (hit : s.resolveAt site (some fil
       obtain ⟨⟨private_,origin⟩,rfl⟩ := local_
       exact ⟨origin,private_,.inl (by simp [resolve,get,pure,Except.pure])⟩
 
+/-- A private issuer can change the selected declaration, but every
+    successful binding still names a retained procedure. -/
+theorem Lexical.resolvesBinding (lex : Lexical scope raw)
+    (hit : scope.resolveBinding origin n issuer = .ok q) : q ∈ scope.procs := by
+  unfold resolveBinding at hit
+  split at hit
+  · exact lex.resolves hit
+  · rcases (resolveAt_private hit).2.2 with own | linked
+    · exact lex.resolves own
+    · exact linked.1
+
 end Vive.Core.ProcedureScope

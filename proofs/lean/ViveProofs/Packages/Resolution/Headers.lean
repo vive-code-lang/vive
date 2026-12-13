@@ -11,7 +11,7 @@ namespace ViveProofs.Packages.Resolution
 open Vive.Core Admission
 
 private theorem base_header (t : ScopeTrace p mode {} none b)
-    (resolved : b.sourceScope.resolve origin token = .ok d) :
+    (resolved : b.sourceScope.resolveBinding origin token issuer = .ok d) :
     ∃ x ∈ t.localScope.procs, x.name = relocate b d.name ∧ x.params = d.params := by
   have scope : t.localScope = b.scope := Except.ok.inj t.attach
   have source := t.source
@@ -19,28 +19,28 @@ private theorem base_header (t : ScopeTrace p mode {} none b)
   | none =>
     simp only [author,Option.map_none,Option.getD_none,←scope] at source
     rw [source] at resolved
-    exact ⟨d,(ProcedureScope.bind_lexical t.bind).resolves resolved,by simp [relocate,author],rfl⟩
+    exact ⟨d,(ProcedureScope.bind_lexical t.bind).resolvesBinding resolved,by simp [relocate,author],rfl⟩
   | some a =>
     simp only [author,Option.map_some,Option.getD_some] at source
     rw [source] at resolved
     have split_ := t.split
     rw [author] at split_
     obtain ⟨lex,_,sub⟩ := ExclusiveSlices.lower_headers (lowerSlices_expanded split_) t.bind
-    have member := lex.resolves resolved
+    have member := lex.resolvesBinding resolved
     obtain ⟨v,hit,same⟩ := List.mem_map.mp (sub.subset (List.mem_map_of_mem member))
     obtain ⟨name,params⟩ := Prod.mk.inj same
     refine ⟨v,hit,?_,params⟩
     simpa only [relocate,author,Option.elim_some,←scope] using name
 
 private theorem concrete (t : ScopeTrace p mode {} none b)
-    (resolved : b.sourceScope.resolve origin token = .ok d) (empty : d.params = []) :
+    (resolved : b.sourceScope.resolveBinding origin token issuer = .ok d) (empty : d.params = []) :
     ConcreteName (relocate b d.name) b.source.procs := by
   obtain ⟨x,hit,id_,ps⟩ := base_header t resolved
   exact t.retained _ ⟨x,hit,id_,ps.trans empty⟩
 
 theorem retained_parameters {o : Origin} (ok : o.Produces raw mode excludes p)
     (scope : ScopeTrace raw mode {} none b) (source : b.source = o.source)
-    (resolved : b.sourceScope.resolve from_ token = .ok d)
+    (resolved : b.sourceScope.resolveBinding from_ token issuer = .ok d)
     (found : p.findProc? (relocate b d.name) = some q) : q.decl.params = d.params := by
   obtain ⟨u,member,name,ps⟩ := base_header scope resolved
   obtain ⟨hit,key⟩ := findDecl?_member found
