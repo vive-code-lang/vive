@@ -4095,7 +4095,9 @@ lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
 it. Numeric lookup tables report the stored width and values in `cells`.
 When a table publishes offsets, moving a value between rows can change
-the offsets without changing the sequence of values.
+the offsets without changing the sequence of values. If a module re-exports
+only the values, clients can still iterate over each row. The report includes
+the companion under its checked identity in `referencedTables`.
 To inspect the portable and native CRC32 selections, run
 `python3 scripts/std_contract.py crc32 native.crc32`.
 

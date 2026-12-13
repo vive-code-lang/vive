@@ -499,8 +499,15 @@ pub fn visit<W>(edit worker:W)
 
     table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\n"
     before = capture(table)["tables"]
-    after = capture(table.replace("257 3\n  5", "257\n  3 5"))["tables"]
+    moved = table.replace("257 3\n  5", "257\n  3 5")
+    after = capture(moved)["tables"]
     assert before["values"] == after["values"] and before["starts"] != after["starts"]
+    # sample.rows still uses the offset worker even without a spelling for starts.
+    for data, expected in ((table, before), (moved, after)):
+        (work / "impl.vive").write_text(data)
+        selected = capture("pub import impl (values as sample)\n")
+        index = selected["tables"]["sample"]["header"][-2]
+        assert selected["referencedTables"][index]["cells"] == expected["starts"]["cells"]
 
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key

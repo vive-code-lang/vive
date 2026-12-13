@@ -157,11 +157,17 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)
-  let tables := rows visible.tables fun symbol =>
+  let table := fun symbol =>
     let schema := declaration symbol
     match view.members[symbol]?.bind cells with
     | none => schema
     | some data => some ((schema.getD (Json.mkObj [])).setObjVal! "cells" (toJson data))
+  let selected := Std.HashSet.ofList visible.tables.values
+  let companions := selected.toList.filterMap fun symbol => do
+    let d ← declarations[symbol]?
+    let ["table",_,_,"offsets",index,_] := d.tableHeader | none
+    guard (!selected.contains index)
+    return (index,← table index)
   let methods := rows visible.nominals fun symbol =>
     visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
   let families := Std.HashMap.ofList a.sources.templates
@@ -172,7 +178,8 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),
-    ("codes",rows visible.codes declaration),("tables",tables),
+    ("codes",rows visible.codes declaration),("tables",rows visible.tables table),
+    ("referencedTables",Json.mkObj companions),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 
 end Vive.Compiler.Package.SourceContract
