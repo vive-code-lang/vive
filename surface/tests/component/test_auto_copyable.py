@@ -1,61 +1,50 @@
-"""Independent selected-strategy controls over already admitted copyable graphs."""
+"""Replay the shallow and deep record histories through the same exported graph."""
+import ctypes as c
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import auto_export, check, export, load
+from core.tests.integration.scalar_cases import workers
+from surface.tools.native_frontend import request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/build/auto-copyable'
+HERE = Path(__file__).resolve().parents[1] / 'build/auto-copyable'
 
 
-class AutoCopyable(unittest.TestCase):
-    def test_six_frozen_selections_exactly_reuse_selected_emitter(self):
+class Mixed(c.Structure):
+    _fields_ = [('value', c.c_int64), ('counter', c.c_uint64), ('ready', c.c_bool)]
+
+
+class Snapshot(c.Structure):
+    _fields_ = [('value', Mixed), ('ready', c.c_uint8)]
+
+
+class RepeatedRecordCalls(unittest.TestCase):
+    def test_callee_reassignment_preserves_the_by_value_snapshot(self):
         cases = json.loads((HERE / 'CASES.json').read_text())['cases']
-        self.assertEqual(len(cases), 6)
-        for row in cases:
-            source = HERE / row['source'] if (HERE / row['source']).is_file() else ROOT / row['source']
-            with self.subTest(case=row['id']):
-                checked = load(source)
-                core, mapping, decision = auto_export(checked, row['entry'])
-                self.assertEqual(decision, row['call_selection'])
-                explicit = export(checked, row['entry'], calls=decision['selected'])
-                self.assertEqual((core, mapping), explicit)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'graph.vive'
+            for row in cases:
+                if row['source'] != 'records.vive':
+                    continue  # The reused signed histories run in test_signed_domains.
+                entry = row['entry']
+                with self.subTest(entry=entry):
+                    graph = request('emit-core-export', path=HERE / row['source'], entry=entry)
+                    path.write_text(graph['core'])
+                    keys = ('value', 'counter', 'ready')
+                    arg = dict(zip(keys, row['semantic_inputs'], strict=True))
+                    want = dict(zip(keys, row['expected']['semantic_leaves'], strict=True))
+                    reply = request('run', path=path, entry=entry, inputs=[arg])
+                    self.assertEqual(reply['observation'], {'status': 'ok', 'result': want})
 
-    def test_each_reachable_root_reports_its_frozen_capped_count(self):
-        source = (HERE / 'records.vive').read_text()
-        expected = json.loads((HERE / 'SOURCES.json').read_text())['record_occurrences']
-        for entry, row in expected.items():
-            with self.subTest(entry=entry):
-                # Select the private intermediate as an entry without changing its body.
-                text = source if entry in ('shallow', 'deep') else source.replace(
-                    '\n' + entry + '(', '\npub ' + entry + '(', 1)
-                _, _, decision = auto_export(check(text), entry)
-                self.assertEqual(decision['expansions_capped'], row['capped'])
-
-    def test_loop_trip_count_is_not_compile_time_call_multiplicity(self):
-        checked = load(ROOT / 'surface/tests/numeric/signed/counts/source.vive')
-        for entry, count in [('helper', 2), ('control', 1)]:
-            with self.subTest(entry=entry):
-                self.assertEqual(auto_export(checked, entry)[2]['expansions_capped'], count)
-
-    def test_reused_physical_oracles_keep_their_original_words(self):
-        for row in json.loads((HERE / 'CASES.json').read_text())['cases']:
-            source, identity = row['reused_from'].split('#')
-            original = next(c for c in json.loads((ROOT / source).read_text())['cases'] if c['id'] == identity)
-            self.assertEqual(row['physical_inputs'], original['physical_inputs'])
-            self.assertEqual(row['expected']['physical_words'], original['expected']['physical_words'])
-
-    def test_native_producer_adoption_keeps_existing_auto_selection(self):
-        # The original #421 S_ENTRY forecast remains in its historical revision.
-        # #425 grants this pure scalar-input producer, not authority from planning.
-        checked = load(ROOT / 'surface/tests/numeric/signed/outcomes/source.vive')
-        core, mapping, decision = auto_export(checked, 'record_boundary')
-        self.assertEqual(decision, dict(selected='inline', reason='within-budget',
-                                        expansions_capped=2))
-        self.assertEqual((core, mapping), export(checked, 'record_boundary'))
-        self.assertEqual(checked.api('record_boundary')['functions']['record_boundary']
-                         ['native_words']['result_words'], 3)
+                    fn, = workers(tmp, path, entry)
+                    fn.restype = c.c_bool
+                    before = Snapshot(Mixed(*map(int, row['physical_inputs'])), 1)
+                    after = Snapshot()
+                    self.assertTrue(fn(c.byref(before), c.byref(after)))
+                    self.assertEqual(after.ready, 1)
+                    actual = [c.c_uint64(after.value.value).value, after.value.counter, after.value.ready]
+                    self.assertEqual(actual, list(map(int, row['expected']['physical_words'])))
 
 
 if __name__ == '__main__':

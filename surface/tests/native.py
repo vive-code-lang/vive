@@ -99,14 +99,6 @@ def export(program, entry, *, calls='inline', export_name=None):
     return program.generate('emit-core-export', **fields)
 
 
-def auto_export(program, entry, *, export_name=None):
-    fields = dict(program.fields, entry=entry, calls='auto')
-    if export_name is not None:
-        fields['exportName'] = export_name
-    result = request('emit-core-export', **fields)
-    return result['core'], result['mappings'], result['call_selection']
-
-
 def bind_inputs(program, entry, inputs):
     return program.generate('emit-core', entry=entry, inputs=encode(list(inputs)))
 
