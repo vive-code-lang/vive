@@ -100,9 +100,9 @@ private def packageProbe (units : List Package.Unit) (sources : List Package.Adm
 
 open ViveProofs.Specification in
 private def specification (evidence : Coverage.Evidence)
-    (configure : Program → Result Program := pure) (identity : String := "") : Probe :=
+    (grants : Option String := none) (identity : String := "") : Probe :=
   match evidence with
-  | .standalone (some files) => fileProbe files configure
+  | .standalone (some src) => fileProbe src (grants.elim pure (Vive.Compiler.bindHostMetadata src))
   | .standalone none => direct fun _ => failure "missing source snapshot"
   | .package units sources => packageProbe units sources identity
 
@@ -155,8 +155,7 @@ def query (job : Request) : IO Value := do
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)] ++ (← composition input)
-  let configure := job.grants.elim pure HostOwned.bindMetadata
-  return scan (specification input.evidence configure) fields
+  return scan (specification input.evidence job.grants) fields
 end Census
 
 def main : IO Unit := do

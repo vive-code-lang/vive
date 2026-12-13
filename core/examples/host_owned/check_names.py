@@ -15,7 +15,9 @@ with tempfile.TemporaryDirectory() as temp:
     metadata = Path(temp)/'metadata'
     metadata.write_text('')
     source = Path(temp)/'main.vive'
-    source.write_text(f"import {os.path.relpath(here/'names.vive', temp)}\nmethod unused<T>(x:T) ok = err =\n")
+    library = os.path.relpath(here / "names.vive", temp)
+    source.write_text(f'pub import "{library}" (owners, same, successor)\n'
+                      'method unused<T>(x:T) ok = err =\n')
     subprocess.run([compiler, source, here/'names.api', metadata, out], check=True)
     manifest = json.loads((out/'manifest.json').read_text())
     library = Path(temp)/'methods.so'
@@ -43,12 +45,12 @@ with tempfile.TemporaryDirectory() as temp:
         raise AssertionError(f'missing methods: {list(expected)}')
 
     branch, api = Path(temp)/'branch.vive', Path(temp)/'branch.api'
-    branch.write_text('opaque HostValue\nproc coin in box:owner item:HostValue ok = err =\n'
+    branch.write_text('pub opaque HostValue\npub proc coin(box:owner, item:HostValue) ok = err =\n'
                       '  branch yes no\nyes:\n  return ok\nno:\n  return err\nend\n')
     api.write_text('type Box coin box\ntype Item coin item\nmethod Box coin coin box\n')
     collisions = [(here/'owners.vive', here/'owners.api', symbol)
                   for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue', 'main')]
-    collisions.append((branch, api, 'vive_init_private_at'))
+    collisions.append((branch, api, 'vv_rt_init_private_at'))
     word = ctypes.c_uint64
     geometry = f'{ctypes.sizeof(word)} {ctypes.alignment(word)}'
     refused = Path(temp)/'refused'
@@ -70,9 +72,9 @@ with tempfile.TemporaryDirectory() as temp:
 
     # A generic relay causes specialization to rename its concrete callees.
     source = Path(temp)/'foreign.vive'
-    source.write_text('private foreign trusted nounwind proc provider c foreign_word in n:word ok = err =\n'
-                      'private proc relay<T> in x:T n:word ok = err =\n  call provider n ?\n  return ok\nend\n'
-                      'proc act in box:owner n:word ok = err =\n  call relay<owner> box n ?\n  return ok\nend\n')
+    source.write_text('extern c proc provider = foreign_word in n:word ok = err =\n'
+                      'proc relay<T>(x:T, n:word) ok = err =\n  call provider n ?\n  return ok\nend\n'
+                      'pub proc act(box:owner, n:word) ok = err =\n  call relay<owner> box n ?\n  return ok\nend\n')
     api.write_text('type Box act box\nmethod Box act act box\n')
     metadata.write_text('')
     run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)

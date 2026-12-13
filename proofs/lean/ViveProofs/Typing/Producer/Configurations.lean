@@ -55,7 +55,8 @@ theorem granted_records {p raw : Program} {gs : List HostOwned.Grant}
     have hit := Result.forM_ok all member
     exact checked_grant hit
 
-theorem grants (metadata : String) : KeepsProcedures (HostOwned.bindMetadata metadata) := by
+theorem grants (metadata : String) (declaration : String → String → String := fun _ name => name) :
+    KeepsProcedures (HostOwned.bindMetadata metadata (declaration := declaration)) := by
   intro p raw h
   unfold HostOwned.bindMetadata at h
   obtain ⟨_, _, h⟩ := Result.bind_ok h

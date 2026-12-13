@@ -1,8 +1,8 @@
-proc owners in plain:owner buffer:buffer<word> cells:slots<word> ok plain buffer cells err plain buffer cells
+pub proc owners(plain:owner, buffer:buffer<word>, cells:slots<word>) ok plain buffer cells err plain buffer cells
   return ok
 end
 
-proc same in input:word result?:word ok input result err input
+pub proc same(input:word, result?:word) ok input result err input
   save input input
   restore result input else missing
   return ok
@@ -10,7 +10,7 @@ missing:
   return err
 end
 
-proc successor in input:word result?:word ok input result err input
+pub proc successor(input:word, result?:word) ok input result err input
   add result input 1
   return ok
 end

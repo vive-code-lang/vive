@@ -43,7 +43,8 @@ def bind (p : Program) (grants : List Grant) : Result Program := do
       (bindings.get r.name).elim r fun g => { r with hostBinding := some g.binding }
     return { p with records }
 
-def bindMetadata (source : String) (p : Program) : Result Program := do
+def bindMetadata (source : String) (p : Program)
+    (declaration : String → String → String := fun _ name => name) : Result Program := do
   let mut result : Array Grant := #[]
   for line in source.splitOn "\n" do
     let words := (line.split Char.isWhitespace).filter (· != "")
@@ -52,7 +53,7 @@ def bindMetadata (source : String) (p : Program) : Result Program := do
       | throw "host metadata requires NAME ORIGIN RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL"
     let some size := size.toNat? | throw "invalid Rust size"
     let some alignment := alignment.toNat? | throw "invalid Rust alignment"
-    result := result.push ⟨name, origin, ⟨rustType, size, alignment, dropSymbol⟩⟩
+    result := result.push ⟨declaration origin name, origin, ⟨rustType, size, alignment, dropSymbol⟩⟩
   bind p result.toList
 
 /-- Entry rejection has not run a worker and retains all incoming owners. -/

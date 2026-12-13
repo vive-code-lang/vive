@@ -18,6 +18,7 @@ structure Method where
   owner : String
   name : String
   proc : String
+  sourceName : String
   receiver : String
 
 private structure Owners where
@@ -50,7 +51,7 @@ private def ownerFor (p : Checked) (owners : Owners) (ty : Ty) : Result Owner :=
     throw s!"{target.spelling}: exported ownership type needs one API type declaration"
   return owner
 
-private def parseConfig (p : Checked) (src : String) : Result (Owners × List Method) :=
+private def parseConfig (p : Checked) (src : String) (entry : String → Result String) : Result (Owners × List Method) :=
   go (src.splitOn "\n") {} #[] {}
 where
   go : List String → Owners → Array Method → Std.HashSet (String × String) → Result (Owners × List Method)
@@ -63,7 +64,7 @@ where
       | [] => go rest owners methods keys
       | ["type", name, proc, slot] =>
         unless Identifier.valid name do throw "API type must be an ASCII identifier"
-        let d := (← p.procedure proc).decl
+        let d := (← p.procedure (← entry proc)).decl
         let some s := d.args.find? (·.name == slot)
           | throw s!"{d.name}: no formal '{slot}'"
         unless s.ty.owns do throw s!"{name}: API type must own its representation"
@@ -78,7 +79,7 @@ where
         unless Identifier.valid name && name != "as_ref" do throw "invalid or reserved API method name"
         let (seen, next) := keys.containsThenInsert (owner,name)
         if seen then throw "duplicate API method"
-        go rest owners (methods.push ⟨owner,name,proc,receiver⟩) next
+        go rest owners (methods.push ⟨owner,name,← entry proc,proc,receiver⟩) next
       | _ => throw "expected: type API_NAME PROCEDURE SLOT | method API_NAME METHOD PROCEDURE RECEIVER_OR_-"
 
 inductive ReceiverMode where
@@ -179,8 +180,8 @@ private def Signature.bind (sig : Signature) (owner : Owner) (method : Method) :
 
 /-- Resolve owners first, then check methods in declaration order. Aliases
     share key lowering and slot checks but select their receivers separately. -/
-def select (p : Checked) (config : String) : Result (List Owner × List Root) := do
-  let (owners, methods) ← parseConfig p config
+def select (p : Checked) (config : String) (entry : String → Result String) : Result (List Owner × List Root) := do
+  let (owners, methods) ← parseConfig p config entry
   let reader : RootReader := if methods.length > 1 then p.rootReader else ⟨p.reachableNamed⟩
   return (owners.ordered.toList, ← resolve owners reader methods {} #[])
 where

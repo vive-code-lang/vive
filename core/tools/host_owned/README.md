@@ -74,7 +74,9 @@ the second call returns. After checking the destructor count, it prints
 
 The [exporter](../../HostOwnMain.lean) takes four arguments in order,
 `nativeOwn SOURCE API HOST_METADATA OUTPUT`. Use a fresh output directory for
-each package. `SOURCE` supplies the public concrete Core procedures. Each
+each package. Use the public procedure names in `SOURCE`, including any
+aliases it reexports. In `HOST_METADATA`, name the opaque type and its exact
+declaring file even when `SOURCE` imports that type under an alias. Each
 `type` in `API` names the owning type of a procedure's formal slot. Each
 `method` names the procedure and its receiver slot. These lines from
 [owners.api](../../examples/host_owned/owners.api) select a constructor and a

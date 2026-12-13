@@ -175,7 +175,7 @@ private def methodJson (entry : Entry) : JsonOutput.Value :=
       .step (.reserve ..) .. | .step (.shrinkTo ..) .. | .step (.sinit ..) .. => false
     | _ => true
   JsonOutput.object [("owner", encode root.method.owner), ("name", encode root.method.name),
-    ("procedure", encode root.method.proc), ("symbol", encode entry.raw),
+    ("procedure", encode root.method.sourceName), ("symbol", encode entry.raw),
     ("typed_symbol", encode entry.typed),
     ("mode", encode (root.receiver.elim "static" (fun r => r.2.spelling))),
     ("receiver", encode (root.receiver.map Prod.fst)),
@@ -200,8 +200,8 @@ private def emitUnits (layout : Layout) (plans : List Entry) : Result (List (Str
     frameRuntime := frameRuntime || l.frames.runtime
   return (units.toList, frameRuntime)
 
-def bundle (p : Checked) (config : String) : Result (List (String × String)) := do
-  let (owners, roots) ← select p config
+def bundle (p : Checked) (config : String) (entry : String → Result String := pure) : Result (List (String × String)) := do
+  let (owners, roots) ← select p config entry
   let types := owners.map (·.ty) ++ roots.flatMap (fun r => r.program.procs.flatMap (·.decl.slots.map (·.ty)))
   let layout ← Layout.make p types
   let header ← layout.emit p
