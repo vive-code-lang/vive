@@ -6,6 +6,19 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class Arguments(Caller):
+    def test_a_mode_does_not_join_a_primitive_operand_name(self):
+        source = """pub fn caller(moveq editq:word) -> a b total:word
+  set(a, moveq)
+  set(b, editq)
+  return a, b, a +% b
+"""
+        fn = self.export(source, [WORD, WORD])
+        assert observe(fn, 7, 2) == (7, 2, 9)
+        self.check_framed()
+        for mode in ("move", "edit"):
+            self.source.write_text(source.replace(mode + "q)", mode + " q)"))
+            self.assert_rejected([VIVE, "check", self.source], "procedure signature for 'set'")
+
     def test_consumed_argument(self):
         fn = self.export("""fn choose(edit key:word, take offered:word) -> id:word ! offered
   if key == 0

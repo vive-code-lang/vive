@@ -36,12 +36,20 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
     return (← Core.ByteFields.fieldArgs? [layout] op words).getD words
   | _,_ => return words
 
-def parseFields (s : Callables) (op : String) (operand : Parse String) : Parse (List String) := do
-  if s.definitions.isEmpty then return ← parseOperands id operand
+/-- A primitive takes bare operands. Never join a mode and its
+    operand into a different place name. -/
+def primitiveArguments (s : Callables) (op : String) (operand : Parse String) : Parse (List String) := do
+  let bare : Parse String := do
+    let t ← Surface.peek
+    if transferWord t.text then
+      if transferOperand (← Surface.peekAt 1).text then
+        Surface.parseError t "S_CALL" s!"'{t.text}' needs a visible procedure signature for '{op}'. Check the callee name or pass bare operands to the primitive."
+    operand
+  if !byteAccess op || s.definitions.isEmpty then return ← parseOperands id bare
   let start ← Surface.peek
   let args ← parseOperands (fun text => {start with text}) do
     let t ← Surface.peek
-    return {t with text := ← operand}
+    return {t with text := ← bare}
   match s.fieldArgs op args with
   | .ok words => return words
   | .error msg => syntaxError start msg

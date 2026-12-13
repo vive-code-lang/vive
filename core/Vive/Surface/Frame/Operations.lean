@@ -156,8 +156,7 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
   let st ← get
-  let args ← if Callables.byteAccess op then syntaxP (st.calls.parseFields op (st.operand [",",")"]))
-    else arguments
+  let args ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
   let raw ← primitiveOperands start op args
   let hasScope := !(← get).logical.qualifier.isEmpty
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)

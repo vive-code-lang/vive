@@ -373,7 +373,9 @@ the inferred type. Given `rows:slots<buffer<u8>>`, for example,
 If a later input refuses, the caller drops any fresh owners it staged.
 Spell out edits and moves of existing places. Even if a local is named
 `edit`, `f(edit x)?` edits `x`. Write `f(edit, x)?` to pass two places.
-The same rule applies to `move`. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
+The same rule applies to `move`. Primitives such as `set` take bare
+operands. Write `set(out, moveq)` to read the place `moveq`.
+See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
 
 ### Read part of a call result
 

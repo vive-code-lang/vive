@@ -212,7 +212,4 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
 
 def name : Compile Token := syntaxP parseName
 
-def arguments : Compile (List String) := do
-  syntaxP (parseOperands id ((← get).operand [",",")"]))
-
 end Vive.Surface.Frame

@@ -181,8 +181,7 @@ private def suffix (propagate := false) : Parse Suffix := do
     return .edge (.target yes.text)
   return .edge (if propagate then .propagate else .next)
 
-/-- Preserve the parsed expressions of an explicit window. The raw
-    operand spellings also serve primitives in physical frames. -/
+/-- Preserve the parsed expressions of an explicit window. -/
 private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand ctx.views.calls cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
@@ -211,11 +210,10 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
 
 private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
-  if policy matches .primitive && Frame.Callables.byteAccess target.text then
+  if policy matches .primitive then
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
-    return ⟨policy,target.text,← ctx.views.calls.parseFields target.text operand,none⟩
-  let known := if policy matches .primitive then none else ctx.callable? target.text
-  let (args, selections?) ← callArguments ctx site known
+    return ⟨policy,target.text,← ctx.views.calls.primitiveArguments target.text operand,none⟩
+  let (args, selections?) ← callArguments ctx site (ctx.callable? target.text)
   return ⟨policy, target.text, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
