@@ -133,6 +133,7 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
 private structure ReturnPlan where
   outputs : HostResults
   values : Values
+  layouts : List Object.Declaration
   lenders : HostABI.Lenders
 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projection) : Result ReturnPlan := do
@@ -155,7 +156,8 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
         unless (← ObjectShape.byteLayoutOf m.graph.records e).2 do
           throw "a mutable Rust result requires elements without padding"
   let roots := outputs.fields.filterMap fun (s,_) => inlineValue? s.ty
-  return ⟨outputs, ← Values.prepare m.graph m.layout inputs roots request.label, lenders⟩
+  let (layouts,values) ← Values.prepare m.graph m.layout inputs roots
+  return ⟨outputs, values request.label, layouts, lenders⟩
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projection := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
@@ -225,8 +227,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
     wrapper symbol false ++ (if shapes.isEmpty then [] else wrapper shapedName true))
   let publicLayout := {m.layout with namePrefix := "vv_", separate := true}
   let declaration := signature publicLayout symbol ++ ";"
-  let publicTypes := if values.c.isEmpty then resultType else
-    String.join (values.c.map (·.text ++ "\n")) ++
+  let publicTypes := if plan.layouts.isEmpty then resultType else
+    String.join (plan.layouts.map (·.text ++ "\n")) ++
       HostABI.resultType symbol (fields publicLayout)
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
     (if rows || !plan.lenders.isEmpty then HostABI.hostInclude ++ "\n" else "") ++

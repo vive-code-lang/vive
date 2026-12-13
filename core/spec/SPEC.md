@@ -3046,6 +3046,8 @@ Use `Snapshot::new(value)` to supply a snapshot. A read or a copy
 borrows `&Snapshot<T>`. An edit or a take borrows `&mut Snapshot<T>`.
 `get()` returns `Some(&T)` while the carrier is ready and `None`
 for a vacant carrier, including a result on the inactive exit.
+The companion's `values` module uses the same source names as
+`bind-rust`, including when the file reexports only a procedure.
 
 Two conditions make `call` unsafe. For a reachable foreign provider, the
 caller upholds its preconditions and emission requires a grant for its

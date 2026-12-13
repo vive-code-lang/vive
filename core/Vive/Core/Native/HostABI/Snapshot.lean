@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.BorrowedValues
+import Vive.Core.Native.HostABI.Interface
 import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.IR.CaseFields
 
@@ -70,8 +71,10 @@ impl<T: Copy> Snapshot<T> {
 }"
 
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
-    Result (List Object.Declaration × List String) := do
-  if roots.isEmpty then return ← Object.declarations p l args
+    Result (List Object.Declaration × RustObjects) := do
+  if roots.isEmpty then
+    let (cs,rs) ← Object.declarations p l args
+    return (cs,fun _ => rs)
   if byValue && !owned.isEmpty then throw "an owner uses the status ABI"
   for (s,i) in args do
     if let some t := type? l s then
@@ -88,12 +91,15 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
   let (cs,rs) ← Object.declarations p l (args.filter fun (s,_) => (type? l s).isNone)
   if byValue then
     let inputs := args.filterMap fun (s,_) => if s.live then type? l s else none
-    let v ← BorrowedABI.Values.prepare p l inputs roots id
-    let wrappers := roots.map fun t =>
-      "#[allow(non_camel_case_types)] pub type " ++ carrier t false ++ " = Snapshot<" ++ v.outer t ++ ">;"
+    let (layouts,values) ← BorrowedABI.Values.prepare p l inputs roots
+    let rust : RustObjects := fun label =>
+      let v := values (label d.origin)
+      let wrappers := roots.map fun t =>
+        "#[allow(non_camel_case_types)] pub type " ++ carrier t false ++ " = Snapshot<" ++ v.outer t ++ ">;"
+      rs ++ v.rust ++ (rustSnapshot :: wrappers)
     let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
-    return (cs ++ v.c ++ handles,rs ++ v.rust ++ (rustSnapshot :: wrappers))
-  return (cs ++ (← declarations p l owned roots),rs)
+    return (cs ++ layouts ++ handles,rust)
+  return (cs ++ (← declarations p l owned roots),fun _ => rs)
 
 /-- At the C boundary, check only the active arm. Public products use
     their ordinary scalar checks. Inactive union members are unreadable. -/

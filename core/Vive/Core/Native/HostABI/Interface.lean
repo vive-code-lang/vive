@@ -15,10 +15,13 @@ inductive Input where
   | span (index : Nat)
   | bytes (index : Nat) (writable : Bool)
 
+/-- A Rust companion can name a nominal in its declaring worker's scope. -/
+abbrev RustObjects := (String → String → String) → List String
+
 structure ValueSignature where
   inputs : List Input
   fields : List (String × String)
-  objects : List String
+  objects : RustObjects
   snapshots : Std.HashMap Ty String
 
 structure Interface where

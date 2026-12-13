@@ -1,4 +1,5 @@
 """Run the same host reads through checked execution, C, Rust and the C FFI."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -33,9 +34,12 @@ def main():
         run([binary / "nativeC", "export-many", "--rust-bindings",
              FIXTURES.parent / "host_text/results.vive", out, "lookup", "vive_lookup",
              "denied", "vive_denied", "--value-root", "vive_lookup"], check=True)
-        run([binary / "nativeC", "export-many", "--rust-bindings",
-             FIXTURES.parent / "host_text/inputs.vive", out, "select", "vive_select",
-             "--value-root", "vive_select"], check=True)
+        bundle = out / "requests"
+        run([CORE.parent / "vive", "emit-core-exports", FIXTURES.parent / "host_text/inputs.vive",
+             "--entry", "select", "--bundle", "--output-dir", bundle], check=True, stdout=subprocess.DEVNULL)
+        manifest = json.loads((bundle / "manifest.json").read_text())
+        run([binary / "nativeC", "export-many", "--rust-bindings", bundle / manifest["core_module"], out,
+             manifest["entries"][0]["core_entry"], "vive_select", "--value-root", "vive_select"], check=True)
         rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
         # The Rust driver distinguishes these workers even though their Rust interfaces match.
         run([*rust, source, "dynamic", out / "guarded.rs"], check=True)

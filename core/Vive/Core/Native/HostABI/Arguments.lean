@@ -122,7 +122,7 @@ structure Arguments where
   owned : Std.HashSet Ty
   snapshots : List Ty
   objects : List Object.Declaration
-  rustObjects : List String
+  rustObjects : RustObjects
   needsHostTypes : Bool
   refinements : List String
   dispatchInputs : Std.HashSet String

@@ -371,7 +371,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
            valueSignature := if byValue && !embedded then
              let fields := publication.members (member (HostView.Rust.rawResult Object.rustType))
              let views := outputs.fields.any fun (s,_) => s.ty.isView || s.ty matches .slice _
-             let objects := if views then HostView.Rust.rawSlice true :: host.rustObjects else host.rustObjects
+             let objects := if views then fun label => HostView.Rust.rawSlice true :: host.rustObjects label else host.rustObjects
              some ⟨host.inputs, fields, objects, snapshots⟩ else none }
 
 /-- A companion shares the standard admission, invocation and publication

@@ -32,8 +32,9 @@ an empty success, a pair with different integer widths and a refusal.
 It runs unchanged against a bundle reexporting only `lookup`.
 The [C caller](../checked_optimizer/host_driver.c) passes a returned
 refusal snapshot to `denied`. The [Rust value companion](../checked_optimizer/host_driver.rs)
-reads both variants and checks that `select` cannot take the same
-request twice.
+reads both variants. A second companion uses a bundle exporting only `select`.
+Its caller still names `Request` and `Amount` and checks that
+`select` cannot take the same request twice.
 The binding also rejects a result containing a nested opaque field.
 
 In the [input workers](inputs.vive), [post](post.rs) returns a taken

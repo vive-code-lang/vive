@@ -35,7 +35,7 @@ def argument (name : Ty → String) (scope : String) : Input → Argument
   | .bytes i writable => view scope i "u8" writable
 
 /-- Lend each Rust input and return the fields selected by the checked exit. -/
-def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
+def render (symbol : String) (foreignProviders : Bool) (label : String → String → String) (shape : ValueSignature) : String :=
   let name := fun t => shape.snapshots.getD t (Object.rustType t)
   let args := shape.inputs.map fun input =>
     -- A taken snapshot lends its ready bit to the worker as well as its fields.
@@ -50,7 +50,7 @@ def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) 
     else if foreignProviders then
     ["    /// # Safety", "    /// Uphold the preconditions of the linked foreign providers."] else []
   opening symbol ++ String.intercalate "\n" (
-    ["#[allow(non_snake_case)]", "pub mod " ++ symbol ++ " {"] ++ shape.objects ++ ["    #[repr(C)]", "    pub struct Output {", "        pub ok: bool,"] ++
+    ["#[allow(non_snake_case)]", "pub mod " ++ symbol ++ " {"] ++ shape.objects label ++ ["    #[repr(C)]", "    pub struct Output {", "        pub ok: bool,"] ++
     shape.fields.map (fun (field,ty) => s!"        pub {field}: {ty},") ++
     ["    }", "    unsafe extern \"C\" {", s!"        #[link_name = \"{symbol}\"]",
      "        fn entry(" ++ joined (args.flatMap (·.foreign)) ++ ") -> Output;", "    }"] ++ safety ++

@@ -9,7 +9,6 @@ open HostView
 
 structure Values where
   names : Std.HashMap Ty String := {}
-  c : List Object.Declaration := []
   rust : List String := []
 
 /-- Both the private FFI frame and the public product declarations sit
@@ -47,17 +46,7 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
   if fields.isEmpty then return "#[derive(Default)] " ++ product ++ " { _unused: u8 }"
   return product ++ " { " ++ String.intercalate ", " fields ++ " }"
 
-def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) (label : String → String) : Result Values := do
-  if roots.isEmpty && inputs.isEmpty then return {}
-  unless inputs.isEmpty do
-    let publicInputs := Foreign.snapshotRecords p.records (input := true)
-    for t in inputs.eraseDups do
-      unless Foreign.admitsSnapshot publicInputs t do throw "a value input needs constructible, copyable fields"
-  let public_ := Foreign.snapshotRecords p.records (input := false)
-  for t in roots do
-    unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"
-  let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
-  let c ← Object.hostDeclarations p l types false
+private def rustValues (records : List Record) (types : List Ty) (label : String → String) : Values := Id.run do
   let array := if types.any (· matches .array ..) then
     ["#[derive(Clone, Copy, Debug)] #[repr(C)] pub struct Array<T, const N: usize> { pub data: [T; N] }"] else []
   let nominals := types.filterMap fun t => match t with
@@ -78,10 +67,24 @@ def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) (label : 
     let t := Ty.named id args
     let n := label id
     (t, Rust.associated (if counts[n]! == 1 then n else t.spell spell)))
-  let rs := Record.byName p.records
+  let rs := Record.byName records
   let declarations := nominals.map fun (id,args) =>
     "#[derive(Clone, Copy, Debug)] " ++ declaration names rs[id]! args
-  return {names, c, rust := array ++
+  return {names, rust := array ++
     ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
+
+/-- Admit the inline layout once. Only Rust bindings need the source labels. -/
+def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) :
+    Result (List Object.Declaration × ((String → String) → Values)) := do
+  if roots.isEmpty && inputs.isEmpty then return ([],fun _ => {})
+  unless inputs.isEmpty do
+    let publicInputs := Foreign.snapshotRecords p.records (input := true)
+    for t in inputs.eraseDups do
+      unless Foreign.admitsSnapshot publicInputs t do throw "a value input needs constructible, copyable fields"
+  let public_ := Foreign.snapshotRecords p.records (input := false)
+  for t in roots do
+    unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"
+  let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
+  return (← Object.hostDeclarations p l types false, rustValues p.records types)
 
 end Vive.Core.Native.BorrowedABI

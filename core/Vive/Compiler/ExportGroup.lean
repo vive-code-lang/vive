@@ -50,6 +50,7 @@ structure ExportGroup where
   root : String
   sources : Array String
   withInterface : Bool
+  label : String → String → String
 
 /-- Prefer an unqualified import for Rust, breaking ties in lexical order. -/
 private def rustLabels (names : Source.Symbols) : Source.Symbols := Id.run do
@@ -63,31 +64,34 @@ private def rustLabels (names : Source.Symbols) : Source.Symbols := Id.run do
   return labels
 
 private def hostProjections (files : Source.Files) (graph : Core.Checked)
-    (rust : Option Core.Native.BorrowedABI.Projection) (c : Option HostView.C.Binding) : Core.HostProjections :=
-  if rust.isNone && c.isNone then fun _ => pure (none,none) else
+    (rust : Option Core.Native.BorrowedABI.Projection) (c : Option HostView.C.Binding) :
+    Core.HostProjections × (String → String → String) :=
   let root := files.texts.head!.1
   let names := (files.names.getD root {}).nominals
-  let labels := if rust.isSome then rustLabels names else {}
-  let project : Core.HostProjections := fun origin => do
-    -- A bundle can reexport only the function. Its signature still names
-    -- types in the file that declared it.
-    let declared := if origin == root then {} else (files.names.getD origin {}).nominals
-    let aliases := Source.FileExports.overlay declared names
-    let host ← c.mapM (·.resolve aliases)
-    let some req := rust | return (none,host)
-    let localNames := rustLabels declared
+  let published := Thunk.mk fun _ => rustLabels names
+  let declared origin := if origin == root then {} else (files.names.getD origin {}).nominals
+  -- A function-only reexport still uses types in the worker's defining file.
+  let label origin :=
+    let labels := published.get
+    let localNames := rustLabels (declared origin)
     let hidden := Thunk.mk fun _ => files.hiddenTypeNames origin
-    let members := req.members.map fun m => {m with record := aliases.getD m.record m.record}
-    let label key :=
+    fun key =>
       match labels[key]?, localNames[key]? with
       | some name, _ => name
       | none, some name => if names.contains name then "::" ++ name else name
       | none, none => hidden.get.getD key key
-    return (some {req with members, label},host)
+  if rust.isNone && c.isNone then (fun _ => pure (none,none),label) else
+  let project : Core.HostProjections := fun origin => do
+    let aliases := Source.FileExports.overlay (declared origin) names
+    let host ← c.mapM (·.resolve aliases)
+    let some req := rust | return (none,host)
+    let members := req.members.map fun m => {m with record := aliases.getD m.record m.record}
+    return (some {req with members, label := label origin},host)
   let direct := project root
-  fun key => do
+  let select : Core.HostProjections := fun key => do
     let origin := (← graph.procedure key).decl.origin
     if origin == root then direct else project origin
+  (select,label)
 
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
     (binding : Option Core.Native.BorrowedABI.Projection := none) : IO ExportGroup := do
@@ -99,16 +103,16 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let entries ← IO.ofExcept (selection.resolve file input graph)
   let symbols := entries.map Prod.snd
   options.validate symbols
-  let project := hostProjections input graph binding options.cBinding
+  let (project,label) := hostProjections input graph binding options.cBinding
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
     options.optimizer options.workspaceRoots project withInterface)
   let emit : Exporter := fun name symbol placement => do
     (emit (← Entries.inFile graph file name members) symbol placement).mapError (Diagnostic.file input)
-  if !withInterface then return ⟨entries, emit, path, #[], false⟩
+  if !withInterface then return ⟨entries, emit, path, #[], false, label⟩
   let mut sources := input.sourcePaths ++ options.inputs
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then
     sources := sources.push (← absoluteInputPath file)
-  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true⟩
+  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true, label⟩
 
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
