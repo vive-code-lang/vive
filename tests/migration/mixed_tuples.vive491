@@ -1,0 +1,31 @@
+record Cell value:word derive copy forget
+record Change last:word derive copy forget
+
+fn Cell_bump(edit cell:Cell, delta:word) -> before:word change:Change
+  before = cell.value
+  cell.value +%= delta
+  return before, Change(cell.value)
+
+fn update(i:word):word
+  rows:Cell[2] := [Cell(2), Cell(7)]
+  delta := 3
+  before := 91
+  on fail return before
+  rows[i].bump .. ?
+  return before +% change.last
+
+fn choose(i:word):word
+  rows:Cell[2] := [Cell(2), Cell(7)]
+  delta := 3
+  if i == 1
+    rows[0].bump(..)?
+  else
+    rows[1].bump(..)?
+  return before +% change.last
+
+fn main():word
+  hit := update(1)?
+  miss := update(2)?
+  a := choose(0)?
+  b := choose(1)?
+  return hit +% miss +% a +% b

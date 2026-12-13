@@ -124,18 +124,21 @@ def _statements(src, rows, labels):
             yield row[start:]
 
 
+def local_sites(src, flag):
+    for _, slot in src.trace("assignments"):
+        if slot[flag]:
+            file, (line, col) = slot["site"]
+            path, line, col = src.authored(file, line, col)
+            if path == src.path:
+                yield line, col, slot["name"]
+
+
 def initializers(src, rows):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
     labels = {pos for pos, _ in src.trace("jump_labels")}
     # A jump can reach a read above the draft declaration. The slot
     # moves to the header, but its initializer must stay on its path.
-    late = set()
-    for _, slot in src.trace("assignments"):
-        if slot["lexical"]:
-            file, (line, col) = slot["site"]
-            path, line, col = src.authored(file, line, col)
-            if path == src.path:
-                late.add(src.offset(line, col))
+    late = {src.offset(line, col) for line, col, _ in local_sites(src, "lexical")}
     for pos, _ in src.trace("vacancy"):
         mark = indices.get(pos)
         if mark and src.tokens[mark-1].start in late:
@@ -231,7 +234,8 @@ def rewrite(src, embedded):
         words = [t.text for t in ts]
         names = {name for name, _, _ in slots}
         shared = any(escapes or len(locations[header, name]) > 1 for name, _, escapes in slots)
-        if line != header and not shared:
+        vacancy = any((line, name) in src.tuple_vacancies for name in names)
+        if line != header and not shared and not vacancy:
             if "=" not in words and "for" not in words:
                 continue  # A primitive, read or explicit frame supplies a lexical output.
             if "=" in words:

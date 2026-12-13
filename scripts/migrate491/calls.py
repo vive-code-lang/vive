@@ -3,6 +3,8 @@ from bisect import bisect_left
 from itertools import pairwise
 import re
 
+from .assignments import local_sites
+
 
 def _empty_frames(src):
     events = src.trace("empty_frame")
@@ -74,8 +76,16 @@ def _tuple_inputs(src, offset):
     # statement needs parentheses when it becomes the RHS of an assignment.
     ts = src.tokens
     i = bisect_left(ts, offset, key=lambda t: t.start) + 1
-    while i < len(ts) and ts[i].text == ".":
-        i += 2
+    depth = 0
+    while i < len(ts):
+        word = ts[i].text
+        if depth or word == "[":
+            depth += (word == "[") - (word == "]")
+            i += 1
+        elif word == ".":
+            i += 2
+        else:
+            break
     i = after_type_args(ts, i)
     if i >= len(ts) or ts[i].text == "(":
         return
@@ -95,6 +105,8 @@ def rewrite(src):
     _applications(src)
     _empty_frames(src)
     actions = {}
+    shared = {(line, name) for line, _, name in local_sites(src, "shared")}
+    src.tuple_vacancies = set()
     for offset, binding in src.trace("calls"):
         if binding == "receiver":
             # Method selection supplies the procedure and its first argument.
@@ -111,11 +123,14 @@ def rewrite(src):
             prefix = "invoke "
         else:
             names, known = zip(*binding)
-            if any(known) and not all(known):
-                src.review(offset, "declare the new places before binding " + ", ".join(names))
-                continue
+            line = src.position(offset)[0]
+            updating = src.braced or any(known) or any((line, n) in shared for n in names)
+            if updating:
+                # An update needs all places allocated. The assignment events
+                # provide the draft type and scope of each fresh result.
+                src.tuple_vacancies.update((line, n) for n, existing in binding if not existing)
             _tuple_inputs(src, offset)
-            prefix = ", ".join(names) + (" = " if all(known) else " := ")
+            prefix = ", ".join(names) + (" = " if updating else " := ")
         if actions.setdefault(offset, prefix) != prefix:
             src.review(offset, "expanded calls bind different result places")
     for offset, prefix in actions.items():

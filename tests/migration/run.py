@@ -75,6 +75,7 @@ OUTCOMES = {
     "tuple_choices": 537214,
     "tuples": 48,
     "vacant_slots": 756,
+    "mixed_tuples": 132,
     "values": 46,
 }
 
