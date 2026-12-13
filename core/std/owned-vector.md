@@ -116,6 +116,17 @@ $2^{64}$. Its bound is $5+5k$ steps for $k$ added residents. A record seed
 needs `derive copy`. The worker disposes of a copy if its append refuses.
 A loop of individual `buffer.put` operations keeps every successful append.
 
+For the same length and capacity assumptions, the
+[resize model](../Vive/Core/Reference/Library/BufferRepeat/Resize/Model.lean)
+specifies the resulting items, capacity, seed and memory on each exit.
+Let $k$ count added or removed residents. The Reference bounds are
+$8+5k$ for `vector_grow_to` and $12+5k$ for `vector_resize_exact`.
+`vector_resize_copy` adds the selected reserve worker's constant bound
+to $12+5k$. [Truncation](../Vive/Core/Reference/Library/Compaction/Truncate.lean)
+releases the suffix in order within $4+3k$ steps. Clearing delegates
+to truncation at zero and takes at most $7+3k$. These bounds apply to
+the checked workers matched by the proof, including their calls.
+
 When the input gives a total length, import [acquire.vive](acquire.vive)
 and use `expand ReserveTo rows stop` before `vector_extend_to`.
 This keeps the live prefix intact. It reuses capacity when possible.

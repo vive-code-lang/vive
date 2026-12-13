@@ -51,10 +51,21 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/owned_vector.vive"
   let lib ← IO.ofExcept (discover src)
-  for name in ["vector_init","vector_get"] do
-    let req ← IO.ofExcept (lib.query name [.word])
+  for (name,ty) in [("vector_init",Vive.Core.Ty.word),("vector_get",.word),("vector_clear",.owner)] do
+    let req ← IO.ofExcept (lib.query name [ty])
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
+
+  let src ← Vive.Source.load "../../core/std/tests/collections/intervals.vive"
+  let client ← IO.ofExcept (discover src)
+  let root ← IO.ofExcept (Client.Root.capture client.checked "main")
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/owned_vector.vive")
+    | throwError "missing vector module"
+  let vector := client.inModule origin
+  for name in ["vector_copy_at","vector_replace","vector_resize_copy","vector_resize_exact"] do
+    let req ← IO.ofExcept (vector.query name [.named "Row" []])
+    let some model := chooseRule vector.rules req | throwError "missing model for {name}"
+    discard <| IO.ofExcept (root.certify req model)
 
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)

@@ -6,7 +6,8 @@ import Vive.Core.Reference.Library.WordVector.Edit.Reader
 import Vive.Core.Reference.Library.WordVector.Insert.Reader
 import Vive.Core.Reference.Library.WordVector.Erase.Reader
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
-import Vive.Core.Reference.Library.WordVector.Resize.Reader
+import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
+import Vive.Core.Reference.Library.Compaction.Clear
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
@@ -61,10 +62,31 @@ def extendTo (wordCopy : Bool) :=
     "Refuses a target above capacity without changing the vector"
     "Preserves the original residents, capacity, seed and memory" "number of appended residents"
     (BufferRepeat.Fill.Request.spec (wordCopy:=wordCopy)) (BufferRepeat.Fill.read? wordCopy)
-def resize :=
-  project (model "Resize.spec" "Truncates to the requested length or extends with the seed word"
-    "Refuses denied growth with the vector retained" "Retains the scalar inputs and tracks allocation state" "absolute change in length")
-    (scalar 3) WordVector.Resize.spec WordVector.Resize.cases_
+def trim :=
+  rule "Vive.Core.Reference.Library.Compaction.Truncate.Request.spec"
+    "A buffer of disposable residents and a requested prefix length"
+    "Retains the prefix and releases the excess in order from front to back" "Always succeeds"
+    "Retains capacity and the length input" "removed residents"
+    Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?
+def clear :=
+  rule "Vive.Core.Reference.Library.Compaction.Truncate.clear"
+    "A buffer of disposable residents"
+    "Releases every item from front to back" "Always succeeds"
+    "Returns the empty buffer at its original capacity" "removed residents"
+    Library.Compaction.Truncate.clear Library.Compaction.Truncate.clear?
+private def seeded := "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
+private def refusal := "Refuses a denied growth before changing any resident or the capacity"
+private def retained := "Preserves the prefix, spare capacity and seed. Accounts for allocations and releases."
+def grow (w : Bool) :=
+  rule "Vive.Core.Reference.Library.BufferRepeat.Resize.grow" seeded
+    "Requests exact growth and fills the missing suffix with copies. A longer vector stays unchanged."
+    refusal retained "added residents" (BufferRepeat.Resize.grow (w:=w) true) (BufferRepeat.Resize.grow? w)
+def resize (w exactGrowth : Bool) :=
+  let policy := if exactGrowth then "exact" else "geometric"
+  rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
+    ("Releases the excess suffix in order, or requests " ++ policy ++ " growth before filling with copies")
+    refusal retained "added or removed residents"
+    (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)
 def dedup :=
   project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
     "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
@@ -82,15 +104,17 @@ def get : Registry
   | "vector_push",[.word] => some (insert .push 2 "Appends the word at the end")
   | "vector_insert",[.word] => some (insert .insert 3 "Inserts the word at the selected position, shifting the suffix right")
   | "vector_remove",[.word] => some (erase .remove 2 "Returns and removes the selected word, shifting the suffix left")
-  | "vector_truncate",[.word] => some (erase .truncate 2 "Retains at most the requested prefix")
-  | "vector_clear",[.word] => some (erase .clear 1 "Removes all live items")
+  | "vector_truncate",[_] => some trim
+  | "vector_clear",[_] => some clear
   | "vector_pop",[.word] => some (edit .pop (scalar 1 true) "Returns and removes the last item" "Refuses an empty vector")
   | "vector_swap_remove",[.word] => some (edit .swapRemove (scalar 2 true) "Replaces the removed word with the last item" bad)
   | "vector_swap",[.word] => some (edit .swap (scalar 3) "Swaps the two selected words" bad)
   | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
   | "vector_extend_to",[t] => some (extendTo (t == .word))
-  | "vector_resize_copy",[.word] => some resize
+  | "vector_grow_to",[t] => some (grow (t == .word))
+  | "vector_resize_exact",[t] => some (resize (t == .word) true)
+  | "vector_resize_copy",[t] => some (resize (t == .word) false)
   | "vector_dedup",[.word] => some dedup
   | _,_ => none
 end Vector
