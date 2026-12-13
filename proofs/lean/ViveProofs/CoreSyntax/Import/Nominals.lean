@@ -11,27 +11,8 @@ open Std (HashMap)
 theorem selected_type (dst src : FileExports) (name label key : String) :
     (dst.select src name label).nominals[key]? =
       if label = key then src.nominals[name]? <|> dst.nominals[key]? else dst.nominals[key]? := by
-  have selected : (dst.select src name label).nominals =
-      match src.nominals[name]? with
-      | none => dst.nominals
-      | some target => dst.nominals.insert label target := by
-    unfold FileExports.select
-    cases src.protocols[name]? <;> cases src.tables.contains name <;>
-      cases read : src.nominals[name]? with
-      | none =>
-        change (match src.nominals[name]? with
-          | none => dst.nominals
-          | some id => dst.nominals.insert label id) = _
-        rw [read]
-      | some id =>
-        dsimp only
-        cases src.inherent[id]? <;>
-          change (match src.nominals[name]? with
-            | none => dst.nominals
-            | some id => dst.nominals.insert label id) = _ <;>
-          rw [read]
-  rw [selected]
-  cases src.nominals[name]? <;> by_cases eq : label = key <;> simp [eq,HashMap.getElem?_insert]
+  change ((src.nominals[name]?).elim dst.nominals (dst.nominals.insert label))[key]? = _
+  cases src.nominals[name]? <;> by_cases eq : label = key <;> simp [eq,Option.elim,HashMap.getElem?_insert]
 
 private theorem preserve {α β γ : Type} {base : α} (put : α → β → α) (f : α → γ) (xs : List β)
     (stable : ∀ row ∈ xs, ∀ acc, f (put acc row) = f acc) : f (xs.foldl put base) = f base := by

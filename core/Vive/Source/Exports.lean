@@ -52,26 +52,21 @@ def qualify (dest src : FileExports) (alias : String) : FileExports :=
   let protocols := src.protocols.fold (fun acc n methods => acc.insert (alias ++ "." ++ n) methods) dest.protocols
   {dest.update src add with protocols, inherent := overlay dest.inherent src.inherent}
 
+private def copy (key label : String) (out members : Symbols) :=
+  (members[key]?).elim out (out.insert label)
+
 def select (dest src : FileExports) (name local_ : String) : FileExports :=
-  let copy := fun (key label : String) (out members : Symbols) =>
-    match members[key]? with
-    | none => out
-    | some target => out.insert label target
-  let dest := match src.nominals[name]? with
-    | none => dest
-    | some id => (src.inherent[id]?).elim dest fun methods =>
-      {dest with inherent := dest.inherent.insert id methods}
   let add := copy name local_
   let out := dest.update src add (fun out members => copy (".." ++ name) (".." ++ local_) (add out members) members)
-  let out := if !src.tables.contains name then out else
-    let tables := src.tables.fold (fun acc column id =>
+  let inherent := (src.nominals[name]?).elim dest.inherent fun id =>
+    (src.inherent[id]?).elim dest.inherent (dest.inherent.insert id)
+  let tables := if !src.tables.contains name then out.tables else
+    src.tables.fold (fun acc column id =>
       if column.startsWith (name ++ ".") then acc.insert (local_ ++ column.drop name.length) id else acc) out.tables
-    {out with tables}
-  match src.protocols[name]? with
-  | none => out
-  | some members =>
-    let procedures := members.foldl (fun keys m => copy (name ++ "_" ++ m) (local_ ++ "_" ++ m) keys src.procedures) out.procedures
-    {out with procedures, protocols := out.protocols.insert local_ members}
+  let members := src.protocols[name]?
+  let procedures := (members.getD []).foldl (fun keys m =>
+    copy (name ++ "_" ++ m) (local_ ++ "_" ++ m) keys src.procedures) out.procedures
+  {out with inherent,tables,procedures,protocols := members.elim dest.protocols (dest.protocols.insert local_)}
 
 end FileExports
 
@@ -141,9 +136,8 @@ def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
     checks that every requested member has an exported declaration. -/
 def ImportPlan.publish (plan : ImportPlan) (units : ExportIndex) : ExportIndex :=
   plan.forwarding.foldl (fun index (owner,d) =>
-    let dest := index.getD owner {}
     let src := index.getD d.source {}
-    index.insert owner (dest.select src d.name d.local_)) units
+    index.alter owner fun old => some ((old.getD {}).select src d.name d.local_)) units
 
 def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : FileExports := {}) : FileExports :=
   let qualified := scope.qualifiers.fold (fun acc alias dep => acc.qualify (units.getD dep {}) alias) initial
