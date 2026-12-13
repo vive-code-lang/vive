@@ -1,6 +1,7 @@
-"""A future byte profile must preserve declared value types named Bytes."""
+"""A declared value named Bytes keeps its identity with an unused provider."""
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -8,37 +9,38 @@ from surface.tests.native import Provider, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'surface/tests/libraries/borrowed-bytes/admission/compatibility.json'
+TYPES = {
+    "domain-named-Bytes": "domain Bytes = 0..=9",
+    "sum-named-Bytes": "pub domain N = 0..=9\npub variant Bytes = Err | Ok n:N derive copy forget",
+}
 
 
 class ByteTypeIdentity(unittest.TestCase):
-    def compare(self, name):
-        corpus = json.loads(CORPUS.read_text())
-        case = next(c for c in corpus['cases'] if c['id'] == name)
+    def test_unused_provider_preserves_declared_type(self):
+        cases = json.loads(CORPUS.read_text())
+        entry = cases['entry']
         with tempfile.TemporaryDirectory() as directory:
-            place = Path(directory)
-            source, provider = place / 'source.vive', place / 'provider.vive'
-            source.write_text(case['source'])
+            root = Path(directory)
+            source, provider = root / 'source.vive', root / 'provider.vive'
             provider.write_text('')
-            # An unused, empty projection supplies profile context only. This
-            # component test makes no Core query/admission or execution claim.
-            selected = Provider.for_source(provider, {'procedures': [], 'nominals': []}, place)
-            ordinary = load(source)
-            contextual = load(source, library=selected)
-            expected = ordinary.api(corpus['entry'])
-            self.assertEqual(expected['profile'], corpus['api_profile'])
-            self.assertEqual(contextual.api(corpus['entry']), expected)
-            self.assertNotIn('access', expected['functions'][corpus['entry']])
-            for checked in (ordinary, contextual):
-                core, mappings = export(checked, corpus['entry'])
-                self.assertTrue(mappings)
-                self.assertNotIn(':bytes', core)
-                self.assertIn(':word', core)
-
-    def test_numeric_domain_name_keeps_value_identity_with_unused_provider(self):
-        self.compare('domain-named-Bytes')
-
-    def test_copyable_sum_name_keeps_value_identity_with_unused_provider(self):
-        self.compare('sum-named-Bytes')
+            selected = Provider.for_source(provider, {'procedures': [], 'nominals': []}, root)
+            for row in cases['cases']:
+                with self.subTest(case=row['id']):
+                    source.write_text(TYPES[row['id']] + f'\npub fn {entry}(value:Bytes):Bytes => value\n')
+                    ordinary = load(source)
+                    contextual = load(source, library=selected)
+                    self.assertEqual(contextual.api(entry), ordinary.api(entry))
+                    for program in (ordinary, contextual):
+                        emitted = root / 'client.vive'
+                        emitted.write_text(export(program, entry)[0])
+                        declarations = subprocess.check_output([ROOT / 'core/.lake/build/bin/declarations', emitted])
+                        identity, = json.loads(declarations)['procedures']
+                        value, result = (arg['ty'] for arg in identity['formals'])
+                        self.assertEqual(value, result)
+                        if row['kind'] == 'nominal-numeric-domain':
+                            self.assertEqual((value['kind'], value['bounds']), ('domain', [0, 9]))
+                        else:
+                            self.assertEqual(value['kind'], 'nominal')
 
 
 if __name__ == '__main__':

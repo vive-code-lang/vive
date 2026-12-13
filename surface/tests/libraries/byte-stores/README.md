@@ -1,30 +1,34 @@
 # Write bytes directly
 
-Assign through an explicit mutable root without a provider wrapper:
+Use a mutable byte view to store a word in one byte.
 
 ```vive
-module bytes;
-pub domain Index=0..18446744073709551615;
-pub domain Byte=0..255;
-pub put(edit input:Bytes,index:Index,value:Byte)->Byte {
-  input[index]=value;
-  return Byte(input[index]);
-}
+pub fn put(edit input:mutbytes, index value:word):word
+  input[index] = value
+  return input[index]
 ```
 
-Direct integer destinations such as `input[0]=255;` use fixed byte context.
-Other expressions keep their independently determined numeric domains. A wider
-typed value is permitted, but a value above 255 traps instead of truncating.
-Readonly Bytes, Words, nominal lookalikes and host/raw carriers cannot write.
-Existing whole-root, helper and half-open window authority remains unchanged.
+The store refuses if the index is outside the view or the value exceeds 255.
+An earlier successful store remains visible after a refusal. A read into a
+local captures the byte at that instant.
 
-The index is evaluated once and captured before the RHS. Both expressions and
-their domain checks run before the store's dynamic bounds/width check. Therefore
-an invalid destination can still observe completed RHS writes; an earlier index
-expression trap skips the RHS. Failed stores write no destination byte and
-never roll back earlier effects. Source traps leave result pointers untouched.
-Use existing explicit provider Result operations when ordinary recoverable
-refusal is the desired policy. Prior scalar reads remain snapshots.
+The index expression runs first. If it succeeds, Vive evaluates the value
+expression before checking the destination. Effects of both expressions are
+visible even when the store refuses. If the index expression itself refuses,
+the value expression never runs.
+
+The [typed examples](typed.vive) exercise checked numeric domains, windows
+and partial writes. Run the [component test](../../component/test_byte_stores.py)
+to replay the [original histories](CASES.json) in Reference and native C. The
+native observer also checks surrounding bytes and the result on refusal.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_stores
+```
+
+## Original byte-store evidence
+
+The following results and driver command describe the historical compiler.
 
 The [contract](CONTRACT.md), [26 manual histories](CASES.json) and
 [source](source.vive) were frozen at `dccf0f988` before implementation. Six new

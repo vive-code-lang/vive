@@ -1,31 +1,35 @@
 # Read bytes directly
 
-The return domain can check a selected byte or the byte count.
+Read an octet or the length of the current view. Use a domain conversion
+to restrict the result.
 
 ```vive
-module bytes;
-pub domain Index=0..18446744073709551615;
-pub domain Byte=0..255;
-pub read(view input:Bytes,index:Index)->Byte {return input[index];}
-pub length(view input:Bytes)->Index {return input.len;}
+pub domain Nibble = 0..=15
+pub fn read(input:bytes, index:word):Nibble => Nibble(input[index])?
+pub fn length(input:bytes):word => input.len
 ```
 
-In the normal profile, both `view` and `edit` built-in Bytes roots support
-these reads. Only the selected byte or count receives the domain check.
-The index needs its own numeric domain or an unsigned word literal.
-`Byte(input[index])` and `Index(input.len)` spell out the checks when the
-destination leaves the domain open. The original F01 and F02 cases now succeed
-because each return declares a numeric domain. The remaining
-refusals and the permissions of internal profiles are unchanged.
-[Checked reads](../../../spec/SPEC.md#s-library-018)
+The read refuses if the position is outside the view or the byte exceeds 15.
+A local that holds a byte read before a write keeps its previous value. A
+second read observes the bytes after the write.
 
-A read of an edit root is a scalar snapshot. Later writes do not change it;
-later reads see current bytes. Readonly roots cannot fill edit formals. Existing
-helper windows and readonly reborrows retain their authority and cleanup. Ordinary
-provider refusal is distinct from a Source trap: a refused store does not write,
-write-then-Err0 keeps its write, and a later read guard/trap does not roll back it.
-Named Change Refused0/Changed1 has four output words; builtin Result Ok0/Err1 has
-two. The qualification preserves both independent contracts.
+See the [shared](typed.vive) and [mutable](typed_mutable.vive) clients for
+nested windows, checked lengths, and snapshots around a provider call. In
+the mutable client a successful call may return a stored `Refused` value.
+Check the payload to distinguish a refused store from a completed write
+followed by a provider error. A later failed domain conversion preserves the
+completed write even when the caller receives no result.
+
+The [component test](../../component/test_byte_values.py) replays the
+original byte histories and checks parameter and result domains.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_values
+```
+
+## Original byte-value evidence
+
+The following results and commands describe the historical compiler.
 
 The [contract](CONTRACT.md), [32 manual histories](CASES.json),
 [19 manual APIs](APIS.json), [12 refusals](REFUSALS.json) and Source/provider were

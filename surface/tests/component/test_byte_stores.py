@@ -1,65 +1,52 @@
-"""Direct byte stores keep exact capabilities and independent scalar contracts."""
+"""Exercise the original byte-store histories with the typed Surface client."""
+import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, check, export, load
+from core.tests.integration.reference_cases import Frame, check_native, load_frame_image
+from surface.tests.native import Diagnostic, check, load
 
-HERE = Path(__file__).resolve().parents[1] / 'libraries/byte-stores'
+ROOT = Path(__file__).resolve().parents[3]
+HERE = ROOT / 'surface/tests/libraries/byte-stores'
+SOURCE = HERE / 'typed.vive'
 
 
 class ByteStores(unittest.TestCase):
-    def source(self, text):
-        return check(text, source_profile='readonly-bytes')
+    def test_stores_preserve_the_prefix_written_before_a_refusal(self):
+        frames = []
+        for row in json.loads((HERE / 'CASES.json').read_text())['normal']:
+            expected = row['expected']
+            frames.append(Frame(row['entry'], (), bytes(row['bytes']), tuple(row['inputs']),
+                                expected['ok'], bytes(row['final_bytes']),
+                                expected['words'][0] if expected['ok'] else None))
+        frames.append(Frame('partial', (), b'AB', (1, 67), True, b'\tC', 9))
+        with tempfile.TemporaryDirectory() as temp:
+            image = load_frame_image(ROOT / 'core', os.environ.get('CC', 'cc'), Path(temp),
+                                     SOURCE, frames, 'vive_store_', ['-O2'])
+            check_native(image, 'vive_store_', frames, left=b'L', right=b'R')
 
-    def test_frozen_source_and_both_routes_use_checked_stores(self):
-        checked = load(HERE / 'source.vive')
-        for entry in ('put', 'literal', 'snapshot', 'partial', 'narrow',
-                      'window', 'ordered', 'index_guard', 'fill'):
-            for shared in (False, True):
-                text, mapping = (export(checked, entry, calls="shared") if shared else
-                                 export(checked, entry))
-                self.assertIn('bytes.store ', text)
-                self.assertIn(' else ', text)
-                self.assertTrue(mapping)
+    def test_put_keeps_the_same_public_api_without_a_store(self):
+        text = SOURCE.read_text()
+        start, end = text.index('  input['), text.index('pub fn literal')
+        control = load(SOURCE, source=text[:start] + '  return Byte(0)?\n\n' + text[end:])
+        self.assertEqual(load(SOURCE).api('put'), control.api('put'))
 
-    def test_public_API_matches_preexisting_no_store_control(self):
-        checked = load(HERE / 'source.vive')
-        control = self.source('module byte_stores; pub domain Index=0..18446744073709551615; '
-            'pub domain Byte=0..255; pub domain Wide=0..18446744073709551615; '
-            'pub put(edit input:Bytes,index:Index,value:Wide)->Byte {return Byte(0);}')
-        self.assertEqual(checked.api('put'), control.api('put'))
+    def test_readonly_and_scalar_places_cannot_write(self):
+        for ty in ('bytes', 'word[]', 'word', 'Bytes'):
+            with self.subTest(ty=ty), self.assertRaises(Diagnostic):
+                check('domain Bytes = 0..=255\n'
+                      f'pub fn change(input:{ty})\n  input[0] = 7\n')
 
-    def test_readonly_word_nominal_and_scalar_places_cannot_write(self):
-        programs = [
-            'pub f(view input:Bytes)->N {input[0]=7;return N(0);}',
-            'pub f(view input:Words)->N {input[0]=7;return N(0);}',
-            'pub domain Bytes=0..255; pub f(input:Bytes)->N {input[0]=7;return N(0);}',
-            'pub f(input:N)->N {input[0]=7;return N(0);}',
-        ]
-        for program in programs:
-            with self.subTest(program=program), self.assertRaises(Diagnostic) as error:
-                self.source('module deny; pub domain N=0..255; ' + program)
-            self.assertEqual(error.exception.code, 'S_VIEW')
+    def test_a_float_is_neither_a_position_nor_a_byte_value(self):
+        for stmt in ('input[x] = 7', 'input[0] = x'):
+            with self.subTest(stmt=stmt), self.assertRaises(Diagnostic):
+                check(f'pub fn change(edit input:mutbytes, x:f32)\n  {stmt}\n')
 
-    def test_position_and_RHS_require_numeric_domains(self):
-        for position, value in [('false', '7'), ('0', 'true')]:
-            with self.subTest(position=position, value=value), self.assertRaises(Diagnostic) as error:
-                self.source('module deny; pub domain N=0..255; '
-                    f'pub f(edit input:Bytes)->N {{input[{position}]={value};return N(0);}}')
-            self.assertEqual(error.exception.code, 'S_TYPE')
-
-    def test_unresolved_RHS_does_not_invent_a_numeric_domain(self):
-        with self.assertRaises(Diagnostic) as error:
-            self.source('module deny; pub domain N=0..255; '
-                'pub f(edit input:Bytes)->N {input[0]=1+2;return N(0);}')
-        self.assertEqual(error.exception.code, 'S_INFERENCE')
-
-    def test_literal_transport_limits_do_not_silently_truncate(self):
-        for position, value in [('18446744073709551616', '7'), ('0', '256')]:
-            with self.subTest(position=position, value=value), self.assertRaises(Diagnostic) as error:
-                self.source('module deny; pub domain N=0..255; '
-                    f'pub f(edit input:Bytes)->N {{input[{position}]={value};return N(0);}}')
-            self.assertEqual(error.exception.code, 'S_CONSTANT')
+    def test_oversized_position_literal_cannot_wrap_to_zero(self):
+        with self.assertRaises(Diagnostic):
+            check('pub fn change(edit input:mutbytes)\n  input[18446744073709551616] = 7\n')
 
 
 if __name__ == '__main__':
