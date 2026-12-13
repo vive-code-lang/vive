@@ -1,7 +1,12 @@
 fn first(a b:word):word => a
 
-fn tick(edit n:word):word
+fn increment(edit n:word)
   n++
+
+fn bump(edit n:word) = increment(..)?
+
+fn tick(edit n:word):word
+  bump(edit n)?
   return n
 
 fn peek(src:bytes, index:word):word => src[index]

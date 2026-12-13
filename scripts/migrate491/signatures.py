@@ -213,7 +213,11 @@ def _result(src, h):
                 src.replace(h.end, h.end, ":" + next(iter(types)))
             src.replace(h.end, marker.end, "")
         elif marker.text == "=":
-            src.replace(marker.start, marker.end, "=>")
+            if arrow is None and types == {None}:
+                indent = " " * (tokens[0].column + 1)
+                src.replace(h.end, h.body[1].start, "\n" + indent)
+            else:
+                src.replace(marker.start, marker.end, "=>")
 
 
 def rewrite(src):
