@@ -41,37 +41,41 @@ def stage(work, draft=None):
         paths = [str(directory / root) for root in MATRIX['roots']]
         if migrate(['--write', *paths, '--core-library', str(provider)], draft=draft, vive=ROOT / 'vive'):
             raise RuntimeError('draft private workers need review')
-        shutil.copyfile(HERE / 'observe.vive', directory / 'observe.vive')
+        for name in ('observe.vive', 'words.vive'):
+            shutil.copyfile(HERE / name, directory / name)
     return directory / 'observe.vive', provider
 
 
-def check_native(work, program, provider, entry):
+def check_native(work, program, provider, entry, cases=CASES, adapter='', profiles=PROFILES):
     unit = work / 'unit.c'
     image = work / 'observer'
-    unit.write_bytes(subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'export', program, entry,
-                                              'vive_nested', '--trust-foreign-module', provider]))
-    for mode, flags in PROFILES.items():
+    export = [CORE / '.lake/build/bin/nativeC', 'export', program, entry,
+              'vive_bound' if adapter else 'vive_nested', '--trust-foreign-module', provider]
+    unit.write_bytes(subprocess.check_output(export) + adapter.encode())
+    for mode in profiles:
+        flags = PROFILES[mode]
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', *flags, '-fno-sanitize-recover=all',
                         '-I', CORE / 'runtime', unit, ROOT / MATRIX['observer'], '-o', image], check=True)
-        for case in CASES:
+        for case in cases:
             data = subprocess.check_output([image, *map(str, provider_arguments(case))])
             got = json.loads(data)
             assert got == case['expected'], (entry, mode, case['id'], got, case['expected'])
 
 
-def check_model(program, provider, cases):
+def scripted(program, provider, trials):
     worlds = defaultdict(list)
-    for case in cases:
-        worlds[tuple(provider_arguments(case)[2:])].append(case)
+    for entry, inputs, case in trials:
+        expected = case['expected']
+        result = expected['words'] if expected['status'] == 'returned' else None
+        worlds[tuple(provider_arguments(case)[2:])].append((case, Call(entry, tuple(inputs), result)))
     for rows in worlds.values():
-        provider.write_text(model(rows[0]['provider']))
-        calls = []
-        for entry in MATRIX['entries']:
-            for case in rows:
-                expected = case['expected']
-                result = expected['words'] if expected['status'] == 'returned' else None
-                calls.append(Call(entry, tuple(case['inputs']), result))
-        check_calls(program, calls, CORE)
+        provider.write_text(model(rows[0][0]['provider']))
+        check_calls(program, [call for _, call in rows], CORE)
+
+
+def check_model(program, provider, cases):
+    scripted(program, provider, ((entry, case['inputs'], case)
+                                 for entry in MATRIX['entries'] for case in cases))
 
 
 def replay(work, draft=None):

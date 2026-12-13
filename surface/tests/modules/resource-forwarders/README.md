@@ -1,4 +1,45 @@
-# Compact forwarding into private resource implementations
+# Forward calls into a private resource module
+
+A [client](alias.vive) can expose an unchanged procedure with a public
+import. To fix an input, write an ordinary function. Here `..` supplies
+`value` by name. The other argument chooses the worker’s ordinary flow.
+
+```vive
+pub import "../resources/worker.vive" as w (run)
+
+pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)?
+```
+
+The client and its [explicit counterpart](explicit.vive) expose five entries.
+They use two workers with distinct private owners and nominal result types.
+`chained` reaches the first worker through a [bridge](bridge-alias.vive).
+Only the [file provider](../../resources/nested/library.vive) needs a native
+foreign-module grant. Granting the forwarding client does not authorize the
+provider’s foreign calls.
+
+Run the examples from the repository root.
+
+```sh
+./vive check surface/tests/modules/resource-forwarders/observe.vive
+python3 -m unittest surface.tests.component.test_resource_forwarders
+python3 surface/tests/modules/resource-forwarders/replay.py
+python3 surface/tests/modules/resource-forwarders/replay.py --migrated
+```
+
+The last command [migrates](../../../../docs/migration.md) the draft clients,
+bridges, workers and file provider. Both replays select from the original
+[42 histories](../../resources/nested/cases.json) plus a [case](corpus.json)
+where fixing flow zero or three changes the outcome at the same input.
+Each replay checks 304 scripted Reference calls and 912 native calls at O0,
+O2 and with address and undefined-behavior sanitizers. The unchanged native
+observer uses real files and records events and releases. For a one-input
+entry, the C adapter drops only the fixed input. The default replay also
+changes the bound flow and the owner read, then checks the changed outcomes
+in Reference and native C.
+
+## Historical qualification
+
+The following results and commands belong to the draft source at `e7eda420`.
 
 The contract frozen at `96e6bbd1` is implemented and qualified at `e7eda420`, using
 coherently built Core tools from `b424ee44`. Both Clang and GCC pass **608 Reference

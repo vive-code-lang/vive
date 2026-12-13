@@ -1,16 +1,16 @@
-module entry;
-import worker as w;
-resource Lease using finish;
-open_inner() -> Result[Lease,w.Open];
-finish(take owner:Lease) -> Result[w.Done,w.Close];
-delegated = w.run();
-pub held(flow:w.Flow,value:w.Value) -> w.Report {
-    match open_inner() {
-        Err(e) => { return OpenInner(e); }
-        Ok(owner) => {
-            result := delegated(flow,value);
-            done := finish(owner);
-            return result;
-        }
-    }
-}
+module entry
+import "../resources/worker.vive" as w (run as delegated)
+import "../../resources/nested/library.vive" as p
+
+pub fn held(flow:w.Flow, value:w.Value):w.Report
+  if try invoke p.open_inner(extra, denied)
+    on fail
+      invoke p.finish(extra, ignored) either
+    result := delegated(..)?
+    on fail fail
+    if try invoke p.finish(extra, reply)
+      checked := w.Done(reply)
+    else
+      issue := w.Close(reply)
+    return result
+  return OpenInner(w.Open(denied))

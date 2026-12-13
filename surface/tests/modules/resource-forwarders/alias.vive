@@ -1,12 +1,12 @@
-module entry;
-import worker as w;
-import mirror as m;
-import bridge as b;
-pub run = w.run();
-pub mirrored = m.run();
-pub ordinary = w.run(flow:0);
-pub inspected = w.run(flow:3);
-pub chained = b.ordinary();
-finish(n:w.Value) -> w.Value { return 0; }
-read(n:w.Value) -> w.Value { return 0; }
-open_outer() -> Result[w.Value,w.Open] { return Err(0); }
+module entry
+import std.result (Result)
+pub import "../resources/worker.vive" as w (run)
+pub import "../resources/mirror.vive" as m (run as mirrored)
+pub import "bridge-alias.vive" as b (ordinary as chained)
+
+pub fn ordinary(value:w.Value):w.Report => w.run(.., flow: 0)?
+pub fn inspected(value:w.Value):w.Report => w.run(.., flow: 3)?
+
+fn finish(n:w.Value):w.Value => 0
+fn read(n:w.Value):w.Value => 0
+fn open_outer():Result<w.Value,w.Open> => Err(0)

@@ -1,77 +1,74 @@
-"""Check the frozen value boundary; physical owner execution has its own replay."""
-import json
+"""Public imports preserve private provider identity across forwarding calls."""
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.resource_forwarding_fixtures import CORPUS, HERE, cases_for, fixture, refuse
-from surface.tests.component.test_resource_modules import library
+from surface.tests.modules.resources.replay import CORE, scripted
+from surface.tests.native import Diagnostic, request
+from surface.tests.resource_forwarding_fixtures import CORPUS, HERE, cases_for, fixture, inputs_for
 from surface.tools import context, edit
 
 
 class ResourceForwarders(unittest.TestCase):
-    def test_apis_and_nominals_equal_explicit_wrappers(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            aliases = load(fixture(root/'alias'), library())
-            explicit = load(fixture(root/'explicit', 'explicit'), library())
-            self.assertEqual(aliases.api(), explicit.api())
-            self.assertEqual(aliases.api('ordinary')['functions']['ordinary']['parameters'],
-                             [['value', 'worker.Value']])
-            self.assertEqual(aliases.api('mirrored')['functions']['mirrored']['result'], 'mirror.Report')
-            self.assertNotIn('Lease', json.dumps(aliases.api()))
-            for entry, name in (('ordinary', 'worker'), ('mirrored', 'mirror')):
-                details = context.describe(aliases, entry, dependencies=True)
-                self.assertEqual(details['resources'][name+'.Lease']['trap_finalizer'], name+'.finish')
-                self.assertEqual(aliases.observation['providers'][name+'.finish']['callee'], 'finish')
-            for entry in CORPUS['entries']:
-                for strategy in ('inline', 'shared'):
-                    source, mapping = export(aliases, entry, calls=strategy)
-                    self.assertIn('call finish ', source)
-                    self.assertNotIn('call worker.finish ', source)
-                    self.assertNotIn('call mirror.finish ', source)
-                    self.assertIn('entry.vive', {row['source'] for row in mapping})
+    def test_imports_and_explicit_calls_preserve_nominal_results(self):
+        def signatures(root):
+            rows = request('signature', path=HERE / (root + '.vive'))['signatures']
+            return {s['name']: (s['parameters'], s['success'])
+                    for s in rows if s['public'] and s['name'] in CORPUS['entries']}
 
-    def test_forwarders_preserve_caller_ownership_and_lexical_authority(self):
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
-                entry = refuse(Path(temporary), case)
-                if case['id']=='held-caller':
-                    load(entry, library())
-                    continue
-                with self.assertRaises(Diagnostic) as caught: load(entry, library())
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-                self.assertEqual(caught.exception.token.source, case['target'])
+        aliases = signatures('alias')
+        self.assertEqual(aliases, signatures('explicit'))
+        self.assertEqual(aliases['ordinary'][0][0]['type'], 'w.Value')
+        self.assertEqual(aliases['mirrored'][1][0]['type'], 'm.Report')
+        request('check', path=HERE / 'held.vive')
 
-    def test_provider_remains_required(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            with self.assertRaises(Diagnostic) as caught: load(fixture(temporary))
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertIn('explicit checked Core library', caught.exception.message)
+    def test_bindings_obey_visibility_and_ranges(self):
+        path = HERE / 'alias.vive'
+        original = path.read_text()
+        for change, reason in [
+            (original.replace('(run)', '(run, finish as denied)'), 'finish'),
+            (original.replace('(run)', '(run, open_outer as denied)'), 'open_outer'),
+            (original.replace('flow: 0', 'flow: 5'), 'outside range'),
+            (original.replace('flow: 0', 'flow: false'), 'bool'),
+            (original + '\nfn wrong(flow:w.Flow, value:w.Value):m.Report => run(..)?\n', 'w.Report'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=path, source=change)
 
-    def test_context_retains_alias_and_private_provider_dependencies(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            entry = fixture(temporary)
-            reply = context.inspect(entry, 'chained', library=library(), dependencies=True)
-            self.assertEqual(reply['functions']['chained']['declaration'], 'pub chained = b.ordinary();')
-            self.assertEqual(reply['functions']['bridge.ordinary']['bound_literals'], [['flow', 0]])
-            self.assertEqual(reply['resources']['worker.Lease']['trap_finalizer'], 'worker.finish')
-            self.assertEqual(reply['functions']['worker.finish']['body'], 'Core binding')
-            before = {p.name:p.read_bytes() for p in Path(temporary).glob('*.vive')}
+    def test_chained_call_does_not_grant_authority_to_the_importer(self):
+        source = HERE / 'observe.vive'
+        command = [CORE / '.lake/build/bin/nativeC', 'export', source, 'chained', 'client']
+        for grant in ([], ['--trust-foreign-module', HERE / 'alias.vive']):
+            reply = subprocess.run(command + grant, capture_output=True, text=True)
+            self.assertNotEqual(reply.returncode, 0)
+            self.assertEqual(reply.stdout, '')
+            self.assertIn('requires host trust', reply.stderr)
+            self.assertIn('library.vive', reply.stderr)
+
+    def test_chained_name_has_no_local_body_to_edit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, _ = fixture(Path(tmp))
+            client = source.with_name('alias.vive')
+            reply = context.inspect(client, 'chained', dependencies=True)
+            functions = reply['functions']
+            self.assertEqual(functions['bridge-alias.vive::ordinary']['calls'],
+                             ['../resources/worker.vive::run'])
+            self.assertNotIn('finish', functions)
+            before = client.read_bytes()
             with self.assertRaises(edit.EditError) as caught:
-                edit.apply(entry, 'chained', reply['revision'], '{return 0;}')
+                edit.apply(client, 'chained', reply['revision'], '=> w.run(0, value)?')
             self.assertEqual(caught.exception.code, 'E_ENTRY')
-            self.assertEqual(before, {p.name:p.read_bytes() for p in Path(temporary).glob('*.vive')})
+            self.assertEqual(before, client.read_bytes())
 
-    def test_bound_case_selection_preserves_original_literal_oracles(self):
-        self.assertEqual({entry:len(cases_for(entry)) for entry in CORPUS['entries']},
-                         {'run':43, 'mirrored':43, 'ordinary':32, 'inspected':2, 'chained':32})
-        holdout = next(c for c in cases_for('ordinary') if c['id']=='ordinary-value-five')
-        trap = next(c for c in cases_for('inspected') if c['id']=='trap-flow-3')
-        self.assertEqual(holdout['inputs'][1:], trap['inputs'][1:])
-        self.assertEqual(holdout['provider'], trap['provider'])
-        self.assertNotEqual(holdout['expected'], trap['expected'])
+    def test_bound_entries_disagree_at_the_same_input(self):
+        rows = {case['id']: case for case in cases_for('run')}
+        calls = [('ordinary', rows['ordinary-value-five']), ('chained', rows['ordinary-value-five']),
+                 ('inspected', rows['trap-flow-3'])]
+        with tempfile.TemporaryDirectory() as tmp:
+            source, provider = fixture(Path(tmp))
+            scripted(source, provider, ((entry, inputs_for(entry, row), row) for entry, row in calls))
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

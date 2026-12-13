@@ -2,20 +2,41 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
 
 HERE = Path(__file__).resolve().parent/'modules/resource-forwarders'
 ROOT = HERE.parents[3]
 CORPUS = json.loads((HERE/'corpus.json').read_text())
 
 
-def fixture(directory, variant='alias'):
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    for name in ('worker.vive', 'mirror.vive'):
-        shutil.copy(ROOT/CORPUS['dependencies']/name, directory/name)
-    shutil.copy(HERE/(variant+'.vive'), directory/'entry.vive')
-    shutil.copy(HERE/('bridge-'+variant+'.vive'), directory/'bridge.vive')
-    return directory/'entry.vive'
+def fixture(work, variant='alias', draft=None):
+    from surface.tests.modules.resources import replay as files
+
+    directory = work / HERE.relative_to(ROOT)
+    if draft is None:
+        _, provider = files.stage(work)
+        directory.mkdir()
+        for path in HERE.glob('*.vive'):
+            shutil.copyfile(path, directory / path.name)
+        shutil.copyfile(HERE / (variant + '.vive'), directory / 'alias.vive')
+    else:
+        from scripts.migrate491.build import REVISION
+        from scripts.migrate491.driver import main as migrate
+        sources = [HERE.relative_to(ROOT), CORPUS['dependencies'], files.MATRIX['provider']]
+        archive = subprocess.check_output(['git', 'archive', REVISION, *sources], cwd=ROOT)
+        subprocess.run(['tar', '-xf', '-'], cwd=work, input=archive, check=True)
+        # The original client expects its bridge and private workers side by side.
+        original = directory
+        directory = work / CORPUS['dependencies']
+        provider = work / files.MATRIX['provider']
+        shutil.copyfile(original / (variant + '.vive'), directory / 'alias.vive')
+        shutil.copyfile(original / ('bridge-' + variant + '.vive'), directory / 'bridge.vive')
+        options = ['--write', str(directory / 'alias.vive'), '--core-library', str(provider)]
+        if migrate(options, draft=draft, vive=ROOT / 'vive'):
+            raise RuntimeError('draft forwarding client needs review')
+        shutil.copyfile(files.HERE / 'words.vive', directory / 'words.vive')
+        shutil.copyfile(HERE / 'observe.vive', directory / 'observe.vive')
+    return directory / 'observe.vive', provider
 
 
 def cases_for(entry):
@@ -26,19 +47,3 @@ def cases_for(entry):
 
 def inputs_for(entry, case):
     return case['inputs'] if CORPUS['entries'][entry] is None else case['inputs'][1:]
-
-
-def refuse(directory, case):
-    entry = fixture(directory)
-    target = Path(directory)/case['target']
-    source = target.read_text()
-    if 'template' in case:
-        source = (HERE/case['template']).read_text()
-    elif 'append' in case:
-        source += '\n'+case['append']
-    else:
-        before, after = case['replace']
-        assert before in source
-        source = source.replace(before, after)
-    target.write_text(source)
-    return entry
