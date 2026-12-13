@@ -76,7 +76,7 @@ structure Layout where
   hosts : List (Ty × HostOwnedBinding) := []
   hostViews : List Record := []
   /-- Explicit C products and elements whose storage needs aligned allocation. -/
-  products : Std.HashSet String := {}
+  products : Std.HashMap String Record := {}
   aligned : Std.HashSet Ty := {}
   allocators : List (String × StorageAllocator) := []
   disposers : List (String × Nat) := []
@@ -152,7 +152,7 @@ private def alignedTypes (p : Checked) (types : List Ty) : Std.HashSet Ty := Id.
 def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
   let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
   let hostViews := HostView.schema p.records types
-  let products := Std.HashSet.ofList ((p.records.filter (fun r => r.reprC || !r.vtable.isEmpty)).map (·.name))
+  let products := Record.byName (p.records.filter (fun r => r.reprC || !r.vtable.isEmpty))
   let aligned := alignedTypes p types
   let providers := StorageProvider.select p.records types
   let allocators := providers.filterMap fun

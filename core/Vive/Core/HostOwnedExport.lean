@@ -203,7 +203,7 @@ private def emitUnits (layout : Layout) (plans : List Entry) : Result (List (Str
 def bundle (p : Checked) (config : String) (entry : String → Result String := pure) : Result (List (String × String)) := do
   let (owners, roots) ← select p config entry
   let types := owners.map (·.ty) ++ roots.flatMap (fun r => r.program.procs.flatMap (·.decl.slots.map (·.ty)))
-  let layout ← Layout.make p types
+  let layout ← Layout.qualified p types
   let header ← layout.emit p
   let nativeOwners := owners.filter (!·.isHost)
   let drops := nativeOwners.map dropStem

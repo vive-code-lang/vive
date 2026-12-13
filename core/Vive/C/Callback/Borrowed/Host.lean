@@ -28,8 +28,8 @@ structure Fields where
 def fields (u : TranslationUnit) (name : String) : Option Fields := do
   let d ← Objects.Declarations.lookup (Objects.Declarations.registry u.declarations) name
   let .record _ [key,grade] := d.form | none
-  guard (key.type_ == "uint64_t" && grade.type_ == "int16_t" && key.alias != grade.alias)
-  return ⟨name,key.alias,grade.alias⟩
+  guard (key.type_ == "uint64_t" && grade.type_ == "int16_t" && key.name != grade.name)
+  return ⟨name,key.name,grade.name⟩
 
 namespace Parser
 open Callback.Parser (Read expect name accept number)

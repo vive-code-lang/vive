@@ -21,7 +21,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let graph := optimized.graph
   let layout ← match hostLayout with
     | some layout => pure layout
-    | none => Layout.make graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
+    | none => Layout.qualified graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
   let viewABI := if layout.types.any (fun t => t matches .host _) then viewABI else .direct none
   if let some binding := viewABI.cBinding? then binding.validate layout.hostViews
   let passing := inputs.getD (DescriptorPlacement.place graph optimized.inputs)

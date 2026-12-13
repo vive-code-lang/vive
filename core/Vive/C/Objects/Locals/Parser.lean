@@ -57,15 +57,15 @@ private def contributor (c : Code) (dst : Nat) (p : Scalar.Place) (t : String) (
   guard (slot != dst && v.ty == t)
   return ⟨slot,offset,← measure c t,Storage.named t⟩
 
-private def entries (c : Code) (dst : Nat) (p : Scalar.Place) (i : Nat) :
+private def entries (c : Code) (dst : Nat) (p : Scalar.Place) :
     List (Declarations.Field × Nat) → Tokens → Option (List Piece × Tokens)
   | [],ts => some ([],ts)
   | (f,off)::fs,ts => do
     let (.field parent name,.symbol "=" :: ts) ← exterior ts | none
-    guard (decide (parent = p) && f.hasName i name)
+    guard (decide (parent = p) && f.name == name)
     let (src,.symbol ";" :: ts) ← exterior ts | none
     let piece ← contributor c dst src f.type_ off
-    let (more,ts) ← entries c dst p (i+1) fs ts
+    let (more,ts) ← entries c dst p fs ts
     return (piece::more,ts)
 
 private def record (c : Code) (ts : Tokens) : Option Block := do
@@ -75,7 +75,7 @@ private def record (c : Code) (ts : Tokens) : Option Block := do
   let shape ← Declarations.lookup c.registry v.ty
   let .record _ fs := shape.form | none
   guard (fs.length == shape.geometry.offsets.length)
-  let (pieces,rest) ← entries c dst p 0 (fs.zip shape.geometry.offsets) ts
+  let (pieces,rest) ← entries c dst p (fs.zip shape.geometry.offsets) ts
   return .build dst shape.geometry.size pieces (← jump rest)
 
 private def fill (c : Code) (ts : Tokens) : Option Block := do

@@ -7,7 +7,7 @@ from check import HERE, ROOT, invoke, run
 
 
 def named_products(work):
-    """The declaring package owns each C spelling, including inside a positional product."""
+    """The declaring package owns each C spelling, including inside a qualified product."""
     provider, client = work/"planes", work/"shelf"
     provider.mkdir()
     client.mkdir()
@@ -31,7 +31,7 @@ pub fn dimensions(seed:word):Palette
     (client/"lib.vive").write_text("""pub import planes (Palette, Plane, Scale, Width, dimensions)
 places: word
 arithmetic wrapping
-pub record Shelf repr C palette:Palette scale:Scale stamp:f64 derive copy forget
+pub record Shelf repr C palette:Palette scale:Scale _t:f64 derive copy forget
 pub fn shelf(seed:word):Shelf
   return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)
 pub fn labels shelf:Shelf -> sum
@@ -72,27 +72,28 @@ namespace vive::codes { enum class Axis {}; enum class Access {}; }
 #endif
 int main(void) {
   vv_obj_Shelf shelf;
-  if (!vive_shelf(13, &shelf)) return 1;
-  memset(&shelf.f0, 0xAB, sizeof(shelf.f0));
-  if (!vive_install((uint8_t *)&shelf.f0, sizeof(shelf.f0), 13)) return 2;
+  if (!vive_shelf(13, &shelf) || shelf.field_0x5fx74 != 0) return 1;
+  memset(&shelf.field_palette, 0xAB, sizeof(shelf.field_palette));
+  if (!vive_install((uint8_t *)&shelf.field_palette, sizeof(shelf.field_palette), 13)) return 2;
   for (size_t i = 0; i < 2; ++i) {
-    vv_obj_Plane *item = &shelf.f0.rows.data[i];
+    vv_obj_Plane *item = &shelf.field_palette.rows.data[i];
     for (size_t j = sizeof(item->width); j < offsetof(vv_obj_Plane, field_signed); ++j)
       if (((unsigned char *)item)[j] != 0xAB) return 3;
   }
-  vv_obj_Plane *p = &shelf.f0.rows.data[1];
+  vv_obj_Plane *p = &shelf.field_palette.rows.data[1];
   if (p->width != 13 || p->field_signed != 7 || p->field_field_signed != 3 ||
       p->field_f0 != 11 || p->field_UINT64_MAX != 99) return 4;
 #if defined(__cplusplus) && __cplusplus >= 202002L
   namespace v = vive::borrowed;
-  shelf.f1.factor = 0x7f800123;
+  auto &[colors, units, clock_bits] = shelf;
+  units.factor = 0x7f800123;
   static_assert(!std::is_invocable_v<decltype(v::values), vv_obj_Palette>);
-  auto scale = v::values(shelf.f1);
+  auto scale = v::values(shelf.field_scale);
   static_assert(std::is_same_v<decltype(scale.factor), float>);
-  if (std::bit_cast<uint32_t>(scale.factor) != shelf.f1.factor || v::bits(scale).kind != 3) return 5;
-  auto saved = v::bits<vv_obj_Shelf>({shelf.f0, shelf.f1, -0.0});
+  if (std::bit_cast<uint32_t>(scale.factor) != shelf.field_scale.factor || v::bits(scale).kind != 3) return 5;
+  auto saved = v::bits<vv_obj_Shelf>({colors, units, -0.0});
   auto [palette, raw, stamp] = v::values(saved);
-  if (raw.factor != shelf.f1.factor || std::bit_cast<uint64_t>(stamp) != (uint64_t{1} << 63)) return 6;
+  if (raw.factor != shelf.field_scale.factor || std::bit_cast<uint64_t>(stamp) != (uint64_t{1} << 63)) return 6;
 #endif
   p->field_field_signed = 17;
   uint64_t sum;
@@ -395,22 +396,22 @@ int main(void) {
     if (!read.bind(parts, 2, &width) || read(1) || !read(0)) return 27;
 #endif
     vv_obj_Key key[2], rows[2], dst_key;
-    key[0].f0 = 1;
-    key[1].f0 = rows[0].f0 = 6;
-    rows[1].f0 = 5;
-    dst_key.f0 = 0;
+    key[0].field_index = 1;
+    key[1].field_index = rows[0].field_index = 6;
+    rows[1].field_index = 5;
+    dst_key.field_index = 0;
     // The slice validates all initialized elements. The raw view validates only reads.
-    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.f0 != 0) return 12;
-    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 13;
-    key[0].f0 = 0;
-    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 14;
+    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.field_index != 0) return 12;
+    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.field_index != 5) return 13;
+    key[0].field_index = 0;
+    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.field_index != 5) return 14;
     vv_obj_Counter a, b;
-    a.f0 = 4;
-    b.f0 = 3;
-    if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    a.field_value = 4;
+    b.field_value = 3;
+    if (vive_add(&a, &a) || !vive_add(&a, &b) || a.field_value != 7) return 9;
     vv_obj_Counters bank = {0};
-    if (!vive_add_at(&bank, 1, &b) || bank.field_rows.data[1].f0 != 3) return 18;
-    if (vive_add_at(&bank, 2, &b) || bank.field_rows.data[0].f0 != 0) return 19;
+    if (!vive_add_at(&bank, 1, &b) || bank.field_rows.data[1].field_value != 3) return 18;
+    if (vive_add_at(&bank, 2, &b) || bank.field_rows.data[0].field_value != 0) return 19;
     uint8_t dst = 4, src[] = {0, 5};
     if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
     uint64_t next = 9;

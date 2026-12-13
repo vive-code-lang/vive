@@ -1796,7 +1796,7 @@ Import each operation from `std.slot_state`. Decide who keeps a refused item.
 
 Match headers to `vive/runtime`. Keep writes disjoint. Never copy an owner. End loans before editing, moving or releasing owners. Dispose before unloading.
 
-- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `record Row repr C id:word derive copy forget`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return `vv_slice`.
+- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `record Row repr C id:word derive copy forget`, `view<Row>` takes `const vv_obj_Row *` and element count. Read `field_id`. Typed slices return `vv_slice`.
 - Export an owned `pub record Image` or `pub opaque mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
 - Define `VIVE_CPP_NAMES` before the header in C++17+ for `vive::types::Row` or `vive::codes::Color` from `codes Color c`.
 - C++20 with `VIVE_CPP_SPANS` adds `vive::borrowed::vive_sample(bytes, 1, &out)`. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both move and reset.

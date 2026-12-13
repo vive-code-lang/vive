@@ -4217,9 +4217,9 @@ come from the checked wrappers selected for the library. Shared library
 builds accept the same option. [Building the package and its caller](../design/packages.md)
 
 The declaring package sets `members` under `[native]` for its `repr C`
-products. In the default `"qualified"` mode an anonymous union gives each
-field an ordinal and a qualified name. In `"source"` mode one member uses
-the [source name or its escaped spelling](../../python/README.md#generate-c-for-an-existing-build).
+products. Each field has one addressable C member. The default
+`"qualified"` mode prefixes the name with `field_`. The `"source"` mode
+keeps ordinary source names. Both modes [escape names when needed](../../python/README.md#generate-c-for-an-existing-build).
 Imports retain the provider's choice, including through a packed archive.
 Both modes use the same size, alignment and field offsets.
 

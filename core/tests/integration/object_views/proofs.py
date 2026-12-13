@@ -46,7 +46,7 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')
-    prove(SOURCE, 'copy_entry', 'renderedObjects')
+    prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')
     for name in ('shift_entries', 'swap_pairs', 'save_history'):
         prove(SOURCE, name, 'selectedLink', 'workerSeparation', 'renderedObjects',
               'dispatchEntry', 'interleaving')

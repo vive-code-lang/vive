@@ -80,11 +80,12 @@ private theorem views (s : Sufficient p.records roots keep) (v : Inventory p roo
   Vive.HostView.Schema.schema_select fun n path => s n (.inr (path.mono (fun _ m => v.required.mp m)))
 
 private def products (rs : List Record) :=
-  Std.HashSet.ofList ((rs.filter (fun r => r.reprC || !r.vtable.isEmpty)).map Record.name)
+  Record.byName (rs.filter (fun r => r.reprC || !r.vtable.isEmpty))
 
 private theorem product (ok : keep n) : (products (select rs keep)).contains n = (products rs).contains n := by
   apply Bool.eq_iff_iff.mpr
-  simp only [products,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_map,List.mem_filter,mem_select]
+  simp only [products,Record.byName,Vive.Analysis.toMap,Std.HashMap.contains_ofList,List.map_map,
+    Function.comp_def,List.contains_iff_mem,List.mem_map,List.mem_filter,mem_select]
   constructor
   · rintro ⟨r,⟨⟨m,_⟩,use_⟩,name⟩; exact ⟨r,⟨m,use_⟩,name⟩
   · rintro ⟨r,⟨m,use_⟩,rfl⟩; exact ⟨r,⟨⟨m,ok⟩,use_⟩,rfl⟩

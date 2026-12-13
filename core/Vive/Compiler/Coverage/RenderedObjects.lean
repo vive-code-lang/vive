@@ -20,7 +20,7 @@ private def summary (l : Native.Lowering) (external_ profiles : Bool) : Value :=
   let body := proved ("ViveProofs.Renderer.Objects.asserted" :: unit ++ names.map (base ++ ·))
     [if profiles then "Every reachable Core object operation has a certified statement at its PC label in both C optimization profiles"
      else "Every reachable object operation in the prepared ordinary workers has a certified C statement at its PC label in the emitted unit",
-     "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each named field alias selects its declared ordinal and byte offset",
+     "The C reader recovers its execution context from the actual typedefs, active C layout assertions and worker variables. Each C member selects its declared ordinal and byte offset",
      "Evaluating that labeled statement gives the reference status, continuation, destination value and complete allocation table. Refusal publishes nothing",
      "Projection checks the enclosing value. A byte child spans the selected unrestricted member without padding. Reading a typed child selects the named field, and a representable write replaces it in the enclosing value. Sibling reads are preserved and disjoint stores commute",
      "Stores preserve destination padding. Empty windows retain the parent pointer. Array fill publishes the same repeated value"]

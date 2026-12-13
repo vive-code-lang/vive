@@ -65,7 +65,7 @@ private structure TableNames where
   bind : String := symbol ++ "_bind"
 
 private def header (checked : Checked) (view receiver : Ty) (table : TableNames) : Result String := do
-  let layout ← Native.Layout.make checked [view,receiver]
+  let layout ← Native.Layout.qualified checked [view,receiver]
   let args := [view,receiver].map (fun t => ({name := "",ty := .ref t,live := true} : Slot))
   let (objects,_) ← Native.Object.declarations checked layout args.zipIdx
   let v := Native.objectName view

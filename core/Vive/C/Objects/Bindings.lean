@@ -25,7 +25,7 @@ def binding (reg : Registry) (w : Worker) : Place → Option Lvalue
   | .field p name => do
     let base ← binding reg w p
     let .record _ fs := (← Declarations.lookup reg base.ty).form | none
-    let (f,_) ← fs.zipIdx.find? fun (f,i) => f.hasName i name
+    let f ← fs.find? (·.name == name)
     return ⟨f.type_,base.constant⟩
   | _ => none
 

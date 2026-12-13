@@ -40,15 +40,15 @@ static void prepare(Input &row, Cells &cells, uint64_t seed, std::string_view la
 }
 
 static void check(Site &site, const Input &row, Cells &cells) {
-    for (size_t i = 0; i < cells.size(); ++i) cells[i].f0 = i + 1;
+    for (size_t i = 0; i < cells.size(); ++i) cells[i].field_value = i + 1;
     auto expected = cells;
-    expected[row.objects[0] - cells.data()].f0 += row.objects[1]->f0;
+    expected[row.objects[0] - cells.data()].field_value += row.objects[1]->field_value;
     if (!row.bind(site) || !site()) std::abort();
     Input alias = row;
     alias.objects[1] = alias.objects[0];
     if (alias.bind(site) || site()) std::abort();
     for (size_t i = 0; i < cells.size(); ++i)
-        if (cells[i].f0 != expected[i].f0) std::abort();
+        if (cells[i].field_value != expected[i].field_value) std::abort();
 }
 
 static uint64_t now() {

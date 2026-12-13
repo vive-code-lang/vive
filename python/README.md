@@ -491,12 +491,11 @@ In C++17 or later, define `VIVE_CPP_NAMES` before including a package
 header to use [nominal type aliases and scoped enums](../core/design/packages.md#use-source-names-in-c).
 C++20 owner and snapshot aliases also require `VIVE_CPP_SPANS`.
 
-Set `members = "source"` under `[native]` to use a single C member
-with the source spelling for each field of this package's `repr C`
-products. Its workers, importing packages and packed archives share
-that spelling. For example, a field named `width` is accessible as
-`item.width` in C and C++. The default `"qualified"` spelling exposes
-the indexed worker name and the `field_width` alias.
+Each field of a `repr C` product has one C member. For a field named
+`width`, the default `"qualified"` spelling is `item.field_width`.
+Set `members = "source"` under `[native]` to use `item.width` in C and
+C++. Workers, importing packages and packed archives share the declaring
+package's spelling.
 
 C and C++ keywords, all-capital names such as `UINT64_MAX`, names ending
 in `_t`, numbered names such as `f0` and the prefixes `field_`, `vv_`,

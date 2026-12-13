@@ -15,7 +15,7 @@ structure Layout where
   products : List (String × Nat)
   drops : List (String × String)
   references : Objects.Machine.References
-  leadingWord : List String
+  leadingWord : List (String × String)
   boxed : List (String × String)
   aggregates : Option (List (String × List Part)) := none
   unions : List (String × String) := []
@@ -56,7 +56,7 @@ def layout (ds : List String) : Layout :=
   let blocks := ds.map (·.splitOn "\n")
   let leading := (blocks.flatMap Objects.Declarations.readHeader).filterMap fun d =>
     match d.form with
-    | .record _ (f::_) => if f.type_ == "uint64_t" then some d.name else none
+    | .record _ (f::_) => if f.type_ == "uint64_t" then some (d.name,f.name) else none
     | _ => none
   let records := blocks.flatMap (entries fun rows => (recordTokens rows).map fun ts => (product ts,boxed ts))
   let products := records.filterMap Prod.fst
@@ -66,7 +66,7 @@ def layout (ds : List String) : Layout :=
 
 def Layout.target (l : Layout) (name : String) : Target :=
   if name == "uint64_t" then .word
-  else if l.leadingWord.contains name || (l.products.lookup name).any (·>0) then .record name
+  else if (l.leadingWord.lookup name).isSome || (l.products.lookup name).any (·>0) then .record name
   else .opaque name
 
 def Layout.shape (l : Layout) (base : String) : Option Shape :=
@@ -86,6 +86,7 @@ structure Object where
   shape : Shape
   start : Nat
   mutable_ : Bool
+  firstMember : Option String
   deriving Repr, DecidableEq
 
 def Object.member (obj : Object) (id : String) : Option Object := do
@@ -97,12 +98,14 @@ def Object.member (obj : Object) (id : String) : Option Object := do
     let part ← fields[k]?
     let offset := ((fields.take k).map Part.width).sum
     let shape := match part with | .buffer => Shape.buffer | .word => .word | .whole name => .whole name
-    return ⟨shape,obj.start+offset,obj.mutable_⟩
+    return ⟨shape,obj.start+offset,obj.mutable_,none⟩
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
-  let i ← memberIndex? id
+  let i ← match obj.firstMember with
+    | some first => if id == first then some 0 else none
+    | none => memberIndex? id
   guard (i < n)
-  return ⟨.word,obj.start+i,obj.mutable_⟩
+  return ⟨.word,obj.start+i,obj.mutable_,none⟩
 
 abbrev Frame := List (Place × Object)
 
@@ -110,7 +113,8 @@ def allocate (l : Layout) (base : Nat) : List Formal → Option Frame
   | [] => some []
   | v::rest => do
     let shape ← l.shape v.ty.base
-    return (Formal.place v,⟨shape,base,!v.ty.immutable⟩) :: (← allocate l (base+shape.width) rest)
+    let first := match shape with | .ref _ (.record name) => l.leadingWord.lookup name | _ => none
+    return (Formal.place v,⟨shape,base,!v.ty.immutable,first⟩) :: (← allocate l (base+shape.width) rest)
 
 /-- The end of the last object in a frame allocated from zero. -/
 def Frame.extent (frame : Frame) : Nat :=
@@ -120,8 +124,8 @@ def Frame.extent (frame : Frame) : Nat :=
 
 def Object.referent (v : Object) : Option Object :=
   match v.shape with
-  | .ref _ .word => some ⟨.word,v.start,false⟩
-  | .ref _ (.record alias) => some ⟨.record alias 1,v.start,false⟩
+  | .ref _ .word => some ⟨.word,v.start,false,none⟩
+  | .ref _ (.record alias) => some ⟨.record alias 1,v.start,false,v.firstMember⟩
   | _ => none
 
 def object (vars : Frame) : Place → Option Object

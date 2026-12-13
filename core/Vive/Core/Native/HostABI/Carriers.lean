@@ -33,8 +33,8 @@ def recordProjection (name : String) (fields : List C.Objects.Declarations.Field
     unless fields.any (fun f => f.type_ == "uint32_t" || f.type_ == "uint64_t") do failure
     return cppSpans ++ "\n" ++ signature "" ++ "\n#endif"
   let members := fields.zipWith (fun field width =>
-    s!"  {nativeType width field.type_} {field.alias};") widths
-  let values := fields.map fun f => s!"      VV_RECORD_FIELD({f.alias}),"
+    s!"  {nativeType width field.type_} {field.name};") widths
+  let values := fields.map fun f => s!"      VV_RECORD_FIELD({f.name}),"
   let params := String.intercalate "," (widths.map fun width => nativeType width "int")
   let guard_ := "VV_NATIVE_" ++ name
   return wrappedDeclarations <|

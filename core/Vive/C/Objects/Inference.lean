@@ -23,9 +23,7 @@ private def reconstruct (reg : Registry) : Nat → String → Option Layout
       | .record _ fs => do
         guard (fs.length == d.geometry.offsets.length)
         let fields ← fs.mapM fun f => reconstruct reg k f.type_
-        let names ← if fs.any (fun f => f.spelling matches .named _) then
-            fs.zipIdx.mapM fun (f,i) => Label.read? (f.spelling.field i)
-          else some []
+        let names ← fs.mapM fun f => Label.read? f.name
         let labels := Labels.aggregate names.toArray (fields.toArray.map Layout.labels)
         some (Body.fields ((fields.map Layout.body).zip d.geometry.offsets),labels)
     return ⟨name,d.geometry.size,d.geometry.alignment,body,labels⟩

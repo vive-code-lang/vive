@@ -19,17 +19,11 @@ def lookup (registry : Registry) (name : String) := registry.find? (·.name == n
 
 namespace Parser
 
-private def fields (ordinal : Nat) (tokens : Tokens) : Option (List Field × Tokens) :=
-  match tokens with
-  | .name "union" :: .symbol "{" :: .name ty :: .name primary :: .symbol ";" ::
-    .name alt :: .name alias :: .symbol ";" :: .symbol "}" :: .symbol ";" :: rest => do
-    guard (ty == alt && primary == memberName ordinal && alias.startsWith "field_")
-    let (fs,ts) ← fields (ordinal+1) rest
-    return (⟨ty,.indexed (alias.drop 6)⟩ :: fs,ts)
-  | .name ty :: .name name :: .symbol ";" :: rest => do
-    let (fs,ts) ← fields (ordinal+1) rest
-    return (⟨ty,.named name⟩ :: fs,ts)
-  | _ => some ([],tokens)
+private def fields : Tokens → List Field × Tokens
+  | .name ty :: .name name :: .symbol ";" :: rest =>
+    let (fs,ts) := fields rest
+    (⟨ty,name⟩ :: fs,ts)
+  | tokens => ([],tokens)
 
 def align (tokens : Tokens) : Nat × Tokens :=
   match tokens with
@@ -41,7 +35,7 @@ private def record (tokens : Tokens) : Option (List Field × Tokens) :=
   match tokens with
   | .name "unsigned" :: .name "char" :: .name "unused" :: .symbol ";" :: rest => some ([],rest)
   | _ => do
-    let (fs,rest) ← fields 0 tokens
+    let (fs,rest) := fields tokens
     guard (!fs.isEmpty)
     return (fs,rest)
 
@@ -88,7 +82,7 @@ def assertion (name : String) (line : String) : Option (Metric × Nat) := do
 private def properties (f : Form) : List Metric :=
   .size :: .alignment :: match f with
     | .array .. => []
-    | .record _ fields => fields.mapIdx fun i field => .offset (field.spelling.field i)
+    | .record _ fields => fields.map fun field => .offset field.name
 
 def metrics (f : Form) (l : Core.ObjectShape.Layout) : List (Metric × Nat) :=
   (properties f).zip (l.size :: l.alignment :: l.offsets)

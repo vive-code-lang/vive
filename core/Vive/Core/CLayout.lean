@@ -9,12 +9,12 @@ namespace Vive.Core.Native
 /-- Keep source names disjoint from the object's qualified and generated
     names. The existing C component escape handles punctuation. A numeric
     prefix also escapes double underscores reserved by C++. -/
-def memberLabel (s : String) : String :=
+def memberLabel (s : String) (source : Bool) : String :=
   let qualified := "field_" ++ Naming.exposed s
   let numbered := s.startsWith "f" && s != "f" && (s.toSubstring.drop 1).all Char.isDigit
   if (qualified.splitOn "__").length > 1 then
     "field_0" ++ String.join (s.toList.map fun c => "x" ++ String.mk (Nat.toDigits 16 c.toNat))
-  else if cppMember s && C.Scalar.Lexer.identifier s && s.any Char.isLower && !s.startsWith "field_" &&
+  else if source && cppMember s && C.Scalar.Lexer.identifier s && s.any Char.isLower && !s.startsWith "field_" &&
       !s.startsWith "vv_" && !s.startsWith "VV_" && !s.startsWith "VIVE_" && !s.endsWith "_t" &&
       !numbered && !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s then s
   else qualified
@@ -22,11 +22,9 @@ def memberLabel (s : String) : String :=
 /-- The declaring package owns its product names through source imports
     and archives. Build a path only for a product with a named member or
     for an enclosing inline aggregate. Layout types are in dependency order. -/
-def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
-    (productAliases : Std.HashMap String (List String)) : Result Layout := do
-  let l := {l with productAliases}
-  if sources.isEmpty then return l
-  let records := Record.byName p.records
+private def Layout.memberNames (l : Layout) (p : Checked) (sources : Std.HashSet String) :
+    Result (Std.HashMap Ty C.Objects.Labels) := do
+  if l.products.isEmpty || (sources.isEmpty && !l.productLabels.isEmpty) then return l.productLabels
   let mut productLabels : Std.HashMap Ty C.Objects.Labels := {}
   for t in l.types do
     match t with
@@ -34,16 +32,27 @@ def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
       if let some item := productLabels[elem]? then
         productLabels := productLabels.insert t (.array item)
     | .named n args =>
-      let some r := records[n]? | continue
+      let some r := l.products[n]? <|> (if productLabels.isEmpty then none else findDecl? p.records Record.name n)
+        | continue
       let fields := (r.fieldsAt args).toArray
-      let names ← if r.reprC && sources.contains r.origin then fields.mapM fun f => do
-          let some label := C.Objects.Label.read? (memberLabel f.name) | throw s!"invalid C member for {f.name}"
+      let source := sources.contains r.origin
+      let names ← if r.reprC then fields.mapM fun f => do
+          let some label := C.Objects.Label.read? (memberLabel f.name source)
+            | throw s!"invalid C member for {f.name}"
           return label
         else pure #[]
       let labels := C.Objects.Labels.aggregate names (fields.map fun f => productLabels.getD f.ty .indexed)
       if !labels.isIndexed then productLabels := productLabels.insert t labels
     | _ => pure ()
-  return {l with productLabels}
+  return productLabels
+
+def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
+    (productAliases : Std.HashMap String (List String)) : Result Layout := do
+  return {l with productLabels := ← l.memberNames p sources, productAliases}
+
+def Layout.qualified (p : Checked) (roots : List Ty) : Result Layout := do
+  let l ← Layout.make p roots
+  return {l with productLabels := ← l.memberNames p {}}
 
 /-- Share exact declarations between the translation unit and its C header. -/
 def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
@@ -53,13 +62,12 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
   let (decl, projection) ← match t with
     | .array n e => pure (render (.array (l.ctype e) n), none)
     | .named n args => do
-      let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
+      let some r := l.products[n]? | throw s!"unknown product {n}"
       if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
-      let names := (l.labels t).names
+      let labels := l.labels t
       let typed := r.fieldsAt args
       let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
-        let spelling := if let some s := names[i]? then .named s.val else .indexed (Naming.exposed f.name)
-        ⟨l.ctype f.ty, spelling⟩
+        ⟨l.ctype f.ty, labels.field i⟩
       let projection := if header && public_ then
           HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
         else none
@@ -83,9 +91,9 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : R
     return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
       s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
   let .named n args := t | throw "expected nominal type"
-  let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
-  if record.reprC || !record.vtable.isEmpty then
+  if let some record := l.products[n]? then
     return ← objectDeclaration p l t (header && record.vtable.isEmpty)
+  let some record := findDecl? p.records Record.name n | throw s!"unknown type '{n}'"
   if !record.cases.isEmpty then
     let arms := (record.casesAt args).filterMap fun (_,arm) =>
       let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
@@ -116,6 +124,8 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
           throw s!"'{r.name}': dispose via requires a native package"
         let args := (List.range r.fields.length).map fun i => param ++ "->" ++ l.field t i
         pure [StorageProvider.symbol symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
+      -- Checked C products contain only scalars, arrays and other C products.
+      else if r.reprC then pure []
       else if !r.cases.isEmpty then
         let arms := (r.casesAt args).zipIdx.filterMap fun ((_,fields),tag) =>
           let ds := fields.reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)

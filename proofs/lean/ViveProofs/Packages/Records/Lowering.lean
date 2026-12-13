@@ -6,12 +6,13 @@ import ViveProofs.Packages.Records.Projection
 namespace ViveProofs.Packages.Records
 open Vive.Core Native Vive.Compiler.Package
 
-/-- Native lowering chooses a C namespace, host transport and
+/-- Native lowering chooses C member names, a namespace, host transport and
     interval stores after constructing the value layout. -/
 def decorate (base supplied : Native.Layout) : Native.Layout :=
   {base with
     namePrefix := supplied.namePrefix
     separate := supplied.separate
+    productLabels := supplied.productLabels
     viewABI := supplied.viewABI
     runStores := supplied.runStores}
 
@@ -55,7 +56,10 @@ theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh bounda
   all_goals
     obtain ⟨pr,calc_,h⟩ := Result.bind_ok h
     obtain ⟨layout,made,h⟩ := Result.bind_ok h
-    change Native.Layout.make pr.graph (slots pr.graph) = .ok layout at made
+    change Native.Layout.qualified pr.graph (slots pr.graph) = .ok layout at made
+    obtain ⟨base,raw,named⟩ := Result.bind_ok made
+    obtain ⟨_,_,eq⟩ := Result.bind_ok named
+    cases eq
     obtain ⟨records,subset⟩ := optimized calc_
     dsimp only at h
     generalize Vive.HostView.ABI.cBinding? _ = binding at h
@@ -66,10 +70,10 @@ theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh bounda
       obtain ⟨graph,fields,prefix_,distinct⟩ := module_layout built
       have same : (opts.debugInfo.elim m m.withDebug).graph = pr.graph := by
         cases opts.debugInfo <;> exact graph
-      have original : decorate layout (opts.debugInfo.elim m m.withDebug).layout = (opts.debugInfo.elim m m.withDebug).layout := by
+      have original : decorate base (opts.debugInfo.elim m m.withDebug).layout = (opts.debugInfo.elim m m.withDebug).layout := by
         cases opts.debugInfo <;> exact fields
       refine ⟨⟨(congrArg Checked.records same).trans records,by simpa only [same] using subset,
-        layout,by simpa only [same] using made,original⟩,?_,?_⟩
+        base,by simpa only [same] using raw,original⟩,?_,?_⟩
       · cases opts.debugInfo <;> exact prefix_
       · cases opts.debugInfo <;> exact distinct
 

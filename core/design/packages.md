@@ -191,8 +191,15 @@ Hosts still have to honor the [native borrowing rules](../spec/SPEC.md#vc-013).
 Set `members = "source"` in the declaring package's `[native]` table
 to write `row.width` in C and C++. The default spelling is
 `row.field_width`. The [naming rules](../../python/README.md#generate-c-for-an-existing-build)
-also apply to source imports and packed libraries. Changing the spelling
-keeps the layout and requires updating host source that uses those fields.
+also apply to source imports and packed libraries. Each field has one C
+member. In C++17 or later, a structured binding such as
+`auto &[width, height] = size;` gives references in declaration order.
+
+When updating an older caller, use the names from the generated
+header in declaration order. If the first field is `width`, replace
+`row.f0` with `row.field_width` under the default policy. A name that
+would contain `__` is escaped in both modes. Apply these changes to
+nested C records too, then rebuild callers and libraries together.
 
 `package emit` includes the tables in one separate C unit. It reuses
 the declaring header of each owner. A change to a private layout
@@ -3210,7 +3217,7 @@ raw = v::bits(scale);
 ```
 
 Fields keep their declaration order and their C names, including escapes.
-With positional members, use `field_kind` and `field_factor` or a structured
+With qualified members, use `field_kind` and `field_factor` or a structured
 binding. Direct `f32` and `f64` fields become `float` and `double`. All
 other fields retain their ABI types. Convert a nested record separately.
 Both directions copy the field values, preserving signed zero and NaN bits.

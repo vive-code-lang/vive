@@ -32,8 +32,8 @@ bound_calls = true
             name = f"p{len(params)}"
             params.append(f"edit {name}:{mutable}" if i < writes else f"{name}:{shared}")
     (work / "lib.vive").write_text(f"""places: word
-record Counter repr C value:word derive copy forget
-fn accumulate({", ".join(params)})
+pub record Counter repr C value:word derive copy forget
+pub fn accumulate({", ".join(params)})
   dst.value = dst.value +% src.value
 """)
 

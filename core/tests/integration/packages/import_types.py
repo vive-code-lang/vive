@@ -199,8 +199,8 @@ int main(void) {
     vv_obj_SensorRow a;
     vv_obj_ClockRow b;
     return !(sensor_first == 2 && clock_last == 12 &&
-             vive_first(3, &a) && a.f0.f0 == 7 && a.f1.data[1] == 7 &&
-             vive_second(3, &b) && b.f0.f1 == 27 && b.f1.data[0] == 5);
+             vive_first(3, &a) && a.field_pair.field_first == 7 && a.field_readings.data[1] == 7 &&
+             vive_second(3, &b) && b.field_pair.field_last == 27 && b.field_readings.data[0] == 5);
 }
 """)
     manifest = app / "vive.toml"
