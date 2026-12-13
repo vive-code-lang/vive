@@ -5,46 +5,27 @@ places: word
 # Read the least significant bit of each octet first. Refusals preserve pos.
 pub fn bits_read_le src:bytes edit pos, width -> value
   guard width <= 64
-  n := src.len
-  guard n <= 0x1fffffffffffffff
-  limit := n <<% 3
-  guard pos <= limit
-  guard width <= limit -% pos
-  end := pos +% width
+  past := pos + width
+  length := src.len * 8
+  guard past <= length
   if width == 0 return 0
-  at := pos >> 3
-  skip := pos & 7
-  let window:word
-  if width <= 8 -% skip
-    window = src[at]
-    goto extract
-  guard 8 <= n -% at else scan
-  guard width <= 64 -% skip else scan
-  window = src.u64le[@at]
-  extract:
-  acc := window >>% skip
-  guard width != 64 else done
-  acc &= (1 <<% width) -% 1
-  goto done
-  scan:
-  let left used:word
-  acc, used, left = 0, 0, width
-  octet:
-  byte := src[at]
-  byte >>%= skip
-  take := 8 -% skip
-  take = min(left, take)
-  byte &= (1 <<% take) -% 1
-  byte <<%= used
-  acc |= byte
-  left -%= take
-  guard left != 0 else done
-  used +%= take
-  at +%= 1
-  skip = 0
-  goto octet
-  done:
-  pos, value = end, acc
+  padding := 64 - width
+  let lane:word
+  if src.len < 8
+    # Pack at the high end, then shift past the padding and consumed bits.
+    lane = 0
+    for byte in src
+      lane = (lane >> 8) | (byte << 56)
+    lane >>= 64 - length + pos
+  else
+    # End the last full word at EOF. A crossing field needs one more byte.
+    at := min(pos >> 3, src.len - 8)
+    skip := pos - at * 8
+    lane = src.u64le[@at] >> skip
+    if skip > padding
+      lane |= src[at + 8] <<% (64 - skip)
+  value = lane & (word.max >> padding)
+  pos = past
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.

@@ -146,6 +146,11 @@ def main():
             ok = width <= 64 and pos + width <= min(limit, len(bits))
             val = int(bits[pos:pos+width] or '0', 2) if ok else 0
             assert call('field', data, pos, limit, width) == (ok, pos+width if ok else pos, val)
+        # Short, exactly one word, and a field which reaches the ninth byte.
+        for n in range(1, 10):
+            width = min(64, 8*n - 5)
+            expected = int(bits[5:5+width], 2)
+            assert call('field', data[:n], 5, 8*n, width) == (1, 5+width, expected)
         if args.lake:
             (tmp/'cases').write_text('\n'.join(cases))
             lean = tmp/'Unary.lean'

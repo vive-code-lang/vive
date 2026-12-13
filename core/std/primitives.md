@@ -140,6 +140,8 @@ covers padding, refusal and both public calling conventions.
 
 For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(edit dst, offset, value)?`. The 32-bit procedures take the same arguments. Only `dst` is editable. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)?` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
 
+If you keep a bit offset `pos`, use `bits_read(src, edit pos, width)?` for most significant bit first or `bits_read_le(src, edit pos, width)?` for least significant bit first. Both can read up to 64 bits from an unaligned offset. A zero-width read returns zero even at the end of the view. A refused read leaves `pos` unchanged.
+
 For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
 
 | Open | Offset unit | Peek or read result |
@@ -164,7 +166,7 @@ The MSB-first reader supports unsigned and signed fields and counts zeros throug
 | Success, `ready = 1` | Use `zeros` as the prefix length. `pos` is past the terminator. |
 | Refusal | Handle the invalid prefix or bound. Both inputs retain their values from the start of this call. |
 
-The scanner clips its search by the remaining quota, representable cursor positions and view length, then reads whole words between its partial head and tail. For LSB-first data, `bits_read_le` reads up to 64 bits and `bits_ones_le` counts ones through a terminating zero. Both preserve the offset on refusal. [LSB-first reader](bit_reader_le.vive) · [Guarded reads](../bench/bit-reader/check_le.py)
+The scanner clips its search by the remaining quota, representable cursor positions and view length, then reads whole words between its partial head and tail. For LSB-first data, `bits_ones_le` counts ones through a terminating zero and preserves the offset on refusal. [LSB-first reader](bit_reader_le.vive) · [Guarded reads](../bench/bit-reader/check_le.py)
 
 ## Copy a byte window
 
