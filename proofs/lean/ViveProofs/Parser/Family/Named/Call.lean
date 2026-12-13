@@ -41,13 +41,14 @@ def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cu
 
 def Bound (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (name : Token) (s : Cursor) (out : Use) (t : Cursor) :=
-  name.text = out.name ∧ fs.lookup? name.text = some out.family ∧
+  name.text = out.name ∧ fs.at? s.path origin name = some out.family ∧
     out.family.statements = statements ∧ Arguments origin s out t
 
 private theorem bound_iff {name : Token} : Reads (Frame.DeclarationFamily.applyTemplate fs kind origin name) s out t ↔
     Bound origin fs kind name s out t := by
   unfold Frame.DeclarationFamily.applyTemplate Bound
-  cases hit : fs.lookup? name.text with
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left',exists_eq_left]
+  cases hit : fs.at? s.path origin name with
   | none => simp
   | some f =>
     by_cases context : f.statements = kind

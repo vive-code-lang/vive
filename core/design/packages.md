@@ -441,6 +441,20 @@ retains its defining file’s bindings for nested invocations. A private
 helper in that file stays private to the provider. The
 [worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 traces a renamed helper to its admitted declaration by file and name.
+
+A caller can supply a different fragment explicitly. In this example
+the default names a private fragment in the provider's file.
+
+```vive
+pub fragment Update(place dst, syntax operation=Increment)
+  expand operation dst
+fragment Increment(place dst)
+  dst +%= 1
+```
+
+After `import counter`, `expand counter.Update(total)` uses the
+private increment. `expand counter.Update(total, Increment)` selects
+the caller's own `Increment`, even through another expansion.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules

@@ -116,7 +116,9 @@ private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs
   apply Total.After.bind _ _ target
   intro name
   unfold Frame.DeclarationFamily.applyTemplate
-  cases fs.lookup? name.text <;> resolve values
+  refine Total.After.bind _ _ Total.After.get ?_
+  intro cursor
+  cases fs.at? cursor.path origin name <;> resolve values
 
 private theorem checked (h : Ends p) : Result path (readLine p path text lineNum) := by
   unfold readLine

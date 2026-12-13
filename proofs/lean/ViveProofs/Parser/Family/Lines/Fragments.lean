@@ -71,6 +71,7 @@ private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single n
     have written := name ((Grammar.Lexical.name_iff ty.val).mp valid)
     apply Single.append _ (by decide : Single " := ")
     apply Single.append (n.append (by decide : Single ":"))
+    unfold Inputs.annotation
     split
     · exact binding env written
     · exact written
@@ -89,7 +90,7 @@ private theorem default_saved {u : DeclarationFamily.Use} (env : Environment u.b
       simp only [marking] at spelled
       rw [←spelled]
       apply substituted_text (values v mem pair.1 pair.2 yes)
-      exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
+      exact preceding env
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u) (h : Single r.text) :
@@ -105,7 +106,7 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
     unfold Single
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
   have begin_ (xs : Thunk (Std.HashSet String)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
-    (binder (v:=v) (e:=⟨u.bindings,xs⟩) env (binding (key:=v.formal) env (by decide : Single "")))
+    (binder (v:=v) (e:=⟨u.bindings,xs,u.family.file,u.keys⟩) env (binding (key:=v.formal) env (by decide : Single "")))
   change Single (captured r _ v).text
   rw [captured_text]
   cases eq : v.supplied? with

@@ -13,7 +13,7 @@ open DeclarationFamily (Use)
 abbrev Active := DeclarationFamily.Active
 
 def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
-  {active with parents := (u.name,r.origin.number)::active.parents, privateRoots := u.privateRoots}
+  {active with parents := (u.family.definitionId,r.origin.number)::active.parents, privateRoots := u.privateRoots}
 
 abbrev Pending := ExpandedRow × Active
 
@@ -28,7 +28,7 @@ def commentMask (p : FamilyPass.Prepared) :=
 def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 
 def locate (path : String) (r : ExpandedRow) :=
-  LocatedMessage.locate (fun line => if line == r.origin.number then some r.origin else none) (some (file path r))
+  LocatedMessage.locate (fun line => if line == r.origin.number then some r.origin else none) (some path)
 
 def indentation (r : ExpandedRow) := r.text.take (r.text.length-r.text.trimLeft.length)
 
@@ -36,8 +36,8 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
     Except String Use := do
   let f := file path row
   let n := row.origin.number
-  let use ← (DeclarationFamily.invoke f row fs.families).mapError (locate path row)
-  if active.parents.any (fun caller => caller.1 == use.name) then
+  let use ← (DeclarationFamily.invoke path row fs.families).mapError (locate path row)
+  if active.parents.any (fun caller => caller.1 == use.family.definitionId) then
     let col := row.origin.column ((indentation row).length+1)
     failAt f (Site.atPosition n col) "S_SYNTAX" s!"recursive statement fragment '{use.name}'"
   return {(use.scoped n active).completed with books := fs.books}
@@ -55,20 +55,24 @@ def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending 
 structure Inputs where
   bindings : Substitution.Bindings
   textual : Thunk (Std.HashSet String)
+  file : String
+  keys : LocalKeys
 
 def introducer : TemplateBinding → String
   | .place => "place "
   | .constant => "static "
   | .value _ => ""
 
+def Inputs.annotation (env : Inputs) (ty : String) : String × List (Nat × String) :=
+  if env.textual.get.contains ty then
+    (env.bindings.getD ty ty,(env.keys.getD ty {}).modules)
+  else (ty,[(0,env.file)])
+
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String :=
   let name := introducer v.binding ++ name
   match v.binding with
   | .place => name ++ " = "
-  | .value (some ty) =>
-    let arg := env.bindings.getD ty.val ty.val
-    let typeName := if arg != ty.val && env.textual.get.contains ty.val then arg else ty.val
-    name ++ ":" ++ typeName ++ " := "
+  | .value (some ty) => name ++ ":" ++ (env.annotation ty.val).1 ++ " := "
   | _ => name ++ " := "
 
 /-- Replace the invocation prefix with a private binding. The expression
@@ -84,7 +88,10 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
     | none => scope.keys
     | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") roles
   let start := (introducer v.binding).length
-  let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})]}}
+  let modules := match v.binding with
+    | .value (some ty) => (env.annotation ty.val).2.map fun (offset,file) => (name.length+1+offset,file)
+    | _ => []
+  let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})],modules}}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed (bindingHead name env v)
   let expr := (site.text.drop v.start).take (v.stop-v.start)
@@ -97,15 +104,13 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
     earlier inputs, whose private names have now been allocated. -/
 def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
   if v.start != v.stop then v else
-    let locals : Array String := u.family.locals?.getD #[]
-    let later := u.family.names.toList.dropWhile (· != v.formal)
-    let env := (locals.toList ++ later).foldl (·.erase ·) u.bindings
+    let env := DeclarationFamily.preceding u.family u.bindings v.formal
     {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family.file}
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
     u.family.parameters.foldl (fun ns f => if f.input.captured then ns else ns.insert f.key) {}
-  u.values.toList.map fun v => captured site ⟨u.bindings,textual⟩ (withDefault u v)
+  u.values.toList.map fun v => captured site ⟨u.bindings,textual,u.family.file,u.keys⟩ (withDefault u v)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Fragment.Refusal
 
-/-! The unused names in the finite family environment give a
+/-! The unused definitions in the finite family environment give a
     decreasing measure for descent. Siblings inherit their own
     copy of the parent's path. Every pending stack has a finite
     expansion forest or a finite refusal derivation. -/
@@ -14,35 +14,34 @@ open Vive.Core.Result (bind_ok)
 namespace Fragment
 
 def candidateKeys (s : Vive.Surface.Frame.TemplateScope) :=
-  s.direct.keys ++ s.published.candidates.get.keys
+  (s.direct.toList ++ s.definitions.toList.flatMap (·.2.toList)).map (·.2.definitionId)
 
-private theorem mem_keys {s : Vive.Surface.Frame.TemplateScope} (h : s.lookup? n = some d) : n ∈ candidateKeys s := by
-  by_cases hit : n ∈ s.direct
-  · simp [candidateKeys,hit]
-  have absent : s.direct[n]? = none := by simpa using hit
-  by_cases candidate : n ∈ s.published.candidates.get
-  · simp [candidateKeys,candidate]
-  · simp [Vive.Surface.Frame.TemplateScope.lookup?,absent,Vive.Surface.Frame.PublishedTemplates.lookup?,
-      Vive.Surface.Frame.PublishedTemplates.providers,Std.HashMap.getD_eq_fallback candidate] at h
+private theorem mem_keys (h : Declared.Present s n d) : d.definitionId ∈ candidateKeys s := by
+  refine List.mem_map.mpr ⟨(n,d),?_,rfl⟩
+  rcases h with local_ | ⟨f,m,found,hit⟩
+  · exact List.mem_append_left _ (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr local_)
+  · apply List.mem_append_right
+    exact List.mem_flatMap.mpr ⟨(f,m),Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr found,
+      Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr hit⟩
 
 def available (fs : Context) (active : Active) :=
   (candidateKeys fs.families).filter fun name => !(active.parents.map Prod.fst).contains name
 
-private theorem next : available fs (Active.enter active r u) = (available fs active).filter (· != u.name) := by
+private theorem next : available fs (Active.enter active r u) = (available fs active).filter (· != u.family.definitionId) := by
   unfold available
   rw [List.filter_filter]
   congr 1
   funext k
   simp [Active.enter,bne,BEq.beq,Bool.not_or]
 
-theorem Call.remaining (h : Call path fs r active u) : u.name ∈ available fs active := by
+theorem Call.remaining (h : Call path fs r active u) : u.family.definitionId ∈ available fs active := by
   have member := mem_keys h.resolved.1
   simp [available,member,h.2]
 
 theorem Call.smaller (h : Call path fs r active u) :
     (available fs (active.enter r u)).length < (available fs active).length := by
   rw [next,List.length_filter_lt_length_iff_exists]
-  exact ⟨u.name,h.remaining,by simp⟩
+  exact ⟨u.family.definitionId,h.remaining,by simp⟩
 
 theorem single (path : String) (fs : Context) (r : ExpandedRow) (active : Active) :
     Single path fs (r,active) := by

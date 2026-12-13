@@ -2207,7 +2207,13 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
-identifies the template.
+identifies the template. A literal nested call uses the lexical
+bindings of the defining file, including private helpers. A name
+supplied through a template parameter uses the file that supplied it.
+Forwarding that name preserves its origin. A literal in a default
+belongs to the declaring file. Recursion is determined by the
+definition site, so aliases denote the same template and equal
+spellings in distinct modules can denote different templates.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 

@@ -50,6 +50,10 @@ def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat ×
   let (path,column) := d.sourceSite?.getD (d.file,1)
   (path,d.firstLine-1,column)
 
+/-- Import aliases share an identity. Equal spellings in different
+    modules can designate different templates on the same call path. -/
+def DeclarationFamily.definitionId (f : DeclarationFamily) := (f.file,f.firstLine)
+
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
@@ -67,6 +71,15 @@ def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
 
 def TemplateScope.lookup? (s : TemplateScope) (name : String) : Option DeclarationFamily :=
   s.direct[name]?
+
+/-- A caller-supplied token keeps its original scope even when
+    forwarded by a template with a different lexical environment. -/
+def TemplateScope.at? (s : TemplateScope) (root : String) (origin : Option RowOrigin) (name : Token) :=
+  match origin.bind (·.module? name.column) with
+  | none => s.lookup? name.text
+  | some file =>
+    if file == root then s.lookup? name.text
+    else s.definitions[file]?.bind (·[name.text]?)
 
 namespace DeclarationFamily
 
