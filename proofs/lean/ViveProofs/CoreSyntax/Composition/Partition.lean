@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers
 import Vive.Source.Headers.CoreBody
+import Vive.Surface.Frame.Family.Block
 import ViveProofs.CoreSyntax.Composition.Rows
 
 /-! A column-zero physical header delimits an interval of original
@@ -9,6 +10,7 @@ import ViveProofs.CoreSyntax.Composition.Rows
     at the next column-zero row of code after its table. A top-level
     function starts its own stretch of Surface declarations. -/
 namespace ViveProofs.CoreSyntax.Composition
+open Vive.Surface.Frame (FamilyBody)
 
 inductive Kind where
   | logical | immediate | assembly | table | procedure | frame | fragment | family | static_ | namespace_ | function | instantiate
@@ -46,6 +48,18 @@ def classify (s : String) : Kind :=
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
 
+/-- Slash comments can contain unmatched parentheses across rows.
+    Use the lexer’s view for boundaries and retain the authored text. -/
+def layoutRows (xs : List String) :=
+  if xs.any (·.contains '/') then Vive.Source.Comments.templateRows (printRows xs) else xs.toArray
+
+private def afterHeader (hd : String) (xs : List String) (boundary : String → Bool) (depth : String → Nat → Nat) :=
+  let input := layoutRows (hd::xs)
+  FamilyBody.seek input boundary depth 1 (Vive.Source.Rows.nesting input[0]!.toSubstring 0)
+
+private def indented (hd : String) (xs : List String) :=
+  afterHeader hd xs (fun s => !interior s) FamilyBody.after - 1
+
 def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["end"]).length + 1
 
 /-- Prepared groups end at the matching dedent. Authored groups keep
@@ -60,18 +74,20 @@ private def groupWidth (rest : List String) : Nat := Id.run do
     else if row == Vive.Source.Bodies.namespaceEnd then
       if depth == 0 then return width
       depth := depth - 1
-  return (rest.takeWhile interior).length
+  return indented "" rest
 
-def width (kind : Kind) (rest : List String) :=
-  match kind with
+def width (hd : String) (rest : List String) :=
+  match classify hd with
   | .logical | .function => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .instantiate =>
     let rows := rest.takeWhile fun s => decide (classify s = Kind.logical)
     min rows.length (throughEnd rows)
   | .immediate => 0
-  | .assembly | .frame | .procedure => throughEnd rest
+  | .assembly =>
+    afterHeader hd rest (fun s => words false s == ["end"]) (fun s => Vive.Source.AssemblyText.selectorDepth s.toSubstring)
+  | .frame | .procedure => throughEnd rest
   | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
-  | .fragment | .family | .static_ => (rest.takeWhile interior).length
+  | .fragment | .family | .static_ => indented hd rest
   | .namespace_ => groupWidth rest
 
 structure Part where
@@ -82,10 +98,23 @@ structure Part where
 def Part.source (p : Part) := p.head :: p.tail
 def Part.text (p : Part) := printRows p.source
 
+/-- A grouped heading consumes a contiguous prefix of physical rows. -/
+def Part.continued (p : Part) :=
+  if !p.head.contains '(' || p.head.contains '\n' then 0 else
+  FamilyBody.groupEnd (layoutRows p.source) 0 - 1
+
+def Part.heading (p : Part) : Part :=
+  let n := p.continued
+  ⟨printRows (p.head :: p.tail.take n),p.tail.drop n⟩
+
+theorem Part.heading_covers (p : Part) :
+    ∃ hs, p.heading.head = printRows hs ∧ hs ++ p.heading.tail = p.source :=
+  ⟨p.head :: p.tail.take p.continued,rfl,by simp [heading,source]⟩
+
 def partition : List String → List Part
   | [] => []
   | h::t =>
-    let n := width (classify h) t
+    let n := width h t
     ⟨h,t.take n⟩ :: partition (t.drop n)
 termination_by xs => xs.length
 

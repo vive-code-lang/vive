@@ -298,8 +298,11 @@ one word and returns another. Each target supplies instructions for
 the same signature. You can choose any unrestricted integer type.
 For example, an [integer difference](../tests/integration/native_assembly/integers.vive)
 reads a signed two-byte input and returns an `i32`. The assembler
-operands have their declared widths. If several leaves take the same
-inputs, give the signature a name.
+operands have their declared widths. Enclose a long input list in
+parentheses to continue it across lines, as in the
+[example with 18 word inputs](../tests/integration/native_assembly/memory_inputs.vive).
+Indent clauses relative to `asm fn`. If several leaves take the same inputs,
+give the signature a name.
 
 ```text
 signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)

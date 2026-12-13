@@ -73,6 +73,7 @@ open Vive.Surface
 
 private def selector? (path heading : String) (outer : Bool) : Option (String × Array String) := do
   match kindWords heading with
+  | "namespace"::_ => return ("namespace-header",#[])
   | "family"::_ =>
     guard outer
     let (_,params) ← (readLine (accept "pub" *> header false) path heading 1).toOption
@@ -85,11 +86,12 @@ def resolved (names : Array String) (hd : String) : Bool :=
 
 private def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
-private def nested (hd : String) (rows : List String) := ∀ s ∈ rows, depth hd < depth s
+private def boundary (hd : String) (xs : List String) :=
+  Frame.FamilyBody.nextStart (layoutRows xs) (fun s => Frame.FamilyBody.content s && depth s ≤ depth hd) 0
+
+private def nested (hd : String) (rows : List String) := boundary hd rows = rows.length
 
 private instance : Decidable (nested hd xs) := by unfold nested; infer_instance
-
-private def boundary (hd : String) (xs : List String) := xs.findIdx (fun s => depth s ≤ depth hd)
 
 private def alternative (hd : String) (rows : List String) (i : Nat) :=
   rows[i]?.any fun other => depth hd == depth other && words false other == ["static","else"]
@@ -145,7 +147,10 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
     with indented logical declarations. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
-  | hd::xs =>
+  | h::rest =>
+    let p := Part.heading ⟨h,rest⟩
+    let hd := p.head
+    let xs := p.tail
     match Staged.localName? path hd with
     | some name => outer = false ∧ Sentence sg "family-declaration" path hd.trimLeft .logical ∧
         sibling hd xs ∧ Scoped sg cg path false (names.push name) xs
@@ -174,15 +179,25 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
             else outer = false ∧ nested hd xs ∧ Sentence sg "logical-program" path (logicalText hd xs) .logical
 termination_by lines => lines.length
-decreasing_by all_goals simp_wf <;> omega
+decreasing_by
+  all_goals simp_wf
+  all_goals try
+    have bound := stop.isLt
+    simp [xs,p,Part.heading] at bound
+  all_goals simp only [Part.heading,List.length_drop] at *
+  all_goals omega
 
 private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String) :
     (n : Nat) → (lines : List String) → lines.length ≤ n → Decidable (Scoped sg r.rules path outer names lines)
   | _, [], _ => by unfold Scoped; infer_instance
   | 0, hd::xs, h => by simp at h
-  | n+1, hd::xs, h => by
-    have size : xs.length ≤ n := by simpa using h
+  | n+1, first::rest, h => by
+    let p := Part.heading ⟨first,rest⟩
+    let hd := p.head
+    let xs := p.tail
+    have size : xs.length ≤ n := by simp [xs,p,Part.heading]; simp at h; omega
     unfold Scoped
+    dsimp only
     split
     · rename_i name _
       letI := sentence c "family-declaration" path hd.trimLeft .logical
@@ -190,6 +205,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
       infer_instance
     · split
       · rename_i stop _
+        have fits : stop.val < xs.length := stop.isLt
         letI := decideScopes c r path false names n (hd :: xs.take stop.val) (by simp; omega)
         letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
         infer_instance
@@ -197,7 +213,6 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
         · rename_i rule params _
           letI := sentence c rule path hd .mixed
           letI := decideScopes c r path false (names ++ params) n (xs.drop (continuation path hd xs)) (by simp; omega)
-          dsimp only
           split <;> infer_instance
         · split
           · rename_i value _

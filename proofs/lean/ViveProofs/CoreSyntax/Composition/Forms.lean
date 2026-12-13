@@ -60,15 +60,17 @@ def roleBlock (c : Closed sg) (cg path hd rest) : Decidable (RoleBlock sg cg pat
   inferInstanceAs (Decidable (_ ∧ _))
 
 def Block (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
+  let p := Part.heading ⟨hd,rest⟩
   hd.trimLeft = hd ∧ ((rest = [] ∧ OneLine cg ctx.types path hd) ∨ FrameBlock cg (hd::rest) ∨
     TableBlock cg hd rest ∨ ProcedureBlock cg hd rest ∨ RoleBlock sg cg path hd rest ∨
-    Body sg cg path hd rest ctx.stage)
+    Body sg cg path p.head p.tail ctx.stage)
 
 def block (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Block sg r.rules ctx path hd rest) :=
   letI := oneLine r ctx.types path hd
   letI := roleBlock c r.rules path hd rest
-  letI := body c r path hd rest ctx.stage
+  let p := Part.heading ⟨hd,rest⟩
+  letI := body c r path p.head p.tail ctx.stage
   inferInstanceAs (Decidable (_ ∧ ((_ ∧ _) ∨ _ ∨ _ ∨ _ ∨ _ ∨ _)))
 
 end ViveProofs.CoreSyntax.Composition
