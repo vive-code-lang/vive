@@ -61,6 +61,9 @@ def providers(catalogs, packages, draft):
                 module = _standard_module(Path(path).relative_to(root))
                 for name in names:
                     result[name].setdefault(path, module)
+        else:
+            for path, name in catalog["members"]:
+                result[name].setdefault(path, key.split("@")[0])
     return result
 
 

@@ -48,7 +48,7 @@ def propose(paths, draft, features=(), libraries=()):
     files = files.copy()
     for path, modules in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src, sorted(modules))
+        packages.manifest(src, sorted(modules), files)
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

@@ -32,9 +32,9 @@ def _field(section, key, value):
     raise ValueError(f"cannot locate the complete {key} value")
 
 
-def _combine(section, table, keys):
+def _combine(section, table, keys, extra=()):
     names = [k for k in keys if k in table]
-    if not names or names == ["sources"]:
+    if not names or names == ["sources"] and not extra:
         return
     fields = [_field(section, n, table[n]) for n in names]
     values = [table.pop(n) for n in names]
@@ -42,8 +42,8 @@ def _combine(section, table, keys):
     if names[0] != "sources":
         yield (*key, "sources")
     table["sources"] = values[0]
-    if len(values) > 1:
-        files = list(dict.fromkeys(f for v in values for f in _files(v)))
+    if len(values) > 1 or extra:
+        files = list(dict.fromkeys(f for v in [*values, extra] for f in _files(v)))
         if files != _files(values[0]):
             table["sources"] = files
             yield (*value, json.dumps(files, ensure_ascii=False))
@@ -70,7 +70,27 @@ def _standard(section, std, inline, additions):
     yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
 
 
-def manifest(src, additions=()):
+def public_siblings(manifest, roots, files):
+    """The draft exposed ordinary public frames even through private file imports."""
+    def reachable(public):
+        visited = set()
+        pending = [(manifest.parent / path).resolve() for path in roots]
+        while pending:
+            path = pending.pop()
+            source = files.get(path)
+            if not source or source.manifest != manifest or source.module_prefix or path in visited:
+                continue
+            visited.add(path)
+            pending.extend(Path(row["path"]) for row in source.imports
+                           if not public or row["kind"] == "publish")
+        return visited
+
+    implicit = reachable(False) - reachable(True)
+    return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit
+                  if any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
+
+
+def manifest(src, additions=(), files=None):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
@@ -80,11 +100,18 @@ def manifest(src, additions=()):
         name, base = h[1], h.end()
         section = src.text[base:headers[i + 1].start() if i + 1 < len(headers) else None]
         if name == "[package]":
-            if "language" not in data["package"]:
-                newline = "\r\n" if src.text[base - 1] == "\r" else "\n"
+            table = data["package"]
+            newline = "\r\n" if src.text[base - 1] == "\r" else "\n"
+            if "language" not in table:
                 src.replace(base + 1, base + 1, 'language = "1"' + newline)
                 data["package"]["language"] = "1"
-            changes = _combine(section, data["package"], ["sources", "templates"])
+            templates = _files(table.get("templates", []))
+            default = [] if templates or data.get("module") else ["lib.vive"]
+            roots = _files(table.get("sources", default)) + templates
+            extra = public_siblings(src.path, roots, files) if files else []
+            if extra and "sources" not in table and "templates" not in table:
+                src.replace(base + 1, base + 1, "sources = " + json.dumps(roots + extra) + newline)
+            changes = _combine(section, table, ["sources", "templates"], extra)
         elif name == "[[module]]":
             table = next(units, None)
             if table is None:

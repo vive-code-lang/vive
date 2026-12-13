@@ -51,9 +51,9 @@ def packages(work, draft, vive):
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
-    (helper / "lib.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
-                                     "  add y x 1\n  return ok\nend\n"
-                                     "fragment Twice item\n  item +%= item\n")
+    (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n")
+    (helper / "raw.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
+                                     "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
                                   '  n := ascii_decimal("36", 99)?\n'
