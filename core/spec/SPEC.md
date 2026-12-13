@@ -107,7 +107,7 @@ exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
 typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
 procedure = [ "pub" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
-            "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
+            "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ], NL, { line }, "end", NL ;
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
@@ -148,11 +148,6 @@ access = "read" | "write" ;
 
 Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `PUBSTATE`, `TXNSTATE` and `CUT-CAPABILITY` come from the [selected protocol library](#vc-010). Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the [signature parser](../Vive/Source/Signature.lean) for the entry and exit forms.
 
-For a file-local abbreviation, list each suffix in `types Lane: Header Packet`
-or `calls lane: read write`. Each name binds one exact type, code family
-or procedure. The Core declaration uses the resolved name.
-[Surface selections](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
-
 Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub:root` denote their respective states even in a module importing types named `fresh` and `root`. Value slots can use the imported types. [Nominal substitution](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean)
 
 ### Importing files, modules and procedures
@@ -173,6 +168,12 @@ one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+Use the same selection or re-export for a code family or table.
+For example, `import sensor (Field as Channel)` gives `Channel`
+the original member order and column values. Names used to define
+the columns resolve in `sensor` even when a caller has its own
+code family with the same name.
+
 Selection and re-export also apply to published templates. If a
 declaration family and input group share a name, both retain that
 name through each binding. Group inputs are typed in the defining
@@ -258,7 +259,7 @@ before Reference or native execution. [Example](../tests/integration/integers/ge
 
 [Scalar bit selectors](../../surface/spec/SPEC.md#select-bits-of-a-scalar)
 use a word directly or obtain one with `int.bits` or `fp.bits`.
-An explicit start uses a logical word shift under the procedure's
+A nonzero or computed start uses a logical word shift under the procedure's
 arithmetic mode. A width below 64 masks the shifted word with
 `2^width - 1`. Both operands retain their evaluation order even
 when the mask is zero.
@@ -386,7 +387,8 @@ An ordinary call binds its operands to the callee’s named formals in declarati
 
 In a Surface procedure, `invoke f(...)` supplies the physical frame.
 `invoke f()` supplies no places. `invoke f(..)` forwards same-named places
-and storage groups in the declared order.
+and storage groups in the declared order. Each arm of `invoke parallel`
+uses the same rules.
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots
@@ -468,8 +470,9 @@ importer can call. Logical signatures retain the input modes and ordered results
 exits alongside the physical frame. `fn f(x:T):U` allocates one
 anonymous slot of type `U`, vacant on entry and live only on success.
 `fn f(x:T) -> U` names a place `U` whose type comes from the
-enclosing defaults. Use `proc` to place a vacant output anywhere in the entry list or to
-select a named frame state. An imported call uses the declaring
+enclosing defaults. An inline expression follows `=>` on the same line.
+An indented body starts on the next line without a marker. Use `proc`
+to place a vacant output among the inputs or select a named frame state. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -549,7 +552,7 @@ result supplies no type evidence. In the [`classified` example](../tests/integra
 `"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
 refuses the call before either payload arm runs.
 
-A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
+A logical value match evaluates its selector once. Each yielding arm writes the same destination and closes the scopes it leaves before jumping to the join. In `return match` and `fail match`, the arm publishes the declared exit directly. Core checks the live duties and loans on each exit and at the join. [Surface match rules](../../surface/spec/SPEC.md#match-values)
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
 exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of
@@ -821,6 +824,11 @@ In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>
 A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can store a `bytes` field. For example, `opaque record Item anchored bytes data:bytes` lets `item:Item@root` hold a window of `root` while `root` remains live. A `mutbytes` descriptor can [anchor a position](#positions-in-mutable-bytes) and lend a shared window to its `bytes` field. The checker rejects `mutbytes` fields and unanchored `bytes` fields. It rejects both descriptor types as container elements or generic type arguments.
 
 Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. If several parameters receive the same whole view, all must be `bytes`. A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+
+Surface lowers `data[first..=last]` to a counted window. It checks
+`first ≤ last < word.max` before computing `last + 1 - first`.
+A failing check follows the caller’s refusal path before any later
+argument runs. The ordinary range and loan checks still precede entry.
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
@@ -2356,7 +2364,8 @@ A public declaration tells a caller what to supply and which places it will reco
 #### Package contracts
 
 Name a local manifest module directly. Name a dependency by its manifest
-key and append the module name for a named unit. An import can select
+key and append the module name for a named unit. Multiple keys for
+one provider preserve its declaration identities. An import can select
 only public members of that provider. Two imports that bind different
 providers to the same qualifier in one file MUST be rejected. Re-exported
 types preserve the defining provider’s public inherent methods. A packed
@@ -2365,6 +2374,8 @@ nested templates. These bindings grant no additional names to the caller.
 [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
+
+The `requires` list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A requirement that depends on selecting a particular body applies only under that condition. [Preservation proof](../../proofs/lean/ViveProofs/Packages/Promises/Integer.lean)
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 
@@ -2850,7 +2861,8 @@ suitable storage remain the caller's responsibility.
 
 ##### Returning a C struct
 
-Select `--value-root SYMBOL` in the current source group to return
+Select `--value-root SYMBOL` in the current source group, or include
+the symbol in the package's `native.value_roots`, to return
 `struct SYMBOL_result` by value. The first member is `bool ok`. An entry
 with a refusal payload also has `bool refused`. Next come success results
 in order, then refusal results that do not reuse those slots. A word
@@ -2858,7 +2870,9 @@ or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
 matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using the zero-based position
 of its first occurrence in the success list followed by the refusal list.
-Both exits use the same member for a shared slot.
+Both exits use the same member for a shared slot. When an implementation
+renames a slot, use the public declaration's name for the struct member
+and for an edit reported by the positional CLI.
 
 Success sets `ok`. Ordinary refusal with a payload sets `refused`.
 Each publishes the fields live on that exit and zeros the rest. A fault,
@@ -3209,7 +3223,7 @@ Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical h
 
 #### Calling a C provider
 
-Bind a physical frame with `extern c proc name = symbol in ... ok ... err ...`. Use `extern c fn name(inputs) -> result:word = symbol` for a logical signature. Both forms are private by default. Prefix either with `pub` to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
+Bind a physical frame with `extern c proc name = symbol in ... ok ... err ...`. Use `extern c fn name(inputs) -> result:word = symbol` for a logical signature. In the logical header, the final `=` binds the native symbol. Earlier `=` markers assign parameter defaults. Both forms are private by default. Prefix either with `pub` to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
 
 For public word functions with multiple fresh results, `renderedExport` checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under `--value-root SYMBOL`. `renderedValue` adds the preflight of a retained nominal signature, including rejection of malformed encodings. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of *n* worker blocks agrees with between *n* and *2n* instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. [Export reader](../Vive/Compiler/ValueABI/Rendered/Artifact.lean) · [Tuple report](../Vive/Compiler/Coverage/Tuple.lean) · [Worker and public stores](../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean) · [Lexical correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Lexical.lean)
 
@@ -4232,6 +4246,9 @@ forms with their own contracts.
   The [serial walker](../../surface/spec/examples/byte-walk.vive) has a
   [Reference proof client](../../proofs/lean/checks/TraversalCalls.lean).
   It checks the requested count, original index and one-byte loan.
+  A collection loop over selected windows opens each descriptor once
+  in input order. Each descriptor retains its parent, and the loop
+  indexes from the start of the selected window.
 - A [packed-byte map](#packed-byte-maps) can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and

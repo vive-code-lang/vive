@@ -169,6 +169,7 @@ pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
             data = (c.c_uint8 * 4)(4, 7, 8, 9)
             assert observe(fn, data, len(data), width) == result
             assert list(data) == changed
+        self.check_framed()
 
     def test_partial_window(self):
         fn = self.export("""places: word
@@ -316,6 +317,26 @@ pub fn caller(edit data:mutbytes<Block>, size index) -> total steps last
         assert list(data) == list(range(8))
         assert observe(fn, data, 8, 7, 1) == (0x010204, 3, 1)
         assert list(data) == [0, 1, 2, 3, 0, 0, 1, 7]
+        self.check_framed()
+
+    def test_inclusive_window_checks_order_before_later_edits(self):
+        fn = self.export("""fn tick(edit visits:word):word
+  visits += 1
+  return visits
+fn measured(data:bytes, stamp:word):word => data.len + stamp
+pub fn caller [wrapping] (src:bytes, start stop:word) -> size visits last:word
+  visits = start
+  on fail return 0, visits, 0
+  n := measured(src[tick(edit visits)?..=stop], tick(edit visits)?)?
+  head := src[..=stop]
+  return n, visits, head[stop]
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 4)(11, 22, 33, 44)
+        assert observe(fn, data, 4, 0, 1) == (3, 2, 22)
+        assert observe(fn, data, 4, 0, 3) == (5, 2, 44)
+        assert observe(fn, data, 4, 0, 4) == (0, 2, 0)
+        assert observe(fn, data, 4, 0, 0) == (0, 1, 0)
+        assert observe(fn, data, 4, 0, 2**64 - 1) == (0, 1, 0)
         self.check_framed()
 
     def test_endpoint_window(self):

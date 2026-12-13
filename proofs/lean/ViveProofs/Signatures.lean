@@ -11,19 +11,19 @@ open Vive.Compiler.Package (SignatureRequest)
 open Vive.Core.Result (bind_ok)
 
 structure Inventory (r : SignatureRequest) (ms : List Interface) (infos : List SignatureInfo)
-    (forms : Templates) : Prop where
+    (forms : List TemplateInfo) : Prop where
   modules : Snapshot r.logical ms
   frames : r.frameInfos ms = .ok infos
-  templates : r.forms = .ok forms
+  templates : r.forms ms = .ok forms
 
 /-- A matching template permits an empty list of procedures. -/
-def selection (r : SignatureRequest) (forms : Templates) := if forms.isEmpty then r.entry else none
+def selection (r : SignatureRequest) (forms : List TemplateInfo) := if forms.isEmpty then r.entry else none
 
-variable {r : SignatureRequest} {ms : List Interface} {infos : List SignatureInfo} {forms : Templates}
+variable {r : SignatureRequest} {ms : List Interface} {infos : List SignatureInfo} {forms : List TemplateInfo}
 
 private theorem Inventory.reply (h : Inventory r ms infos forms) :
     r.report = (signatureReport r.identity (selection r forms) infos.toArray >>= fun result =>
-      pure (withTemplates result forms (fun _ => "package"))) := by
+      pure (withTemplates result forms)) := by
   simp [SignatureRequest.report,selection,modules_iff.mpr h.modules,h.frames,h.templates,bind,Except.bind]
 
 private theorem Inventory.all (h : Inventory r ms infos forms) : selected (selection r forms) infos = infos := by
@@ -68,7 +68,7 @@ theorem query_iff : r.report.isOk ↔
     defining header. Sorting retains the inventory's multiplicities. -/
 theorem checked_report (ok : r.report = .ok result) :
     ∃ ms infos forms types rows, Inventory r ms infos forms ∧ Sorted rows ∧ rows.Perm infos ∧
-      result = withTemplates (encode rows) forms (fun _ => "package") ∧
+      result = withTemplates (encode rows) forms ∧
       ∀ i, i ∈ rows ↔ Produced r ms types i := by
   obtain ⟨ms,infos,forms,h,matched⟩ := accepted ok
   obtain ⟨rows,ordered,perm,reply⟩ := (report_iff r.identity (selection r forms) infos.toArray).mpr (by simpa using matched)

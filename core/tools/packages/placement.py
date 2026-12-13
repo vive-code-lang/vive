@@ -5,7 +5,7 @@ from functools import cached_property
 
 from . import c_abi
 from .images import code_declarations, code_rows
-from .manifest import exported_member
+from .manifest import EXPORT_OPTIONS, exported_member
 
 
 @dataclass
@@ -41,7 +41,7 @@ class Exports:
         """Use the complete source index, even when the next plan selects a slice."""
         local = {e["name"] for e in workers.roots if e["localBodies"]}
         hosts = Counter(e["name"] for e in self.roots)
-        roots = {e["name"] for e in self.roots if e["boundCall"] and not e["headerInline"] and
+        roots = {e["name"] for e in self.roots if e["boundCall"] and not e["headerInline"] and e["valueLabels"] is None and
                  (e["localBodies"] or e["name"] in local) and hosts[e["name"]] == 1}
         if not roots:
             return
@@ -109,16 +109,16 @@ def expand_exports(root, images):
                 raise ValueError(f"{root.path}: duplicate exported procedure {n!r}")
             exports[n] = s
     placement = {k: [name for s in getattr(root, k) for name in expanded.get(s, (s,))]
-                 for k in ("inline", "local", "call_sites", "bound_calls")}
+                 for k in EXPORT_OPTIONS}
     return replace(root, exports=exports, **placement)
 
 
-def resolve_reborrows(exports, headers):
-    """Use public carrier positions on both sides of a separately compiled call."""
-    pending = {e["name"] for e in exports if e["boundCall"]}
+def resolve_formals(exports, headers):
+    """Match public labels to positional workers for struct returns and bound calls."""
+    pending = {e["name"] for e in exports if e["boundCall"] or e["valueLabels"] is not None}
     if not pending:
         return
-    positions = {}
+    formals = {}
     # Resolve the last (nearest) declaration first and stop once all
     # carriers are accounted for. Most belong to the exporting package.
     for image in headers:
@@ -128,13 +128,17 @@ def resolve_reborrows(exports, headers):
             if name not in pending:
                 continue
             source = dict(sig["sourceSlots"])
-            positions[name] = {source.get(s["name"], s["name"]): i for i, s in enumerate(sig["args"]) if s["live"]}
-        pending.difference_update(positions)
+            labels = [source.get(s["name"], s["name"]) for s in sig["args"]]
+            formals[name] = labels, sig["args"]
+        pending.difference_update(formals)
         if not pending:
             break
     for e in exports:
+        if e["valueLabels"] is not None:
+            e["valueLabels"] = formals[e["name"]][0]
         if names := e["boundCall"]:
-            inputs = positions[e["name"]]
+            labels, args = formals[e["name"]]
+            inputs = {label: i for i, label in enumerate(labels) if args[i]["live"]}
             if unknown := set(names) - inputs.keys():
                 raise ValueError(f"{e['symbol']}: unknown reborrow input {min(unknown)!r}")
             e["boundCall"] = sorted({inputs[name] for name in names})
@@ -142,7 +146,7 @@ def resolve_reborrows(exports, headers):
 
 def worker_entry(member, *, local=True):
     return dict(name=member["signature"]["name"], symbol=member["abi"]["symbol"], host=False,
-                localBodies=local, callSite=False, boundCall=None, headerInline=False)
+                localBodies=local, valueLabels=None, callSite=False, boundCall=None, headerInline=False)
 
 
 def resolve_workers(root, images, local, inline, packages):
@@ -237,14 +241,16 @@ def select(args, packages, images, installed, data):
         workers.together.clear()
 
     public = set(root.exports.values())
+    value_roots = set(root.value_roots)
     call_sites = set(root.call_sites)
     bound_calls = {symbol: [] for symbol in root.bound_calls}
-    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites),
+    for option, symbols in (("inline", inline), ("local", local), ("value_roots", value_roots), ("call_sites", call_sites),
                             ("bound_calls", set(bound_calls)), ("reborrow", set(root.reborrow))):
         if unknown := symbols - public:
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     bound_calls.update(root.reborrow)
     exports = [{"name": exported_member(root, images.header(root), name), "symbol": symbol, "host": True,
+                "valueLabels": [] if not args.program and symbol in value_roots else None,
                 "callSite": not args.program and symbol in call_sites,
                 "boundCall": None if args.program else bound_calls.get(symbol),
                 "headerInline": not args.program and symbol in inline,
@@ -253,7 +259,7 @@ def select(args, packages, images, installed, data):
     if args.action == "pack":
         exports = [worker_entry(m, local=False) for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
-    resolve_reborrows(exports, (images.header(p) for p in reversed(packages)))
+    resolve_formals(exports, (images.header(p) for p in reversed(packages)))
     if not exports and not data.versions and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
     symbols = {e["symbol"] for e in exports}

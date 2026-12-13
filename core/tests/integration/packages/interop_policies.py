@@ -118,6 +118,10 @@ def two_versions(tmp):
         sig, = invoke(p, cache, "signature", "--entry", "right")["signatures"]
         assert sig["declaration"]["file"] == "codec@2/lib.vive"
         assert sig["parameters"][1]["default"] == "2"
+    # Both names stay usable when an upgrade makes the two edges converge.
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('version="1", path="../1"', 'version="2", path="../2"'))
+    assert invoke(app, cache, "run", "--entry", "delta", "--inputs", "8")["result"] == 0
 
 
 def reexported_type(tmp):

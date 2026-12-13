@@ -165,13 +165,13 @@ class NamedExports(unittest.TestCase):
                     self.assertEqual(run['observation']['result'], expected)
 
     def test_fixed_inputs_use_the_resolved_word_layout(self):
-        source = ('proc difference in left:word r right:word ok left r:word right err left right\n'
+        source = ('pub proc difference in left:word r right:word ok left r:word right err left right !{spawn}\n'
                   '  sub r right left\n  return ok\nend\n')
         unit = request('emit-core', path='math.vive', source=source, entry='difference', inputs=[3, 15])
         run = request('run', path='bound.vive', source=unit['core'], entry='main', inputs=[])
         self.assertEqual(run['observation']['result'], 12)
         branded = ('frame Token x:word y:word\n  state args x\n  state done y\nend\n'
-                   'proc f in %Token.args ok %Token.done err %Token.args\n  move x y\n  return ok\nend\n')
+                   'pub proc f in %Token.args ok %Token.done err %Token.args\n  move x y\n  return ok\nend\n')
         with self.assertRaisesRegex(Diagnostic, 'S_UNSUPPORTED'):
             request('emit-core', path='state.vive', source=branded, entry='f', inputs=[3])
 

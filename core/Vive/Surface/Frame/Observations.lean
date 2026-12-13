@@ -63,13 +63,27 @@ structure CountLoop where
   limit : String
   index : String
   test : String
-  body : Option String
+  body : String
   advance : String
   stop : String
   item : Option (RangeItem String)
   tables : Option (String × String)
   inclusive : Bool := false
   deriving Repr
+
+/-- The emitter and lexical reader compute their own bounds and binding
+    actions. Both describe the resulting control edges with these slots. -/
+structure RangeSeed (α : Type) where
+  first : String
+  limit : String
+  cursor : String
+  item : Option (RangeItem String)
+  deliver : α
+  tables : Option (String × String)
+
+def RangeSeed.describe (s : RangeSeed α) (binder : Token) (inclusive : Bool)
+    (test body advance stop : String) : CountLoop :=
+  ⟨binder,s.first,s.limit,s.cursor,test,body,advance,stop,s.item,s.tables,inclusive⟩
 
 structure Observed where
   /-- The lexical checker validates these homes and entry points against

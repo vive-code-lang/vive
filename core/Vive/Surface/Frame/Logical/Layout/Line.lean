@@ -32,7 +32,7 @@ namespace Line
 
 def exitWord (text : String) := text == "return" || text == "fail"
 
-def transfers := ["return","fail","goto","break","continue"]
+def transfers := ["return","fail","yield","goto","break","continue"]
 def controls := ["if","else","while","for","with","match","retry","repeat"]
 
 def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text == text)
@@ -52,7 +52,7 @@ def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool 
     let key := ts[i]!.text
     if depth == 0 then
       if [";", "}"].contains key || (key == "," && !grouped) then return false
-      if ["{", "=", "=>"].contains key then return true
+      if ["{", "=>"].contains key then return true
       if key == "->" || key == "!" then grouped := true
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1
@@ -74,17 +74,26 @@ def usingName (ts : Array Token) (i : Nat) :=
 def storedHeader (line : Array Token) :=
   word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
     (line.findIdx? (·.text == ":=")).any (fun eq =>
-      functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
+      functionHead line (eq+1) && !functionBody line (eq+1))
 
 def usingBlock (line : Array Token) :=
   let i := usingName line 0
   (line.size == i+1 && !word line i ":") ||
     word line (i+1) ":=" || word line (i+1) "=" || word line (i+1) ":"
 
+/-- A match can supply the whole result of a transfer or binding. -/
+def valueSource (ts : Array Token) (i : Nat) :=
+  word ts i "match" && ["return","fail","yield",":=","="].contains ts[i-1]!.text &&
+    !(word ts (i+1) "(" && ts[i]!.endColumn == ts[i+1]!.column)
+
+def valueHeader (line : Array Token) :=
+  (line.findIdx? (·.text == "match")).any (valueSource line)
+
 def pending (line : Array Token) (indented : Bool) :=
   let first := line[0]!.text
   let assigned := word line 1 "=" || word line 1 ":=" || word line 2 "="
-  (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
+  (!assigned && controls.contains first && !(first == "match" && word line 1 "(" && line[0]!.endColumn == line[1]!.column) && line.back!.text != ":") ||
+    (indented && valueHeader line) ||
     (first == "scope" && line.size == 1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
     (indented && (word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
@@ -104,7 +113,7 @@ def assignment (line : Array Token) :=
     the condition. -/
 def transfer (line : Array Token) (opens indented : Bool) :=
   if opens && line[0]!.text == "if" then
-    Conditional.boundary line ("then" :: if indented then ["return","fail"] else transfers)
+    Conditional.boundary line ("then" :: if indented then ["return","fail","yield"] else transfers)
   else none
 
 inductive Form where

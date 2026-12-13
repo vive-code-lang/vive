@@ -12,7 +12,8 @@ namespace Vive.Surface.Frame
     their identity across evaluation of the other arguments. -/
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later do return src
-  unless ← (← get).shapes.namesScalar callTarget e do return src
+  let s ← get
+  unless ← s.shapes.namesScalar s.calls.nominals callTarget e do return src
   let some ty ← placeType src | return src
   unless (← get).isScalar ty do return src
   let dst ← freshSlot ty
@@ -27,7 +28,7 @@ namespace Expressions
 def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
   let some call ← resolveCall? t args
-    | return InputEdits.unresolved (← get).shapes t args
+    | return InputEdits.unresolved (← get).shapes (← get).calls.nominals t args
   -- An intrinsic can use the spelling of a worker with a different
   -- signature. Only a valid application can edit its named inputs.
   let s ← get
@@ -42,7 +43,7 @@ private def editsInput (e : Expr) : Compile Bool := do
   let bound := fun target => do
     if s.localCalls.contains target then return true
     hasCall target
-  if s.logical.isSome then s.shapes.editsInput e callTarget bound else pure (mayEdit e)
+  if s.logical.isSome then s.shapes.editsInput s.calls.nominals e callTarget bound else pure (mayEdit e)
 
 def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
@@ -80,13 +81,17 @@ def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := 
   else count
 
 /-- Preserve a shared cut or literal length for disjoint loans. -/
-private def intervalLength (site : Site) (first stop : String) : Compile String := do
-  if first == "0" then return stop
-  if let some lo := first.toNat? then
-    if let some hi := stop.toNat? then
-      if lo ≤ hi && hi ≤ wordMax then return toString (hi - lo)
-  emit site ["le",first,stop,"?"]
-  arithmetic (site.token "-%") stop first
+private def intervalLength (site : Site) (first stop : String) (inclusive : Bool) : Compile String := do
+  if let (some a,some b) := (first.toNat?,stop.toNat?) then
+    let last := b + inclusive.toNat
+    if a ≤ b && last ≤ wordMax then return toString (last - a)
+  if first != "0" then emit site ["le",first,stop,"?"]
+  let last ← if inclusive then do
+      emit site ["lt",stop,toString wordMax,"?"]
+      arithmetic (site.token "+%") stop "1"
+    else pure stop
+  if first == "0" then return last
+  arithmetic (site.token "-%") last first
 
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
 
@@ -99,7 +104,7 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
     let src ← if let some stop := e.windowEnd? then do
-      intervalLength e.site bounds[0]! (← eval stop)
+      intervalLength e.site bounds[0]! (← eval stop) e.inclusiveEnd
     else eval e
     if mayEdit e then saved := {}
     let mut bound := src

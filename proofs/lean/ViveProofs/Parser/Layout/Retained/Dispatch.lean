@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Readers
-import ViveProofs.Parser.Layout.Retained.Choose
+import ViveProofs.Parser.Layout.Retained.Capture
 import ViveProofs.Compiler.Catalog
 
 /-! A successful read with logical exits selects a retained logical

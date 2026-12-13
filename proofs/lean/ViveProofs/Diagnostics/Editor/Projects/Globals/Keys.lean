@@ -14,7 +14,7 @@ open Vive.Surface.Frame (Callable)
 open Vive.Source (Declaration Procedure)
 open Grammar.Lexer (SingleLine)
 
-def key (ids : Project.PrivateNames) (d : Declaration) (id : String) :=
+def key (ids : Vive.Compiler.Package.PrivateNames) (d : Declaration) (id : String) :=
   if d.isPrivate then ids[(d.header.file.getD "",d.sourceName?.getD id)]? else some id
 
 def frameInfo (d : Declaration) (id : String) (c : Callable) :=
@@ -24,7 +24,7 @@ def name (doc : Document) (d : Declaration) (id : String) (c : Callable) :=
   doc.frameName (Vive.Identifier.short (d.sourceName?.getD id)) c
 
 set_option genInjectivity false in
-structure Entry (ids : Project.PrivateNames) (doc : Document) (d : Declaration) (p : Procedure) (k : String) (s : Symbol) where
+structure Entry (ids : Vive.Compiler.Package.PrivateNames) (doc : Document) (d : Declaration) (p : Procedure) (k : String) (s : Symbol) where
   ident : String
   signature : Callable
   checked : Callable.ofProcedure d.header p = .ok (ident,signature)

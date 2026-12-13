@@ -5,7 +5,7 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
-import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Layout.Value
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.Calls
@@ -212,7 +212,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
-  let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
+  let result ← normalizeBody path (← Layout.read path (Layout.valueArms (markedInputs qualified)) tables.codes)
   return ⟨result,CodeScope.symbols groups result⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do

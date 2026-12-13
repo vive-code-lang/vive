@@ -14,7 +14,7 @@ from tools.packages.manifest import STDLIB, resolve
 
 def modules():
     root = STDLIB.parent
-    return sorted(str(p.relative_to(root).with_suffix(""))
+    return sorted(".".join(p.relative_to(root).with_suffix("").parts)
                   for directory in (root, root / "native") for p in directory.glob("*.vive"))
 
 
@@ -40,8 +40,6 @@ def main():
     args = parser.parse_args()
     for name, facts in contracts(sorted(args.modules) or modules()):
         print(json.dumps([name, "module"]))
-        for row in facts.pop("vocabulary"):
-            print(json.dumps([name, "vocabulary", row["header"], row["type"], row["rows"]]))
         for kind, members in sorted(facts.items()):
             for symbol, contract in sorted(members.items()):
                 print(json.dumps([name, kind, symbol, contract], sort_keys=True, separators=(",", ":")))

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier.Qualified
 import Vive.Compiler.Package.Scope
 import Vive.Compiler.Package.Promises
 import Vive.Surface.Driver.FrameSignature
@@ -50,8 +49,7 @@ def selected (r : SignatureRequest) (modules : List Interface) :
 def display (types : Surface.Frame.TypeNames) (e : ExportedName) (line : Source.Line)
     (p : Source.Procedure) : Result Surface.Driver.SignatureInfo := do
   let (_,call) ← Surface.Frame.Callable.ofProcedure line p
-  let qualifier := Identifier.short e.source.qualifiedName
-  let target := qualifier ++ "." ++ e.localName
+  let target := Surface.Driver.importTarget e.source.qualifiedName e.localName
   let info := Surface.Driver.frameSignatureInfo {} target call types
   return {info with
     name := e.name, scope := "package", public_ := true
@@ -64,20 +62,22 @@ def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List 
   let types := sources.map fun _ m => Surface.Package.frameTypeNames scope m
   entries.mapM fun (e,line,p) => display types[e.source.origin]! e line p
 
-def forms (r : SignatureRequest) : Result Surface.Package.Templates := do
-  let published ← readTemplates r.templates
-  return published.filterMap fun (key,f) => do
-    guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
-    let name ← Source.templateName? key f
+def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.TemplateInfo) := do
+  let defs := Std.HashMap.ofList (← readTemplates r.templates)
+  return (Surface.Package.exportedNames r.identity modules (·.exports.templates)).filterMap fun e => do
+    let family ← defs[e.symbol]?
+    guard (family.exported && !family.assembly)
+    let label ← Source.templateName? e.localName family
+    let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
-    return (name,f)
+    return {name, family, scope := "package", imported? := some e.source.qualifiedName}
 
 def report (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
   let infos ← r.frameInfos modules
-  let rows ← r.forms
+  let rows ← r.forms modules
   let response ← Surface.Driver.signatureReport r.identity (if rows.isEmpty then r.entry else none) infos.toArray
-  return Surface.Driver.withTemplates response rows (fun _ => "package")
+  return Surface.Driver.withTemplates response rows
 
 end SignatureRequest
 end Vive.Compiler.Package

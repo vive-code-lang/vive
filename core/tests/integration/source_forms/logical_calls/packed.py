@@ -156,7 +156,7 @@ pub fn caller(data:bytes, side index) -> first last size
 
     def test_filtered_layout(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
-        fn = self.export("""import byte_layouts.vive
+        fn = self.export("""import byte_layouts (LECell, LECellWhere)
 places: word
 arithmetic wrapping
 
@@ -179,7 +179,7 @@ pub fn caller width -> calls, filtered, plain
 
     def test_named_scalar_layout(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
-        source = """import byte_layouts.vive
+        source = """import byte_layouts (BE24)
 type Samples = BE24
 packed Header Samples:u8[0]
 record Counter repr C Samples:word[1] derive copy forget
@@ -207,7 +207,7 @@ pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
 
     def test_scalar_octets(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
-        fn = self.export("""import byte_layouts.vive
+        fn = self.export("""import byte_layouts (BE24)
 record Row repr C data:u8[7] derive copy forget
 places: word
 arithmetic wrapping
@@ -238,7 +238,7 @@ pub fn caller(edit data:mutview<u8>, i) -> count size progress
         assert all(v.value == 99 for v in out)
         self.check_framed()
 
-        self.source.write_text("""import byte_layouts.vive
+        self.source.write_text("""import byte_layouts (BE24)
 fn head(src:BE24) -> value:word => src[0]
 pub fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
   raw := head(src.BE24[i,1])?
@@ -249,7 +249,7 @@ pub fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
     def test_named_packed_layout(self):
         (self.work / "wire_layout.vive").write_text(
             "pub packed Packet words:u32le Stamp:u16be[3]\npub packed Stamp low:u16be[1]\n")
-        source = """import wire_layout.vive
+        source = """import wire_layout (Packet, Stamp)
 places: word
 arithmetic wrapping
 fn next(edit index) -> pos
@@ -277,7 +277,7 @@ pub fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
 
     def test_packed_floats(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
-        fn = self.export("""import byte_layouts.vive
+        fn = self.export("""import byte_layouts (LEF32)
 places: word
 record Record repr C f32le:word[2] derive copy forget
 fn next(edit i) -> at

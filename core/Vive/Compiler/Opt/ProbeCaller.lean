@@ -54,7 +54,7 @@ def caller (abi : HostCall) (entry : Core.Proc) (header : String) : String :=
     ["  printf(\"%\" PRIu64 \"\\n%d\\n\", elapsed, (int)ok);"]
   let results := if byValue then
       let roles := entry.hostResults (Core.vacantParams entry.args.zipIdx)
-      let plan := Core.Native.HostABI.Publication.ofSlots "vive_probe" true roles
+      let plan := Core.Native.HostABI.Publication.ofSlots "vive_probe" true roles entry.hostLabel
       let showField := fun (l : Core.Native.HostABI.Lane) => "  " ++ write ("reply." ++ l.name)
       ["  if (ok) {"] ++ plan.lanes.map showField ++ ["  } else {"] ++ plan.errors.map showField ++ ["  }"]
     else indices.map fun i => write s!"out{i}"

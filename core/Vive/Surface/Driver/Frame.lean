@@ -146,7 +146,9 @@ private def importWords (dep : Source.FileImport) (label : String) : List String
 private def spellings (symbols : Source.Symbols) : Source.Symbols :=
   symbols.fold (init := {}) fun names label symbol =>
     match names[symbol]? with
-    | some n => if n.length < label.length || (n.length == label.length && compare n label != .gt) then names else names.insert symbol label
+    | some n =>
+      if n.length < label.length || (n.length == label.length && compare n label != .gt) then names
+      else names.insert symbol label
     | none => names.insert symbol label
 
 /-- Captured worker IDs depend on the entry file. Text instead names
@@ -161,7 +163,7 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
   if imported.isEmpty && grants.isEmpty then return ds
   let names := i.files.names.getD file {}
   let types : Frame.TypeNames := spellings names.nominals
-  let procedures := spellings names.procedures
+  let procedures := spellings (names.tables.insertMany names.procedures)
   let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
   let target := fun (app : String) =>
     let key := Source.Targets.name app

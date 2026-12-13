@@ -95,6 +95,7 @@ inductive FrameOrigin where
   | adapter (receiver : Receiver)
   | resident (assignment : EditorSource) (row value : String)
   | octets (assignment : WrittenStore) (frame : Source.Signature)
+  | siblings (site : Surface.Site) (frame : Source.Signature)
   | relay (call : EditCall.Relay)
 
 def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.Signature
@@ -102,7 +103,7 @@ def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.S
   | .relay call => call.signature
   | .lifted written plan receiver => Surface.Frame.Closure.signature written plan.selected receiver
   | .adapter receiver => {receiver.call.frame with member := none}
-  | .octets _ frame => frame
+  | .octets _ frame | .siblings _ frame => frame
   | .resident assignment row value => assignment.signature row value
 
 end Vive.Compiler.Correspondence.Framed

@@ -88,18 +88,19 @@ theorem Physical.span (h : Physical file site vis name cold masked s obj t) : Sp
 
 inductive Tail (s : Cursor) : Array Token → Cursor → Prop
   | end_ (kw : (token s).text = "<eof>") : Tail s #[] (advance s)
-  | expression (op : (token s).text = "=" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
+  | expression (op : (token s).text = "<body>" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
-  by_cases op : (token s).text = "=" ∨ (token s).text = "=>"
-  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
+  by_cases op : (token s).text = "<body>" ∨ (token s).text = "=>"
+  · have more : (token s).text ≠ "<eof>" := by rcases op with e|e <;> simp [e]
+    simp [expressionTail,bodyMarkers,op,more,and_assoc,exists_and_left]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .expression op
     · intro h
       cases h with
       | end_ eof => simp [eof] at op
       | expression _ => exact ⟨rfl,rfl⟩
-  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,reads_ite,and_assoc,exists_and_left]
     constructor
     · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
     · intro h

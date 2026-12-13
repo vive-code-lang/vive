@@ -147,36 +147,6 @@ def SourceLookup.resolve (names : Definitions) : SourceLookup → String → Opt
   | .member caller => names.member caller
   | .projected _ worker => worker.resolve
 
-structure Readers where
-  get : SourceLookup → WorkerReader
-
-abbrev Readers.of {α : Type} (_members : List α) (_decl : α → Proc)
-    (read : SourceLookup → WorkerReader) : Readers := ⟨read⟩
-
-/-- Share the reader only between workers with the same lexical
-    bindings. A projection uses its original resolver. -/
-private def Readers.indexed {α : Type} (members : List α) (decl : α → Proc)
-    (read : SourceLookup → WorkerReader) : {rs : Readers // rs.get = read} :=
-  let cell := fun lookup => {v : WorkerReader // v = read lookup}
-  let table := deferredIndex fun _ => members.foldl
-    (init := ({} : Std.DHashMap Definitions.Caller fun site => Thunk (cell (.member site)))) fun acc member =>
-      let site := Definitions.Caller.of (decl member)
-      if acc.contains site then acc else
-        acc.insert site (Thunk.mk fun _ => ⟨read (.member site),rfl⟩)
-  let find : (lookup : SourceLookup) → cell lookup := fun
-    | .member site => match table.get.get? site with
-      | some entry => entry.get
-      | none => ⟨read (.member site),rfl⟩
-    | .projected file p => ⟨read (.projected file p),rfl⟩
-  ⟨⟨fun site => (find site).val⟩,funext fun site => (find site).property⟩
-
-private def Readers.shared {α : Type} (members : List α) (decl : α → Proc) (read : SourceLookup → WorkerReader) :=
-  (Readers.indexed members decl read).val
-
-@[csimp] private theorem Readers.of_eq : @Readers.of = @Readers.shared := by
-  funext α members decl read
-  exact congrArg Readers.mk (Readers.indexed members decl read).property.symm
-
 def withProjection (index : Slices.Index) (q : CheckedProc)
     (read : Proc → SourceLookup → Result (Option Authored)) : Result (Option Authored) := do
   let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))

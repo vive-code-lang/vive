@@ -149,6 +149,7 @@ deriving instance ToJson for Native.TypeExtent
 structure Emission where
   inlineOffsets : List (String × Nat)
   signatures : List (String × List String)
+  results : List (String × List (String × String))
   typeExtents : List Native.TypeExtent
   deriving ToJson
 
@@ -158,8 +159,10 @@ def emit (input output : String) (headers : ProviderHeaders := {}) (signatures :
     | some r => IO.ofExcept (renderOne r.reopened headers policy)
     | none => do IO.ofExcept (renderRequest (← JsonInput.readFile input) headers policy)
   writeNative output product
-  let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
-  return ⟨offsets,types,product.typeExtents⟩
+  let api := if signatures then product.prototypes else []
+  let types := api.map fun p => (p.symbol,p.types)
+  let results := api.filterMap fun p => if p.resultFields.isEmpty then none else some (p.result,p.resultFields)
+  return ⟨offsets,types,results,product.typeExtents⟩
 
 private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
     (positions : List Nat) (recent : Array Recipe) : IO Emission := do
@@ -172,7 +175,7 @@ private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
   let r := if cached.isSome then r.reopened else r
   let product ← IO.ofExcept (renderWorkers r others headers policy)
   writeNative job.output product
-  return ⟨[],[],[]⟩
+  return ⟨[],[],[],[]⟩
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -192,20 +195,12 @@ private structure NameQueries where
 
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls : Std.HashSet String := {}
-  let mut types : Std.HashSet String := {}
-  -- An explicit selection must resolve without a collision, even when unused.
-  for a in prepared.localAliases do
-    if a.kind != .method then types := types.insert a.name
-    match a.kind with
-    | .nominal => types := types.insert a.target
-    | .procedure => calls := (calls.insert a.name).insert a.target
-    | .method => calls := calls.insert a.target
+  let mut calls := Std.HashSet.ofArray prepared.methods
   for m in result.modules do
     for d in m.declarations do
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-  return ⟨calls.toList,types.toList⟩
+  return ⟨calls.toList,[]⟩
 
 def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json :=
   let queries := admitted.nameQueries
@@ -220,7 +215,7 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
       return (name,header.setObjVal! "logicalCall" (Promises.sourceShape call.frame))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),
-    ("templates",toJson prepared.templates),("templateBindings",toJson prepared.templateBindings),
+    ("templates",toJson prepared.templates),("templateBindings",toJson admitted.templateBindings),
     ("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
@@ -249,7 +244,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "source-contract" => do
       let r : SourceRequest ← read input
       let admitted ← admitSources r [] []
-      IO.ofExcept (SourceContract.describe admitted)
+      pure (SourceContract.describe admitted)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits

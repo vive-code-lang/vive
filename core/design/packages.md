@@ -142,6 +142,16 @@ The table and the C header use the same checked declarations. The table
 covers the root package's ordinary out-of-line exports, including those
 with inline definitions.
 
+To return a [C struct](../spec/SPEC.md#returning-a-c-struct), add
+`value_roots = ["vive_read"]` to `[native]`. Call `vive_read` without
+the trailing result pointer. On success read `out_value` from the returned
+struct. A declaration with refusal results also exposes `refused` and
+the named fields live on that exit. Names come from the public interface,
+even when its implementation renames the slots. Prepared call sites and
+bound calls for the same worker keep their status and pointer interfaces.
+The signature table's
+`results` maps each struct's C spelling to ordered `[member, type]` pairs.
+
 When these exports accept [opaque owners](#own-a-private-record-in-the-caller),
 `owners` lists their C carrier names. The target C compiler fills one
 row per name in `vv_owners_packet_api`. Each row holds three `size_t`
@@ -266,7 +276,7 @@ They expand from the checked catalog each time you build or stage the
 package, so changing a catalog changes the exports. The
 [extension example](../../python/examples/cpython/vive.toml) uses both forms.
 
-The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
+The optional booleans `local`, `inline`, `value_roots`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`
 symbol lists remain additive. Source placement and authority still come
 from `[native].separate` and `[native].trust`. Group order has no effect
@@ -397,7 +407,11 @@ new = { package = "packets", version = "2", path = "../packets-v2" }
 ```
 
 `import old.packet as a` and `import new.packet as b` select different
-declarations. A re-export keeps the identity of the selected declaration.
+declarations. If both keys later resolve to the same version and path,
+both imports still work and refer to the same declarations. The
+[scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
+traces each visible dependency to a manifest selection.
+A re-export keeps the identity of the selected declaration.
 Only direct dependencies are available by name. Re-exporting a nominal
 type also preserves its public inherent methods. If `Box` becomes `Cell`
 in a client, `row.read()` still selects the provider’s `Box_read` even
@@ -424,7 +438,9 @@ to list its public templates. The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
 retains its defining file’s bindings for nested invocations. A private
-helper in that file stays private to the provider.
+helper in that file stays private to the provider. The
+[worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
+traces a renamed helper to its admitted declaration by file and name.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules
@@ -3885,9 +3901,16 @@ The [release query](../../scripts/std_contract.py) admits each standard
 module as the sole selection in `std.modules`. It records the public
 declarations available through that selection, including defaults, ordered
 fields and exits, loan origins, generic requirements, method bindings,
-effects, provider trust, static rows and template parameters. A declaration
-can appear under several selectors. To inspect one, run
-`python3 scripts/std_contract.py option`.
+effects, provider trust, static rows and template parameters. Each line
+identifies a selector, a declaration kind and its public name. A `module`
+line records the selector even when it exports no declarations.
+
+A re-export appears under the name callers import. Its procedure facts
+include the defining owner and name in `definition`. A `methods` entry
+lists the inherent methods of an exported type, including those available
+through a type alias. Importing a helper into the module does not publish
+it. To inspect the portable and native CRC32 selections, run
+`python3 scripts/std_contract.py crc32 native.crc32`.
 
 For an exclusive-slice procedure, effect and permission positions count
 the public slots from zero. If the first parameter is an exclusive child
@@ -3910,6 +3933,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 ```
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
+
+For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves the integer requirement because both values fit every carrier. Changing it to 128 excludes `i8`. A stored value must also fit the caller’s interval. If the pinned body stores 3 and 9, the next body can store 5. A checked shift requires a declared width. Wrapping and bit operations also require the full range of the selected width. A promise applies only to its own type parameter and dispatch condition. The checker rechecks each concrete instance. [Integer contract examples](../tests/integration/packages/import_contracts.py)
 
 In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
@@ -4232,17 +4257,15 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
-With `types Tree: Key`, the cache tracks the selected `TreeKey`
-and the local spelling `Key`. Adding `OtherKey` leaves the selection
-unchanged. The same rule applies to procedure selections such as
-`calls tree: lookup`.
+With `import tree (TreeKey as Key, tree_lookup as lookup)`, the
+client uses the chosen type and procedure. Adding `OtherKey` leaves
+both selections unchanged.
 
-A call such as `counter.step()?` can depend on which interfaces
-provide `step` for the type of `counter`. The cache records the
-matching interfaces, even if the set is empty. Adding one can
-select a different procedure. Adding two with the same method
-can make the call ambiguous. In either case Vive rechecks the
-caller. Aliases use the underlying type, including type arguments.
+An explicit `methods tree.step` selects the declaration for
+`counter.step()?`. Without a selection, an inherent method belongs
+to the module that declares the nominal type. An alias retains that
+identity. Adding another interface to a dependency cannot switch
+the client's receiver call.
 [Example and edit test](../tests/integration/packages/import_methods.py)
 
 The disk cache stores each procedure's checked frame and inputs together.

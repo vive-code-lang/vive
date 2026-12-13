@@ -19,6 +19,7 @@ def FitsFailure (p : Schema) (x : Parameter) :=
 
 structure Legal (p : Schema) : Prop where
   unshadowed : ∀ x ∈ p.added, x.name ∉ p.inputs.filterMap (·.inputPath.head?)
+  trailingResults : ∀ x ∈ p.outputs.dropWhile (·.defaultValue?.isNone), x.defaultValue?.isSome
   success : ∀ x ∈ p.outputs, FitsSuccess p x
   error : ∀ x ∈ p.errors, FitsFailure p x
   allocated : ((p.declared ++ p.added).map Parameter.name).Nodup
@@ -50,12 +51,12 @@ private theorem distinct_iff : Reads (Schema.distinctNames site kind names) s u 
 
 theorem validate_iff : Reads (Schema.validate p site) s u t ↔ Legal p ∧ s = t := by
   cases u
-  simp [Schema.validate,Std.HashSet.contains_ofList,each_iff,reads_ite,success_iff,error_iff,distinct_iff,and_assoc,exists_and_left]
+  simp [Schema.validate,Schema.trailingDefaults,Std.HashSet.contains_ofList,each_iff,reads_ite,success_iff,error_iff,distinct_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨fresh,success,error,allocation,outputs,failure,ret,rfl⟩
-    exact ⟨⟨by simpa using fresh,success,error,by simpa using allocation,outputs,failure,ret⟩,rfl⟩
+  · rintro ⟨fresh,results,success,error,allocation,outputs,failure,ret,rfl⟩
+    exact ⟨⟨by simpa using fresh,results,success,error,by simpa using allocation,outputs,failure,ret⟩,rfl⟩
   · rintro ⟨h,rfl⟩
-    exact ⟨by simpa using h.unshadowed,h.success,h.error,by simpa using h.allocated,h.outputs,h.failure,h.returned,rfl⟩
+    exact ⟨by simpa using h.unshadowed,h.trailingResults,h.success,h.error,by simpa using h.allocated,h.outputs,h.failure,h.returned,rfl⟩
 
 theorem Legal.inputs (h : Legal s) : (s.declared.map Parameter.name).Nodup := by
   have n := h.allocated

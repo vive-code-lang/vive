@@ -54,7 +54,7 @@ def Recognized (p : Checked) (q : CheckedProc) : FrameOrigin → Prop
 
 def certify (p : Checked) (q : CheckedProc) : (o : FrameOrigin) → Result (PLift (Recognized p q o))
   | .resident s .. => editor s p q
-  | .authored => .ok ⟨True.intro⟩
+  | .authored | .siblings .. => .ok ⟨True.intro⟩
   | .octets _ sig => if h : RetainsOctets sig q then .ok ⟨h⟩ else .error "different octet editor frame"
   | .relay r => if h : Retains r q then .ok ⟨h⟩ else .error "different resident forwarding frame"
   | .adapter _ => .ok ⟨True.intro⟩

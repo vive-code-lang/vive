@@ -40,7 +40,8 @@ def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) 
     t = s.appendFrame group ∧ row.after.advance skip = stop
 
 def UsesBody (ctx : Context) (r : Row) :=
-  ¬(headerAt ctx r).declaration.isTypedAssembly ∧ (headerAt ctx r).declaration.words.head? ≠ some "extern"
+  ¬((headerAt ctx r).declaration.isTypedAssembly || (Vive.Source.RowHead.begins r.slice ["implements"] &&
+    (Vive.Source.lineTokens r.slice)[2]? == some "in")) ∧ (headerAt ctx r).declaration.words.head? ≠ some "extern"
 
 private theorem apply_body (ctx : Context) (s : State) (r : Row)
     (ordinary : UsesBody ctx r) (h : indented r = (code,stop)) :

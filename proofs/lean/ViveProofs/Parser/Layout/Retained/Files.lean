@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Files
-import ViveProofs.Parser.Layout.Retained.Pending
+import ViveProofs.Parser.Layout.Retained.Dispatch
 
 /-! Logical sources returned by the whole-program file catalog are
     tied to a checked worker at its defining file. The retained text
@@ -31,16 +31,8 @@ theorem Captured.atWorker (h : Captured snapshot file proc codes resolve worker)
   rw [names,families]
   exact ⟨line,header,parent,key,origin,route⟩
 
-theorem Registered.atWorker (h : Registered unit file proc worker) (same : bare worker = bare s) :
-    Registered unit file proc s := by
-  unfold Registered at h ⊢
-  rw [same] at h
-  exact h
-
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {}) (files.frameImports.getD file {}).tables
-
-abbrev SnapshotReader := FramedText → String → String → Frame.Source → Prop
 
 theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
     (same : bare worker = bare s) : FromText snap file target.name s := by

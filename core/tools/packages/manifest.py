@@ -44,6 +44,15 @@ def check_language(path, package):
             raise ValueError(f"{path} requires Vive {minimum} or later, found {release}.")
 
 
+def public_names(identity, logical, field):
+    """Pair each public spelling with its defining symbol, including reexports."""
+    for m in logical.values():
+        if m["package"] == identity:
+            prefix = m["module"] + "." if m["module"] else ""
+            for label, symbol in m[field].items():
+                yield prefix + label.removeprefix(".."), symbol
+
+
 def exported_member(pkg, image, name):
     module, _, label = name.rpartition(".")
     api = image.get("logical", {}).get(pkg.identity + "/" + module)
@@ -129,9 +138,12 @@ def worker_groups(path, entries):
     return groups
 
 
+EXPORT_OPTIONS = ("inline", "local", "value_roots", "call_sites", "bound_calls")
+
+
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
-    placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
+    placement = {k: list(native.get(k, [])) for k in EXPORT_OPTIONS}
     if isinstance(entries, dict):
         if any("::*" in n for n in entries):
             raise ValueError(f"{path}: catalog selectors belong in [[exports]].procedures")
@@ -206,6 +218,7 @@ class Package:
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
     contract: str | None = None
+    value_roots: list = field(default_factory=list)
     call_sites: list = field(default_factory=list)
     bound_calls: list = field(default_factory=list)
     reborrow: dict = field(default_factory=dict)

@@ -15,7 +15,6 @@ instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/
 structure FrameSource where
-  localNames : LocalNames.Scope := {}
   expansion : Option Surface.Frame.Expansion := none
   headers : Bodies.Headers := {}
   interfaces : Bodies.Interfaces := {}

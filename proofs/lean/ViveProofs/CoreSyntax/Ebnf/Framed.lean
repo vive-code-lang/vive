@@ -11,6 +11,14 @@ open Grammar.Rule (ref)
 open Types (Each)
 open Vive.Source (Signature)
 
+theorem Written.authority (a : Option Bool) : Written g MethodRules.authority (Header.authorityWords a) := by
+  cases a with
+  | none => exact Written.absent
+  | some b =>
+    cases b
+    · exact (Written.lit "!{}").right.present
+    · exact (Written.lit "!{spawn}").left.present
+
 private theorem lexical (h : vocabulary.token k w) : clauses.token k [w] := by
   by_cases a : k = "TYPED-SLOTS"; · subst k; contradiction
   by_cases b : k = "LIVE-NAMES"; · subst k; contradiction

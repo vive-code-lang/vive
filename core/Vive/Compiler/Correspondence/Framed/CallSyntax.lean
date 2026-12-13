@@ -76,6 +76,7 @@ structure NamedInput where
   first : String
   ready : String
   grant? : Option Grant := none
+  deriving Inhabited
 
 def NamedInput.slot (x : NamedInput) := (x.grant?.bind Grant.opened?).getD x.actual
 

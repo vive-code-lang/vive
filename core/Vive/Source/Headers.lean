@@ -31,7 +31,6 @@ def privateDefaults (defaults : Frame.PlaceTypes) (overlays : Overlays) (line : 
 structure Context extends HeaderBindings where
   file : Option String
   exportedOnly : Bool
-  owned : LocalNames.OwnedTypes := {}
   locate : Line → Line
   hidden : Std.HashSet Nat
   imported : Frame.Codes := {}
@@ -95,7 +94,7 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
-  let resolve := fun n => ctx.types.getD n (ctx.owned.name d.header.number n)
+  let resolve := fun n => ctx.types.getD n n
   let d := {d with header := LocalNames.nameCodes resolve d.header}
   let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.types.bindings
   let mut tables := if d.exported then s.tables else s.privateTables
@@ -180,9 +179,11 @@ def assemblyPrefix (ts : Array Token) :=
 /-- Braced modules consume the opening delimiter before reading a signature.
     Braces after the inline body marker can enclose a static expression. -/
 def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
+  if let some t := tokens[tokens.size-2]? then
+    if t.text == "=>" then failAt path t.toSite "S_SYNTAX" "expected an expression after '=>'"
   let some i := tokens.findIdx? (·.text == "{") | return ()
   if tokens[i-1]!.text == "!" then return ()
-  if (Frame.Logical.bodyMarker? tokens true).any (· < i) then return ()
+  if (Frame.Logical.bodyMarker? tokens).any (· < i) then return ()
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
 
@@ -244,7 +245,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let some arithmetic := Frame.arithmeticMode? slice
       | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
     return {s with arithmetic}
-  if LocalNames.starts slice then return s
+  if LocalNames.starts slice then
+    return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
   if starts ["pub","table"] then return {s with tables := addTable s.tables (catalogWords slice)}
   if starts ["table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice)}

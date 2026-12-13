@@ -74,11 +74,14 @@ def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit :=
 
 def read (run : Option String → Compile Forward) : Compile Token := do
   let b ← syntaxP binding
+  if let some t := b.params.back? then
+    if t.text == "=>" then problem t "expected an expression after '=>'"
   let t := b.key
   let parent ← get
   if b.selection?.isNone && parent.scope.contains t.text then problem t s!"duplicate local '{t.text}'"
   let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+  if b.selection?.isNone then liftM <| Callable.checkName site t.text
   let env ← b.spec.mapM (Environment.resolve site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical.get! ty? env worker)

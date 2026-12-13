@@ -140,7 +140,7 @@ theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
-  resolve Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
+  unfold Vive.Surface.Parser.subscript Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
+  resolve seqLeft_eq_bind, Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
 
 end ViveProofs.Parser.Total

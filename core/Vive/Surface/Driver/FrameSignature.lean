@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Fresh
+import Vive.Identifier.Qualified
 import Vive.Frontend.Header
 import Vive.Source.Targets
 import Vive.Surface.Frame.Family.Collection
@@ -169,24 +170,35 @@ def templateSchema (f : DeclarationFamily) : Json :=
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
 
-private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
+/-- The source of an imported name may differ from its defining file. -/
+structure TemplateInfo where
+  name : String
+  family : DeclarationFamily
+  scope : String
+  imported? : Option String := none
+
+def importTarget (moduleName name : String) :=
+  Identifier.short moduleName ++ "." ++ Identifier.short name
+
+def TemplateInfo.report (row : TemplateInfo) : Json :=
+  let f := row.family
   let (file,line,column) := f.declarationSite
+  let target := row.imported?.elim row.name fun m => importTarget m row.name
   let (form,call) := match f.inputs? with
-    | some _ => ("splice",Logical.publicKey name)
+    | some _ => ("splice",Logical.publicKey target)
     | none =>
       let form := if f.statements then "expand" else "instantiate"
-      let args : List String := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun (p : TemplateFormal) => Family.unbraced p.key
-      (form," ".intercalate (form :: name :: args))
+      let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
+      (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
+  let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
   (templateSchema f).mergeObj <| Json.mkObj [
-    ("name",name), ("scope",scope),
+    ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
-    ("calls",.arr #[Json.mkObj [("form",form),("text",call)]])]
+    ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]
 
-def withTemplates (report : Json) (forms : List (String × DeclarationFamily))
-    (scope : DeclarationFamily → String) : Json :=
+def withTemplates (report : Json) (forms : List TemplateInfo) : Json :=
   if forms.isEmpty then report else
-    let ordered := forms.mergeSort (·.1 ≤ ·.1)
-    let rows := ordered.toArray.map fun (name,f) => templateReport (scope f) name f
-    report.setObjVal! "templates" (.arr rows)
+    let ordered := forms.mergeSort (·.name ≤ ·.name)
+    report.setObjVal! "templates" (.arr (ordered.toArray.map TemplateInfo.report))
 
 end Vive.Surface.Driver

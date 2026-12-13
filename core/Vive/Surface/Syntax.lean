@@ -60,8 +60,41 @@ def Parser.projectedArgument (gap : Token) : Parse Expr := do
   return .field (← Parser.rangeSource) gap
 
 def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
-  if logical && (← peek).text == ".." then return some (← take)
+  let t ← peek
+  if logical && (t.text == ".." || t.text == "..=") then return some (← take)
   return none
+
+/-- A window carries one offset and either a count or a marked endpoint. -/
+inductive Subscript where
+  | index (position : Expr)
+  | window (first count : Expr)
+
+def Subscript.select (base : Expr) (site : Site) : Subscript → Expr
+  | .index i => .index base site i
+  | .window i n => .window base site i n
+
+@[inline] def Parser.subscript (logical : Bool) (read : Parse Expr) : Parse Subscript := do
+  let interval (dots : Token) (first : Expr) := do
+    let stop ← if (← peek).text == "]" then do
+      unless dots.text == ".." do syntaxError dots "an inclusive window needs a last index"
+      pure (.name dots)
+    else read
+    pure (Subscript.window first (.windowExtent dots first stop))
+  if let some dots ← windowPrefix? logical then return ← interval dots (.literal dots 0)
+  if logical && (← peek).text == "@" then
+    let marker ← take
+    return .index (.unary marker (← read))
+  let first ← read
+  if let some dots ← windowPrefix? logical then return ← interval dots first
+  if ← accept (if logical then "," else "..") then return .window first (← read)
+  return .index first
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.subscript_mono {γ : Type} [PartialOrder γ]
+    (logical : Bool) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.subscript logical (read k)) := by
+  unfold Parser.subscript
+  repeat' first | assumption | apply monotone_const | monotonicity
 
 @[inline] def Parser.selectMember (base : Expr) (field : Token) (logical : Bool)
     (read : Parse Expr) : Parse Expr := do
@@ -217,21 +250,8 @@ mutual
         lhs ← Parser.selectMember lhs (← identifier) logical (Parser.argument logical)
       else if next.text == "[" then
         discard take
-        if let some dots ← Parser.windowPrefix? logical then
-          let count ← if (← peek).text == "]" then pure (.name dots) else expression
-          lhs := .window lhs next.toSite (.literal dots 0) count
-        else if logical && (← peek).text == "@" then
-          let marker ← take
-          lhs := .index lhs next.toSite (.unary marker (← expression))
-        else
-          let first ← expression
-          if let some dots ← Parser.windowPrefix? logical then
-            let stop ← if (← peek).text == "]" then pure (.name dots) else expression
-            lhs := .window lhs next.toSite first (.windowEnd dots stop)
-          else if ← accept (if logical then "," else "..") then
-            lhs := .window lhs next.toSite first (← expression)
-          else lhs := .index lhs next.toSite first
-        expect "]"
+        let sub ← Parser.subscript logical expression <* expect "]"
+        lhs := sub.select lhs next.toSite
       else if next.text == "?" then lhs := .propagate (← take) lhs
       else break
     return lhs
