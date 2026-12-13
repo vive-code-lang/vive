@@ -46,6 +46,7 @@ theorem Rules.header_iff (r : Rules g) : Accepts g (ref "table-header") ws ↔ P
     refine ⟨marker pub,_,List.append_assoc ..,prefix_,_,rfl,name,_,rfl,valid,_,opts,rfl,⟨s,w,rfl,label⟩,rest⟩
 
 theorem simple (h : HeaderForm hd n w) : Prelude (Vive.Source.sourceHeader hd) := by
+  simp only [HeaderForm,Physical.Tables.WorkerName,Bool.false_eq_true,false_and,or_false] at h
   rcases h with ⟨s,rfl|rfl,label,name⟩
   · exact ⟨true,n,s,w,[],rfl,name,label,.inl rfl⟩
   · exact ⟨false,n,s,w,[],rfl,name,label,.inl rfl⟩
