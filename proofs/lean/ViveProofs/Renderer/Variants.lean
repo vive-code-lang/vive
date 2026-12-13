@@ -61,6 +61,7 @@ theorem emitted {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.de
   rename_i name args named
   split at next <;> try contradiction
   rename_i variant declared
+  rw [Checked.findRecord?_eq] at declared
   refine ⟨ty,name,args,variant,typed,named,declared,?_⟩
   cases take <;> exact (Except.ok.inj next).symm
 

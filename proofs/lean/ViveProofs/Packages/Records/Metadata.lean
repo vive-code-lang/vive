@@ -23,7 +23,7 @@ private theorem alignment (h : Keeps ts keep) :
   intro t ht s
   cases t <;> try rfl
   rename_i n args
-  simp only [restrict,find_select (h n args ht)]
+  simp only [Checked.findRecord?_eq,restrict,find_select (h n args ht)]
 
 private theorem tags (h : Keeps ts keep) :
     (Native.Layout.fromTypes (restrict p keep) ts c).nullable = (Native.Layout.fromTypes p ts c).nullable := by
