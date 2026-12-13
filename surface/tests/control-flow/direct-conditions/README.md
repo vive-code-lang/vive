@@ -1,8 +1,8 @@
 # Direct statement conditions
 
-For `if a < b` and `while a < b`, the compiler can branch on the comparison directly. Producing a Boolean value, storing it and testing it again would add a join. This lowering still evaluates the operands once in source order, so a trap in the left operand prevents effects in the right operand. A comparison used as a value must still produce its Boolean result. [Contract](CONTRACT.md) · [Source](source.vive) · [Evaluation rules](../../../spec/SPEC.md#vc-002)
+For `if a < b` and `while a < b`, the compiler can branch on the comparison directly. Producing a Boolean value, storing it and testing it again would add a join. This lowering still evaluates the operands once in source order, so a trap in the left operand prevents effects in the right operand. A comparison used as a value must still produce its Boolean result. [Contract](CONTRACT.md) · [Typed example](typed.vive) · [Original source](source.vive) · [Evaluation rules](../../../spec/SPEC.md#vc-002)
 
-From the repository root after `./dev build`, check the current statement lowering. The frozen 35 histories cover six comparisons, zero and maximum loop endpoints, partial writes, traps and propagation of `Err(0)`. [Compiler tests](../../component/test_direct_conditions.py) · [Expected histories](CASES.json)
+From the repository root after `./dev build`, check the current statement lowering and replay the 35 original histories. They cover six comparisons, zero and maximum loop endpoints, partial writes, traps and propagation of `Err(0)`. The typed Reference reader rejects `n = 256` for `walk` before the call because `N` ends at 255. The other 34 cases compare the status, typed result and edited bytes. [Compiler tests](../../component/test_direct_conditions.py) · [Expected histories](CASES.json)
 
 ```sh
 python3 -m unittest surface.tests.component.test_direct_conditions

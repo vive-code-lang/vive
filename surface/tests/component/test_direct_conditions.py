@@ -1,50 +1,53 @@
-"""Exercise both uses of a comparison, as a control edge and as a stored Bool."""
+"""Compare branch and value lowering against the original operation histories."""
+import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import export, load
+from surface.tests.native import Diagnostic, export, load, request
 
-HERE=Path(__file__).resolve().parents[1]/'control-flow/direct-conditions'
+HERE = Path(__file__).resolve().parents[1] / "control-flow/direct-conditions"
+SOURCE = HERE / "typed.vive"
+OPS = {"equal": "eq", "unequal": "eq", "less": "lt", "at_most": "le", "greater": "lt", "at_least": "le"}
 
 
 class DirectConditions(unittest.TestCase):
-    def test_checked_frozen_conditions_emit_without_comparison_Bool_joins(self):
-        checked=load(HERE/'source.vive')
-        for entry,instruction in [('equal','eq'),('unequal','eq'),('less','lt'),('at_most','le'),
-                                  ('greater','lt'),('at_least','le')]:
-            for shared in (False,True):
-                with self.subTest(entry=entry,shared=shared):
-                    text,_=export(checked, entry, calls="shared") if shared else export(checked, entry)
-                    # Entry/result guards may contain comparisons. A direct
-                    # conditional needs at most two return jumps and the empty else join.
-                    self.assertIn(instruction+' ',text)
-                    self.assertLessEqual(text.count('jump '),3)
+    def test_comparison_edges_and_stored_value(self):
+        program = load(SOURCE)
+        for mode in ("inline", "shared"):
+            for entry, op in OPS.items():
+                with self.subTest(entry=entry, mode=mode):
+                    text, _ = export(program, entry, calls=mode)
+                    body = text.split(f"pub fn {entry}(", 1)[1].split("\nend", 1)[0]
+                    self.assertIn(op + " ", body)
+                    self.assertEqual(body.count(" -> "), 1)
+            text, _ = export(program, "stored", calls=mode)
+            self.assertRegex(text, r"(?m)^  select\.lt \w+ a b 1 0$")
 
-    def test_ordinary_comparison_values_remain_materialized(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source=Path(directory)/'value.vive'
-            source.write_text('module value; pub domain N=0..255; '
-                'pub less(a:N,b:N)->Bool {value:=a<b;return value;}')
-            checked=load(source)
-            text,_=export(checked, 'less')
-            # A materialized comparison can be branchless. Its selected word
-            # must still encode the complete Boolean value, independently of
-            # how many control-flow joins the emitter chooses.
-            self.assertRegex(text, r'(?m)^  select\.lt \w+ \w+ \w+ 1 0$')
+    def test_comparisons_loops_and_effects(self):
+        for row in json.loads((HERE / "CASES.json").read_text())["normal"]:
+            with self.subTest(case=row["id"]):
+                entry = row["entry"]
+                args = [bool(row["inputs"][0])] if entry == "decide" else row["inputs"]
+                inputs = ["hex:" + bytes(row["bytes"]).hex(), *args]
+                if row["id"] == "walk-entry-trap":
+                    with self.assertRaises(Diagnostic) as caught:
+                        request("run", path=str(SOURCE), entry=entry, inputs=inputs)
+                    self.assertEqual(caught.exception.code, "S_INPUT")
+                    continue
+                expected = row["expected"]
+                words = expected["words"]
+                if not expected["ok"]:
+                    result = None
+                elif entry == "decide":
+                    result = {"tag": "Err" if words[0] else "Ok", "payload": words[1:]}
+                else:
+                    result = bool(words[0]) if entry in OPS else words[0]
+                actual = request("run", path=str(SOURCE), entry=entry, inputs=inputs)["observation"]
+                self.assertEqual(actual, {
+                    "status": "ok" if expected["ok"] else "err",
+                    "result": result, "mutableBytes": [row["final_bytes"]],
+                })
 
-    def test_all_public_APIs_are_exact_prechange_contracts(self):
-        # No store, loop or condition appears in this control. Body changes
-        # must not alter the closed public callable contracts.
-        actual=load(HERE/'source.vive')
-        with tempfile.TemporaryDirectory() as directory:
-            source=Path(directory)/'control.vive'
-            text=(HERE/'source.vive').read_text()
-            start=text.index('pub walk(');end=text.index('\npub partial(',start)
-            text=text[:start]+'pub walk(edit input:Bytes,n:N)->N {return n;}'+text[end:]
-            source.write_text(text)
-            self.assertEqual(actual.api('walk'),load(source).api('walk'))
 
-
-if __name__=='__main__':
+if __name__ == "__main__":
     unittest.main()

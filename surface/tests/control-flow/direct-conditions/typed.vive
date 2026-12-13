@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub domain N = 0..=255
+domain Small = 0..=3
+
+static for name op in [equal ==, unequal !=, less <, at_most <=, greater >, at_least >=]
+  pub fn {name}(edit input:mutbytes, a b:N):bool
+    if a {op} b return true
+    return false
+
+pub fn stored(a b:word):word
+  value:word := a < b
+  return value
+
+pub fn walk(edit input:mutbytes, n:N):N
+  i:N := 0
+  while i < n
+    i += 1
+  return i
+
+pub fn partial(edit input:mutbytes, n:word):word
+  i:Small := 0
+  while word(i) < n
+    input[word(i)] = u8(i)
+    i += 1
+  return word(i)
+
+fn left(edit input:mutbytes, value:N):N
+  input[0] = u8(input[0]) + 1
+  return value
+
+fn right(edit input:mutbytes, value:N):N
+  input[1] = u8(input[0]) + u8(input[1])
+  return value
+
+pub fn effects(edit input:mutbytes, a b:N):u8
+  if left(edit input, a)? < right(edit input, b)?
+    return u8(input[0])
+  return u8(input[1])
+
+fn value(edit input:mutbytes, failed:bool):Result<u8,u8>
+  input[0] = 7
+  return if failed then Err(0) else Ok(u8(input[0]))
+
+pub fn decide(edit input:mutbytes, failed:bool):Result<u8,u8>
+  match value(edit input, failed)?
+    Err(code) => return Err(code)
+    Ok(x) => return Ok(if x < 5 then 1 else 2)
