@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub resource Clean handle:word
+pub resource Dirty handle:word
+pub resource Uncertain handle:word
+pub sealed variant WriteState = Cleaned clean:Clean | DirtyLeft dirty:Dirty code:word | NoReceipt uncertain:Uncertain code:word
+
+extern c fn open(index:word) -> handle data:word ! data = wp_open
+extern c fn queue_data(handle a b:word) -> data:word ! data = wp_queue
+extern c fn outcome(handle:word) -> tag code:word = wp_flush_outcome
+extern c fn close(handle:word) -> data:word ! data = wp_close
+extern c fn discard(handle:word) -> data:word ! data = wp_discard
+extern c fn release(handle:word) -> data:word ! data = wp_release_unknown
+
+pub fn open_writer(index:word) -> owner:Clean, data:word ! data
+  invoke open index handle data ?
+  return Clean(handle),data
+
+pub fn queue(take owner:Clean, a b:word) -> next:Dirty ! owner data:word
+  unpack owner handle
+  match try queue_data(handle,a,b)
+    ok(_) => return Dirty(handle)
+    err(error) => fail Clean(handle), error
+
+pub fn flush_outcome(take owner:Dirty):WriteState
+  unpack owner handle
+  tag, code := outcome(handle)?
+  if tag == 0 return Cleaned(Clean(handle))
+  if tag == 1 return DirtyLeft(Dirty(handle),code)
+  return NoReceipt(Uncertain(handle),code)
+
+pub fn close_clean(take owner:Clean) -> data:word ! data
+  unpack owner handle
+  return close(handle)?
+
+pub fn discard_dirty(take owner:Dirty) -> data:word ! data
+  unpack owner handle
+  return discard(handle)?
+
+pub fn release_unknown(take owner:Uncertain) -> data:word ! data
+  unpack owner handle
+  return release(handle)?

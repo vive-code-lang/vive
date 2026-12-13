@@ -6,7 +6,7 @@ from surface.tests.fixtures.iteration_cleanup import OUTCOMES, SOURCE, replay, r
 
 class IterationLocalOutcomes(unittest.TestCase):
     def test_ordinary_and_simultaneous_errors_publish_one_complete_report(self):
-        replay(self, OUTCOMES, 'observe_report', 'vive_iteration_report_run')
+        replay(self, OUTCOMES)
         both = dict(open_error_at=4, read_error_at=1, close_error_at=1)
         self.assertEqual(run(SOURCE, 'run', [3, 0], script=both),
                          dict(status='ok', result=dict(tag='Err', payload=[6])))

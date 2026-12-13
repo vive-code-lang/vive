@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "../iteration-local-owners/provider.vive" (Reader, iteration_open, iteration_read, iteration_close)
+
+pub sealed variant ReaderStep = Data reader:Reader value:word | End reader:Reader | Fault reader:Reader code:word
+
+pub fn iteration_split(edit reader:Reader, kind:word) -> data:word ! data
+  invoke iteration_read reader data ?
+
+pub fn iteration_step(take reader:Reader, kind:word):ReaderStep
+  if try invoke iteration_split(reader,kind,data)
+    if kind == 1 return End(move reader)
+    return Data(move reader,data)
+  return Fault(move reader,data)

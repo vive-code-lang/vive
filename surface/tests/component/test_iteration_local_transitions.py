@@ -1,168 +1,90 @@
-"""Direct checked same-family transition matches inside an iteration."""
-from contextlib import contextmanager
-import json
-from pathlib import Path
-import tempfile
+"""An iteration transfers its owner to the selected arm of the actual producer."""
+from importlib import import_module
+import re
 import unittest
 
-from surface.tests.fixtures.core import CoreTestCase, provider_interface
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.native import Diagnostic, Provider, load
+from surface.tests.fixtures.iteration_cleanup import (
+    OWNERS, ROOT, cases, check_histories, forms, reader_actors, reader_controls,
+)
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/resources/iteration-local-transitions'
-sources = load_fixture('iteration_transition_sources', PACKET / 'sources.py')
-split = load_fixture('iteration_split_discriminator', PACKET / 'split_discriminator.py')
-producer = load_fixture('iteration_producer_discriminator', PACKET / 'producer_discriminator.py')
-
-
-class IterationLocalTransitions(CoreTestCase):
-    @contextmanager
-    def checked(self, text, *, legacy=False, provider_source=None):
-        with tempfile.TemporaryDirectory() as directory:
-            graph = Path(directory)
-            provider_path = graph/'provider.vive'
-            provider_path.write_text(provider_source if provider_source is not None else
-                ((ROOT/'surface/tests/resources/count-iteration/preserved/provider.vive').read_text()
-                 if legacy else sources.native_provider(ROOT)))
-            provider = Provider.for_source(provider_path, provider_interface(provider_path),
-                                           output_directory=graph)
-            source_path = graph/'source.vive'
-            source_path.write_text(text)
-            yield load(source_path, provider, source=text), graph
-
-    def test_count_while_and_unrolled_keep_exact_api_and_actual_core(self):
-        apis = []
-        for treatment in ('count', 'while', 'unrolled'):
-            with self.subTest(treatment=treatment), self.checked(sources.source(treatment)) as (checked, graph):
-                api = checked.api('run')
-                self.assertEqual(api['functions']['run'], {
-                    'parameters': [['limit', 'Count'], ['mode', 'Mode']],
-                    'result': {'Result': ['Total', 'Code']}})
-                self.assertEqual(api['domains'], {'Count':[0,3], 'Mode':[0,3], 'Total':[0,255], 'Code':[0,63]})
-                self.assertNotIn('Step', api.get('sums', {}))
-                apis.append(api)
-                self.check_exports(checked, graph)
-        self.assertEqual(apis[0], apis[1])
-        self.assertEqual(apis[0], apis[2])
-
-    def test_loop_local_duties_must_be_discharged(self):
-        negatives = json.loads((PACKET/'NEGATIVES.json').read_text())
-        for kind in negatives['ids']:
-            with self.subTest(case=kind):
-                if kind in {'stored-binding', 'nested-body'}:
-                    with self.checked(sources.negative_source(kind)):
-                        pass
-                    continue
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked(sources.negative_source(kind)):
-                        pass
-                self.assertIn(caught.exception.code, (
-                    'S_RESOURCE', 'S_SCOPE', 'S_LIBRARY', 'S_TYPE',
-                    'S_SIGNATURE', 'S_UNSUPPORTED', 'S_VISIBILITY'))
-                self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
-
-    def test_taking_relay_preserves_stored_provider_outcomes(self):
-        helper = '''relay_step(take owner:Reader,kind:Kind)->Step {
-          return step_reader(owner,kind);
-        }
-        '''
-        for treatment in ('unrolled', 'count', 'while'):
-            source = sources.source(treatment).replace('pub run(', helper+'pub run(', 1)
-            source = source.replace('match step_reader(h,kind_for(i,mode)) {',
-                                    'match relay_step(h,kind_for(i,mode)) {')
-            with self.subTest(treatment=treatment), self.checked(source) as (checked, graph):
-                self.check_exports(checked, graph)
-
-    def test_unused_historical_owner_sum_has_separate_source_core_admission(self):
-        adoption = json.loads((PACKET/'ADOPTION.json').read_text())
-        rows = json.loads((ROOT/adoption['historical_path']).read_text())['cases']
-        row = next(row for row in rows if row['id'] == adoption['id'])
-        self.assertEqual(row['intended_R1'], adoption['historical'])
-        text, = row['files'].values()
-        with self.checked(text, legacy=True) as (checked, graph):
-            self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
-            self.check_exports(checked, graph)
+PACKET = OWNERS.with_name('iteration-local-transitions')
+SOURCE = PACKET / 'reader.vive'
+READER = SOURCE.read_text()
+recipe = import_module('surface.tests.resources.iteration-local-transitions.sources')
+faults = import_module('surface.tests.resources.iteration-local-transitions.fault_reference')
+split = import_module('surface.tests.resources.iteration-local-transitions.split_discriminator')
 
 
-    def test_split_provider_has_separate_checked_transfer_adoption(self):
-        packet = json.loads((PACKET/'SPLIT-DISCRIMINATOR.json').read_text())
-        provider = split.provider(repo=ROOT)
-        # Positive first: validate actual binding and Core on the same split
-        # provider before checking separately adopted loop admission.
-        with self.checked(split.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
-            actual = checked.observation['providers']['step_reader']
-            expected = packet['physical_provider']
-            self.assertEqual(actual['callee'], expected['callee'])
-            self.assertIsNone(actual['stored'])
-            for name in expected['owner_types_absent']:
-                self.assertNotIn(name, checked.observation['owner_types'])
-            self.assertEqual([{key:formal[key] for key in ('name','type','entry','ok','err')}
-                              for formal in actual['formals']], expected['formals'])
-            self.assertEqual(checked.functions['step_reader']['access'], {'reader':'take'})
-            self.assertEqual(checked.functions['step_reader']['result'], 'Step')
-            self.assertEqual(checked.api('run')['functions']['run'], {
-                'parameters':[['limit','Count'],['mode','Mode']],
-                'result':{'Result':['Total','Code']}})
-            self.check_exports(checked, graph)
-        adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
-        historical = adoption['historical']['split']
-        self.assertEqual(historical['revision'], '0833dc8d7b6faaa7dae359aa5129088c3744e7a7')
-        for treatment in ('count','while'):
-            self.assertEqual(packet['expectations'][treatment]['code'], historical['count_while']['code'])
-            self.assertEqual(packet['expectations'][treatment]['message_contains'], historical['count_while']['message_contains'])
-            # S-OWNER-016 deliberately adopts this active checked split plan;
-            # the exact S015 forecast above is preserved, not relabeled.
-            with self.subTest(treatment=treatment), \
-                    self.checked(split.source(treatment, repo=ROOT), provider_source=provider) as (checked, graph):
-                self.assertIsNone(checked.observation['providers']['step_reader']['stored'])
-                self.assertNotIn('Step', checked.observation['owner_types'])
-                self.assertEqual(checked.api('run')['functions']['run'], {
-                    'parameters':[['limit','Count'],['mode','Mode']],
-                    'result':{'Result':['Total','Code']}})
-                self.check_exports(checked, graph)
+def histories():
+    actors = reader_actors()
+    suite = cases(PACKET)
+    for row in suite['rows'] + suite['required_before_promotion_fault_profiles']:
+        if 'requested_fault' in row:
+            stimulus = row['requested_fault']
+            kind = 2 if 'read_error_at_index' in stimulus else 1
+            script = dict(open_error_at=4, read_error_at=stimulus.get('read_error_at_index', 4), close_error_at=4)
+            actor = row['expected']['actor']
+        else:
+            kind, script = 0, row['script']
+            if 'actor_literal' in row:
+                actor = row['actor_literal']
+            else:
+                actor = actors[row.get('actor_ref', row.get('actor_new_ref'))]
+        provider = faults.source(recipe, script, kind, repo=ROOT) + split.SPLIT_PROC
+        provider = re.sub(r'^(resource |sealed variant |proc )', r'pub \1', provider, flags=re.M)
+        yield row, actor, [*reader_controls(script), kind], provider
 
 
-    def test_active_split_adoption_does_not_derive_from_other_stored_provider(self):
-        packet = json.loads((PACKET/'PRODUCER-DISCRIMINATOR.json').read_text())
-        provider = producer.provider(repo=ROOT)
-        with self.checked(producer.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
-            active = checked.observation['providers'][packet['active_split']['source']]
-            other = checked.observation['providers'][packet['other_stored']['source']]
-            self.assertEqual(active['callee'], packet['active_split']['callee'])
-            self.assertIsNone(active['stored'])
-            self.assertEqual(other['callee'], packet['other_stored']['callee'])
-            self.assertIsNotNone(other['stored'])
-            self.assertEqual(other['stored']['type'], packet['other_stored']['stored_type'])
-            self.assertEqual(other['stored']['copyable'], packet['other_stored']['copyable'])
-            self.assertEqual(checked.functions['mapped_step']['result'], packet['other_stored']['source_result'])
-            self.assertEqual(checked.functions['step_reader']['result'], packet['other_stored']['source_result'])
-            for name, physical in packet['owner_types'].items():
-                self.assertEqual(checked.observation['owner_types'][name], physical)
-            self.assertEqual(checked.api('run')['functions']['run'], {
-                'parameters':[['limit','Count'],['mode','Mode']],
-                'result':{'Result':['Total','Code']}})
-            self.check_exports(checked, graph)
-        adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
-        historical = adoption['historical']['producer']
-        self.assertEqual(historical['revision'], 'cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd')
-        for treatment in ('count','while'):
-            self.assertEqual(packet['expectations'][treatment]['code'], historical['count_while']['code'])
-            self.assertEqual(packet['expectations'][treatment]['message_contains'], historical['count_while']['message_contains'])
-            with self.subTest(treatment=treatment), \
-                    self.checked(producer.source(treatment, repo=ROOT), provider_source=provider) as (checked, graph):
-                # Eligibility now comes from the active split transfer itself;
-                # another producer's mapping remains neither cause nor proof.
-                plans = checked.observation['providers']
-                self.assertIsNone(plans['step_reader']['stored'])
-                self.assertEqual(plans['mapped_step']['stored']['type'], packet['other_stored']['stored_type'])
-                self.assertEqual(plans['mapped_step']['stored']['copyable'], packet['other_stored']['copyable'])
-                for name, physical in packet['owner_types'].items():
-                    self.assertEqual(checked.observation['owner_types'][name], physical)
-                self.assertEqual(checked.api('run')['functions']['run'], {
-                    'parameters':[['limit','Count'],['mode','Mode']],
-                    'result':{'Result':['Total','Code']}})
-                self.check_exports(checked, graph)
+def replay(test, programs, rows):
+    check_histories(test, programs, rows, source=PACKET, host=PACKET / 'host.c',
+                    actor=PACKET / 'actor-fault.c', trusted=OWNERS)
+
+
+class IterationLocalTransitions(unittest.TestCase):
+    def test_stored_transfer_and_taking_relay_select_the_same_owner(self):
+        direct = READER.replace('selected := step(move h,kind)?', 'invoke p.iteration_step h kind selected ?')
+        replay(self, [('direct', direct), *forms(READER, 3)], list(histories()))
+
+    def test_old_and_selected_owners_cannot_be_interchanged(self):
+        end = '''End(next) =>
+          match settle(move next)?
+            Err(code) => return Err(code)
+            Ok(_) => break'''
+        for before, after, reason in [
+            ('updated:Total :=', 'invoke p.iteration_read(h,again) either\n          updated:Total :=',
+             "'h' is not definitely live"),
+            (end, 'End(next) => break', "'next' must be vacant"),
+            (end, 'End(_) => break', "'Reader' has no implicit disposer"),
+            ('step(move h,kind)', 'step(h,kind)', "move h"),
+            ('step(move h,kind)', 'step(edit h,kind)', "move h"),
+            ('Data(next,value)', 'Data(value,next)', 'expected Reader, found word'),
+        ]:
+            with self.subTest(after=after), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=SOURCE, source=READER.replace(before, after))
+
+    def test_same_result_type_does_not_choose_the_producer(self):
+        adapters = '''
+variant Step = Data reader:Reader value:word | End reader:Reader | Fault reader:Reader code:word
+
+fn split(take owner:Reader, kind:word):Step
+  if try invoke p.iteration_split(owner,kind,data)
+    return Data(move owner,data)
+  return Fault(move owner,data)
+
+fn stored(take owner:Reader, kind:word):Step
+  match step(move owner,kind)?
+    Data(next,value) => return Data(move next,value)
+    End(next) => return End(move next)
+    Fault(next,code) => return Fault(move next,code)
+'''
+        rows = {row['id']: (row, actor, controls, model) for row, actor, controls, model in histories()}
+        # Only the stored producer maps the second successful read to End.
+        for producer, case in [('stored', 'End-second'), ('split', 'Data-three')]:
+            source = READER.replace('selected := step', 'selected := ' + producer) + adapters
+            row, actor, controls, model = rows[case]
+            row = dict(row, inputs=[3, 1])
+            replay(self, [(producer, source)], [(row, actor, controls, model)])
 
 
 if __name__ == '__main__':

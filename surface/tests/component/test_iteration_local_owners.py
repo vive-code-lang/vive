@@ -14,7 +14,7 @@ def acquired(body):
 
 class IterationLocalOwners(unittest.TestCase):
     def test_back_edge_and_terminal_paths_with_distinct_readers(self):
-        replay(self, OWNERS, 'observe_result', 'vive_iteration_run')
+        replay(self, OWNERS)
 
     def test_inner_reader_must_be_settled_once_on_each_path(self):
         close = 'invoke p.iteration_close(h,closed) either'

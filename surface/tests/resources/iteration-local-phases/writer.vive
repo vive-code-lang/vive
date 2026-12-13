@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "provider.vive" as p (Clean, Dirty, Uncertain, WriteState)
+import std.result (Result)
+
+pub domain Count = 0..=2
+pub domain Mode = 0..=1
+pub domain Total = 0..=2
+pub domain Code = 0..=63
+domain Byte = 0..=255
+domain Zero = 0
+
+fn byte_for(index:word, mode:Mode):Byte
+  if mode == 1 && index == 1
+    checked := Zero(index)
+  return 17 + Byte(index)
+
+fn close(take owner:Clean):Result<Zero,Code>
+  if try invoke p.close_clean(owner,data)
+    return Ok(Zero(data))
+  return Err(Code(data))
+
+pub fn run(limit:Count, mode:Mode):Result<Total,Code>
+  total:Total := 0
+  for i in 0..word(limit)
+    if try invoke p.open_writer(i,clean,opened)
+      on fail invoke p.close_clean(clean,ignored) either
+      a := word(byte_for(i,mode)?)
+      b := word(Byte(33) + Byte(i))
+      on fail fail
+      if try invoke p.queue(clean,a,b,dirty,refusal)
+        invoke p.flush_outcome dirty selected ?
+        match selected
+          Cleaned(next) =>
+            match close(move next)?
+              Err(code) => return Err(code)
+              Ok(_) => total += 1
+            if i == 0 continue
+          DirtyLeft(next,cause) =>
+            on fail invoke p.discard_dirty(next,ignored) either
+            reason := Code(cause)
+            on fail fail
+            if try invoke p.discard_dirty(next,data)
+              done := Zero(data)
+              total += 1
+              break
+            return Err(Code(data))
+          NoReceipt(next,cause) =>
+            on fail invoke p.release_unknown(next,ignored) either
+            reason := Code(cause)
+            on fail fail
+            if try invoke p.release_unknown(next,data)
+              done := Zero(data)
+              total += 1
+            else
+              return Err(Code(data))
+      else
+        settled := close(move clean)?
+        return Err(Code(refusal))
+    else
+      return Err(Code(opened))
+  return Ok(total)

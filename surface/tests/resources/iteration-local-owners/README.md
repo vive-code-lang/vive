@@ -18,6 +18,29 @@ uses the [handle provider](provider.vive), [C actor](actor.c) and
 [observation entry points](observe.vive). The hosts check the handle
 identities and output canaries.
 
+## Transfer the owner within an iteration
+
+The [reader transition](../iteration-local-transitions/reader.vive) computes
+the next request while the original handle is live. Its
+[provider](../iteration-local-transitions/provider.vive) can retain the reader
+on both exits or take it and return it inside a stored `ReaderStep`. Only the
+stored producer maps a successful read of kind 1 to `End`. The tests select
+each producer and check which handle comes back.
+
+The [writer](../iteration-local-phases/writer.vive) gets the same clean owner
+back if queuing fails. A successful queue transfers a dirty owner to
+`flush_outcome`. Its [returned state](../iteration-local-phases/provider.vive)
+determines which terminal to call. If a selected error code is out of range,
+the refusal handler still releases the owner for that phase.
+
+```sh
+python3 -m unittest surface.tests.component.test_iteration_local_transitions surface.tests.component.test_iteration_local_phases
+```
+
+These tests compare [reader events](../iteration-local-transitions/CASES.json)
+and [writer events and final states](../iteration-local-phases/CASES.json)
+with independent scripts. The actors model handles in memory.
+
 ## Earlier admission study
 
 The following notes describe the [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/iteration-local-owners).

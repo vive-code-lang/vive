@@ -1,114 +1,69 @@
-"""Private phase admission uses actual split/stored transfer facts and terminals."""
-from contextlib import contextmanager
-import json
-from pathlib import Path
-import tempfile
+"""Consume each generation using the terminal of its actual selected phase."""
+from importlib import import_module
+import re
 import unittest
 
-from surface.tests.fixtures.core import CoreTestCase, provider_interface
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.native import Diagnostic, Provider, load
-from surface.tools import context
+from surface.tests.fixtures.iteration_cleanup import OWNERS, cases, check_histories, forms
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/resources/iteration-local-phases'
-sources = load_fixture('iteration_private_phases', PACKET / 'source_corrections.py')
-finalizers = load_fixture('iteration_phase_bad_terminal', PACKET / 'finalizer_outputs.py')
-CASES = json.loads((PACKET/'CASES.json').read_text())
-ADOPTION = json.loads((PACKET/'ADOPTION.json').read_text())
+PACKET = OWNERS.with_name('iteration-local-phases')
+SOURCE = PACKET / 'writer.vive'
+WRITER = SOURCE.read_text()
+model = import_module('surface.tests.resources.iteration-local-phases.reference')
 
 
-class IterationLocalPhases(CoreTestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.provider_text = sources.native_provider()
-        cls.provider_interface = provider_interface(PACKET/'provider-native.vive')
+def histories():
+    for row in cases(PACKET)['rows']:
+        script, expected = row['script'], row['expected']
+        actor = {key: expected[key] for key in ('events', 'instances')}
+        # This packet records the raw caller storage even on refusal.
+        result = dict(ok=expected['ok'], raw_words=expected['words'], elements_held=0,
+                      words=expected['words'] if expected['ok'] else [])
+        provider = re.sub(r'^(resource |sealed variant |proc (?!raw_))', r'pub \1', model.source(script), flags=re.M)
+        yield dict(row, expected=result), actor, [model.SCRIPTS[script['second']]], provider
 
-    @contextmanager
-    def checked(self, text, *, bad_provider=False):
-        with tempfile.TemporaryDirectory() as directory:
-            graph = Path(directory)
-            library = graph/'provider.vive'
-            library.write_text(finalizers.provider(repo=ROOT) if bad_provider else self.provider_text)
-            interface = provider_interface(library) if bad_provider else self.provider_interface
-            provider = Provider.for_source(library, interface, output_directory=graph)
-            entry = graph/'source.vive'
-            entry.write_text(text)
-            yield load(entry, provider, source=text), graph
 
-    def assert_api(self, checked):
-        api = checked.api('run')
-        self.assertEqual(api['functions']['run'], {
-            'parameters':[['limit','Count'],['mode','Mode']],
-            'result':{'Result':['Total','Code']}})
-        self.assertEqual(api['domains'], {'Count':[0,2], 'Mode':[0,1], 'Total':[0,2], 'Code':[0,63]})
-        self.assertNotIn('resources', api)
-        self.assertNotIn('sums', api)
-        return api
+class IterationLocalPhases(unittest.TestCase):
+    def test_selected_writer_phase_controls_settlement_on_every_path(self):
+        check_histories(self, forms(WRITER, 2), list(histories()), source=PACKET,
+                        host=PACKET / 'host.c', actor=PACKET / 'actor.c', trusted=PACKET)
 
-    def test_count_while_and_unrolled_preserve_exact_api_transfer_and_core(self):
-        apis = []
-        for treatment in ('unrolled','count','while'):
-            with self.subTest(treatment=treatment), self.checked(sources.source(treatment)) as (checked, graph):
-                apis.append(self.assert_api(checked))
-                for source, physical in (('WriterClean','Clean'),('WriterDirty','Dirty'),('WriterUncertain','Uncertain')):
-                    self.assertEqual(checked.observation['owner_types'][source], physical)
-                self.assertIsNone(checked.observation['providers']['queue']['stored'])
-                self.assertEqual(checked.observation['providers']['flush_outcome']['stored']['type'], 'WriteState')
-                self.assertEqual(checked.functions['queue']['access'], {'owner':'take'})
-                self.assertEqual(checked.functions['flush_outcome']['access'], {'owner':'take'})
-                details = context.describe(checked, 'run', dependencies=True)
-                for resource, terminal in (('WriterClean','close_clean'),('WriterDirty','discard_dirty'),
-                                           ('WriterUncertain','release_uncertain')):
-                    self.assertEqual(details['resources'][resource]['trap_finalizer'], terminal)
-                self.check_exports(checked, graph)
-        self.assertEqual(apis[0], apis[1])
-        self.assertEqual(apis[0], apis[2])
+    def test_each_transfer_invalidates_exactly_the_consumed_owner(self):
+        flush = 'invoke p.flush_outcome dirty selected ?'
+        unknown = WRITER[WRITER.index('NoReceipt(next,cause)'):WRITER.index('      else\n        settled :=')]
+        for before, after, reason in [
+            (flush, 'invoke p.close_clean(clean,again) either\n        ' + flush,
+             "'clean' is not definitely live"),
+            (flush, flush + '\n        invoke p.discard_dirty(dirty,again) either',
+             "'dirty' is not definitely live"),
+            ('p.release_unknown', 'p.discard_dirty', 'expected Dirty, found Uncertain'),
+            (unknown, 'NoReceipt(next,cause) => break\n', "'next' must be vacant"),
+            ('close(move clean)', 'close(clean)', 'move clean'),
+            (flush, flush + '\n        if try invoke p.open_writer(i,another,extra)\n          unused := 0',
+             "different ownership states for 'another'"),
+        ]:
+            with self.subTest(after=after), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=SOURCE, source=WRITER.replace(before, after))
 
-    def test_loop_local_duties_must_be_discharged(self):
-        self.assertEqual(len(CASES['source_refusals']), 8)
-        for kind in CASES['source_refusals']:
-            with self.subTest(case=kind):
-                if kind in {'nested-loop', 'public-phase'}:
-                    with self.checked(sources.negative_source(kind)):
-                        pass
-                    continue
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked(sources.negative_source(kind)):
-                        pass
-                self.assertIn(caught.exception.code,
-                    ('S_RESOURCE','S_SCOPE','S_TYPE','S_LIBRARY','S_SIGNATURE','S_UNSUPPORTED','S_VISIBILITY'))
-                self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
-
-    def test_owned_finalizer_designation_has_separate_global_refusal(self):
-        adoption = json.loads((ROOT/'surface/tests/resources/finalizer-owned-results/ADOPTION.json').read_text())
-        historical = json.loads((ROOT/adoption['historical']['path']).read_text())
-        # Preserve the old unrolled Source/API-positive forecast: issue450 adds
-        # an earlier global designation rule, not a correction to that receipt.
-        self.assertIn('May admit', historical['current_baseline_hypotheses']['unrolled_Source_API'])
-        controls = ADOPTION['finalizer_controls']
-        self.assertIn('must admit', controls['bad_using']['baseline'])
-        self.assertIn('must admit', controls['unused_bad_member']['baseline'])
-        expected = adoption['new_expectation']
-        for kind in expected['recipes']:
-            def source(treatment):
-                if kind=='bad_using':
-                    return sources.correct(finalizers.source(treatment, repo=ROOT))
-                return sources.source(treatment)+controls[kind]['source_append']
-            name = 'bad_close_source' if kind=='bad_using' else 'bad_unused'
-            resource = 'WriterClean' if kind=='bad_using' else 'WriterUnused'
-            for treatment in expected['treatments']:
-                text = source(treatment)
-                lines = text.splitlines()
-                line = next(i for i,value in enumerate(lines,1)
-                            if value==f'resource {resource} using {name};')
-                column = lines[line-1].index(name)+1
-                with self.subTest(control=kind,treatment=treatment), self.assertRaises(Diagnostic) as caught:
-                    with self.checked(text, bad_provider=True):
-                        pass
-                self.assertEqual(caught.exception.code, expected['code'])
-                self.assertEqual(caught.exception.message, expected['message'])
-                self.assertEqual((caught.exception.token.line,caught.exception.token.column), (line,column))
+    def test_a_refusal_handler_cannot_abandon_an_owner_returned_by_cleanup(self):
+        text = WRITER + '''
+fn begin(take owner:Clean) -> next:Dirty ! code:word
+  a:word := 17
+  b:word := 33
+  if try invoke p.queue(owner,a,b,next,code)
+    return move next
+  invoke p.close_clean(owner,ignored) either
+  fail code
+'''
+        original = 'on fail invoke p.close_clean(clean,ignored) either'
+        settled = '''on fail
+        if try invoke begin(clean,pending,code)
+          invoke p.discard_dirty(pending,unused) either
+        fail'''
+        request('check', path=SOURCE, source=text.replace(original, settled))
+        abandoned = 'on fail invoke begin(clean,pending,code) either'
+        with self.assertRaisesRegex(Diagnostic, "different ownership states for 'pending'"):
+            request('check', path=SOURCE, source=text.replace(original, abandoned))
 
 
 if __name__ == '__main__':
