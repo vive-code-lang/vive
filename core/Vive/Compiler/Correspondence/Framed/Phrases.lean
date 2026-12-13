@@ -196,7 +196,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   | .ok written rest =>
     if let some layout := known.map Frame.Callable.layout then
       let state : Frame.State := {cursor, calls := ctx.views.calls, signature := default, file := none, logical := ctx.exits}
-      match Pass.finish (Frame.suppliedFrame site written layout ctx.views) state with
+      match Pass.finish (Frame.suppliedFrame site written layout.callee ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let names := Frame.frameNames actual

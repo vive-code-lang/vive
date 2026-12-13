@@ -98,29 +98,31 @@ def FrameActual.input (e : Expr) : FrameActual := {mode?:=none,value:=.resident 
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
 def frameSources (operand : Expr) (c : Callable)
-    (views : Callables.InputViews) (s : State) : Source.Formal → Option FrameActual :=
+    (views : Callables.InputViews) (s : State) : Source.Field → Option FrameActual :=
   let select := s.operandSources operand views.fields c.frame.logical
-  fun f => match select f.name with
-    | .scope => none
-    | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
-    | .fields e =>
-      let borrow := views.forwardedMode c f e == "&"
-      some (.input (if borrow then .unary (e.site.token "&") e else e))
+  fun
+    | .slot f => match select f.name with
+      | .scope => none
+      | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
+      | .fields e =>
+        let borrow := views.forwardedMode c f e == "&"
+        some (.input (if borrow then .unary (e.site.token "&") e else e))
+    | _ => none
 
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
-    (fields : List Source.Formal) (views : Callables.InputViews) : Compile (List FrameActual) :=
-  namedRange site args fields FrameActual.range FrameActual.named? fun gap omitted overrides => do
+    (views : Callables.InputViews) : Compile (List FrameActual) :=
+  namedRange site args c.frame.entry FrameActual.range FrameActual.named? fun gap omitted overrides => do
     if let some (label,_) := overrides.find? (fun p => p.2.value matches .place "..") then
       problem label "expected one operand after the label"
     let s ← get
     let operand := gap.operand site.toSite
     let select := frameSources operand c views s
     let at_ := rangeToken operand
-    let names := inputLabels c.frame.logical
-    placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
-      match select field with
+    let label := inputLabel (inputLabels c.frame.logical) ∘ frameKey
+    placeOverrides omitted overrides label fun f =>
+      match select f with
       | some input => pure input
-      | none => s.forwardRole at_ (inputLabel names field.name) field.live FrameActual.atName
+      | none => s.forwardRole at_ (label f) (requiredPlace f) FrameActual.atName
 
 /-- A scalar field is read in place, just like a selected range
     member. Its enclosing record need not be taken apart. -/
@@ -175,29 +177,23 @@ private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
 
 /-- Open source groups, align a forwarding range, then bind labels and
     input defaults against the same ordered formals. -/
-def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
+def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
-  let c := layout.callee
-  let some fields := layout.slots? | do
-    -- A named frame occupies one position until Core expands its members.
-    unless args.any FrameActual.range do return args
-    expandRangeM site args (c.frameOperands (·.name)) FrameActual.range fun gap roles => do
-      let s ← get
-      roles.mapM fun key => s.forwardRole (gap.origin?.getD site) key false FrameActual.atName
+  let fields := c.frame.entry
   let args ← if args.any FrameActual.sourceRange then do
       let place : Expr → String → FrameActual := fun e _ => match e with
         | .name t => .atName t
         | _ => .input e
       match groupArguments (← get).logical.inputGroups c.frame.logical args fields (FrameActual.groupTerm site.toSite)
-          (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") (completeFrame := true) with
+          (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true) with
       | .ok expanded => pure expanded
       | .error why => problem site why
     else pure args
-  if args.any FrameActual.range then return ← forwardFrame site args c fields views
+  if args.any FrameActual.range then return ← forwardFrame site args c views
   let roles := c.frame.logical
   unless args.any (·.label?.isSome) || ((roles.bind (·.defaults?)).isSome && args.length < fields.length) do
     return args
-  match declaredOperands "frame place" site.toSite (inputDefaults roles) fields (·.name)
+  match declaredOperands "frame place" site.toSite (inputDefaults roles) fields frameKey
       args FrameActual.named? FrameActual.input (inputLabel (inputLabels roles)) with
   | .ok bound => return bound
   | .error why => problem site why

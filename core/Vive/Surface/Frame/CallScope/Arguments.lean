@@ -64,13 +64,21 @@ def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : 
     binding can receive the callee's partial result before refusal. -/
 def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
 
+/-- A storage group stays intact until Core expands its private members. -/
+def frameOperand (slot : Source.Formal → String) : Source.Field → String
+  | .slot f => slot f
+  | .group marker | .capability marker => marker
+
+def frameKey := frameOperand Source.Formal.name
+
+def requiredPlace : Source.Field → Bool
+  | .slot f => f.live
+  | _ => false
+
 namespace Callable
 
-/-- A storage group stays intact until Core expands its private members. -/
-def frameOperands (c : Callable) (slot : Source.Formal → String) : List String :=
-  c.frame.entry.map fun
-    | .slot f => slot f
-    | .group marker | .capability marker => marker
+def frameOperands (c : Callable) (slot : Source.Formal → String) :=
+  c.frame.entry.map (frameOperand slot)
 
 /-- Read a delivered value in its own type before converting it. -/
 inductive ResultConversion

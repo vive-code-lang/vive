@@ -235,7 +235,7 @@ pub fn inferred(seed:word):word
   data := 11
   held := 7
   input := seed
-  invoke echo(input, ..)?
+  invoke echo(input, .., answer: echoed)?
   let rows:buffer<u8>
   buffer.init rows 1 ?
   using rows
@@ -243,9 +243,9 @@ pub fn inferred(seed:word):word
   buffer.put rows x ?
   edit.call(echo, rows, 0, .., byte) ?
   step := u8(255)
-  invoke advance(input, byte, ..)?
+  invoke advance(input, .., bias: byte)?
   edit.call(advance, rows, 0, byte, ..) ?
-  return answer +% word(byte) +% data +% word(step)
+  return echoed +% word(byte) +% data +% word(step)
 """
     path.write_text(source)
     run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],

@@ -688,11 +688,13 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     Compile (List FrameActual × Option (List String)) := do
   let written ← syntaxP (scopedCallOperands (← get).operand)
   if (known.bind (·.slots?)).isNone &&
-      written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
-    problem target "call modes, named operands and indexed edits require a visible, expanded signature"
-  let some layout := known | return (written,none)
+      written.any (fun a => a.mode?.isSome || (a.value matches .resident ..)) then
+    problem target "call modes and indexed edits require a visible, expanded signature"
+  let some layout := known | do
+    if written.any (·.label?.isSome) then problem target "named operands require a visible signature"
+    return (written,none)
   let views := (← get).inputViews
-  let supplied ← suppliedFrame target written layout views
+  let supplied ← suppliedFrame target written layout.callee views
   let st ← get
   unless st.calls.bodySites.isEmpty do
     let (fields,places) := layout.individuals 0 supplied

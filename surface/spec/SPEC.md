@@ -1318,11 +1318,13 @@ use a tuple, as in `low high = split(..)?`. To create two locals use
 
 Use `invoke` to supply the physical frame in declaration order, including
 vacant destinations for both exits. This also reaches Core providers
-whose signatures are unavailable to the logical frontend. For an
-expanded signature, `..` can fill matching places. Labels immediately
+whose signatures are unavailable to the logical frontend. For a
+visible signature, `..` can fill matching places. Labels immediately
 after the range override them. For example,
 `if try invoke byte_limits(.., code: status)` binds the refusal output
-`code` to `status`.
+`code` to `status`. A named storage group occupies one position.
+For `echo(item, %State, answer)`, [`invoke echo(input, .., answer: echoed)?`](../../core/tests/integration/source_forms/frame_places/inputs.py)
+forwards `%State` and writes the answer to `echoed`.
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in
 a logical call, including nested projections, borrows and fresh typed
