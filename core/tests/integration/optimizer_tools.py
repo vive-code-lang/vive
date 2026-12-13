@@ -30,7 +30,7 @@ def partitioned_bounds(tmp):
     source = tmp/'views.vive'
     views = [f'v{i}' for i in range(40)]
     args = ' '.join(f'{v}:bytes' for v in [*views, 'raw'])
-    lines = [f'proc read_many in {args} out?:word ok = out err =',
+    lines = [f'pub proc read_many in {args} out?:word ok = out err =',
              '  locals n:word sum:word x:word', '  set sum 0']
     for v in views:
         lines.extend([f'  bytes.len n {v}', '  le 4 n ?', f'  bytes.load x {v} 3 ?', '  add sum sum x'])
@@ -55,22 +55,22 @@ def partitioned_bounds(tmp):
 
 def window_calls(tmp):
     source = tmp/'windows.vive'
-    source.write_text("""proc fields in data:mutbytes ok = err =
+    source.write_text("""pub proc fields in data:mutbytes ok = err =
   bytes.write data 0 u16le 513 ?
   bytes.write data 2 u16le 1027 ?
   return ok
 end
-proc forward in data:mutbytes ok = err =
+pub proc forward in data:mutbytes ok = err =
   call fields data ?
   return ok
 end
-proc observed in data:mutbytes ok = err =
+pub proc observed in data:mutbytes ok = err =
   locals x:word
   bytes.load x data 1 ?
   call forward data ?
   return ok
 end
-proc rows in data:mutbytes ok = err =
+pub proc rows in data:mutbytes ok = err =
   call forward data[0,4] ?
   call forward data[4,3] ?
   return ok
@@ -90,7 +90,7 @@ end
 
 def repeated_byte_results(tmp):
     source = tmp/'results.vive'
-    program = """proc pick in src:bytes first?:{view}@src second?:{view}@src ok = first second err =
+    program = """pub proc pick in src:bytes first?:{view}@src second?:{view}@src ok = first second err =
   bytes.window second src 0 2 ?
   bytes.window first src 0 1 else crash
   return ok
@@ -98,7 +98,7 @@ crash:
   fault
 end
 
-proc main in out?:word ok = out err =
+pub proc main in out?:word ok = out err =
   locals result:{view}
   call pick "abc" result result ?
   bytes.len out result
@@ -119,12 +119,12 @@ end
 
 def joined_accesses(tmp):
     source = tmp/'joined.vive'
-    source.write_text("""private proc put in data:mutbytes value:word ok = err =
+    source.write_text("""proc put in data:mutbytes value:word ok = err =
   bytes.store data 0 value ?
   return ok
 end
 
-proc joined_writes in a:mutbytes b:mutbytes c:mutbytes x:word y:word ok = err =
+pub proc joined_writes in a:mutbytes b:mutbytes c:mutbytes x:word y:word ok = err = !{spawn}
   parallel put a x | put b y -> joined failed failed failed failed
 joined:
   call put c x ?
@@ -144,7 +144,7 @@ end
 
 def word_guards(tmp):
     source = tmp/'same.vive'
-    source.write_text('proc same in x:word ok = err =\n  locals y:word\n  add y x 0\n  le x y ?\n  return ok\nend\n')
+    source.write_text('pub proc same in x:word ok = err =\n  locals y:word\n  add y x 0\n  le x y ?\n  return ok\nend\n')
     guard, = json.loads(opt('inspect', source, 'same', '--through', 'guards', '--json'))['solver']['guards']
     assert guard['decision'] is True
     source = CORE/'tests/integration/checked_optimizer/accesses.vive'
@@ -161,8 +161,8 @@ def word_guards(tmp):
 
     hosts = os.path.relpath(CORE/'tests/integration/checked_optimizer/hosts.vive', tmp)
     source = tmp/'fields.vive'
-    source.write_text(f'import "{hosts}"\n'
-                      'proc host in dst:mutbytes ready:word observed:word count:word ok = err =\n'
+    source.write_text(f'import "{hosts}" (FieldPair, observe_field)\n'
+                      'pub proc host in dst:mutbytes ready:word observed:word count:word ok = err =\n'
                       '  locals pair:FieldPair view:ref<FieldPair> x:word y:word\n'
                       '  set x ready\n  set y observed\n  pack pair x y\n  ref.local view pair\n'
                       '  call observe_field dst view count ?\n  return ok\nend\n')
@@ -213,7 +213,7 @@ def host_probes(tmp):
 
 def native_faults(tmp):
     source = tmp/'read.vive'
-    source.write_text('proc read in src:bytes dst:mutbytes tag?:word cursor?:word ok = tag cursor err =\n'
+    source.write_text('pub proc read in src:bytes dst:mutbytes tag?:word cursor?:word ok = tag cursor err =\n'
                       '  bytes.load tag src 0 ?\n  bytes.len cursor dst\n  return ok\nend\n')
     # Corrupt the second result and a writable byte after the generated worker returns.
     cc = tmp/'corrupt-cc'
@@ -258,7 +258,7 @@ os.execvp(cc, [cc, *sys.argv[1:]])
 def reduce_observation(tmp):
     source = tmp / 'positions.vive'
     case, small = tmp / 'positions.vir', tmp / 'reduced.vir'
-    source.write_text('proc positions in x:word packet?:word cursor?:word ok = packet cursor err =\n'
+    source.write_text('pub proc positions in x:word packet?:word cursor?:word ok = packet cursor err =\n'
                       '  set packet 0\n  add packet x 9\n'
                       '  set cursor 8\n  add cursor cursor 1\n  return ok\nend\n')
     expected = '{"status":"ok","result":[12,10]}'
@@ -285,27 +285,27 @@ def surface_import_snapshot(tmp):
     imported = tmp / 'calc.vive'
     alias = tmp / 'values.vive'
     text = tmp / 'authored.vive'
-    text.write_text('module values; pub domain N=0..31; pub twice(x:N)->N{return N(x+x);}')
+    text.write_text('pub type N = range<0,31>\npub fn twice(x:N):N\n  return N(x+x)?\n')
     alias.symlink_to(text.name)
-    imported.write_text('/* imported from Core */ module calc; import values as v; '
-                        'pub apply(x:v.N)->v.N{return v.twice(x);}')
-    source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
+    imported.write_text('import values as v\n'
+                        'pub fn apply(x:word):v.N\n  guard x <= 31\n  return v.twice(v.N(x)?)?\n')
+    source.write_text('import calc (apply)\npub proc enter in val x:word y?:range<0,31> ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
     mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp,
                        '--runtime', CORE/'runtime', '--assembly')
     assert Path(mapped['assembly']).stat().st_size
     assert mapped['match'] and mapped['native']['result'] == 6
     assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
-    # Both value modules use line 1. The caller's link shares the import's name.
+    # Both value modules have instructions on line 3. The caller's link shares the import's name.
     links = tmp/'links'
     links.mkdir()
     (links/alias.name).symlink_to(imported)
     scratch = tmp/'scratch'
     scratch.symlink_to(links, target_is_directory=True)
-    mapped = dev_probe(alias.name, 'apply', '3', '--line', '1', '--calls', 'shared',
+    mapped = dev_probe(alias.name, 'apply', '3', '--line', '3',
                        cwd=links, env={**os.environ, 'TMPDIR': str(scratch)})
     rows = mapped['mappedInstructions']
-    assert {row['source'] for row in rows} == {imported.name}
+    assert {Path(row['source']).resolve() for row in rows} == {imported.resolve()}
     assert any(row['guard']['rightUpper'] == 31 for row in rows if 'guard' in row), rows
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
@@ -315,33 +315,33 @@ def surface_import_snapshot(tmp):
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
 
-    bundled = dev_probe('std.utf8', 'valid', 'hex:c3a9', '--core-library', 'std/utf8.vive',
+    bundled = dev_probe('std.utf8', 'utf8_validate', 'hex:c3a9', '--core-library', 'std/utf8.vive',
                         '--out-dir', tmp, cwd=tmp)
-    assert bundled['match'] and bundled['native']['result'] == 1
+    assert bundled['match'] and bundled['native']['result'] == 2
 
 
 def compare_passes(tmp):
-    source = CORE/'tests/integration/checked_optimizer/accesses.vive'
+    provider = os.path.relpath(CORE/'tests/integration/place_values/values.vive', tmp)
+    source = tmp / 'public.vive'
+    source.write_text(f'pub import "{provider}" (read_sized as load)\n')
     picked = ['--at', 'bytes.read']
-    r = json.loads(opt('inspect', source, 'read_sized', '--through', 'bounds', '--json', *picked))
+    r = json.loads(opt('inspect', source, 'load', '--through', 'bounds', '--json', *picked))
     assert any(x['proved'] and x['evidence'] for x in r['accesses'])
-    assert opt('compare', source, 'read_sized', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
-    assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
-        [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
-    disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
+    assert opt('compare', source, 'load', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
+    assert opt('inspect', source, 'load', '--emit', 'c') == subprocess.check_output(
+        [CORE/'.lake/build/bin/nativeC', 'export', source, 'load', 'vive_probe'], text=True)
+    disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'load', 'vive_probe', '--without', 'difference-bounds']
     snap = tmp/'sized.vir'
-    public = tmp / 'public.vive'
-    public.write_text(f'pub import "{source}" (read_sized as load)\n')
-    opt('repro', public, 'load', '--without', 'difference-bounds', '--out', snap)
-    public.unlink()
+    opt('repro', source, 'load', '--without', 'difference-bounds', '--out', snap)
     assert opt('replay', snap, 'load', '--emit', 'c') == subprocess.check_output(disabled, text=True)
     small = tmp/'small.vir'
-    opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
+    opt('reduce', source, 'load', *picked, '--keep', 'proved', '--out', small)
     # The selected procedure lives between unrelated declarations in an import.
     modules = json.loads(small.read_text())['modules']
-    headers = [line for m in modules for line in m['lines'] if 'proc ' in line]
+    headers = [line for m in modules for line in m['lines'] if 'pub proc ' in line]
     assert len(headers) == 1 and 'proc read_sized ' in headers[0], headers
-    reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
+    source.unlink()
+    reduced = json.loads(opt('replay', small, 'load', '--json', *picked))
     assert any(x['proved'] and x['location'] == r['accesses'][0]['location'] for x in reduced['accesses'])
 
 

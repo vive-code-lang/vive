@@ -6,10 +6,14 @@ import tempfile
 from optimizer_tools import CORE, VIVE, opt
 
 
+def worker(snapshot, name):
+    return json.loads(opt('replay', snapshot, '--proc', name, '--through', 'input', '--json'))['worker']
+
+
 def edit_anonymous_result(tmp):
     source = tmp/'generic.vive'
-    source.write_text('private fn plus<T>(tag:T, x:word): word = x +% 7\n'
-                      'fn main(tag x:word): word = plus(tag,x)?\n')
+    source.write_text('fn plus<T>(tag:T, x:word):word => x +% 7\n'
+                      'pub fn main(tag x:word):word => plus(tag,x)?\n')
     captured, changed = tmp/'generic.vir', tmp/'changed.vir'
     opt('repro', source, 'main', '--out', captured)
     frames = json.loads(captured.read_text())['frames']
@@ -27,7 +31,7 @@ def edit_anonymous_result(tmp):
 def edit_call_policy(tmp):
     source = tmp/'reader.vive'
     source.write_text('extern c threadsafe proc read_fd = reader effect read@fd in fd:word ok = err =\n'
-                      'proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
+                      'pub proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
     saved = tmp/'reader.vir'
     opt('repro', source, 'entry', '--out', saved)
     edit = ('edit', saved, '--at', '0', '--out', saved, '--replace')
@@ -39,20 +43,23 @@ def edit_call_policy(tmp):
 def edit_private_calls(tmp):
     for name, step in [('offset', 'add x x 3'), ('scale', 'mul x x 5')]:
         (tmp/f'{name}.vive').write_text(
-            f'private proc helper in x:word ok = err =\n  {step}\n  return ok\nend\n'
-            f'proc {name} in x:word ok = err =\n  locals y:word\n  set y 7\n'
+            f'proc helper in x:word ok = err =\n  {step}\n  return ok\nend\n'
+            f'pub proc {name} in x:word ok = err =\n  locals y:word\n  set y 7\n'
             '  call helper x ?\n  return ok\nend\n')
     source, saved = tmp/'twice.vive', tmp/'twice.vir'
-    source.write_text('imports offset scale\nproc main in out?:word ok out err out\n'
+    source.write_text('import offset (offset), scale (scale)\npub proc main in out?:word ok out err out\n'
                       '  set out 1\n  call offset out ?\n  call scale out ?\n  return ok\nend\n')
     opt('repro', source, 'main', '--out', saved)
     opt('edit', saved, '--at', 'set out 1', '--replace', 'set out 2', '--out', saved)
     assert json.loads(opt('replay', saved, '--emit', 'reference'))['result'] == 25
     calls = {f['name']: b['instruction'] for f in json.loads(saved.read_text())['frames']
              for b in f['blocks'] if b['instruction'].startswith('call ')}
-    edit = ('edit', saved, '--proc', 'offset', '--at', calls['offset'], '--out', saved, '--replace')
-    opt(*edit, calls['scale'], fail=True)
-    opt(*edit, calls['offset'].removesuffix(' x') + ' y')
+    ambiguous = opt('replay', saved, '--proc', 'helper', fail=True)
+    assert 'helper' in ambiguous and 'ambiguous' in ambiguous, ambiguous
+    offset = calls[worker(saved, 'offset')]
+    edit = ('edit', saved, '--proc', 'offset', '--at', offset, '--out', saved, '--replace')
+    opt(*edit, calls[worker(saved, 'scale')], fail=True)
+    opt(*edit, offset.removesuffix(' x') + ' y')
     run = json.loads(opt('probe', saved))
     assert run['match'] and run['native']['result'] == 10
 
@@ -61,13 +68,13 @@ def edit_call_operands(tmp):
     source, saved = tmp/'window.vive', tmp/'window.vir'
     source.write_text("""frame Pair with:word else:word
 end
-private proc first in a:word b:word src:bytes out?:word ok = out err =
+proc first in a:word b:word src:bytes out?:word ok = out err =
   bytes.load out src 0 ?
   add out out a
   add out out b
   return ok
 end
-proc probe in with:word else:word src:bytes val i:word out?:word ok = out err =
+pub proc probe in with:word else:word src:bytes val i:word out?:word ok = out err =
   locals size:word
   add i i 1
   set size i
@@ -124,7 +131,7 @@ def edit_banked_worker(tmp):
 def edit_layout_and_table(tmp):
     source, saved = tmp/'lookup.vive', tmp/'lookup.vir'
     source.write_text('table values u8\n  4 7\nend\nrecord Pair x:word y:word\n'
-                      'proc main in n:word out?:word ok = out err =\n'
+                      'pub proc main in n:word out?:word ok = out err =\n'
                       '  call values n ?\n  type.size out Pair\n  add out out n\n  return ok\nend\n')
     opt('repro', source, 'main', '--out', saved)
     source.unlink()
@@ -140,8 +147,13 @@ def edit_layout_and_table(tmp):
 
 def bundled_value_snapshot(tmp):
     source = tmp / 'text.vive'
-    source.write_text('module text; import std.bytes as b; import std.utf8 as u; '
-                      'pub same(view x:Bytes,view y:Bytes)->Bool {return u.valid(x) && b.equal(x,y);}')
+    source.write_text("""import std.utf8 (utf8_validate), std.byte_ranges (byte_require_equal)
+pub fn same(x y:bytes):word
+  if try invoke utf8_validate(x, n, width)
+    if try byte_require_equal(x,y)
+      return 1
+  return 0
+""")
     snapshot = tmp / 'text.vir'
     opt('repro', source, 'same', '--out', snapshot)
     source.unlink()
@@ -182,14 +194,14 @@ def imported_workers(tmp):
     src = CORE/'tests/integration/typed_modules/consumer.vive'
     inspect = ('inspect', src, 'exercise', '--through', 'input', '--proc')
     chosen = json.loads(opt(*inspect, 'init<owner>', '--json'))
-    choices = opt(*inspect, 'init', fail=True)
-    assert 'init<owner>' in choices and chosen['worker'] in choices
+    short = json.loads(opt(*inspect, 'init', '--json'))
+    assert short['worker'] == chosen['worker']
 
 
 def linked_edit(tmp):
     src, dep = tmp/'input.vive', tmp/'read.vive'
-    dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
-    src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'
+    dep.write_text('pub proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
+    src.write_text('import read (plus)\npub proc apply in x:word y?:word ok = y err =\n'
                    '  call plus x y ?\n  return ok\nend\n')
     snap, changed = tmp/'input.vir', tmp/'changed.vir'
     opt('repro', src, 'apply', '--out', snap)
@@ -217,7 +229,8 @@ def linked_edit(tmp):
     opt('reduce', changed, '--oracle', oracle, '--out', scratch, '--', '3')
     assert json.loads(opt('probe', scratch, '--', '3'))['native']['result'] == 14
     raw = json.loads(changed.read_text())
-    blocks = next(f['blocks'] for f in raw['frames'] if f['name'] == 'plus')
+    plus = worker(changed, 'plus')
+    blocks = next(f['blocks'] for f in raw['frames'] if f['name'] == plus)
     blocks[0]['success'] = 99
     changed.write_text(json.dumps(raw))
     assert 'outside the procedure' in opt('replay', changed, 'apply', fail=True)

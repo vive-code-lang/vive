@@ -1,8 +1,8 @@
-record PairRow first:word last:word
-private record RowPos anchored PairRow index:word
-private record PairPos paired left right right:RowPos marker:word left:RowPos
+pub record PairRow first:word last:word
+pub opaque record RowPos anchored PairRow index:word
+pub opaque record PairPos paired left right right:RowPos marker:word left:RowPos
 
-proc pair_open in a:ref<PairRow> b:ref<PairRow> pos?:PairPos@a&b ok = pos err =
+pub proc pair_open in a:ref<PairRow> b:ref<PairRow> pos?:PairPos@a&b ok = pos err =
   locals left:RowPos@a right:RowPos@b i:word
   set i 0
   pack left i
@@ -13,7 +13,7 @@ proc pair_open in a:ref<PairRow> b:ref<PairRow> pos?:PairPos@a&b ok = pos err =
   return ok
 end
 
-private proc row_next in row:ref<PairRow> pos:RowPos@row item?:ref<word>@row ok = item err =
+proc row_next in row:ref<PairRow> pos:RowPos@row item?:ref<word>@row ok = item err =
   locals i:word
   unpack pos i
   eq i 0 -> first other
@@ -33,7 +33,7 @@ done:
   return err
 end
 
-proc pair_next in a:ref<PairRow> b:ref<PairRow> pos:PairPos@a&b side:word item?:ref<word>@a|b ok = item err =
+pub proc pair_next in a:ref<PairRow> b:ref<PairRow> pos:PairPos@a&b side:word item?:ref<word>@a|b ok = item err =
   locals left:RowPos@a right:RowPos@b marker:word
   unpack pos right marker left
   eq side 0 -> advance_left advance_right
@@ -49,7 +49,7 @@ empty:
   return err
 end
 
-private proc walk in a:ref<PairRow> b:ref<PairRow> limit:word pattern:word h?:word ok = h err =
+proc walk in a:ref<PairRow> b:ref<PairRow> limit:word pattern:word h?:word ok = h err =
   locals pos:PairPos@a&b moved:PairPos@a&b held:ref<word> item:ref<word> side:word i:word x:word
   call pair_open a b pos ?
   move pos moved
@@ -87,7 +87,7 @@ bad:
   return err
 end
 
-proc pair_run in x:word y:word count:word pattern:word alias:word out?:word ok = out err =
+pub proc pair_run in x:word y:word count:word pattern:word alias:word out?:word ok = out err =
   locals left:PairRow right:PairRow a:ref<PairRow> b:ref<PairRow> again_a:ref<PairRow> first:word last:word
   set first x
   add last x 1
