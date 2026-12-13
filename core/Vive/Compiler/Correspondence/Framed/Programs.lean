@@ -203,6 +203,7 @@ def nameType (key : String) : Read (Option String) := do
   return ty <|> shapes.indexedAliasType? st.scope.fieldNames key
 
 def slot (place ty : String) : Read String := do
+  let ty := Surface.Frame.TypeNames.storageName (← read).calls.parameters ty
   modify fun st =>
     {st with program := {st.program with locals := st.program.locals.push (place, ty)},
              types := st.types.insert place ty}

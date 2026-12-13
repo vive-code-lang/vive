@@ -222,6 +222,7 @@ structure IssuedSignatures where
   lookup? : Option (String × Nat) → Token → Option Logical.SignatureTemplate
 
 structure PlaceTypes extends HeaderRoles where
+  nominals : Std.HashMap String String := {}
   parameters : List String := []
   groups : InputScope := {}
   issuer? : Option IssuedSignatures := none
@@ -235,7 +236,7 @@ structure PlaceTypes extends HeaderRoles where
   deriving Inhabited
 
 def PlaceTypes.forBody (p : PlaceTypes) : PlaceTypes :=
-  {named := p.locals?.getD p.named, defaultType := p.defaultType, parameters := p.parameters}
+  {named := p.locals?.getD p.named, defaultType := p.defaultType, parameters := p.parameters, nominals := p.nominals}
 
 def PlaceTypes.bindParams (p : PlaceTypes) (params : List String) :=
   if params.isEmpty then p else {p with parameters := params}

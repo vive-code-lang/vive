@@ -176,6 +176,7 @@ def closeTo (mark : Nat) (failing := false) : Compile Unit := do
     if failing || step.onSuccess then emit step.site step.words
 
 private def localSlot (name ty : String) (source : Option String := none) : Compile Unit := do
+  let ty := TypeNames.storageName (← get).calls.parameters ty
   let word := if ty.isEmpty then name else name ++ ":" ++ ty
   let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
   modify fun st => {st with locals := st.locals.push word, types := st.types.insert name ty}

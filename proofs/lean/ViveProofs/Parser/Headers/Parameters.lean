@@ -175,13 +175,13 @@ theorem ordinaryGroup_iff : Reads (ordinaryGroup stop part defaults) s ps t ↔ 
   unfold ordinaryGroup
   cases part <;> simp [OrdinaryGroup,borrowed_iff,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
 
-def Captured (scope : Vive.Surface.Frame.InputScope) (params : List String) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ inputs, scope.at? (token (advance s)) = some (.ok inputs) ∧ Vive.Surface.Frame.Logical.bindInputs params inputs.val = ps ∧ advance (advance s) = t
+def Captured (d : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ inputs, d.groups.at? (token (advance s)) = some (.ok inputs) ∧ Vive.Surface.Frame.Logical.bindInputs d inputs.val = ps ∧ advance (advance s) = t
 
-theorem captured_iff : Reads (capturedGroup scope params) s ps t ↔ Captured scope params s ps t := by
+theorem captured_iff : Reads (capturedGroup d) s ps t ↔ Captured d s ps t := by
   unfold capturedGroup Captured
   simp [and_assoc,exists_and_left]
-  cases eq : scope.at? (token (advance s)) with
+  cases eq : d.groups.at? (token (advance s)) with
   | none => simp [eq]
   | some r =>
     cases r with
@@ -195,7 +195,7 @@ theorem captured_iff : Reads (capturedGroup scope params) s ps t ↔ Captured sc
 
 def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   let captured := part = .inputs ∧ (token s).text = "<captured>"
-  (captured ∧ Captured defaults.groups defaults.parameters s ps t) ∨ (¬captured ∧ OrdinaryGroup stop part defaults s ps t)
+  (captured ∧ Captured defaults s ps t) ∨ (¬captured ∧ OrdinaryGroup stop part defaults s ps t)
 
 theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
   unfold parameterGroup

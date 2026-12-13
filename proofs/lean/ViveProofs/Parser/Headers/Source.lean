@@ -20,7 +20,8 @@ def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Si
   ∃ prep, Preparation path ts prep ∧ ∃ norm selected, Substituted prep.tokens table defaults qualifier norm selected ∧
     let input := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm
     ∃ h t, Procedure (exported ts) file ⟨table,defaults⟩ (selected.elim id (·.1.bind))
-      {path,tokens := input,typeName? := types?} h t ∧ Finished prep h out
+      {path,tokens := input,typeName? := types?,
+        signatureTypes? := Vive.Surface.Frame.Logical.borrowedTypes? input shared.size selected} h t ∧ Finished prep h out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
     Tokens path file ts table defaults qualifier result shared types? := by

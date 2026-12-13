@@ -215,19 +215,21 @@ def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceType
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
 
-def bindInputs (params : List String) (ps : List Parameter) :=
-  if params.isEmpty then ps else ps.map fun p => {p with ty := TypeNames.instantiate params p.ty}
+def bindInputs (d : PlaceTypes) (ps : List Parameter) :=
+  if d.parameters.isEmpty then ps else
+    let ns := d.shadowing d.parameters
+    ps.map fun p => {p with ty := TypeNames.instantiate ns d.parameters p.ty}
 
-def capturedGroup (scope : InputScope) (params : List String) : Parse (List Parameter) := do
+def capturedGroup (d : PlaceTypes) : Parse (List Parameter) := do
   discard Surface.take
   let name ← Surface.take
-  let some result := scope.at? name | Surface.syntaxError name s!"unknown signature '{name.text}'"
+  let some result := d.groups.at? name | Surface.syntaxError name s!"unknown signature '{name.text}'"
   match result with
   | .error why => Surface.syntaxError name why
-  | .ok ps => pure (bindInputs params ps.val)
+  | .ok ps => pure (bindInputs d ps.val)
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
-  if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups defaults.parameters
+  if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults
   else ordinaryGroup stop part defaults
 
 def Parameter.qualified (group : String) (p : Parameter) : Parameter :=

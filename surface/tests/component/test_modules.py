@@ -969,6 +969,78 @@ pub family Both
             fn, = request('signature', **user, entry='count_rows')['signatures']
             self.assertEqual(fn['parameters'], pair['parameters'])
 
+    def test_shared_nominal_survives_a_same_named_generic_parameter(self):
+        source = """module firm
+type T = u16
+signature Args(data:T)
+pub fn score<T:integer>(..Args, extra:T):word => word(data +% 1) + word(extra)
+pub fn test():word => score<word>(65535, 3)?
+"""
+        def score(source):
+            return request("run", path="provider.vive", source=source, entry="test")["observation"]["result"]
+
+        self.assertEqual(score(source), 3)
+        wider = source.replace("u16", "u32")
+        self.assertEqual(score(wider), 65539)
+        user = dict(path="provider.vive", entry="score")
+        row, = request("signature", source=source, **user)["signatures"]
+        self.assertEqual([p["type"] for p in row["parameters"]], ["firm.T", "T"])
+        contract = request("api", source=source, **user)
+        self.assertNotEqual(contract["fingerprint"], request("api", source=wider, **user)["fingerprint"])
+
+        opened = source.replace("type T = u16", "record T data:u16 derive copy forget")
+        opened = opened.replace("Args(data:T)", "Args(row(..):T)").replace("65535, 3", ".(65535), 3")
+        self.assertEqual(score(opened), 3)
+
+    def test_generated_worker_keeps_the_callers_selected_roles(self):
+        source = """import factory (Pick)
+type T = u16
+signature Read(data:T):word
+instantiate Pick Read
+pub fn test():word => pick<word>(65535)?
+"""
+        factory = """type T = u32
+pub family Pick Name
+  pub fn pick<T:integer>:Name => word(data +% 1)
+"""
+        call = dict(path="app.vive", source=source, files={"factory.vive": factory})
+        self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 0)
+        row, = request("signature", entry="pick", **call)["signatures"]
+        self.assertEqual(row["parameters"][0]["type"], "app.T")
+
+    def test_a_generated_signature_keeps_its_literal_types(self):
+        factory = """pub family Pick
+  signature Read(data:T):word
+  pub fn pick<T:integer>:Read => word(data +% 1)
+"""
+        source = """import factory (Pick)
+type T = u16
+instantiate Pick
+pub fn test():word => pick<word>(65535)?
+"""
+        call = dict(path="app.vive", source=source, files={"factory.vive": factory})
+        for sig in (factory, factory.replace("signature Read", "pub signature Read")):
+            call["files"]["factory.vive"] = sig
+            self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 65536)
+            call["files"]["factory.vive"] = "type T = u16\n" + sig
+            self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 0)
+
+    def test_added_interface_inputs_and_refusals_keep_their_own_binder(self):
+        source = """type T = u16
+signature Read(x:T) -> n:word
+record Cell value:word derive copy forget
+interface Reader<T>(self:&Self, limit:T)
+  fn read:Read ! cause:T
+impl Reader<word> for Cell
+  read = worker
+fn worker(self:&Cell, limit:word, x:u16) -> n:word ! cause:word => limit +% word(x +% 1)
+pub fn test():word
+  c := Cell(0)
+  return Reader.read(&c,65536,65535)?
+"""
+        run = request("run", path="root.vive", source=source, entry="test")
+        self.assertEqual(run["observation"]["result"], 65536)
+
     def test_adding_a_signature_cannot_reinterpret_an_open_record(self):
         types = """pub record Inner n:word derive copy forget
 pub record Cell n:word inner:Inner derive copy forget

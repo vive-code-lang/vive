@@ -38,18 +38,20 @@ def integerType? (place : String) : Compile (Option String) := do
 /-- Name the whole type if selected, otherwise name its constructors in scope. -/
 def visibleType (types : TypeNames) (ty : String) : String :=
   let names : TypeNames := {bindings := Source.preferredNames types.bindings}
-  names.getD ty (names.resolve ty)
+  (names.getD ty (names.resolve ty)).replace Core.TypeExpr.nominalPrefix ""
 
 /-- A tuple, nested call or shadowed local can receive a value in
     generated storage. Name the destination only if it occurs in source. -/
 def conversionError (t : Token) (dst ty source : String) (arg := "value") : Compile α := do
   let ctx ← get
   let target := visibleType ctx.calls.nominals ty
+  let expected := if ctx.calls.parameters.contains ty then s!"type parameter {target}" else target
   let named := dst != anonymousResult && !privateName dst && ctx.reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"
   let hint := if ctx.shapes.boolean ty then s!"Use a comparison such as {arg} != 0."
+    else if (Core.TypeExpr.nominalName? ty).isSome then s!"Rename the type parameter before converting to {target}."
     else s!"Use {target}({arg}) to check the conversion."
-  syntaxP <| parseError t "S_TYPE" s!"{place} expects {target}. {source}. {hint}"
+  syntaxP <| parseError t "S_TYPE" s!"{place} expects {expected}. {source}. {hint}"
 
 def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do

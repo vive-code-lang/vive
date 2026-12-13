@@ -1548,6 +1548,9 @@ fn named:Input -> y:T => x
 To splice generic inputs, put the type parameter on the procedure.
 For `signature Item(x:T)`, write `fn copy<T:integer>(..Item):T => x`.
 If the defining file has no type named `T`, a client alias cannot supply it.
+If that file declares `type T = u16`, `Item` fixes `x` at `u16`.
+Use another parameter name for a generic group, or give a whole
+signature its own parameter, as in `signature Echo<T>(x:T):T`.
 
 [Core exports](spec/SPEC.md#s-export-001) preserve these labels.
 An emitted `= core(out)` names an anonymous result inside the

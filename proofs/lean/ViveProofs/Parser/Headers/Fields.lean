@@ -162,8 +162,8 @@ theorem Slots.span (h : Slots stop part m s xs t) : Span s t := by
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
   ∃ raw, Operands.TypeOperand stop s raw t ∧ ∃ bound,
-    Vive.Surface.Frame.boundWord s t.pos raw = .ok bound ∧
-      Vive.Surface.Frame.TypeNames.instantiate s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
+    Vive.Surface.Frame.boundWord (Vive.Surface.Frame.Logical.annotationScope s).1 t.pos raw = .ok bound ∧
+      Vive.Surface.Frame.TypeNames.instantiate (Vive.Surface.Frame.Logical.annotationScope s).2 s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
 
 theorem typeWord_iff : Reads (typeWord stop) s ty t ↔ TypeWord stop s ty t := by
   simp [typeWord,TypeWord,Operands.typeOperand_iff,and_assoc,exists_and_left]
@@ -195,18 +195,18 @@ theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
   | given _ read => exact Span.advance.trans read.span
 
 theorem bound_type (d : PlaceTypes) (ty : Option String) :
-    d.bindType ty = ty.map (Vive.Surface.Frame.TypeNames.instantiate d.parameters) := by
+    d.bindType ty = ty.map (Vive.Surface.Frame.TypeNames.instantiate d.nominals d.parameters) := by
   unfold PlaceTypes.bindType
   split
   · cases ty <;> simp [Vive.Surface.Frame.TypeNames.instantiate, *]
   · rfl
 
 theorem named_type (d : PlaceTypes) (name : String) :
-    d.named? name = d.named[name]?.map (Vive.Surface.Frame.TypeNames.instantiate d.parameters) := by
+    d.named? name = d.named[name]?.map (Vive.Surface.Frame.TypeNames.instantiate d.nominals d.parameters) := by
   rw [PlaceTypes.named?,bound_type]
 
 def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
-  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.parameters)
+  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters)
 
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) :
     List (String × String) → List Parameter → Prop
@@ -218,7 +218,7 @@ theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
     ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
   unfold parameter lookup Vive.Surface.Frame.PlaceTypes.lookup Vive.Surface.Frame.HeaderRoles.lookup
   rw [bound_type]
-  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.parameters) <;> simp [eq_comm]
+  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType).map (Vive.Surface.Frame.TypeNames.instantiate defaults.nominals defaults.parameters) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List (String × String)} :
     Reads (ns.mapM fun (n,m) => parameter part defaults m ann n) s ps t ↔ Typed part defaults ann ns ps ∧ s = t := by

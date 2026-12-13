@@ -40,7 +40,7 @@ private theorem formatted (h : Scope scope) (regular : name ≠ "array") (run : 
   rcases scope with ⟨aliases,rs,hosts⟩
   have empty : aliases = ∅ := h.1
   subst aliases
-  simp only [TypeScope.resolveApp,List.lookup_nil,Std.HashMap.getElem?_empty,pure_bind,h.no_packet] at run
+  simp only [TypeScope.resolveApp,List.isEmpty_nil,if_true,List.lookup_nil,Std.HashMap.getElem?_empty,pure_bind,h.no_packet] at run
   split at run
   · cases ts <;> cases run
     left; rw [Ty.spelling,Ty.spell]; rfl
@@ -90,7 +90,7 @@ private theorem ordinary {es ts} (valid : Scope scope) (fields : Each (Meaning (
   · have options : n = "bytes" ∨ n = "mutbytes" := by simpa using bytes
     have empty : ts = [] := by
       rcases options with rfl | rfl <;> cases ts <;> try rfl
-      all_goals simp only [TypeScope.resolveApp,List.lookup_nil,pure_bind,valid.no_packet] at found
+      all_goals simp only [TypeScope.resolveApp,List.isEmpty_nil,if_true,List.lookup_nil,pure_bind,valid.no_packet] at found
       all_goals split at found <;> contradiction
     subst ts; cases fields; simp [TypeExpr.packed?,bytes]
   simp [TypeExpr.packed?,bytes,guard]

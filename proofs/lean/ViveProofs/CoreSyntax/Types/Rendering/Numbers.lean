@@ -169,7 +169,7 @@ private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Print
     cases s <;> cases w <;> decide
   rcases scope with ⟨aliases,rs,hosts⟩
   have no := ok.2 r
-  simp only [TypeScope.resolveApp,List.map_nil,List.lookup_nil,no,full_lookup,ok.no_packet]
+  simp only [TypeScope.resolveApp,List.isEmpty_nil,if_true,List.map_nil,List.lookup_nil,no,full_lookup,ok.no_packet]
   rfl
 
 private theorem bounded (d : IntDomain) (h : ¬ d.unrestricted) :

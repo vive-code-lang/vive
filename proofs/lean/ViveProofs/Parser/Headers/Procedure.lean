@@ -65,7 +65,8 @@ inductive Procedure (exported : Bool) (file : Option String) (scope : HeaderScop
   | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
       (body : Body (token u) file (roles (scope.defaults.bindParams (declaredParams n))) (token s) vis n cold
         {v with typeName? := shadowTypes (declaredParams n) v.typeName?,
-                typeParams := (scope.defaults.bindParams (declaredParams n)).parameters} h t) :
+                typeParams := (scope.defaults.bindParams (declaredParams n)).parameters,
+                signatureTypes? := Vive.Surface.Frame.Logical.bindSignature? v (scope.defaults.bindParams (declaredParams n))} h t) :
       Procedure exported file scope roles s {h with headers := {scope with defaults := scope.defaults.bindParams (declaredParams n)}}
         {v with pos := t.pos}
 

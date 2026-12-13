@@ -162,14 +162,30 @@ def captureName (env : TypeNames) (name raw : String) : String :=
 def capture (env : TypeNames) (ty : String) : String :=
   mapAtoms env env.captureName ty
 
-def bindVariable (params : List String) (name raw : String) : String :=
+/-- A specialized argument can carry a nominal past its original binder.
+    An inferred slot in a non-generic caller uses the declaration's name. -/
+def storageName (params : List String) (ty : String) :=
+  if params.isEmpty && ty.contains '#' then ty.replace Core.TypeExpr.nominalPrefix "" else ty
+
+def shadowed? (ns : TypeBindings) (params : List String) (name : String) : Option String := do
+  guard (params.contains name)
+  let key ← ns[name]?
+  return if key == name then Core.TypeExpr.nominalPrefix ++ name else key
+
+def sharedType? (ns : TypeBindings) (params : List String) (name : String) : Option String :=
+  shadowed? ns params name <|> do
+    let item ← name.dropPrefix? "slice."
+    let key ← shadowed? ns params item.toString
+    return "slice<" ++ key ++ ">"
+
+def bindVariable (ns : TypeBindings) (params : List String) (name raw : String) : String :=
   match name.dropPrefix? Core.TypeExpr.parameterPrefix with
   | some v => if params.contains v.toString then v.toString else raw
-  | none => raw
+  | none => (sharedType? ns params name).getD raw
 
-def instantiate (params : List String) (ty : String) : String :=
-  if params.isEmpty || !ty.contains '#' then ty else
-    mapAtoms {} (bindVariable params) ty
+def instantiate (ns : TypeBindings) (params : List String) (ty : String) : String :=
+  if params.isEmpty || (ns.isEmpty && !ty.contains '#') then ty else
+    mapAtoms {} (bindVariable ns params) ty
 
 /-- Stored type names are declaration identities. A name missing from
     the defining file cannot fall through to a client alias. -/

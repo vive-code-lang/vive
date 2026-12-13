@@ -130,6 +130,15 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
     if !rows.isEmpty then receivers := (receiver,Json.arr rows) :: receivers
   return (if receivers.isEmpty then [] else [("methods",json receivers)],used)
 
+/-- A declared nominal and a generic parameter can have the same source
+    name in a reused contract. Qualify the nominal in the file view. -/
+private def capturedNames (types : Frame.TypeNames) (qualifier : String) (frame : Source.Signature) :=
+  let marked := frame.formals.filterMap fun f => f.type.filter (·.contains '#')
+  (typeRoots marked).foldl (init := types) fun names key =>
+    match Core.TypeExpr.nominalName? key with
+    | none => names
+    | some root => names.insert key (qualifier ++ "." ++ root)
+
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
@@ -138,6 +147,10 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     let hidden : Frame.TypeNames := i.files.hiddenTypeNames file (preferExports := true)
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
+  let types := i.root.declarations.foldl (init := types) fun names d =>
+    match d.procedure with
+    | some p => if p.name.contains '<' then capturedNames names i.name p.frame else names
+    | none => names
   let frames ← Compiler.namedFrameFacts i.files (i.root :: i.dependencies)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots

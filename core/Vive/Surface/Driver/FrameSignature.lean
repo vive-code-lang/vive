@@ -52,15 +52,15 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
       args := args.push (if named then name ++ ": " ++ operand else operand)
   return args.toList
 
-private def displayType (ty : String) :=
-  if ty.contains '#' then ty.replace Core.TypeExpr.parameterPrefix "" else ty
+@[inline] private def displayType (ty owner : String) :=
+  if ty.contains '#' then (ty.replace Core.TypeExpr.parameterPrefix "").replace Core.TypeExpr.nominalPrefix owner else ty
 
-private def display (paths : Paths) (name ty : String) :=
-  let ty := displayType ty
+private def display (paths : Paths) (name ty : String) (owner := "") :=
+  let ty := displayType ty owner
   (spelling paths name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
 
-private def slot (paths : Paths) (f : Source.Formal) :=
-  display paths f.name (f.type.getD "?")
+private def slot (paths : Paths) (owner : String) (f : Source.Formal) :=
+  display paths f.name (f.type.getD "?") owner
 
 /-- Keep the caller's type aliases and lenders while spelling structural
     loans and dimensions as in an ordinary function. -/
@@ -83,18 +83,18 @@ where
       | _, _ => pure ()
       return head ++ "<" ++ ",".intercalate args ++ ">"
 
-private def entryText (paths : Paths) (physical : Bool) : Source.Field → String
+private def entryText (paths : Paths) (owner : String) (physical : Bool) : Source.Field → String
   | .slot f =>
-    let (name,ty) := slot paths f
+    let (name,ty) := slot paths owner f
     let place := name ++ (if f.live then "" else "?") ++ (if f.type.isSome then ":" ++ ty else "")
     if physical || f.byValue then " ".intercalate (f.mode.words place) else place
   | .group n | .capability n => n
 
-private def exitText (paths : Paths) (token : String) : String :=
-  if paths.isEmpty then displayType (displayPlace token) else
+private def exitText (paths : Paths) (owner token : String) : String :=
+  if paths.isEmpty then displayType (displayPlace token) owner else
     match token.splitOn ":" with
     | [name,ty] =>
-      let (name,ty) := display paths name ty
+      let (name,ty) := display paths name ty owner
       name ++ ":" ++ ty
     | _ => spelling paths token
 
@@ -150,16 +150,19 @@ def sourceTypeNames (scope : Callables) : TypeNames :=
   Source.preferredNames scope.nominals.bindings
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
-    (types : TypeNames := {}) : SignatureInfo :=
+    (types : TypeNames := {}) (owner? : Option String := none) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
   let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
+  let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
+    let label := owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
+    label.getD "_source" ++ "."
   let c := if types.isEmpty then c else {c with frame := types.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   let visible := fun f =>
-    let (name,ty) := slot paths f
+    let (name,ty) := slot paths owner f
     (name,if c.logical then logicalType ty else ty)
   { name := target
     kind := if words.head? == some "extern" then "foreign" else if c.logical then "logical" else "physical"
@@ -177,8 +180,8 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     success := c.successResults.map visible
     failure := c.failureResults.map visible
     callTemplates := templates target c paths defaults
-    physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths (!c.logical)),
-      (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
+    physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths owner (!c.logical)),
+      (c.frame.exitFields c.frame.ok).map (exitText paths owner),(c.frame.exitFields c.frame.err).map (exitText paths owner)⟩) }
 
 def templateInput (input : TemplateInput) (spell : String → String) (bound? : Option String := none) :=
   let (mode,ty) := match input with

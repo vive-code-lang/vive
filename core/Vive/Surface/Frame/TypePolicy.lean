@@ -10,8 +10,12 @@ export Source (ArithmeticMode)
 
 def HeaderRoles.lookup (p : HeaderRoles) (name : String) := p.named[name]? <|> p.defaultType
 
+/-- A contract without a colliding declaration uses just its free variables. -/
+def PlaceTypes.shadowing (p : PlaceTypes) (params : List String) : TypeBindings :=
+  if params.any p.nominals.contains then p.nominals else {}
+
 def PlaceTypes.bindType (p : PlaceTypes) (ty : Option String) :=
-  if p.parameters.isEmpty then ty else ty.map (TypeNames.instantiate p.parameters)
+  if p.parameters.isEmpty then ty else ty.map (TypeNames.instantiate p.nominals p.parameters)
 
 def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.bindType (p.toHeaderRoles.lookup name)
 
@@ -23,11 +27,26 @@ def deferred (lookup : TypeLookup) : TypeLookup :=
 
 namespace Logical
 
+/-- An imported family can write its own signature. Its literal type
+    tokens retain their original lookup before the worker shadows names. -/
+def bindSignature? (s : Cursor) (p : PlaceTypes) : Option SignatureTypes := do
+  let t ← s.signatureTypes?
+  guard (!p.parameters.isEmpty)
+  let names := p.shadowing p.parameters
+  guard (!names.isEmpty || s.typeName?.isSome)
+  return {t with names, lookup? := s.typeName?.map deferred}
+
+@[inline] def annotationScope (s : Cursor) : Cursor × TypeBindings :=
+  match s.signatureTypes? with
+  | some t => if t.first ≤ s.pos && s.pos < t.stop then ({s with typeName? := t.lookup?},t.names) else (s,{})
+  | none => (s,{})
+
 def typeWord (stop : List String) : Parse String := do
   let start ← get
   let raw ← typeOperand (parseWord stop)
-  let ty := TypeNames.expandNotation (← typeSpelling (boundWord start (← get).pos raw))
-  return TypeNames.instantiate start.typeParams ty
+  let scope := annotationScope start
+  let ty := TypeNames.expandNotation (← typeSpelling (boundWord scope.1 (← get).pos raw))
+  return TypeNames.instantiate scope.2 start.typeParams ty
 
 end Logical
 end Vive.Surface.Frame

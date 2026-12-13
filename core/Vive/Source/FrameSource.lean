@@ -66,7 +66,9 @@ def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBounda
   let defaults ← if roles.isEmpty then pure {} else match b.roles.get[origin]? with
     | some saved => saved
     | none => b.declaredRoles origin.1 roles
-  return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin)}
+  -- Provider keys are already qualified. A selected role can still name
+  -- a declaration in the file receiving this instance.
+  return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin),nominals := b.types.bindings}
 
 /-- A generated header can refer forward to a type in its own instance. -/
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=

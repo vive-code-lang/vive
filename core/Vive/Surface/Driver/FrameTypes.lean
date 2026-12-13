@@ -75,7 +75,9 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let aliases : List String → Source.Signature → List Core.Ty :=
     if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
     else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
-      if !params.contains n && (scope.alias? n).isSome then some (.named n []) else none
+      if params.contains n then none else
+      let name := (Core.TypeExpr.nominalName? n).getD n
+      if (scope.alias? name).isSome then some (.named name []) else none
   let fields := fun (select? : Option BindingFields) args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)
     let (bindings,more) := select?.elim ([],[]) (· reached)
@@ -83,7 +85,9 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do
       let some (kind,info) := info? key | continue
-      for name in preferred key :: (labels.spellings key).erase (preferred key) do
+      let others := (labels.spellings key).erase (preferred key)
+      let captured := types.bindings[Core.TypeExpr.nominalPrefix ++ key]?
+      for name in preferred key :: others ++ captured.toList do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
     return bindings ++ groups.toList.map fun (kind,rows) =>
       if kind == "nominals" || kind == "byteLayouts" then

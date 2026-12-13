@@ -109,7 +109,9 @@ structure RecordShapes where
 
 def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
   if scope.procedure?.any (·.params.contains name) then none
-  else scope.direct[name]? <|> scope.indirect.bind (· name)
+  else
+    let name := (Core.TypeExpr.nominalName? name).getD name
+    scope.direct[name]? <|> scope.indirect.bind (· name)
 
 /-- Field names and their order are independent of type arguments. -/
 def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do

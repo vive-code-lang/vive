@@ -295,13 +295,31 @@ theorem deferred_variable (resolve : Vive.Surface.TypeLookup) (site : Site)
 
 theorem bound_variable (params : List String) (v : Substring)
     (marked : name.dropPrefix? Vive.Core.TypeExpr.parameterPrefix = some v) :
-    TypeNames.bindVariable params name raw = if v.toString ∈ params then v.toString else raw := by
+    TypeNames.bindVariable ns params name raw = if v.toString ∈ params then v.toString else raw := by
   simp [TypeNames.bindVariable, marked]
 
+theorem bound_nominal (ns : Vive.Surface.Frame.TypeBindings) (params : List String)
+    (known : ns[name]? = some name) (shadow : name ∈ params)
+    (ordinary : name.dropPrefix? Vive.Core.TypeExpr.parameterPrefix = none) :
+    TypeNames.bindVariable ns params name raw = Vive.Core.TypeExpr.nominalPrefix ++ name := by
+  simp [TypeNames.bindVariable,ordinary,TypeNames.sharedType?,TypeNames.shadowed?,guard,shadow,known]
+
+theorem signature_annotation (s : Vive.Surface.Cursor) (t : Vive.Surface.SignatureTypes)
+    (shared : s.signatureTypes? = some t) (first : t.first ≤ s.pos) (last : s.pos < t.stop) :
+    Vive.Surface.Frame.Logical.annotationScope s = ({s with typeName? := t.lookup?},t.names) := by
+  simp [Vive.Surface.Frame.Logical.annotationScope,shared,first,last]
+
+theorem added_annotation (s : Vive.Surface.Cursor) (t : Vive.Surface.SignatureTypes)
+    (shared : s.signatureTypes? = some t) (outside : s.pos < t.first ∨ t.stop ≤ s.pos) :
+    Vive.Surface.Frame.Logical.annotationScope s = (s,{}) := by
+  rcases outside with first | last
+  · simp [Vive.Surface.Frame.Logical.annotationScope,shared,Nat.not_le.mpr first]
+  · simp [Vive.Surface.Frame.Logical.annotationScope,shared,Nat.not_lt.mpr last]
+
 /-- Instantiation preserves every other input property and their order. -/
-theorem bound_inputs (params : List String) (ps : List Vive.Surface.Frame.Logical.Parameter) :
-    Vive.Surface.Frame.Logical.bindInputs params ps =
-      ps.map (fun p => {p with ty := TypeNames.instantiate params p.ty}) := by
-  cases params <;> simp [Vive.Surface.Frame.Logical.bindInputs, TypeNames.instantiate]
+theorem bound_inputs (d : PlaceTypes) (ps : List Vive.Surface.Frame.Logical.Parameter) :
+    Vive.Surface.Frame.Logical.bindInputs d ps =
+      ps.map (fun p => {p with ty := TypeNames.instantiate (d.shadowing d.parameters) d.parameters p.ty}) := by
+  cases eq : d.parameters <;> simp [Vive.Surface.Frame.Logical.bindInputs,TypeNames.instantiate,eq]
 
 end ViveProofs.Parser.Headers

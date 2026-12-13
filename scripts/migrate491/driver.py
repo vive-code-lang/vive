@@ -104,17 +104,29 @@ def frame_roles(signature, roles):
 
 
 def compare_signatures(src, signatures, prefix=""):
-    visible = {s["name"]: s for s in signatures if s["public"] and s["scope"] != "imported"}
+    visible = {s["name"]: s for s in signatures if s["scope"] != "imported"}
     module = None
     authored = [s for s in src.signatures if s["name"] not in src.shared_roles]
     for old in [*authored, *src.shared_roles.values()]:
-        if not old["public"] or old["scope"] != "local":
+        if old["scope"] != "local" or not (old["public"] or old["type_params"]):
             continue
         name = prefix + old["name"]
         new = visible.get(name)
         site = old["declaration"]
         pos = src.offset(site["line"], site["column"]) if site["file"] == str(src.path) else 0
-        if not new:
+        if new and old["type_params"]:
+            # A draft parameter could capture a nominal in an earlier
+            # contract. Both readings can typecheck with different widths.
+            declared = {n: f"{src.path.stem}.{n}" for n in old["type_params"]}
+            if any(a != b and same_roles([a], [b], declared, ())
+                   for edge in ("parameters", "success", "failure")
+                   for a, b in zip(old[edge], frame_roles(new, new[edge]))):
+                src.review(pos, f"{name} used a declared type as a parameter. "
+                           "Give the signature its own parameter or rename the earlier type.")
+                continue
+        if not old["public"]:
+            continue
+        if not new or not new["public"]:
             src.review(pos, f"the public declaration {name} is missing")
             continue
         if old["kind"] in ("function", "provider"):

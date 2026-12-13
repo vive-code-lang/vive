@@ -280,6 +280,15 @@ def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
       {d with named := d.named.insert name ty,editInputs,inputOpenings}
   {selected with groups.bound := sig.bound}
 
+/-- Interface inputs and an added exit belong to the consumer. A signature
+    with its own binder already scopes the annotations it supplies. -/
+def borrowedTypes? (tokens : Array Token) (shared : Nat)
+    (contract : Option (SignatureTemplate × Nat)) : Option Surface.SignatureTypes := do
+  let (sig,tail) ← contract
+  guard (!sig.tokens[0]?.any (·.text == "<"))
+  let first := if shared == 0 then 0 else argumentStart tokens + 1 + shared
+  return {first,stop := tokens.size-tail,names := {}}
+
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
     (shared : Array Token := #[]) (typeName? : Option TypeLookup := none) : Except String Header := do
@@ -288,7 +297,8 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
   let tokens := InputGroup.prepend shared tokens
   let roles := contract.elim id (·.1.bind)
   let reader := parseHeader file {signatures,defaults} roles (input[0]?.any (·.text == "pub"))
-  completeHeader path tokens prepared (← Pass.finish reader {path,tokens,typeName?}).1
+  let signatureTypes? := borrowedTypes? tokens shared.size contract
+  completeHeader path tokens prepared (← Pass.finish reader {path,tokens,typeName?,signatureTypes?}).1
 
 /-- The lexical type pass has already run for published inputs. -/
 def Header.resolved (h : Header) : Option (Std.HashSet String) :=

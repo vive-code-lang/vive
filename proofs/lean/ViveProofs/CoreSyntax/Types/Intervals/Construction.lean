@@ -27,6 +27,7 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
   · rename_i ty hit
     obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact bound.lookup hit
+  generalize (if xs.isEmpty then n else scope.declaredName n) = key at read
   split at read
   · obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact .host
@@ -59,7 +60,7 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
   split at read
   · rename_i ps ty found
     obtain ⟨_,_,eq⟩ := bind_ok read
-    have ok := aliases n ps ty found
+    have ok := aliases key ps ty found
     split at eq <;> cases eq
     · exact ok
     exact ok.instantiate (children.bind ps)

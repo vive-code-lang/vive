@@ -118,11 +118,24 @@ def TypeScope.packetInput? (scope : TypeScope) (name : String) (ts : List Ty) : 
   return id
 
 def TypeExpr.parameterPrefix := "#`param_"
+def TypeExpr.nominalPrefix := "#`nominal_"
+
+@[inline] def TypeExpr.nominalName? (n : String) : Option String :=
+  if n.front == '#' && n.get ⟨2⟩ == 'n' then (n.dropPrefix? nominalPrefix).map (·.toString) else none
+
+/-- Keep a nominal separate from a parameter of the same name until
+    the scope that declares it resolves the annotation. -/
+def TypeScope.declaredName (scope : TypeScope) (n : String) :=
+  match TypeExpr.nominalName? n with
+  | none => n
+  | some key =>
+    if scope.aliases.contains key || scope.records.isSome || scope.hosts.contains key then key else n
 
 def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : String) (ts : List Ty) : Result Ty := do
   if let some t := bound.lookup n then
     arity n 0 ts.length
     return t
+  let n := if bound.isEmpty then n else scope.declaredName n
   if scope.hosts.contains n then
     arity n 0 ts.length
     return .host (.record n)
@@ -201,8 +214,9 @@ where
       scope := next
       ts := ts.push t
     if (bound.lookup n).isNone && !scope.hosts.contains n then
-      if let some a := decls[n]? then
-        arity n a.params.length ts.size
+      let key := (TypeExpr.nominalName? n).getD n
+      if let some a := decls[key]? then
+        arity key a.params.length ts.size
         scope ← visit decls active scope a
     return (← scope.resolveApp bound n ts.toList,scope)
 

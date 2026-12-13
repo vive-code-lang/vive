@@ -24,11 +24,12 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
   let forms := visibleTemplates imports only ++ visibleTemplates groups (only.map Logical.publicKey)
   let authored := AuthoredFrames.ofFiles files scope
   let types := fileTypeNames files scope
+  let owner? := some (FrameRequest.moduleName files path)
   let infos ← match only with
-    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types
+    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types owner?
     | some target => do
       if let some c ← scope.lookup target then
-        pure (if authored.visible (Source.Targets.name target) then #[frameSignatureInfo scope target c types] else #[])
+        pure (if authored.visible (Source.Targets.name target) then #[frameSignatureInfo scope target c types owner?] else #[])
       else if !forms.isEmpty then pure #[]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why

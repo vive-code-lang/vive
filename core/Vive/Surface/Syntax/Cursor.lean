@@ -8,6 +8,13 @@ import Vive.Surface.Pass.Recursion
     does not require the recursive expression or statement grammar. -/
 namespace Vive.Surface
 
+/-- The written type operands supplied by an earlier signature. -/
+structure SignatureTypes where
+  first : Nat
+  stop : Nat
+  names : Std.HashMap String String
+  lookup? : Option TypeLookup := none
+
 structure Cursor where
   values? : Option ValueNames := none
   path : String
@@ -19,6 +26,7 @@ structure Cursor where
   scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
   typeParams : List String := []
+  signatureTypes? : Option SignatureTypes := none
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=

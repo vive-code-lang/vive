@@ -99,7 +99,10 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
   | .fields [] | .remaining _ =>
     if let some ("cell",elem) := shapes.indexed? path.ty then
       if (shapes.fields elem).isOk then path := cellPayload path elem
-    let record := ((calls.storageType? path.ty).map (·.referent.spelling)).getD path.ty
+    let spelling (ty : Core.Ty) :=
+      if calls.parameters.isEmpty then ty.referent.spelling else
+        ty.referent.spell {nominal := fun n => if calls.parameters.contains n then Core.TypeExpr.nominalPrefix ++ n else n}
+    let record := ((calls.storageType? path.ty).map spelling).getD path.ty
     let bound := if let .remaining names := b.names then names else {}
     return (← shapes.fields record).filterMap fun (field,ty) =>
       if bound.contains field then none else some (b.target.toSite.token field,path.append [field] ty)

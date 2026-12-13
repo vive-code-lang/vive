@@ -536,7 +536,15 @@ def conflicting_signatures(path, draft, vive):
     openings = (HERE / "openings.vive491").read_text().replace(
         "fn opened" + read, "family Read f\n  fn f" + read + "\ninstantiate Read opened").replace(
         "fn grouped" + read, "instantiate Read grouped")
-    for source, word in ((widths, 66050), (openings, 227)):
+    nominal = """type T = u16
+signature Echo(take x:T) -> x ! x
+private fn echo<T:key>:Echo
+  return x
+pub fn main():word
+  result := echo<word>(65535)?
+  return word(result +% 1)
+"""
+    for source, word in ((widths, 66050), (openings, 227), (nominal, 65536)):
         path.write_text(source)
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == word
         assert main(["--write", str(path)], draft=draft, vive=vive) == 1

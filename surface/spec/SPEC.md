@@ -520,6 +520,15 @@ works in `fn copy<T:integer>(..Item):T => x`. A client alias named
 A qualified type such as `q.Index` must resolve where the signature
 is declared, including on either exit and inside `q.Index[]`.
 
+If `T` is already a declared type, the shared role keeps that type
+in the defining file as well as its importers. With `type T = u16`
+and `signature Args(x:T)`, `fn f<T>(..Args, y:T)` takes a `u16`
+and a value of the procedure’s type parameter. A whole signature
+can declare its own parameter with `signature Echo<T>(x:T):T`.
+A parameter scopes the annotations written in its own declaration.
+Earlier roles retain their original types.
+[Binding rules](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
+
 Only a nonempty input group can be spliced. Write `..q.Read` to splice its
 inputs or `..left:q.Read` to prefix their names with `left.`. The import
 qualifier names the provider. Lenders refer to the resulting input paths.

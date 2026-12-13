@@ -142,6 +142,24 @@ instantiate Both Box right
     run_native_and_reference(work, client, "picked", [(42, 59)])
 
 
+def fixed_record_and_generic(work):
+    source = work / "point.vive"
+    source.write_text("""record T n:u16 derive copy forget
+type Point = T
+signature Echo(take x:T) -> x ! x
+fn echo<T:key>:Echo
+  return x
+fn middle() => echo<word>(.(65535))?
+fn read<T:integer>(row(..):Point, extra:T):word => word(n +% 1) + word(extra)
+pub fn fixed_row(seed:word):word => read<word>(middle()?, seed)?
+""")
+    run_native_and_reference(work, source, "fixed_row", [(9, 9)])
+    result = subprocess.check_output([BIN / "vive", "coverage", source, "fixed_row"])
+    row, = json.loads(result)["exports"]
+    for claim in ("sourceProgram", "sourceFramed"):
+        assert row["proofs"][claim]["status"] == "proved", row["proofs"][claim]
+
+
 def typed_linked_names(work):
     (work / "firm.vive").write_text("""type Secret = u16
 record Inner raw:word derive copy forget
@@ -895,6 +913,7 @@ if __name__ == '__main__':
         value_imports(work)
         selected_providers(work)
         typed_worker_origins(work)
+        fixed_record_and_generic(work)
         typed_linked_names(work)
         typed_path_scopes(work)
         typed_template_paths(work)
