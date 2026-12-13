@@ -54,4 +54,12 @@ theorem CursorAt.headerSkip (p : CursorAt text r.after) (row : Authored text r) 
   | zero => simpa only [Row.headerSkip,no_advance] using p
   | succ n => exact p.advance_to (p.through row (n+1))
 
+theorem CursorAt.declarationSkip (p : CursorAt text r.after) (row : Authored text r) (n : Nat) (instr : Bool) :
+    CursorAt text (r.after.advance (r.declarationSkip n instr)) := by
+  unfold Row.declarationSkip
+  split
+  · exact p.headerSkip row n
+  rw [row.source]
+  exact p.advance_to ((p.through row n).seekBy _ _)
+
 end ViveProofs.CoreSyntax.File

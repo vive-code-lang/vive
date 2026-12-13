@@ -103,12 +103,26 @@ def embedded_markers(work):
     assert rejected.returncode == 1 and "markers.vive:1:4: S_SYNTAX: unterminated block comment" in rejected.stderr, rejected.stderr
     source.write_text("""// Comments apply to declarations as well as their bodies.
 pub/* α */fn value(end:word):word
-  return end +% ("/*".len -% b"//".len)
+  return end +% ("/*(".len
+-% b"//(".len # )
+)
 
 pub proc physical in val end:word result?:word ok = result err = // an empty refusal
   set/* words */result end # // /*
   return ok
 end
+
+fn join(a b:word):word => a -% b
+pub fn operands(import:word):word
+  places := import
+  codes := import
+  return join(
+places codes
+)? +% join(
+codes import
+)? +% (
+import
+)
 
 fragment Complete(syntax x)
   return x
@@ -136,8 +150,11 @@ pub fn inferred(x:word):word
     snapshot = json.loads(subprocess.check_output([BIN/'declarations', '--sources', source]))
     assert dict(snapshot['sources'])[str(source.resolve())] == source.read_text()
     identity = [(7, 7), (2**64 - 1, 2**64 - 1)]
-    run_cases(source, value=identity, physical=identity, generated=identity,
+    run_cases(source, value=identity, physical=identity, operands=identity, generated=identity,
               inferred=[(4, 7), (2**64 - 1, 2)])
+    report = json.loads(subprocess.check_output([BIN/'vive', 'coverage', source, 'generated']))
+    proof = report['exports'][0]['proofs']['sourceProgram']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
 
 
 def generated_exchange(work):

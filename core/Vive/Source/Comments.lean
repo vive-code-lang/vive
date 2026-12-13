@@ -107,30 +107,40 @@ def read (path source : String) : Except String String :=
 def templateRows (source : String) :=
   (((inspect source).render source).splitOn "\n").toArray
 
-def templateMask (rows : Array String) : Std.HashSet Nat :=
-  .ofList (Catalog.literalRows rows id)
-
 end Comments
 
 namespace Rows
 
 inductive Section where
   | declarations
-  | codes
+  | catalog (layout literal : Bool)
   | procedure
+  | continued (depth : Nat)
   deriving BEq
 
+private def Section.group (row : Substring) (depth : Nat) : Section :=
+  let next := nesting row depth
+  if next == 0 then .declarations else .continued next
+
+private def Section.start (row : Substring) : Section × Bool :=
+  if !topLevel row then (Section.group row 0,false)
+  else if procedureRow false row then (.procedure,true)
+  else if Headers.numericTableHead row then (.catalog true false,true)
+  else if let some c := catalogAt? row then
+    let next := if c.isInline then .declarations else .catalog c.schema?.isSome (!staticCodes row)
+    (next,true)
+  else (Section.group row 0,true)
+
 /-- Classify one visible row and advance to the section containing the next.
-    At the left margin, code names and procedure labels can spell directives. -/
+    Code names, instruction labels and grouped operands can spell directives. -/
 @[inline] def Section.advance (s : Section) (row : Substring) : Section × Bool :=
   match s with
-  | .codes => (if codeEnd row then .declarations else s,false)
+  | .catalog layout _ =>
+    if !codeBoundary layout row then (s,false)
+    else if layout then Section.start row else (.declarations,false)
   | .procedure => (if procedureRow true row then s else .declarations,false)
-  | .declarations =>
-    if !topLevel row then (s,false)
-    else if procedureRow false row then (.procedure,true)
-    else if codeGroup row then (.codes,true)
-    else (s,true)
+  | .continued depth => (Section.group row depth,false)
+  | .declarations => Section.start row
 
 @[inline] def foldHeaders (source : String) (step : α → Row → α) (init : α) :=
   let visit := fun (state : Section × α) (row : Row) =>
@@ -138,6 +148,22 @@ inductive Section where
     (next, if header then step state.2 row else state.2)
   (foldl source visit {} (.declarations,init)).2
 
+/-- Ordinary catalog members and continued operands can spell template
+    keywords. Static projections have their own selector. -/
+@[specialize] def literalRows (rows : Array α) (text : α → String) : List Nat := Id.run do
+  let mut section_ := Section.declarations
+  let mut inside := []
+  for h : i in [:rows.size] do
+    let (next,visible) := section_.advance (text rows[i]).toSubstring
+    if (section_ matches .continued _) ||
+        ((section_ matches .catalog _ true) && !visible && next == section_) then
+      inside := (i+1) :: inside
+    section_ := next
+  return inside
+
 end Rows
+
+def Comments.templateMask (rows : Array String) : Std.HashSet Nat :=
+  .ofList (Rows.literalRows rows id)
 
 end Vive.Source

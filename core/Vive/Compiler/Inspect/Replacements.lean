@@ -286,7 +286,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
     (plans : Plan) (parser : Option HeaderReader)
     (allowLocalRenaming explain : Bool) : Reads := Id.run do
   if original.isEmpty then return reads
-  let stop := Source.Rows.endIndented row.slice.str (row.through authored.trailing).after
+  let stop := Source.Rows.bodyEnd row.slice.str (row.through authored.trailing).after
   let source := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
   let doc := Document.ofString source
   let shape := declaration allowLocalRenaming
@@ -338,7 +338,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           if !sameHeader authored changed then
             return if explain then reject "header" (headerDifference authored changed) else .changed
           header := changed
-        if (Source.Rows.endIndented src (row'.through header.trailing).after).byte < src.utf8ByteSize then
+        if (Source.Rows.bodyEnd src (row'.through header.trailing).after).byte < src.utf8ByteSize then
           return reject "scope" "Keep the replacement inside one logical function."
         let first := pos-1
         let removed := (edit.original.splitOn "\n").length

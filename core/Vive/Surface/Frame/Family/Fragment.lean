@@ -247,7 +247,7 @@ end Body
 /-- Code members and literal table cells can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) : List Nat := Id.run do
   let mut inside := false
-  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text
+  let mut rows := Source.Rows.literalRows p.rows ExpandedRow.text
   for h : i in [:p.rows.size] do
     let r := p.rows[i]
     if Source.staticTable r.text.toSubstring then inside := true

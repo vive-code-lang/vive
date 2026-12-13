@@ -56,10 +56,10 @@ private theorem same (file : String) (r : Row) :
   unfold namespacePrefix
   split <;> (try split) <;> rfl
 
-private theorem observed (h : Scope.observe env file sites s r = .ok t) :
+private theorem observed (h : Scope.directive env file sites s r = .ok t) :
     modes t = policy sites (modes s) r ∧ enter (names s) r = some (names t) ∧
       t.imports = (protocols file r).reverse ++ s.imports := by
-  unfold Scope.observe at h
+  unfold Scope.directive at h
   by_cases yes : topLevel r.slice
   · simp only [yes,↓reduceIte,pure_bind] at h
     obtain ⟨decl,_,h⟩ := bind_ok h
@@ -100,46 +100,55 @@ private theorem observed (h : Scope.observe env file sites s r = .ok t) :
     cases h
     simp [policy,enter,protocols,yes]
 
-private theorem policies (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
-    modes t = rows.foldl (policy sites) (modes s) := by
-  induction rows generalizing s with
-  | nil => cases h; rfl
-  | cons r rows ih =>
-    rw [List.foldlM_cons] at h
-    obtain ⟨_,one,rest⟩ := bind_ok h
-    rw [ih rest,(observed one).1,List.foldl_cons]
+/-- Scope directives occur outside parentheses, catalogs and instruction bodies. -/
+def visible : Vive.Source.Rows.Section → List Row → List Row
+  | _, [] => []
+  | s, r::rs =>
+    let (next,use) := s.advance r.slice
+    let tail := visible next rs
+    if use then r::tail else tail
 
-private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
-    rows.foldlM enter (names s) = some (names t) := by
+private theorem directives (rows : List Row) (run : rows.foldlM (Scope.observe env file sites) s = .ok t) :
+    let chosen := visible s.section_ rows
+    modes t = chosen.foldl (policy sites) (modes s) ∧
+      chosen.foldlM enter (names s) = some (names t) ∧
+      t.imports = (chosen.flatMap (protocols file)).reverse ++ s.imports := by
   induction rows generalizing s with
-  | nil => cases h; rfl
-  | cons r rows ih =>
-    rw [List.foldlM_cons] at h ⊢
-    obtain ⟨mid,one,rest⟩ := bind_ok h
-    rw [(observed one).2.1]
-    exact ih rest
+  | nil => cases run; exact ⟨rfl,rfl,rfl⟩
+  | cons r rs ih =>
+    rw [List.foldlM_cons] at run
+    obtain ⟨_,one,rest⟩ := bind_ok run
+    unfold Scope.observe at one
+    rw [visible]
+    generalize s.section_.advance r.slice = route at one ⊢
+    obtain ⟨next,use⟩ := route
+    cases use with
+    | false =>
+      cases one
+      exact ih rest
+    | true =>
+      obtain ⟨mid,read,done⟩ := bind_ok one
+      cases done
+      have step := observed read
+      obtain ⟨mode,group,libs⟩ := ih rest
+      simp only [if_true,List.foldl_cons,List.foldlM_cons,List.flatMap_cons,List.reverse_append,
+        List.append_assoc,←step.1,step.2.1,←step.2.2]
+      exact ⟨mode,group,libs⟩
 
-private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
-    t.imports = (rows.flatMap (protocols file)).reverse ++ s.imports := by
-  induction rows generalizing s with
-  | nil => cases h; rfl
-  | cons r rows ih =>
-    rw [List.foldlM_cons] at h
-    obtain ⟨_,one,rest⟩ := bind_ok h
-    rw [ih rest,(observed one).2.2,List.flatMap_cons,List.reverse_append,List.append_assoc]
+def headers (rows : Array Row) := visible .declarations rows.toList
 
 def active? (rows : Array Row) :=
-  (rows.toList.foldlM enter ("",[])).map Prod.fst
+  ((headers rows).foldlM enter ("",[])).map Prod.fst
 
 theorem previous (h : preceding schemas env file sites rows = .ok scope) :
-    scope.arithmetic = (rows.toList.foldl (policy sites) (.checked,[])).1 ∧
+    scope.arithmetic = ((headers rows).foldl (policy sites) (.checked,[])).1 ∧
       active? rows = some scope.qualifier := by
   unfold preceding at h
   obtain ⟨ls,_,h⟩ := bind_ok h
   dsimp only at h
   rw [←Array.foldlM_toList] at h
-  exact ⟨congrArg Prod.fst (policies _ h),
-    congrArg (Option.map Prod.fst) (nested _ h)⟩
+  exact ⟨congrArg Prod.fst (directives _ h).1,
+    congrArg (Option.map Prod.fst) (directives _ h).2.1⟩
 
 private theorem preceding_push (rows : Array Row) (row : Row) :
     preceding schemas env file sites (rows.push row) =
@@ -190,10 +199,10 @@ theorem scanned_row_iff : row? (scan schemas env file sites rows).1 line = some 
 
 def prior (text : String) (n : Nat) := (all text).extract 0 (n-1)
 def ambient (text : String) (sites : Array RowOrigin) (n : Nat) :=
-  ((prior text n).toList.foldl (policy sites) (.checked,[])).1
+  ((headers (prior text n)).foldl (policy sites) (.checked,[])).1
 def prefixAt? (text : String) (n : Nat) := active? (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
-def imported (file text : String) (n : Nat) := ((prior text n).toList.flatMap (protocols file)).reverse
+def imported (file text : String) (n : Nat) := ((headers (prior text n)).flatMap (protocols file)).reverse
 
 theorem preceding_imports (h : preceding schemas env file sites (prior text n) = .ok scope) :
     scope.imports = imported file text n := by
@@ -201,7 +210,7 @@ theorem preceding_imports (h : preceding schemas env file sites (prior text n) =
   obtain ⟨_,_,h⟩ := bind_ok h
   dsimp only at h
   rw [←Array.foldlM_toList] at h
-  simpa only [List.append_nil,imported] using libraries _ h
+  simpa only [List.append_nil,imported,headers] using (directives _ h).2.2
 
 theorem preceding_prefix (h : preceding schemas env file sites (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2

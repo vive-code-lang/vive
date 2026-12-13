@@ -58,7 +58,8 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
       let mut indented := false
       for j in [next:lines.size] do
         if rows[j]!.isEmpty then continue
-        unless lines[j]!.front.isWhitespace do break
+        if depth == 0 && !lines[j]!.front.isWhitespace then break
+        depth := rows[j]!.foldl nesting depth
         indented := true
         stop := last j
       unless indented do

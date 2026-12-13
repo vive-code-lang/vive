@@ -13,6 +13,9 @@ def catalogWords (row : Substring) := (lineTokens row).drop (RowHead.begins row 
 
 def codesHead (row : Substring) := RowHead.begins row ["codes"] || RowHead.begins row ["pub","codes"]
 
+def Headers.numericTableHead (row : Substring) : Bool :=
+  RowHead.begins (catalogHead row) ["table"]
+
 def staticTable (row : Substring) := RowHead.begins (catalogHead row) ["static","table"]
 
 def staticCodes (row : Substring) := RowHead.begins (catalogHead row) ["static","codes"]
@@ -82,31 +85,5 @@ def codeGroup (row : Substring) := catalogAt? row matches some .block
 /-- At the left margin, a member of a code family may look like an import. -/
 @[inline] def codeRegion (inside : Bool) (row : Substring) : Bool :=
   if inside then !codeEnd row else codeGroup row
-
-inductive Catalog.Position where
-  | outside
-  | member
-  | terminator
-
-/-- An explicit end belongs to the block. A dedent starts the next declaration. -/
-@[inline] def Catalog.position (form : Option Catalog) (row : Substring) : Position :=
-  match form with
-  | some .block => if codeBoundary false row then .terminator else .member
-  | some (.layout ..) => if codeBoundary true row then .outside else .member
-  | _ => .outside
-
-/-- Keep ordinary catalog members literal during template processing.
-    The data of a static projection is handled by its own selector. -/
-@[specialize] def Catalog.literalRows (lines : Array α) (text : α → String) : List Nat := Id.run do
-  let mut body : Option Catalog := none
-  let mut members := []
-  for h : i in [:lines.size] do
-    let row := (text lines[i]).toSubstring
-    match Catalog.position body row with
-    | .member => members := (i+1) :: members
-    | .terminator => body := none
-    | .outside =>
-      body := if codesHead row then some (catalog (catalogWords row)) else none
-  return members
 
 end Vive.Source

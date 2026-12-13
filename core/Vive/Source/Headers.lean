@@ -53,7 +53,8 @@ structure Scope extends Settings where
   signatures : Frame.Logical.Signatures := {}
 
 inductive Entry where
-  | skip (trailing : Nat)
+  | skip
+  | hidden (trailing : Nat)
   | logical (h : Frame.Logical.Header)
   | group (stop : Cursor) (ds : Array Declaration)
 
@@ -66,10 +67,11 @@ structure State where
 def Context.initial (ctx : Context) : State := {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {}}}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
-  | .skip n => (s,r.headerSkip n)
+  | .skip => (s,{})
+  | .hidden n => (s,r.declarationSkip n s.scope.physicalBody)
   | .logical h =>
     let inferred := if h.needsResultType then r.number :: s.inferred else s.inferred
-    ({s with headers := s.headers.insert r.number h,inferred},r.headerSkip h.trailing)
+    ({s with headers := s.headers.insert r.number h,inferred},r.declarationSkip h.trailing h.instructions)
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
@@ -228,14 +230,14 @@ private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some (name,trailing) ← ctx.hiddenName? r then
-    return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip trailing)
+    return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.hidden trailing)
   let h ← ctx.header s r
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
     arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
-  return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .skip h.trailing else .logical h)
+  return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .hidden h.trailing else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)
@@ -312,9 +314,6 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let calls := s.calls.declare p.name {modulePath := ctx.file,origin := d.header,typeParams := [],frame} ctx.exportedOnly
   return ({s with calls},#[{d with procedure := some ⟨p.name,frame,false⟩}])
 
-def numericTableHead (row : Substring) : Bool :=
-  RowHead.begins (catalogHead row) ["table"]
-
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let d := {d with body := s.columnTypes.annotate d.body}
@@ -332,8 +331,8 @@ def providerFrame (row : Substring) : Bool :=
 
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
-  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip 0)
-  if !Rows.topLevel slice then return (s,.skip 0)
+  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
+  if !Rows.topLevel slice then return (s,.skip)
   if mapHead slice then
     let (next,ds) ← ctx.mapping s r
     return (next,.group r.after ds)
@@ -352,7 +351,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let (next,n) ← ctx.signature s r
     return (next,.group (r.through n).after #[])
   if logicalHead slice && !providerFrame slice then ctx.logical s r
-  else return (← ctx.ordinary s r,.skip 0)
+  else return (← ctx.ordinary s r,.skip)
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
   let ⟨scope,headers,inferred,interfaces⟩ := s

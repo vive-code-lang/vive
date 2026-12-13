@@ -32,13 +32,13 @@ def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   match ctx.hiddenName? r with
   | .error _ => False
-  | .ok (some (name,trailing)) => t = {s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)} ∧ entry = .skip trailing
+  | .ok (some (name,trailing)) => t = {s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)} ∧ entry = .hidden trailing
   | .ok none =>
     ∃ raw name c, Read ctx s r raw ∧
       let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.publicLabels.header h.declaration.publicLabels.procedure.get! = .ok (name,c) ∧
       t = {s with physicalBody := h.instructions, calls := s.calls.declare name c ctx.exportedOnly h.declaration.peer?} ∧
-      entry = if ctx.exportedOnly then .skip h.trailing else .logical h
+      entry = if ctx.exportedOnly then .hidden h.trailing else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by
   unfold Context.logical Logical

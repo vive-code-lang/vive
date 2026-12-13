@@ -1237,9 +1237,9 @@ For one destination, `count := ..row` infers the type of `row.count`.
 `count = ..row` uses the type of the existing `count`.
 
 Inside an indented logical body, a newline within parentheses separates
-tokens in the same statement. Nested groups can continue across several
-physical lines. The next statement follows the indentation at the start
-of the logical row. Its end is the first newline after all parentheses
+tokens in the same statement. A continuation can start at any column,
+including the left margin. The next statement follows the indentation
+at the start of the logical row. Its end is the first newline after all parentheses
 close. Strings and comments keep their ordinary lexical meaning.
 
 In a logical procedure, simple result names can form

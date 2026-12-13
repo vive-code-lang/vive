@@ -77,11 +77,12 @@ structure Scope where
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
   parents : List (String × Source.ArithmeticMode × Surface.Frame.PlaceTypes)
+  section_ : Source.Rows.Section
 
 /-- Read the same directives as the forward loader. The header
     inventory exposes public shapes, and prior private records are
     also visible inside their defining file. -/
-def Scope.observe (environment : Source.FrameInterface) (file : String)
+def Scope.directive (environment : Source.FrameInterface) (file : String)
     (sites : Array Surface.Frame.RowOrigin) (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   unless Source.Rows.topLevel row.slice do return s
   let decl := if Source.Headers.productHead row.slice then
@@ -112,11 +113,17 @@ def Scope.observe (environment : Source.FrameInterface) (file : String)
     else pure {s with defaults := ← places, arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic}
   return {scope with imports, shapes := s.shapes.declare d}
 
+def Scope.observe (environment : Source.FrameInterface) (file : String) (sites : Array Surface.Frame.RowOrigin)
+    (s : Scope) (row : Source.Rows.Row) : Result Scope := do
+  let (section_,visible) := s.section_.advance row.slice
+  let after_ ← if visible then s.directive environment file sites row else pure s
+  return {after_ with section_}
+
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],shapes,{},"",[]⟩
+  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],shapes,{},"",[],.declarations⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/

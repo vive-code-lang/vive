@@ -22,7 +22,7 @@ private def identicalCaller (project : Project) (doc : Document) (file : String)
   let .ok (_,at_) := site.source | return false
   if at_.number ≤ last.number then return false
   let read := fun src =>
-    let stop := Source.Rows.endIndented src last.after
+    let stop := Source.Rows.bodyEnd src last.after
     Source.parseCore (src.extract 0 ⟨stop.byte⟩) (some doc.path) imports prepared
   let .ok before := read capture.text | return false
   let .ok after := read text | return false

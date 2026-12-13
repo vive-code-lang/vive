@@ -136,11 +136,11 @@ def ImportHeader.step (path : String) (row : Rows.Row)
   if RowHead.begins row.slice ["module"] then
     let (owner,extent) ← FileImport.moduleRow path row
     if info.owner?.isSome then throw s!"{path}:{row.number}: duplicate module name"
-    return ((next,{info with owner? := some owner}),extent)
+    return ((.declarations,{info with owner? := some owner}),extent)
   if fileGroupDirective row.slice then
     let (items,extent) ← FileImport.readRow path row
     let deps := items.filter (·.protocol?.isNone)
-    return ((next,{info with items := info.items ++ deps}),extent)
+    return ((.declarations,{info with items := info.items ++ deps}),extent)
   return ((next,info),{})
 
 /-- The capture has already rendered source comments. -/

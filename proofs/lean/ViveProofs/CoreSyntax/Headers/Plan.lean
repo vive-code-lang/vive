@@ -102,8 +102,8 @@ def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop 
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
-  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip 0
-  else if !topLevel r.slice then t = s ∧ entry = .skip 0
+  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
+  else if !topLevel r.slice then t = s ∧ entry = .skip
   else if mapHead r.slice then ∃ ds, ctx.mapping s r = .ok (t,ds) ∧ entry = .group r.after ds
   else if numericTableHead r.slice then ∃ stop ds, NumericGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
@@ -112,7 +112,7 @@ def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry)
   else if isSignatureDeclaration r.slice then
     ∃ n, File.Authored text r ∧ ctx.signature s r = .ok (t,n) ∧ entry = .group (r.through n).after #[]
   else if logicalHead r.slice && !Vive.Source.Headers.providerFrame r.slice then Logical ctx r s t entry
-  else ctx.ordinary s r = .ok t ∧ entry = .skip 0
+  else ctx.ordinary s r = .ok t ∧ entry = .skip
 
 theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
     ctx.plan s r = .ok (t,e) ↔ Plan text ctx r s t e := by

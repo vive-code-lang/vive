@@ -103,7 +103,7 @@ private def Point.inputLine? (site : Point) : Option (String × Array Surface.To
   let h ← ({site with source := .ok (path,line)} : Point).header?
   guard (Source.Bodies.logicalHead h.slice)
   let (header,after_) ← (Source.Rows.tokens path h).toOption
-  guard (line.number ≤ (Source.Rows.endIndented text after_).number)
+  guard (line.number ≤ (Source.Rows.bodyEnd text after_).number)
   let row := authoredRow.slice.toString
   if line.number ≤ after_.number then
     let marker ← Surface.Authoring.inlineMarker? header

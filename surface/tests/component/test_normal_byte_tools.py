@@ -43,10 +43,10 @@ class NormalByteTools(unittest.TestCase):
         source = ('pub fn run(input:bytes,\n'
                   '           first last:word\n'
                   '):word\n'
-                  '  return input[first..last].len\n'
+                  '  return (input[first..last].len\n)\n'
                   'pub fn peek(input:bytes):word => input[0]\n')
         start, end = edit.body_span(source, 'run')
-        self.assertEqual(source[start:end], '  return input[first..last].len')
+        self.assertEqual(source[start:end], '  return (input[first..last].len\n)')
 
     def test_wrong_borrowed_input_format_names_the_parameter(self):
         with self.assertRaisesRegex(Diagnostic, 'input expects hex:'):
