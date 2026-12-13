@@ -8,9 +8,9 @@ parallel write_session tx first second | read_session rx x y -> both failed rece
 
 The five labels correspond to both workers succeeding, only the left succeeding, only the right succeeding, both refusing, and dispatch refusing before either starts. Labels can coincide when the ordinary ownership checker can join their incoming states. Each worker has separate slots. Native code starts the left worker on a joinable pthread and executes the right on the current thread. The parent selects its continuation after joining the child. [Mixed custody client](outcomes.vive) · [Nested launch](nested.vive)
 
-Words, floating values, owned memory, and containers of mobile elements can cross the boundary. Public records derive mobility from their fields. A sealed resource or private record requires the declaring module’s `mobile` marker and mobile fields. Both joined workers can read the same incoming `bytes` argument, including several reads in one worker. Distinct mutable windows must be disjoint before dispatch. A borrowed byte view cannot be sent on a channel. [Parallel fill](../joined-bytes/fill.vive) A worker with a reachable `fault` or a trusted foreign call lacking the `threadsafe nounwind` contract is refused. Trusted providers must synchronize shared state, return normally, preserve the surrounding cancellation policy and implement their declared custody. A table initializer cannot reach runtime dispatch. [Admission cases](admission.py)
+Words, floating values, owned memory, and containers of mobile elements can cross the boundary. Public records derive mobility from their fields. A sealed resource or private record requires the declaring module’s `mobile` marker and mobile fields. Both joined workers can read the same incoming `bytes` argument, including several reads in one worker. Distinct mutable windows must be disjoint before dispatch. A borrowed byte view cannot be sent on a channel. [Parallel fill](../joined-bytes/fill.vive) A worker with a reachable `fault` or an external C call lacking the `threadsafe` promise is refused. Trusted providers must synchronize shared state, return normally, preserve the surrounding cancellation policy and implement their declared custody. A table initializer cannot reach runtime dispatch. [Admission cases](admission.py)
 
-`SessionNext<Header,SessionNext<Body,SessionEnd>>` fixes the send and receive order. The endpoint and message are mandatory resources. A full queue returns the message and the prior sender phase. Finishing normally requires `SessionEnd`. Explicit receiver abort refuses while a message is resident and returns the previous phase. The provider stores the original word-buffer descriptor until receive. [Two-message client](session.vive)
+`SessionNext<Header,word,SessionNext<Body,word,SessionEnd>>` fixes the send and receive order. The endpoint and message are mandatory resources. A full queue returns the message and the prior sender phase. Finishing normally requires `SessionEnd`. Explicit receiver abort refuses while a message is resident and returns the previous phase. The provider stores the original word-buffer descriptor until receive. [Two-message client](session.vive)
 
 ## Native cancellation and formal scope
 
@@ -67,19 +67,17 @@ Replacing the session library with phase-erasing aliases makes premature finish 
 
 At `-O3`, the root occupied 490 bytes in both objects. The producer occupied 483 bytes with typed phases and 355 bytes with erased aliases. In two generated send wrappers, passing the message field directly to the checked call removed all 128 excess bytes. Projecting only the sender field removed zero. At `-Oz`, projecting both fields removed 95 bytes and left 31 bytes over the erased object. All four generated-C variants passed the same 114 native cases. These interventions locate a compiler opportunity. Elapsed performance and cross-language binary comparisons are separate measurements. [Raw size rows](results/footprint.tsv) · [Field interventions](results/field-projections.tsv) · [Control library](erased_session.vive)
 
-Run from `core/` with the candidate binaries in `.lake/build/bin`. `STOCK` names the earlier `ecc84913` binary directory. `CLANG` names Clang 18 with its sanitizer runtime.
+Run the current clients from `core/` with `vive` and `nativeC` built in `.lake/build/bin`. Set `CLANG` to a C compiler with its address and undefined-behavior sanitizer runtimes.
 
 ```sh
 P=bench/concurrency/owned-channel
 python3 "$P/check.py" /tmp/vive-channel/native --clang "$CLANG"
 python3 "$P/admission.py" /tmp/vive-channel/admission
 python3 "$P/cancel.py" /tmp/vive-channel/protected protected --clang "$CLANG"
-python3 "$P/boundaries.py" /tmp/vive-channel/boundaries --stock "$STOCK" --clang "$CLANG"
 lake env lean "$P/Custody.lean"
 lake env lean "$P/Queue.lean"
 lake env lean --run "$P/Reference.lean" "$P/outcomes.vive" "$P/nested.vive"
 python3 "$P/footprint.py" /tmp/vive-channel/size --cohort /tmp/vive-channel/native --clang "$CLANG"
-python3 "$P/projection.py" /tmp/vive-channel/projection --footprint /tmp/vive-channel/size --cohort /tmp/vive-channel/native --clang "$CLANG"
 ```
 
-The table above records the original word-session compiler experiment. The current implementation has a separate [word-size comparison and mixed-layout client](../typed-wire/README.md). The generic channel now transfers buffers of mobile elements, including mandatory resources. Separate clients move real pipes, Unix sockets and Rust-backed cursors. A thread-affine or borrowed payload is rejected. The original `System` profile still runs its historical programs. [Generic transfer and native witnesses](../mobile-buffer/README.md)
+The table above records the original word-session compiler experiment. Its [boundary comparison](boundaries.py) feeds identical draft clients to the candidate and `ecc84913`. The [field projection experiment](projection.py) edits specific instructions in that candidate’s generated C. Reproduce those two measurements with the original clients, compiler revisions and generated units listed above. The current implementation has a separate [word-size comparison and mixed-layout client](../typed-wire/README.md). The generic channel now transfers buffers of mobile elements, including mandatory resources. Separate clients move real pipes, Unix sockets and Rust-backed cursors. A thread-affine or borrowed payload is rejected. The original `System` profile still runs its historical programs. [Generic transfer and native witnesses](../mobile-buffer/README.md)
