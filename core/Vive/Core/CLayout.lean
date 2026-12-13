@@ -54,8 +54,18 @@ def Layout.qualified (p : Checked) (roots : List Ty) : Result Layout := do
   let l ← Layout.make p roots
   return {l with productLabels := ← l.memberNames p {}}
 
+private def Layout.cProduct? (l : Layout) : Ty → Option Record
+  | .array _ e => l.cProduct? e
+  | .named n _ => (l.products[n]?).filter (·.reprC)
+  | _ => none
+
+def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
+  ObjectShape.layoutQuery p.records <| types.filter fun t =>
+    (l.cProduct? t).any fun r => (t matches .array ..) || r.fields.any (!·.ty.isScalar)
+
 /-- Share exact declarations between the translation unit and its C header. -/
-def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
+def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape.layoutOf p.records))
+    (t : Ty) (header := false) : Result String := do
   let name := l.ctype t
   let public_ := l.isPublicObject t
   let render (f : C.Objects.Declarations.Form) := f.declaration name public_
@@ -74,7 +84,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
       pure (render (.record (r.alignment.getD 1) fields), projection)
     | _ => throw "expected a C product or array"
   unless public_ do return decl
-  let size ← ObjectShape.layoutOf p.records t
+  let size ← sizes.val t
   let checks :=
     ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
       (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, {l.field t i}) == {offset}")).map
@@ -85,14 +95,15 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
 def variantTagTypes (count : Nat) : String × String :=
   if count ≤ 256 then ("uint8_t","u8") else if count ≤ 65536 then ("uint16_t","u16") else ("size_t","usize")
 
-private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
+private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false)
+    (sizes : TypeQuery (ObjectShape.layoutOf p.records) := ⟨_,rfl⟩) : Result String := do
   if let some host := l.hostBinding t then
     let name := l.ctype t
     return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
       s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
   let .named n args := t | throw "expected nominal type"
   if let some record := l.products[n]? then
-    return ← objectDeclaration p l t (header && record.vtable.isEmpty)
+    return ← objectDeclaration p l sizes t (header && record.vtable.isEmpty)
   let some record := findDecl? p.records Record.name n | throw s!"unknown type '{n}'"
   if !record.cases.isEmpty then
     let arms := (record.casesAt args).filterMap fun (_,arm) =>
@@ -176,9 +187,8 @@ def Layout.linkedImports? (l : Layout) :=
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
     | .array .. | .arrayPrefix .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
-      let product := if let .named n _ := t then (l.products[n]?).any (·.reprC) else false
       l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
-        (product || (t.dropParams p.records).isSome) && (l.hostBinding t).isNone
+        ((l.cProduct? t).isSome || (t.dropParams p.records).isSome) && (l.hostBinding t).isNone
     | _ => false
 
 /-- A storage descriptor has a fixed layout. Checked loans and reads
@@ -268,14 +278,15 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
   let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
   let declare (t : Ty) (text : String) : Object.Declaration :=
     if locate && l.isPublicObject t then .named (objectName t) text else {text}
+  let sizes := l.objectSizes p l.types
   let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
     if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
       return some {text := ← headerProduct p l t}
     match t with
-    | .array .. => return some (declare t (← objectDeclaration p l t))
+    | .array .. => return some (declare t (← objectDeclaration p l sizes t))
     | .arrayPrefix n elem =>
       return some {text := "typedef struct { " ++ l.ctype (.array n elem) ++ " f0; size_t len; } " ++ l.ctype t ++ ";"}
-    | .named .. => return some (declare t (← emitRecord p l t locate))
+    | .named .. => return some (declare t (← emitRecord p l t locate sizes))
     | .ref e =>
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}

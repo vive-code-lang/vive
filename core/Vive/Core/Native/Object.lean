@@ -134,9 +134,10 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
   let l := {l with namePrefix := "vv_", separate := true}
   let mut out : Array Declaration := #[]
   if needsABI then out := out.push (.named "VIVE_ABI_H" HostABI.hostInclude)
+  let sizes := l.objectSizes p types
   for t in types do
     if !(t matches .named .. | .array ..) then continue
-    let text ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
+    let text ← if l.isPublicObject t then objectDeclaration p l sizes t true else headerProduct p l t
     out := out.push (.named (l.ctype t) text)
   return out.toList ++ aliases p l types
 

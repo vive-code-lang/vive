@@ -209,11 +209,21 @@ private def cachedLayout (rs : List Record) (t : Ty) := (solved geometry rs t).v
 private def cachedBytes (rs : List Record) (t : Ty) : Result (Layout × Bool) :=
   (solved byteGeometry rs t).val.map fun x => (x.layout,x.plain)
 
-@[csimp] private theorem layoutOf_eq : layoutOf = cachedLayout := by
-  funext rs t
-  rw [cachedLayout, (solved geometry rs t).property]
+private theorem geometry_eq (rs : List Record) (t : Ty) : geometry.query rs t = layoutOf rs t := by
   unfold layoutOf Fold.query
   cases ofType rs t <;> rfl
+
+@[csimp] private theorem layoutOf_eq : layoutOf = cachedLayout :=
+  funext fun rs => funext fun t => ((solved geometry rs t).property.trans (geometry_eq rs t)).symm
+
+/-- Declarations list both a product and its dependencies. Share their layouts. -/
+def layoutQuery (rs : List Record) (objects : List Ty) : {get // get = layoutOf rs} :=
+  if objects matches _ :: _ :: _ then
+    let dir := RecordIndex.prepare rs
+    let table := objects.foldl (fun seen t => (visit geometry rs dir true t seen).2) {}
+    let get := fun t => (visit geometry rs dir true t table).1
+    ⟨fun t => (get t).val, funext fun t => (get t).property.trans (geometry_eq rs t)⟩
+  else ⟨_,rfl⟩
 
 @[csimp] private theorem byteLayoutOf_eq : byteLayoutOf = cachedBytes := by
   funext rs t
