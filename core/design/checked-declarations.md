@@ -316,7 +316,10 @@ state **before** that instruction.
   steps without a separate grant state. `obligations` lists requirements at
   the operation. `unwindOnFault` excludes actuals transferred to the callee.
 - Each binding in `call` maps the callee's public `formal` label to the
-  caller's physical `actual` slot, with its exit occupancy and origin. A failed
+  caller's physical `actual` slot, with its exit occupancy and origin.
+  An anonymous result has an empty `formal` label. To look up the destination,
+  match `actual` to a slot's `name`. If the caller returns it anonymously too,
+  the slot's `sourceName` is empty. A failed
   window preflight keeps the input frame. `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based

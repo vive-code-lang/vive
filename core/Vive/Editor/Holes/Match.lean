@@ -273,7 +273,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   let fields := Thunk.mk fun _ =>
     let expected := dests.map fun i =>
       let s := body.slots[i]!
-      let name := if let .assign n _ := kind then n else s.name
+      let name := if let .assign n _ := kind then n else slotDisplay s.name
       let bounds := match s.ty with
         | .integer (.interval _ lo hi) => [("bounds",toJson (JsonOutput.encode (lo,hi)))]
         | _ => []

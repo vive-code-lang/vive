@@ -61,6 +61,10 @@ private def origin (roots : LoanOrigin String (Option Nat)) : Value :=
 private def declaredOrigin (slot : Slot) (name : String → String := id) : Option Value :=
   slot.origins.map fun roots => origin (Id.run (roots.mapM (pure ∘ name) (fun _ => none)))
 
+/-- Anonymous output storage has a physical key and no authored name. -/
+def slotDisplay (name : String) : String :=
+  if name == SourceSlots.anonymousResult then "" else name
+
 private def frame (records : List Record) (d : Proc) (states : Check.Live) : List Value := Id.run do
   let slots := d.slots.toArray
   let name := fun i : Nat => slots[i]!.name
@@ -68,7 +72,7 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
   let mut held := Array.replicate slots.size ([] : List String)
   for i in [:states.size] do
     for parent in states[i]!.parents do held := held.modify parent (name i :: ·)
-  let label := d.hostLabel
+  let label := slotDisplay ∘ d.hostLabel
   return d.withExitMasks argCount fun ok err => states.toList.mapIdx fun i s =>
     let slot := slots[i]!
     let state := match s with
@@ -98,7 +102,7 @@ def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty
     (actuals : List String) : List (String × Value) :=
   let d := target.decl
   let pairs := d.args.zip actuals
-  let label := d.hostLabel
+  let label := slotDisplay ∘ d.hostLabel
   let actualName := fun n => ((pairs.find? (·.1.name == n)).map Prod.snd).getD n
   let reader : ScalarInputs.Reader p := {}
   let mapping := d.withExitMasks pairs.length fun ok err =>

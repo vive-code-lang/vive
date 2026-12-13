@@ -143,7 +143,7 @@ Give each hole a unique name within its file. A bare `??` gets its one-based lin
 
 Replace a whole expression or statement. In an `fn`, a hole can supply the entire `return` or `fail` payload, the right-hand side of an assignment such as `row.box.count = ??n`, or the body after `=>`. For example, `pub fn score(n:word):word => ??body` offers `n`. To ask for a call argument, first bind it with a type, as in `x:i16 := ??seed`. Then use `x` in the call. The initializer can still read an outer `x`.
 
-Read `expected` for the type, any named interval's `bounds` and required loan origins. Inspect `owners`, `heldGrants`, `requirements` and `places` for resources and bindings in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
+Read `expected` for the destination name, type, any named interval's `bounds` and required loan origins. An anonymous result has an empty `name`, even if an input is called `result`. Inspect `owners`, `heldGrants`, `requirements` and `places` for resources and bindings in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 
 In VS Code, put the cursor after `??send` and run **Trigger Suggest**. Accept `move x` to replace the whole marker. The server sends the marker as `filterText` and ranks the choices with `sortText`.
 

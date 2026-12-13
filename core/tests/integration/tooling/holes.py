@@ -114,8 +114,19 @@ fn choose(take x:owner, flag:word) -> y:owner ! x => ??send
 
     path.write_text("fn choose(value:word) -> result:word => ??item")
     hole, = query(path)
+    assert hole["expected"][0]["name"] == "result"
     assert "value" in options(hole)
     assert not query(path, item="value")
+
+    path.write_text("fn id(v:word):word => v\nfn choose(result:word):word => ??item\n")
+    hole, = query(path)
+    assert hole["expected"][0]["name"] == ""
+    by_slot = {s["name"]: s["sourceName"] for s in hole["slots"]}
+    text = "id(result)?"
+    read, write = options(hole)[text]["call"]["bindings"]
+    assert by_slot[read["actual"]] == "result"
+    assert write["formal"] == by_slot[write["actual"]] == ""
+    assert not query(path, item=text)
 
     path.write_text("""fn duplicate<T>(x:T) -> y:T
   dup(y, x)
