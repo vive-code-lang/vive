@@ -43,18 +43,9 @@ def expected(n, steps, count, reverse, deny):
 def reject_live_borrow(tmp):
     source = tmp / "borrow.vive"
     source.write_text("""import std.owned_deque (Deque, deque_front, deque_rotate_left)
-proc bad in q:Deque<word> count:word ok = err =
-  locals view:ref<Deque<word>> item:ref<word>
-  ref.local view q
-  call deque_front<word> view item else miss
-  drop view
-  call deque_rotate_left<word> q count -> bad bad
-bad:
-  drop item
-  fault
-miss:
-  fault
-end
+fn bad edit q:Deque<word> count:word
+  using item := deque_front(&q)?
+  deque_rotate_left(edit q, count)?
 """)
     result = subprocess.run([BINS / "vive", "check", source], capture_output=True, text=True)
     assert result.returncode and "live read span or reference" in result.stderr + result.stdout, result

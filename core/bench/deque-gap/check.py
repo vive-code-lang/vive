@@ -104,11 +104,11 @@ def ring(n, steps, front, retry, deny):
 def rejects(tmp):
     prefix = 'import std.owned_deque (Deque), std.sparse_gap (reserve_gap)\n'
     cases = (
-        ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word> next:word cut:word\n"
-         "  slots.borrow ref slots 0 else miss\n  set next 8\n  set cut 1\n  call reserve_gap<word> slots next cut else bad\n"
-         "bad:\n  drop ref\n  fault\nmiss:\n  fault\nend", "live read span or reference"),
-        ("pending", "resource Pending x:word\nproc bad in q:Deque<Pending> ok - err -\n"
-         "  drop q\n  return ok\nend", "no implicit disposer"),
+        ("held", "fn bad edit cells:slots<word>\n  let ref:&word\n"
+         "  slots.borrow ref cells 0 ?\n  using ref\n  count := 8\n"
+         "  reserve_gap(edit cells, edit count, 1)?\n", "live read span or reference"),
+        ("pending", "resource Pending x:word\nfn bad take q:Deque<Pending>\n  drop q\n",
+         "no implicit disposer"),
     )
     for name, text, reason in cases:
         p = tmp / f"{name}.vive"
@@ -138,13 +138,8 @@ if __name__ == "__main__":
         a, ar = check(HERE / "sparse.vive", "gap_trace", sparse_cases(), sparse, sanitize, tmp)
         b, br = check(HERE / "pending.vive", "ring_trace", ring_cases(), ring, sanitize, tmp)
         # Changing the outcome of an empty move makes partial relocation observable.
-        # Reuse the same public client so the allocator and custody checks stay identical.
-        near = tmp / "partial.vive"
-        provider = os.path.relpath(HERE / "stop_at_hole.vive", tmp)
-        near.write_text((HERE / "sparse.vive").read_text().replace(
-            "std.sparse_gap (reserve_gap)", f'"{provider}" (stop_at_hole as reserve_gap)'))
         cases = [(4, target, cut, mask, -1) for target, cut, mask in
                  product((4, 5, 7), (0, 2, 4, 5), (0, 8, 10, 15))]
-        c, cr = check(near, "gap_trace", cases, lambda *args: sparse(*args, stop_at_hole=True), sanitize, tmp)
+        c, cr = check(HERE / "sparse.vive", "partial_trace", cases, lambda *args: sparse(*args, stop_at_hole=True), sanitize, tmp)
     print(f"{a} sparse gap and {b} wrapped resource histories, {c} early-stop histories, {ar + br + cr} reference runs, "
           "and two rejected ownership violations passed")

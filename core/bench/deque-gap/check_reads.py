@@ -75,13 +75,10 @@ def expected(n, turns, index, front, deny):
 def rejects(tmp):
     procs = (
         ("wrong_deque", "owned_deque (Deque, deque_front)",
-         "proc bad in a:ref<Deque<word>> b:ref<Deque<word>> item?:ref<word>@b ok a b item err a b\n"
-         "  call deque_front<word> a item else miss\n  return ok\nmiss:\n  return err\nend", "must derive from"),
+         "fn bad a b:&Deque<word> -> item:&word@b => deque_front(a)?", "must derive from"),
         ("held_cursor", "linked_list (ListCursor, list_cursor_current, list_cursor_step)",
-         "proc bad in cur:ListCursor<word> dir:word ok = err =\n"
-         "  locals src:ref<ListCursor<word>> item:ref<word>\n  ref.local src cur\n"
-         "  call list_cursor_current<word> src item else miss\n"
-         "  drop src\n  call list_cursor_step<word> cur dir -> bad bad\nbad:\n  drop item\n  fault\nmiss:\n  fault\nend",
+         "fn bad edit cur:ListCursor<word> dir:word\n"
+         "  using item := list_cursor_current(&cur)?\n  list_cursor_step(edit cur, dir)?",
          "live read span or reference"),
     )
     for name, lib, body, reason in procs:
