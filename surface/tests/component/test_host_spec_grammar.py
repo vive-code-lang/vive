@@ -76,6 +76,13 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_inclusive_static_range_supplies_record_fields(self):
+        self.grammar.accepts("""static table Channels =
+  static for i in 1..=3
+    axis_{i}
+record Point ..Channels:u8
+""")
+
     def test_multiline_tables_with_multiple_and_indexed_binders(self):
         self.grammar.accepts("""static for name amount in [
   small 1,

@@ -3085,7 +3085,7 @@ template-argument = ".." | family-constant | fragment-input | "[", [ static-fami
    With one bare binder, every unparenthesized cell is a separate row. *)
 family-bound = INT | ( code-name | family-name ), [ relative-code ], { ".", ( IDENT | family-name ) }
              | BYTE-STRING, ".", IDENT | "(", logical-value, ")" ;
-family-range = [ family-bound ], "..", family-bound ;
+family-range = [ family-bound ], ( ".." | "..=" ), family-bound ;
 family-rows = family-range | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = family-range | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
@@ -3513,20 +3513,20 @@ record-field = field-prefix, ( place-field | selected-field ), [ field-initializ
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
 packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 (* The named static table or code family supplies field names in declaration order. *)
-struct-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type, [ field-initializer ]
+product-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type, [ field-initializer ]
              | default-fields, field-initializer ;
-struct-fields = struct-field, { struct-field }, [ default-fields ] | default-fields ;
+product-fields = product-field, { product-field }, [ default-fields ] | default-fields ;
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
-                    ( { record-field }, [ permissions ], NEWLINE
-                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
+                    ( [ product-fields ], [ permissions ], NEWLINE
+                    | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
                   | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
-                  | struct-header, ( [ struct-fields ], NEWLINE
-                    | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
+                  | struct-header, ( [ product-fields ], NEWLINE
+                    | NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
