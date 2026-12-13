@@ -32,10 +32,10 @@ private def note (s : State) (name : String) (request : CallMode) : State :=
   let editor? := if s.outer.contains name && request == .take then s.editor?.map (·.take name) else s.editor?
   {s with captures,editor?}
 
-private theorem capture (s : State) : captureUse x mode s = .ok () (note s x mode) := by
+private theorem capture (s : State) : captureUse x mode s = .ok () (note s (SourceSlots.operandLabel x) mode) := by
   unfold captureUse captureAs
-  change (if s.outer.contains x then _ else _ : Compile Unit) s = _
-  by_cases outer : s.outer.contains x = true <;>
+  change (if s.outer.contains (SourceSlots.operandLabel x) then _ else _ : Compile Unit) s = _
+  by_cases outer : s.outer.contains (SourceSlots.operandLabel x) = true <;>
     simp only [note,outer,Bool.not_false,Bool.false_eq_true,Bool.false_and,Bool.true_and,Bool.and_true,true_and,false_and,↓reduceIte] <;> rfl
 
 def Captured (s t : State) := ∃ uses, t = {s with captures := uses}
@@ -50,12 +50,15 @@ private theorem equal_mode {x : Option CallMode} {y : CallMode} (h : ¬ (x != so
   | none => contradiction
   | some a => cases a <;> cases y <;> first | rfl | contradiction
 
-theorem captureUse_strength {name : String} (run : captureUse name mode s = .ok () t) (key : String) :
+theorem captureUse_strength {place : String} (run : captureUse place mode s = .ok () t) (key : String) :
+    let name := SourceSlots.operandLabel place
     strength t.captures[key]? =
       if name = key ∧ name ∈ s.outer then max (strength s.captures[key]?) (modeStrength mode)
       else strength s.captures[key]? := by
   rw [capture] at run
   cases (EStateM.Result.ok.inj run).2
+  dsimp only
+  generalize SourceSlots.operandLabel place = name
   by_cases outer : name ∈ s.outer
   · have found := Std.HashSet.mem_iff_contains.mp outer
     simp only [note, found, outer, true_and, and_true]
@@ -236,7 +239,7 @@ def requests (s : State) : Requests := ⟨s.outer, s.captures⟩
 /-- Registering a use in the source reader has the same effect on
     lexical capture modes as the production lookup. -/
 theorem requests_eq (run : captureUse place mode s = .ok () t) :
-    requests t = (requests s).add place mode := by
+    requests t = (requests s).add (SourceSlots.operandLabel place) mode := by
   rw [capture] at run
   cases (EStateM.Result.ok.inj run).2
   simp only [note, requests, Requests.add]

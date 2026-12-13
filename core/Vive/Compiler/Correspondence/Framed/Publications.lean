@@ -33,7 +33,7 @@ def ReturnSite.verify (site : ReturnSite) (checks : Frame.Lifetime.Checks s q) :
     A lifted function declares its own results before captures are added. -/
 def FrameOrigin.outputs (from_ : FrameOrigin) (s : Frame.Source) (ok : Bool) : Option (List String) :=
   match from_ with
-  | .authored => some (exitNames s.body.logical ok)
+  | .authored => some ((exitNames s.body.logical ok).map SourceSlots.operandName)
   | .lifted header .. => header.logical.map fun h =>
     (if ok then h.success else h.failure).map SourceSlots.operandName
   | _ => none

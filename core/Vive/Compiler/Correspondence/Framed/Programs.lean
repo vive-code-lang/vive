@@ -129,6 +129,7 @@ abbrev Read := ReaderT Context (StateT Environment (Except String))
 def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
   let (calls,shapes) := source.environment.calls.enter source.declaration.procedure.get!.name source.environment.shapes
   let source := {source with environment := {source.environment with shapes}}
+  let source := if source.signature.hasElseSlot then source.operandNames else source
   let sig := source.signature
   let declared := sig.formals
   let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))

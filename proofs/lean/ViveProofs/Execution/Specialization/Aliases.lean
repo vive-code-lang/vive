@@ -46,7 +46,10 @@ theorem private_path {name : String} (h : name.toList.head? = some '(') : FieldP
     have generated : ¬ Vive.Identifier.privateName root := by
       simp [Vive.Identifier.privateName,initial (name := root) valid,
         show Vive.Identifier.privatePrefix.front = '#' from rfl]
-    cases rest <;> simp [bad,generated,guard]
+    have plain : root ≠ Vive.SourceSlots.quotedElse := by
+      rintro rfl
+      exact (show '`' ≠ '(' by decide) (initial (name := Vive.SourceSlots.quotedElse) valid)
+    cases rest <;> simp [bad,plain,generated,guard]
 
 def Whole (d : Proc) (name : String) := FieldProjection.path? name = none ∨ d.slots.any (·.name == name)
 
