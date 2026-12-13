@@ -1,6 +1,6 @@
-import channel
+import std.channel
 
-proc probe in data:owner result previous ok data:owner result:word err data:owner result:word
+pub proc probe in data:owner result previous ok data:owner result:word err data:owner result:word
   set result 0
   set previous 0
   load previous data 0 else failed
@@ -14,7 +14,7 @@ failed:
   return err
 end
 
-proc main in data result previous ok result:word err -
+pub proc main in data result previous ok result:word err -
   alloc data 1 else failed
   call probe -> done bad
 done:
