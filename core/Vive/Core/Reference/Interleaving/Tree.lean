@@ -56,7 +56,8 @@ inductive Cursor (c : Worker p q) (policy : RunPolicy) (args : Slots)
 
 structure Ended (c : Worker p q) (policy : RunPolicy) (args : Slots)
     (base : Scope) (f : CheckedProc) (input out : Slots) (tag : Bool) : Prop where
-  row : ∃ r, (tag,r) ∈ c.replies.getD base [] ∧ Realizes args r out ∧ Conserves base.input r ∧ Returns f.decl base.input r tag
+  row : ∃ r, (base.name.isSome → (tag,r) ∈ c.replies.getD base []) ∧
+    Realizes args r out ∧ Conserves base.input r ∧ Returns f.decl base.input r tag
   path : ReturnedAt p policy f input out tag
 
 /-- All frames in the tree share the same original token names. The

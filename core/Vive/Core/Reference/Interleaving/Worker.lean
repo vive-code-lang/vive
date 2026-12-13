@@ -153,17 +153,30 @@ inductive At (p : Checked) (f : CheckedProc) (replies : Replies) (a : Point) : I
       At p f replies a (.step .joinStart y n) (a.fork replies gate.site gate.left.proc gate.right.proc)
   | finish (result : Returns f.decl a.scope.input a.row ok) : At p f replies a (.ret ok) []
 
+/-- Keep one setup path in the emitted reader for all primitive opcodes. -/
+inductive StepKind (op : Op) where
+  | fork (site : op = .joinStart)
+  | call (name : String) (ts : List Ty) (xs : List Nat) (ws : List CallWindow) (site : op = .call name ts xs ws)
+  | setup
+
+def stepKind : (op : Op) → StepKind op
+  | .joinStart => .fork rfl
+  | .call name ts xs ws => .call name ts xs ws rfl
+  | _ => .setup
+
 private def analyze (p : Checked) (q : CheckedProc) (replies : Replies) (a : Point) :
     (ins : Instr) → Option {cs // At p q replies a ins cs}
   | .jump _ => some ⟨_,.jump⟩
-  | .step (.call name _ xs []) .. => do
-    let callee ← body p name
-    if ok : Capabilities.callCut q a.pc callee.proc.decl = plainCut ∧
-        Conserves a.scope.input (gatherArgs a.row xs ++ vacate a.row xs) then
-      return ⟨_,.call callee ok.1 ok.2⟩
-    none
-  | .step .joinStart .. => (fork? p q a).map fun f => ⟨_,.fork f⟩
-  | .step op .. => (classify a.scope.grants a.row op).map fun rule => ⟨_,.step rule.property⟩
+  | .step op .. => match op, stepKind op with
+    | _, .call name _ xs [] rfl => do
+      let callee ← body p name
+      if ok : Capabilities.callCut q a.pc callee.proc.decl = plainCut ∧
+          Conserves a.scope.input (gatherArgs a.row xs ++ vacate a.row xs) then
+        return ⟨_,.call callee ok.1 ok.2⟩
+      none
+    | _, .call .. => none
+    | _, .fork rfl => (fork? p q a).map fun f => ⟨_,.fork f⟩
+    | op, .setup => (classify a.scope.grants a.row op).map fun rule => ⟨_,.step rule.property⟩
   | .ret ok => if h : Returns q.decl a.scope.input a.row ok then some ⟨_,.finish h⟩ else none
   | .fault => none
 
@@ -190,7 +203,11 @@ private def checkAt (p : Checked) (q : CheckedProc) (replies : Replies) (i : Poi
 private def expand (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) : Result (List Point) :=
   (checkAt p q replies i).elim (.error s!"{i.pc} {i.scope.name.getD q.decl.name}") (fun h => .ok h.val)
 
+/-- Only a nested frame supplies replies to a continuation. A root
+    return already proves its own exit, including when the body recurs
+    as a named child elsewhere in the same analysis. -/
 private def result? (p : Checked) (q : CheckedProc) (i : Point) : Option Bool := do
+  guard i.scope.name.isSome
   let f ← (i.scope.proc p q).toOption
   let .ret ok ← f.code[i.pc]? | none
   return ok
@@ -216,9 +233,9 @@ theorem Worker.ready (c : Worker p q) {k : Scope} (member : k.start f ∈ c.poin
   exact known rfl
 
 theorem Worker.reply (c : Worker p q) (member : i ∈ c.points)
-    (proc : i.scope.proc p q = .ok f) (ret : f.code[i.pc]? = some (.ret ok)) :
+    (proc : i.scope.proc p q = .ok f) (ret : f.code[i.pc]? = some (.ret ok)) (nested : i.scope.name.isSome) :
     (ok,i.row) ∈ c.replies.getD i.scope [] :=
-  c.complete i member ok (by simp [result?,proc,Except.toOption,ret])
+  c.complete i member ok (by simp [result?,guard,nested,proc,Except.toOption,ret])
 
 abbrev Failure := Certification.Failure
 

@@ -113,7 +113,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
           (parent := caller) (parked := moveArgs prior actuals) (i := old) (xs := actuals) (y := y) (n := n)
           (stack := ks) (banks := banks) (ret := previous) (tail := tail) (saved := ss) atPC
         have resumed := History.call history site (prepare_empty prior actuals) (procedure found) path atPC
-        exact ⟨_,w,did,.running (.here (ret _ replied) rest
+        exact ⟨_,w,did,.running (.here (ret _ (replied rfl)) rest
           ((state.vacate actuals).restore actuals live) resumed),.refl,.same⟩
     | fork gate =>
       cases authorized : (policy.admitParallel || current.decl.body[pc]!.totalFork)
@@ -162,7 +162,7 @@ theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
           cases right with | done rhs =>
             obtain ⟨a,hx,x,_⟩ := lhs.row
             obtain ⟨b,hy,y,_⟩ := rhs.row
-            have resume := both _ hx _ hy
+            have resume := both _ (hx rfl) _ (hy rfl)
             have returned := completed gate.found launch path gate.left.found gate.right.found lhs.path rhs.path
             exact ⟨_,_,rfl,.running (.here resume frames (((live.vacate _).restore _ x).restore _ y) returned),.refl,.same⟩
       | runLeft =>

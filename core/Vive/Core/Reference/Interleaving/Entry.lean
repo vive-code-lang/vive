@@ -109,17 +109,6 @@ private def Scope.open (p : Checked) (q : CheckedProc) (done : Target)
     Search σ (Scope σ p q done) := do
   return ⟨check,Check.Flow.predecessors q.code,← ST.mkRef {}⟩
 
-/-- Keep one setup path in the emitted reader for all primitive opcodes. -/
-private inductive Action (op : Op) where
-  | fork
-  | call (name : String) (ts : List Ty) (xs : List Nat) (ws : List CallWindow) (site : op = .call name ts xs ws)
-  | setup
-
-private def action : (op : Op) → Action op
-  | .joinStart => .fork
-  | .call name ts xs ws => .call name ts xs ws rfl
-  | _ => .setup
-
 /-- Compare incoming shapes only at merges. Once proved, a common
     continuation need not be traversed again for every branch choice. -/
 private def route (steps : Nat) (exit : Scope σ p q done)
@@ -142,15 +131,14 @@ private def route (steps : Nat) (exit : Scope σ p q done)
       | some (.ret ok) => return ⟨.finish site (← exit.check pc frame ok row).down⟩
       | some (.jump dest) => return ⟨.jump site (← route rest exit frame dest row).down⟩
       | some (.step op y n) =>
-        match action op with
-        | .fork =>
+        match op, stepKind op with
+        | _, .fork rfl =>
           let c ← Interleaving.certify p q pc
           if shape : row.size = q.decl.slots.length ∧ Permitted q.decl row (c.site.left.slots ++ c.site.right.slots) ∧
               Captures c.left row ∧ Captures c.right row then
             return ⟨.gate c shape.1 shape.2.1 shape.2.2.1 shape.2.2.2⟩
           throw (error "dispatch has an unproved input shape")
-        | .call name ts xs ws kind =>
-          have site : q.code[pc]? = some (.step (.call name ts xs ws) y n) := kind ▸ site
+        | _, .call name _ xs ws rfl =>
           match found : Machine.findProc p name with
           | .error why => throw (error why)
           | .ok callee =>
@@ -166,7 +154,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
                 return ⟨.call site found valid.1 valid.2.1 loans rejected.down valid.2.2 next.down (fun _ _ _ path => path)⟩
               throw (error "window arguments lack a backed, exclusive origin")
             throw (error "entry calls a foreign, granted or initialized frame before dispatch")
-        | .setup =>
+        | op, .setup =>
           let some rule := setup? row op | throw (error "unsupported preparation before dispatch")
           let rejected ← failure n rule.val.2
           let next ← route rest exit frame y rule.val.1
