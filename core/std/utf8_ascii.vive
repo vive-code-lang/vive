@@ -4,7 +4,7 @@ import std.byte_vector (byte_slice_ascii_prefix)
 
 places: word
 
-pub fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
+pub fn utf8_str_is_ascii edit text:&Utf8String edit view:Utf8Str@text -> ascii
   using data := utf8_str_as_bytes(..)?
   return data.len == byte_slice_ascii_prefix(edit data)?
 
@@ -15,7 +15,7 @@ fn fold_ascii_word val raw -> folded
   flags := ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
   return raw | ((flags & ~raw) >> 2)
 
-fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
+fn equal_ascii_bytes(edit left right:u8[]) -> equal
   let a b first second
   n := left.len
   guard n == right.len else different
@@ -46,7 +46,7 @@ fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   equal = 0
 
 namespace utf8_str
-  pub fn eq_ignore_ascii_case edit left:ref<Utf8String> edit a:Utf8Str@left edit right:ref<Utf8String> edit b:Utf8Str@right -> equal
+  pub fn eq_ignore_ascii_case edit left:&Utf8String edit a:Utf8Str@left edit right:&Utf8String edit b:Utf8Str@right -> equal
     using x := as_bytes(edit left a)?
     using y := as_bytes(edit right b)?
     invoke equal_ascii_bytes x y equal?

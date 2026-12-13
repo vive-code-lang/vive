@@ -29,7 +29,7 @@ pub interface IndependentTask<Value, Error>
 
 # The guarded job prefix and the result arena have the same original length.
 # Claiming the last job reserves exactly its index before releasing the guard.
-fn claim<J,A,E>(edit jobs:buffer<J>, view:ref<destinations<TaskResult<A,E>>>) -> job:J, dst:destination<TaskResult<A,E>>@view
+fn claim<J,A,E>(edit jobs:buffer<J>, view:&destinations<TaskResult<A,E>>) -> job:J, dst:destination<TaskResult<A,E>>@view
   count := jobs.len
   guard count != 0
   index := count -% 1
@@ -38,7 +38,7 @@ fn claim<J,A,E>(edit jobs:buffer<J>, view:ref<destinations<TaskResult<A,E>>>) ->
   slots.cancel view dst
   fail
 
-fn task_lane<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinations<TaskResult<A,E>>>, edit token:Cancellation)
+fn task_lane<J,A,E>(edit share:Shared<buffer<J>>, view:&destinations<TaskResult<A,E>>, edit token:Cancellation)
   let job:J, dst:destination<TaskResult<A,E>>@view, value:A, error:E, result:TaskResult<A,E>
   again:
   invoke shared_lock share held jobs either
@@ -55,7 +55,7 @@ fn task_lane<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinations<TaskResu
   invoke shared_unlock held jobs share either
 
 # Isolation lets a subtree finish with fewer threads if launch refuses.
-fn task_workers<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinations<TaskResult<A,E>>>, edit token:Cancellation, count:word)
+fn task_workers<J,A,E>(edit share:Shared<buffer<J>>, view:&destinations<TaskResult<A,E>>, edit token:Cancellation, count:word)
   if count > 1
     invoke shared_clone share other either
     invoke cancel_clone token child either

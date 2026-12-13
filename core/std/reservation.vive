@@ -23,7 +23,7 @@ pub fn pool_reserve<T>(edit pool:buffer<T>, take spare:buffer<T>, count:word) ->
   pop_into(edit pool spare, count)?
   pack batch spare
 
-pub fn pool_items<T>(batch:ref<Reservation<T>>) -> items:slice<T>
+pub fn pool_items<T>(batch:&Reservation<T>) -> items:T[]
   size := batch.items.len
   slice.open items batch.items 0 size ?
 

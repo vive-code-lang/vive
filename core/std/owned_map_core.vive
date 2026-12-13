@@ -321,7 +321,7 @@ pub opaque record HmDisjointKey<K> bucket hash:word key:K
 pub resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:word
 
 
-fn hm_disjoint_plan<K,V> ..ReadMap, queries:slice<K> edit positions:owner
+fn hm_disjoint_plan<K,V> ..ReadMap, queries:K[] edit positions:owner
   let query
   for i in ..queries.len
     slice.get query queries i ?
@@ -334,7 +334,7 @@ fn hm_disjoint_plan<K,V> ..ReadMap, queries:slice<K> edit positions:owner
     positions[i] = marker
 
 # Resolve every query and reserve both result stores before vacating a bucket.
-pub fn map_get_disjoint_mut<K,V> take map edit queries:slice<K> -> held:MapDisjoint<K,V>, values:slots<V> ! map
+pub fn map_get_disjoint_mut<K,V> take map edit queries:K[] -> held:MapDisjoint<K,V>, values:slots<V> ! map
   let keys:slots<HmDisjointKey<K>>, positions:owner, ticket:HmDisjointKey<K>
   n := queries.len
   owner.new positions n ?

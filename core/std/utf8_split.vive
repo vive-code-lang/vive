@@ -10,7 +10,7 @@ pub opaque record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width
 places: word
 
 places iter:Utf8Split@text&pat
-signature edit: text pat:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pat
+signature edit: text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
 fn open_split text view pat needle val backward policy limit -> iter
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size width
@@ -53,7 +53,7 @@ pub fn utf8_str_split_inclusive: str_signature
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
 fn front_ascii_hits text edit hay:Utf8Str@text val key pending -> at rest
-  let octets:slice<u8>, value
+  let octets:u8[], value
   let mask:word
   if pending != 0
     mask = pending

@@ -151,7 +151,7 @@ namespace
   # Select a physical run once. The binary-search loop holds a shared view of
   # the indexed storage and probes physical indices directly.
   fn deque_bound<T> edit data edit key:&T limit -> pos
-    let base cap first half len mid offset size zero:word, cells:ref<slots<T>>
+    let base cap first half len mid offset size zero:word, cells:&slots<T>
     expand OrderedScan true slots.borrow cells
 
   static for kind value in [lower 1, upper 2]

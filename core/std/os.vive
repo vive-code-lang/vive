@@ -117,13 +117,13 @@ pub opaque record Written anchored Stream
 pub opaque record SyncedWrite anchored Stream
 
 namespace os
-  pub fn write_pending file:ref<Stream> src -> written:Written@file ! error
+  pub fn write_pending file:&Stream src -> written:Written@file ! error
     fd := file.fd
     socket := file.socket
     invoke write_full fd socket src error ?
     pack written
 
-  pub fn sync_written file:ref<Stream> take written:Written@file -> receipt:SyncedWrite@file ! error
+  pub fn sync_written file:&Stream take written:Written@file -> receipt:SyncedWrite@file ! error
     drop written
     fd := file.fd
     invoke sync_raw fd error ?

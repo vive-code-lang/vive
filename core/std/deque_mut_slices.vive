@@ -24,8 +24,8 @@ namespace deque
     refused:
     fail
 
-  pub fn mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
-    let field:ref<word>
+  pub fn mut_slices_lengths<T>(edit pair:&DequeMutSlices<T>) -> first second
+    let field:&word
     static for item in [first, second]
       item = pair.{item}
 

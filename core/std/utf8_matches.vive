@@ -9,7 +9,7 @@ pub opaque record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str wid
 places: word
 
 places iter:Utf8Matches@text&pat
-signature edit: text pat:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pat
+signature edit: text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
 fn open_matches text view pat needle val reverse -> iter
   let size width key, hay:Utf8Str@text, pattern:Utf8Str@pat

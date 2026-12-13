@@ -16,8 +16,8 @@ namespace utf16
     view := &unit
     value = unit_read(edit view)?
 
-  pub fn unit_read(edit unit:ref<Utf16Unit>) -> value
-    let low high:ref<u8>, a b:u8, lo hi
+  pub fn unit_read(edit unit:&Utf16Unit) -> value
+    let low high:&u8, a b:u8, lo hi
     low = &unit.low
     high = &unit.high
     ref.u8 a low

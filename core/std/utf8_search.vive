@@ -3,7 +3,7 @@ import std.utf8 (Utf8String)
 
 places: word
 
-signature edit: text pattern:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pattern
+signature edit: text pattern:&Utf8String view:Utf8Str@text needle:Utf8Str@pattern
 
 arithmetic wrapping
 

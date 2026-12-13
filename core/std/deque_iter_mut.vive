@@ -25,8 +25,8 @@ namespace deque
     first := 0
     pack iter ..
 
-  pub fn iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n
-    let bound:ref<word>, first end
+  pub fn iter_mut_len<T>(edit iter:&DequeIterMut<T>) -> n
+    let bound:&word, first end
     bound = &iter.first
     ref.word first bound
     bound = &iter.end

@@ -3,7 +3,7 @@
 # Copy and forget are available only when the payload permits them.
 pub variant Option<T> = None | Some value:T derive copy forget zero
 
-pub fn option_ref<T>(option:ref<Option<T>>) -> value:ref<T>
+pub fn option_ref<T>(option:&Option<T>) -> value:&T
   case(option, Some, value)?
 
 pub fn option_take<T>(edit option:Option<T>) -> value:T

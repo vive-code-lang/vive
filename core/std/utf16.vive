@@ -5,10 +5,10 @@ import std.utf8 (Utf8String, utf8_string_push, utf8_string_with_capacity)
 
 places: word
 
-places text:Utf8String data:slice<Utf16Unit>
+places text:Utf8String data:Utf16Unit[]
 
 fn read_utf16_unit edit data val index -> value
-  let unit:ref<Utf16Unit>
+  let unit:&Utf16Unit
   if try slice.get(unit, data, index)
     if try invoke utf16_unit_read(unit, value)
       drop(unit)

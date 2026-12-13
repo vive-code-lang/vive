@@ -25,7 +25,7 @@ places list:LinkedList<T> cur:ListCursor<T> scan:ListExtractIf<T>
 places iter:ListIterMut<T> held:ListIterMutVisit<T> visit:ListVisit<T>
 places item:T links:owner entries:slots<T>
 
-pub fn list_len<T>(list:ref<LinkedList<T>>) -> count => list.entries.len
+pub fn list_len<T>(list:&LinkedList<T>) -> count => list.entries.len
 
 # Pop in logical list order so owning elements are released in that order.
 # The list keeps its existing arena and free slots for subsequent pushes.
@@ -354,7 +354,7 @@ namespace list
 namespace
   arithmetic checked
   pub fn list_contains<K:key> edit list:LinkedList<K> edit query:K -> found
-    let order, needle candidate:ref<K>
+    let order, needle candidate:&K
     let direction next node:word
     with edit list as ..
       needle = &query
@@ -377,15 +377,15 @@ namespace
       invalid:
       fail
 
-  pub fn list_len_ref<T>(list:ref<LinkedList<T>>) -> len
+  pub fn list_len_ref<T>(list:&LinkedList<T>) -> len
     return list_len(list)?
 
-  pub fn list_is_empty<T>(list:ref<LinkedList<T>>) -> empty
+  pub fn list_is_empty<T>(list:&LinkedList<T>) -> empty
     invoke list_len_ref list count?
     empty = count == 0
 
-  fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>
-    let entries:ref<slots<T>>
+  fn list_read_node<T> edit list:&LinkedList<T> node -> item:&T
+    let entries:&slots<T>
     if node != 0
       entries = &list.entries
       index := node -% 1
@@ -393,8 +393,8 @@ namespace
     fail
 
   static for kind _ variant in SequenceEnds
-    pub fn list_{kind}<T>(edit list:ref<LinkedList<T>>) -> item:ref<T>
-      let field:ref<word>, node
+    pub fn list_{kind}<T>(edit list:&LinkedList<T>) -> item:&T
+      let field:&word, node
       ref.field field list variant
       ref.word node field
       drop(field)
@@ -402,7 +402,7 @@ namespace
 
 namespace list
   arithmetic checked
-  pub fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>
+  pub fn cursor_current<T>(edit cur:&ListCursor<T>) -> item:&T
     let node
     list := &cur.list
     node = cur.node
@@ -414,8 +414,8 @@ pub opaque record ListIter<T> anchored LinkedList<T> front back left:word
 
 namespace list
   arithmetic checked
-  pub fn iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
-    let field:ref<word>, front back
+  pub fn iter<T>(edit list:&LinkedList<T>) -> iter:ListIter<T>@list
+    let field:&word, front back
     field = &list.first
     ref.word front field
     field = &list.last
@@ -423,13 +423,13 @@ namespace list
     invoke len_ref list left?
     pack iter ..
 
-  pub fn iter_len<T> list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> n
+  pub fn iter_len<T> list:&LinkedList<T> edit iter:ListIter<T>@list -> n
     with edit iter as ..
       n = left
 
 namespace list
-  fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list reverse -> item:ref<T>
-    let neighbor, links:ref<owner>
+  fn iter_step<T> edit list:&LinkedList<T> edit iter:ListIter<T>@list reverse -> item:&T
+    let neighbor, links:&owner
     with edit iter as ..
       guard left != 0 else empty
       select.nz node reverse back front
@@ -447,7 +447,7 @@ namespace list
       fail
 
 static for step reverse in IterSteps
-  pub fn list_iter_{step}<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> item:ref<T>
+  pub fn list_iter_{step}<T> edit list:&LinkedList<T> edit iter:ListIter<T>@list -> item:&T
     invoke list_iter_step .. reverse item ?
 
 # The two ends share a remaining count. Each visit holds the list until the
@@ -463,7 +463,7 @@ pub fn list_iter_mut<T> take list -> iter ! list
   pack list ..
   pack iter ..
 
-pub fn list_iter_mut_len<T>(iter:ref<ListIterMut<T>>) -> n
+pub fn list_iter_mut_len<T>(iter:&ListIterMut<T>) -> n
   n = iter.left
 
 fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter

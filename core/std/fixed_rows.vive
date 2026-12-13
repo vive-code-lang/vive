@@ -20,10 +20,10 @@ pub fn width_one() -> width:FixedWidth<WidthOne>
   n := 1
   pack width n
 
-places width:ref<FixedWidth<W>> table:ref<RowVector<W,T>>
+places width:&FixedWidth<W> table:&RowVector<W,T>
 
-pub fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
-  let field:ref<word>
+pub fn fixed_width<W>(edit shape:&FixedWidth<W>) -> n
+  let field:&word
   n = shape.value
 
 fn next_width<W> edit width val bit -> n
@@ -63,10 +63,10 @@ namespace row_vector
   pub fn len<W,T> edit table -> n
     n = table.rows
 
-  pub fn width<W,T> edit table -> width:ref<FixedWidth<W>> => &table.width
+  pub fn width<W,T> edit table -> width:&FixedWidth<W> => &table.width
 
-  pub fn row<W,T> edit table val index -> view:slice<T>
-    let count size, width, data:ref<Vector<T>>
+  pub fn row<W,T> edit table val index -> view:T[]
+    let count size, width, data:&Vector<T>
     invoke len table count?
     if index < count
       invoke width .. ?
@@ -80,7 +80,7 @@ namespace row_vector
     fail
 
   pub fn capacity<W,T> edit table -> n
-    let size, storage:ref<Vector<T>>
+    let size, storage:&Vector<T>
     width := &table.width
     if try invoke fixed_width(width, size)
       if size != 0

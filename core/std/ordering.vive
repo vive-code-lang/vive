@@ -12,7 +12,7 @@ pub fn order_words val left right -> result:Ordering
 
 places result:Ordering
 
-pub fn order_refs<T>(edit left right:ref<T>) -> result
+pub fn order_refs<T>(edit left right:&T) -> result
   let tag
   ref.cmp tag left right
   pack result tag

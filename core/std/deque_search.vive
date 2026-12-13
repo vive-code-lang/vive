@@ -2,11 +2,11 @@ import std.owned_deque (Deque, DequeSearch, DequeSearchProbe, deque_binary_searc
 
 places: word
 
-places policy:P data:ref<Deque<T>> needle:ref<K>
+places policy:P data:&Deque<T> needle:&K
 
 # The position is the first equal key or its insertion index.
-pub fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
-  let item:ref<T>
+pub fn deque_binary_search<T> edit data edit key:&T -> pos found
+  let item:&T
   invoke deque_lower_bound .. ?
   if try invoke deque_get(data, pos, item)
     ref.cmp found item key
@@ -20,7 +20,7 @@ pub fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
 pub method project_deque_key<P,T,K:ord>(policy:P item:ref<T> key?:K) ok = key err =
 pub method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
 
-fn deque_project_order<P,T,K:ord> edit policy edit item:ref<T> edit needle -> key:K, order
+fn deque_project_order<P,T,K:ord> edit policy edit item:&T edit needle -> key:K, order
   invoke project_deque_key .. ?
   view := &key
   ref.cmp order view needle
@@ -29,7 +29,7 @@ fn deque_project_order<P,T,K:ord> edit policy edit item:ref<T> edit needle -> ke
 # A stateful settlement consumes every projected key before the next probe.
 static for (operation, settle) in [(deque_binary_search_by_key, false), (deque_binary_search_by_key_with_settlement, true)]
   pub fn operation<P,T,K:ord> edit data edit policy edit needle -> pos found
-    let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order
+    let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:&T, key:K, order
     invoke deque_binary_search_by .. ?
     while try invoke deque_search_probe(..)
       invoke deque_project_order .. else projection_refused

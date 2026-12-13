@@ -6,8 +6,8 @@ pub fn box_new<T>(take item:T) -> box:Box<T> ! item
   cell.new storage item ?
   return Box(move storage)
 
-pub fn box_ref<T>(box:ref<Box<T>>) -> value:ref<T>
-  let storage:ref<cell<T>>
+pub fn box_ref<T>(box:&Box<T>) -> value:&T
+  let storage:&cell<T>
   ref.field storage box storage
   cell.borrow value storage ?
 

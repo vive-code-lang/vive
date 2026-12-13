@@ -256,7 +256,7 @@ namespace utf8
 
 namespace
   arithmetic wrapping
-  fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, error:word
+  fn validate_byte_vector(edit vec:&ByteVector) -> valid ! valid, error:word
     let room:word
     let n window used
     valid = 0
@@ -390,8 +390,8 @@ namespace utf8_string
     close:
     fail
 
-  pub fn replace_from edit text val first stop edit source:ref<Utf8String> val from limit
-    let input:ref<ByteVector>, part:slice<u8>, encoded:ByteVector
+  pub fn replace_from edit text val first stop edit source:&Utf8String val from limit
+    let input:&ByteVector, part:u8[], encoded:ByteVector
     held := &text
     invoke string_boundary_range held .. else invalid
     string_boundary_range(edit source, from, limit)?
@@ -426,8 +426,8 @@ namespace utf8_string
     drop(source)
     fail
 
-  pub fn append_range edit text edit source:ref<Utf8String> val first stop
-    let input:ref<ByteVector>, encoded:ByteVector
+  pub fn append_range edit text edit source:&Utf8String val first stop
+    let input:&ByteVector, encoded:ByteVector
     string_boundary_range(edit source, ..)?
     count := stop - first
     input = &source.encoded
@@ -467,18 +467,18 @@ namespace utf8_string
   # Byte comparison can start inside a scalar without making a string view.
   # The pattern library exposes only results tied to valid original views.
   pub fn equal_bytes(..StringRead, val start, edit pattern:&Utf8String, val from count) -> equal
-    let right:ref<ByteVector>
+    let right:&ByteVector
     left := &encoded
     right = &pattern.encoded
     invoke byte_vector_equal_range .. ?
 
   # The typed slice keeps the original string allocation borrowed, including
   # when the requested range is empty.
-  pub fn bytes_range(..StringRead, val first count) -> part:slice<u8>
+  pub fn bytes_range(..StringRead, val first count) -> part:u8[]
     vec := &encoded
     invoke byte_vector_slice .. ?
 
-  pub fn as_bytes(..StringRead) -> part:slice<u8>
+  pub fn as_bytes(..StringRead) -> part:u8[]
     size := len(..)?
     invoke bytes_range text 0 size part?
 
@@ -488,7 +488,7 @@ pub resource Utf8StrMut text:Utf8String first stop:word
 namespace utf8_string
   arithmetic wrapping
   pub fn get_mut take text val lo hi -> view ! text
-    let root:ref<Utf8String>, first, stop
+    let root:&Utf8String, first, stop
     ref.local root text
     if try invoke string_boundary_range(root, lo, hi)
       drop(root)

@@ -5,11 +5,11 @@ namespace policy
   # Directory heads and links use slot + 1. A free cell lends its link to the
   # free list. Rehash reads cached digests without calling the stored policy.
 
-  pub policy fn hash<P,K>(policy:ref<P>, edit key:ref<K>) -> digest
+  pub policy fn hash<P,K>(policy:&P, edit key:&K) -> digest
     ref.hash digest key
   # Equal keys must have the same digest. The policy owner can specialize both
   # operations together. Ordinary structural keys use this default.
-  pub policy fn equal<P,K>(policy:ref<P>, edit left right:ref<K>)
+  pub policy fn equal<P,K>(policy:&P, edit left right:&K)
     let equal
     ref.eq equal left right
     guard equal == 1
@@ -20,7 +20,7 @@ pub opaque record SetMember
 pub opaque record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
 places key:K builder:P
-places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:ref<K>
+places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:&K
 signature ReadMap edit map:&PolicyMap<K,V,P>
 signature ReadSet edit set:&PolicySet<K,P>
 
@@ -47,15 +47,15 @@ namespace policy
 
   pub fn map_with_hasher<K,V,P> take builder -> map ! builder
     invoke map_with_capacity_and_hasher 0 .. ?
-  pub fn map_hasher<K,V,P>(..ReadMap) -> builder:ref<P> => &map.policy
+  pub fn map_hasher<K,V,P>(..ReadMap) -> builder:&P => &map.policy
 
-  fn digest<K,V,P>(..ReadMap, edit key:ref<K>) -> digest
+  fn digest<K,V,P>(..ReadMap, edit key:&K) -> digest
     invoke hash map.policy .. ?
 
 
   # Move each occupied chain directly into the new directory, using cached digests.
   fn rehash<K,V> edit cells:slots<PolicyCell<K,V>> edit meta:owner edit mask top free, next_cap
-    let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>
+    let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash, key:PolicyCell<K,V>, node:&PolicyCell<K,V>
     let bucket out:word
     if next_cap != cells.capacity
       invoke chained_storage fresh nextmeta next_cap newmask else refused
@@ -118,7 +118,7 @@ namespace policy
     cap = map.cells.capacity
 
   # pred names the word linking to the matched cell, or to zero at the chain end.
-  fn find<K,V,P> ..ReadMap edit query, hash -> pred i, cell:ref<PolicyCell<K,V>>@map ! pred
+  fn find<K,V,P> ..ReadMap edit query, hash -> pred i, cell:&PolicyCell<K,V>@map ! pred
     let link
     mask := map.mask
     dirs := mask +% 1
@@ -146,7 +146,7 @@ namespace policy
     fault()
 
   pub fn map_try_insert<K,V,P> edit map take key take value:V ! key, value, duplicate:word
-    let hash, pred, i, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask, top, free, builder, dirs, at, follow, cap, link, cell:PolicyCell<K,V>, growth
+    let hash, pred, i, resident:&PolicyCell<K,V>, cells:slots<PolicyCell<K,V>>, meta:owner, mask, top, free, builder, dirs, at, follow, cap, link, cell:PolicyCell<K,V>, growth
     state := &map
     query := &key
     invoke digest state query hash else no_digest
@@ -191,15 +191,15 @@ namespace policy
     broken_cell:
     fault()
 
-  pub fn map_get_key_value<K,V,P> ..ReadMap edit query -> key:ref<K>@map, value:ref<V>@map
-    let hash pred i, cell:ref<PolicyCell<K,V>>
+  pub fn map_get_key_value<K,V,P> ..ReadMap edit query -> key:&K@map, value:&V@map
+    let hash pred i, cell:&PolicyCell<K,V>
     invoke digest map query hash?
     invoke find .. ?
     key = &cell.key
     value = &cell.value
 
   pub fn map_take_entry<K,V,P> edit map query -> key, value:V
-    let hash pred i mask top next tag, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder, cell:PolicyCell<K,V>
+    let hash pred i mask top next tag, resident:&PolicyCell<K,V>, cells:slots<PolicyCell<K,V>>, meta:owner, builder, cell:PolicyCell<K,V>
     state := &map
     invoke digest state query hash else missing
     invoke find state .. resident else missing
@@ -227,7 +227,7 @@ namespace policy
   pub fn set_with_hasher<K,P> take builder -> set ! builder
     invoke set_with_capacity_and_hasher 0 .. ?
 
-  pub fn set_hasher<K,P>(..ReadSet) -> builder:ref<P>
+  pub fn set_hasher<K,P>(..ReadSet) -> builder:&P
     map := &set.map
     if try invoke map_hasher(..) return
     fault()
@@ -254,8 +254,8 @@ namespace policy
       return 0
     fail
 
-  pub fn set_get<K,P> ..ReadSet edit query -> key:ref<K>@set
-    let marker:ref<SetMember>
+  pub fn set_get<K,P> ..ReadSet edit query -> key:&K@set
+    let marker:&SetMember
     map := &set.map
     invoke map_get_key_value .. marker ?
 

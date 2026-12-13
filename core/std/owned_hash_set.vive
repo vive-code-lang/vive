@@ -61,7 +61,7 @@ namespace
   # A link names a bucket head or a preceding slot. Zero ends the chain. With
   # no allocated directory, the failed head read is the same ordinary miss.
   # An invalid address in an allocated directory is an internal fault.
-  fn set_chain_key<K> edit cells:ref<slots<K>> edit meta:ref<owner> at -> slot, key:ref<K>@cells
+  fn set_chain_key<K> edit cells:&slots<K> edit meta:&owner at -> slot, key:&K@cells
     let link
     ref.load link meta at else outside
     guard link != 0
@@ -73,7 +73,7 @@ namespace
     broken:
     fault()
 
-  fn set_find_ref<K> edit cells:ref<slots<K>> edit meta:ref<owner> mask edit query, hash -> pred idx, resident:ref<K>@cells ! pred
+  fn set_find_ref<K> edit cells:&slots<K> edit meta:&owner mask edit query, hash -> pred idx, resident:&K@cells ! pred
     let matches
     dirs := mask + 1
     pred = hash & mask
@@ -87,7 +87,7 @@ namespace
       goto probe
 
   fn set_find<K> edit cells meta, mask edit item, hash -> pred idx ! pred
-    let resident:ref<K>
+    let resident:&K
     view := &cells
     links := &meta
     query := &item
@@ -96,7 +96,7 @@ namespace
   # Allocate both replacements before taking any key. A walk in physical order
   # preserves the relative visit order while compacting holes left by removals.
   fn set_rehash<K> cold(edit cells, edit meta, edit mask top free, val next_cap)
-    let fresh:slots<K>, nextmeta:owner, newmask prev hash, key, resident:ref<K>
+    let fresh:slots<K>, nextmeta:owner, newmask prev hash, key, resident:&K
     let dirs i head link at out:word
     if next_cap != cells.capacity
       # A dense growth keeps every physical index. Rebuild only the directory
@@ -336,7 +336,7 @@ namespace set
     broken:
     fault()
 
-  pub fn filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>
+  pub fn filter_item<K>(edit probe:&HashSetProbe<K>) -> item:&K
     let at
     scan := &probe.scan
     set := &scan.set
@@ -481,21 +481,21 @@ namespace set
       return
     invoke empty_relation right left .. ?
 
-  fn parts<K>(..Reader) -> cells:ref<slots<K>>, meta:ref<owner>, mask
+  fn parts<K>(..Reader) -> cells:&slots<K>, meta:&owner, mask
     cells = &set.cells
     meta = &set.meta
     mask = set.mask
 
-fn set_lookup<K> ..Reader query -> pred idx, key:ref<K>@set
-  let cells:ref<slots<K>>, meta:ref<owner>, hash
+fn set_lookup<K> ..Reader query -> pred idx, key:&K@set
+  let cells:&slots<K>, meta:&owner, hash
   invoke set_parts .. ?
   ref.hash hash query
   if try invoke set_find_ref(.., key) return
   drop(pred)
   fail
 
-fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes -> pred idx, key:ref<PackedBytes>
-  let cells:ref<slots<PackedBytes>>, meta:ref<owner>, hash mask equal
+fn set_lookup_bytes edit set:&HashSet<PackedBytes> edit query:bytes -> pred idx, key:&PackedBytes
+  let cells:&slots<PackedBytes>, meta:&owner, hash mask equal
   hash = packed_bytes_hash(query)?
   invoke set_parts .. ?
   at := hash & mask
@@ -521,7 +521,7 @@ pub fn set_get<K> ..Reader query -> key:&K@set
   invoke set_lookup .. ?
 
 pub fn set_take<K> edit set, query -> stored
-  let key:ref<K>, pred idx
+  let key:&K, pred idx
   view := &set
   invoke set_lookup view .. ?
   invoke set_take_at .. idx stored ?
@@ -535,7 +535,7 @@ pub fn set_get_bytes set:&HashSet<PackedBytes>, query:bytes -> key:&PackedBytes
   invoke set_lookup_bytes .. ?
 
 pub fn set_take_bytes edit set:HashSet<PackedBytes>, query:bytes -> stored:PackedBytes
-  let key:ref<PackedBytes>, pred idx
+  let key:&PackedBytes, pred idx
   view := &set
   invoke set_lookup_bytes view .. ?
   invoke set_take_at .. idx stored ?
@@ -549,7 +549,7 @@ namespace set
   # The caller can keep several shared keys live. Each result borrows the
   # original set, and the cursor word advances over vacancies.
 
-  pub fn scan_next<K> ..Reader edit next -> key:ref<K>
+  pub fn scan_next<K> ..Reader edit next -> key:&K
     let top
     cells := &set.cells
     top = set.top
@@ -574,7 +574,7 @@ namespace set
     with edit iter as ..
       n = left
 
-  pub fn iter_next<K> ..Reader edit iter:HashSetIter<K>@set -> key:ref<K>
+  pub fn iter_next<K> ..Reader edit iter:HashSetIter<K>@set -> key:&K
     with edit iter as ..
       guard left != 0
       invoke scan_next .. ?
@@ -621,7 +621,7 @@ namespace set
     pack drain .. count
 
 namespace set_drain
-  pub fn len<K>(drain:ref<HashSetDrain<K>>) -> count
+  pub fn len<K>(drain:&HashSetDrain<K>) -> count
     entries := &drain.entries
     cells := &entries.cells
     count = cells.len
