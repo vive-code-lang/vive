@@ -205,9 +205,11 @@ characterizes its exact diagnostic. `read_iff` and `read_failed` cover
 masked source rows. `Family.Expansion.source_iff`, `original_iff`
 and `error_iff` specify every result of `Vive.Source.expandFrame`
 for any imported code catalog. Tracing a physical line requires
-members and source cells that fit on one line. `Loader.text_books`
-proves this for text files. `Lines.Projection.declarationCodes` also
-accepts parsed modules whose code rows obey that condition.
+members and source cells that fit on one line.
+`Lines.Projection.declarationCodes` proves this for every expansion
+and the final catalog when the external rows meet that condition.
+Each saved expansion retains its original text, template scope and
+the lexical catalog available to that file at the time.
 The declaration events and recursive trees determine the unique
 sequence of emitted rows, its joined text and all origin entries.
 Any invocation left among those rows came from a masked source line.

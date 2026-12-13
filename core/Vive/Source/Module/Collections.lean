@@ -51,7 +51,7 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
   {indirect := if ns.codes.isEmpty then none else some group,
    inheritedRows? := rows, provider? := fun id => index.get.group? id}
 
-private def readCatalog (file src : String) (ns : FileNames)
+def readCatalog (file src : String) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
   let rows := Headers.declarations src
