@@ -55,13 +55,12 @@ def write (q : Write.Operation) (result : String) (refusal := noSpace)
   fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work")
     layout (Write.spec q) (fun p => Write.paths p q)
 def remove (pair : Bool) :=
-  let raw := Remove.Form.provider true
   let slots := if pair then [0,1,2,3] else [0,1,3]
   let out := slots.map Layout.Place.output
   let layout := Layout.mk (slots.map .input) .original out out
   fromFamily (model "Remove.spec" (if pair then "Removes and returns the stored key and value" else "Removes and returns the value")
     miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width")
-    layout (Remove.spec raw) (fun p => Remove.paths p raw)
+    layout Remove.spec Remove.paths
 
 def lifecycle (q : Iteration.Operation) (layout : Adapter.Layout) (result frame unit input : String) :=
   let task := Iteration.Task.public_ q

@@ -2,8 +2,8 @@
 import Vive.Core.Reference.Library.WordMap.Remove.Repair
 import Vive.Core.Reference.Library.WordMap.Query
 
-/-! S-LIBRARY-033/043. Removal returns the stored pair or a tagged
-    miss. The replacement owner denotes the same map minus the query. -/
+/-! S-LIBRARY-033/043. Removal returns the stored pair or refuses
+    on a miss. The replacement owner denotes the same map minus the query. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Remove
@@ -34,22 +34,12 @@ theorem guarantee {t : Table} (v : t.Valid) (k : UInt64) : Guarantee t k := by
     · rw [eq,h,done.count]; exact Table.erase_len slot
     · intro j; rw [eq,done.lookup,v.unique.removed slot]
 
-inductive Operation where | remove | removeEntry | takeEntry
-  deriving DecidableEq, Repr
-def Operation.name : Operation → String
-  | .remove => "remove" | .removeEntry => "remove_entry" | .takeEntry => "take_entry"
-def Operation.all : List Operation := [.remove,.removeEntry,.takeEntry]
-def Operation.pair (q : Operation) := q != .remove
+def args (t : Table) (k : UInt64) : Slots :=
+  #[some t.owner,some (.reference (.word k)),none,none]
 
-def args (q : Operation) (t : Table) (k : UInt64) :=
-  if q.pair then #[some t.owner,word k,none,none,none] else #[some t.owner,word k,none,none]
-
-def output (q : Operation) (t : Table) (k : UInt64) :=
-  let map := some (result t k).owner
+def output (t : Table) (k : UInt64) : Slots :=
   let v := t.get k
-  let tag := word (if v.isSome then 0 else 1)
-  let stored := word (if v.isSome then k else 0)
-  if q.pair then #[map,word k,tag,stored,word (v.getD 0)] else #[map,word k,tag,word (v.getD 0)]
+  #[some (result t k).owner,some (.reference (.word k)),v.map (fun _ => .word k),v.map Value.word]
 
 end Remove
 
