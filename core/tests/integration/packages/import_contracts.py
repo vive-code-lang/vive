@@ -296,7 +296,7 @@ def review_shapes(work):
     source = """record Schema<T> value:T n:word=1 derive copy forget
 fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
   result = &left.value
-fragment Copy v:expr dest
+pub fragment Copy v:expr dest
   dest = v
 """
     request, report = work / "request", work / "report"

@@ -147,7 +147,7 @@ def templateSchema (f : DeclarationFamily) : Json :=
     | some inputs => ("signature",groupParameters inputs)
     | none => (if f.statements then "fragment" else "family",f.parameters.map templateParameter)
   Json.mkObj [
-    ("kind",kind), ("parameters",.arr params),
+    ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
 
 private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
