@@ -33,8 +33,7 @@ def serialized(value):
     return json.dumps(encode(value), separators=(',', ':'), ensure_ascii=False)
 
 
-def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured', *,
-            experimental_lexical=False, experimental_failure_scopes=False):
+def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured'):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     path = entry_path(path, Path.cwd())
@@ -44,8 +43,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     except NotRegularFile as error:
         raise EditError('E_FILE', str(error)) from error
     graph, root, selected = checked_context(
-        path, data, entry, library, expand, dependencies, output_format,
-        experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
+        path, data, entry, library, expand, dependencies, output_format)
     details = description(selected)
     result = dict(profile=selected['profile'], revision=source_revision(graph, root),
                   validation='surface-check-passed', **revision_scope(root), **details,

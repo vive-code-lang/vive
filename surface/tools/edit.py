@@ -33,9 +33,8 @@ def revision(data):
                                    input=data, cwd=ROOT).decode().strip()
 
 
-def source_graph(path, data, *, providers=(), experimental_lexical=False, experimental_failure_scopes=False):
-    graph = Graph(path, data, providers=providers, experimental_lexical=experimental_lexical,
-                  experimental_failure_scopes=experimental_failure_scopes)
+def source_graph(path, data, *, providers=()):
+    graph = Graph(path, data, providers=providers)
     if not graph.unchanged():
         raise EditError('E_STALE', 'source changed while capturing the module graph')
     return graph, graph.root
@@ -68,9 +67,8 @@ def read_source(path):
     return data, info
 
 
-def body_span(source, entry, *, experimental_failure_scopes=False):
-    outline = request('authoring-parse', path='', source=source,
-                      experimental_failure_scopes=experimental_failure_scopes)
+def body_span(source, entry):
+    outline = request('authoring-parse', path='', source=source)
     return parsed_body_span(Module.from_outline(None, source, outline), entry)
 
 
@@ -164,9 +162,8 @@ class BodyReplacement:
     text: str
 
     @classmethod
-    def parse(cls, body, *, experimental_failure_scopes=False):
-        request('authoring-fragment', path='', source=body,
-                experimental_failure_scopes=experimental_failure_scopes)
+    def parse(cls, body):
+        request('authoring-fragment', path='', source=body)
         return cls(body)
 
     def splice(self, source, start, end):

@@ -107,25 +107,16 @@ class CapturedFiles:
                                   line=1, column=1, source=self.entry.name))
 
 
-def _options(experimental_lexical, experimental_failure_scopes):
-    return dict(profile=CapturedFiles.profile, features={
-        'experimental_lexical': experimental_lexical,
-        'experimental_failure_scopes': experimental_failure_scopes,
-    })
-
-
 def _provider(library):
     return {} if library is None else dict(provider=str(library.entry))
 
 
-def checked_context(path, data, entry, library, expand, dependencies, output_format, *,
-                    experimental_lexical, experimental_failure_scopes):
+def checked_context(path, data, entry, library, expand, dependencies, output_format):
     """Select checked bodies and capture their sources in one compiler request."""
     source = data.decode('utf-8')
     result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry, snapshot=True,
                      expand=list(expand), dependencies=dependencies, context=output_format != 'source',
-                     full_source=output_format != 'structured',
-                     **_options(experimental_lexical, experimental_failure_scopes), **_provider(library))
+                     full_source=output_format != 'structured', **_provider(library))
     files = CapturedFiles(path, data, result['files'])
     files.require_current()
     return files, Source(source, result['imports']), result
@@ -134,13 +125,11 @@ def checked_context(path, data, entry, library, expand, dependencies, output_for
 class Graph(CapturedFiles):
     """A parseable snapshot with editable spans. Admission may still refuse it."""
 
-    def __init__(self, path, original, *, source=None, providers=(), query=request, experimental_lexical=False,
-                 experimental_failure_scopes=False):
-        self.options = _options(experimental_lexical, experimental_failure_scopes)
+    def __init__(self, path, original, *, source=None, providers=(), query=request):
         self.query = query
         proposed = original.decode('utf-8') if source is None else source
         snapshot = query('authoring-graph', path=Path(path).absolute(), source=proposed,
-                         providerFiles=list(map(str, providers)), **self.options)
+                         providerFiles=list(map(str, providers)))
         super().__init__(path, original, snapshot['files'])
         self.capture = snapshot['capture']
         self.module_roots = snapshot['moduleRoots']
@@ -149,7 +138,7 @@ class Graph(CapturedFiles):
     def authoring_request(self, operation, entry, library=None, **fields):
         # The module reader restores a capture by physical path, including installed libraries.
         return self.query(operation, path=str(self.entry), capture=self.capture, entry=entry,
-                          files=self.physical_files(), **self.options, **_provider(library), **fields)
+                          files=self.physical_files(), **_provider(library), **fields)
 
     def selection(self, entry, library=None, *, expand=(), dependencies=False,
                   include_context=False, full_source=False):

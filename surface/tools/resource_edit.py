@@ -103,7 +103,7 @@ def _finish_inspection(observation, **query):
 
 def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query=None):
     engine = _reader(recheck, core_query, lake)
-    replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
+    replacement = edit.BodyReplacement.parse(body)
     with edit.edit_lock(), query_batch(engine=engine) as batch:
         query = dict(lake=lake, engine=engine, batch=batch)
         source = edit.BodySource(path, provider)
