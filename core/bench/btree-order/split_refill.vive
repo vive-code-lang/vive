@@ -1,51 +1,28 @@
 import std.btree (BTreeMap, btree_drop, btree_init, btree_len, btree_split_off, btree_try_insert)
 
-# Reserve spare room in the original map. Refill either returned half independently.
-pub proc split_refill in n:word q:word lower:word higher:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> cap:word i:word k:word v:word lo:word hi:word
-  add cap n 8
-  call btree_init<word,word> tree cap ?
-  set i 0
-fill:
-  lt i n else pivot
-  mul k i 2
-  add k k 1
-  set v k
-  call btree_try_insert<word,word> tree k v else drop_tree
-  add i i 1
-  jump fill
-pivot:
-  ref.local query q
-  call btree_split_off<word,word> tree query upper else refused
-  drop query
-  eq lower 0 -> refill_high refill_low
-refill_low:
-  mul k n 2
-  add k k 3
-  set v k
-  call btree_try_insert<word,word> tree k v else drop_both
-refill_high:
-  eq higher 0 -> lengths insert_high
-insert_high:
-  mul k n 2
-  add k k 5
-  set v k
-  call btree_try_insert<word,word> upper k v else drop_both
-lengths:
-  call btree_len<word,word> tree lo else drop_both
-  call btree_len<word,word> upper hi else drop_both
-  call btree_drop<word,word> upper else drop_tree
-  call btree_drop<word,word> tree ?
-  mul result lo 65536
-  add result result hi
-  return ok
-refused:
-  drop query
-  jump drop_tree
-drop_both:
-  call btree_drop<word,word> upper -> drop_tree drop_tree
-drop_tree:
-  call btree_drop<word,word> tree -> failed failed
-failed:
-  return err
-end
+type Map = BTreeMap<word,word>
+places: word
+arithmetic wrapping
+
+fn insert edit tree:Map val key
+  value := key
+  btree_try_insert(edit tree, move key, move value)?
+
+# Reserve spare room in the original map. Refill either half independently.
+pub fn split_refill n q lower higher -> result
+  tree:Map := btree_init(n + 8)?
+  on fail btree_drop(move tree)?
+  for i in ..n
+    insert(edit tree, i * 2 + 1)?
+  upper := btree_split_off(edit tree, &q)?
+  let h:word
+  scope
+    on fail btree_drop(move upper)?
+    if lower != 0
+      insert(edit tree, n * 2 + 3)?
+    if higher != 0
+      insert(edit upper, n * 2 + 5)?
+    h = btree_len(&tree)? * 65536 + btree_len(&upper)?
+  btree_drop(move upper)?
+  btree_drop(move tree)?
+  return h
