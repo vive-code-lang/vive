@@ -140,16 +140,12 @@ def capturedLoans (h : Logical.Header) (fields : List (String × NamedPlace)) : 
   let groups := h.inputGroups
   if groups.widths.isEmpty && fields.isEmpty then return h
   let needs := fun (t : String) => t.contains '@' && (!fields.isEmpty || t.contains '.')
-  let d := h.declaration
-  unless d.header.words.any needs do return h
   let source := fun n =>
     let name := groups.members.getD n n
     ((fields.lookup name).map (·.root)).getD name
   let bind := fun t => if needs t then mapAnchors t source else t
-  let p := d.procedure.get!
-  let frame := TypeNames.mapFrame p.frame bind bind
-  let header := {d.header with content := .text (d.header.words.map bind)}
-  return {h with declaration := {d with header,procedure := some {p with frame}}}
+  let frame := TypeNames.mapFrame h.declaration.procedure.get!.frame bind bind
+  return {h with declaration := h.declaration.withFrame frame}
 
 /-- An indexed worker always has one live editable input. Resolve its
     selection like a parameter opening and attach it like a capture.
