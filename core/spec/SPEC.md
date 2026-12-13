@@ -272,7 +272,9 @@ A window ending at bit 64 has no higher bits to mask.
 
 In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
 for a fixed-width integer. The second operand has all bits set in
-the first operand's type. Any widening follows the XOR.
+the first operand's type. For literal data, Surface determines the
+type from the enclosing operation or destination before choosing
+that mask. Any widening follows the XOR.
 
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.

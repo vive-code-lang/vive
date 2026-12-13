@@ -28,17 +28,11 @@ def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option P
   guard (d.contains 0 && d.contains 1)
   return .literals
 
-private def contextualInteger : Expr → Bool
-  | .literal .. | .boolean .. => true
-  | .unary _ x => contextualInteger x
-  | .binary _ x y => contextualInteger x && contextualInteger y
-  | _ => false
-
 /-- Literals have no source domain and predicates already choose their
     representation from the receiving field. Other integer fields of a
     checked constructor receive a converted value after evaluation. -/
 def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
-  shapes.isInteger ty && !contextualInteger e &&
+  shapes.isInteger ty && !(e matches .boolean ..) && !contextualInteger e &&
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
 /-- Use a guard's named continuation as the short-circuit destination. -/

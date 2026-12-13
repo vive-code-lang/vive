@@ -4125,8 +4125,11 @@ one operand’s type if its interval contains the other interval.
 For arithmetic, equal bounds retain the left operand’s type. Wrapping
 and bitwise operations still require an unrestricted result. An integer
 literal, a code member used as a literal, a shift count or the assignment
-destination MUST NOT widen the arithmetic domain. Each inner operation
-keeps its own domain and refusal behavior.
+destination MUST NOT widen a typed operand. An arithmetic expression with
+only literal data takes the type of its peer or, without a typed peer,
+the destination. A shift count has its own type. For `x:u8`,
+`(255 +% 1) + x` yields `x`, even into a word. In `step := 1 << x`,
+the data defaults to a word, so a count of 8 yields 256.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
 wraps to 0 and `word(1) +% v` widens `v` and yields 256.
@@ -4210,7 +4213,8 @@ is 9, `x >>% k` is −64 and `x >> k` refuses.
 Prefix `~x` evaluates `x` once and flips every bit of its integer type
 before any conversion to the destination. For a `u8` equal to 1,
 `word(~x)` is 254. For a signed integer, `~x` is `-1 - x`.
-A bare integer literal or a static word expression uses 64 bits.
+The width of `~0` comes from its context. In `x ^ ~0` for a `u8`,
+the mask is 255. In an unconstrained word expression it is 2⁶⁴ − 1.
 To complement a restricted value, convert it to a full integer type first.
 [Evaluation and promotion](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 

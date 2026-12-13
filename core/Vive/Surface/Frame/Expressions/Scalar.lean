@@ -254,8 +254,8 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     let types := (← get).shapes
     let left ← placeType x
     let right ← placeType y
-    let operand := types.fixedOperation? t.text left right
-    if let some ty := operand <|> (← dest.mapM integerType?).join then
+    let context := (← dest.mapM placeType).join <|> expected
+    if let some ty := types.fixedOperation? t.text left right context then
       let opcode := op.fixedOpcode
       let checked := (Core.IntFn.parse? opcode).any (·.checked)
       let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
