@@ -95,7 +95,7 @@ In `if try invoke read(x: x, value: value, code: why)`, **Go to Definition**
 on the first `value` selects the named result in the header of `read`.
 If the second `value` is a fresh destination, later uses in the caller
 link to that second name. **Find All References** keeps the two places
-separate across modules and when the named argument spans lines.
+separate across modules, even if the parameter list or named argument spans lines.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over

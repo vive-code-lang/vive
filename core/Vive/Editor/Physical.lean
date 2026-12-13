@@ -313,7 +313,7 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
   return (call.frame.member.map (·.name)).getD target
 
 private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap String Lean.Lsp.Location := Id.run do
-  let header := doc.row after.line
+  let (header,_) := Surface.Authoring.continuedRow doc.rows (after.line-1)
   let stop := (Surface.Frame.Logical.bodyMarker? header).getD header.size
   let mut sites : Spellings := {}
   for i in [:stop] do

@@ -94,7 +94,7 @@ def session(work):
     # Position the imported frame header over the caller's use of xs.
     (work / "shift.vive").write_text(
         "module shift\n" + "\n" * 4 +
-        "pub proc shiftval(val input:word, output?:word) ok(=,output) err(=)\n"
+        "pub proc shiftval(\n  val input:word, output?:word) ok(=,output) err(=)\n"
         "  output = input\n"
     )
     open_file("caller",
@@ -103,10 +103,11 @@ def session(work):
               "pub type Word = word\n"
               "pub fn f(xs:Word):Word\n"
               "  # Caller row overlaps the provider declaration.\n"
-              "  invoke s.shiftval(xs, y)?\n"
+              "  invoke s.shiftval(input: xs, output: y)?\n"
               "  return y\n")
-    ask(16, "definition", "caller", 5, len("  invoke s.shiftval("))
-    ask(17, "hover", "caller", 5, len("  invoke s.shiftval("))
+    ask(100, "definition", "caller", 5, len("  invoke s.shiftval("))
+    ask(16, "definition", "caller", 5, len("  invoke s.shiftval(input: "))
+    ask(17, "hover", "caller", 5, len("  invoke s.shiftval(input: "))
     open_file("inline", "module inline\ndomain N=0..=9\npub fn run(x:N):N => x # 😀\npub fn next():N => 2\n")
     comment = "=> 1 # selected"
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
@@ -262,6 +263,7 @@ def session(work):
     assert (doc("middle")["uri"], 3) in uses and (doc("another")["uri"], 2) in uses, uses
     assert values[15]["source"].strip() == "set output 17"
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
+    assert values[100] == {**doc("shift"), "range": {"start": at(6, 6), "end": at(6, 11)}}, values[100]
     assert values[16] == {**doc("caller"), "range": {"start": at(3, 9), "end": at(3, 11)}}, values[16]
     assert values[17]["contents"]["value"] == "xs: word", values[17]
     assert values[19]["uri"] == doc("wire")["uri"] and values[19]["range"]["start"] == at(2, 2), values[19]

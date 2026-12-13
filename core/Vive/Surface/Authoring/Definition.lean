@@ -31,6 +31,19 @@ def inlineMarker? (tokens : Array Token) : Option Token := do
   let i ← Frame.Logical.bodyMarker? tokens
   tokens[i]?
 
+private def nesting (row : Array Token) (depth : Nat) :=
+  row.foldl (fun n t => Frame.Logical.Rows.depthAfter t.text n) depth
+
+/-- The tokens of one logical row and the first physical row after it. -/
+def continuedRow (rows : Array (Array Token)) (i : Nat) (limit := rows.size) : Array Token × Nat := Id.run do
+  let mut header := rows[i]!
+  let mut depth := nesting header 0
+  for j in [i+1:limit] do
+    if depth == 0 then return (header,j)
+    depth := nesting rows[j]! depth
+    header := header ++ rows[j]!
+  return (header,limit)
+
 def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     Std.HashMap (Nat × Nat) Definition := Id.run do
   let lines := Source.Rows.fields chars.text
@@ -40,27 +53,18 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     let some (t,head,name) := declarationHead row 0 | continue
     if t.column != 1 then continue
     unless ["fn","proc","implements"].contains head.text do continue
-    let mut body := chars.starts[i+1]?.getD (last i)
-    let mut stop := last i
     let structured := head.text == "fn" || Source.structuredProc lines[i]!.toSubstring ||
       (head.text == "implements" && row[2]?.any (·.text == "("))
+    let (header,next) := if structured then continuedRow rows i lines.size else (row,i+1)
+    let mut stop := last (next-1)
+    let mut body := chars.starts[next]?.getD stop
     if structured then
-      let nesting := fun (n : Nat) (t : Token) => Frame.Logical.Rows.depthAfter t.text n
-      let mut depth := row.foldl nesting 0
-      let mut header := row
-      let mut next := i+1
-      for j in [i+1:lines.size] do
-        if depth == 0 then break
-        depth := rows[j]!.foldl nesting depth
-        header := header ++ rows[j]!
-        stop := last j
-        next := j+1
-        body := chars.starts[next]?.getD stop
+      let mut depth := 0
       let mut indented := false
       for j in [next:lines.size] do
         if rows[j]!.isEmpty then continue
         if depth == 0 && !lines[j]!.front.isWhitespace then break
-        depth := rows[j]!.foldl nesting depth
+        depth := nesting rows[j]! depth
         indented := true
         stop := last j
       unless indented do
