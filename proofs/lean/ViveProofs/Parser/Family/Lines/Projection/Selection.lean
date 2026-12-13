@@ -94,12 +94,21 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
 
 theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  obtain ⟨b,t,codes,_,_,⟨_,_,_,head,_⟩,supply,rows,_,delivered⟩ := h
+  obtain ⟨b,t,codes,start,_,_,_,sel,⟨_,_,_,head,_⟩,supply,src,rows,_,delivered,rfl⟩ := h
+  have clean : Stream start := by
+    unfold Staged.Input at src
+    dsimp only at src
+    split at src
+    · obtain ⟨_,read,rfl,_⟩ := src
+      exact stream (scanned_iff.mp read)
+    · obtain ⟨rfl,_⟩ := src
+      exact ⟨(selector scan bounds t.pos).safe⟩
+  change ∀ vs ∈ sel.rows.toList, Written vs.toList
   rw [delivered.value.2]
   apply positions b
   rcases rows.kind with limit | lit | ⟨_,same,sel⟩
   · exact counted limit
-  · exact literal lit head.fields ⟨(selector scan bounds t.pos).safe⟩
+  · exact literal lit head.fields clean
   · cases same; exact byName sel (supplied supply available) head.fields
 
 theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :

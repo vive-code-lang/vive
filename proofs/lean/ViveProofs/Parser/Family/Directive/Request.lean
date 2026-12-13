@@ -22,25 +22,37 @@ theorem selectionScope_iff : selectionScope books env name computed = .ok scope 
   unfold Supply selectionScope
   split <;> simp [Layout.bind_result,pure,Except.pure]
 
-/-- The binder belongs to the authored prefix. Only the selector at the
-    returned cursor sees the enclosing row's parameter values. -/
+def Input (env : Bindings) (s start : Cursor) (arg : Option String) :=
+  let key := s.tokens[s.pos]!.text
+  let src := env.getD key ""
+  if src.front == '[' && s.tokens[s.pos+1]?.any (·.text == "<eof>") then
+    ∃ tokens, lexFrame key src 1 = .ok tokens ∧ {path := key,tokens} = start ∧ some key = arg
+  else s = start ∧ none = arg
+
+theorem selectionInput_iff : selectionInput env s = .ok (start,arg) ↔ Input env s start arg := by
+  unfold Input selectionInput
+  dsimp only
+  split <;> simp [Layout.bind_result,pure,Except.pure]
+
+/-- A whole list has its own token stream. Inline selectors use the
+    authored row after binding the selector, leaving the prefix intact. -/
 def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) :=
-  ∃ b t codes rows last, LoopHead true false {path,tokens:=ts} b t ∧
+  ∃ b t codes start arg rows last selected, LoopHead true false {path,tokens:=ts} b t ∧
     Supply books env (selectionTokens env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens env ts t.pos) t.pos) codes ∧
+    Input env {t with tokens:=selectionTokens env ts t.pos} start arg ∧
     let scope := some (Frame.Family.Scope.inRows codes env)
-    let start := {t with tokens:=selectionTokens env ts t.pos}
     HeaderRows scope b.tuple b.fields.size start rows last ∧ (token last).text = "<eof>" ∧
-      Delivered scope b start last rows f
+      Delivered scope b start last rows selected ∧ {selected with argument? := arg} = f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
   unfold Frame.FamilyDirective.loop Loop
-  simp only [Layout.bind_result,Prod.exists,selectionScope_iff,end_check,delivered_iff]
+  simp only [Layout.bind_result,Prod.exists,selectionScope_iff,selectionInput_iff,end_check,delivered_iff]
   simp only [finish_iff,loopHead_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
   constructor
-  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,_,_,⟨u,⟨rows,tail,delivery⟩,eof,_⟩,rfl⟩
-    exact ⟨b,t,head,codes,ok,rows,u,tail,eof,delivery⟩
-  · rintro ⟨b,t,head,codes,ok,rows,u,tail,eof,delivery⟩
-    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,f,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,rfl⟩
+  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,_⟩,eq⟩
+    exact ⟨b,t,head,codes,ok,start,arg,src,rows,u,tail,eof,sel,delivery,eq⟩
+  · rintro ⟨b,t,head,codes,ok,start,arg,src,rows,u,tail,eof,sel,delivery,eq⟩
+    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,start,arg,src,sel,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,eq⟩
 
 def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}

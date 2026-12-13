@@ -124,9 +124,6 @@ theorem byName (h : ByName { codes, bindings? } pair n s rows t)
     ∀ vs ∈ rows.toList, Written vs.toList := by
   obtain ⟨_,name,_,bound⟩ := h
   dsimp only [ResolvedRows] at bound
-  split at bound
-  · obtain ⟨ts,_,scan,lit,_⟩ := bound
-    exact literal lit positive (stream (scanned_iff.mp scan))
   obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left

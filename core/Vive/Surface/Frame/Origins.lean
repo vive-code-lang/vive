@@ -45,6 +45,12 @@ structure LocalKey where
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
 
+private def within (start width : Nat) (items : List (Nat × α)) :=
+  items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
+
+def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
+  {marks := within start width key.marks, modules := within start width key.modules}
+
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
 
@@ -167,7 +173,7 @@ def RowOrigin.privateParts (row : RowOrigin) (column offset : Nat) : List String
     | some m => (offset,m) :: rest
 
 def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) : LocalMarks :=
-  if row.fragment.isNone || text.length ≤ privateStem.length || !text.contains 'v' then []
+  if row.fragment.isNone || text.length ≤ privateStem.length || !text.contains privateStem.front then []
   else if let some mark := (row.privateMark? col text).filter (·.width == text.length) then [(0,mark)]
   else match text.splitOn privateStem with
     | [] => []

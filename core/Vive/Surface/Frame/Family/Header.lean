@@ -13,6 +13,8 @@ structure Family where
   names : Array String
   rows : Array (Array String)
   sites : Array RowSites := #[]
+  /-- Sites refer to this bound list when a whole argument supplied the rows. -/
+  argument? : Option String := none
 
 def Family.origins (f : Family) (i : Nat) := f.sites[i]?.getD {}
 
@@ -93,15 +95,8 @@ def binders (joined : Bool) : Parse Binders := do
   unless b.fresh do syntaxError (← peek) "duplicate family parameter"
   return b
 
-/-- A declaration parameter may supply a literal list in place of a name.
-    Its items use the ordinary row reader, including tuple arity checks. -/
-def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
-    Except String (Array (Array String)) := do
-  let source := s.collection name
-  if source.front != '[' then return ← s.rows source tuple arity
-  let path := name
-  let tokens ← lexFrame path source 1
-  return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
+def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
+  s.rows (s.collection name) tuple arity
 
 def Scope.atSite (s : Scope) (site : Site) :=
   match s.codes.definition? site with

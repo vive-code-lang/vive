@@ -86,10 +86,10 @@ pub fragment Pair(place dst, syntax callback)
   static for op in [read callback]
     static for part in [0 1]
       expand Add(dst, {op}_{part})
-pub family Steps(callback, fallback=Increment)
-  static for label operation in [literal Increment, supplied callback, omitted fallback]
-    static for apply in [operation]
-      fn step_{label}():word
+pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
+  static for label operation in jobs
+    static for kind apply in [selected operation, own Increment]
+      fn step_{label}_{kind}():word
         n := 0
         expand apply n
         return n
@@ -103,7 +103,8 @@ instantiate counter.Steps(Increment)
 fn read_0():word => 31
 fn read_1():word => 32
 pub fn main() -> result:word
-  guard step_literal()? == 1, step_supplied()? == 10, step_omitted()? == 1
+  guard step_literal_selected()? == 1, step_omitted_selected()? == 1
+  guard step_supplied_selected()? == 10, step_supplied_own()? == 1
   total := 0
   expand counter.Update(total)
   expand counter.Update(total, Increment)

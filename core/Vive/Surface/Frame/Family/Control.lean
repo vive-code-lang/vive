@@ -30,6 +30,16 @@ def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bi
   let codes ← if computed || Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
   return Family.Scope.inRows codes env
 
+/-- Read a list argument with the same located cell parser as an inline
+    list. Its token columns address the completed operand. -/
+def selectionInput (env : Substitution.Bindings) (s : Cursor) : Except String (Cursor × Option String) := do
+  let key := s.tokens[s.pos]!.text
+  let value := env.getD key ""
+  if value.front == '[' && s.tokens[s.pos+1]?.any (·.text == "<eof>") then
+    let tokens ← lexFrame key value 1
+    return ({path := key,tokens},some key)
+  return (s,none)
+
 /-- Bind the selector in the enclosing scope. The selected row then
     shadows that scope in its body, including braced-only names. -/
 def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
@@ -37,7 +47,9 @@ def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array 
   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
   let ts := selectionTokens env tokens c.pos
   let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
-  return (← Pass.finish (b.select (some scope) <* expect "<eof>") {c with tokens := ts}).1
+  let (input,argument?) ← selectionInput env {c with tokens := ts}
+  let (f,_) ← Pass.finish (b.select (some scope) <* expect "<eof>") input
+  return {f with argument?}
 
 inductive Action
   | binding (name value : String)

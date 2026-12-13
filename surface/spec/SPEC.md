@@ -2235,8 +2235,11 @@ time and in procedure bodies. In a generated body, a sibling code family or tabl
 Other template invocations keep their own bindings. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
-Forwarding a name or selecting it from an inline list preserves its origin
-in fragments and declaration families, including nested loops.
+Forwarding a name or selecting it from a literal list preserves its origin
+in fragments and declaration families, including nested loops. A family
+parameter can supply the entire list. In a default list, a literal name
+belongs to the provider and a reference to an earlier argument keeps
+that argument’s origin.
 For example, in `static for task in [read callback]` each iteration
 of `task(x)` uses the binding of its own cell. The template can use
 a private `read` even if its client supplies a different `read` for

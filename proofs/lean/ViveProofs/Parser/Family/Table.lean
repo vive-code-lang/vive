@@ -115,28 +115,10 @@ theorem end_check {p : Parse α} :
 
 def ResolvedRows (scope : Frame.Family.Scope) (name : String) (pair : Bool) (n : Nat)
     (rows : Array (Array String)) :=
-  let key := scope.collection name
-  if key.front = '[' then
-    ∃ ts t, lexFrame name key 1 = .ok ts ∧ Literal n {path:=name,tokens:=ts} rows t ∧ (token t).text = "<eof>"
-  else Contents scope key pair n rows
+  Contents scope (scope.collection name) pair n rows
 
 theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok rows ↔
-    ResolvedRows scope name pair n rows := by
-  unfold Frame.Family.Scope.boundRows ResolvedRows
-  by_cases bracket : (scope.collection name).front = '['
-  · simp [bracket]
-    constructor
-    · intro got
-      obtain ⟨ts,scan,rest⟩ := Vive.Core.Result.bind_ok got
-      obtain ⟨⟨_,u⟩,read,done⟩ := Vive.Core.Result.bind_ok rest
-      cases done
-      obtain ⟨t,lit,close,_⟩ := end_check.mp read
-      exact ⟨ts,scan,t,literal_iff.mp lit,close⟩
-    · rintro ⟨ts,scan,t,lit,close⟩
-      have read := end_check.mpr ⟨t,literal_iff.mpr lit,close,rfl⟩
-      simp only [scan,bind,Except.bind,read]
-      rfl
-  · simp [bracket,contents_iff]
+    ResolvedRows scope name pair n rows := contents_iff
 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -190,10 +172,6 @@ theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
   · dsimp only [ResolvedRows] at contents
-    split at contents
-    · obtain ⟨_,_,_,lit,_⟩ := contents
-      obtain ⟨_,_,row⟩ := lit.row present
-      exact row.1
     refine contents.width ?_ present
     intro single
     simp at single
