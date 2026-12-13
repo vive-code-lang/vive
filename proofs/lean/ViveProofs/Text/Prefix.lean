@@ -5,29 +5,35 @@ import ViveProofs.Text.Cursor
     Lean's substring comparison tests the corresponding scalar prefix. -/
 namespace ViveProofs.Text
 
-private theorem eq_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (same : width xs = width ys) :
-    String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ xs = ys := by
+private theorem prefix_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (fit : width xs ≤ width ys) :
+    String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ ∃ rest, ys = xs ++ rest := by
   induction xs generalizing i j ys with
-  | nil =>
-    cases ys with
-    | nil => rw [String.substrEq.loop.eq_1]; simp
-    | cons y ys =>
-      have := width_pos (xs := y :: ys) (by simp)
-      rw [width_nil] at same
-      omega
+  | nil => rw [String.substrEq.loop.eq_1]; simp
   | cons x xs ih =>
     have up := width_pos (xs := x :: xs) (by simp)
     cases ys with
-    | nil => rw [width_nil] at same; omega
+    | nil => rw [width_nil] at fit; omega
     | cons y ys =>
       simp only [List.cons_append] at h
       rw [String.substrEq.loop.eq_1, dif_pos (show i < i + width (x :: xs) by omega), h.char, k.char]
-      simp only [Bool.and_eq_true, beq_iff_eq, List.cons.injEq, shift_pos]
+      simp only [Bool.and_eq_true, beq_iff_eq, List.cons_append, List.cons.injEq, shift_pos]
       by_cases eq : x = y
       · subst y
-        have sz : width xs = width ys := by simpa using same
+        have sz : width xs ≤ width ys := by simpa using fit
         rw [width_cons, ←Nat.add_assoc, ih h.tail k.tail sz]
-      · simp only [eq, false_and]
+        simp
+      · simp [eq,Ne.symm eq]
+
+private theorem eq_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (same : width xs = width ys) :
+    String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ xs = ys := by
+  rw [prefix_loop h k (Nat.le_of_eq same)]
+  constructor
+  · rintro ⟨rest,rfl⟩
+    rw [width_append] at same
+    cases rest with
+    | nil => simp
+    | cons c cs => have := width_pos (xs := c :: cs) (by simp); omega
+  · rintro rfl; exact ⟨[],by simp⟩
 
 private theorem zero_add (p : String.Pos) : (0 : String.Pos) + p = p := by
   apply String.Pos.ext
@@ -94,6 +100,21 @@ theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toLis
   · rintro ⟨rest, h⟩
     rw [h]
     exact List.take_left
+
+/-- Comparing exactly the prefix bytes agrees with taking its characters. -/
+theorem isPrefixOf_iff (p s : String) : p.isPrefixOf s ↔ s.startsWith p := by
+  rw [startsWith_iff]
+  change (decide (0 + width p.toList ≤ width p.toList) &&
+          decide (0 + width p.toList ≤ width s.toList) &&
+          String.substrEq.loop p s ⟨0⟩ ⟨0⟩ ⟨0 + width p.toList⟩) ↔ _
+  have pre : Suffix p 0 (p.toList ++ []) := by simpa using Suffix.start p
+  by_cases fit : width p.toList ≤ width s.toList
+  · simpa only [Bool.and_eq_true,decide_eq_true_eq,Nat.zero_add,Nat.le_refl,fit,true_and] using
+      prefix_loop pre (Suffix.start s) fit
+  · simp only [Bool.and_eq_true, decide_eq_true_eq,Nat.zero_add,fit,and_false,false_and,false_iff]
+    rintro ⟨rest,found⟩
+    rw [found,width_append] at fit
+    omega
 
 theorem front_iff (s : String) (c : Char) (ne : c ≠ default) :
     (s.front == c) ↔ s.toList.head? = some c := by

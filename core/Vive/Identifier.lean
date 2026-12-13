@@ -33,7 +33,7 @@ namespace Vive.Identifier
 def privatePrefix := "#`local_"
 
 def privateName (text : String) :=
-  text.front == privatePrefix.front && text.startsWith privatePrefix
+  text.front == privatePrefix.front && privatePrefix.isPrefixOf text
 
 /-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
 @[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=

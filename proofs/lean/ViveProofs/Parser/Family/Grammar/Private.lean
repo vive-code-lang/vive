@@ -9,7 +9,7 @@ open Vive.Surface
 open Grammar.Lexer
 
 theorem privateName_iff (word : String) : Frame.privateName word ↔ word.startsWith Vive.Identifier.privatePrefix := by
-  simp only [Frame.privateName,Vive.Identifier.privateName,Bool.and_eq_true,beq_iff_eq]
+  simp only [Frame.privateName,Vive.Identifier.privateName,Bool.and_eq_true,beq_iff_eq,Text.isPrefixOf_iff]
   refine ⟨And.right,fun h => ⟨?_,h⟩⟩
   obtain ⟨tail,mark⟩ := (Text.startsWith_iff ..).mp h
   have first := Text.Suffix.start word
