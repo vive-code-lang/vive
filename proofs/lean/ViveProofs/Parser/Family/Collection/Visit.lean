@@ -33,7 +33,9 @@ inductive Visit (path : String) (lines : Array String) (mask : Nat → Prop) (s 
       Visit path lines mask s [e] (e.insert path s)
   | other (visible : ¬mask (s.pos+1)) (ordinary : ¬Selects lines s.pos) (tag : ¬Directive.Defines lines[s.pos]!)
       (mode : Mode.Change (Mode.Selects lines[s.pos]!) s.arithmetic m) :
-      Visit path lines mask s [] {s with pos:=s.pos+1,arithmetic:=m,roles:=s.record lines[s.pos]!}
+      Visit path lines mask s [] {s with
+        pos := s.pos+1, arithmetic := m, roles := s.record lines[s.pos]!
+        region := (s.region.advance lines[s.pos]!.toSubstring).1}
 
 theorem Visit.run {hidden : Std.HashSet Nat} (h : Visit path lines mask s es t) (live : s.pos < lines.size) (ok : Mask hidden mask) :
     visit path lines hidden s = .ok t := by

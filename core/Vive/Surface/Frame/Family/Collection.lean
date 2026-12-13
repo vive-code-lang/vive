@@ -119,10 +119,11 @@ structure State where
   arithmetic : Source.ArithmeticMode := .checked
   families : DeclarationFamilies := {}
   roles : RoleDirectives := #[]
+  region : Source.Rows.Section := .declarations
 
 def State.record (s : State) (text : String) :=
-  if Source.Bodies.isPlaceDeclaration text.toSubstring ||
-      Source.Bodies.isSignatureDeclaration text.toSubstring && (lex "" text (s.pos+1)).toOption.any Logical.isDefaults then
+  if (s.region matches .declarations) && (Source.Bodies.isPlaceDeclaration text.toSubstring ||
+      Source.Bodies.isSignatureDeclaration text.toSubstring && (lex "" text (s.pos+1)).toOption.any Logical.isDefaults) then
     s.roles.push (s.pos+1,text)
   else s.roles
 
@@ -174,7 +175,8 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
     publish path lines (FamilyDirective.statement row) s
   else
     let mode := arithmeticMode? row
-    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic, roles := s.record lines[s.pos]!}
+    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic,
+                   roles := s.record lines[s.pos]!, region := (s.region.advance row).1}
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :
     Except String DeclarationFamilies := do
