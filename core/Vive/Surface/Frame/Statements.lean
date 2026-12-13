@@ -344,6 +344,10 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
   let names := types.shadow h.declaration.procedure.get!.name
   {codes, fields? := fun name => shapes.product? (names.getD name name)}
 
+def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
+  if sites.isEmpty then calls else
+    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.column)}
+
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (tables : Tables := {}) (codes : Codes := {})
@@ -356,8 +360,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  let calls := if sites.isEmpty then calls else
-    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.column)}
+  let calls := bodyCalls calls sites
   Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
 
 end Logical

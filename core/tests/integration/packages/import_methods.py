@@ -157,6 +157,40 @@ def qualified_receivers(work):
     invoke(app, error="unknown method 'right.grade'")
 
 
+def template_selection(work):
+    owner = """fn own(x:word):word => x +% 1
+methods own as bump
+pub fragment Via(place dst, place items, syntax pick=bump)
+  expand Use(dst, items, pick)
+fragment Use(place dst, place items, syntax op)
+  dst = dst . bump()?
+  dst +%= items[0].op()?
+"""
+    lib = package(work, "library", owner)
+    app = package(work, "client", """import library
+fn own(x:word):word => x +% 10
+methods own as bump
+pub fn sample():word
+  count := 2
+  rows:word[1] := ..0
+  rows[0] = 4
+  expand library.Via(count,rows)
+  expand library.Via(count,rows,bump)
+  return count
+""", "library")
+    # The two literals and one default add 1. Only the supplied
+    # selector adds 10. Both indexed calls use the stored 4.
+    args = ("run", "--entry", "sample")
+    assert invoke(app, *args)["result"] == 23
+    (lib / "lib.vive").write_text(owner.replace("methods own as bump\n", ""))
+    invoke(app, error="no method 'bump' selected")
+    (lib / "lib.vive").write_text(owner)
+    invoke(lib, "pack", "-o", work / "library.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('library="../library"', 'library={artifact="../library.vpkg"}'))
+    assert invoke(app, *args, cache="cold")["result"] == 23
+
+
 def projected_inputs(work):
     source = "pub record Limits start spare:word derive copy forget\npub fn read_limits() -> row:Limits => Limits(3, 9)\n"
     lib = package(work, "limits", source)
@@ -190,4 +224,4 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))?
 
 if __name__ == "__main__":
     run(qualified_selections, explicit_selections, packed_diamond, receiver_calls,
-        qualified_receivers, projected_inputs, conversion_input)
+        qualified_receivers, template_selection, projected_inputs, conversion_input)
