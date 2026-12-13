@@ -316,9 +316,9 @@ pub fn caller mode -> present found used
 arithmetic wrapping
 record Pair repr C points derive copy forget
 mobile record Cache rows:slots<Pair> edits:word
-fragment Bonus rows local {row}
+fragment Bonus place rows bonus local {row}
   edit rows[0] as {row}_0?
-    {row}_0.points += row_0
+    {row}_0.points += bonus
 
 pub fn caller mode -> total edits_seen last
   using cache:Cache := ..0
@@ -336,7 +336,7 @@ pub fn caller mode -> total edits_seen last
     guard mode == 2
     return points + index
   row_0 := 2
-  expand Bonus cache.rows
+  expand Bonus cache.rows row_0
   return rows[0].points, edits, score
   refused:
   return rows[0].points, edits, index
