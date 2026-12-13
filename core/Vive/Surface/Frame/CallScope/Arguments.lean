@@ -176,7 +176,7 @@ def ResultPlace.directTo (p : ResultPlace) (c : Callable) (shapes : RecordShapes
 /-- A loan is installed directly by a call edge. Its local has no formal
     origin. A scoped product instead keeps its anchors in the caller's names. -/
 def resultPlace (s : Callables) (ty : String) (actual : String → String := id) : ResultPlace :=
-  if !ty.contains '@' then ⟨ty, (Core.TypeExpr.builtinAtom ty <|> s.storageType? ty).any Core.Ty.isLoanResult⟩
+  if !ty.contains '@' then ⟨ty, (s.storageType? ty).any Core.Ty.isLoanResult⟩
   else if (s.storageType? ty).any Core.Ty.isLoan then ⟨unanchored ty, true⟩
   else ⟨reanchor ty actual, false⟩
 

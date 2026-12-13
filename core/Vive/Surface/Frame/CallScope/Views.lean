@@ -76,7 +76,7 @@ private partial def producers [Monad m] (calls : Callables) (place : String → 
 def expressionResult [Monad m] (calls : Callables) (place : String → String) (hint : String) (expr : Expr)
     (resolve : Producer m) : m String := do
   let ty := calls.nominals.resolve (unanchored hint)
-  unless (Core.TypeExpr.builtinAtom ty <|> calls.storageType? ty).any Core.Ty.isLoanResult do return ty
+  unless (calls.storageType? ty).any Core.Ty.isLoanResult do return ty
   let some sources ← (windowSources? place (producers calls place resolve) expr {}).run | return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 

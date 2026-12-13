@@ -65,7 +65,7 @@ def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
-  (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
 /-- Bind aliases against full target layouts in this caller's scope. Core
     resolves alias chains once, independently of declaration order. -/
@@ -94,7 +94,7 @@ def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Opti
 
 def elementKind (s : Callables) (kind elem : String) : ElementKind :=
   if kind == "view" then .view
-  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else if kind == "slice" && s.storageType? elem == some .bytes then .descriptor
   else .resident
 
 /-- Select the borrowed representation after resolving aliases and their arguments. -/
