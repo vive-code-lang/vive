@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.ObjectQueries
 import Vive.Source.LayoutQuery
+import Vive.IEEE.Bits
 
 /-! Representation queries on a type argument. Their results never grant
     permission to materialize, project or reinterpret the corresponding value. -/
@@ -48,11 +49,34 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
   | _ => throw s!"'{t.spelling}' has no supported inline layout"
 partial_fixpoint
 
+/-- A nominal interval has no declared bit width, regardless of its storage. -/
+def encodingWidth? : Ty → Option Nat
+  | .integer (.interval ..) => none
+  | .fp p => some p.width
+  | ty => ty.intDomain?.map (·.rep.bits)
+
+/-- Shared by lexical constants and the selected type of a generic query. -/
+def numeric? (ty : Ty) : Source.LayoutQuery → Option Nat
+  | .width => encodingWidth? ty
+  | .bitMask => (encodingWidth? ty).map fun w => 2 ^ w - 1
+  | .msbMask => (encodingWidth? ty).map fun w => 2 ^ (w - 1)
+  | .signed => ty.intDomain?.map fun d => if d.rep.signed then 1 else 0
+  | .fractionBits => if let .fp p := ty then some p.fractionBits else none
+  | .exponentBits => if let .fp p := ty then some p.exponentBits else none
+  | .bias => if let .fp p := ty then some p.bias.toNat else none
+  | _ => none
+
 def measure (records : List Record) (t : Ty) (query : Vive.Source.LayoutQuery) : Result UInt64 := do
   if query == .plain then
     return if (← ObjectShape.allBitsValid records t) then 1 else 0
-  let (l,_) ← geometry records t {}
-  let n := if query == .size then l.size else l.alignment
+  let n ← if query matches .size | .align then do
+      let (l,_) ← geometry records t {}
+      pure (if query == .size then l.size else l.alignment)
+    else do
+      let representative := if t matches .var _ then .octet else t
+      let some value := numeric? representative query
+        | throw s!"{query.op} is undefined for '{t.spelling}'"
+      pure value
   unless n < UInt64.size do throw s!"{query.op} of '{t.spelling}' exceeds a word"
   return n.toUInt64
 

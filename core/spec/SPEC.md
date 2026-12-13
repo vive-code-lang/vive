@@ -1505,6 +1505,16 @@ The checker resolves aliases in the declaration's module and computes
 the constant again for each concrete type argument. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.
 
+The numeric queries use the same `dst T` operands and produce a word.
+For a fixed-width integer or float, `type.bit_width` gives the bit
+count, `type.bit_mask` sets all bits of that width and `type.msb_mask`
+sets only the highest bit. A widthless nominal interval admits none
+of these queries. `type.is_signed` gives 1 for a signed integer
+representation and 0 for an unsigned one. For an IEEE float,
+`type.fraction_bits` and `type.exponent_bits` give the two field
+lengths and `type.exponent_bias` gives the bias. The lexical type
+determines the requirement even in a procedure with no inputs.
+
 For `type.all_bits_valid dst T`, `T` must have a C object representation.
 The word is 1 if every bit pattern of every scalar field is valid and
 0 otherwise. Arrays use their element type. Products include all
@@ -1727,7 +1737,9 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
                 | "restore", place, place
                 | "views", place, view-program
                 | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place
-                | ( "type.size" | "type.align" | "type.all_bits_valid" ), place, TYPE-ARG ;
+                | ( "type.size" | "type.align" | "type.all_bits_valid"
+                  | "type.bit_width" | "type.bit_mask" | "type.msb_mask" | "type.is_signed"
+                  | "type.fraction_bits" | "type.exponent_bits" | "type.exponent_bias" ), place, TYPE-ARG ;
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "pub" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;

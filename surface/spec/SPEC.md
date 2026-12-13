@@ -3932,8 +3932,12 @@ For a floating type `F`, the following names give integer literals.
 | `f32` | 32 | 23 | 8 | 127 |
 | `f64` | 64 | 52 | 11 | 1023 |
 
-These properties resolve through transparent aliases and declaration-family
-arguments. A local place with the same root name keeps its field access.
+These properties resolve through transparent aliases, declaration-family
+arguments and numeric type parameters. For `T:integer` and `F:float`,
+the checker computes the word-valued properties at specialization.
+For example, `F.exponent_bias << F.fraction_bits` encodes 1 in either
+floating format. A nominal interval has signedness but no bit width
+or mask. A local place with the same root name keeps its field access.
 
 #### Select bits of a scalar
 

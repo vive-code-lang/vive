@@ -74,8 +74,9 @@ theorem specializedLiteral_result
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
     simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
-    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,
-      Source.LayoutQuery.op,Source.LayoutQuery.fromOp?]
+    have known := Source.LayoutQuery.fromOp?_iff.mpr (rfl : query.op = query.op)
+    have distinct : query.op ≠ "read.place" := by cases query <;> decide
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,known,distinct]
 
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol

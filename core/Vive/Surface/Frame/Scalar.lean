@@ -1,16 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeConstructors
 import Vive.Core.WordLiteral
+import Vive.Core.TypeLayout
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
 
 /-! Read scalar literals, domain endpoints and bit selections. -/
 namespace Vive.Surface.Frame
 
-def encodingWidth? : Core.Ty → Option Nat
-  | .integer (.interval ..) => none
-  | .fp p => some p.width
-  | ty => ty.intDomain?.map (·.rep.bits)
+export Core.TypeLayout (encodingWidth?)
 
 /-- A raw endpoint selects its type before asking the current scope to resolve it. -/
 def scalarMember? (resolve : String → Option Core.Ty)
@@ -23,16 +21,11 @@ def scalarMember? (resolve : String → Option Core.Ty)
     pure (ty.dropRight (key.length + 1), selected)
   let scalar ← resolve ty
   if raw then guard (encodingWidth? scalar).isSome
-  match member with
-  | .width => return .integer (← encodingWidth? scalar)
-  | .bitMask => return .integer (2 ^ (← encodingWidth? scalar) - 1)
-  | .msbMask => return .integer (2 ^ ((← encodingWidth? scalar) - 1))
-  | _ => pure ()
+  if let .query kind := member then
+    if let .var name := scalar then return .query name kind
+    return .integer (← Core.TypeLayout.numeric? scalar kind)
   if let .fp p := scalar then
     match member with
-    | .fractionBits => return .integer p.fractionBits
-    | .exponentBits => return .integer p.exponentBits
-    | .bias => return .integer p.bias
     | .infinity | .nan =>
       let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
       return if raw then .integer bits else .floating p bits
@@ -44,7 +37,6 @@ def scalarMember? (resolve : String → Option Core.Ty)
     | .upper => return .parameter n true
     | _ => none
   let d ← scalar.intDomain?
-  if member matches .signed then return .integer (if d.rep.signed then 1 else 0)
   let n ← member.bound? d.lo d.hi
   return .integer (if raw then n % (UInt64.size : Int) else n)
 

@@ -27,7 +27,9 @@ abbrev save := literal "save" ⋅ reg ⋅ arg
 abbrev restore := literal "restore" ⋅ reg ⋅ reg
 abbrev view := literal "views" ⋅ reg ⋅ ref "view-program"
 abbrev channel := alternatives Protocol.slotCommands (by decide) ⋅ reg
-def queries := ["type.size","type.align","type.all_bits_valid"]
+def queries := ["type.size","type.align","type.all_bits_valid",
+  "type.bit_width","type.bit_mask","type.msb_mask","type.is_signed",
+  "type.fraction_bits","type.exponent_bits","type.exponent_bias"]
 abbrev layout := alternatives queries (by decide) ⋅ reg ⋅ token "TYPE-ARG"
 abbrev syntax_ := alt copy (alt save (alt restore (alt view (alt channel layout))))
 

@@ -137,7 +137,7 @@ private def inputAtom? (cursor : Cursor) (site : Site) (views : Callables.InputV
     let actual := (views.lookup name).getD ty
     guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
     return keys.foldl (fun e k => .field e (site.token k)) (cursor.placeExpr (site.token root))
-  guard (ty != "word" && (cursor.scalarEndpoint? ty .width).isSome)
+  guard (ty != "word" && (cursor.scalarEndpoint? ty (.query .width)).isSome)
   let t := site.token name
   if t.isDecimal then return .name t
   return .literal t (← number.value? name)

@@ -300,6 +300,10 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .unary op arg => eval.unary op arg dest expected
   | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
   | .field base field =>
+    if let .typeQuery ty := field.role then
+      let out ← resultPlace dest
+      emit field.toSite [field.text,out,ty]
+      return out
     if let .endpoint ty := field.role then
       return ← scalarResult field.toSite ty dest expected fun out =>
         emit field.toSite ["int.set",out,ty ++ "." ++ field.text]

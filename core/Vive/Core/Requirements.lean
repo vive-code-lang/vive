@@ -14,12 +14,34 @@ namespace Vive.Core.Requirements
 def declared (d : Proc) : List Use :=
   (bounds d).map fun (kind,n) => ⟨.property kind (.var n), d.location, .direct "declared bound", none⟩
 
+/-- A layout query becomes a word in the graph. Its lexical type
+    still constrains the substitution, even without an input of that type. -/
+private def layoutUses (d : Proc) : List Use :=
+  if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
+    let some [t] := row.resolvedCall | none
+    let .text (op :: _) := row.content | none
+    let query ← Source.LayoutQuery.fromOp? op
+    let goal ← match query with
+      | .plain => some (.property .cObject t)
+      | .signed => some (.property .integer t)
+      | .width | .bitMask | .msbMask =>
+        if t matches .var _ then some (.integerLimit t .width) else none
+      | _ => none
+    return ⟨goal, row.location, .direct op, none⟩
+
 def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit := do
   let procs := p.proceduresByName
   for inst in instances do
     let d := (procs.get! inst.name).decl
-    (checkArguments p.records d (d.params.zip inst.types)).mapError fun e =>
+    let bindings := d.params.zip inst.types
+    (checkArguments p.records d bindings).mapError fun e =>
       s!"{d.location}: declared bound for '{inst.name}': {e}"
+    for use in layoutUses d do
+      let result := match use.goal with
+        | .property k ty => k.check p.records (ty.subst bindings)
+        | .integerLimit ty limit => limit.check (ty.subst bindings)
+        | _ => pure ()
+      result.mapError fun e => s!"{use.location}: {use.origin.describe}: {e}"
 
 /-- Uses implicit in a declaration and in the cleanup plan, before CFG traversal. -/
 def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
@@ -56,16 +78,10 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
     let ty ← (Foreign.methodParam (s.ty,s.methodMode)).objectType?
     return ⟨.property .cObject ty,d.location,.direct "C callback",none⟩
 
-/-- A generic layout constant has already become a word in the graph.
-    Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
   if let some (.region .initialize) := d.nativeLeaf then
     residentUses d d.args[1]!.ty
-  else if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
-    let some [t] := row.resolvedCall | none
-    let op := Source.LayoutQuery.plain.op
-    guard (row.words.head? == some op)
-    return ⟨.property .cObject t, row.location, .direct op, none⟩
+  else layoutUses d
 
 /-- Typed views and C products constrain only the parameters that become
     actual fields. Explicit call tuples can introduce a product even if the

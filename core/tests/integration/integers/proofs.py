@@ -18,3 +18,4 @@ if __name__ == '__main__':
     cover('signed_edge', 'sourceProgram', HERE / 'generic.vive')
     cover('flip_byte', 'sourceFramed', HERE / 'generic.vive')
     cover('signed_pattern', 'sourceProgram', HERE / 'generic.vive')
+    cover('bucket_signed', 'sourceProgram', HERE / 'generic.vive')

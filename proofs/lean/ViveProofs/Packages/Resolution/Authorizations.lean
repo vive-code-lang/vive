@@ -65,6 +65,7 @@ private theorem selected_bounds (checked_ : Requirements.checkInstances p all = 
     refine Result.each run ?_
     intro j prev ack go
     obtain ⟨_,valid,next⟩ := Result.bind_ok go
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
     exact ⟨⟨_,(Except.ok.inj next).symm⟩,Result.of_mapError valid⟩
   simpa [getElem!_def,hit] using good i m
 

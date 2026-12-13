@@ -2861,8 +2861,8 @@ choose a different payload.
 For integers, choose `u8(x)` to check that the value fits or
 `u8.from_bits(x)` to keep the low eight bits. A signed value's
 `.bits` extends the sign to a full word. `word.from_bits(x)`
-keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
-let one algorithm handle different integer representations. See
+keeps all 64 bits. With `T:integer`, use `T.bit_width` and
+`T.is_signed` to handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
 Conditions require a Boolean. For a signed integer, write
@@ -3091,6 +3091,13 @@ them and `F.msb_mask` selects the top bit. These properties also work
 on integer types. For a signed endpoint, `i8.min.bits` gives the
 sign-extended word and `i8.min.bits & i8.bit_mask` gives 128.
 Each copy of the loop body uses the literals for its own format.
+
+In a generic function, the same properties produce words at
+specialization. For example, `fn one<F:float>():word => F.exponent_bias << F.fraction_bits`
+returns the encoding of 1. `one<f32>()?` gives `0x3f800000` and
+`one<f64>()?` gives `0x3ff0000000000000`. Use the family above
+when a bit window needs a literal count.
+See [both calls and a signed sort key](../core/tests/integration/integers/generic.vive).
 
 Use `flags & ~mask` to clear the bits selected by `mask`.
 The complement keeps the operand’s width. With a `u8` called `b`,

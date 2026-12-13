@@ -2,6 +2,7 @@
 import Std.Data.TreeMap.Basic
 import Vive.Surface.Syntax.Tree
 import Vive.IEEE.Format
+import Vive.Source.LayoutQuery
 
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
 namespace Vive.Surface
@@ -18,21 +19,22 @@ def EncodingPart.ofName? : String → Option EncodingPart
 
 /-- Recognize a numeric type member before resolving the qualified type. -/
 inductive NumericMember where
-  | lower | upper | width | bitMask | msbMask | signed | exponentBits | fractionBits | bias | infinity | nan | bits
+  | lower | upper | infinity | nan | bits
+  | query (kind : Source.LayoutQuery)
 
 def NumericMember.named? : String → Option NumericMember
   | "min" => some .lower
   | "max" => some .upper
-  | "bit_width" => some .width
-  | "bit_mask" => some .bitMask
-  | "msb_mask" => some .msbMask
-  | "is_signed" => some .signed
+  | "bit_width" => some (.query .width)
+  | "bit_mask" => some (.query .bitMask)
+  | "msb_mask" => some (.query .msbMask)
+  | "is_signed" => some (.query .signed)
   | "inf" => some .infinity
   | "nan" => some .nan
   | "bits" => some .bits
-  | "fraction_bits" => some .fractionBits
-  | "exponent_bits" => some .exponentBits
-  | "exponent_bias" => some .bias
+  | "fraction_bits" => some (.query .fractionBits)
+  | "exponent_bits" => some (.query .exponentBits)
+  | "exponent_bias" => some (.query .bias)
   | _ => none
 
 def NumericMember.bound? (member : NumericMember) (lo hi : Int) : Option Int :=
@@ -54,6 +56,7 @@ def endpointHead? (owner : Expr) (field : Token) : Option (Token × Option Token
 inductive ScalarEndpoint where
   | integer (value : Int)
   | parameter (name : String) (upper : Bool)
+  | query (name : String) (kind : Source.LayoutQuery)
   | floating (precision : IEEE.Precision) (bits : Nat)
 
 inductive MemberAccess where
@@ -74,6 +77,7 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .parameter name upper =>
     let key := if upper then "max" else "min"
     .field (.name root) {root with text := key, role := .endpoint name}
+  | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where

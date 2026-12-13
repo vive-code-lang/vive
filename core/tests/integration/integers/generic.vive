@@ -3,6 +3,12 @@ fn advance<T:integer>(x:T):T => x + 2
 fn inverted<T:integer>(x:T):T => ~x
 fn encoding<T:integer>(x:T):word => x.bits
 fn pattern<T:integer>():T => T.from_bits(255)
+fn bucket<T:integer>(x:T):word
+  bits := x.bits & T.bit_mask
+  if T.is_signed != 0
+    bits = bits ^ T.msb_mask
+  return bits >> (T.bit_width - 8)
+fn one<F:float>():word => F.exponent_bias << F.fraction_bits
 fn earlier<T:integer>(a b:T):bool => a < b
 fn edge<T:integer>(x:T):T => if x == T.min then T.max else T.min
 fn convert<T:integer,U:integer>(x:T):U => U(x)?
@@ -15,6 +21,10 @@ pub fn flip_byte(x:Octet):Octet => inverted(x)?
 pub fn flip_word(x:word):word => inverted(x)?
 pub fn raw_byte(x:i8):word => encoding(x)?
 pub fn signed_pattern():i8 => pattern<i8>()?
+pub fn bucket_signed(x:i16):word => bucket(x)?
+pub fn bucket_byte(x:Octet):word => bucket(x)?
+pub fn one32():word => one<f32>()?
+pub fn one64():word => one<f64>()?
 pub fn bounded(x:Band):Band => advance(x)?
 pub fn signed(x:i8):i8 => advance(x)?
 pub fn band_edge(x:Band):Band => edge(x)?

@@ -194,6 +194,7 @@ def typeFor : Expr → Read String
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
     if let .endpoint ty := f.role then return ty
+    if f.role matches .typeQuery _ then return "word"
     if let some (_,raw) ← packedMember? e then
       if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
