@@ -1,0 +1,18 @@
+# Receive several values from a Core procedure
+
+[The client](triples.vive) imports the public [triple procedure](provider.vive).
+`match try` binds three words on `ok` and none on `err`. The client narrows
+each word to a `Digit` before returning a case of `Triple`.
+
+From the repository root, run
+
+```sh
+./vive run surface/tests/libraries/multi-output/triples.vive --entry checksum --inputs 8 1
+python3 -m unittest surface.tests.component.test_structured_library_calls
+```
+
+The checksum call returns `Ok(900)`. With input `9 1`, the third word
+exceeds the domain. Even `ignore`, which reads only the first field, must
+refuse that result. The test uses the original [cases](cases.json) and
+exercises both exits when they share output slots. See the
+[original admission study](admission/CANDIDATE.md) for the earlier interface.

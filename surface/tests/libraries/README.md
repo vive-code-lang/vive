@@ -38,7 +38,7 @@ Expect exit zero and `passed: true` in the report. For a failure, match the fail
 | --- | --- |
 | Reconstruct a missing payload from a singleton domain | [Singletons](singletons/README.md), selected with `--suite singletons` |
 | Provider mutation or consumption of copied inputs | [Writeback](writeback/README.md) · [Consumed words](consumed-words/README.md) |
-| Named alternatives, stored variants or finalization across a guard | [Multi-output declarations](multi-output/admission/CANDIDATE.md) · [Stored-variant reference and native check](variant-results/check.py) |
+| Named alternatives, stored variants or finalization across a guard | [Multiple returned words](multi-output/README.md) · [Stored-variant reference and native check](variant-results/check.py) |
 | Read bytes or words by index, or pass an input to an imported helper | [Bytes](byte-values/README.md) · [Words](word-spans/README.md) · [Byte imports](byte-module-dag/README.md) |
 | Write, lend, or traverse a mutable buffer | [Mutable bytes](mutable-bytes/README.md) · [Stores](byte-stores/README.md) · [Reborrows](byte-reborrows/README.md) · [Traversal](scoped-byte-traversal/README.md) |
 | Validate source text or parse a packet | [UTF-8](utf8/README.md) · [AV1](borrowed-bytes/av1/README.md) |

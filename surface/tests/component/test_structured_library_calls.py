@@ -1,158 +1,85 @@
-"""Internal structured word calls preserve exits, all payload guards and old gates."""
-from copy import deepcopy
+"""Exercise imported result masks, value snapshots and guarded payloads."""
 import json
 from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export, request
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
 
-HERE = Path(__file__).parents[1] / 'libraries/multi-output'
-
-
-def interface():
-    def formal(name, states):
-        return dict(name=name, ty=dict(kind='word'), loanFrom=None,
-                    **dict(zip(('entry', 'ok', 'err'), states)))
-    return dict(nominals=[], procedures=[dict(name='triple', params=[], keyParams=[], orderParams=[],
-        formals=[formal('n', (True, True, True)), formal('mode', (True, True, True)),
-                 *(formal(n, (False, True, False)) for n in ('a', 'b', 'c'))])])
-
-
-def library(data=None, enabled=True):
-    return Provider(HERE/'provider.vive', interface() if data is None else data,
-                       experimental_word_outcomes=enabled)
-
-
-def source():
-    return (HERE/'program.vive').read_text()
+HERE = Path(__file__).resolve().parents[1] / 'libraries/multi-output'
 
 
 class StructuredLibraryCalls(unittest.TestCase):
-    def test_empty_provider_formals_keep_a_real_zero_argument_call(self):
-        data = interface()
-        data['procedures'][0]['formals'] = []
-        text = 'module empty; sum Answer { Err, Ok } triple()->Answer; pub run()->Answer{return triple();}'
-        checked = check(text, library(data))
-        plan = checked.observation['providers']['triple']
-        self.assertEqual(plan['inputs'], [])
-        self.assertEqual(plan['formals'], [])
-        self.assertEqual(checked.api('run')['functions']['run']['parameters'], [])
-        for calls in ('inline', 'shared'):
-            emitted, _ = export(checked, 'run', calls=calls)
-            self.assertRegex(emitted, r'call triple +-> \w+ \w+')
-        with self.assertRaises(Diagnostic) as caught:
-            check(text, library(data, enabled=False))
-        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_triple_and_guarded_discards(self):
+        rows = json.loads((HERE / 'cases.json').read_text())['cases']
+        for row in rows:
+            entry, inputs = row['entry'], row['inputs']
+            with self.subTest(entry=entry, inputs=inputs):
+                args = dict(path=HERE / 'triples.vive', entry=entry, inputs=encode(inputs))
+                if inputs[0] > 9 or len(inputs) == 2 and inputs[1] > 1:
+                    with self.assertRaises(Diagnostic) as error:
+                        request('run', **args)
+                    self.assertEqual(error.exception.code, 'S_INPUT')
+                    continue
+                report = request('run', **args)['observation']
+                if row.get('trap'):
+                    self.assertEqual(report, {'status': 'err', 'result': None})
+                    continue
+                tag, *payload = row['words']
+                if entry in ('direct', 'via', 'repeated'):
+                    kind = ('Err', 'Ok')[tag]
+                    if not tag:
+                        payload = []  # No active fields in Triple.Err.
+                else:
+                    kind = ('Ok', 'Err')[tag]
+                self.assertEqual(report, {'status': 'ok', 'result': {'tag': kind, 'payload': payload}})
 
-    def refusal(self, text=None, data=None, code='S_LIBRARY'):
-        with self.assertRaises(Diagnostic) as caught:
-            check(source() if text is None else text, library(data))
-        self.assertEqual(caught.exception.code, code, str(caught.exception))
-
-    def test_normal_gate_stays_closed_and_internal_emission_uses_named_exits(self):
-        with self.assertRaises(Diagnostic) as caught:
-            check(source(), library(enabled=False))
-        self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        value = check(source(), library())
-        plan = value.observation['providers']['triple']
-        formals = [f['name'] for f in plan['formals']]
-        self.assertEqual([formals[i] for i in plan['inputs']], ['mode', 'n'])
-        self.assertEqual(formals, ['n', 'mode', 'a', 'b', 'c'])
-        self.assertEqual([formals[i] for i in plan['ok']['outputs']], ['a', 'b', 'c'])
-        self.assertEqual(plan['err']['outputs'], [])
-        self.assertEqual(value.observation['sums'][value.functions['direct']['result']][0], ['Err', []])
-        for strategy in ('inline', 'shared'):
-            text, mapping = export(value, 'direct', calls=strategy)
-            self.assertEqual(text.count('call triple '), 1)
-            self.assertTrue(mapping)
-
-    def test_provider_outputs_are_snapshotted_before_any_drop(self):
-        checked = check(source(), library())
-        for strategy in ('inline', 'shared'):
-            text, _ = export(checked, 'direct', calls=strategy)
-            rows = text.splitlines()
-            call = next(line for line in rows if line.strip().startswith('call triple '))
-            good = call.split(' -> ', 1)[1].split()[0]
-            start = rows.index(good + ':') + 1
-            first_drop = next(i for i in range(start, len(rows)) if rows[i].strip().startswith('drop '))
-            output_slots = call.split(' -> ', 1)[0].split()[-3:]
-            snapshots = [parts[2] for line in rows[start:first_drop]
-                         if (parts := line.split()) and parts[0] == 'set' and parts[2] in output_slots]
-            self.assertEqual(snapshots, output_slots)
-
-    def test_malformed_declared_shapes_cannot_hide_arity_or_authority(self):
-        for change in ('extra', 'missing', 'dead', 'error', 'generic', 'loan', 'bytes', 'owner', 'input'):
-            data = interface()
-            proc = data['procedures'][0]
-            if change == 'extra':
-                extra = deepcopy(proc['formals'][-1]); extra['name'] = 'extra'; proc['formals'].append(extra)
-            elif change == 'missing':
-                proc['formals'].pop()
-            elif change == 'dead':
-                proc['formals'][-1]['ok'] = False
-            elif change == 'error':
-                proc['formals'][-1]['err'] = True
-            elif change == 'generic':
-                proc['params'] = ['T']
-            elif change == 'loan':
-                proc['formals'][0]['loanFrom'] = 'other'
-            elif change in ('bytes', 'owner'):
-                proc['formals'][0]['ty'] = {'kind':'bytes'} if change == 'bytes' else {'kind':'nominal','name':'Owner','arguments':[]}
-            else:
-                proc['formals'][0]['name'] = 'different'
-            with self.subTest(change=change):
-                self.refusal(data=data)
-
-    def test_public_inferred_and_wrong_constructor_prototypes_refuse(self):
-        self.refusal(source().replace('triple(mode:Mode', 'pub triple(mode:Mode', 1))
-        self.refusal(source().replace('triple(mode:Mode', 'triple(mode', 1), code='S_SIGNATURE')
-        self.refusal(source().replace('sum Triple { Err, Ok', 'sum Triple { Refused, Ok', 1))
-
-    def test_all_zero_to_three_field_shapes_have_exact_word_plans(self):
-        def bind(data, yes, no):
-            return request('provider-inquiry', path='', action='bind', providerInterface=data,
-                           providerOptions=library(data).options, callee='triple',
-                           arguments=[[name, {'kind': 'word'}] for name in ('mode', 'n')],
-                           successCount=yes, errorCount=no)
-
+    def test_union_of_vacant_slots_binds_only_the_selected_prefix(self):
+        # Share the first min(yes, no) slots between the exits.
         for yes in range(4):
             for no in range(4):
-                data = interface()
-                data['procedures'][0]['formals'] = data['procedures'][0]['formals'][:2]
-                fields = []
-                for i in range(max(yes, no)):
-                    fields.append(dict(name='field'+str(i), ty=dict(kind='word'), loanFrom=None,
-                                       entry=False, ok=i<yes, err=i<no))
-                data['procedures'][0]['formals'] += fields
-                plan = bind(data, yes, no)
-                self.assertEqual(len(plan['ok']['outputs']), yes)
-                self.assertEqual(len(plan['err']['outputs']), no)
-        for counts in ((4, 0), (0, 4), (-1, 0), (True, 0)):
-            with self.subTest(counts=counts), self.assertRaises((Diagnostic, RuntimeError)):
-                bind(interface(), *counts)
+                slots = ' '.join(n + '?:word' for n in 'abc'[:max(yes, no)])
+                exits, blocks, arms = [], [], []
+                for kind, count, start in [('ok', yes, 1), ('err', no, 4)]:
+                    names = 'abc'[:count]
+                    exits.append(kind + ' = ' + ' '.join(names))
+                    blocks.append('do_' + kind + ':')
+                    blocks.extend(f'  set {n} {start + i}' for i, n in enumerate(names))
+                    blocks.append('  return ' + kind)
+                    pattern = kind + ('(' + ', '.join(names) + ')' if names else '')
+                    value = ('0', 'a', 'a * 10 + b', 'a * 100 + b * 10 + c')[count]
+                    arms.append(f'    {pattern} => return {value}')
+                source = '\n'.join([
+                    f'proc choose in key:word {slots} {" ".join(exits)}',
+                    '  eq key 0 -> do_ok do_err', *blocks, 'end',
+                    'pub fn bind(key:word):word', '  match try choose(key)', *arms, ''])
+                for key, answer in [(0, (0, 1, 12, 123)[yes]), (1, (0, 4, 45, 456)[no])]:
+                    with self.subTest(yes=yes, no=no, key=key):
+                        report = request('run', path='<source>', source=source, entry='bind', inputs=[key])
+                        self.assertEqual(report['observation'], {'status': 'ok', 'result': answer})
 
-    def test_opted_in_provider_preserves_legacy_result_bytes_and_api(self):
-        data = interface()
-        data['procedures'][0]['formals'] = data['procedures'][0]['formals'][:3]
-        data['procedures'][0]['formals'][-1]['err'] = True
-        text = '''module old; domain N=0..10; domain M=0..1;
-triple(mode:M,n:N)->Result[N,N];
-pub run(n:N,mode:M)->Result[N,N]{return triple(mode,n);}
-'''
-        old = check(text, library(data, enabled=False))
-        internal = check(text, library(data))
-        self.assertEqual(old.api(), internal.api())
-        self.assertEqual(export(old, 'run'), export(internal, 'run'))
-        self.assertEqual(export(old, 'run', calls='shared'), export(internal, 'run', calls='shared'))
+    def test_zero_argument_worker_can_refuse(self):
+        source = """proc probe in - ok - err -
+  return err
+end
+pub fn check():bool
+  if try probe() return true
+  return false
+"""
+        report = request('run', path='<source>', source=source, entry='check', inputs=[])
+        self.assertEqual(report['observation'], {'status': 'ok', 'result': False})
 
-    def test_frozen_values_distinguish_padding_guard_and_case_order(self):
-        cases = json.loads((HERE/'cases.json').read_text())['cases']
-        self.assertEqual(len(cases), 25)
-        wanted = {(c['entry'], tuple(c['inputs'])): c for c in cases}
-        self.assertEqual(wanted['direct', (8,1)]['words'], [1,8,9,10])
-        self.assertEqual(wanted['direct', (9,0)]['words'], [0,0,0,0])
-        self.assertTrue(wanted['ignore', (9,1)]['trap'])
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_unused_field_still_requires_a_binding_and_a_live_slot(self):
+        source = """proc pair in a?:word b?:word ok = a b err =
+  set a 1
+  set b 2
+  return ok
+end
+pub fn select():word
+  match try pair()
+    ok(x, _) => return x
+    err => return 0
+"""
+        for remove, reason in [('  set b 2\n', 'definitely live'), (', _', 'binding for each field')]:
+            with self.subTest(remove=remove), self.assertRaisesRegex(Diagnostic, reason):
+                request('run', path='<source>', source=source.replace(remove, ''), entry='select', inputs=[])
