@@ -46,8 +46,10 @@ def signatureFor? (table : Signatures) (defaults : PlaceTypes) (name : Token) : 
     if let some origin := issuer.origin? name.toSite sibling then return issuer.lookup? (some origin) name
   return local_ <|> defaults.issuer?.bind (·.lookup? none name) <|> (defaults.groups.find? (none,name.text)).map fun _ => {tokens := captured name}
 
-def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
-  (signatureFor? table defaults name).map (·.tokens)
+def selectSignature (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) : Except String SignatureTemplate :=
+  match signatureFor? table defaults name with
+  | some sig => .ok sig
+  | none => failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
 
 def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
 
@@ -89,13 +91,16 @@ def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat := Id.run do
     used := used + 2
   return (root,used)
 
-def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
-  unless tokens[i]?.any (·.text == ":") do return tokens
+def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) :
+    Except String (Array Token × Option (SignatureTemplate × Nat)) := do
+  unless tokens[i]?.any (·.text == ":") do return (tokens,none)
   let (site,suffix) := signatureAt tokens (i+1)
-  let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
+  let contract ← selectSignature path table defaults site
+  let sig := contract.tokens
   if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
     failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
-  return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2+suffix) tokens.size)
+  let tail := namedBody (tokens.extract (i+2+suffix) tokens.size)
+  return (namedPrefix tokens i sig ++ tail,some (contract,tail.size))
 
 namespace InputGroup
 
@@ -110,7 +115,7 @@ def contents (sig : Array Token) : Array Token :=
 def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
   unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
     failAt path name.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-  let some sig := groupTokens? table defaults name | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+  let sig := (← selectSignature path table defaults name).tokens
   unless eligible sig do
     failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   return sig
@@ -141,9 +146,9 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
     else scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts (out.push t)
 termination_by xs _ => xs.length
 
-def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) : Except String (Array Token) := do
-  let ts := signaturePlaces ts
-  let i := argumentStart ts
+def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) (i := argumentStart ts) :
+    Except String (Array Token) := do
+  let ts := signaturePlaces ts i
   unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
   scan path table defaults 0 true (ts.extract (i+1) ts.size).toList (ts.extract 0 (i+1))
 
@@ -221,10 +226,11 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
   else tokens
 
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
-    Except String (Array Token) := do
-  let grouped ← InputGroup.expand path signatures defaults tokens
-  let named ← expandNamed path signatures defaults grouped (argumentStart tokens)
-  return qualify named (nameIndex tokens) qualifier
+    Except String (Array Token × Option (SignatureTemplate × Nat)) := do
+  let i := argumentStart tokens
+  let grouped ← InputGroup.expand path signatures defaults tokens i
+  let (named,contract) ← expandNamed path signatures defaults grouped i
+  return (qualify named (nameIndex tokens) qualifier,contract)
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := h.declaration.header
@@ -274,18 +280,13 @@ def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
       {d with named := d.named.insert name ty,editInputs,inputOpenings}
   {selected with groups.bound := sig.bound}
 
-def headerDefaults (tokens : Array Token) (table : Signatures) (defaults : PlaceTypes) : PlaceTypes := Id.run do
-  let i := argumentStart tokens
-  unless tokens[i]?.any (·.text == ":") do return defaults
-  let (site,_) := signatureAt tokens (i+1)
-  return (signatureFor? table defaults site).elim defaults (·.bind defaults)
-
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
     (shared : Array Token := #[]) (typeName? : Option TypeLookup := none) : Except String Header := do
   let prepared ← prepareHeader path input
-  let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let roles := headerDefaults prepared.tokens signatures
+  let (tokens,contract) ← substitute path prepared.tokens signatures defaults qualifier
+  let tokens := InputGroup.prepend shared tokens
+  let roles := contract.elim id (·.1.bind)
   let reader := parseHeader file {signatures,defaults} roles (input[0]?.any (·.text == "pub"))
   completeHeader path tokens prepared (← Pass.finish reader {path,tokens,typeName?}).1
 

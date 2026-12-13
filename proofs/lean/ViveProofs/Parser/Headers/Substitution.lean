@@ -8,7 +8,7 @@ import ViveProofs.Except
     source sites. Qualification changes only the declared name. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical (Signatures groupTokens? signatureAt namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
+open Vive.Surface.Frame.Logical (Signatures SignatureTemplate signatureFor? signatureAt namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
 open Direct (word word_test)
 
 theorem namedBody_at : (namedBody ts)[j]? = ts[j]?.map
@@ -23,25 +23,40 @@ theorem namedBody_site {j : Nat} : ((namedBody ts)[j]?).map (·.toSite) = (ts[j]
   | none => rfl
   | some t => by_cases h : j = 0 ∧ t.text = "=>" <;> simp [h]
 
-def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token) (i : Nat) (out : Array Token) :=
+def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token)
+    (i : Nat) (out : Array Token) (selected : Option (SignatureTemplate × Nat)) :=
   if word tokens i = some ":" then
-    ∃ sig, groupTokens? table defaults (signatureAt tokens (i+1)).1 = some sig ∧
-      ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig 0 = some "<") ∧
-      out = namedPrefix tokens i sig ++
-        namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
-  else out = tokens
+    ∃ sig, signatureFor? table defaults (signatureAt tokens (i+1)).1 = some sig ∧
+      ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig.tokens 0 = some "<") ∧
+      let tail := namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
+      out = namedPrefix tokens i sig.tokens ++ tail ∧ selected = some (sig,tail.size)
+  else out = tokens ∧ selected = none
 
-theorem replaced_iff : expandNamed path table defaults tokens i = .ok out ↔ Replaced table defaults tokens i out := by
+theorem replaced_iff : expandNamed path table defaults tokens i = .ok (out,selected) ↔
+    Replaced table defaults tokens i out selected := by
   unfold expandNamed Replaced
   simp only [Bool.and_eq_true,word_test]
   by_cases mark : word tokens i = some ":"
-  · cases eq : groupTokens? table defaults (signatureAt tokens (i+1)).1 <;>
-      simp [mark,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
+  · cases eq : signatureFor? table defaults (signatureAt tokens (i+1)).1 <;>
+      simp [mark,Vive.Surface.Frame.Logical.selectSignature,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
     split
     · rename_i both
       simp [both.1,both.2]
     · simp_all [eq_comm]
   · simp [mark,pure,Except.pure,eq_comm]
+
+/-- The selected declaration supplies the named prefix. The trailing
+    count covers exactly the caller's remaining tokens. -/
+theorem Replaced.selection (h : Replaced table defaults ts i out (some (sig,trailing))) :
+    let tail := namedBody (ts.extract (i+2+(signatureAt ts (i+1)).2) ts.size)
+    signatureFor? table defaults (signatureAt ts (i+1)).1 = some sig ∧
+    out = namedPrefix ts i sig.tokens ++ tail ∧ trailing = tail.size := by
+  unfold Replaced at h
+  split at h
+  · obtain ⟨_,found,_,body,same⟩ := h
+    obtain ⟨rfl,count⟩ := Prod.mk.inj (Option.some.inj same)
+    exact ⟨found,body,count⟩
+  · cases h.2
 
 def qualifyAt (tokens : Array Token) (index : Nat) (qualifier : String) (j : Nat) :=
   if !qualifier.isEmpty && index+1 < tokens.size && index == j then
@@ -84,10 +99,14 @@ theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
     intro j
     exact qualify_at.trans (h j).symm
 
-def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (q : String) (out : Array Token) :=
-  ∃ raw, Grouped table defaults ts raw ∧ ∃ expanded, Replaced table defaults raw (argumentStart ts) expanded ∧ Qualified expanded (nameIndex ts) q out
+def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes)
+    (q : String) (out : Array Token) (selected : Option (SignatureTemplate × Nat)) :=
+  ∃ raw, Grouped table defaults ts raw ∧ ∃ expanded,
+    Replaced table defaults raw (argumentStart ts) expanded selected ∧ Qualified expanded (nameIndex ts) q out
 
-theorem substituted_iff : substitute path ts table defaults q = .ok out ↔ Substituted ts table defaults q out := by
-  simp only [substitute,except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]
+theorem substituted_iff : substitute path ts table defaults q = .ok (out,selected) ↔
+    Substituted ts table defaults q out selected := by
+  simp only [substitute,except_bind_ok_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq,
+    replaced_iff,grouped_iff,qualified_iff,Substituted,←and_assoc,exists_eq_right]
 
 end ViveProofs.Parser.Headers

@@ -47,7 +47,7 @@ private def defaultConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     splices. Each selected name stands for a group marker during review. -/
 private def headerGroups (path : String) (ts : Array Token) (issuer : Frame.IssuedSignatures) : Array Token := Id.run do
   let .ok h := Frame.Logical.prepareHeader path ts | return #[]
-  let .ok header := Frame.Logical.substitute path h.tokens {} {issuer? := some issuer} "" | return #[]
+  let .ok (header,_) := Frame.Logical.substitute path h.tokens {} {issuer? := some issuer} "" | return #[]
   let mut names := #[]
   for i in [:header.size] do
     if header[i]!.text == "<captured>" then names := names.push header[i+1]!

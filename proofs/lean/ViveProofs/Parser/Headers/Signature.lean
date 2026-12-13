@@ -158,7 +158,7 @@ theorem publishInputs_iff : publishInputs path ts defaults resolve types? = .ok 
   cases eligible (ts.extract 2 (ts.size - 1)) <;>
     simp [except_bind_ok_iff,readSignature_iff,checkedInputs_iff,Vive.Surface.failAt]
 
-open Vive.Surface.Frame.Logical (SignatureTemplate argumentStart signatureAt headerDefaults)
+open Vive.Surface.Frame.Logical (SignatureTemplate signatureAt)
 open Std (HashMap HashSet)
 
 def role (d : Vive.Surface.Frame.HeaderRoles) (name : String) :=
@@ -205,13 +205,12 @@ theorem slot_role (h : Header) (ts : Array Token) (defaults : Vive.Surface.Frame
     List.mem_map.mpr ⟨f,List.mem_filterMap.mpr ⟨.slot f,entry,rfl⟩,rfl⟩
   exact (signature_role (h.signature ts defaults) caller f.name).trans (if_pos ⟨member,typed⟩)
 
-/-- Following the procedure’s named contract selects its declaration and keeps the other roles. -/
-theorem selected_role (ts : Array Token) (table : Signatures) (caller : PlaceTypes)
-    (sig : SignatureTemplate) (mark : Direct.word ts (argumentStart ts) = some ":")
-    (selected : Vive.Surface.Frame.Logical.signatureFor? table caller (signatureAt ts (argumentStart ts + 1)).1 = some sig) :
-    role (headerDefaults ts table caller).toHeaderRoles n =
-      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role caller.toHeaderRoles n := by
-  simp [Id.run,headerDefaults,Direct.word_test,mark,selected,signature_role]
+/-- Expansion and slot binding use exactly the same declaration. -/
+theorem selected_role (read : Replaced table caller ts i tokens (some (sig,trailing))) (defaults : PlaceTypes) :
+    Vive.Surface.Frame.Logical.signatureFor? table caller (signatureAt ts (i+1)).1 = some sig ∧
+    role (sig.bind defaults).toHeaderRoles n =
+      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role defaults.toHeaderRoles n :=
+  ⟨read.selection.1,signature_role sig defaults n⟩
 
 open Vive.Surface.Frame (InputScope)
 open Vive.Surface.Frame.Logical (signatureFor?)

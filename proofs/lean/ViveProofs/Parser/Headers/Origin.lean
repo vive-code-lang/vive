@@ -30,7 +30,7 @@ theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[
 
 theorem Tokens.site (h : Tokens path file ts table defaults qualifier out #[] types?) (start : (spelling ts)[0]? = some x) :
     out.declaration.header.file = file ∧ out.declaration.header.number = x.line ∧ out.declaration.header.column = x.column := by
-  obtain ⟨_,prep,norm,subst,_,_,read,posted⟩ := h
+  obtain ⟨_,prep,norm,_,subst,_,_,read,posted⟩ := h
   change Procedure (exported ts) file _ _ {path,tokens := norm,typeName? := types?} _ _ at read
   obtain ⟨y,initial,site⟩ := prep.first start
   have some_ : norm[0]? = some y := subst.first initial

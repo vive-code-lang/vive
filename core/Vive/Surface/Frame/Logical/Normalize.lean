@@ -175,8 +175,7 @@ def declarationGroups (s : Cursor) : Cursor :=
 /-- Direct signatures put default-typed parameters next to their modes.
     A type annotation, field selection or named splice completes its
     group. A comma can end a group explicitly before the mode changes. -/
-def signaturePlaces (tokens : Array Token) : Array Token :=
-  let i := argumentStart tokens
+def signaturePlaces (tokens : Array Token) (i := argumentStart tokens) : Array Token :=
   match tokens[i]? with
   | none => tokens
   | some first =>

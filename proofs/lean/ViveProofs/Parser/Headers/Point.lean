@@ -42,7 +42,7 @@ private theorem kept (h : Preparation path ts prep) (start : (spelling ts)[0]? =
 theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out #[] types?) (start : (spelling ts)[0]? = some x) : Keyword x := by
   by_cases ext : x.text = "extern"
   · simp [Keyword,ext]
-  obtain ⟨_,prep,norm,subst,_,_,read,_⟩ := h
+  obtain ⟨_,prep,norm,_,subst,_,_,read,_⟩ := h
   change Procedure (exported ts) file _ _ {path,tokens := norm,typeName? := types?} _ _ at read
   have some_ : norm[0]? = some x := subst.first (kept prep start ext)
   simpa [token,some_] using read.keyword

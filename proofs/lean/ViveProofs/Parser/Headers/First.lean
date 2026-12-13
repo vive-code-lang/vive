@@ -54,10 +54,10 @@ theorem Direct.Arithmetic.first (h : Direct.Arithmetic ts out) (orig : ts[0]? = 
     exact remove_first clean at_.pos
   · rw [mode]; exact clean
 
-theorem Replaced.first (h : Replaced table defaults ts i out) (orig : ts[0]? = some x) (pos : 0 < i) : out[0]? = some x := by
+theorem Replaced.first (h : Replaced table defaults ts i out selected) (orig : ts[0]? = some x) (pos : 0 < i) : out[0]? = some x := by
   unfold Replaced at h
   split at h
-  · obtain ⟨sig,_,_,rfl⟩ := h
+  · obtain ⟨sig,_,_,rfl,_⟩ := h
     rw [←Array.getElem?_toList]
     unfold Vive.Surface.Frame.Logical.namedPrefix
     split <;> simp only [Array.push_eq_append,Array.toList_append,Array.toList_extract,List.append_assoc,List.drop_zero,Nat.sub_zero]
@@ -65,20 +65,19 @@ theorem Replaced.first (h : Replaced table defaults ts i out) (orig : ts[0]? = s
       have earlier := of_decide_eq_true (Bool.and_eq_true_iff.mp cold).1
       exact first_take (i := i - 1) (by simpa using orig) (by omega) _
     · exact first_take (by simpa using orig) pos _
-  · rw [h]; exact orig
+  · rw [h.1]; exact orig
 
 theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[0]? := by
   rw [h 0]
   simp [qualifyAt,show i ≠ 0 by omega]
 
-theorem Substituted.first (h : Substituted ts table defaults q out) (orig : ts[0]? = some x) : out[0]? = some x := by
+theorem Substituted.first (h : Substituted ts table defaults q out selected) (orig : ts[0]? = some x) : out[0]? = some x := by
   obtain ⟨raw,grouped,_,read,qual⟩ := h
   rw [qual.first (Direct.name_positive ts)]
   apply read.first _ (by have := Direct.at_least_two ts; omega)
   obtain ⟨direct,normal,grouped⟩ := grouped
   have first : direct[0]? = some x := by simpa using normal.first orig
   unfold Spliced at grouped
-  dsimp only at grouped
   split at grouped
   · obtain ⟨_,_,rfl⟩ := grouped
     rw [←Array.getElem?_toList]

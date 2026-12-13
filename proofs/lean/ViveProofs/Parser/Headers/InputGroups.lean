@@ -6,31 +6,33 @@ import ViveProofs.Parser.Headers.Normalize
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Signatures argumentStart groupTokens? signaturePath)
+open Vive.Surface.Frame.Logical (Signatures argumentStart signatureFor? selectSignature signaturePath)
 open Vive.Surface.Frame.Logical.InputGroup
 open Vive.Surface.Frame.Logical.Direct (nesting)
 
 private abbrev target (name : Token) (ts : List Token) := (signaturePath name ts).1
 private abbrev afterName (name : Token) (ts : List Token) := ts.drop (signaturePath name ts).2
 
+theorem selected_iff : selectSignature path table defaults name = .ok sig ↔ signatureFor? table defaults name = some sig := by
+  cases eq : signatureFor? table defaults name <;> simp [selectSignature,eq,Vive.Surface.failAt]
+
 structure InputItem (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) (sig : Array Token) : Prop where
   delimiter : rest.head?.any (fun n => n.text == "," || n.text == ")")
-  lookup : groupTokens? table defaults name = some sig
+  lookup : ∃ selected, signatureFor? table defaults name = some selected ∧ selected.tokens = sig
   inputs : eligible sig
 
 private theorem item_iff : item path table defaults name rest = .ok sig ↔ InputItem table defaults name rest sig := by
   constructor
   · intro run
     unfold item at run
-    dsimp only at run
     split at run <;> try contradiction
-    simp only [pure_bind] at run
-    split at run <;> try contradiction
-    split at run <;> try contradiction
-    cases run
-    exact ⟨by assumption,by assumption,by assumption⟩
-  · rintro ⟨delimiter,lookup,inputs⟩
-    simp [item,delimiter,lookup,inputs,pure,Except.pure,Bind.bind,Except.bind]
+    simp only [pure_bind,except_bind_ok_iff,selected_iff] at run
+    obtain ⟨chosen,found,rest⟩ := run
+    split at rest <;> try contradiction
+    cases rest
+    exact ⟨by assumption,⟨chosen,found,rfl⟩,by assumption⟩
+  · rintro ⟨delimiter,⟨chosen,found,rfl⟩,inputs⟩
+    simp [item,delimiter,selected_iff.mpr found,inputs,pure,Except.pure,Bind.bind,Except.bind]
 
 inductive InputRows (table : Signatures) (defaults : PlaceTypes) : Nat → Bool → List Token → List Token → Prop where
   | empty : InputRows table defaults d b [] []
@@ -138,15 +140,14 @@ theorem inputRows_iff : scan path table defaults d b ts acc = .ok out ↔
   rintro ⟨_,rows,rfl⟩
   exact rows.run
 
-def Spliced (table : Signatures) (defaults : PlaceTypes) (ts out : Array Token) : Prop :=
-  let i := argumentStart ts
+def Spliced (table : Signatures) (defaults : PlaceTypes) (ts out : Array Token) (i : Nat) : Prop :=
   if ts[i]?.any (·.text == "(") && ts.any (·.text == "..") then
     ∃ tail, InputRows table defaults 0 true (ts.extract (i+1) ts.size).toList tail ∧
       ts.extract 0 (i+1) ++ tail.toArray = out
   else ts = out
 
 def Grouped (table : Signatures) (defaults : PlaceTypes) (ts out : Array Token) : Prop :=
-  ∃ direct : Array Token, Direct.Normal ts direct.toList ∧ Spliced table defaults direct out
+  ∃ direct : Array Token, Direct.Normal ts direct.toList ∧ Spliced table defaults direct out (argumentStart ts)
 
 theorem grouped_iff : expand path table defaults ts = .ok out ↔ Grouped table defaults ts out := by
   simp only [Grouped,←Direct.normalize_iff,exists_eq_left']

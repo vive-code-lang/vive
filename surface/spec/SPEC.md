@@ -471,6 +471,8 @@ of a logical file, `pub signature Name` also makes it available to
 importers. Use `fn copy:q.Read` for a function or `proc split:q.Split`
 for a frame with explicit slots or exit masks. The provider resolves
 earlier splices, nominal types, field selections, modes and defaults.
+Each place in that signature uses its provider's default when present.
+Other places keep the caller's defaults. [Selection proof](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 The contract keeps type parameters, lenders, scratch slots and both exits.
 A `%Frame` or `@grant` still requires the frame or grant at the implementation.
 Core callers use the resulting physical signature directly.
