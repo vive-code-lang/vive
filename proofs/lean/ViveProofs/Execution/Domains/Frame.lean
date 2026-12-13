@@ -2,7 +2,7 @@
 import ViveProofs.Execution.Domains.Values
 import Vive.Core.Reference.Typing.Arguments
 
-/-! Formals retain their values on entry. Initialized locals come exclusively from byte descriptors. -/
+/-! Formals retain their values on entry. Initialized locals hold immutable views. -/
 namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
@@ -28,8 +28,8 @@ theorem Values.enter (old : Values p.records q.decl.args.toArray args) (arity : 
   have member : (slot,i) ∈ (env p q.decl plan).slots.toList.zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr (by simpa [env] using formal)
   have info := (sig.2.2.2.2.2.2.2 _ member).2.2.2
-  simp only [env,arg,if_false] at info
-  have bytes := (info.2 b (by simp [source])).2
+  simp only [env,arg,if_false,source,Option.all_some] at info
+  have bytes := ByteSource.window info.2
   apply Valid.plain
   cases ty : slot.ty <;> rw [ty] at bytes <;> first | contradiction | rfl
 

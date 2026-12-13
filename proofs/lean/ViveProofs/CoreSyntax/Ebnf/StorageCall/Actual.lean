@@ -18,7 +18,7 @@ private theorem slot (d : Proc) (i : Nat) :
 
 def Suitable (d : Proc) (i : Nat) :=
   let ty := (slotAt d i).ty
-  ty.isWindow || ty.sliceElement?.isSome
+  ty.isWindow || ty.sliceElement?.isSome || (ty matches .span | .owner | .ref .owner)
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
   slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧

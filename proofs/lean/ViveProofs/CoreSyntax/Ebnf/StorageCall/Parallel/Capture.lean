@@ -1,21 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Body
 
-/-! A repeated immutable byte input is copied into a dedicated
-    live local with the same byte source. Selection takes the
+/-! A repeated immutable view input is copied into a dedicated
+    live local with the same source and element layout. Selection takes the
     first such formal, and emitted local names reflect the number
     of locals already allocated at the source call. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel
 open Vive.Core (Proc Line Slot)
 open Vive.Frontend (parallelInputs)
 
-def Matches (slot : Slot) (name : String) := slot.name = name ∧ slot.ty = .bytes
+def Matches (slot : Slot) (name : String) :=
+  slot.name = name ∧ slot.live ∧ slot.ty.isWindow ∧ ¬slot.ty.isExclusiveView
 
 def Shared (q : Proc) (seen : List String) (name : String) (i : Nat) :=
   name ∈ seen ∧ ∃ hi : i < q.args.length, Matches q.args[i] name ∧ ∀ j (h : j < i), ¬Matches q.args[j] name
 
 def capture (p : Proc) (line : Line) (i n : Nat) : Slot :=
-  {name:=s!"shared input {i} of parallel {p.body.size} at {n}",ty:=.bytes,live:=true,byteSource:=some (.input i),
+  {name:=s!"shared input {i} of parallel {p.body.size} at {n}",ty:=p.args[i]!.ty,live:=true,byteSource:=some (.input i),
    location:=some line.location}
 
 inductive Copying (p : Proc) (line : Line) : List String → Nat → List String → List Slot → List String → Prop
@@ -26,11 +27,11 @@ inductive Copying (p : Proc) (line : Line) : List String → Nat → List String
       Copying p line seen n (a::tail) (capture p line i n :: locals) ((capture p line i n).name :: words)
 
 private def lookup (q : Proc) (seen : List String) (name : String) :=
-  if seen.contains name then q.args.findIdx? (fun s => s.name == name && s.ty == .bytes) else none
+  if seen.contains name then q.args.findIdx? (fun s => s.name == name && s.sharedViewInput) else none
 
 private theorem lookup_iff : lookup p seen a = some i ↔ Shared p seen a i := by
   by_cases before : a ∈ seen <;>
-    simp [lookup,Shared,Matches,before,List.findIdx?_eq_some_iff_getElem,beq_iff_eq]
+    simp [lookup,Shared,Matches,Slot.sharedViewInput,and_assoc,before,List.findIdx?_eq_some_iff_getElem,beq_iff_eq]
 
 private theorem skipped : lookup p seen a = none ↔ ∀ i, ¬Shared p seen a i := by
   simp only [←lookup_iff]
