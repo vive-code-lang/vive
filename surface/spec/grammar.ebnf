@@ -203,8 +203,11 @@ path = IDENT, { ".", IDENT } ;
 (* S-FRAME-001. CORE-NAME is a physical symbol. Backticks quote one symbol.
    Core interprets the assembled operands, including type arguments, windows,
    frame groups and grants, according to the receiving declaration or opcode. *)
-core-binding = "=", "core", [ "(", CORE-NAME, ")" ], NEWLINE ;
-frame-procedure = [ "pub" ], "proc", place-name, [ "cold" ], ( frame-signature | ":", place-path ), [ authority ], ( logical-body | core-binding ) ;
+procedure-visibility = [ "pub", [ "policy" ] ] ;
+(* The mixed reader pairs this header with a Core instruction block through its end row. *)
+core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME, ")" ] ;
+frame-header = procedure-visibility, "proc", place-name, [ "cold" ], ( frame-signature | ":", place-path ), [ authority ] ;
+frame-procedure = frame-header, logical-body ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")",
                   ( "ok", frame-arguments, "err", frame-arguments | [ "->", frame-roles ], [ "!", frame-roles ] ) ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
@@ -234,9 +237,9 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", place-path ), [ authority ] ;
-logical-procedure = [ "pub" | "policy" ], "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
-                    [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ],
-                    ( "=>", logical-body-results, NEWLINE | logical-body | core-binding ) ;
+function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
+                  [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
+logical-procedure = function-header, ( "=>", logical-body-results, NEWLINE | logical-body ) ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
@@ -305,7 +308,7 @@ frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", 
 frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
-computed-word = [ IDENT ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
+computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | ".", family-name | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 (* A logical assignment, binding, return or fail can also supply

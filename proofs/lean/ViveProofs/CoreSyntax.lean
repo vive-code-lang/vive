@@ -752,7 +752,9 @@ from the typed provider under the native target’s name condition.
 tries the original Surface profile and then the composition of logical
 Surface declarations with physical Core intervals. An interval starts
 at a column-zero header. Each function starts its own interval.
-Visibility stays on the original header. An interval can contain a provider, method,
+Visibility stays on the original header. `RoleBlock` pairs a
+Surface `core-binding` header with Core storage rows through `end`.
+An interval can also contain a provider, method,
 binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
 or a single-line static header with an indented physical frame.

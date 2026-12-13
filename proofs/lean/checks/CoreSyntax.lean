@@ -76,6 +76,12 @@ run_cmd
 private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let embedded := "../../core/tests/integration/typed_modules/places.vive"
   discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
+  let grants := "../../core/spec/examples/typed-grants.vive"
+  discard <| IO.ofExcept (pair.read grants (← IO.FS.readFile grants))
+  let roles := "pub policy fn next(result:word):word = core(out)\n"
+  let block := roles ++ "  add out result 1\n  return ok\nend\n"
+  discard <| IO.ofExcept (pair.read "roles" block)
+  if (pair.read "roles" roles).isOk then throw <| IO.userError "missing Core instruction block"
   let comment := "proc run(slot:word) ok(=) err(=)\n  /*\nend\n  */\n  return ok\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
   let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"

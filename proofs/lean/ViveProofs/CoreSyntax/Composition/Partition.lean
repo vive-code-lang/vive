@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers
+import Vive.Source.Headers.CoreBody
 import ViveProofs.CoreSyntax.Composition.Rows
 
 /-! A column-zero physical header delimits an interval of original
@@ -19,11 +20,16 @@ def kindWords (s : String) := match words false s with
   | "pub" :: ws => ws
   | ws => ws
 
+private def bodyKind (s : String) : Kind :=
+  if (Vive.Surface.lex "<header>" s 1).toOption.any (fun ts => (Vive.Source.Headers.coreBody? ts).isSome)
+  then .procedure else .function
+
 def classify (s : String) : Kind :=
   if s.trimLeft ≠ s then .logical
   else match kindWords s with
     | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
-    | "proc"::_ | "policy"::"proc"::_ => .procedure
+    | "proc"::_ | "policy"::"proc"::_ =>
+      if Vive.Source.structuredSlots (kindWords s) then bodyKind s else .procedure
     | "table"::_ => .table
     | "map"::_ => .immediate
     | "frame"::_ => .frame
@@ -31,7 +37,7 @@ def classify (s : String) : Kind :=
     | "family"::_ => .family
     | "static"::"for"::_ => .static_
     | "namespace"::_ => .namespace_
-    | "fn"::_ | "policy"::"fn"::_ => .function
+    | "fn"::_ | "policy"::"fn"::_ => bodyKind s
     | "extern"::_ =>
       if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
     | "method"::_ | "bind"::_ | "bytefields"::_ | "opaque"::_ | "host"::_ => .immediate
