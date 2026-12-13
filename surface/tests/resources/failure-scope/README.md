@@ -21,6 +21,23 @@ The last two tests check caller custody on both exits and replay the
 They compare Reference results and allocation attempts. The
 [module replay](modules/README.md) also checks native effects.
 
+## Retain a reader across loop exits
+
+The [reader loop](loops/reader.vive) retains the [file owner](loops/provider.vive)
+at each back edge, `break` and `continue`. On a terminal path it removes the
+refusal handler before transferring the owner to `finish`. A valid close error
+replaces an earlier read error only if `replace` is true. An invalid payload
+refuses even if the caller would discard it.
+
+```sh
+python3 -m unittest surface.tests.component.test_loop_failure_scopes surface.tests.component.test_normal_loop_admission surface.tests.component.test_terminal_tail_sharing
+```
+
+The tests compare Reference results with the [literal cases](loops/cases.json)
+and the [C observer](loops/observer.c) checks file events, finalization and
+untouched output on refusal. Replacing a return with a break can change which
+local binding supplies the result or which loop the control flow leaves.
+
 ## Earlier checked failure-scope experiment
 
 The rest of this page records the [draft sources and qualifications](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/failure-scope).

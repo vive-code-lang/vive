@@ -1,110 +1,46 @@
-"""Marked loop profiles enforce custody on each continuing and terminal edge."""
-from pathlib import Path
-import tempfile
+"""Every continuing edge must preserve the reader for the rest of the loop."""
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, load
-from surface.tests.fixtures.failure_scopes import exports, probe
-
-HERE = Path(__file__).parents[1] / 'resources/failure-scope/loops'
-BASE = HERE.parents[1] / 'loops'
-
-
-def library():
-    def formal(name, ty, states):
-        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry', 'ok', 'err'), states)))
-    owner = dict(kind='nominal', name='Reader', arguments=[])
-    procs = []
-    for name, states in [('open_reader', (False, True, False)),
-                         ('read_reader', (True, True, True)), ('close_reader', (True, False, False))]:
-        procs.append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=[
-            formal('resource', owner, states), formal('data', dict(kind='word'), (False, True, True))]))
-    return Provider(BASE / 'provider.vive', dict(procedures=procs, nominals=[
-        dict(name='Reader', params=[], resource=True, hostOwned=False, constructible=False, fields=[], anchor=None)]))
-
-
-def source(policy='keep'):
-    return (HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy)
-
-
-def checked(text):
-    return probe(text, library(), experimental_loops=True, source_name='reader.vive')
+from surface.tests.fixtures.loop_cleanup import READER, SOURCE, loop
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class LoopFailureScopes(unittest.TestCase):
-    def refusal(self, text, code):
+    def refusal(self, source, message):
         with self.assertRaises(Diagnostic) as caught:
-            checked(text)
-        self.assertEqual(caught.exception.code, code, str(caught.exception))
-        return caught.exception
+            request('check', path=SOURCE, source=source)
+        self.assertIn(message, caught.exception.message)
 
-    def test_both_policies_check_custody_and_map_emitted_core_to_source(self):
-        for policy in ('keep', 'replace'):
-            value = checked(source(policy))
-            self.assertTrue(value.observation['failure_scope_report']['loop_scope'])
-            self.assertTrue(value.observation['failure_scope_report']['experimental'])
-            self.assertFalse(value.observation['failure_scope_report']['public_admission'])
-            self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
-            self.assertEqual(value.observation['failure_scope_report']['marked_owners'], 2)
-            self.assertGreater(value.observation['failure_scope_report']['failure_sites'], 0)
-            for entry in ('run', 'early'):
-                for text, mapping in exports(value, entry):
-                    if entry == 'run':
-                        self.assertIn('call read_reader ', text)
-                    self.assertIn('call close_reader ', text)
-                    self.assertTrue(mapping)
-                    self.assertTrue(all(m.get('source') == 'reader.vive' for m in mapping))
-
-    def test_custody_changes_on_each_loop_edge_still_refuse(self):
-        start = source().index('  while i<limit')
-        end = source().index('\n  done:=close_reader(h)?;', start)
-        for label, body in [
-            ('back', 'i=i+1; done:=close_reader(h);'),
-            ('break', 'done:=close_reader(h); break;'),
-            ('continue', 'done:=close_reader(h); continue;'),
-            ('copy', 'copy:=h; i=i+1;'),
+    def test_custody_changes_on_each_loop_edge(self):
+        close = '      invoke p.close_reader(h,data) either'
+        for body, message in [
+            ('      i += 1\n' + close, "different ownership states for 'h'"),
+            (close + '\n      continue', "different ownership states for 'h'"),
+            (close + '\n      break', "'h' is not definitely live"),
+            ('      copy := h\n      i += 1', "'Reader' does not permit copying"),
         ]:
-            text = source()[:start] + '  while i<limit {' + body + '}' + source()[end:]
-            with self.subTest(edge=label):
-                self.refusal(text, 'S_RESOURCE')
+            with self.subTest(body=body):
+                self.refusal(loop(body), message)
 
-    def test_inner_marker_is_local_and_new_owners_cannot_be_abandoned(self):
-        text = source().replace('  using keep h:=open_reader();\n', '', 1).replace(
-            '  while i<limit && ready(value,mode) {',
-            '  while i<limit && ready(value,mode) { using keep h:=open_reader();', 1)
-        self.refusal(text, 'S_NAME')
-        text = source().replace('  i:Count:=0;', '  using keep extra:=open_reader();\n  i:Count:=0;', 1)
-        self.refusal(text, 'S_RESOURCE')
+    def test_iteration_local_owner_must_be_settled_before_break(self):
+        body = '''      if try invoke p.open_reader(extra,data)
+        invoke p.close_reader(extra,unused) either
+        break
+      i += 1'''
+        source = loop(body)
+        request('check', path=SOURCE, source=source)
+        self.refusal(source.replace('        invoke p.close_reader(extra,unused) either\n', ''),
+                     'different ownership states')
+        self.refusal(source.replace('finish(move h,Ok(total)', 'finish(move extra,Ok(total)'),
+                     "unknown place 'extra'")
 
-    def test_success_must_settle_markers_of_either_policy(self):
-        self.refusal(source().replace('  done:=close_reader(h)?;\n  return Ok(total);',
-                                      '  return Ok(total);', 1), 'S_RESOURCE')
-        text = source().replace('  i:Count:=0;', '  using replace extra:=open_reader();\n  i:Count:=0;', 1)
-        self.refusal(text, 'S_RESOURCE')
-
-    def test_incoming_owner_and_missing_public_or_pending_finalizer(self):
-        checked(source().replace('pub run(limit:Count', 'run(edit parent:Reader,limit:Count'))
-        error = self.refusal(source().replace('resource Reader using', 'pub resource Reader using'), 'S_RESOURCE')
-        self.assertLess(error.token.line, 12)
-        # This invalid synchronous facade fails the existing pending-operation
-        # binding before the scope planner can supply synchronous cleanup.
-        self.refusal(source().replace('resource Reader using close_reader;', 'resource Reader;'), 'S_OPERATION')
-
-    def test_binding_hygiene_and_explicit_error_return_inside_loop(self):
-        text = source().replace('  i:Count:=0;', '  __vive_scope_0:Code:=0;\n  i:Count:=0;', 1)
-        text = text.replace('    i=i+1;', '    if i==1 { return Err(__vive_scope_0); }\n    i=i+1;', 1)
-        value = checked(text)
-        self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
-        for emitted, _ in exports(value, 'run'):
-            self.assertIn('call close_reader ', emitted)
-
-    def test_ordinary_explicit_controls_keep_exact_emission(self):
-        for policy in ('keep', 'replace'):
-            text = (HERE / ('manual-' + policy + '.vive')).read_text()
-            ordinary = probe(text, library(), source_name='reader.vive')
-            internal = checked(text)
-            self.assertEqual(ordinary.api(), internal.api())
-            self.assertEqual(exports(ordinary, 'run'), exports(internal, 'run'))
+    def test_success_and_refusal_both_require_settlement(self):
+        self.refusal(READER.replace('    on fail fail\n    return finish(move h,Ok(total),replace)?',
+                                    '    return Ok(total)'), "'h' must be vacant")
+        self.refusal(READER.replace('    on fail invoke p.close_reader(h,ignored) either\n', '', 1),
+                     "'h' must be vacant")
+        self.refusal(READER.replace('on fail invoke p.close_reader', 'on fail invoke p.read_reader'),
+                     "different ownership states for 'h'")
 
 
 if __name__ == '__main__':

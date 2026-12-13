@@ -1,86 +1,47 @@
-"""Loop custody and cleanup compose across module and helper calls."""
-import importlib
-import json
-from pathlib import Path
-import tempfile
+"""Return, refusal and cleanup compose across reader loops and imported calls."""
 import unittest
 
-from surface.tests.native import Diagnostic, load
-from surface.tests.fixtures.core import CoreTestCase
-from surface.tests.fixtures.failure_scopes import exports, probe
-from surface.tests.component.test_loop_failure_scopes import HERE,library,source
-from surface.tools import context
-
-closed=importlib.import_module('surface.tests.resources.failure-scope.loops.admission.closed')
+from surface.tests.fixtures.loop_cleanup import READER, controls, reference, replay
+from surface.tests.fixtures.packages import workspace
 
 
-class NormalLoopAdmission(CoreTestCase):
-    def test_normal_loop_uses_checked_tail_sharing(self):
-        for policy in ('keep','replace'):
-            with tempfile.TemporaryDirectory() as directory:
-                path=Path(directory)/'reader.vive';text=source(policy);path.write_text(text)
-                normal=load(path,library());private=probe(text,library(),source_name=path.name,
-                    experimental_loops=True,terminal_sharing=True)
-                report=normal.observation['failure_scope_report']
-                self.assertTrue(report['public_admission']);self.assertFalse(report['experimental'])
-                self.assertTrue(report['loop_scope'] and report['ownership_checked'])
-                self.assertFalse(report['terminal_sharing']['experimental'])
-                self.assertEqual(report['terminal_sharing']['rewrites'],1)
-                self.assertEqual(normal.api(),private.api())
-                for entry in ('run','early'):
-                    self.assertEqual(exports(normal, entry), exports(private, entry))
-                reply=context.inspect(path,'run',library=library())
-                self.assertTrue(reply['public_admission']);self.assertFalse(reply['experimental'])
-                self.assertIn('using '+policy,reply['functions']['run']['body'])
-                self.assertEqual(reply['validation'],'surface-check-passed')
+class NormalLoopAdmission(unittest.TestCase):
+    def test_imported_loop_preserves_file_events_and_error_precedence(self):
+        replay(self, READER, 'baseline', 'malformed-cleanup')
 
-    def test_imported_loops_and_retained_parents_preserve_cleanup(self):
-        admitted = {'incoming-owner', 'root-import-with-marker-loop', 'imported-marker-loop', 'nested-propagation'}
-        cases = json.loads((HERE / 'admission/cases.json').read_text())['refusals']
-        for case in cases:
-            name = case['id']
-            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory).resolve()
-                path = root / 'input.vive'
-                text, extra = closed.negative(name)
-                entry = 'run'
-                if name == 'imported-marker-loop':
-                    text += '\npub run = w.run();'
-                if name == 'incoming-owner':
-                    entry = 'start'
-                    text += '''
-pub start(limit:Count, mode:Mode, value:Byte)->Result[Total,Code] {
-  using keep parent:=open_reader();
-  n:=run(parent,limit,mode,value)?;
-  done:=close_reader(parent)?;
-  return Ok(n);
-}
+    def test_early_error_uses_the_local_binding_even_when_cleanup_uses_its_name(self):
+        source = READER.replace('      i += 1', """      ignored:Code := 0
+      if i == 1
+        on fail fail
+        return finish(move h,Err(ignored),replace)?
+      i += 1""")
+        case = next(row for row in controls.corpus()['keep'] if row['id'] == 'three-reads')
+        with workspace() as work:
+            (work / 'reader.vive').write_text(source)
+            self.assertEqual(reference(work, case, entry='run', replace=False),
+                             dict(status='ok', result=dict(tag='Err', payload=[0])))
+
+    def test_retained_parent_keeps_its_own_read_position(self):
+        source = READER.replace('pub fn run(limit:', 'fn run(edit parent:Reader, limit:') + '''
+pub fn start(limit:Count, mode:Mode, value:Byte, replace:bool):Reply
+  if try invoke p.open_reader(parent,opened)
+    on fail invoke p.close_reader(parent,ignored) either
+    child := run(edit parent,limit,mode,value,replace)?
+    invoke p.read_reader parent data ?
+    reply:Reply := match child
+      Ok(total) => Ok(total + Total(data))
+      Err(code) => Err(code)
+    on fail fail
+    return finish(move parent,reply,replace)?
+  return Err(Code(opened))
 '''
-                path.write_text(text)
-                for file, body in extra.items():
-                    (root / file).write_text(body)
-                if name in admitted:
-                    provider = library()
-                    provider.options['outputDirectory'] = str(root)
-                    for core, _ in exports(load(path, provider), entry):
-                        lowered = root / 'loop.vive'
-                        lowered.write_text(core)
-                        self.core_admits(lowered)
-                else:
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, library())
-                    code = 'S_NAME' if name == 'marker-inside-loop' else 'S_RESOURCE'
-                    self.assertEqual(caught.exception.code, code, str(caught.exception))
-
-    def test_existing_non_loop_scope_and_explicit_loops_keep_exact_products(self):
-        from surface.tests.component.test_failure_scope_loader import library as choices,HERE as choice_dir
-        texts=[((choice_dir/'client.vive.in').read_text().replace('@POLICY@','keep'),choices())]
-        texts += [((HERE/('manual-'+policy+'.vive')).read_text(),library()) for policy in ('keep','replace')]
-        for text,provider in texts:
-            with tempfile.TemporaryDirectory() as directory:
-                path=Path(directory)/'reader.vive';path.write_text(text)
-                normal=load(path,provider);ordinary=load(path,provider,experimental_failure_scopes=True)
-                self.assertEqual(exports(normal, 'run'), exports(ordinary, 'run'))
+        case = next(row for row in controls.corpus()['keep'] if row['id'] == 'three-reads')
+        with workspace() as work:
+            (work / 'reader.vive').write_text(source)
+            # The child reads 2, 3 and 5. Its parent still reads 2 first.
+            self.assertEqual(reference(work, case, entry='start', replace=False),
+                             dict(status='ok', result=dict(tag='Ok', payload=[12])))
 
 
-if __name__=='__main__':unittest.main()
+if __name__ == '__main__':
+    unittest.main()
