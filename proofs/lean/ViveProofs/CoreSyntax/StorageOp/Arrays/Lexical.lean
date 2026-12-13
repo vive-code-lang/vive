@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 private theorem dest (names : Named s n) (h : Item s n t i j x out) : Place n := by
   unfold Item at h
   split at h
-  · exact names.typed h.1
+  · exact names.loan h.1
   · exact names.ref h.1
 
 private theorem array (names : Named s n) (h : ArraySource s n i k t) : Place n := names _ h.1
