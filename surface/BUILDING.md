@@ -575,8 +575,10 @@ its mode, resolved type and any literal default. A parameter with
 all fields. A nested or indexed selection gives its `path`. For example,
 `row.left(n):&Pair` opens `n` at `row.left`. Selecting `row.left.n`
 directly gives that full path and `binds` the name `n`.
-The query lists published groups. A local `signature` takes
-precedence in headers that follow it.
+For a published whole signature, use the suggested `header`.
+The report includes the type parameters, both exits, physical frame,
+`result_defaults` and `cold` hint. A local `signature` takes precedence
+in headers that follow it.
 
 For [grouped inputs](../core/examples/page_log.vive), the suggested
 call uses `pages(..previous, ..current, page_size)`. The parameter

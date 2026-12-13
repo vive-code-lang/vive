@@ -30,12 +30,14 @@ def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fu
 
 def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
 
-def InputTemplates.signature? (s : InputTemplates) (origin : String × Nat) (name : Surface.Token) :
+def InputTemplates.signature? (s : InputTemplates) (origin? : Option (String × Nat)) (name : Surface.Token) :
     Option Surface.Frame.Logical.SignatureTemplate := do
-  let row ← s.before origin name.text
+  let row ← s.declaration? (origin?,name.text)
   match row.signature? with
   | some (.whole sig) => return {sig with tokens := sig.tokens.map fun t => {t with toSite := name.toSite}}
-  | _ => return {tokens := Surface.Frame.Logical.captured {name with role := .issuedInput origin}}
+  | _ =>
+    let slot := origin?.elim name fun origin => {name with role := .issuedInput origin}
+    return {tokens := Surface.Frame.Logical.captured slot}
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/

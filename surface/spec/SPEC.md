@@ -392,22 +392,24 @@ Use `if` and `else if` to choose among updates. Only the selected statement eval
 
 Write `name?` to reserve a vacant slot anywhere in the caller’s frame. In `(low? x high?:word)`, all three are words. Only `x` is live. Every slot in a group with an access mode must be live. A reserved slot becomes live on each exit that lists it. Omit it from both exits for scratch storage. A scratch slot in a named signature inherits its type at the signature’s definition. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
-A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
+A lexical `signature Name` supplies a procedure header. At the top level
+of a logical file, `pub signature Name` also makes it available to
+importers. Use `fn copy:q.Read` for a function or `proc split:q.Split`
+for a frame with explicit slots or exit masks. The provider resolves
+earlier splices, nominal types, field selections, modes and defaults.
+The contract keeps type parameters, lenders, scratch slots and both exits.
+A `%Frame` or `@grant` still requires the frame or grant at the implementation.
+Core callers use the resulting physical signature directly.
 
-At the top level of a logical file, `pub signature Name` publishes a
-nonempty input group. It resolves earlier splices, nominal names,
-field selections, modes and argument defaults in the declaring scope.
-A dotted path identifies the whole signature. Given a binding `q.Read`,
-`fn copy:q.Read` uses it as a signature, `..q.Read` splices its inputs
-and `..left:q.Read` prefixes those inputs with `left.`. An import
-qualifier names the provider and does not prefix the input roles.
-Lenders refer to the resulting input paths. A group and a declaration
-family with the same name can be selected or re-exported together.
-Each use picks the appropriate definition. Input group dependencies must
-be acyclic. A package template root exports the resolved parameters
-to source and archive consumers. [Input group examples](../SYNTAX.md#share-a-signature-across-procedures)
+Only a nonempty input group can be spliced. Write `..q.Read` to splice its
+inputs or `..left:q.Read` to prefix their names with `left.`. The import
+qualifier names the provider. Lenders refer to the resulting input paths.
+Group dependencies must be acyclic. A signature and a declaration family
+with the same name can be selected or re-exported together. Each use picks
+the appropriate definition. Source and archive consumers reuse the same
+resolved contract. [Examples](../SYNTAX.md#share-a-signature-across-procedures)
 
-To reuse a whole local signature, write `fn echo:Echo => x` after
+To reuse a whole signature, write `fn echo:Echo => x` after
 `signature Echo<T>(x:T):T`. The type parameter can instead belong to
 the function. Then write `signature Echo(x:T):T` and
 `fn echo<T>:Echo => x`. Declare it once. A `cold` hint on either
@@ -6880,9 +6882,11 @@ frame and names a refusal label. If the file can name ordinary
 families or fragments, `templates` lists them in name order. Each row
 reports the declaration site, ordered parameters, text defaults, capture
 types, whether an indented body is required, and an `instantiate` or
-`expand` call. A published input group has kind `signature`, a
-header splice and the parameter types, loan paths, modes, literal
-defaults and field openings from its declaration. Actual arguments are checked at expansion. Imported template rows
+`expand` call. A published signature has kind `signature`. An input group
+offers a `splice` with its parameter types, loan paths, modes, defaults
+and field openings. A whole signature offers a `header` using `fn` or
+`proc` and reports type parameters, both exits, the physical frame,
+`result_defaults` and `cold`. Actual arguments are checked at expansion. Imported template rows
 use the names visible in the entry file. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,

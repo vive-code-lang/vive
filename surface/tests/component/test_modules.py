@@ -629,6 +629,18 @@ pub family Both
             fn, = request('signature', **user, entry='count_rows')['signatures']
             self.assertEqual(fn['parameters'], pair['parameters'])
 
+    def test_imported_header_keeps_its_grouped_loan(self):
+        source = "signature Pair(left right:bytes)\npub signature Tail(..row:Pair):bytes@row.right\n"
+        user = dict(path="entry.vive", source="import provider as p\n", files={"provider.vive": source})
+        tail, = request("signature", **user, entry="p.Tail")["templates"]
+        self.assertEqual(tail["success"][0]["type"], "bytes@row.right")
+        user["source"] += tail["calls"][0]["text"] + " => row.right[1..]\n"
+        worker, = request("signature", **user, entry="worker")["signatures"]
+        self.assertEqual(worker["frame"], tail["frame"])
+        user["source"] = user["source"].replace("row.right", "row.left")
+        with self.assertRaisesRegex(Diagnostic, "must derive from"):
+            request("check", **user)
+
     def test_check_and_signature_share_logical_imports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -52,8 +52,8 @@ def signatureFor? (table : Signatures) (defaults : PlaceTypes) (name : Token) : 
   let local_ := table[name.text]?
   if let some issuer := defaults.issuer? then
     let sibling := local_.bind fun s => s.tokens[0]?.map (·.toSite)
-    if let some origin := issuer.origin? name.toSite sibling then return issuer.lookup? origin name
-  return local_ <|> (defaults.groups.find? (none,name.text)).map fun _ => {tokens := captured name}
+    if let some origin := issuer.origin? name.toSite sibling then return issuer.lookup? (some origin) name
+  return local_ <|> defaults.issuer?.bind (·.lookup? none name) <|> (defaults.groups.find? (none,name.text)).map fun _ => {tokens := captured name}
 
 def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
   (signatureFor? table defaults name).map (·.tokens)
@@ -75,20 +75,28 @@ def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Tok
 def namedBody (tail : Array Token) : Array Token :=
   tail.modify 0 fun t => if t.text == "=>" then { t with text := "<body>" } else t
 
+private def appendMember (root field : Token) : Token :=
+  {root with text := root.text ++ "." ++ field.text}
+
 /-- A qualified signature occupies one group. Keep the root's location
     and count the suffix tokens so the caller retains its own body. -/
 def signaturePath (root : Token) (tail : List Token) (used := 0) : Token × Nat :=
   match tail with
   | dot :: field :: rest =>
     if dot.text == "." then
-      signaturePath {root with text := root.text ++ "." ++ field.text} rest (used+2)
+      signaturePath (appendMember root field) rest (used+2)
     else (root,used)
   | _ => (root,used)
 
-def signatureAt (tokens : Array Token) (i : Nat) :=
-  if tokens[i+1]?.any (·.text == ".") then
-    signaturePath tokens[i]! (tokens.extract (i+1) tokens.size).toList
-  else (tokens[i]!,0)
+/-- Closing a contract visits each token. Read only its dotted suffix. -/
+def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat := Id.run do
+  let mut root := tokens[i]!
+  let mut used := 0
+  for j in [i+1:tokens.size-1:2] do
+    if tokens[j]!.text != "." then break
+    root := appendMember root tokens[j+1]!
+    used := used + 2
+  return (root,used)
 
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
@@ -209,18 +217,15 @@ def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes)
   let h ← readSignature path tokens defaults typeName?
   PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
 
-def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id)
+def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     (typeName? : Option TypeLookup := none) : Except String HeaderScope := do
   unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts typeName?
   let n := ts[2]!
+  let key := n.toSite.token (publicKey n.text)
+  let some sig := s.defaults.issuer?.bind (·.lookup? none key)
+    | return ← signatureScope s path (ts.eraseIdx! 0) typeName?
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
-  let signatures := s.signatures.insert n.text {tokens := publicGroup n}
-  let key : InputKey := (none,publicKey n.text)
-  let groups := s.defaults.groups
-  if (groups.find? key).isSome then return {s with signatures}
-  let written ← InputGroup.expand path s.signatures s.defaults (ts.eraseIdx! 0)
-  let inputs ← publishInputs path (← signatureHeader path written) s.defaults resolve typeName?
-  return ⟨signatures, {s.defaults with groups := {groups with own := groups.own.insert key inputs}}⟩
+  return {s with signatures := s.signatures.insert n.text sig}
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do

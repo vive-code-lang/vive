@@ -1,22 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Declaration
-import ViveProofs.Parser.Declarations.Collect
+import ViveProofs.Parser.Headers.Fields
 import ViveProofs.Parser.Frames.Stream
 import ViveProofs.Grammar.Identifier
 import ViveProofs.Text.Prefix
 
-/-! Two consecutive place names introduce a shared type. A lone
-    compound operand retains its spelling, including frame references. -/
+/-! One or more places can share an annotation. Frame references
+    and grants retain their spelling. -/
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (formalName formalSlot formalSlots symbolText parseWord typeOperand)
+open Vive.Surface.Frame.Logical (typeWord)
 open Declarations (Series manyWhile_iff)
 open Operands (Operand typeOperand_iff operand_word)
 
 def IsName (t : Token) := Grammar.Lexical.Name (symbolText t) true
 
-def Adjacent (s : Cursor) :=
-  IsName (token s) ∧ IsName (token s (if (token s 1).text = "?" then 2 else 1))
+def Annotated (s : Cursor) :=
+  let next := token s (if (token s 1).text = "?" then 2 else 1)
+  IsName (token s) ∧ (IsName next ∨ next.text = ":")
 
 def Place (s : Cursor) (field : String) (t : Cursor) :=
   let name := symbolText (token s)
@@ -50,33 +52,32 @@ private theorem places_live (h : Series (fun s => IsName (token s)) Place s name
     · exact ih next
 
 inductive Slots (s : Cursor) : List String → Cursor → Prop
-  | single (no : ¬Adjacent s) (word : Operand [",",")"] s name t)
+  | single (no : ¬Annotated s) (word : Operand [",",")"] s name t)
       (whole : WholeNumbers t.tokens s.pos t.pos) : Slots s [name] t
-  | group (yes : Adjacent s) (names : Series (fun s => IsName (token s)) Place s xs u)
-      (colon : (token u).text = ":") (type : Operand [",",")"] (advance u) ty t)
-      (whole : WholeNumbers t.tokens (advance u).pos t.pos) :
+  | group (yes : Annotated s) (names : Series (fun s => IsName (token s)) Place s xs u)
+      (colon : (token u).text = ":") (type : Headers.TypeWord [",",")"] (advance u) ty t) :
       Slots s (xs.map (fun n => n ++ ":" ++ ty)) t
 
 private theorem read_slots : Reads formalSlots s fs t ↔
-    (¬Adjacent s ∧ ∃ n, Reads (typeOperand (parseWord [",",")"])) s n t ∧ [n] = fs) ∨
-    (Adjacent s ∧ ∃ xs : Array String, ∃ u, Series (fun s => IsName (token s)) Place s xs.toList u ∧
-      (token u).text = ":" ∧ ∃ ty, Reads (typeOperand (parseWord [",",")"])) (advance u) ty t ∧
+    (¬Annotated s ∧ ∃ n, Reads (typeOperand (parseWord [",",")"])) s n t ∧ [n] = fs) ∨
+    (Annotated s ∧ ∃ xs : Array String, ∃ u, Series (fun s => IsName (token s)) Place s xs.toList u ∧
+      (token u).text = ":" ∧ ∃ ty, Reads (typeWord [",",")"]) (advance u) ty t ∧
       xs.toList.map (fun n => n ++ ":" ++ ty) = fs) := by
   by_cases q : (token s 1).text = "?" <;>
     simp [formalSlots,formalName,manyWhile_iff place_iff,Grammar.Lexical.name_iff,
-      Adjacent,IsName,q,reads_ite,and_assoc,exists_and_left] <;> exact or_comm
+      Annotated,IsName,q,reads_ite,and_assoc,exists_and_left] <;> exact or_comm
 
 theorem Slots.read (h : Slots s names t) : Reads formalSlots s names t := by
   cases h with
   | single no word whole =>
     exact read_slots.mpr (.inl ⟨no,_,typeOperand_iff.mpr ⟨word,whole⟩,rfl⟩)
-  | @group xs _ _ _ yes names colon ty whole =>
-    exact read_slots.mpr (.inr ⟨yes,xs.toArray,_,names,colon,_,typeOperand_iff.mpr ⟨ty,whole⟩,rfl⟩)
+  | @group xs _ _ _ yes names colon ty =>
+    exact read_slots.mpr (.inr ⟨yes,xs.toArray,_,names,colon,_,Headers.typeWord_iff.mpr ty,rfl⟩)
 
 theorem Slots.span (h : Slots s names t) : Span s t := by
   cases h with
   | single _ word _ => exact word.span
-  | group _ names _ ty _ => exact (names.span Place.span).trans (Span.advance.trans ty.span)
+  | group _ names _ ty => exact (names.span Place.span).trans (Span.advance.trans ty.span)
 
 theorem slots_iff : Reads formalSlots s names t ↔ Slots s names t := by
   refine ⟨?_, Slots.read⟩
@@ -84,14 +85,14 @@ theorem slots_iff : Reads formalSlots s names t ↔ Slots s names t := by
   rintro (⟨no,_,w,rfl⟩ | ⟨yes,_,_,xs,colon,_,w,rfl⟩)
   · obtain ⟨operand,whole⟩ := typeOperand_iff.mp w
     exact .single no operand whole
-  · obtain ⟨operand,whole⟩ := typeOperand_iff.mp w
-    exact .group yes xs colon operand whole
+  · exact .group yes xs colon (Headers.typeWord_iff.mp w)
 
 theorem Slots.live (h : Slots s names t) (start : Live s) : Live t := by
   cases h with
   | single _ word _ => exact ((operand_word start).mp word).ended start
-  | group _ names colon ty _ =>
+  | group _ names colon ty =>
     have after := (places_live names start).take (by simp [colon])
-    exact ((operand_word after).mp ty).ended after
+    obtain ⟨_,raw,_⟩ := ty
+    exact ((operand_word after).mp raw.1).ended after
 
 end ViveProofs.Parser.Frames

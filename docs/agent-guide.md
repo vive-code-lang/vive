@@ -1131,7 +1131,7 @@ Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share 
 
 ### Share a group and an opaque type
 
-`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Re-export with `pub import`.
+`pub signature` shares roles and exits across files. Write `fn f:q.Name` or `proc f:q.Name`. Splice only nonempty input groups.
 
 `data/vive.toml`
 
@@ -1185,7 +1185,7 @@ pub fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Select groups in `pub import` to re-export them.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Re-export signatures with `pub import`.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Physical procedures can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 matched, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
@@ -1280,7 +1280,7 @@ The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capt
 
 ## 11. Generate repeated code from one source
 
-`./vive signature FILE` lists statement fragments, declaration families and public input groups. Tabulation precomputes values.
+`./vive signature FILE` lists statement fragments, declaration families and public signatures. Tabulation precomputes values.
 
 ### Codes and lookup tables
 

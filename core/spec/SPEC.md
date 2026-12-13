@@ -4991,8 +4991,9 @@ When selecting an adapter for an exclusive slice or resident edit, a failed targ
 The query reports the declaration location, visibility, parameters and
 their modes, ordered results on success and refusal, and example call
 forms. A framed declaration also exposes its physical entry and exit
-places. Published input groups, declaration families and fragments appear
-separately in `templates`, with their source arguments and invocation form.
+places. Published signatures, declaration families and fragments appear
+in `templates`. A signature offers a splice for a nonempty input group
+or a whole procedure header with its roles, defaults and both exits.
 A call with concrete operands still undergoes type, effect and
 loan checking. [Signature query](../../surface/README.md)
 

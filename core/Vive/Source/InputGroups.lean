@@ -102,8 +102,8 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let n := raw[1]!
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
       let sig := tokens.extract 2 (tokens.size-1)
-      let group := public_ || Frame.Logical.InputGroup.eligible sig
-      if group || p.names.contains (publicKey n.text) then
+      let group := Frame.Logical.InputGroup.eligible sig
+      if group || public_ || p.names.contains (publicKey n.text) then
         let refs := dependencies p.path scope key tokens
         plans := plans.push ⟨(p.path,key p.path (publicKey n.text)),bindings,defaults,tokens,!group,refs,p.locate⟩
       signatures := signatures.insert n.text {tokens := if group then Frame.Logical.publicGroup n else sig}

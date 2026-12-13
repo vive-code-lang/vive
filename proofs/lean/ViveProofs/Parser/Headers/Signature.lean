@@ -131,6 +131,19 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? =
       cases used : s.signatures.contains (expanded[1]?.getD expanded.back!).text <;>
       simp [valid,used,Vive.Surface.failAt,readSignature_iff,installed_iff,pure,Except.pure,bind,Except.bind]
 
+/-- A prepared file installs the same closed contract its importers see.
+    Without a prepared row the ordinary declaration rules still apply. -/
+theorem published_scope (s : HeaderScope) (ts : Array Token)
+    (pub : ts[0]?.any (·.text == "pub") = true) :
+    Vive.Surface.Frame.Logical.scopedSignature s path ts types? = .ok out ↔
+    match s.defaults.issuer?.bind (·.lookup? none (ts[2]!.toSite.token (publicKey ts[2]!.text))) with
+    | none => ScopeUpdate s path (ts.eraseIdx! 0) out types?
+    | some sig => ¬s.signatures.contains ts[2]!.text ∧ {s with signatures := s.signatures.insert ts[2]!.text sig} = out := by
+  unfold Vive.Surface.Frame.Logical.scopedSignature
+  cases selected : s.defaults.issuer?.bind (·.lookup? none (ts[2]!.toSite.token (publicKey ts[2]!.text))) <;>
+    cases used : s.signatures.contains ts[2]!.text <;>
+    simp [pub,selected,used,except_bind_ok_iff,scope_iff,Vive.Surface.failAt,pure,Except.pure]
+
 /-- The declaring scope resolves new inputs and preserves each input
     already bound by an earlier public declaration. -/
 def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs)
@@ -204,6 +217,13 @@ open Vive.Surface.Frame.Logical (signatureFor?)
 def sibling? (table : Signatures) (name : Token) :=
   table[name.text]?.bind fun s => s.tokens[0]?.map (·.toSite)
 
+/-- In an ordinary scope an imported contract is selected by its visible path. -/
+theorem imported_signature (table : Signatures) (defaults : PlaceTypes) (name : Token)
+    (active : defaults.issuer? = some issuer) (ordinary : issuer.origin? name.toSite none = none)
+    (absent : table[name.text]? = none) (found : issuer.lookup? none name = some sig) :
+    signatureFor? table defaults name = some sig := by
+  simp [signatureFor?,Id.run,active,ordinary,absent,found]
+
 theorem local_signature (table : Signatures) (defaults : PlaceTypes) (name : Token)
     (local_ : table[name.text]? = some sig)
     (supplied : ∀ issuer ∈ defaults.issuer?, issuer.origin? name.toSite (sibling? table name) = none) :
@@ -219,7 +239,7 @@ theorem local_signature (table : Signatures) (defaults : PlaceTypes) (name : Tok
     imported group can supply a missing literal. -/
 theorem issued_signature (table : Signatures) (defaults : PlaceTypes) (name : Token)
     (active : defaults.issuer? = some issuer) (owns : issuer.origin? name.toSite (sibling? table name) = some origin) :
-    signatureFor? table defaults name = issuer.lookup? origin name := by
+    signatureFor? table defaults name = issuer.lookup? (some origin) name := by
   unfold sibling? at owns
   simp [signatureFor?,active,owns,Id.run]
 

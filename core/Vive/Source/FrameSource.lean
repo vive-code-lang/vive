@@ -54,7 +54,7 @@ def signatureOrigin? (sites : Array Surface.Frame.RowOrigin) (family? : Option (
 
 def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat)) :
     Option Surface.Frame.IssuedSignatures := do
-  guard (!b.sites.isEmpty)
+  guard (!b.sites.isEmpty || b.inputs?.isSome)
   let lookup? := (b.inputs?.map InputTemplates.signature?).getD (fun _ _ => none)
   return ⟨signatureOrigin? b.sites family?,lookup?⟩
 

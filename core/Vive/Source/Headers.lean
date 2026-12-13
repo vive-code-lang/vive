@@ -246,7 +246,7 @@ def addTable (tables : Frame.Tables) : List String → Frame.Tables
 
 def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
   let ts ← ctx.tokens r
-  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.types.resolve ctx.typeName?
+  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.typeName?
   return ({s with signatures := hdr.signatures,defaults := hdr.defaults},ts.back!.line-r.number)
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do

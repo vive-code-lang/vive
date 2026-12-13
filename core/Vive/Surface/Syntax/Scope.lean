@@ -212,7 +212,7 @@ abbrev Logical.Signatures := Std.TreeMap String Logical.SignatureTemplate
 
 structure IssuedSignatures where
   origin? : Site → Option Site → Option (String × Nat)
-  lookup? : String × Nat → Token → Option Logical.SignatureTemplate
+  lookup? : Option (String × Nat) → Token → Option Logical.SignatureTemplate
 
 structure PlaceTypes extends HeaderRoles where
   groups : InputScope := {}

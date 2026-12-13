@@ -474,6 +474,8 @@ pub fragment Convert(place dst, input:T, syntax N=1, syntax T=Width<word>[N])
   dst = word(input[0])
 """
     assert capture(defaulted) != capture(defaulted.replace("u16", "u32"))
+    output = "type Width = u16\npub signature Read():Width\n"
+    assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
     old = capture(group)
     assert capture(group.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]

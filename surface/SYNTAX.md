@@ -1558,7 +1558,13 @@ To name the inputs `work.left` and `work.right`, use
 The declaring file supplies the types, modes, field selections and
 argument defaults. Use `pub import queues (Queues)` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
-list the exporting file under `templates`.
+list the exporting file under `sources`.
+
+To share a whole contract, put `pub signature Echo<T>(x:T):T` in
+`codec.vive`. After `import codec`, write `fn echo:codec.Echo => x`.
+For `pub signature Split(n out?:word) ok(=,out) err(=)`, write
+`proc split:codec.Split` and return `ok(out = n)` on success.
+The provider supplies both exits. Only nonempty input groups can be spliced.
 
 If a splice repeats a place already in the header, the diagnostic names
 that place. Omit the extra declaration or give each splice a qualifier
