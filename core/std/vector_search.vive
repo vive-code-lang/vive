@@ -6,12 +6,12 @@ import std.slice (vector_slice)
 places: word
 
 static for kind in [lower, upper]
-  pub fn vector_{kind}_bound<T> edit data:ref<Vector<T>> first end edit key:ref<T> -> pos
+  pub fn vector_{kind}_bound<T> edit data:&Vector<T> first end edit key:&T -> pos
     using view := vector_slice(..)?
     invoke slice_{kind}_bound view .. ?
     pos +%= first
 
-pub fn vector_binary_search<T> edit data:ref<Vector<T>> first end edit key:ref<T> -> pos found
+pub fn vector_binary_search<T> edit data:&Vector<T> first end edit key:&T -> pos found
   using view := vector_slice(..)?
   invoke slice_binary_search view .. ?
   pos +%= first

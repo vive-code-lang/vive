@@ -27,8 +27,8 @@ namespace vector
 namespace vector_retain
   # Read the next original slot before the caller decides whether to move it.
 
-  pub fn probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>
-    let left, first:slice<T>
+  pub fn probe<T>(edit scan:&VectorRetain<T>) -> item:&T
+    let left, first:T[]
     left = scan.left
     guard left != 0 else exhausted
     open:

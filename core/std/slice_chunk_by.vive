@@ -1,13 +1,13 @@
 import std.iter_steps (IterSteps)
 import std.slice_cut (PublishCut)
 
-pub opaque record ChunkGroups<T> anchored slice<T> first end:word
-pub opaque record GroupScan<T> anchored slice<T> first end cut back stopped:word
-pub opaque record GroupProbe<T> anchored slice<T> first end cut back:word
+pub opaque record ChunkGroups<T> anchored T[] first end:word
+pub opaque record GroupScan<T> anchored T[] first end cut back stopped:word
+pub opaque record GroupProbe<T> anchored T[] first end cut back:word
 
 places: word
 
-places groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:slice<T>
+places groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:T[]
 
 pub fn slice_chunk_by<T> edit data -> groups
   first := 0
@@ -41,7 +41,7 @@ namespace slice_chunk_by
   arithmetic wrapping
   # The two residents are always passed in their original left-to-right order.
 
-  pub fn probe<T> edit data take scan -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
+  pub fn probe<T> edit data take scan -> probe:GroupProbe<T>@data, left right:&T@data ! scan
     with move scan as ..
       guard stopped == 0, first < cut, cut < end else finished
       prev := cut - 1
@@ -66,7 +66,7 @@ namespace slice_chunk_by
     ready:
     pack scan ..
 
-  pub fn finish<T> edit data take scan -> groups, part:slice<T>@data ! scan
+  pub fn finish<T> edit data take scan -> groups, part:T[]@data ! scan
     let len next_end next_first start stop:word
     with move scan as ..
       if stopped != 1

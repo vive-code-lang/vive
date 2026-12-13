@@ -28,7 +28,7 @@ namespace vector_into
       n = cursor.len
 
   # Borrow only the contiguous interval between the two consuming endpoints.
-  pub fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>
+  pub fn slice<T>(edit iter:&VectorIntoIter<T>) -> view:T[]
     let n
     cursor := &iter.cursor
     n = cursor.len
@@ -67,12 +67,12 @@ namespace vector
     pack inner cursor
     pack drain inner
 
-  pub fn drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
+  pub fn drain_len<T>(edit drain:&VectorDrain<T>) -> n
     inner := &drain.inner
     cursor := &inner.cursor
     n = cursor.len
 
-  pub fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>
+  pub fn drain_slice<T>(edit drain:&VectorDrain<T>) -> view:T[]
     inner := &drain.inner
     if try invoke into_slice(inner, view) return
     fail

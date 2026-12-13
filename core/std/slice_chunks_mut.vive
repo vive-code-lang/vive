@@ -95,7 +95,7 @@ static for step reverse in IterSteps
   pub fn slice_chunks_mut_{step}<P,T>(edit iter:SliceChunksMut<T>, edit state)
     invoke visit_next_chunk iter reverse state ?
 
-pub fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
+pub fn slice_chunks_mut_len<T>(edit iter:&SliceChunksMut<T>) -> length
   bounds := &iter.bounds
   field := &bounds.left
   ref.word length field
@@ -109,7 +109,7 @@ static for step reverse in IterSteps
     invoke visit_next_exact iter reverse state ?
 
 namespace slice_chunks
-  pub fn exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
+  pub fn exact_mut_len<T>(edit iter:&SliceChunksExactMut<T>) -> length
     chunks := &iter.chunks
     if try invoke mut_len(chunks, length) return
     fail

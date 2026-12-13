@@ -71,5 +71,5 @@ namespace vector
   pub fn copy_within<T>(edit vec, first end dst)
     buffer.copy_within vec first end dst ?
 
-  pub fn copy_from<T> edit vec val first stop edit source:slice<T>
+  pub fn copy_from<T> edit vec val first stop edit source:T[]
     buffer.copy_from_slice vec first stop source ?

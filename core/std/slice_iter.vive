@@ -2,11 +2,11 @@ import std.slice
 
 # A position owns two indices tied to this particular shared descriptor.
 # Element and remainder loans borrow the source directly.
-pub opaque record SliceIter<T> anchored slice<T> front end:word
+pub opaque record SliceIter<T> anchored T[] front end:word
 
 places: word
 
-places iter:SliceIter<T>@data item:ref<T>@data data:slice<T>
+places iter:SliceIter<T>@data item:&T@data data:T[]
 
 pub fn slice_iter<T> edit data -> iter
   first := 0
@@ -19,7 +19,7 @@ namespace slice_iter
     with edit iter as first stop
       n = stop - first
 
-  pub fn as_slice<T> edit data iter -> view:slice<T>
+  pub fn as_slice<T> edit data iter -> view:T[]
     with edit iter as first stop
       left := stop - first
       slice.open view data first left ?

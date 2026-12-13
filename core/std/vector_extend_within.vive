@@ -20,8 +20,8 @@ namespace vector_extend
 
   # The original element borrows this exact edit, so append must wait until the
   # caller has finished reading it. The original range stays live on cancellation.
-  pub fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>
-    let field:ref<word>, pos, stop
+  pub fn within_source<T>(edit edit:&VectorExtendWithin<T>) -> item:&T
+    let field:&word, pos, stop
     field = &edit.next
     ref.word pos field
     field = &edit.stop

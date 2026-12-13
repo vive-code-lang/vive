@@ -20,7 +20,7 @@ namespace slice_fill
     left := stop -% first
     pack scan ..
 
-  pub fn remaining<T>(edit scan:ref<SliceFill<T>>) -> left
+  pub fn remaining<T>(edit scan:&SliceFill<T>) -> left
     left = scan.left
 
   # Only a visit can own both the vacancy and the original destination value.
@@ -78,7 +78,7 @@ namespace slice_fill
     pack edit ..
     fail
 
-  pub fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> => &visit.seed
+  pub fn seed<T>(edit visit:&SliceFillCloneVisit<T>) -> seed:&T => &visit.seed
 
   pub fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
     let current:SliceFillVisit<T>, scan, seed:T

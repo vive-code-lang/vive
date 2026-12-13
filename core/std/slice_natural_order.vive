@@ -5,7 +5,7 @@ import std.slice_order_by (compare_by)
 
 pub opaque record NaturalSliceOrder
 
-fn natural_compare<T:ord>(policy:ref<NaturalSliceOrder>, edit left right:ref<T>) -> result:Ordering
+fn natural_compare<T:ord>(policy:&NaturalSliceOrder, edit left right:&T) -> result:Ordering
   invoke order_refs .. ?
 bind compare_by<NaturalSliceOrder,_> natural_compare
 

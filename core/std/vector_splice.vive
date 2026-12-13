@@ -59,7 +59,7 @@ namespace vector
     pack splice drain vec cut mode
     return
 
-  pub fn splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
+  pub fn splice_len<T>(edit splice:&VectorSplice<T>) -> count
     drain := &splice.removed
     if try invoke drain_len(.., count) return
     fail

@@ -13,7 +13,7 @@ fn rounded_capacity(val requested):word
   if requested > i64.max fail
   return (requested + 7) & 0xfffffffffffffff8
 
-places vec:ByteVector part:slice<u8>
+places vec:ByteVector part:u8[]
 
 namespace byte_vector
   pub fn with_capacity val capacity -> vec
@@ -51,12 +51,12 @@ namespace byte_vector
 
   pub fn capacity(..ByteRead) -> capacity => vec.capacity
 
-  pub fn slice(..ByteRead, val first count) -> part:slice<u8>
+  pub fn slice(..ByteRead, val first count) -> part:u8[]
     data := &vec.data
     slice.open part data first count ?
 
   pub fn get(..ByteRead, index) -> byte
-    let cell:ref<u8>, value:u8
+    let cell:&u8, value:u8
     data := &vec.data
     if try buffer.borrow(cell, data, index)
       ref.u8 value cell
@@ -402,7 +402,7 @@ namespace
   # land beyond the old end, then append the original tail bytes that move there.
   # The remaining tail shifts once and the remaining replacement fits in the gap.
 
-  fn grow_byte_replacement(edit data:buffer<u8>, edit source:slice<u8>, val first stop n width added)
+  fn grow_byte_replacement(edit data:buffer<u8>, edit source:u8[], val first stop n width added)
     let part
     tail := n - stop
     select.le copied added tail added tail
@@ -427,7 +427,7 @@ namespace
 
 namespace byte_vector
   arithmetic wrapping
-  pub fn replace_range edit vec val first stop edit source:slice<u8>
+  pub fn replace_range edit vec val first stop edit source:u8[]
     let data:buffer<u8>, cap n
     view := &vec
     invoke len view n else viewed
@@ -465,7 +465,7 @@ namespace byte_vector
     wire := byte << 56
     append_word(.., 1)?
 
-  pub fn extend_range edit vec edit source:ref<ByteVector> val start count
+  pub fn extend_range edit vec edit source:&ByteVector val start count
     let part
     invoke slice source start .. ?
     invoke reserve vec count else held
@@ -480,8 +480,8 @@ namespace byte_vector
     drop(part)
     fail
 
-  pub fn equal_range edit left:ref<ByteVector> val start edit right:ref<ByteVector> val from count -> equal
-    let a b:slice<u8>, x y
+  pub fn equal_range edit left:&ByteVector val start edit right:&ByteVector val from count -> equal
+    let a b:u8[], x y
     invoke slice left start count a?
     invoke slice right from count b else held_left
     i := 0
@@ -517,7 +517,7 @@ namespace byte_vector
 
   # Change ASCII letters in the original allocation. Other octets keep their bit pattern.
   pub fn make_ascii_case_range edit vec val first stop upper
-    let raw, cell:ref<u8>, byte:u8
+    let raw, cell:&u8, byte:u8
     with edit vec as data cap
       n := data.len
       guard first <= stop, stop <= n else refused

@@ -28,8 +28,8 @@ pub fn slice_chunk_by_mut_size_hint<P,T> edit iter -> low high
     select.nz low high 1 0
     pack bounds ..
 
-fn adjacent_at<P,T> edit view:slice<T> edit policy, cut -> together
-  let left right:ref<T>
+fn adjacent_at<P,T> edit view:T[] edit policy, cut -> together
+  let left right:&T
   previous := cut - 1
   slice.get left view previous ?
   if try slice.get(right, view, cut)
@@ -40,7 +40,7 @@ fn adjacent_at<P,T> edit view:slice<T> edit policy, cut -> together
   drop(left)
   fail
 
-fn chunk_mut_length<P,T> edit view:slice<T> edit policy val first end, back -> size
+fn chunk_mut_length<P,T> edit view:T[] edit policy val first end, back -> size
   let together
   next := first + 1
   last := end - 1
@@ -70,7 +70,7 @@ fn advance_group edit first end val size back -> start
   start = end
 
 fn chunk_mut_visit<P,T,V> edit iter, back edit visitor
-  let first end size start, view:slice<T>
+  let first end size start, view:T[]
   with edit iter as ..
     unpack bounds ..
     span := end - first
@@ -97,7 +97,7 @@ pub fn slice_chunk_by_mut_close<P,T> take iter -> data:buffer<T>, policy ! iter
   drop(bounds)
 
 fn visit_child_groups<P,T,V> edit child policy visitor back
-  let view:slice<T>, size start
+  let view:T[], size start
   first := 0
   end := child.len
   while first != end

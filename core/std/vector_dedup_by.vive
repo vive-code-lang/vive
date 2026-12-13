@@ -54,7 +54,7 @@ pub method settle_vector_dedup_value<S,V>(settlement:S value:V) ok settlement er
 pub opaque record ImplicitDedupSettlement
 
 
-fn equal_dedup_keys<K:key> settlement:ImplicitDedupSettlement edit left right:ref<K> -> equal
+fn equal_dedup_keys<K:key> settlement:ImplicitDedupSettlement edit left right:&K -> equal
   ref.eq equal left right
 bind equal_vector_dedup_keys<ImplicitDedupSettlement,_> equal_dedup_keys
 
@@ -159,8 +159,8 @@ namespace vector_dedup
 # the length if the vector is unique. Alternate loan slots so each comparison
 # keeps the previous resident and borrows only one new element.
 
-fn first_shared_duplicate<P,T> edit data:ref<Vector<T>> edit policy -> start
-  let left right:ref<T>, same
+fn first_shared_duplicate<P,T> edit data:&Vector<T> edit policy -> start
+  let left right:&T, same
   buffer.borrow left data 0 else unique
   pos := 1
   read_right:
@@ -195,14 +195,14 @@ fn first_shared_duplicate<P,T> edit data:ref<Vector<T>> edit policy -> start
   drop left, right
   fail
 
-fn match_shared_resident<P,T> edit policy later edit earlier:ref<T> -> same
+fn match_shared_resident<P,T> edit policy later edit earlier:&T -> same
   view := &later
   invoke same_vector_neighbors policy view earlier same ?
 
 # Hold the survivor outside the cursor while comparing a run. Both read sites
 # borrow that same survivor. A distinct resident starts the next run.
 pub fn vector_dedup_by_ref<P,T> edit vec policy
-  let start same, cursor:compact<T>, earlier later, earlier_view:ref<T>
+  let start same, cursor:compact<T>, earlier later, earlier_view:&T
   whole := &vec
   invoke first_shared_duplicate whole .. else failed_read
   n := whole.len

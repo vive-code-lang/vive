@@ -1,9 +1,9 @@
-pub opaque record SliceSearch<T> anchored slice<T> base remaining found:word
-pub opaque record SearchProbe<T> anchored slice<T> base middle remaining:word
+pub opaque record SliceSearch<T> anchored T[] base remaining found:word
+pub opaque record SearchProbe<T> anchored T[] base middle remaining:word
 
 places: word
 
-places pending:SearchProbe<T>@data scan:SliceSearch<T>@data data:slice<T>
+places pending:SearchProbe<T>@data scan:SliceSearch<T>@data data:T[]
 
 namespace slice
   # The caller owns its comparison state. The empty slice is already finished.
@@ -16,7 +16,7 @@ namespace slice
 
   # Each successful probe returns the original resident. Its pending decision
   # belongs to this same slice, including when the last comparison repeats a slot.
-  pub fn search_probe<T> edit data take scan -> pending, item:ref<T>@data ! scan
+  pub fn search_probe<T> edit data take scan -> pending, item:&T@data ! scan
     with move scan as base size ..
       guard size != 0
       half := size >> 1
@@ -42,7 +42,7 @@ namespace slice
     ready:
     pack scan ..
 
-  pub fn search_key_answer<T,K> edit data take pending edit projected target:ref<K> -> scan ! pending
+  pub fn search_key_answer<T,K> edit data take pending edit projected target:&K -> scan ! pending
     let order
     ref.cmp order projected target
     invoke search_answer .. ?

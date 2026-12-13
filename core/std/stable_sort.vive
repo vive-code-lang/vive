@@ -10,7 +10,7 @@ places: word
 places vec:Vector<KeyValue<K,V>>
 
 fn sort_compare<K,V> edit vec val i j edit order
-  let left right:ref<KeyValue<K,V>>, a b:ref<K>
+  let left right:&KeyValue<K,V>, a b:&K
   if try buffer.borrow(left, vec, i)
     if try buffer.borrow(right, vec, j)
       a = &left.key

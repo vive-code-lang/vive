@@ -4,13 +4,13 @@ import std.owned_vector (Vector, vector_reserve)
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.
-pub opaque record SliceClone<T> anchored slice<T> dest:Vector<T> at count:word
-pub opaque record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at count:word
+pub opaque record SliceClone<T> anchored T[] dest:Vector<T> at count:word
+pub opaque record SliceCloneSlot<T> anchored T[] dest:Vector<T> at count:word
 
 places: word
 
 places scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
-places vec:Vector<T> data source:slice<T>
+places vec:Vector<T> data source:T[]
 
 pub fn slice_to_vec<T> edit data -> scan
   let dest:Vector<T>
@@ -28,7 +28,7 @@ pub fn vector_extend_from_slice<T> edit data take vec -> scan ! vec
   pack scan vec ..
 
 namespace slice_clone
-  pub fn next<T> edit data take scan -> slot, item:ref<T>@data ! scan
+  pub fn next<T> edit data take scan -> slot, item:&T@data ! scan
     with move scan as ..
       slice.get item data at ?
       pack slot ..
@@ -58,8 +58,8 @@ namespace slice_clone
 # Clone from an equal-length source into an existing destination interval.
 # Each step lends the source and transfers the original destination value to
 # the caller. Returning that value can reuse its existing allocation.
-pub opaque record CloneFrom<T> anchored slice<T> fill:SliceFill<T> at:word
-pub opaque record CloneFromVisit<T> anchored slice<T> fill:SliceFillVisit<T> at:word
+pub opaque record CloneFrom<T> anchored T[] fill:SliceFill<T> at:word
+pub opaque record CloneFromVisit<T> anchored T[] fill:SliceFillVisit<T> at:word
 
 namespace slice
   arithmetic wrapping
@@ -72,7 +72,7 @@ namespace slice
     at := 0
     pack scan ..
 
-  pub fn clone_from_next<T> edit source take scan:CloneFrom<T>@source -> visit:CloneFromVisit<T>@source, old:T, item:ref<T>@source ! scan
+  pub fn clone_from_next<T> edit source take scan:CloneFrom<T>@source -> visit:CloneFromVisit<T>@source, old:T, item:&T@source ! scan
     let current:SliceFillVisit<T>
     with move scan as ..
       if try slice.get(item, source, at)
@@ -96,8 +96,8 @@ namespace slice
 
   # Words are directly copyable. Check the complete product before allocating
   # or reading the source, including when either extent is zero.
-  pub fn repeat_word edit data:slice<word> copies -> vec:Vector<word>
-    let item:ref<word>, value
+  pub fn repeat_word edit data:word[] copies -> vec:Vector<word>
+    let item:&word, value
     width := data.len
     mulhi high width copies
     guard high == 0 else refused
@@ -122,5 +122,5 @@ namespace slice
     refused:
     fail
 
-  pub fn to_vec_word(edit data:slice<word>) -> vec:Vector<word>
+  pub fn to_vec_word(edit data:word[]) -> vec:Vector<word>
     invoke repeat_word data 1 vec?

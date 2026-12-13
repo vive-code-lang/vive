@@ -2,14 +2,14 @@
 pub opaque record SplitBothEnds
 pub opaque record SplitAtMost
 pub opaque record SplitBounds first end left reverse capped:word
-pub opaque record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
-pub opaque record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position back matched:word
-pub opaque record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index back:word
+pub opaque record SliceSplit<T,D> anchored T[] bounds:SplitBounds
+pub opaque record SplitScan<T,D> anchored T[] bounds:SplitBounds position back matched:word
+pub opaque record SplitProbe<T,D> anchored T[] bounds:SplitBounds index back:word
 
 places: word
 
 places it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
-places needle:ref<T> data:slice<T> part:slice<T>@data
+places needle:&T data:T[] part:T[]@data
 
 fn split_open<T,D> edit data, limit rev cap -> it
   let bounds:SplitBounds
@@ -62,7 +62,7 @@ namespace slice_split
   arithmetic wrapping
   # A predicate can only answer a probe obtained for the same slice. At the
   # last bounded output or the end of the search, finish returns the remainder.
-  pub fn probe<T,D> edit data take scan -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
+  pub fn probe<T,D> edit data take scan -> probe:SplitProbe<T,D>@data, item:&T@data ! scan
     let first end left reverse capped
     with move scan as bounds pos ..
       unpack bounds ..
@@ -124,7 +124,7 @@ namespace
   # common finish operation still creates the borrowed subslice and updates bounds.
 
   fn split_equal_part<T,D> edit data it needle, other -> part
-    let scan, resident:ref<T>, window:slice<T>
+    let scan, resident:&T, window:T[]
     unpack it bounds
     unpack bounds ..
     guard left != 0 else refused

@@ -5,8 +5,8 @@ places: word
 
 # Alternate the two shared positions. Each input is borrowed once until the
 # first equal pair, without transferring a loan from one local to another.
-fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
-  let a b:ref<T>, same
+fn first_duplicate<T>(edit data:&Vector<T>) -> start
+  let a b:&T, same
   buffer.borrow a data 0 else unique
   pos := 1
   read_b:

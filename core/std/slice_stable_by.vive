@@ -8,7 +8,7 @@ places: word
 
 places plan:CachedPlan keys:Vector<KeyValue<word,CacheUnit>>
 places child:mutslice<T> p:owner
-places policy:ref<P> data:slice<T>
+places policy:&P data:T[]
 
 namespace stable
   # Binary-search a sorted run relative to one pivot in the original child.
@@ -292,7 +292,7 @@ namespace
   # A projection refusal leaves the collected prefix in keys. A refused insert
   # also returns the single new pair that was never placed in the buffer.
   fn cache_project_all<P,T,K:ord> edit data policy edit keys:Vector<KeyValue<K,CacheUnit>> val n -> complete ! pending:KeyValue<K,CacheUnit>
-    let i, item:ref<T>, key:K, unit:CacheUnit
+    let i, item:&T, key:K, unit:CacheUnit
     i = 0
     while i < n
       slice.get item data i else refused
@@ -414,7 +414,7 @@ namespace cached_word
   # distinguish it, and a stable scatter keeps ties in original index order.
 
   fn at edit keys val i -> value
-    let pair:ref<KeyValue<word,CacheUnit>>, key:ref<word>
+    let pair:&KeyValue<word,CacheUnit>, key:&word
     buffer.borrow pair keys i ?
     key = &pair.key
     ref.word value key

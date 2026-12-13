@@ -2,11 +2,11 @@ import std.iter_steps (IterSteps)
 import std.slice
 
 # Front and end bound the unread window starts in this exact source descriptor.
-pub opaque record SliceWindows<T> anchored slice<T> front end width:word
+pub opaque record SliceWindows<T> anchored T[] front end width:word
 
 places: word
 
-places iter:SliceWindows<T>@data data:slice<T> view:slice<T>@data
+places iter:SliceWindows<T>@data data:T[] view:T[]@data
 
 arithmetic wrapping
 

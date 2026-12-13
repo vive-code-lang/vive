@@ -35,8 +35,8 @@ static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
 namespace split_mut
   # Reverse inclusive traversal skips the last element. It already belongs to the suffix.
 
-  fn test<P,T> edit view:slice<T> edit policy, at -> yes
-    let item:ref<T>
+  fn test<P,T> edit view:T[] edit policy, at -> yes
+    let item:&T
     slice.get item view at ?
     if try invoke split_mut_separator(policy, item, yes)
       drop(item)
@@ -46,7 +46,7 @@ namespace split_mut
 
 namespace split_mut
   arithmetic wrapping
-  fn find<P,T> edit view:slice<T> edit policy, back inclusive -> index found
+  fn find<P,T> edit view:T[] edit policy, back inclusive -> index found
     let yes
     end := view.len
     let pos:word
@@ -73,7 +73,7 @@ namespace split_mut
     return end, 0
 
   fn take<P,T> edit data policy edit bounds:MutableSplitBounds other -> start size
-    let rel found, view:slice<T>
+    let rel found, view:T[]
     with edit bounds as .. rev incl capped
       guard left != 0 else refused
       span := end - first

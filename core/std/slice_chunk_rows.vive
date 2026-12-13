@@ -1,7 +1,7 @@
 import std.slice_chunks_mut (slice_chunks_mut, slice_visit_mut_child_range)
 
 pub opaque record ChunkRowShape width count:word
-pub opaque record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
+pub opaque record SliceChunkRows<T> anchored T[] base:word shape:ChunkRowShape
 
 places: word
 
@@ -13,8 +13,8 @@ fn partition_rows val n width reverse -> shape:ChunkRowShape, first remainder_at
   size := width
   pack shape size count
 
-places state:P rows:SliceChunkRows<T>@data shape:ref<ChunkRowShape>
-places data:slice<T> rest:slice<T>@data
+places state:P rows:SliceChunkRows<T>@data shape:&ChunkRowShape
+places data:T[] rest:T[]@data
 
 pub fn chunk_row_count edit shape -> n
   n = shape.count
@@ -42,13 +42,13 @@ pub fn slice_as_rchunks<T> edit data val width -> rest, rows
   invoke shared_rows .. 1 rows rest ?
 
 pub fn slice_chunk_rows_len<T> data edit rows -> n
-  let meta:ref<ChunkRowShape>
+  let meta:&ChunkRowShape
   with edit rows as first ..
     meta = &shape
     if try invoke chunk_row_count(meta, n) return
     fail
 
-pub fn slice_chunk_row<T> edit data rows val index -> row:slice<T>
+pub fn slice_chunk_row<T> edit data rows val index -> row:T[]
   let width
   unpack rows first shape
   meta := &shape

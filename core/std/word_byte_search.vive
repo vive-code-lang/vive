@@ -16,7 +16,7 @@ namespace word
     tab |= ff
     mask = tab | space
 
-places view:WordByteWindow@words words:slice<word>
+places view:WordByteWindow@words words:word[]
 
 namespace
   arithmetic wrapping
@@ -34,8 +34,8 @@ namespace
       goto next
     return index
 
-  fn group_has_byte edit group:slice<word> val count repeated -> any
-    let cell:ref<word>, value mask
+  fn group_has_byte edit group:word[] val count repeated -> any
+    let cell:&word, value mask
     let bits i:word
     bits = i = 0
     while i < count
@@ -48,8 +48,8 @@ namespace
       i++
     select.eq any bits 0 0 1
 
-  fn group_find_byte edit group:slice<word> val repeated reverse -> at
-    let cell:ref<word>, value mask lane
+  fn group_find_byte edit group:word[] val repeated reverse -> at
+    let cell:&word, value mask lane
     n := group.len
     i := 0
     next:
@@ -69,7 +69,7 @@ namespace
     at = (slot << 3) + lane
 
   fn find_words edit words val wanted reverse -> at
-    let group:slice<word>, any
+    let group:word[], any
     expand WordSplat ones u8 1
     repeated := wanted * ones
     size := words.len
@@ -103,7 +103,7 @@ namespace word_byte
   # search both return ordinary refusal if the byte is absent.
 
   pub fn window_find edit words view val wanted reverse -> at
-    let head tail hit, middle:slice<word>
+    let head tail hit, middle:word[]
     guard wanted < 256 else absent
     invoke window_words .. ?
     back := middle.len << 3

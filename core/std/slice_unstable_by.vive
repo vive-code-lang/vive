@@ -9,7 +9,7 @@ import std.slice_order_by (compare_by)
 
 places: word
 
-places child:mutslice<T> policy:ref<P>
+places child:mutslice<T> policy:&P
 
 namespace child
   fn sift<P,T> edit child policy val base start stop
@@ -51,7 +51,7 @@ namespace child
     let depth hi lo nleft nright width:word
     expand IndexedQuick ..
 
-  fn direction<P,T> edit data:slice<T> edit policy val n -> direction
+  fn direction<P,T> edit data:T[] edit policy val n -> direction
     let i prior:word
     expand IndexedDirection slice_view_order_code_at
 
@@ -84,7 +84,7 @@ namespace child
 
 pub fn slice_sort_unstable_by<P,T> edit child policy
   let limit width:word
-  let data:slice<T>, direction complete reverse_first
+  let data:T[], direction complete reverse_first
   n := child.len
   slice.view data child ?
   invoke child_direction .. else failed
@@ -114,8 +114,8 @@ namespace child
     expand IndexedSelect ..
 
   # Selecting an endpoint needs one read-only scan and at most one swap.
-  fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
-    let candidate current:ref<T>, compared:Ordering, tag
+  fn extreme<P,T> edit data:T[] edit policy val n wanted -> position
+    let candidate current:&T, compared:Ordering, tag
     let best i:word
     best, i = 0, 1
     while i < n
@@ -138,7 +138,7 @@ namespace child
 # smaller or equal elements before it and larger or equal elements after it.
 
 pub fn slice_select_nth_unstable_by<P,T> edit child policy val rank
-  let candidate, view:slice<T>
+  let candidate, view:T[]
   n := child.len
   guard rank < n else refused
   if rank != 0

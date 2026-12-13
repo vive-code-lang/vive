@@ -3,16 +3,16 @@ import std.owned_vector (Vector)
 
 # Both states keep the source slice live until the destination is returned.
 # A pending slot accepts exactly one caller-provided clone of the borrowed item.
-pub opaque record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row index remaining:word
-pub opaque record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row index remaining:word
+pub opaque record SliceConcat<T> anchored Vector<T>[] dest:Vector<T> row index remaining:word
+pub opaque record SliceConcatSlot<T> anchored Vector<T>[] dest:Vector<T> row index remaining:word
 
 places: word
 
 places scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
-places sep:slice<T> rows:slice<Vector<T>>
+places sep:T[] rows:Vector<T>[]
 
 fn joined_length<T> edit rows, gap -> size
-  let vec:ref<Vector<T>>
+  let vec:&Vector<T>
   count := rows.len
   if count != 0
     row := count -% 1
@@ -47,8 +47,8 @@ namespace slice
     index = row = 0
     pack scan .. count
 
-  pub fn concat_next<T> edit rows take scan -> slot, item:ref<T>@rows ! scan
-    let vec:ref<Vector<T>>
+  pub fn concat_next<T> edit rows take scan -> slot, item:&T@rows ! scan
+    let vec:&Vector<T>
     with move scan as .. count
       guard count != 0
       next:
@@ -82,8 +82,8 @@ namespace slice
     unpack scan vec ..
 
   # A separator is inserted between adjacent rows, even when either row is empty.
-  pub fn join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vector<word>
-    let size value, scalar:ref<word>, inner:ref<Vector<word>>, contents:slice<word>
+  pub fn join_words(edit rows:Vector<word>[], edit sep:word[]) -> dest:Vector<word>
+    let size value, scalar:&word, inner:&Vector<word>, contents:word[]
     gap := sep.len
     invoke joined_length .. ?
     buffer.init dest size ?
@@ -130,8 +130,8 @@ namespace slice
 
 # The paired state keeps both original descriptors live, including an empty
 # separator. A borrowed item can come from either root.
-pub opaque record JoinRows<T> anchored slice<Vector<T>> row index:word
-pub opaque record JoinSeparator<T> anchored slice<T> index:word
+pub opaque record JoinRows<T> anchored Vector<T>[] row index:word
+pub opaque record JoinSeparator<T> anchored T[] index:word
 pub opaque record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 pub opaque record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 
@@ -148,8 +148,8 @@ namespace slice
     pack scan left right ..
 
 namespace slice_join
-  pub fn next<T> edit rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
-    let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:ref<Vector<T>>
+  pub fn next<T> edit rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:&T@rows|sep ! scan
+    let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:&Vector<T>
     with move scan as left right ..
       unpack left ..
       unpack right offset
