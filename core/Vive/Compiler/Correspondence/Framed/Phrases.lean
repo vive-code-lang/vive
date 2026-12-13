@@ -305,7 +305,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
     return .tuple keys fresh (← tupleOperands keys)
-  if first == "place" && (next == ".." || Frame.placeName next) then
+  if first == "place" && (next == ".." || Frame.placeWord next) then
     let marker ← take
     -- Each sibling sees the places introduced so far. Locate its
     -- syntax here and resolve its coordinates in that lexical scope.

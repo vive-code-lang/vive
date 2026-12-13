@@ -47,19 +47,19 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 namespace Declared
 open Frame.DeclarationFamily (Operand Use preceding scopedArguments)
 
-/-- Defaults are an ordered sequence of textual substitutions. Location
-    marks have no effect on which characters a default contributes. -/
+/-- A declaration family's defaults follow their textual order.
+    A statement fragment also sees preceding private place bindings. -/
 def materialize (f : Frame.DeclarationFamily) (env : Frame.Substitution.Bindings) (ds : List (String × String)) :=
   ds.foldl (fun e (key,src) => e.insert key (Frame.Substitution.text src (preceding f e key))) env
 
-theorem completion (u : Use) :
+theorem completion (u : Use) (decl : u.family.statements = false) :
     (scopedArguments u).1 = materialize u.family u.bindings u.omitted := by
   unfold materialize scopedArguments
   symm
   apply List.foldl_hom Prod.fst (init := (u.bindings,u.keys))
   rintro ⟨env,keys⟩ ⟨name,src⟩
   dsimp only
-  rw [Lines.marking]
+  rw [Lines.marking _ _ _ _ decl]
 
 theorem unaffected (h : k ∉ ds.map Prod.fst) : (materialize f e ds)[k]? = e[k]? := by
   induction ds generalizing e with
@@ -102,7 +102,8 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
   simp only [Frame.DeclarationFamily.bound]
   split
   · rfl
-  · rw [completion]
+  · rename_i decl
+    rw [completion _ (by simpa using decl)]
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :

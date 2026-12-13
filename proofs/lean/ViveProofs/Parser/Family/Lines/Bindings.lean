@@ -78,12 +78,17 @@ theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Repla
     rcases Diagnostics.Substitution.quoted_keys hit with key | key <;> exact scope _ _ key
   | braced _ hit => exact interpolated scope hit
 
-theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
-  rw [text_eq]
-  have terms : Inserted (parts env s.toList) := by
+theorem scanned (origin : Vive.Surface.Frame.RowOrigin) (clean : Single s) (scope : Environment env) :
+    Single (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text := by
+  change '\n' ∉ (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text.data
+  rw [Diagnostics.Substitution.scan_eq,Diagnostics.Substitution.fold_text]
+  have terms : Inserted (parts env s.toList .bare origin.fragment) := by
     intro p mem v eq
     exact replaced scope (parts_symbol _ _ mem eq)
   exact terms.output (by rw [parts_source]; exact clean)
+
+theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) :=
+  scanned _ clean scope
 
 end Lines
 

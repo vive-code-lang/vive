@@ -24,36 +24,8 @@ structure Rules (g : Grammar.Rules) : Prop where
 open Vive.Source (memberName)
 open Grammar
 
-private theorem delimited (xs : List Char) (ok : ∀ c ∈ xs, c ≠ '\n' ∧ c ≠ '`' ∧ c ≠ '\\') :
-    Lexer.ThroughQuote '`' (xs ++ ['`']) := by
-  induction xs with
-  | nil => exact .close
-  | cons c cs ih =>
-    obtain ⟨a,b,d⟩ := ok c (.head cs)
-    exact .plain a b d (ih (fun x member => ok x (.tail c member)))
-
-private theorem spelled (n : Lexical.Name (memberName w) true) : Lexical.PhysicalName w := by
-  unfold memberName at n
-  split at n
-  · rename_i yes
-    obtain ⟨start,stop⟩ := Bool.and_eq_true_iff.mp yes
-    let tail := w.drop 1
-    have head : w.toList = '`' :: tail.toList := by
-      obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp ((Text.front_iff w _ (by decide)).mp start)
-      change w.data = '`' :: (w.drop 1).data
-      change w.data = '`' :: xs at eq
-      rw [Text.drop_eq,eq]; rfl
-    refine .inr ⟨_,head,?_⟩
-    rw [(Text.endsWith_dropRight tail "`").mp stop]
-    apply delimited
-    intro c member
-    have banned (a : Char) (bad : ¬ Lexical.Subsequent a true) : c ≠ a :=
-      fun eq => n.excludes bad (eq ▸ member)
-    refine ⟨banned _ ?_,banned _ ?_,banned _ ?_⟩ <;> unfold Lexical.Subsequent Lexical.Initial <;> decide
-  · exact .inl n
-
 theorem memberWord (n : Header.Name (memberName w)) : Written g (.token "CORE-NAME") [w] :=
-  Written.one (.token ((Lexical.physical_iff w).mpr (spelled n)))
+  Written.one (.token ((Lexical.physical_iff w).mpr (Lexical.physical_member n)))
 
 theorem declared (h : NameForm raw n params) : Written g generic [raw] :=
   Written.generic (.inr ⟨_,h.1⟩)

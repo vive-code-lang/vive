@@ -8,6 +8,7 @@ import re
 
 from . import substitutions, templates
 from .fields import bind_fields
+from .names import quote_place
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
@@ -82,8 +83,11 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     front = any(t.text == "=" for t in row[first:end])
     if family:
         inputs = [fragment.supplied_names.get(n, n) for n in names]
+        arguments = names
     else:
-        inputs = [("syntax " if n in fragment.syntax else "place ") + n for n in names]
+        arguments = [n if n in fragment.syntax else quote_place(n) for n in names]
+        inputs = ["syntax " + n if n in fragment.syntax else "place " + arg
+                  for n, arg in zip(names, arguments)]
     private, mixed = _private_owners(fragment, src, rows, scopes)
     if mixed:
         roles = dict(zip(names, inputs))
@@ -101,7 +105,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
             if last.column == gaps[site]:
                 continue
         first = templates.argument_start(args)
-        insert_inputs(caller, args, first, names if family or front or site in gaps else [".."], front)
+        insert_inputs(caller, args, first, arguments if family or front or site in gaps else [".."], front)
 
 
 def _private_owners(fragment, src, rows, scopes):

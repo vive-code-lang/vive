@@ -104,7 +104,10 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
     intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
   have formal : Ends (Frame.DeclarationFamily.formal kind) := by
     intro base h
-    have key := name false h
+    have key (chosen : Option Frame.TemplateInput) : After base (Frame.DeclarationFamily.formalKey chosen) := by
+      have bare := name false h
+      unfold Frame.DeclarationFamily.formalKey
+      resolve bare
     have arg (chosen : Option Frame.TemplateInput) : After base (Frame.DeclarationFamily.formalInput chosen) := by
       unfold Frame.DeclarationFamily.formalInput
       cases chosen with

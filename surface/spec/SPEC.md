@@ -3212,6 +3212,12 @@ Value reuse, owner transfer, loans and cleanup obey the rules of the
 corresponding ordinary declarations. A trailing default uses the same
 mode as an explicit argument. In `fragment Add(place dst, n, delta=n)`,
 omitting `delta` reads the saved `n` and never repeats its initializer.
+The same rule holds for quoted places. In
+`` fragment Add(place `true`, `if`:word, step=`if`) ``,
+`step` defaults to the captured word. `..` forwards that word and the
+place as operands. A caller's unrelated `` `if` `` cannot affect the
+default. As in a procedure, quote a place named `true` or `false`.
+[Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
 Use `syntax` to pass a binding name, type, callable, grouped input list
 or deliberately lazy expression. For `fragment F(syntax T, input:T)`

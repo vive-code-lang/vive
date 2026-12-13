@@ -18,8 +18,9 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
 /-- Substitute text and preserve the scope of each selected token. -/
 def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String)
     (statement? : Option (String × Nat) := none) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0}⟩
-  let origin := {row.origin with file := some file, statement?, fragment := some {source:=src,keys}}
+  let scope := {source:=src,keys : LocalRow}
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0,fragment := statement?.map fun _ => scope}⟩
+  let origin := {row.origin with file := some file, statement?, fragment := some scope}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin k origin t (t.column-1)) {}
   (row.text,roles)

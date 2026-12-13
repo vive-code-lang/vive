@@ -108,15 +108,10 @@ private def bindingHeads (tokens : Array Token) : Array String := Id.run do
 /-- Bare and quoted identifiers share an invocation slot. Boolean
     literals only name a place when quoted. -/
 def targets (tokens : Array Token) : Array String :=
-  (bindingHeads tokens).map fun key =>
-    if booleanWord key then spellName key
-    else if key.front != '`' then key
-    else
-      let name := (key.drop 1).dropRight 1
-      if Identifier.valid name && !booleanWord name then name else key
+  (bindingHeads tokens).map fun key => DeclarationFamily.placeKey (Source.memberName key)
 
 def privateKey (key : String) :=
-  if key.front == '`' then Identifier.valid ((key.drop 1).dropRight 1) true else Identifier.valid key
+  Identifier.valid (Source.memberName key) true
 
 def infer (reserved : Std.HashSet String) : List String → List String
   | [] => []

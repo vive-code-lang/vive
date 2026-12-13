@@ -15,8 +15,24 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   dsimp only
   split <;> exact h
 
-theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
-    (DeclarationFamily.markedDefault src env keys family).1 = Substitution.text src env := rfl
+open Diagnostics.Substitution in
+/-- Default operands use the statement's private keys during substitution. -/
+theorem default_spelling (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
+    (DeclarationFamily.markedDefault src env keys family).1 = String.mk
+      ((parts env src.toList .bare (family.statement?.map fun _ => {source:=src,keys})).flatMap Segment.output) := by
+  unfold DeclarationFamily.markedDefault DeclarationFamily.markedText
+  dsimp only
+  rw [scan_eq]
+  apply String.ext
+  exact fold_text _ _
+
+theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily)
+    (decl : family.statements = false) :
+    (DeclarationFamily.markedDefault src env keys family).1 = Substitution.text src env := by
+  simp [DeclarationFamily.markedDefault,DeclarationFamily.markedText,DeclarationFamily.statement?,decl,Substitution.text]
+
+theorem default_single (keys : LocalKeys) (family : DeclarationFamily) (clean : Single src) (scope : Environment env) :
+    Single (DeclarationFamily.markedDefault src env keys family).1 := scanned _ clean scope
 
 theorem preceding {name : String} (h : Environment e) : Environment (DeclarationFamily.preceding f e name) :=
   List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
@@ -29,8 +45,7 @@ theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
   · exact h
   rintro ⟨bindings,keys⟩ prev ⟨name,src⟩ mem
   dsimp only
-  rw [marking]
-  exact prev.insert _ (substituted_text (srcs _ mem) (preceding prev))
+  exact prev.insert _ (default_single keys _ (srcs _ mem) (preceding prev))
 
 theorem bound_single {name : String} {args : List Operand} (all : Written (args.map Operand.text)) :
     let u := DeclarationFamily.bound name family args origin

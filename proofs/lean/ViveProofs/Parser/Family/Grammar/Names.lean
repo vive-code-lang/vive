@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Lexer.Classes
 import ViveProofs.Parser.Family.Grammar.Cell
 
 /-! Ordered parameter names, including the optional parameter list of
@@ -8,8 +9,8 @@ open Grammar.Rule (seq ref literal many optional)
 
 namespace Form
 
-private theorem first (valid : Schema g) (h : Binder false s key t) :
-    Syntax g parameter s t := by
+private theorem binderShape (h : Binder false s key t) :
+    Syntax g braced s t ∨ (Vive.Surface.validName (token s).text ∧ advance s = t) := by
   rw [←h.2.2]
   have ok := h.1
   unfold binderEnd
@@ -18,11 +19,16 @@ private theorem first (valid : Schema g) (h : Binder false s key t) :
     simp only [mark,↓reduceIte] at ok
     have name_ : Syntax g ident (advance s) (advance (advance s)) :=
       Syntax.ident ok.1
-    exact ((Syntax.literal mark).seq (name_.seq (Syntax.literal ok.2))).grant
-      (valid.forms _ braced (by simp [named]))
+    exact .inl ((Syntax.literal mark).seq (name_.seq (Syntax.literal ok.2)))
   next no =>
     simp [no] at ok
-    exact (Syntax.ident ok).grant (valid.forms _ ident (by simp [named]))
+    exact .inr ⟨ok,rfl⟩
+
+private theorem first (valid : Schema g) (h : Binder false s key t) :
+    Syntax g parameter s t := by
+  rcases binderShape (g:=g) h with enclosed | ⟨ok,rfl⟩
+  · exact enclosed.grant (valid.forms _ braced (by simp [named]))
+  · exact (Syntax.ident ok).grant (valid.forms _ ident (by simp [named]))
 
 private theorem list {P : Reading α} (render : ∀ {s x t}, P s x t → Syntax g rule s t)
     (h : Series P (Probe true ",") s xs t) :
@@ -64,22 +70,38 @@ theorem formals (valid : Schema g) (h : Series (Binder false) (Probe true ",") s
   obtain ⟨_,start_,tail⟩ := list (first valid) h
   exact (start_.seq tail).grant (valid.forms _ names (by simp [named]))
 
-private theorem modifier (h : Declared.Mode k s m t) : Syntax g (optional mode) s t := by
+private theorem keySyntax (valid : Schema g) (h : Declared.Key m s key t) :
+    Syntax g templateKey s t := by
+  unfold Declared.Key at h
+  split at h
+  · rw [←h.2.2]
+    have name_ : Syntax g (.token "CORE-NAME") s (advance s) :=
+      Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (Grammar.Lexical.physical_member h.1))
+    exact name_.grant (valid.forms _ _ (by simp [named]))
+  · rcases binderShape (g:=g) h with enclosed | ⟨ok,rfl⟩
+    · exact enclosed.grant (valid.forms _ braced (by simp [named]))
+    · have name_ := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp ok).1
+      have physical : Syntax g (.token "CORE-NAME") s (advance s) :=
+        Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl (Grammar.Lexer.name_hyphen name_)))
+      exact physical.grant (valid.forms _ _ (by simp [named]))
+
+private theorem modifier (h : Declared.Mode k s m t) :
+    Syntax g (optional mode) s t ∨ (Syntax g (literal "syntax") s t ∧ m = some .text) := by
   unfold Declared.Mode at h
   split at h
-  · rw [←h.2]
+  · rw [←h.2,h.1]
     unfold Vive.Surface.Frame.DeclarationFamily.mode?
     split
-    · exact (Syntax.literal (by assumption)).right.right.present
-    · exact (Syntax.literal (by assumption)).left.present
-    · exact (Syntax.literal (by assumption)).left.right.present
-    · exact .absent
-  · rw [←h.2]; exact .absent
+    · exact .inr ⟨Syntax.literal (by assumption),rfl⟩
+    · exact .inl (Syntax.literal (by assumption)).left.present
+    · exact .inl (Syntax.literal (by assumption)).right.present
+    · exact .inl .absent
+  · rw [←h.2]; exact .inl .absent
 
 private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
   obtain ⟨m,p,u,w,chosen,n,tag,tail⟩ := h
-  have start_ := first valid n
+  have start_ := keySyntax valid n
   have typed : Syntax g parameterForm s w := by
     unfold Declared.Input at tag
     split at tag
@@ -92,10 +114,12 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
         · simpa [←chosen.1,absent] using chosen.2
         · exact chosen.2
       rw [same]
-      exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right
+      exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right.right
     next =>
       cases tag.2
-      exact ((modifier chosen).seq start_).left
+      rcases modifier (g:=g) chosen with mode | ⟨written,rfl⟩
+      · exact (mode.seq start_).left.right
+      · exact (written.seq (first valid (by simpa [Declared.Key,Vive.Surface.Frame.DeclarationFamily.placeBinder] using n))).left
   have suffix_ : Syntax g (optional fallback) w t := by
     unfold Declared.Fallback at tail
     split at tail

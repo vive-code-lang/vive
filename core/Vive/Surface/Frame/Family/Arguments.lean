@@ -157,9 +157,26 @@ def fallback : Parse (Option String) := do
   if ← accept "=" then return some (← textual)
   return none
 
+/-- Captured parameters and inferred locals inhabit the same place namespace. -/
+def placeKey (name : String) :=
+  if booleanWord name || name.contains '-' then "`" ++ name ++ "`" else name
+
+def placeBinder (chosen : Option TemplateInput) (word : String) :=
+  !(chosen matches some .text) && word != "{" && !booleanWord word
+
+def formalKey (chosen : Option TemplateInput) : Parse String := do
+  let t ← peek
+  if placeBinder chosen t.text then
+    let name := Source.memberName t.text
+    unless Identifier.valid name true do
+      syntaxError t "expected a place name"
+    discard take
+    return placeKey name
+  Family.parameter false
+
 def formal (runtime : Bool) : Parse TemplateFormal := do
   let chosen ← mode runtime
-  let key ← Family.parameter false
+  let key ← formalKey chosen
   return ⟨key,← formalInput chosen,← fallback⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
@@ -244,11 +261,18 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
   let env := (origin.map (·.caller)).getD {}
   let key := if env.contains formal then formal else Family.unbraced formal
-  let text := env.getD key formal
+  let quoted := reserved formal
+  let spelling := if quoted then spellName formal else formal
+  let text := env.getD key spelling
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
   let authored := if env.contains key then [] else
     ((origin.bind (·.literal?)).map (0,·)).toList
-  (text,entry.getD {modules:=authored})
+  let role := entry.getD {modules:=authored}
+  -- A forwarded place is an operand even if its name can start an expression.
+  let marks := if quoted && role.declared then
+      role.marks.map fun (i,m) => (i,m.atKey spelling)
+    else role.marks
+  (text,{role with marks})
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 

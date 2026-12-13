@@ -1,8 +1,11 @@
 fn marked(flag:bool):word => (if true == flag then 9 else 0)
 
-fn add(true:word):word
+fragment Add(dst)
   false := true + 7
-  return false
+  dst = false
+
+fn add(true:word) -> n:word
+  expand Add(n)
 
 private fn i32(x:word) -> bits:word = x & 0xffffffff
 private fn i32_fn(x:i32):i32 => x

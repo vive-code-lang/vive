@@ -71,6 +71,26 @@ pub fn caller(item:u8) -> first second third:word
 """, [c.c_uint8])
         self.assertEqual(observe(fn, 255), (256, 256, 18))
         self.check_framed("sourceProgram")
+
+    def test_quoted_fragment_inputs(self):
+        (self.work / "provider.vive").write_text("""fragment Add(place `true`, `if`:word, place cell=`true`, step=`if`)
+  guard true
+  cell +%= step
+pub fragment Wrap(place `true`, `if`:word)
+  expand Add(..)
+""")
+        fn = self.export("""import provider (Wrap)
+record Box value:word derive copy forget
+pub fn caller(x:word) -> result original:word
+  box := Box(x)
+  place `true` = box.value
+  `if` := 91
+  expand Wrap(..,7)
+  return box.value, `if`
+""", [WORD])
+        self.assertEqual(observe(fn, 13)[:2], (20, 91))
+        self.check_framed("sourceProgram")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)

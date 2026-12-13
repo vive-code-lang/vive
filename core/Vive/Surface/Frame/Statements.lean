@@ -215,7 +215,7 @@ mutual
     else if ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if binding matches .tuple then tupleAssign t block
-    else if t.text == "place" && (next == ".." || placeName next) then nameFields
+    else if t.text == "place" && (next == ".." || placeWord next) then nameFields
     else if projected || (binding matches .store) then store (storeMatch t.toSite block)
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if (← assignOpened?) then pure ()

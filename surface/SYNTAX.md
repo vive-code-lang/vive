@@ -3382,6 +3382,10 @@ static for name T in [(add_offset, word)]
   instantiate Sum ..
 ```
 
+A captured fragment input can use a place name such as `` `true` ``.
+For `` fragment Add(place `true`, n:word) ``, `expand Add(.., 7)` passes
+the enclosing place named `true` and the number 7.
+
 Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.
 For a plain `value` formal, pass `{value}` explicitly. The range

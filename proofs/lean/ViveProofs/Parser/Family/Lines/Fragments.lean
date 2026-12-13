@@ -93,9 +93,9 @@ private theorem default_saved {u : DeclarationFamily.Use} (env : Environment u.b
     | some pair =>
       rw [yes] at eq
       have spelled := congrArg Prod.fst (Option.some.inj eq)
-      simp only [marking] at spelled
+      dsimp only at spelled
       rw [←spelled]
-      apply substituted_text (values v mem pair.1 pair.2 yes)
+      apply default_single _ _ (values v mem pair.1 pair.2 yes)
       exact preceding env
 
 open Vive.Surface.Frame.FamilyFragment in

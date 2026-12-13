@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.TypeGroups
 import ViveProofs.Grammar.Lexer.Quotes
 
 /-! Physical names and backtick-delimited symbols under S-FRAME-001. -/
@@ -53,6 +54,34 @@ private theorem quoted_iff (xs : List Char) : quotedSymbol xs ↔ Lexer.ThroughQ
     backticks with the same delimiter rule as the lexer. -/
 def PhysicalName (text : String) := Name text true ∨
   ∃ cs, text.toList = '`' :: cs ∧ Lexer.ThroughQuote '`' cs
+
+private theorem delimited (xs : List Char) (ok : ∀ c ∈ xs, c ≠ '\n' ∧ c ≠ '`' ∧ c ≠ '\\') :
+    Lexer.ThroughQuote '`' (xs ++ ['`']) := by
+  induction xs with
+  | nil => exact .close
+  | cons c cs ih =>
+    obtain ⟨a,b,d⟩ := ok c (.head cs)
+    exact .plain a b d (ih (fun x member => ok x (.tail c member)))
+
+theorem physical_member (n : Name (Vive.Source.memberName w) true) : PhysicalName w := by
+  unfold Vive.Source.memberName at n
+  split at n
+  · rename_i yes
+    obtain ⟨start,stop⟩ := Bool.and_eq_true_iff.mp yes
+    let tail := w.drop 1
+    have head : w.toList = '`' :: tail.toList := by
+      obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp ((Text.front_iff w _ (by decide)).mp start)
+      change w.data = '`' :: (w.drop 1).data
+      change w.data = '`' :: xs at eq
+      rw [Text.drop_eq,eq]; rfl
+    refine .inr ⟨_,head,?_⟩
+    rw [(Text.endsWith_dropRight tail "`").mp stop]
+    apply delimited
+    intro c member
+    have banned (a : Char) (bad : ¬ Subsequent a true) : c ≠ a :=
+      fun eq => n.excludes bad (eq ▸ member)
+    refine ⟨banned _ ?_,banned _ ?_,banned _ ?_⟩ <;> unfold Subsequent Initial <;> decide
+  · exact .inl n
 
 theorem physical_iff (text : String) : physicalName text ↔ PhysicalName text := by
   unfold physicalName PhysicalName

@@ -40,19 +40,25 @@ def _numeric(src):
             src.review(offset, f"qualify the generated call as {target}")
 
 
+QUOTED = {"true", "false", "if", "match", "spawn", "await"}
+
+
+def quote_place(name):
+    return f"`{name}`" if name in QUOTED else name
+
+
 def rewrite(src):
     _numeric(src)
     sites = set(map(tuple, src.trace("names")))
     if not sites:
         return
-    words = {"true", "false", "if", "match", "spawn", "await"}
-    names = {t.start: t for t in src.tokens if t.text in words}
+    names = {t.start: t for t in src.tokens if t.text in QUOTED}
     for offset, bound in sorted(sites):
         if not bound:
             continue
         if (offset, False) in sites:
             src.review(offset, "the same token names a place and a keyword across expansions")
         elif token := names.get(offset):
-            src.replace(offset, token.end, f"`{token.text}`")
+            src.replace(offset, token.end, quote_place(token.text))
         else:
             src.review(offset, "quote the generated place name with backticks")

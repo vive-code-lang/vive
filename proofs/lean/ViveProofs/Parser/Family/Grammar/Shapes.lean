@@ -32,14 +32,16 @@ abbrev formal := ref "template-parameter"
 abbrev fragmentToken := Rule.token "FRAGMENT-TOKEN"
 abbrev inputPart := ref "fragment-part"
 def brackets (l r : String) := literal l ⋅ many inputPart ⋅ literal r
-def mode := Rule.alt (literal "place") (Rule.alt (literal "static") (literal "syntax"))
+def mode := Rule.alt (literal "place") (literal "static")
 def annotation := literal ":" ⋅ ref "fragment-input"
 def fallback := literal "=" ⋅ ref "template-argument"
 def head := ident ⋅ paren (optional (ref "template-names"))
 abbrev actual := ref "template-argument"
 def arguments := paren (optional (sequence actual))
 abbrev parameter := ref "family-parameter"
-def parameterForm := Rule.alt (optional mode ⋅ parameter) (parameter ⋅ annotation)
+abbrev templateKey := ref "template-key"
+def parameterForm := Rule.alt (literal "syntax" ⋅ parameter)
+  (Rule.alt (optional mode ⋅ templateKey) (templateKey ⋅ annotation))
 def braced := literal "{" ⋅ ident ⋅ literal "}"
 def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
@@ -78,6 +80,7 @@ def named : Rules := ValueShapes.operators ++ numbers ++ [
   ("family-parameters", indexedParameters),
   ("static-family-cell", cell), ("static-family-cell", ref "infix-op"),
   ("static-family-row", adjacentItems rowCell), ("static-family-row", paren (sequence rowCell)),
+  ("template-key", braced), ("template-key", Rule.token "CORE-NAME"),
   ("template-parameter", parameterForm ⋅ optional fallback), ("template-names", sequence formal),
   ("template-head", head), ("template-head", ident ⋅ many formal),
   ("fragment-part", fragmentToken), ("fragment-part", brackets "(" ")"), ("fragment-part", brackets "[" "]"),
