@@ -103,6 +103,8 @@ pub family Select(operation)
   Ending b"\\x007"
 pub codes Labels columns label:bytes ordinal:u16<Labels> = First
   First "one" ordinal: First
+pub sealed variant Readout<T> = Empty | Sampled value:T derive copy forget
+pub fn readout(n:word):Readout<word> => Sampled(n)
 pub codes Variant columns current = First kind:u8<Labels> = First
   (Start Resume) kind: First
 """)
@@ -131,6 +133,8 @@ pub fn reported() -> value:word
   low := Limit.a[Limit::Low]
   high := Limit.b[Limit::Floor]
   guard read_limit("Floor")? == 1 && Limit.id[1] == 7
+  observation := readout(7)?
+  guard observation.tag == Readout::Sampled && Readout.len == 2
   guard Variant.current[0] == Labels::First
   guard Variant::Resume == 1 && Variant.kind[1] == Labels::First
   guard Limit.id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
@@ -177,7 +181,7 @@ pub fn reported() -> value:word
     catalogs = ("Calibration, adjustment, Channel, ChannelKey, ColorDark, ColorLight, Counts, Groups, "
                 "Index, Kind, Limit, Sample, Sizes, Tokens, mark, next_token, kind_decode, read_limit, channel, io_key, index_key, token_key")
     (tags/'lib.vive').write_text(f"""pub import getter ({catalogs}, Select)
-pub import labels (Labels, Pieces, Variant)
+pub import labels (Labels, Pieces, Readout, readout, Variant)
 instantiate Select(selected)
 """ + reporting)
     assert invoke(tags, cache, 'run', '--entry', 'reported') == {'status': 'ok', 'result': 3334}
@@ -185,7 +189,7 @@ instantiate Select(selected)
     (app/'vive.toml').write_text('[package]\nlanguage="1"\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
         'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
-    (app/'lib.vive').write_text(f"import tags as book ({catalogs}, Labels, Pieces, Variant)\n" + """family Choose(big)
+    (app/'lib.vive').write_text(f"import tags as book ({catalogs}, Labels, Pieces, Readout, readout, Variant)\n" + """family Choose(big)
   pub fn size(tag:word) -> value:word
     match tag
       Kind::ITEM | Kind::Small => return 4

@@ -64,9 +64,10 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
   | _ =>
     let some name := nominal? site | return found
     let found := {found with nominal := found.nominal.push (name,public_,site.number)}
-    let (hidden,_,kind :: _) := recordModifiers (nominalHeader site.words).2 | return found
-    if kind != "variant" then return found
-    return {found with codes := found.codes.push (name,public_ && !hidden,site.number)}
+    let header := (nominalHeader site.words).2
+    let (_,_, "variant" :: _) := recordModifiers header | return found
+    let visible := public_ && header.head? != some "private"
+    return {found with codes := found.codes.push (name,visible,site.number)}
 
 def inventory (src : String) :=
   Rows.foldHeaders src (fun (out : Inventory) row =>
