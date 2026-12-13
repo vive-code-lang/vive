@@ -49,9 +49,9 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
 (* Each name takes the next integer starting from zero unless the author
    assigns Name = value on the same row. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
-code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
+code-declaration = [ "pub" ], "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
                    ( code-layout | "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
-static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
+static-code-declaration = [ "pub" ], "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], ( projected-layout | NEWLINE,
                           INDENT, [ "columns", projected-columns ],
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ) ;
@@ -94,7 +94,7 @@ column-default = "columns", ":", { code-name, { code-name }, ":", column-type },
 code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) ]
             | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
-numeric-table = [ "private" ], "table", code-name,
+numeric-table = [ "pub" ], "table", code-name,
                 ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
                 numeric-row, { numeric-row }, "end", NEWLINE ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
@@ -130,7 +130,7 @@ typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = [ "pub" ], "family", template-head ;
-literal-table = "static", "table", IDENT,
+literal-table = [ "pub" ], "static", "table", IDENT,
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
@@ -306,7 +306,7 @@ frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
 frame-argument = [ place-path, ":" ], ( frame-operand | logical-value )
-               | "..", [ place-path, [ ".." ] ] | "group", frame-arguments ;
+               | argument-range | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
@@ -329,7 +329,7 @@ frame-statement = logical-statement | frame-exit | frame-conditional | frame-gua
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 (* After "private" alone the name begins with an identifier outside the declaration keywords. *)
 logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
-logical-procedure = ( logical-introducer | "pub", "fn" ), frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
+logical-procedure = ( logical-introducer | "pub", "fn" | [ "pub" ], "proc" ), frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
@@ -607,7 +607,7 @@ product-fields = product-field, { product-field }, [ default-fields ] | default-
 payload-fields = { CORE-NAME }, place-field ;
 payload-item = payload-fields | place-type ;
 place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
-logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
+logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" | "pub" ], [ "mobile" ], record-header,
                     ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
