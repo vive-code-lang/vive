@@ -1,14 +1,14 @@
 """Check copied lookup against the original native allocator and loan rules."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
+from surface.tests.collections.histories import check_histories
+
 ROOT = Path(__file__).resolve().parents[3]
 STDLIB = ROOT / 'surface/tests/stdlib'
-CORE = ROOT / 'core'
 
 
 class StandardDequeGet(unittest.TestCase):
@@ -38,22 +38,8 @@ pub fn run():word
                 self.assertEqual(run.returncode, 1, run)
                 self.assertIn(reason, run.stderr)
 
-    def test_native_lookup_matches_the_original_allocation_and_free_events(self):
-        data = json.loads((STDLIB / 'deque-get/CASES.json').read_text())
-        cases = data['cases']
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            code = subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'export',
-                                            STDLIB / 'deque/lookup.vive', 'run', 'vive_vector'])
-            (work / 'unit.c').write_bytes(code)
-            binary = work / 'lookup'
-            subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',
-                            '-I', work, ROOT / data['observer'], '-o', binary], check=True)
-            records = [' '.join(map(str, [*c['inputs'], c['deny_allocation']])) for c in cases]
-            rows = subprocess.check_output([binary], text=True, input='\n'.join(records) + '\n')
-            for case, row in zip(cases, rows.splitlines(), strict=True):
-                with self.subTest(history=case['id']):
-                    self.assertEqual(json.loads(row), case['expected'])
+    def test_lookup_matches_the_original_allocation_and_free_events(self):
+        check_histories(STDLIB / 'deque/lookup.vive', 'run', STDLIB / 'deque-get')
 
     def test_a_borrowed_lookup_identifies_the_actual_ring(self):
         source = """import std.owned_deque as d

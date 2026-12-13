@@ -1,99 +1,63 @@
-"""Private explicit views infer exact resource types without inferring modes."""
-import json
+"""Typed read-only vector queries preserve their owner and its contents."""
+from ctypes import c_uint64 as Word
 from pathlib import Path
-import shutil
+import subprocess
+import tempfile
+import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+from core.tests.integration.scalar_cases import Probe, check_probes
+from surface.tests.collections.histories import check_histories
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/inference/private-resource-views'
-CORE = ROOT/'core/std/vector_transfer.vive'
+INFERENCE = Path(__file__).resolve().parents[1] / 'inference'
+SOURCE = INFERENCE / 'view-queries.vive'
+BIN = INFERENCE.parents[2] / 'core/.lake/build/bin'
 
 
-class PrivateResourceViewInference(ProviderTestCase):
-    provider_path = CORE
+class PrivateResourceViewInference(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.path = Path(work.name) / 'client.vive'
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        shutil.copytree(PACKET/'std', cls.directory/'std')
-        shutil.copyfile(PACKET/'other.vive', cls.directory/'other.vive')
+    def refuses(self, text, reason):
+        self.path.write_text(text)
+        result = subprocess.run([BIN / 'vive', 'check', self.path], text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(reason, result.stderr)
 
-    def checked(self, source):
-        return load(self.directory/'probe.vive', self.library, source=source)
+    def test_peek_retains_elements_after_a_refused_growth(self):
+        check_histories(SOURCE, 'read', INFERENCE / 'private-resource-views')
 
-    def fixture(self, name):
-        return (PACKET/name).read_text()
+    def test_relay_returns_a_borrow_of_the_selected_owner(self):
+        source = """import std.vector as v
+pub type Items = v.Vector<word>
+fn select(a b:&Items, n:word) => &b[n]
+pub fn relay(left right:&Items, n:word) -> item:&word@right
+  return select(left,right,n)?
+pub fn test(value:word):word
+  using left := v.init<word>(0)?
+  using right := v.init<word>(1)?
+  x := value
+  v.push(edit right, move x)?
+  item := relay(&left, &right, 0)?
+  return item
+"""
+        self.path.write_text(source)
+        check_probes(self.path, [Probe('test', [Word], Word, [(0, 0), (117, 117)])])
+        self.refuses(source.replace('@right', '@left'), "must derive from 'left'")
 
-    def test_explicit_and_inferred_exact_private_contracts_public_api_and_Core(self):
-        explicit = self.checked(self.fixture('control-explicit.vive'))
-        inferred = self.checked(self.fixture('candidate-view-hole.vive'))
-        self.assertEqual(explicit.api(), inferred.api())
-        self.assertEqual(inferred.functions['peek']['parameters'], [['x', 'std.vector.Vector']])
-        self.assertEqual(inferred.functions['peek']['access'], {'x': 'view'})
-        self.assertEqual(inferred.functions['peek']['result'], {'Result': ['std.vector.Count', 'std.vector.Refused']})
-        with self.assertRaises(Diagnostic) as caught:
-            export(inferred, 'peek')
-        self.assertEqual(caught.exception.code, 'S_ENTRY')
-        for label, checked in [('explicit', explicit), ('inferred', inferred)]:
-            for mode in ('inline', 'shared'):
-                core, mapping = export(checked, 'run', calls=mode)
-                self.assertTrue(mapping)
-                path = self.directory/(label+'-'+mode+'.vive')
-                path.write_text(core)
-                self.core_admits(path)
+    def test_callers_cannot_supply_a_type_mode_or_borrow_origin(self):
+        size = 'fn size(xs:Items) => v.len(&xs)?'
+        for helper, reason in (
+            ('fn size(xs) => v.len(&xs)?', "missing type for 'xs'"),
+            ('fn size(xs:v.Vector<u8>) => v.len(&xs)?', 'u8>'),
+            ('fn size(xs:Items) => v.pop(edit xs)?', "'xs' is read-only"),
+            ('fn size(xs:Items):word\n  v.drop(move xs)?\n  return 0', "'xs' is read-only"),
+            ('fn size(xs:Items) => v.get(&xs, 0)?', "must be an incoming reference"),
+        ):
+            with self.subTest(helper=helper):
+                self.refuses(SOURCE.read_text().replace(size, helper), reason)
 
-    def test_conflicting_nominal_unresolved_scalar_and_mode_holes_refuse(self):
-        rows = [('conflicting-nominal.vive', 'S_TYPE'),
-                ('unused-unresolved.vive', 'S_INFERENCE'),
-                ('scalar-cannot-satisfy-view.vive', 'S_RESOURCE'),
-                ('default-mode-stays-refused.vive', 'S_RESOURCE'),
-                ('edit-hole-stays-refused.vive', 'S_RESOURCE'),
-                ('public-hole-stays-refused.vive', 'S_SIGNATURE')]
-        for name, code in rows:
-            with self.subTest(source=name), self.assertRaises(Diagnostic) as caught:
-                self.checked(self.fixture(name).replace(
-                    'Err(code) => { return Err(code); }',
-                    'Err(_) => { return Err(v.Refused(0)); }')
-                    if name == 'conflicting-nominal.vive' else self.fixture(name))
-            self.assertEqual(caught.exception.code, code)
-            self.assertGreater(caught.exception.token.line, 0)
 
-    def test_inferred_result_preserves_view_access(self):
-        base = self.fixture('candidate-view-hole.vive')
-        inferred = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
-        models = [self.checked(source) for source in (base, inferred)]
-        for mode in ('inline', 'shared'):
-            self.assertEqual(export(models[0], 'run', calls=mode)[0],
-                             export(models[1], 'run', calls=mode)[0])
-        for action in ['v.release(x)', 'v.push(x,0)']:
-            candidate = inferred.replace('return v.len(x);', f'done := {action}; return v.len(x);')
-            with self.subTest(action=action), self.assertRaises(Diagnostic) as caught:
-                self.checked(candidate)
-            self.assertEqual(caught.exception.code, 'S_RESOURCE')
-
-    def test_scalar_input_inference_still_composes_with_explicit_view_mode(self):
-        base = self.fixture('candidate-view-hole.vive')
-        source = base.replace('peek(view x)', 'peek(view x,index)').replace(
-            'return v.len(x);', 'return v.get(x,index);').replace(
-            'Result[v.Count,v.Refused] { return v.get',
-            'Result[v.Value,v.Empty] { return v.get').replace(
-            'result:=peek(vec);', 'result:=peek(vec,v.Count(0));').replace(
-            'pub run(cap:v.Count)->Result[v.Count,v.Refused]',
-            'pub run(cap:v.Count)->Result[v.Value,v.Empty]').replace(
-            'Err(code) => { return Err(code); }', 'Err(_) => { return Err(v.Empty(0)); }')
-        checked = self.checked(source)
-        self.assertEqual(checked.functions['peek']['parameters'],
-                         [['x', 'std.vector.Vector'], ['index', 'std.vector.Count']])
-        self.assertEqual(checked.functions['peek']['access'], {'x': 'view'})
-
-    def test_count_looks_up_the_inferred_resource_view(self):
-        body = 'for index in 0..v.Count(1) { observed:=v.len(x); } return v.len(x);'
-        source = self.fixture('candidate-view-hole.vive').replace('return v.len(x);', body)
-        checked = self.checked(source)
-        self.assertEqual(checked.functions['peek']['parameters'], [['x','std.vector.Vector']])
-        for mode in ('inline', 'shared'):
-            path = self.directory / (mode + '.vive')
-            path.write_text(export(checked, 'run', calls=mode)[0])
-            self.core_admits(path)
+if __name__ == '__main__':
+    unittest.main()

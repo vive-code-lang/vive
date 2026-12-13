@@ -1,111 +1,44 @@
-"""Inferred readonly owner views carry the declared result payload."""
+"""A private query returns copied payloads without keeping the owner live."""
+from ctypes import c_uint64 as Word
 from pathlib import Path
-import shutil
+import tempfile
+import unittest
 
-from surface.tests.native import Diagnostic, export, load, request
-from surface.tests.fixtures.core import ProviderTestCase
+from core.tests.integration.scalar_cases import Probe, check_probes
+from surface.tests.collections.histories import check_histories
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/inference/private-resource-view-results'
-CORE = ROOT/'core/std/vector_transfer.vive'
+INFERENCE = Path(__file__).resolve().parents[1] / 'inference'
+SOURCE = INFERENCE / 'view-queries.vive'
 
 
-class PrivateViewQueryResults(ProviderTestCase):
-    provider_path = CORE
+class PrivateViewQueryResults(unittest.TestCase):
+    def test_search_returns_the_first_match_and_releases_each_allocation(self):
+        check_histories(SOURCE, 'search', INFERENCE / 'private-resource-view-results')
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        shutil.copytree(PACKET/'std', cls.directory/'std')
+    def test_record_can_outlive_the_owner_it_describes(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        source = Path(work.name) / 'record.vive'
+        source.write_text("""import std.vector as v
+import std.option (Option)
+record Summary capacity:word derive copy forget
+type Items = v.Vector<word>
+fn query(xs:Items):Summary
+  total := 0
+  for _ in ..2
+    total = total + v.capacity(&xs)?
+  return Summary(total)
+fn wrap(xs:Items) => Option.Some<Summary>(query(xs)?)
+fn report(cap:word):Option<Summary>
+  using xs := v.init<word>(cap)?
+  return wrap(xs)?
+pub fn run(cap:word):word
+  match report(cap)?
+    Some(s) => return s.capacity
+    None => return 0
+""")
+        check_probes(source, [Probe('run', [Word], Word, [(0, 0), (7, 14)])])
 
-    def checked(self, source):
-        return load(self.directory/'probe.vive', self.library, source=source)
 
-    def fixture(self, shape, treatment):
-        return (PACKET/(shape+'-'+treatment+'.vive')).read_text()
-
-    def test_explicit_scalar_Bool_and_named_results_keep_exact_private_nominal(self):
-        rows = [('scalar', 'size', 'std.vector.Count'), ('bool', 'is_empty', 'Bool'),
-                ('named', 'lookup', 'std.vector.Search')]
-        for shape, helper, result in rows:
-            with self.subTest(shape=shape):
-                explicit = self.checked(self.fixture(shape, 'control'))
-                inferred = self.checked(self.fixture(shape, 'candidate'))
-                self.assertEqual(explicit.api(), inferred.api())
-                fn = inferred.functions[helper]
-                parameters = [['vec', 'std.vector.Vector']]
-                if shape == 'named': parameters.append(['key', 'std.vector.Value'])
-                self.assertEqual(fn['parameters'], parameters)
-                self.assertEqual(fn['access'], {'vec': 'view'})
-                self.assertEqual(fn['result'], result)
-                with self.assertRaises(Diagnostic) as caught:
-                    export(inferred, helper)
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
-                for treatment, checked in [('control', explicit), ('candidate', inferred)]:
-                    for mode in ('inline', 'shared'):
-                        core, mapping = export(checked, 'run', calls=mode)
-                        self.assertTrue(mapping)
-                        target = self.directory/(shape+'-'+treatment+'-'+mode+'.vive')
-                        target.write_text(core)
-                        self.core_admits(target)
-
-    def test_inferred_view_returns_a_record_directly_or_in_a_sum(self):
-        for wrapped in (False, True):
-            declarations = 'record Summary { capacity:v.Count; }'
-            if wrapped:
-                declarations += ' sum Detail { Have(Summary), Missing }'
-            result = 'Detail' if wrapped else 'Summary'
-            payload = 'Have(Summary(amount))' if wrapped else 'Summary(amount)'
-            read = ('match result { Have(s) => { return s.capacity; } Missing => { return v.Count(0); } }'
-                    if wrapped else 'return result.capacity;')
-            source = f"""module query_shape;
-            import std.vector as v;
-            {declarations}
-            query(view vec)->{result} {{
-              amount:v.Count := 0;
-              for index in 0..v.Count(2) {{
-                match v.capacity(vec) {{
-                  Ok(n) => {{ amount = amount + n; }}
-                  Err(_) => {{}}
-                }}
-              }}
-              return {payload};
-            }}
-            pub run(cap:v.Count)->v.Count {{
-              match v.init(cap) {{
-                Err(_) => {{ return v.Count(0); }}
-                Ok(vec) => {{ result:=query(vec); closed:=v.release(vec); {read} }}
-              }}
-            }}
-            """
-            checked = self.checked(source)
-            for capacity in (0, 3):
-                with self.subTest(wrapped=wrapped, capacity=capacity):
-                    observed = request('run', **checked.fields, entry='run', inputs=[capacity])
-                    self.assertEqual(observed['observation']['value'], 2 * capacity)
-
-    def test_public_and_mode_holes_stay_closed(self):
-        base = self.fixture('scalar', 'candidate')
-        self.checked(base)
-        rows = [
-            ('public', base.replace('size(view vec)', 'pub size(view vec)', 1), 'S_SIGNATURE'),
-            ('value', base.replace('size(view vec)', 'size(vec)', 1), 'S_RESOURCE'),
-            ('edit', base.replace('size(view vec)', 'size(edit vec)', 1), 'S_RESOURCE'),
-        ]
-        for label, candidate, code in rows:
-            with self.subTest(gate=label), self.assertRaises(Diagnostic) as caught:
-                self.checked(candidate)
-            self.assertEqual(caught.exception.code, code)
-
-    def test_inferred_readonly_formal_cannot_forward_edit_or_take(self):
-        for shape in ('scalar', 'bool', 'named'):
-            base = self.fixture(shape, 'candidate')
-            self.checked(base)
-            header = {'scalar': 'size(view vec)->v.Count {',
-                      'bool': 'is_empty(view vec)->Bool {',
-                      'named': 'lookup(view vec,key:v.Value)->v.Search {'}[shape]
-            for operation in ('ignored:=v.push(vec,v.Value(0));', 'ignored:=v.release(vec);'):
-                candidate = base.replace(header, header+'\n  '+operation, 1)
-                with self.subTest(shape=shape, operation=operation), self.assertRaises(Diagnostic) as caught:
-                    self.checked(candidate)
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+if __name__ == '__main__':
+    unittest.main()
