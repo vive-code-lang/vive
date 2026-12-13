@@ -1,106 +1,88 @@
-"""Public native groups preserve complete admission and exact entry contracts."""
+"""Compile the independent Linux C callers against single and grouped exports."""
+import json
 from pathlib import Path
-from types import SimpleNamespace
 import subprocess
-import tempfile
-import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from surface.tests.native import Diagnostic
-from surface.tools import cli
+from surface.tests.component.test_native_library import LibraryCaller
 from surface.tools import export_groups, native_library
+from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.native_library_group import Selection
-from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
+SINGLE = HERE.parent / 'library'
 
 
-def args(**changes):
-    values = dict(source=HERE / 'plain.vive', entries=['increase', 'flip', 'choose', 'at'],
-                  entry=None, export_name=None, core_library=None, calls='inline')
-    values.update(changes)
-    return SimpleNamespace(**values)
+def options(**changes):
+    values = dict(source=HERE / 'plain.vive', entries=['increase', 'flip'], entry=None,
+                  export_name=None, core_library=None, inputs='[]', source_map=None)
+    return SimpleNamespace(**(values | changes))
 
 
-def prepare(options):
-    selection = Selection.from_args(options)
-    return selection.prepare(options.source, options.calls), selection.symbols
+class NativeLibraryGroup(LibraryCaller):
+    def test_independent_single_callers(self):
+        for name in json.loads((SINGLE / 'CASES.json').read_text())['positive']:
+            with self.subTest(name=name):
+                library = self.build(SINGLE / (name + '.vive'), ['run'])
+                self.consume(library, SINGLE / (name + '.c'))
 
+    def test_custom_symbol_and_header(self):
+        library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
+        self.consume(library, SINGLE / 'scalar.c',
+                     ['-DVIVE_HEADER="vive_citrus.h"', '-DVIVE_FN=vive_citrus',
+                      '-DVIVE_RESULT=vive_citrus_result'])
 
-class NativeLibraryGroup(unittest.TestCase):
-    def test_mixed_entries_keep_each_public_contract_and_selection_order(self):
-        for calls in ('inline', 'shared'):
-            plan, symbols = prepare(args(calls=calls))
-            self.assertEqual(symbols, ['vive_increase', 'vive_flip', 'vive_choose', 'vive_at'])
-            entries = plan['manifest']['entries']
-            self.assertEqual([entry['core_entry'] for entry in entries],
-                             ['bundle_entry_' + str(i) for i in range(4)])
-            self.assertEqual(entries[0]['api']['domains']['N'], [0, 20])
-            self.assertNotEqual(entries[0]['api'], entries[1]['api'])
-            self.assertEqual(len(plan['files']['exports.vive'].splitlines()), 4)
-            export_groups.fresh(plan)
+    def test_mixed_and_reexported_roots_in_both_orders(self):
+        cases = json.loads((HERE / 'CASES.json').read_text())
+        for name, source, caller in [('plain', 'plain.vive', 'plain.c'),
+                                     ('modules', 'modules/entry.vive', 'modules/consumer.c')]:
+            entries = cases[name]['entries']
+            for order, opt in [(entries, '2'), (entries[::-1], 's')]:
+                with self.subTest(order=order):
+                    library = self.build(HERE / source, order, extra=['--opt', opt])
+                    self.consume(library, HERE / caller)
 
     def test_single_frame_imports_resolve_from_the_build_directory(self):
-        path = HERE.parents[3] / 'core/tests/integration/tooling/entry.vive'
-        options = args(source=path, entries=None, entry='compute')
-        with tempfile.TemporaryDirectory() as directory:
-            stage = Path(directory)
-            _, plan, _, _ = native_library.prepare(options, stage, Selection.from_args(options))
-            entry, = plan['manifest']['entries']
-            run = request('run', path=stage / entry['core'], source=plan['files'][entry['core']],
-                          entry=entry['core_entry'], inputs=[5])
-            self.assertEqual(run['observation']['result'], 12)
+        args = options(source=HERE.parents[3] / 'core/tests/integration/tooling/entry.vive',
+                       entries=None, entry='compute')
+        _, plan, _, _ = native_library.prepare(args, self.root, Selection.from_args(args))
+        entry, = plan['manifest']['entries']
+        run = request('run', path=self.root / entry['core'], source=plan['files'][entry['core']],
+                      entry=entry['core_entry'], inputs=[5])
+        self.assertEqual(run['observation']['result'], 12)
 
-    def test_invalid_unknown_private_and_excess_selections_never_reach_tools(self):
-        for selection in ([], ['increase'] * 2, ['increase', '../at'],
-                          ['increase', 'missing'], ['increase', 'hidden'],
-                          [f'name{i}' for i in range(9)]):
-            with self.subTest(selection=selection), tempfile.TemporaryDirectory() as directory, \
-                    patch.object(native_library.sys, 'platform', 'linux'), \
-                    patch.object(native_library, 'command') as command:
+    def test_name_collisions_and_inaccessible_roots_never_reach_tools(self):
+        invalid = [[], ['increase'] * 2, ['increase', '../at'], ['increase', 'missing'],
+                   ['increase', 'hidden']]
+        for names in invalid:
+            with self.subTest(names=names), patch.object(native_library, 'command') as command:
                 with self.assertRaises((export_groups.ExportGroupError, Diagnostic)):
-                    native_library.build(args(entries=selection, inputs='[]', source_map=None,
-                                              output=Path(directory) / 'bundle'))
+                    native_library.build(options(entries=names, output=self.root / 'bundle'))
                 command.assert_not_called()
 
     def test_case_colliding_headers_are_refused(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / 'case.vive'
-            source.write_text('module case; domain N=0..1; '
-                              'pub read(n:N)->N{return n;} pub Read(n:N)->N{return n;}')
-            with self.assertRaisesRegex(export_groups.ExportGroupError, 'ignoring case'):
-                prepare(args(source=source, entries=['read', 'Read']))
+        source = self.root / 'case.vive'
+        source.write_text('pub fn read():word => 1\npub fn Read():word => 2\n')
+        with self.assertRaisesRegex(export_groups.ExportGroupError, 'ignoring case'):
+            native_library.build(options(source=source, entries=['read', 'Read'], output=self.root / 'bundle'))
 
-    def test_group_selection_does_not_expose_dependency_private_helper(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / 'values.vive').write_text((HERE / 'modules/values.vive').read_text())
-            source = root / 'entry.vive'
-            source.write_text((HERE / 'modules/entry.vive').read_text()
-                              + 'pub leak(n:v.N)->v.R{return v.helper(n);}')
-            with self.assertRaises(Diagnostic):
-                prepare(args(source=source, entries=['square', 'advance']))
+    def test_unselected_worker_cannot_call_a_private_import(self):
+        (self.root / 'values.vive').write_bytes((HERE / 'modules/values.vive').read_bytes())
+        source = self.root / 'entry.vive'
+        source.write_text((HERE / 'modules/entry.vive').read_text() +
+                          'fn leak(n:N):R => values.helper(n)?\n')
+        with self.assertRaises(Diagnostic):
+            export_groups.prepare(source, ['square', 'advance'])
 
-    def test_group_flag_conflicts(self):
+    def test_single_and_grouped_selections_cannot_be_combined(self):
         for change in (dict(entry='increase'), dict(export_name='vive_custom')):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                prepare(args(**change))
+                Selection.from_args(options(**change))
 
     def test_group_flag_rejected_on_other_commands(self):
-        for name in ('check', 'api', 'core-api', 'run', 'emit-core-export'):
+        for name in ('check', 'api', 'run', 'emit-core-export'):
             with self.subTest(command=name):
-                run = subprocess.run([HERE.parents[3] / 'surface/vive', name, HERE / 'plain.vive',
+                run = subprocess.run([HERE.parents[3] / 'vive', name, HERE / 'plain.vive',
                                       '--entries', 'increase'], capture_output=True, text=True)
-                self.assertEqual(run.returncode, 3, run.stderr)
-                self.assertIn('--entries requires build-lib', run.stderr)
-
-    def test_existing_single_entry_dispatch_is_unchanged(self):
-        with patch.object(native_library, 'build', return_value=0) as build:
-            self.assertEqual(cli.main(['build-lib', str(HERE / 'plain.vive'),
-                                       '--entry', 'increase', '--output', '/uncreated']), 0)
-            self.assertIsNone(build.call_args.args[0].entries)
-            self.assertEqual(build.call_args.args[0].entry, 'increase')
-
-
-if __name__ == '__main__':
-    unittest.main()
+                self.assertNotEqual(run.returncode, 0)

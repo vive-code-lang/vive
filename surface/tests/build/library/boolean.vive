@@ -1,1 +1,4 @@
-module lib_boolean;pub run(v:Bool)->Bool{return !v;}
+pub domain Bit = 0..=1
+
+pub fn run(flag:Bit) -> v0:bool
+  return flag == 0

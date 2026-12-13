@@ -1,14 +1,45 @@
 """Native bundle publication boundaries, independent of numerical C consumers."""
+import contextlib
+import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from surface.tools import export_groups, native_library
+from surface.tools.cli import main
 
-SOURCE = 'module native_boundary;pub domain N=0..10;pub run(n:N)->N{return n;}'
+SOURCE = 'pub fn run(n:word):word\n  return n\n'
+
+
+class LibraryCaller(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def build(self, source, entries, provider=None, extra=()):
+        output = self.root / (source.stem + '-' + '-'.join(entries))
+        args = ['build-lib', str(source), '--entries' if len(entries) > 1 else '--entry',
+                *entries, '--output', str(output), *extra]
+        if provider:
+            args += ['--core-library', str(provider)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(args), 0)
+        if len(entries) > 1:
+            manifest = json.loads((output / 'manifest.json').read_text())
+            self.assertEqual([row['entry'] for row in manifest['entries']], entries)
+        return output
+
+    def consume(self, library, source, flags=()):
+        executable = self.root / 'consumer'
+        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', library, *flags, source,
+                        library / 'libvive.so', '-o', executable], check=True)
+        subprocess.run([executable], check=True)
 
 
 class NativeLibraryPublication(unittest.TestCase):
@@ -60,7 +91,7 @@ class NativeLibraryPublication(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with patch.object(Path, 'cwd', return_value=root):
-                plan = export_groups.prepare('std.words', ['total'])
+                plan = export_groups.prepare('std/words', ['total'])
             output = root / 'bundle'
             local = root / 'std/words.vive'
             with self.assertRaises(export_groups.ExportGroupError) as error:

@@ -1,1 +1,4 @@
-module lib_words;pub domain N=0..18446744073709551615;pub run(view input:Words)->N{result:N:=0;for i in 0..N(input.len){result=result+N(input[i]);}return result;}
+import std.words
+
+pub fn run(input:span) -> v0:word
+  return words.total(input)?

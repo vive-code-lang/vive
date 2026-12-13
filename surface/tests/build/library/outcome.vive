@@ -1,1 +1,11 @@
-module lib_outcome;pub domain N=0..9;pub sum Choice {Missing,Found(N)} pub run(n:N)->Choice{if n==0 {return Missing();}return Found(n);}
+pub domain N = 0..=9
+pub variant Choice = Missing | Found value:N
+
+pub fn choose(n:N):Choice
+  if n == 0 return Missing()
+  return Found(n)
+
+pub fn run(n:N) -> v0:word v1:N
+  match choose(n)?
+    Missing => return 0, 0
+    Found(value) => return 1, value

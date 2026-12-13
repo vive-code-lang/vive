@@ -1,6 +1,11 @@
-module values;
-pub domain N=0..20;
-pub domain R=0..400;
-helper(n:N)->R {return R(n)*R(n);}
-pub squared(n:N)->R {return helper(n);}
-pub advanced(n:N)->N {return n+3;}
+pub domain N = 0..=20
+pub domain R = 0..=400
+
+fn helper(n:N):R
+  return R(word(n) * word(n))?
+
+pub fn squared(n:N) -> v0:R
+  return helper(n)?
+
+pub fn advanced(n:N) -> v0:N
+  return N(word(n) + 3)?

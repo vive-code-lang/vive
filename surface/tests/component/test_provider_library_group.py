@@ -1,19 +1,14 @@
 """Exercise generated C headers and provider relocation before publication."""
 import contextlib
-import io
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
-import tempfile
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from surface.tests.component.test_provider_export_groups import FIXTURE
 from surface.tools import export_groups, native_library, provider_stage
-from surface.tools.cli import main
+from surface.tests.component.test_native_library import LibraryCaller
 from surface.tools.native_library_group import Selection
 
 GROUP = FIXTURE.parent / 'library-provider-group'
@@ -40,11 +35,9 @@ def utf8_consumer(entry, symbol, rows):
     return '\n'.join([*lines, '}'])
 
 
-class ProviderLibraryGroup(unittest.TestCase):
+class ProviderLibraryGroup(LibraryCaller):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        super().setUp()
         self.client = shutil.copytree(FIXTURE, self.root / FIXTURE.name)
         self.group = shutil.copytree(GROUP, self.root / GROUP.name)
         self.provider = self.client / 'provider/root.vive'
@@ -54,25 +47,6 @@ class ProviderLibraryGroup(unittest.TestCase):
 
     def prepare(self):
         return native_library.prepare(self.options, self.root, Selection.from_args(self.options))
-
-    def build(self, source, entries, provider=None):
-        output = self.root / ('lib-' + '-'.join(entries))
-        args = ['build-lib', str(source), '--entries' if len(entries) > 1 else '--entry',
-                *entries, '--output', str(output)]
-        if provider:
-            args += ['--core-library', str(provider)]
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(main(args), 0)
-        if len(entries) > 1:
-            manifest = json.loads((output / 'manifest.json').read_text())
-            self.assertEqual([row['entry'] for row in manifest['entries']], entries)
-        return output
-
-    def consume(self, library, source):
-        executable = self.root / 'consumer'
-        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', library, source,
-                        library / 'libvive.so', '-o', executable], check=True)
-        subprocess.run([executable], check=True)
 
     def test_native_callers_use_the_snapshot_during_generation(self):
         changes = [(self.client / 'source.vive', 'return N(v)?', 'return 0'),

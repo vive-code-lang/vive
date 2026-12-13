@@ -1,1 +1,4 @@
-module lib_scalar;pub domain N=0..10;pub run(n:N)->N{return n+1;}
+pub domain N = 0..=10
+
+pub fn run(n:N) -> v0:N
+  return N(word(n) + 1)?
