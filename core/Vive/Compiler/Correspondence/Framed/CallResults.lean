@@ -171,15 +171,14 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
 
 private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments) : Read CallOutputs := do
   let first ← checkpoint site
-  releaseInputs args.untilEntry
   let saved ← cs.signature.successResults.mapM fun f => do
     let src := cs.slot f
     if !f.live then return src
     let dst ← resultSlot site ((← typeOf src).getD (f.type.getD "word"))
     effect site "move" [src, dst]
     return dst
-  -- Keep the delivered value in its original type. The consumer's
-  -- optional conversion comes after the call's last checkpoint.
+  -- Publish the original results before releasing borrowed temporaries
+  -- and performing any conversion requested by the caller.
   let mut direct := cs.destinations
   if let (some [(_,dst)], [src]) := (direct,saved) then
     let ctx ← read
@@ -194,6 +193,7 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments)
       pure dst
     | none,_ => pure saved
   let last ← checkpoint site
+  releaseInputs args.untilEntry
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
     Issue.send ⟨f.name,h,dst⟩
   return ⟨row,first,last⟩

@@ -2,10 +2,28 @@
 import ctypes as c
 import unittest
 
-from caller import BYTE, Caller, WORD, observe
+from caller import BYTE, Caller, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_temporary_query_leaves_an_independent_loan_live(self):
+        source = """record Row value:owner
+fn find(data:&Row, query:&owner, limit:word) -> item:&owner@data
+  guard query[0] < limit
+  return &data.value
+pub fn caller(n:word):word
+  using row := Row(owner.from(n +% 10)?)
+  on fail return 9
+  hit := find(row, owner.from(n)?, 5 - n)?
+  return hit[0]
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [10, 12, 9, 9]
+        self.check_framed()
+
+        self.source.write_text(source.replace("find(row,", "find(Row(owner.from(n)?),"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_owner_allocation_saves_values_before_later_edits(self):
         fn = self.export("""fn advance(edit pos:word):word
   pos += 1

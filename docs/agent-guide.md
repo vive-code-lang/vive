@@ -769,16 +769,17 @@ pub fn inspect(serial value:word): word
   return packet.body[0]
 ```
 
-`owner.from(x, y)?` stores words in order. `owner.new(n)?` allocates `n` zero words. If the guard refuses, `make` frees `body`. Otherwise `packet` owns it until `inspect` returns. Check cheap independent conditions before allocating.
+`owner.from(x, y)?` stores words in order. `owner.new(n)?` allocates `n` zero words. On refusal `make` frees `body`. Otherwise `packet` owns it through `inspect`. Check cheap independent conditions before allocating.
 
 | Lifetime needed | Pattern |
 | --- | --- |
-| Until block exit | `using v := make(...)?`, optionally typed `v:T` or unnamed `_`. For an existing place, write `using v = make(...)?` or `using v` once live. Append `or return value` to handle one initializer. |
+| Until block exit | `using v := make(...)?` also accepts `v:T` or `_`. Use `=` for an existing place or `using v` once live. Append `or return value` for one initializer. |
+| One shared call | `f(owner.from(n)?)?` lends to `&owner`. Both exits free it. Bind it if a result borrows it. |
 | Shorter lifetime | Indent a block under `scope` or `using v`. |
 | Transferred on success | `using on fail v := make(...)?`, then `return move v` or move it into a consumer |
-| Result initialized early | `out = create(...)?` then `on fail drop(out)` before fallible work. On success leave out live. |
+| Result initialized early | `out = create(...)?` then `on fail drop(out)` before fallible work. Keep `out` live on success. |
 | Recover from subsequent refusal | `on fail return fallback`, `on fail drop(v)`, or `on fail` with an indented body |
-| One exact lifetime boundary | `drop v` or `drop(a, b)` in order. Do not also schedule a drop. |
+| End here | `drop v` or `drop(a, b)` in order, with no scheduled drop. |
 
 **Plain `using item` needs item live at disposal.** Reverse-order cleanup covers `fail`, loop exits and early returns. Return operands evaluate first. For transfer on success, `using on fail` installs `on fail drop(item)` after acquisition.
 

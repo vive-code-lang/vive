@@ -2403,6 +2403,22 @@ back. The caller drops those before invoking its failure handler. Core
 checks the required disposals. To recover an item on refusal, bind it
 to a local and pass `move item`.
 
+### Lend a fresh owner
+
+A shared `&T` input can borrow a freshly constructed owner of type `T`.
+The caller drops the owner after publishing the results. If a later
+operand or the call refuses, the same reverse-order cleanup applies
+before the caller's failure handler runs.
+
+```vive
+fn first(data:&owner):word => data[0]
+pub fn inspect(n:word):word => first(owner.from(n)?)?
+```
+
+A live result can borrow another input. If it must borrow the new
+owner, bind the owner with `using` and keep it live through the last use
+of the loan.
+
 ### Release owners on refusal
 
 A direct call can inherit the absence of refusal through local helpers

@@ -361,8 +361,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
     let prior ← get
-    let before := if f.byValue && !hint.any prior.isScalar then some prior.types else none
-    let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
+    let computed := mode.isEmpty && (computedInput arg || bits)
+    -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
+    let reader := computed && callee.mode f == .read
+    let before := if (f.byValue || reader) && !hint.any prior.isScalar then some prior.types else none
+    let temporary ← if computed && callee.mode f == .take then do
       if let some v ← eval.application? arg hint none then pure (some v)
       else
         let ty ← hint.elim (bindingType arg) pure
@@ -375,7 +378,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         | some ty => pure (ty == "word")
         | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
     let mut snap? := none
-    if captures?.isSome && before.any (·.contains v) then
+    if captures?.isSome && f.byValue && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
     if snap?.isNone && mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
@@ -396,7 +399,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
     if temporary.isSome || retained then
       let s ← get
-      unless (← placeType value).any (s.calls.canForget s.shapes) do
+      let ty ← placeType value
+      let loan := reader && (ty.bind s.calls.storageType?).any Core.Ty.isBorrowed
+      unless loan || ty.any (s.calls.canForget s.shapes) do
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
         protect owner
         owners := owners.push owner
@@ -438,7 +443,7 @@ private def unboundResult (t : Token) (name ty : String)
 
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
     (names : Std.HashMap String String) (destinations : Array String)
-    (expected : Option String) : Compile (Array String) := do
+    (expected : Option String) (release : Compile Unit) : Compile (Array String) := do
   -- A taken input returned on success still occupies the caller's original
   -- place. Stage it before tuple assignments can overwrite another result.
   let published ← success.toArray.mapM fun f => do
@@ -456,14 +461,17 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
     let dst := destinations[0]?
     let s ← get
     if let some (ty,conversion) ← callee.resultConversion? s.shapes s.calls.storageType? placeType result dst expected then
+      -- The reply is already in its slot. Conversion belongs to the caller.
+      release
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
       | .integer r => readInteger t.toSite out result r
       | .requiresCast actual => conversionError t out ty s!"'{t.tagName}' returns {visibleType (s.calls.nominalsAt t.toSite) actual}"
       return #[out]
-  if destinations.isEmpty then return published
-  for (src,dst) in published.zip destinations do publishResult t.toSite dst src
-  return destinations
+  unless destinations.isEmpty do
+    for (src,dst) in published.zip destinations do publishResult t.toSite dst src
+  release
+  return if destinations.isEmpty then published else destinations
 
 /-- Physical slots after evaluating the inputs and substituting loan origins.
     Computed owners still unwind on any refusal before entry. -/
@@ -614,10 +622,9 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       else emit t.toSite ["drop",tmp]
     emitFailure t.toSite
     mark t.toSite ok
-  unless owners.isEmpty do
-    modify fun s => {s with closing := enclosing}
-    prepared.release
+  unless owners.isEmpty do modify fun s => {s with closing := enclosing}
   publishSuccess t callee success names destinations expected
+    (if owners.isEmpty then pure () else prepared.release)
 
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do

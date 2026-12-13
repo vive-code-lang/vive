@@ -636,6 +636,9 @@ vacant on every visit. Use `drop part` after its last use in the loop.
 A loop can also pass a freshly returned value directly to a reader, as in
 `sum += weight(make_piece(i)?)?`. Each visit gives `make_piece` a vacant
 result place when the value is unanchored and permits forgetting.
+For a reader with an `&owner` input, `weight(owner.from(i)?)?` lends
+the new owner for that call. Both exits release it. Bind the owner with
+`using` if you need to keep a result that borrows it.
 
 Use `using` for an owner that should be dropped when you leave the
 block. To transfer a fresh owner straight to another procedure, put

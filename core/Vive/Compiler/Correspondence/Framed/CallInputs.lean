@@ -581,9 +581,14 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
       let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome changes actual.size held
       let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
-      let retained := saved || (f.byValue && !scope.types.contains v.actual && (← get).types.contains v.actual)
-      if retained || (c.signature.mode f == .take && Surface.Frame.computedInput arg.term) then
-        unless (← typeOf v.actual).any ((← read).calls.canForget scope.shapes) do
+      let computed := Surface.Frame.computedInput arg.term
+      let reader := computed && c.signature.mode f == .read
+      let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&
+        !scope.types.contains v.actual && (← get).types.contains v.actual)
+      if retained || (computed && c.signature.mode f == .take) then
+        let ty ← typeOf v.actual
+        let loan := reader && (ty.bind ctx.calls.storageType?).any Core.Ty.isBorrowed
+        unless loan || ty.any (ctx.calls.canForget scope.shapes) do
           let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
           owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then

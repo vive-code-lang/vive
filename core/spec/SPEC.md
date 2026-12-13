@@ -493,6 +493,9 @@ A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots
 directly, use `if try invoke f(...)`. Handwritten Core uses `call`.
+When a shared input borrows a fresh owner, the caller retains that owner.
+Core checks its disposal on both exits. A loan still backed by that owner
+prevents disposal.
 [Surface call selection](../../surface/spec/SPEC.md#physical-frame-procedures)
 
 A direct whole-frame call may propagate refusal with `?` even when
