@@ -772,11 +772,12 @@ declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) ->
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
 
-In a concrete logical body, `expand Clamp(dst, n, limit)` can be
-`Clamp(dst, n, limit)` on its own line. Use `Name()` for a fragment without
-arguments. Omit `?` because the inserted statements use the caller’s refusal
-path. Keep `expand` in reusable templates and for computed or shared names.
-A procedure of the same name takes precedence over a fragment.
+Mark a family or fragment used by another module with `pub`. For example,
+write `pub family Tables(rows)` or `pub asm fragment Shuffle(width)`.
+Prefix every fragment use with `expand`, including inside another fragment.
+For example, write `expand Clamp(dst, n, limit)` or `expand Finish()`.
+Keep calls to procedures of the same name unchanged. The fragment's
+statements use the caller's refusal path.
 
 ### Braced value functions
 

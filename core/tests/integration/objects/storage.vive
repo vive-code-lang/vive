@@ -536,7 +536,7 @@ private variant Reading = Idle | Busy n:word derive zero
 private fn Idle() -> result:Reading = Busy(7)
 
 private fn revise(edit slot:Resident<Reading>, n)
-  EditResident slot row
+  expand EditResident slot row
     drop row
     row = Busy(n)
     guard n != 7

@@ -1467,7 +1467,7 @@ in bytes and signed byte pitch.
 
 ```vive
 for i in ..rows
-  ByteWindows rows i
+  expand ByteWindows rows i
     bytes src inputs start width pitch,
     mutbytes dst outputs 0 width width
   for j in ..width
@@ -2347,7 +2347,9 @@ and value functions. If two modules publish `value`, import one with
 `left.value(x)?` or `right.value(x)?` from a line-based body.
 [Example with both calls](../core/tests/integration/typed_modules/check.py)
 
-You can publish families and fragments the same way. A local or directly
+Mark a template for export with `pub family`, `pub fragment` or
+`pub asm fragment`. The marker applies to the template name. Each
+generated declaration has its own visibility. A local or directly
 imported template takes precedence. If two public paths lead to the same
 definition, you can use it once by name. If they lead to different definitions
 with the same name, import the one you want directly. The template expands
@@ -3328,16 +3330,14 @@ fragment Count(row, size)
   row.bytes_seen += size
 
 fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
-  Count(total, size)
-  Count(rows[i], size)
+  expand Count(total, size)
+  expand Count(rows[i], size)
 ```
 
-In a logical function, write `Count(total, size)` or `Count total size`
-on its own row. Use `Name()` for a fragment without arguments. Omit
-the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure, local function or bare static binding of the same name
-takes precedence. Use `expand` for shared or computed names and in
-reusable templates.
+Write `expand Count(total, size)` on its own row. For a fragment
+without arguments, write `expand Name()`. The inserted statements
+use the caller's refusal path. An ordinary procedure call and an
+expansion can use the same name without changing each other's meaning.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later

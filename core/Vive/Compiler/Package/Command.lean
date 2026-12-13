@@ -195,10 +195,10 @@ private structure NameQueries where
   types : List String
   members : List (Ty × String)
 
-private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQueries) : NameQueries := Id.run do
+private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls := expanded.calls
-  let mut types := expanded.types
+  let mut calls : Std.HashSet String := {}
+  let mut types : Std.HashSet String := {}
   let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
@@ -221,8 +221,8 @@ private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQuerie
   return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
 
 def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
-  let queries := result.nameQueries result.expanded
-  let ⟨result,_,paths,prepared,_,localFiles,expanded⟩ := result
+  let queries := result.nameQueries
+  let ⟨result,_,paths,prepared,_,localFiles,missing⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
@@ -232,7 +232,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson queries.modules),("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("missingTemplates",toJson expanded.templates.toList),
+    ("missingTemplates",toJson missing.toList),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 

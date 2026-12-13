@@ -74,7 +74,7 @@ fn word_stride<T>(row:view<T>) -> wide:word
   width = 8
   if row.stride >= width return 1
   return 0
-fragment CountColumns total order local col position
+pub fragment CountColumns total order local col position
   static for (col, position) in order
     total += position + 1
 ''')
