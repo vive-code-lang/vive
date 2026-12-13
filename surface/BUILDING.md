@@ -441,7 +441,8 @@ of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
-public call. The `domains` object gives integer bounds or storage. The
+public call. It prints compact UTF-8 JSON with sorted object keys.
+The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
 a caller can construct each type. It also gives `payloadNames` for
 readable cases and `fieldDefaults` for public constructors. Look in

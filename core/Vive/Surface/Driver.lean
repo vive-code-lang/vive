@@ -35,7 +35,7 @@ private def dispatch (o : Options) : IO UInt32 := do
     let out ← IO.ofExcept <| result.getObjVal? "observation"
     IO.println out.compress
     if string? out "status" == some "trap" then return 1
-  | "api" => IO.println (apiStdout result)
+  | "api" => IO.println (canonicalJson result)
   | _ => IO.println result.compress
   return 0
 
