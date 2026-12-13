@@ -1,235 +1,49 @@
-import std.owned_deque (Deque, deque_append, deque_drop, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_split_off)
+import std.owned_deque (Deque, deque_append, deque_init, deque_len, deque_reserve, deque_split_off)
+import data (RingData)
 
-proc geometry in n:word mode:word ac?:word an?:word bc?:word bn?:word ok = ac an bc bn err =
-  set ac n
-  set an n
-  set bc 0
-  set bn 0
-  eq mode 0 -> done two
-two:
-  lt mode 5 -> halves partial
-halves:
-  shr an n 1
-  eq mode 4 -> asymmetric donor
-asymmetric:
-  shr an n 3
-donor:
-  sub bn n an
-  set bc bn
-  eq mode 4 -> donor_room receiver
-donor_room:
-  set bc n
-receiver:
-  eq mode 2 -> done limited
-limited:
-  set ac an
-  return ok
-partial:
-  eq mode 8 -> reserve grow
-reserve:
-  shr ac n 1
-  shr an n 3
-  sub an ac an
-  return ok
-grow:
-  eq mode 9 else done
-  set ac 0
-done:
-  return ok
-end
+instantiate RingData true
 
-proc transform<T> in a:Deque<T> b:Deque<T> n:word mode:word ok = err =
-  locals at:word suffix:Deque<T> len:word extra:word
-  lt mode 2 -> done append
-append:
-  lt mode 5 else split
-  call deque_append<T> a b -> done refused
-split:
-  lt mode 8 else reserve
-  shr at n 1
-  eq mode 5 -> open zero_cut
-zero_cut:
-  set at 0
-  eq mode 6 -> open end_cut
-end_cut:
-  set at n
-open:
-  call deque_split_off<T> a at suffix else refused
-  call deque_drop<T> b -> replace replace
-replace:
-  move suffix b
-  return ok
-reserve:
-  eq mode 8 else done
-  call deque_len<T> a len else refused
-  sub extra n len
-  call deque_reserve<T> a extra -> done refused
-done:
-  return ok
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
 
-proc fill_word in q:Deque<word> count:word base:word front:word ok = err =
-  locals i:word tag:word item:word
-  set i 0
-next:
-  lt i count else done
-  add tag base i
-  mul tag tag 2654435761
-  add tag tag 97
-  set item tag
-  lt i front -> push_front push_back
-push_front:
-  call deque_push_front<word> q item -> advanced retained
-push_back:
-  call deque_push_back<word> q item -> advanced retained
-advanced:
-  add i i 1
-  jump next
-retained:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
+# Capacity and length of the receiver, then capacity and length of the donor.
+fn geometry n mode -> ac an bc bn
+  if mode == 8 return n >> 1, (n >> 1) - (n >> 3), 0, 0
+  if mode == 9 return 0, n, 0, 0
+  if mode == 0 || mode >= 5 return n, n, 0, 0
+  if mode == 4 return n >> 3, n >> 3, n, n - (n >> 3)
+  half := n >> 1
+  cap := half
+  if mode == 2 then cap = n
+  return cap, half, n - half, n - half
 
-proc pop_word in q:Deque<word> h:word ok h err h
-  locals size:word item:word tag:word
-  call deque_len<word> q size else failed
-  mul h h 33
-  add h h size
-next:
-  call deque_pop_front<word> q item else empty
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  jump next
-empty:
-  call deque_release_empty<word> q -> done failed
-done:
-  return ok
-failed:
-  call deque_drop<word> q -> rejected rejected
-rejected:
-  return err
-end
+fn transform<T> edit a b:Deque<T>, n mode
+  if mode < 2 return
+  if mode < 5
+    deque_append(edit a b)?
+  else if mode < 8
+    cut := n >> 1
+    if mode == 6 then cut = 0
+    if mode == 7 then cut = n
+    suffix := deque_split_off(edit a, cut)?
+    drop b
+    move suffix b
+  else if mode == 8
+    size := deque_len(&a)?
+    deque_reserve(edit a, n - size)?
 
-pub proc ring_word in n:word mode:word result?:word ok = result err =
-  locals a:Deque<word> b:Deque<word> ac:word an:word bc:word bn:word front:word zero:word extra:word h:word
-  set zero 0
-  set h 7
-  call geometry n mode ac an bc bn else refused
-  call deque_init<word> a ac else refused
-  shr front an 2
-  call fill_word a an zero front else clean_a
-  call deque_init<word> b bc else clean_a
-  shr front bn 2
-  sub front bn front
-  call fill_word b bn an front else clean_b
-  call transform<word> a b n mode else clean_b
-  eq mode 8 -> refill finish
-refill:
-  sub extra n an
-  call fill_word a extra an zero else clean_b
-finish:
-  call pop_word b h -> finish_a clean_a
-finish_a:
-  call pop_word a h -> done refused
-done:
-  set result h
-  return ok
-clean_b:
-  call deque_drop<word> b -> clean_a clean_a
-clean_a:
-  call deque_drop<word> a -> refused refused
-refused:
-  return err
-end
-
-proc fill_owner in q:Deque<owner> count:word base:word front:word ok = err =
-  locals i:word tag:word item:owner tail:word
-  set i 0
-next:
-  lt i count else done
-  add tag base i
-  mul tag tag 2654435761
-  add tag tag 97
-  xor tail tag 90
-  owner.from item tag tail else refused
-  lt i front -> push_front push_back
-push_front:
-  call deque_push_front<owner> q item -> advanced retained
-push_back:
-  call deque_push_back<owner> q item -> advanced retained
-advanced:
-  add i i 1
-  jump next
-retained:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
-
-proc pop_owner in q:Deque<owner> h:word ok h err h
-  locals size:word item:owner tag:word
-  call deque_len<owner> q size else failed
-  mul h h 33
-  add h h size
-next:
-  call deque_pop_front<owner> q item else empty
-  owner.load tag item 0 else failed_item
-  mul h h 33
-  add h h tag
-  drop item
-  jump next
-empty:
-  call deque_release_empty<owner> q -> done failed
-done:
-  return ok
-failed:
-  call deque_drop<owner> q -> rejected rejected
-rejected:
-  return err
-failed_item:
-  drop item
-  call deque_drop<owner> q -> invalid invalid
-invalid:
-  return err
-end
-
-pub proc ring_owner in n:word mode:word result?:word ok = result err =
-  locals a:Deque<owner> b:Deque<owner> ac:word an:word bc:word bn:word front:word zero:word extra:word h:word
-  set zero 0
-  set h 7
-  call geometry n mode ac an bc bn else refused
-  call deque_init<owner> a ac else refused
-  shr front an 2
-  call fill_owner a an zero front else clean_a
-  call deque_init<owner> b bc else clean_a
-  shr front bn 2
-  sub front bn front
-  call fill_owner b bn an front else clean_b
-  call transform<owner> a b n mode else clean_b
-  eq mode 8 -> refill finish
-refill:
-  sub extra n an
-  call fill_owner a extra an zero else clean_b
-finish:
-  call pop_owner b h -> finish_a clean_a
-finish_a:
-  call pop_owner a h -> done refused
-done:
-  set result h
-  return ok
-clean_b:
-  call deque_drop<owner> b -> clean_a clean_a
-clean_a:
-  call deque_drop<owner> a -> refused refused
-refused:
-  return err
-end
+static for Item in [word, owner]
+  pub fn ring_{Item} n mode -> result
+    ac, an, bc, bn := geometry(n, mode)
+    h := 7
+    a := deque_init<Item>(ac)?
+    using on fail a
+      fill_{Item}(edit a, an, 0, an >> 2)?
+      b := deque_init<Item>(bc)?
+      using on fail b
+        fill_{Item}(edit b, bn, an, bn - (bn >> 2))?
+        transform(edit a b, n, mode)?
+        if mode == 8 then fill_{Item}(edit a, n - an, an, 0)?
+      pop_{Item}(move b, edit h)?
+    pop_{Item}(move a, edit h)?
+    return h

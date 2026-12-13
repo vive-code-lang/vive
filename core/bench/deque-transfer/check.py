@@ -111,18 +111,14 @@ def model(case, deny):
 def refusals(tmp):
     lib = "std.owned_deque (Deque, deque_append, deque_front, deque_split_off)"
     examples = {
-        "self-append": ("proc bad in q:Deque<word> ok = err =\n"
-                        "  call deque_append<word> q q -> yes no\nyes:\n  return ok\nno:\n  return err", "duplicate slot in call"),
-        "split-borrow": ("proc bad in q:Deque<word> tail?:Deque<word> ok = tail err =\n"
-                         "  locals p:ref<Deque<word>> held:ref<word> at:word\n  set at 0\n  ref.local p q\n"
-                         "  call deque_front<word> p held else miss\n"
-                         "  call deque_split_off<word> q at tail -> yes no\n"
-                         "yes:\n  drop held\n  drop p\n  return ok\n"
-                         "no:\n  drop held\nmiss:\n  drop p\n  return err", "'q' has a live read span or reference"),
+        "self-append": ("fn bad edit q:Deque<word>\n  deque_append(edit q q)?", "duplicate slot in call"),
+        "split-borrow": ("fn bad edit q:Deque<word> -> tail:Deque<word>\n"
+                         "  using held := deque_front(&q)?\n  return deque_split_off(edit q, 0)?",
+                         "'q' has a live read span or reference"),
     }
     for name,(body,reason) in examples.items():
         path = tmp / (name + ".vive")
-        path.write_text(f"import {lib}\n{body}\nend\n")
+        path.write_text(f"import {lib}\n{body}\n")
         result = sp.run([BIN / "vive", "check", path],capture_output=True,text=True)
         assert result.returncode == 1 and reason in result.stderr, (name,result.stderr)
     return len(examples)

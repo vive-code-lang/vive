@@ -66,12 +66,10 @@ def model(case, denied):
 def refusals(tmp):
     module = "std.owned_deque (Deque, deque_clear, deque_front, deque_truncate)"
     examples = {
-        "mandatory": ("resource Held box:owner\nproc bad in ring:Deque<Held> at:word ok = err =\n"
-                      "  call deque_truncate<Held> ring at ?\n  return ok\nend", "no implicit disposer"),
-        "borrow": ("proc bad in ring:Deque<word> ok = err =\n  locals view:ref<Deque<word>> value:ref<word>\n"
-                   "  ref.local view ring\n  call deque_front<word> view value else empty\n"
-                   "  call deque_clear<word> ring -> yes no\nyes:\n  drop value\n  drop view\n  return ok\n"
-                   "no:\n  drop value\nempty:\n  drop view\n  return err\nend", "has a live read span or reference"),
+        "mandatory": ("resource Held box:owner\nfn bad edit q:Deque<Held> at:word\n"
+                      "  deque_truncate(edit q, at)?", "no implicit disposer"),
+        "borrow": ("fn bad edit q:Deque<word>\n  using item := deque_front(&q)?\n"
+                   "  deque_clear(edit q)?", "has a live read span or reference"),
     }
     for name,(body,reason) in examples.items():
         source = tmp/(name+".vive")

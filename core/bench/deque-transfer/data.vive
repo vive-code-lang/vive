@@ -1,0 +1,31 @@
+import std.deque_storage (Deque, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+
+# Transfer records each final length. Truncation records the length before refilling.
+pub family RingData fold_length
+  places: word
+  arithmetic wrapping
+
+  static for Item owns in [(word, false), (owner, true)]
+    fn fill_{Item} edit q:Deque<Item>, count base front
+      for i in ..count
+        tag := (base + i) * 2654435761 + 97
+        static if owns
+          using on fail item := owner.from(tag, tag ^ 90)?
+        static else
+          item := tag
+        if i < front
+          deque_push_front(edit q, move item)?
+        else
+          deque_push_back(edit q, move item)?
+
+    fn pop_{Item} take q:Deque<Item> edit h
+      using on fail q
+      static if fold_length
+        h = h * 33 + deque_len(&q)?
+      while try invoke deque_pop_front(edit q, item)
+        using item
+        static if owns
+          h = h * 33 + item[0]
+        static else
+          h = h * 33 + item
+      deque_release_empty(move q)?
