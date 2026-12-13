@@ -22,7 +22,7 @@ pub fn bad(input, local:Value):Result<byte_reborrow.Word,byte_reborrow.Code>
         for name in ('read_value', 'observe', 'store', 'store_byte'):
             with self.subTest(name=name):
                 source = self.source + f'pub fn bad(data:bytes):word => byte_reborrow.{name}(data)?\n'
-                self.rejects(self.client(source), f"unexpected qualified name 'byte_reborrow.{name}'")
+                self.rejects(self.client(source), f"unknown procedure 'byte_reborrow.{name}'")
 
     def test_an_imported_edit_requires_a_mutable_borrow_and_an_edit_argument(self):
         source = self.source.replace('whole(edit input, a, b)', 'whole(input, a, b)')
