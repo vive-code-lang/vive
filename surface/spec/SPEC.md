@@ -6413,8 +6413,11 @@ The following encodings apply at every nesting level.
 | Record | Object with exactly the declared fields | `{"left":3,"ready":true}` |
 | Variant | Case name and ordered fields | `{"tag":"Err","payload":[7]}` |
 | Fixed array | Ordered elements | `[false,true]` |
+| Borrowed `host` record | Object with exactly the declared fields | `{"labels":["ok"]}` |
+| Borrowed `str` | JSON string, compared as UTF-8 bytes | `"hello"` |
+| Borrowed slice of text or host records | Ordered elements | `["a","b"]` |
 
-Use one `--inputs` token per input or a single JSON array of inputs. Bare decimal integer tokens accept the full carrier range. Inside JSON, a bare unsafe integer, quoted small integer, fractional integer, malformed decimal string or value outside the declared domain gives `S_INPUT`. Floating inputs also accept decimal literals and hexadecimal bit patterns. Quote a decimal negative zero inside JSON. A byte view takes `hex:` and a word span takes `span:`. JSON opens only copyable, forgettable aggregate representations whose fields are accessible to the caller. [Examples](../BUILDING.md#pass-inputs-to-an-entry)
+Use one `--inputs` token per input or a single JSON array of inputs. Bare decimal integer tokens accept the full carrier range. Inside JSON, a bare unsafe integer, quoted small integer, fractional integer, malformed decimal string or value outside the declared domain gives `S_INPUT`. Floating inputs also accept decimal literals and hexadecimal bit patterns. Quote a decimal negative zero inside JSON. A byte view takes `hex:` and a word span takes `span:`. By-value aggregates require copy, forget and access to their representation. A borrowed host input is an immutable snapshot for this call. Its text and nested records do not appear in `mutableBytes` or escape as results. [Examples](../BUILDING.md#pass-inputs-to-an-entry)
 
 An out-of-domain integer input reports its inclusive bounds and the nominal name visible at the call site, when available. This also applies to fields inside products and variants.
 

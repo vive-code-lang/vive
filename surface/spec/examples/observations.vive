@@ -19,3 +19,10 @@ pub fn replace(edit data:mutbytes, index:word) -> value:word ! code:word
 pub fn write_then_fault(edit data:mutbytes):word
   data[0] = 5
   fault()
+
+pub host Names labels:str[]
+pub fn mark(names:Names, edit data:mutbytes, expected:str):bool
+  data[0] = 0
+  if names.labels[0] != expected return false
+  data[0] = 1
+  return true

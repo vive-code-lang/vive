@@ -117,9 +117,23 @@ fields. To supply one array argument, wrap it in the argument list, as in
 {"status":"ok","result":{"tag":"Hit","payload":[{"count":"18446744073709551615","temp":"bits:0","flags":[true,false]}]}}
 ```
 
-JSON calls can open public representations with copy and forget permission.
-For owners and opaque layouts, write a Vive caller that handles the value
-and returns an observable result.
+A read-only host record takes an object with its declared fields. Use JSON
+strings for `str` and arrays for slices of text or host records. Reference
+reads one snapshot throughout the call. It does not run host callbacks.
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/observations.vive --entry mark \
+  --inputs '[{"labels":["ok"]},"hex:ff","ok"]'
+```
+
+```json
+{"status":"ok","result":true,"mutableBytes":[[1]]}
+```
+
+By-value JSON inputs and results need public representations with copy and
+forget permission. For owners and opaque layouts, write a Vive caller that
+handles the value and returns an observable result.
 
 ## Call a package function by its declared types
 

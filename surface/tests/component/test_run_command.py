@@ -182,6 +182,11 @@ pub fn other():word
                 self.assertEqual(run("replace", "hex:0123", "9"),
                                  dict(status="err", result=None, error=11, mutableBytes=[[42, 35]]))
                 self.assertEqual(run("write_then_fault", "hex:aa", code=1), dict(status="trap", mutableBytes=[[5]]))
+                label = "a\0é"
+                self.assertEqual(run("mark", json.dumps([{"labels": [label]}, "hex:aa", label])),
+                                 dict(status="ok", result=True, mutableBytes=[[1]]))
+                self.assertEqual(run("mark", '[{"labels":[]},"hex:aa",""]'),
+                                 dict(status="err", result=None, mutableBytes=[[0]]))
                 bad = subprocess.run([ROOT / "vive", "run", target, "--entry", "echo",
                                       "--inputs", '{"tag":"Unknown","payload":[]}'], capture_output=True, text=True)
                 self.assertNotEqual(bad.returncode, 0)

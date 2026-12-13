@@ -35,6 +35,29 @@ def Argument.ofJson (s : Slot) (v : Json) (names : String → Option String := f
       | .num ⟨0,_⟩ => "0"
       | _ => v.compress
 
+private def fieldsOfJson (name : String) (v : Json) (fields : List Core.Field)
+    (read : String → Ty → Json → Result α) : Result (List α) := do
+  let .obj obj := v | throw s!"{name} expects an object"
+  let values ← fields.mapM fun f => do
+    let some item := Surface.Driver.field? v f.name | throw s!"{name} needs field '{f.name}'"
+    read (name ++ "." ++ f.name) f.ty item
+  unless obj.size == fields.length do throw s!"{name} contains an unknown field"
+  return values
+
+/-- Build immutable snapshots in declaration order for the host-value binder. -/
+private partial def hostInput (rs : List Record) (name : String) (t : Ty) (v : Json) : Result HostInput := do
+  match t with
+  | .host .text =>
+    let .str text := v | throw s!"{name} expects text"
+    return .text text
+  | .host (.slice e) =>
+    let .arr xs := v | throw s!"{name} expects an array"
+    return .slice (← xs.toList.mapIdxM fun i x => hostInput rs s!"{name}[{i}]" (.host e.type) x)
+  | .host (.record id) =>
+    let r := (rs.find? (·.name == id)).get!
+    return .record id (← fieldsOfJson name v r.fields (hostInput rs))
+  | _ => return (← Argument.ofJson {name,ty := t} v).input
+
 private partial def ofJson (rs : List Record) (names : String → Option String) (name : String) (t : Ty) (v : Json) : Result Reference.Value := do
   if let .array n elem := t then
     let .arr xs := v | throw s!"{name} expects an array"
@@ -42,13 +65,9 @@ private partial def ofJson (rs : List Record) (names : String → Option String)
     return .record (← xs.toList.mapIdxM fun i x => ofJson rs names s!"{name}[{i}]" elem x)
   if let .named id args := t then
     let r := (rs.find? (·.name == id)).get!
-    let .obj obj := v | throw s!"{name} expects an object"
     if r.cases.isEmpty then
-      let fields ← (r.fieldsAt args).mapM fun f => do
-        let some item := Surface.Driver.field? v f.name | throw s!"{name} needs field '{f.name}'"
-        ofJson rs names (name ++ "." ++ f.name) f.ty item
-      unless obj.size == fields.length do throw s!"{name} contains an unknown field"
-      return .record fields
+      return .record (← fieldsOfJson name v (r.fieldsAt args) (ofJson rs names))
+    let .obj obj := v | throw s!"{name} expects an object"
     let some (.str label) := Surface.Driver.field? v "tag" | throw s!"{name} expects a variant tag"
     let some tag := r.cases.findIdx? (·.1 == label) |
       throw <| s!"{name} has no case '{label}'. Expected one of " ++ ", ".intercalate (r.cases.map Prod.fst)
@@ -81,11 +100,13 @@ private partial def encoded (rs : List Record) (t : Ty) (v : Reference.Value) : 
   let payload ← ((r.caseFields args n.toNat).zip vs).mapM fun ((f,_),x) => encoded rs f.ty x
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
+private def borrowed (t : Ty) := t.isMemoryView || t.isHostBorrow
+
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
 def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
   let entry ← prepareHostEntry p root true
   let d := entry.proc.decl
-  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && s.ty.isMemoryView)
+  let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && borrowed s.ty)
   if !objects.isEmpty then
     let public_ := entry.program.records.filter (·.canOpenFrom none)
     for s in objects do
@@ -102,6 +123,9 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Opti
   unless live.length == inputs.size do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.size)
   entry.bindWith inputs.toList fun s v regions => do
     let s := {s with name := label s.name}
+    if s.ty.isHostBorrow then
+      let input ← hostInput entry.program.records s.name s.ty v
+      return ← bindHostInput entry.program s.ty input regions
     if s.ty.isScalar || s.ty.isMemoryView then
       let arg ← Argument.ofJson s v names
       return ← arg.input.bindAtom s.ty regions
@@ -110,16 +134,20 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Opti
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
 def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000) :
     Result Json := do
-  let (stop,mem) ← entry.invoke bound.1 {} fuel bound.2
   let d := entry.proc.decl
-  let flags := d.args.filterMap fun s => if s.ty.isByteView then some s.ty.isExclusiveView else none
-  let regions := mutableRegions flags (mem.regions.drop entry.program.byteData.size)
+  -- Nested host strings also occupy byte regions. Remember each mutable input's own region.
+  let args := d.args.zipIdx
+  let outputs := args.filterMap fun (s,i) => do
+    guard s.ty.isExclusiveView
+    let .byteView view ← bound.1[i]! | none
+    return view.region
+  let (stop,mem) ← entry.invoke bound.1 {} fuel bound.2
+  let regions := outputs.toArray.map fun r => mem.regions[r]!.data.map UInt8.toNat
   match stop with
   | .fault _ =>
     return Json.mkObj ([("status",toJson "trap")] ++ (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
   | .returned ok slots =>
-    let args := d.args.zipIdx
-    let results := d.hostResults (vacantParams args) (!·.isMemoryView)
+    let results := d.hostResults (vacantParams args) (!borrowed ·)
     let read := fun (s : Slot) i => do encoded entry.program.records s.ty (← Reference.liveAt slots i)
     let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
     let label := d.hostLabel
