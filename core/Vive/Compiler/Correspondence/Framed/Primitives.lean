@@ -28,7 +28,7 @@ private def needsPlace (key : String) : Read Bool := do
 def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
   let skip := if store.isSome then 1 else 0
   let c ← read
-  if callee.frame.entry.length != callee.frame.formals.length then return
+  unless callee.slotsOnly do return
   let formals := callee.frame.formals.drop skip
   let mut evidence := c.calls.residentEvidence callee (← store.mapM nameType).join
   for (f, key) in formals.zip args do
