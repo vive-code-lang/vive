@@ -5424,7 +5424,7 @@ pub fn norm3(a b c:word):word !{spawn}
 <a id="s-task-002"></a>
 #### S-TASK-002 - Disjoint mutable byte windows
 
-Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Empty windows are valid. Shared readers can overlap one another.
+Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid. Shared readers can overlap one another.
 
 For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 

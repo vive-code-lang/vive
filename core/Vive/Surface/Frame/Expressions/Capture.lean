@@ -95,6 +95,18 @@ private def intervalLength (site : Site) (first stop : String) (inclusive : Bool
 
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
 
+/-- Reading a fixed-width coordinate converts it to a fresh word. The
+    same named cut needs one shared conversion up to the next edit. -/
+private def coordinate (eval : Expr → Compile String) (e : Expr) (saved : WindowCaptures) :
+    Compile (String × WindowCaptures) := do
+  let .name n := e | return (← eval e, saved)
+  let st ← get
+  let place := st.path n.text
+  unless st.types[place]?.any st.shapes.fixedInteger do return (← eval e, saved)
+  if let some cast := saved[(place,1)]? then return (cast, saved)
+  let cast ← eval e
+  return (cast, saved.insert (place,1) cast)
+
 /-- Adjacent windows must share the captured cut, including its stride.
     Any editing operand between them ends that sharing. -/
 def windowBounds (eval : Expr → Compile String) (first count : Expr)
@@ -103,9 +115,9 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
   let mut bounds := #[]
   let mut scales := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
-    let src ← if let some stop := e.windowEnd? then do
-      intervalLength e.site bounds[0]! (← eval stop) e.inclusiveEnd
-    else eval e
+    let (value,next) ← coordinate eval (e.windowEnd?.getD e) saved
+    saved := next
+    let src ← if e.windowEnd?.isSome then intervalLength e.site bounds[0]! value e.inclusiveEnd else pure value
     if mayEdit e then saved := {}
     let mut bound := src
     if keep && src.toNat?.isNone then

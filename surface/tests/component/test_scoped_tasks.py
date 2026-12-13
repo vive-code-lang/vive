@@ -72,6 +72,23 @@ pub fn run():word !{spawn}
 """)
         self.assertEqual(self.result(), {'status': 'ok', 'result': 23})
 
+    def test_edit_between_windows_invalidates_a_converted_cut(self):
+        self.program.write_text("""domain Cut = 0..=9
+fn next(edit n:Cut):word
+  n = n + 1
+  return 0
+fn size(data:bytes offset:word):word
+  return data.len + offset
+pub fn run():word !{spawn}
+  data := "abcdefgh"
+  pos := Cut(2)
+  scope
+    a := spawn size(data[..pos], next(edit pos)?)?
+    b := foreground size(data[..pos], 0)?
+    return (await a) *% 10 +% b
+""")
+        self.assertEqual(self.result(), {'status': 'ok', 'result': 23})
+
     def test_observations_follow_lexical_scope_and_control_flow(self):
         for old, new, reason in (
             ('h := await hundreds', 'h := hundreds', 'await hundreds'),
@@ -112,6 +129,8 @@ pub fn run():word !{spawn}
                 ((0, 2, 2), 'LLLJJJ 71133338 1 0 204'),
             ]
             self.native(form, rows, '-DPARTITION')
+        bounded = 'pub domain Cut = 0..=63\n' + source.replace('low high:word', 'low high:Cut')
+        self.native(bounded, [((0, 1, 3), 'LLLJJJ 71223338 1 0 123')], '-DPARTITION')
         overlap = source.replace('[low..high]', '[low..]')
         self.native(overlap, [((0, 1, 3), '70000008 0 99 99')], '-DPARTITION')
 
