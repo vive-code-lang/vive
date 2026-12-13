@@ -1,0 +1,41 @@
+fragment Bump n
+  if n == 0 goto skipped
+  n +%= 1
+  inside:
+  n +%= 2
+
+fn advance(value:word):word
+  n := value
+  if n == 1 goto inside
+  expand Bump n
+  skipped:
+  return n
+
+fragment Digit x ascii
+  divmod next digit x 10 ?
+  static if ascii
+    bytes.load byte "0123456789" digit ?
+    dst = byte
+  static else
+    dst = digit
+
+fn count(x:word):word
+  let dst:word
+  expand Digit x true
+  return dst + next
+
+fn low(x:word):word
+  let dst:word
+  expand Digit x false
+  return dst
+
+fragment Sum
+  total:word := count(37)? + low(26)?
+
+fn main():word
+  a := advance(0)?
+  b := advance(1)?
+  c := advance(2)?
+  guard a == 0, b == 3, c == 5
+  expand Sum
+  return total

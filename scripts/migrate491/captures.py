@@ -1,4 +1,4 @@
-"""Expose the caller places and workers used by checked draft fragment expansions."""
+"""Expose the places and syntax shared by checked draft fragment expansions."""
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -12,17 +12,25 @@ class Fragment:
     bound: set = field(default_factory=set)
     rebound: set = field(default_factory=set)
     slots: set = field(default_factory=set)
-    workers: set = field(default_factory=set)
+    syntax: set = field(default_factory=set)
+    scratch: set = field(default_factory=set)
+    shared: set = field(default_factory=set)
+    labels: dict = field(default_factory=dict)
+    declared: dict = field(default_factory=dict)
     inputs: set = field(default_factory=set)
     conflicts: set = field(default_factory=set)
 
-    def observe(self, slots, workers, written, forwarded):
+    def share(self, names):
+        self.inputs.update(names - self.bound)
+        self.syntax.update(names)
+
+    def observe(self, slots, syntax, written, forwarded):
         self.conflicts.update(self.rebound & forwarded & slots)
-        required = ((written | forwarded) & (slots | workers)) - self.bound
-        changed = bool(required - self.inputs or slots - self.slots or workers - self.workers)
+        required = ((written | forwarded) & (slots | syntax)) - self.bound
+        changed = bool(required - self.inputs or slots - self.slots or syntax - self.syntax)
         self.inputs.update(required)
         self.slots.update(slots)
-        self.workers.update(workers)
+        self.syntax.update(syntax)
         return changed
 
 
@@ -43,15 +51,23 @@ def _expose(fragment, src, row, rows, gaps):
     for name in sorted(fragment.conflicts):
         src.review(row[0].start, f"the draft selected the caller's place {name}. "
                    f"Rename the fragment input {name} and pass the caller's place separately.")
+    first = next(i for i, t in enumerate(row) if t.text == "fragment") + 2
+    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
+    if fragment.scratch:
+        has_locals = end < len(row) and [t.text for t in row[end+1:]] != [".."]
+        prefix = " " if has_locals else " local "
+        src.replace(row[-1].end, row[-1].end, prefix + " ".join(sorted(fragment.scratch)), order=2)
     names = sorted(fragment.inputs)
     if not names:
         return
-    first = next(i for i, t in enumerate(row) if t.text == "fragment") + 2
-    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
+    for name in names:
+        token = fragment.labels.get(name) or fragment.declared.get(name)
+        if token:
+            src.replace(token.start, token.end, "{" + name + "}")
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
-    inputs = [("syntax " if name in fragment.workers else "place ") + name for name in names]
+    inputs = [("syntax " if name in fragment.syntax else "place ") + name for name in names]
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
@@ -67,6 +83,94 @@ def operands(op):
     # A frame window contains its base, offset and count.
     arguments = set(op["words"][1:]) - set(op["targets"])
     return {n for arg in arguments for n in re.split(r"[\[\],]", arg)}
+
+
+def worker_sites(files):
+    for src in files.values():
+        for pos, (target, (name, formals)) in src.trace("worker"):
+            yield (target, f"{src.path}:{src.position(pos)[0]}"), name, formals
+
+
+def _write_site(src, slot):
+    file, (row, col) = slot["site"]
+    path, line, _ = src.authored(file, row, col)
+    return f"{path}:{line}"
+
+
+def _targets(ws):
+    if ws[0] == "jump":
+        return ws[1:]
+    for marker in ("->", "else"):
+        if marker in ws:
+            return ws[ws.index(marker)+1:]
+    return ()
+
+
+def _owners(files, owner, words):
+    locals_, labels, assignments = defaultdict(dict), defaultdict(dict), defaultdict(dict)
+    for src in files.values():
+        for event, index in (("frame_local", locals_), ("frame_label", labels)):
+            for pos, (path, (proc, name)) in src.trace(event):
+                key = src.locate(path), proc.partition("<")[0]
+                index[key][name] = owner.get(f"{src.path}:{src.position(pos)[0]}")
+        for pos, slot in src.trace("assignments"):
+            site = _write_site(src, slot)
+            if not slot["lexical"] and "=" not in words.get(site, ()):
+                header = f"{src.path}:{src.position(pos)[0]}"
+                assignments[header][slot["name"]] = owner.get(site)
+        for pos, name in src.trace("frame_handler"):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            if (f := owner.get(site)) and name in words[site] and name not in f.labels:
+                f.share({name})
+    return locals_, labels, assignments
+
+
+def _frame(proc, facts):
+    # Core can locate all slots at the frame's first command. The
+    # declaration and first-write events preserve each slot's source.
+    locals_, labels, assignments = facts
+    key = proc["origin"], proc["sourceName"]
+    introduced = assignments[proc["location"]] | locals_[key]
+    slots = {s["name"]: introduced.get(s["name"]) for s in proc["locals"]}
+    return {s["name"]: None for s in proc["args"]} | slots, labels[key]
+
+
+def _observe_slots(op, fragment, written, slots, labels):
+    outer = set()
+    for name in operands(op) & slots.keys():
+        home = slots[name]
+        if home is not fragment:
+            outer.add(name)
+            if home:
+                home.shared.add(name)
+        elif home and name in written and name not in home.bound:
+            home.scratch.add(name)
+    for name in _targets(op["words"]):
+        target = labels.get(name)
+        if fragment is target:
+            continue
+        if fragment and name in written:
+            fragment.share({name})
+        if target and name in target.labels:
+            target.share({name})
+    return outer
+
+
+def _locals(files, fragments, owner):
+    for f in fragments:
+        # Keep a destination visible when one caller supplies or reads
+        # it. A loan, for instance, may be introduced by buffer.borrow.
+        shared = (f.scratch & (f.slots | f.shared)) | (f.declared.keys() & f.shared)
+        f.bound.difference_update(shared)
+        f.share(shared)
+        f.scratch.difference_update(shared)
+        f.bound.update(f.scratch)
+    # Physical writes introduce private scratch without a declaration in
+    # the caller. Let the assignment rule allocate the remaining slots.
+    for src in files.values():
+        slots = src.trace("assignments")
+        slots[:] = [(pos, slot) for pos, slot in slots
+                    if not ((f := owner.get(_write_site(src, slot))) and slot["name"] in f.scratch)]
 
 
 def rewrite(files, sdk=()):
@@ -97,10 +201,16 @@ def rewrite(files, sdk=()):
                 owner[site] = active
                 labels = [t.text for t in row]
                 words[site] = set(labels)
-                if ":=" in labels:
-                    active.bound.update(labels[:labels.index(":=")])
-                elif labels[0] == "let":
-                    active.bound.update(labels[:labels.index("=")] if "=" in labels else labels)
+                if len(labels) == 2 and labels[1] == ":":
+                    active.labels[labels[0]] = row[0]
+                elif ":=" in labels or labels[0] == "let":
+                    end = next((i for i, t in enumerate(row) if t.text in ("=", ":=")), len(row))
+                    for i, token in enumerate(row[:end]):
+                        name = token.text
+                        if name not in active.bound:
+                            typed = i+1 < end and row[i+1].text == ":"
+                            active.declared[name] = token if typed else None
+                            active.bound.add(name)
             elif site in fragments and any(t.text == "fragment" for t in row[:2]):
                 active, margin = fragments[site], row[0].column
             else:
@@ -120,19 +230,24 @@ def rewrite(files, sdk=()):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name)
 
-    declarations = {(target, f"{src.path}:{src.position(pos)[0]}"): name
-                    for src in files.values() for pos, (target, name) in src.trace("worker")}
+    facts = _owners(files, owner, words)
+    declarations = {key: (name, owner.get(key[1]), formals)
+                    for key, name, formals in worker_sites(files)}
     origins = {src: dict(src.bindings["origins"]) for src in files.values()}
     for src in files.values():
         # A caller can compile a local worker written in an imported fragment.
-        workers = {p["name"]: (name, owner.get(p["location"])) for p in src.procedures
-                   if (name := declarations.get((p["sourceName"], p["location"])))}
+        workers = {p["name"]: binding for p in src.procedures
+                   if (binding := declarations.get((p["sourceName"], p["location"])))}
         for proc in src.procedures:
-            slots = {s["name"]: owner.get(s["at"]) for s in proc["args"] + proc["locals"]}
+            _, home, formals = workers.get(proc["name"], (None, None, ()))
+            slots, labels = _frame(proc, facts)
             for op in proc["body"]:
                 site = op["location"]
-                if fragment := owner.get(site):
-                    outer = {n for n in operands(op) if n in slots and slots[n] is not fragment}
+                fragment = owner.get(site)
+                outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
+                if fragment:
+                    if fragment is home:
+                        outer.difference_update(formals)
                     called = {workers[target][0] for target in op["targets"]
                               if target in workers and workers[target][1] is not fragment}
                     provider = rows[site][0]
@@ -141,14 +256,29 @@ def rewrite(files, sdk=()):
                                       if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
+    _locals(files, fragments.values(), owner)
     # A nested call also needs any caller bindings forwarded implicitly.
     pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
         for site in inner.callers:
             if (outer := owner.get(site)) and outer.observe(
-                    inner.slots, inner.workers, words[site], forwarded[site] | inner.inputs):
+                    inner.slots, inner.syntax, words[site], forwarded[site] | inner.inputs):
                 pending.append(outer)
+    for _, home, formals in declarations.values():
+        if home:
+            home.syntax.update(home.inputs.intersection(formals))
+    # Static substitution can bind a name supplied in an expression.
+    # An ordinary use of that same name still needs the caller's place.
+    for src in files.values():
+        for line, name in src.trace("fragment_binder"):
+            site = f"{src.path}:{line}"
+            f = owner.get(site)
+            if f and name in words[site] and name not in f.bound:
+                if name in f.inputs:
+                    f.syntax.add(name)
+                else:
+                    f.scratch.add(name)
     for site, fragment in fragments.items():
-        if fragment.inputs or fragment.conflicts:
+        if fragment.inputs or fragment.conflicts or fragment.scratch:
             _expose(fragment, *rows[site], rows, gaps)

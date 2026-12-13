@@ -4,7 +4,7 @@ from itertools import groupby
 from pathlib import Path
 import re
 
-from .captures import Fragment, insert_inputs, operands
+from .captures import Fragment, insert_inputs, operands, worker_sites
 from .draft import _run
 
 
@@ -41,8 +41,7 @@ def _apply(src, row, gap, before, after, slots, rebound):
 
 def _observations(files, calls):
     # Map a checked target to the caller's name for it, including closures.
-    aliases = {(target, f"{src.path}:{src.position(pos)[0]}"): name
-               for src in files.values() for pos, (target, name) in src.trace("worker")}
+    aliases = {key: name for key, name, _ in worker_sites(files)}
     workers = {p["name"]: aliases.get((p["sourceName"], p["location"]), p["sourceName"].rsplit(".", 1)[-1])
                for src in files.values() for p in src.procedures}
     bodies = {}
@@ -110,5 +109,5 @@ def bind(files, signature):
                     src.review(src.offset(call), f"draft {selected['name']} called your {worker}. "
                                "Put that calculation in a local fragment with an explicit syntax input.")
             expansions.append(Fragment(callers={f"{src.path}:{call}"}, slots=slots[str(path)],
-                                       inputs=added, workers=workers))
+                                       inputs=added, syntax=workers))
     return expansions

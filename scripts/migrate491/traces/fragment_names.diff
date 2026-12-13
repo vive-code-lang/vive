@@ -1,0 +1,30 @@
+--- a/core/Vive/Surface/Frame/Emit.lean
++++ b/core/Vive/Surface/Frame/Emit.lean
+@@ -191,4 +191,10 @@
+ /-- Introduce a lexical name after its backing slot has been selected. -/
+ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
++  if n == name.text then
++    let s ← get
++    let site := Lean.toJson (s.cursor.path, name.line, name.column)
++    let key := Lean.toJson (s.cursor.path, s.procedure, n)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_local", site, key]).compress)
++    pure ()
+   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
+   modify fun s => {s with
+--- a/core/Vive/Surface/Frame/Statements.lean
++++ b/core/Vive/Surface/Frame/Statements.lean
+@@ -115,4 +115,6 @@
+     let label ← name
+     expect ";"
++    let site := Lean.toJson ((← get).cursor.path, label.line, label.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_handler", site, Lean.toJson label.text]).compress)
+     installRecovery label.text
+   else recoveryHandler t.toSite (scopedBody statement)
+@@ -243,4 +245,7 @@
+       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
+       let labels := (n.text,aliases) :: s.labelPlaces
++      let site := Lean.toJson (s.cursor.path, n.line, n.column)
++      let key := Lean.toJson (s.cursor.path, s.procedure, n.text)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_label", site, key]).compress)
+       let cleanup := if s.closing.isEmpty then s.labelCleanup
+         else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup

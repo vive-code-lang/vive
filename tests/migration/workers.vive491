@@ -3,6 +3,9 @@ fragment Count(dst)
   dst = clz(1)
 fragment Nested
   expand Count score
+fragment Adjust argument local bump
+  bump := fn(x y:word) => x + y + offset
+  adjusted = bump(argument, y)?
 fn first():word
   let score:word
   expand Nested
@@ -12,4 +15,7 @@ fn main():word
   clz := fn(x:word) => x + offset
   let score:word
   expand Nested
-  return first()? * 1000 + score
+  y := 3
+  let adjusted:word
+  expand Adjust score
+  return first()? * 1000 + adjusted

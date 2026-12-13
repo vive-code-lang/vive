@@ -1,10 +1,11 @@
 --- a/core/Vive/Surface/Frame/Closure.lean
 +++ b/core/Vive/Surface/Frame/Closure.lean
-@@ -50,6 +50,8 @@
+@@ -50,6 +50,9 @@
  private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
      (moveAll : Bool) : Compile Unit := do
 +  let site := Lean.toJson ((← get).cursor.path, t.line, t.column)
-+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", site, Lean.toJson (target, t.text)]).compress)
++  let binding := Lean.toJson (target, t.text, c.frame.formals.map (·.name))
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", site, binding]).compress)
    let mut actuals := #[]
    for cap in captures do
      let actual ← if cap.mode == .take || moveAll then do
