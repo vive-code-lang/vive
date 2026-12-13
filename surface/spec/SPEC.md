@@ -2512,16 +2512,18 @@ the path at each use. If the fragment changes `i`, later uses see the new
 index. Copy `i` to a separate local before expansion to keep the selection
 fixed. Ordinary field permissions and bounds checks apply at each use.
 
-A declaration family or statement fragment can give trailing text
-parameters defaults with `=`.
+A declaration family or statement fragment can give trailing parameters
+defaults with `=`.
 For example, `family Pool Entry Fresh=(Entry(..0))` lets the caller
 write `instantiate Pool Row` or `instantiate Pool Row (new_row()?)`.
 Defaults use the same text arguments as an instantiation. The reader
 binds explicit operands first and expands the omitted suffix from left
 to right. A default can refer to an earlier parameter, including one
 that used its own default. Required parameters precede defaulted ones.
-An explicit `..` forwards names across the whole parameter list, including
-parameters with defaults. Statement fragments keep their required inputs.
+A single `..` covers the inputs between the explicit prefix and suffix.
+It forwards required names and uses the declared defaults of optional
+inputs. A same-named caller place cannot override a default. To supply
+the last input explicitly, write `instantiate Pool(.., (new_row()?))`.
 
 The expansion retains parentheses, quoted literals and normal name
 visibility. A constructor in a default runs only where the generated
@@ -2534,7 +2536,7 @@ For example, the same fragment can update a record or a selected field of
 a mutable view.
 
 ```text
-fragment Count(row)
+fragment Count(place row)
   row.visits += 1
 ```
 

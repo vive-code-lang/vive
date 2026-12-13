@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lines.Bindings
+import ViveProofs.Parser.Family.Lines.Defaults
 import ViveProofs.Parser.Family.Named.Source
 import ViveProofs.Grammar.Lexer.Locations
 
@@ -130,14 +130,18 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
   induction h with
   | empty => simp [Written]
   | more first _ ih =>
-    obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
-    exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
+    unfold Declared.Inserted at first
+    split at first
+    · obtain ⟨_,_,line,rfl⟩ := first
+      exact List.forall_mem_cons.mpr ⟨line,ih⟩
+    · obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
+      exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
 
-private theorem defaults (h : Declared.Defaults s env fs xs) : Written (xs.map (·.text)) := by
-  induction fs generalizing env xs with
+private theorem defaults (h : Declared.Defaults s fs xs) : Written (xs.map (·.text)) := by
+  induction fs generalizing xs with
   | nil => cases h; simp [Written]
   | cons _ _ ih =>
-    obtain ⟨_,_,line,_,rest,rfl⟩ := h
+    obtain ⟨_,⟨_,_,line,rfl⟩,_,rest,rfl⟩ := h
     exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
 
 private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
@@ -157,11 +161,18 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : St
     exact Written.append (Written.append (fun _ hit => all _ (List.mem_of_mem_take hit)) (inserts body))
       (fun _ hit => all _ (List.mem_of_mem_drop hit))
 
-theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
+private theorem inputs (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
+    Environment u.bindings ∧ Omitted u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
   rw [eq]
-  exact environment _ (arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span)))
+  exact bound_single (arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span)))
+
+theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
+    Environment u.bindings := (inputs doc).1
+
+theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) path row n u) :
+    Omitted u := (inputs doc).2
 
 /-- Captures created by a forwarded name contain a complete operand
     from the same grammar as the caller's explicit arguments. -/

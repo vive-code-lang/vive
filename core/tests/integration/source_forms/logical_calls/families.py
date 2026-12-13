@@ -180,7 +180,7 @@ pub fn caller(x:word) -> left right good:word
         escaped = """record Box value:word derive copy forget
 fragment Lend(item)
   return &item
-fn box(value:word) -> b:Box = Box(value)
+fn box(value:word) -> b:Box => Box(value)
 pub fn caller(source:&Box) -> ref:&Box@source
   expand Lend(box(source.value)?)
 """
@@ -323,6 +323,26 @@ pub fn caller(on:word) -> count first second:word
 """, [WORD])
         assert observe(fn, 0) == (3, 25, 4)
         assert observe(fn, 1) == (5, 25, 9)
+        self.check_framed()
+
+    def test_forwarding_preserves_template_defaults(self):
+        fn = self.export("""family Add(name, term=7, result=(term +% 2))
+  fn name():word => result
+instantiate Add(base, ..)
+
+fragment Store(place dst, inc, value=inc, syntax total=(value +% inc))
+  dst = total
+
+pub fn caller(inc:word) -> a b c:word
+  value := 101
+  total := 205
+  let dst:word
+  expand Store(..)
+  first := dst
+  expand Store(.., value)
+  return first, dst, base()?
+""", [WORD])
+        assert observe(fn, 3) == (6, 101, 9)
         self.check_framed()
 
     def test_fragment_index(self):

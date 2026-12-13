@@ -2253,7 +2253,7 @@ The loop supplies its own amounts and skips the zero row.
 
 ```vive
 family Step(name, amount=1)
-  fn step_{name}(n:word) -> result:word = n + amount
+  fn step_{name}(n:word) -> result:word => n + amount
 
 instantiate Step(one)
 static for name amount in [small 1, same 0, large 2]
@@ -2268,7 +2268,10 @@ Each use of `Fresh` in the generated code evaluates that expression.
 
 Statement fragments also accept trailing defaults. A default can
 use earlier parameters. For a value input such as `n`,
-it uses the value saved when the fragment started.
+it uses the value saved when the fragment started. In both templates,
+`..` supplies required names and keeps optional defaults. In the loop
+above, `instantiate Step(..)` would use 1 on every selected row.
+Pass `instantiate Step(.., amount)` to use the row’s amount.
 
 Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
 `Cases` inside a procedure. With one column, give its name and the

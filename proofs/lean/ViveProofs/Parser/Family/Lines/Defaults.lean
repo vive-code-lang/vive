@@ -1,115 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lines.Projection.Selection
+import Vive.Surface.Frame.Family.Named
+import ViveProofs.Parser.Family.Lines.Bindings
 
-/-! A scoped default may replace a capture name by its private spelling.
-    The original substitution never drops a newline since it only
-    replaces identifier tokens. A second substitution remains on one line. -/
+/-! Defaults use the preceding parameters' final spellings, including
+    private capture names. Each marked substitution preserves one row. -/
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame
 open DeclarationFamily (Operand Use)
-open Diagnostics.Substitution (parts parts_source text_eq identifier Segment)
-
-private theorem token_clean {c : Char} {cs : List Char}
-    (h : (Diagnostics.Substitution.token q env c cs).value? = some v) : '\n' ∉ (Diagnostics.Substitution.token q env c cs).original := by
-  have tail : '\n' ∉ cs.takeWhile identifier := by
-    clear h
-    induction cs with
-    | nil => simp
-    | cons x xs ih =>
-      by_cases q : x = '\n'
-      · subst x; have no : identifier '\n' = false := by decide
-        simp [no]
-      · cases e : identifier x <;> simp [e,Ne.symm q,ih]
-  have neq : '\n' ≠ c := by
-    rintro rfl
-    have no : '\n'.isAlpha = false := by decide
-    simp [Diagnostics.Substitution.token,no] at h
-  simp only [Diagnostics.Substitution.token] at h ⊢
-  repeat' first | split | solve | simp_all
-
-private theorem parts_clean (env : Substitution.Bindings) (cs : List Char)
-    (m : p ∈ parts env cs q) (h : p.value? = some v) : '\n' ∉ p.original := by
-  fun_induction parts env cs q
-  · simp [parts] at m
-  · rename_i c xs part ih
-    rw [parts,List.mem_cons] at m
-    rcases m with rfl|later
-    · exact token_clean h
-    · exact ih later
-
-private theorem original (h : Single (Substitution.text src env)) : Single src := by
-  rw [text_eq] at h
-  intro bad
-  rw [←parts_source env src.toList] at bad
-  obtain ⟨p,mem,non⟩ := List.mem_flatMap.mp bad
-  cases pick : p.value? with
-  | none => exact h (List.mem_flatMap.mpr ⟨p,mem,by simpa [Segment.output,pick] using non⟩)
-  | some v => exact parts_clean _ _ mem pick non
-
-private def SingleDefault (x : Operand) :=
-  ∀ src, x.default? = some src → x.begin_.pos = x.last.pos → Single src
-
-private theorem given (h : Declared.Chosen p sep params s xs t) : ∀ x ∈ xs, SingleDefault x := by
-  induction h with
-  | nil => simp
-  | cons _ one _ rest =>
-    refine List.forall_mem_cons.mpr ⟨?_,rest⟩
-    intro _ _ bad
-    rw [one.2] at bad
-    exact (Nat.ne_of_lt one.progress.2 bad).elim
-
-private theorem defaults (h : Declared.Defaults s env fs xs) : ∀ x ∈ xs, SingleDefault x := by
-  induction fs generalizing env xs with
-  | nil => cases h; simp
-  | cons _ _ ih =>
-    obtain ⟨src,eq,one,_,more,rfl⟩ := h
-    refine List.forall_mem_cons.mpr ⟨?_,ih more⟩
-    intro value v _
-    have same : value = src := Option.some.inj (v.symm.trans eq)
-    subst value
-    split at one
-    · exact one
-    · exact original one
-
-private theorem inserts (h : Declared.Inserts origin gap fs xs) (wide : gap.last.pos = gap.begin_.pos + 1) :
-    ∀ x ∈ xs, SingleDefault x := by
-  induction h with
-  | empty => simp
-  | more one _ ih =>
-    refine List.forall_mem_cons.mpr ⟨?_,ih⟩
-    obtain ⟨_,_,rfl⟩ := one
-    intro _ _ bad
-    change gap.begin_.pos = gap.last.pos at bad
-    omega
-
-private theorem arranged (h : Declared.Arranged origin p fs s xs t) :
-    ∀ x ∈ xs, SingleDefault x := by
-  unfold Declared.Arranged at h
-  split at h
-  · dsimp only [Declared.Positional] at h
-    split at h
-    · obtain ⟨_,_,one,tail,rfl⟩ := h
-      exact List.forall_mem_append.mpr ⟨given one,defaults tail⟩
-    · exact given h
-  · contradiction
-  · obtain ⟨_,raw,_,_,_,_,wide,more,rfl⟩ := h
-    have all := given raw
-    exact List.forall_mem_append.mpr
-      ⟨List.forall_mem_append.mpr ⟨fun _ m => all _ (List.mem_of_mem_take m), inserts more wide⟩,
-        fun _ m => all _ (List.mem_of_mem_drop m)⟩
 
 def Omitted (u : Use) := ∀ x ∈ u.omitted, Single x.2
-
-theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) path source n u) : Omitted u := by
-  obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
-  rw [eq]
-  intro x m
-  simp only [DeclarationFamily.bound] at m
-  obtain ⟨v,have_,hit⟩ := List.mem_filterMap.mp m
-  cases b : v.default? <;> simp [b] at hit
-  obtain ⟨pos,rfl⟩ := hit
-  exact arranged hs v have_ _ b pos.2
 
 theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   unfold Omitted DeclarationFamily.Use.scoped
@@ -135,5 +34,28 @@ theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
   dsimp only
   rw [marking]
   exact prev.insert _ (substituted_text (srcs _ mem) (preceding prev))
+
+theorem bound_single {name : String} {args : List Operand} (all : Written (args.map Operand.text)) :
+    let u := DeclarationFamily.bound name family args origin
+    Environment u.bindings ∧ Omitted u := by
+  let u := DeclarationFamily.bound name family args origin
+  have srcs : Omitted u := by
+    intro x mem
+    simp only [u,DeclarationFamily.bound] at mem
+    obtain ⟨v,have_,eq⟩ := List.mem_filterMap.mp mem
+    split at eq
+    · cases eq
+      exact all _ (List.mem_map.mpr ⟨v,have_,rfl⟩)
+    · contradiction
+  let raw := {u with
+    bindings := Std.HashMap.ofList (family.names.toList.zip (args.map Operand.text))
+    keys := DeclarationFamily.forwarded origin args}
+  have safe : Environment raw.bindings := environment _ all
+  refine ⟨?_,srcs⟩
+  change Environment (if family.statements then (raw.bindings,raw.keys)
+    else DeclarationFamily.scopedArguments raw).1
+  split
+  · exact safe
+  · exact completed safe (show Omitted raw from srcs)
 
 end ViveProofs.Parser.Family.Lines

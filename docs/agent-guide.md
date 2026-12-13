@@ -1133,7 +1133,7 @@ Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share 
 
 ### Share a group and an opaque type
 
-`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Publish groups, generics and fragments through a template root.
+`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Re-export with `pub import`.
 
 `data/vive.toml`
 
@@ -1366,7 +1366,7 @@ pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and share the caller’s refusal path. Literal calls and defaults use the defining file’s bindings, including private helpers. Names passed as arguments keep their original scope. In `row.length()?`, the file that supplied `length` selects the method, even if another file supplied `row`.
 
 - `x` or `x:T` saves one value. `place dst` binds one path. Both initialize in order before the body. `static n` binds a constant. `syntax term` passes a name or repeated, possibly skipped expression. Group compound arguments. Defaults can read earlier inputs. `local ..` hides simple declarations and loop binders. List private destinations written only by calls.
-- `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
+- `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
 - Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. Static integers use operand widths and yield words, e.g. `static x := u8(255) +% 1` gives 0. `instantiate Family(word)` emits declarations under the caller’s arithmetic policy.
