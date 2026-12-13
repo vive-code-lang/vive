@@ -217,7 +217,8 @@ the selected calls or their nominal receivers. Each entry has a public
 `name` when available. Its `applications` record the type tuples used
 by each caller, including calls through ordinary helpers and exclusive
 slice workers. The `caller` field gives a public name when available.
-A generic with overrides contributes its selection even when its
+A selection through a generic helper can remain in the checked graph
+even when the forwarded tuple has an exact implementation or the
 default body has no type requirements. Each choice
 lists its `kind`, matching `types` and implementation's `requires`.
 An `exact` tuple takes precedence over a fixed `receiver`, a receiver

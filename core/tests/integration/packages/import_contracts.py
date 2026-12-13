@@ -581,6 +581,16 @@ pub fn visit<A,B>():word => step<A,B>()?
     assert changed["referencedBindings"] == old["referencedBindings"]
     assert changed["procedures"]["visit"] != old["procedures"]["visit"]
 
+    # A private helper can discharge the binding before the generic caller
+    # inherits any requirements. Swapping its tuple still changes spawn safety.
+    closed = pairs.replace("=> step<A,B>", "=> step<word,u32>") + """extern c fn host() -> out:word = query
+fn foreign():word => host()?
+bind pair<u32,word> foreign
+"""
+    old = capture(closed)
+    changed = capture(closed.replace("pair<A,B>", "pair<B,A>"))
+    assert changed["procedures"]["visit"] != old["procedures"]["visit"]
+
     # An unsafe override can also be reached after a recursive tuple swap.
     pure = """extern c fn host() -> out:word = query
 fn unsafe_leaf():word => host()?

@@ -18,7 +18,7 @@ open Core Lean
 private structure View where
   declarations : Declarations.RequirementView
   members : Std.HashMap String Member
-  defaults : Declarations.DefaultSelections
+  selections : Declarations.MethodSelections
   restrictions : CallPolicies (Std.HashSet String)
 
 /-- Equal source names in distinct files can carry separate obligations. -/
@@ -26,7 +26,7 @@ private def reference (d : Proc) :=
   d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
 
 private def View.applications (v : View) (name : String) :=
-  (v.declarations.applications name v.defaults).filter fun app => (v.declarations.methods.lookup app.name).isSome
+  (v.declarations.applications name v.selections).filter fun app => (v.declarations.methods.lookup app.name).isSome
 
 private def View.requirements (v : View) (m : Member) (name : String) : List (String × Json) :=
   let rename := fun n => if n == m.signature.name then name else
@@ -150,13 +150,13 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let members := Analysis.toMap u.members fun m => (m.signature.name,m)
   let duties : Declarations.RequirementView := ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩
   let checked := a.product.reviewWorkers
-  let bodies := if u.methods.any (·.2.hasDefault) then Analysis.toMap checked fun q => (q.decl.name,q) else {}
-  let defaults := duties.defaultSelections entries u.methods fun name =>
-    (bodies[name]?.bind (·.callSites.toOption)).getD []
+  let selections := if u.methods.isEmpty then {} else
+    let bodies := Analysis.toMap checked fun q => (q.decl.name,q)
+    duties.checkedSelections fun name => (bodies[name]?.bind (·.callSites.toOption)).getD []
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
     let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
     Declarations.bodyRestrictions blocked u.methods u.records
-  let view : View := ⟨duties,members,defaults,restrictions⟩
+  let view : View := ⟨duties,members,selections,restrictions⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?
@@ -184,7 +184,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let reachable := api.reachableTypes (published.toList ++ roots) scope
-  let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable defaults
+  let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections
   let bindings := required.map fun (d,b) =>
     let name := reference d
     let choices := view.bindings name b

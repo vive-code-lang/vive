@@ -508,6 +508,7 @@ If a call depends on a method or an override, inspect `bindings` too.
 For example, a hidden method might accept only `<word,u32>`. If its
 caller starts forwarding `<B,A>` instead of `<A,B>`, the `applications`
 tuple and the fingerprint change, even though the `choices` stay the same.
+You can also inspect fixed tuples forwarded by private helpers.
 For a nested call, match a choice's `worker` to `caller` in the
 next binding. A label such as `#1` names a private implementation
 only within this report.

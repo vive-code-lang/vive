@@ -137,14 +137,13 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
   let receiver := fun (t : Ty) => match t with | .named n _ => types.contains n | _ => false
   b.targets.any (·.1.head?.any receiver) || b.receivers.any (receiver ·.1) || b.families.any (types.contains ·.1)
 
-abbrev DefaultSelections := Std.HashMap String (List ProcInstance)
+structure MethodSelections where
+  calls : String → List ProcInstance := fun _ => []
 
-/-- A default body can have no type requirements while an override can
-    make a worker unsafe. Preserve the actual selection through ordinary
-    forwarding calls. Each implementation describes its own selections. -/
-def RequirementView.defaultSelections (v : RequirementView) (roots : List String) (methods : MethodTable)
-    (sites : String → List (String × List Ty)) : DefaultSelections := Id.run do
-  unless methods.any (·.2.hasDefault) do return {}
+/-- A satisfied binding can still select an unsafe worker. Follow ordinary
+    calls up to the next method. Its implementations own their nested calls. -/
+def RequirementView.checkedSelections (v : RequirementView) (sites : String → List (String × List Ty)) :
+    MethodSelections :=
   let forward := fun (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
     if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (sites a.name) (d.params.zip a.types)
   -- Admission checked finite specialization. Visit swapped arguments on
@@ -152,20 +151,16 @@ def RequirementView.defaultSelections (v : RequirementView) (roots : List String
   let choices := v.procedures.map fun n d => Thunk.mk fun _ =>
     let app := ProcInstance.mk n (d.params.map Ty.var)
     let called := (app.reachableFrom fun a => .ok (forward a)).toOption.getD []
-    called.filter fun a => (v.methods.lookup a.name).any (·.hasDefault)
-  let workers := roots ++ methods.flatMap fun (name,b) => name :: b.implementations
-  let mut out := {}
-  for name in Std.HashSet.ofList workers do
-    let apps := (sites name).flatMap fun (n,ts) =>
-      (choices[n]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[n]!.params.zip ts))
-    unless apps.isEmpty do out := out.insert name apps
-  return out
+    called.filter fun a => (v.methods.lookup a.name).isSome
+  ⟨fun name => (sites name).flatMap fun (n,ts) =>
+    if (v.methods.lookup n).isSome then [⟨n,ts⟩] else
+    (choices[n]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[n]!.params.zip ts))⟩
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/
 def RequirementView.applications (v : RequirementView) (name : String)
-    (defaults : DefaultSelections := {}) : List ProcInstance :=
-  let direct := defaults.getD name []
+    (selections : MethodSelections := {}) : List ProcInstance :=
+  let direct := selections.calls name
   let selected := Std.HashSet.ofList direct
   Analysis.unique <| direct ++ (v.rows.getD name []).flatMap fun u =>
     -- The default owns its guarded selections. Attributing them here
@@ -181,16 +176,16 @@ def RequirementView.applications (v : RequirementView) (name : String)
     scope without re-exporting the method. Follow the original duties since
     projection can discharge an exact binding. -/
 def RequirementView.requiredBindings (v : RequirementView) (roots : List String)
-    (types : Source.Reachable.Paths := {}) (defaults : DefaultSelections := {}) : List (Proc × ProcedureBindings) := Id.run do
+    (types : Source.Reachable.Paths := {}) (selections : MethodSelections := {}) : List (Proc × ProcedureBindings) := Id.run do
   let selected := Std.HashSet.ofList roots
   let mut pending := roots
-  let mut edges : Source.Reachable.Imports := {}
-  for (name,d) in v.procedures do
-    let calls := (v.applications name defaults).map (·.name)
-    let choices := v.methods.lookup name
-    if !d.isPrivate && choices.any (serves types) then pending := name :: pending
-    edges := edges.insert name (choices.elim calls (·.implementations ++ calls))
-  return (Source.Reachable.visit edges {} pending).toList.filterMap fun name => do
+  unless types.isEmpty do
+    for (name,d) in v.procedures do
+      if !d.isPrivate && (v.methods.lookup name).any (serves types) then pending := name :: pending
+  let reached := Analysis.Reachable.reachableFromRoots pending fun name =>
+    let calls := (v.applications name selections).map (·.name)
+    .ok ((v.methods.lookup name).elim calls (·.implementations ++ calls))
+  return (reached.toOption.getD []).filterMap fun name => do
     guard (!selected.contains name)
     return (← v.procedures[name]?,← v.methods.lookup name)
 

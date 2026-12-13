@@ -4150,8 +4150,9 @@ When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
 needs `pair<A,B>` can lose an implementation if an intermediate worker
 switches to `pair<B,A>`, even with the same set of bindings. The report
-also follows checked calls to methods whose default body imposes no
-requirements. An override that calls a foreign function can prevent an
+also follows selections through private helpers when an exact binding
+satisfies the call or the default body imposes no type requirements.
+Selecting a worker that calls a foreign function can prevent an
 existing caller from spawning the worker. A nested selection that depends on
 using a specific default appears with that default. If the caller also
 makes the nested call directly, its own entry records the selection.
