@@ -1,7 +1,7 @@
-import ../../std/vector_transfer.vive
+import std.owned_vector (Vector, vector_shrink_to)
 
 # Report the resulting capacity and distinguish refusal while preserving the owner.
-proc budget in cap:word n:word floor:word result?:word ok = result err =
+pub proc budget in cap:word n:word floor:word result?:word ok = result err =
   locals vec:Vector<word> i:word item:word room:word marker:word
   buffer.init vec cap ?
   set i 0
