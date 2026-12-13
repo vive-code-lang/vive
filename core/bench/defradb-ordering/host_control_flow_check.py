@@ -22,7 +22,7 @@ def main():
                     ops.append(('add', rng.randrange(7), j+1))
                 else:
                     ops.append(('test', rng.randrange(13), j+1, rng.randrange(n+1)))
-            source = ['proc review in result:word tick:word out?:word ok = out err =', '  jump L0']
+            source = ['pub proc review in result:word tick:word out?:word ok = out err =', '  jump L0']
             for j, op in enumerate(ops):
                 source += [f'L{j}:', '  add tick tick 1', f'  le tick 16 -> B{j} L{n}', f'B{j}:']
                 if op[0] == 'add':

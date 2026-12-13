@@ -6,7 +6,7 @@ import tempfile
 CORE = Path(__file__).resolve().parents[2]
 RENDERER = CORE / "tools/rust_host.py"
 
-SOURCE = """proc nested in data:owner val count:word result?:word ok = result err = result
+SOURCE = """pub proc nested in data:owner val count:word result?:word ok = result err = result
   locals i:word j:word
   set result 0
   set i 0
@@ -52,7 +52,7 @@ def main():
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         (root / "nested.rs").write_text(result.stdout)
-        source.write_text("""proc nested in result ok result:word err result:word
+        source.write_text("""pub proc nested in result ok result:word err result:word
   set result 0
 spin:
   jump spin

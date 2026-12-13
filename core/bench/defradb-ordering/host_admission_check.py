@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 
 def main():
-    source=(HERE.parents[2]/'ports/defradb/index_order_prefix/ordering.vive').read_text()
+    source=(HERE/'host.vive').read_text()
     cases=[
         ('receiver type',source.replace('field conditions order Order.conditions','field conditions index Order.conditions'),'expected Order, found Index'),
         ('string operands',source.replace('str-eq name indexed','str-eq n indexed'),'expected str, found word'),
@@ -18,8 +18,8 @@ def main():
         ('unknown host type',source.replace('fields:slice.str desc:bool','fields:slice.str desc:bool unknown:Undeclared'),'unknown record'),
         ('repeated success result',source.replace('ok result:word err result:word','ok result:word result:str err result:word'),'duplicate exit slot'),
         ('repeated failure result',source.replace('ok result:word err result:word','ok result:word err result:word result:word'),'duplicate exit slot'),
-        ('borrow escape','''host Box name:str
-proc escaped in box:Box text ok text:str err text:str
+        ('borrow escape','''pub host Box name:str
+pub proc escaped in box:Box text ok text:str err text:str
   field text box Box.name
   return ok
 end
@@ -39,9 +39,9 @@ end
         records=[('type',['field']),('Host-Record',['some-field']),('A',['value','b_value']),
                  ('a',['value']),('A_b',['value']),('_',['self']),
                  ('ViveEsc_116_121_112_101',['field']),('Self',['type'])]
-        body=[f"host {name} "+' '.join(f'{field}:word' for field in fields)+
+        body=[f"pub host {name} "+' '.join(f'{field}:word' for field in fields)+
               ' # borrowed host fields' for name,fields in records]
-        body+=['proc names in '+' '.join(f'val x{i}:{name}' for i,(name,_) in enumerate(records))+
+        body+=['pub proc names in '+' '.join(f'val x{i}:{name}' for i,(name,_) in enumerate(records))+
                ' result?:word ok result:word err result:word','  locals temp:word','  set result 0']
         expected=0
         for i,(name,fields) in enumerate(records):
@@ -51,7 +51,7 @@ end
         body+=['  return ok','end']
         path.write_text('\n'.join(body)+'\n')
         with path.open('a') as mixed:
-            mixed.write("\nproc successor in val x:word out?:word ok = out err =\n  add out x 1\n  return ok\nend\n")
+            mixed.write("\npub proc successor in val x:word out?:word ok = out err =\n  add out x 1\n  return ok\nend\n")
         scalar = subprocess.check_output([str(CORE/'tools/rust_host.py'), 'export', str(path), 'successor'], text=True)
         rust = Path(tmp)/'ordinary.rs'
         rust.write_text(scalar + "\nfn main() { assert_eq!(evaluate(41), Some(42)); }\n")
