@@ -30,7 +30,7 @@ structure PairedMap (plan : Plan p) (sharedView : Bool := true) where
 private def Plan.convertedRow (plan : Plan p) : Bool :=
   plan.fittedMap && plan.reductions.isEmpty && !plan.body.ambient && plan.body.reads.size == 1 &&
     plan.hasFloat && plan.body.terms.all fun
-      | .scalar (.ofWord .binary32 v) => plan.fitsInt32 false v
+      | .scalar (.ofInt .binary32 ⟨false,.u64⟩ v) => plan.fitsInt32 false v
       | .scalar _ => false
       | t => !t.checkedConversion
 

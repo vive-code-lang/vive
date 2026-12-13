@@ -7,9 +7,6 @@ def Ty.sliceElement? : Ty → Option Ty
   | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => some t
   | _ => none
 
-/-- A parameter carries an inferred integer duty to all its applications. -/
-abbrev Ty.admitsInteger (t : Ty) := t.intDomain?.isSome || (t matches .var _)
-
 def Ty.isIntegerSlice : Ty → Bool
   | .slice t => t.admitsInteger
   | _ => false

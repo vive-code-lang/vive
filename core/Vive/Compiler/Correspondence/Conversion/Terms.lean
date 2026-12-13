@@ -10,7 +10,7 @@ import Vive.IEEE
 Each symbolic value denotes a computation on the original input
 encodings. The lexical word language represents integer identities,
 bit manipulation and comparisons. An IEEE expression starts from
-raw bits or a converted unsigned word and preserves the precision
+raw bits or a converted integer and preserves the precision
 of each floating operation. Exporting an input's raw representation
 gives a word term on which later comparisons can operate.
 
@@ -27,7 +27,7 @@ open Lexical (Term Test)
 
 inductive FloatTerm where
   | pattern (value : Term)
-  | ofWord (value : Term)
+  | ofInt (rep : IntRep) (value : Term)
   | convert (src : Precision) (value : FloatTerm)
   | neg (value : FloatTerm)
   | sqrt (value : FloatTerm)
@@ -37,7 +37,7 @@ inductive FloatTerm where
 
 def FloatTerm.eval (v : Lexical.Inputs) (p : Precision) : FloatTerm → Raw p
   | .pattern t => BitVec.ofNat p.width (t.eval v).toNat
-  | .ofWord t => IEEE.ofWord p (t.eval v)
+  | .ofInt rep t => IEEE.ofInt p (rep.decode (t.eval v))
   | .convert src t => IEEE.convert src p (t.eval v src)
   | .neg t => IEEE.negate p (t.eval v p)
   | .sqrt t => IEEE.sqrt p (t.eval v p)
@@ -46,7 +46,7 @@ def FloatTerm.eval (v : Lexical.Inputs) (p : Precision) : FloatTerm → Raw p
 
 /-- Whether a result may carry a quiet NaN chosen by arithmetic. -/
 def FloatTerm.variableNaN : FloatTerm → Bool
-  | .pattern .. | .ofWord .. => false
+  | .pattern .. | .ofInt .. => false
   | .neg t => t.variableNaN
   | _ => true
 

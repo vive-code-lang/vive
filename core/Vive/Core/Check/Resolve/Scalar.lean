@@ -5,6 +5,16 @@ import Vive.Core.Check.Operands
 /-! Resolve floating arithmetic and packed lanes. -/
 namespace Vive.Core.Check
 
+def numericOperand (s : OperandScope) (text : String) : Result Arg := do
+  if let some n ← wordLiteral? text then return .lit n
+  return .reg (← s.index text)
+
+def floatInteger (s : OperandScope) (text : String) : Result (Arg × IntRep) := do
+  let arg ← numericOperand s text
+  let ty := match arg with | .lit _ => Ty.word | .reg i => (s.slot i).ty
+  let some d := ty.intDomain? | throw s!"expected an integer, found {ty.spelling}"
+  return (arg,d.rep)
+
 def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
   if name == "fp.bits" then
     let [a] := args | throw "fp.bits expects one floating operand"
@@ -18,7 +28,9 @@ def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : 
       let narrow ← d.word a
       let wide ← d.word b
       pure (.fromBits p (if p == .binary32 then narrow else wide))
-    | "fp.of_word", [a] => pure (.ofWord p (← d.word a))
+    | "fp.of_word", [a] => do
+      let (x,r) ← floatInteger d a
+      pure (.ofInt p r x)
     | "fp.convert", [a] => do
       let (j,q) ← d.float a
       pure (if p == q then .copy j else .convert q p j)
@@ -37,13 +49,16 @@ def floatArg : Arg → OpenArg Nat
   | .lit n => .value n.toNat
 
 def floatInput (d : OperandScope) (fn : FloatFn) (name : String) : Result Arg :=
-  if fn.wordInput then d.word name else do return .reg (← d.index name)
+  if fn.takesLiteral then
+    if fn == .ofInt then numericOperand d name else d.word name
+  else do return .reg (← d.index name)
 
 /-- Conversion and bit extraction can have an open input and a closed result. -/
 def openFloating (d : OperandScope) (name dst : String) (args : List String) : Bool :=
-  let parameter := fun n => (d.index n).toOption.any fun i => (d.slot i).ty matches .var _
-  !d.decl.params.isEmpty && (parameter dst ||
-    ((name == "fp.bits" || name == "fp.convert") && args.head?.any parameter))
+  let parameter := fun i => (d.slot i).ty matches .var _
+  !d.decl.params.isEmpty && ((d.index dst).toOption.any parameter ||
+    (FloatFn.ofName? name).any fun fn => args.head?.any fun n =>
+      (floatInput d fn n).toOption.any fun a => (floatArg a).reg?.any parameter)
 
 /-- Preserve the exact operands and the unresolved precision until the
     caller's type arguments are available. -/

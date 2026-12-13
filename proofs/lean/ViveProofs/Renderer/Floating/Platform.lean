@@ -25,7 +25,7 @@ open Arithmetic.Floating
 
 /-- The mathematical result of the typed C primitive. -/
 def meaning (p : Precision) {method : Type} : Invocation p method → Root
-  | .ofInt n => .known (.rational (decide (n < 0)) n.natAbs 1 0)
+  | .ofInt n => .integer n
   | .convert src x => .known (operand src x)
   | .sqrt _ x => root p x
   | .binary op x y => .known (Exact.binary op (operand p x) (operand p y))

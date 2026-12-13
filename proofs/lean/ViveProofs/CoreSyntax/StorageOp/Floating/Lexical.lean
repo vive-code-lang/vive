@@ -11,9 +11,9 @@ private theorem expression (s : NamesOn scope args) (dst : Place out) :
   operand_cases Expression on key as h
   all_goals apply accepts_of_operands
   all_goals refine ⟨dst,?_⟩
-  all_goals simp only [Args.one,Args.two,Args.three,Convert] at h
+  all_goals try simp only [Args.one,Args.two,Args.three,Convert] at h
   all_goals repeat' rcases h with ⟨_,h⟩
-  all_goals lexical_operands s
+  all_goals first | exact ⟨numeric_word (s.get _) (show Integer .. from by assumption).1,rfl⟩ | lexical_operands s
 
 theorem lexical_on (names : NamesOn s (key::out::args)) (h : Meaning s key out args op) : floatOps.accepts (key::out::args) := by
   unfold Meaning at h

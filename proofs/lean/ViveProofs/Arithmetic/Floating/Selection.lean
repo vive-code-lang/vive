@@ -77,7 +77,7 @@ theorem Calculates.enforce (h : Calculates Root.permitted vars p t a) :
       refine ⟨k, fun _ other => ?_⟩
       cases other with
       | neg picked => rw [force _ picked]
-  | ofWord | convert | sqrt | binary | fma => exact ⟨a.toNat, fun _ candidate => forced rfl h candidate⟩
+  | ofInt | convert | sqrt | binary | fma => exact ⟨a.toNat, fun _ candidate => forced rfl h candidate⟩
 
 def Chooses (rule : RoundingRule) (pred : Prediction) (v : Option Vive.Core.Reference.Value) : Prop :=
   match pred with

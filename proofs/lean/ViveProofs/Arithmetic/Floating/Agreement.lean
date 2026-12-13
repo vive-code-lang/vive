@@ -65,7 +65,7 @@ theorem Root.similar (ref : Root.bits p x a) (valid : x.valid p) (got : x.permit
 theorem Calculates.similar (allowed : Calculates Root.permitted vars p t bits) : Similar p (t.eval vars p) bits := by
   induction allowed with
   | pattern => exact .same
-  | word r => exact .inl ((pack_iff Nat.zero_lt_one).mpr r)
+  | integer r => exact .inl ((pack_iff Nat.zero_lt_one).mpr r)
   | neg _ ih => rw [← negate_bits]; exact ih.flip
   | convert _ r ih =>
     rw [← ih.meaning.1] at r

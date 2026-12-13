@@ -63,7 +63,11 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
   let word := floatingWord frame
   let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
   match op with
-  | .ofWord .binary64 a => do
+  | .ofInt .binary32 ⟨true,.u64⟩ a =>
+    some s!"vv_ieee_lane_word_bits32((vv_ieee_lane_i64){word .word a})"
+  | .ofInt .binary64 ⟨true,.u64⟩ a =>
+    some (bits .binary64 (convert s!"((vv_ieee_lane_i64){word .word a})" (floatType .binary64)))
+  | .ofInt .binary64 ⟨false,.u64⟩ a => do
     let cap := plan.wordCap a
     let some repr := SignedLanes.binary64Input? (if exactWords then min cap binary64WordLimit else cap) | do
       guard plan.body.ambient
@@ -76,7 +80,7 @@ private def scalar? (frame : LaneFrame p) (exactWords : Bool) (op : ScalarOp Val
       | .unsigned32 => v
       | .word => s!"((vv_ieee_lane_i64){v})"
     return bits .binary64 (convert value (floatType .binary64))
-  | .ofWord .binary32 a =>
+  | .ofInt .binary32 ⟨false,.u64⟩ a =>
     if plan.laneRep a == .unsigned32 then
       some (bits .binary32 (convert (word .unsigned32 a) (floatType .binary32)))
     else some s!"vv_ieee_lane_word_bits32({word .word a})"

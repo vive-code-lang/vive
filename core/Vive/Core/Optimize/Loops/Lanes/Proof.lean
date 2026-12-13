@@ -112,11 +112,17 @@ private theorem scalarBits_bound (op : ScalarOp UInt64 UInt64) (got : scalarBits
     w.toNat ≤ scalarCap op := by
   have full : w.toNat ≤ StoredWord.wordMax := Nat.le_of_lt_succ w.toNat_lt
   cases op with
-  | ofWord p x =>
+  | ofInt p r x =>
     simp only [scalarBits,Option.some.injEq] at got
-    subst w
-    rw [UInt64.toNat_ofNat']
-    exact Nat.le_trans (Nat.mod_le ..) (IEEE.ofWord_upper _ _ (Nat.le_refl 64) x.toNat_lt)
+    by_cases word : r = IntDomain.word.rep
+    · rw [scalarCap,if_pos word]
+      subst r
+      rw [IntDomain.decode_word, IEEE.ofInt_word] at got
+      subst w
+      rw [UInt64.toNat_ofNat']
+      exact Nat.le_trans (Nat.mod_le ..) (IEEE.ofWord_upper _ _ (Nat.le_refl 64) x.toNat_lt)
+    · rw [scalarCap,if_neg word]
+      cases p <;> first | exact full | (subst w; exact raw32_fits _)
   | convert _ p _ | neg p _ | sqrt p _ | binary p _ _ _ | fma p _ _ _ =>
     cases p <;> first | exact full | (simp only [scalarBits,Option.some.injEq] at got; subst w; exact raw32_fits _)
   | _ => exact full

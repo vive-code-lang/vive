@@ -29,7 +29,9 @@ def WordAt (slots : Slots) : Arg → UInt64 → Prop
 def FloatAt (slots : Slots) (p : Precision) (i : Nat) (a : Raw p) : Prop :=
   slots[i]? = some (some (.fp p a))
 
-abbrev Inputs (slots : Slots) := Instruction (WordAt slots) (FloatAt slots)
+def IntegerAt (slots : Slots) (a : Arg) (w : UInt64) := readInteger slots a = .ok w
+
+abbrev Inputs (slots : Slots) := Instruction (WordAt slots) (IntegerAt slots) (FloatAt slots)
 
 private theorem live_iff (slots : Slots) (i : Nat) (v : Value) :
     liveAt slots i = .ok v ↔ slots[i]? = some (some v) := by
@@ -66,18 +68,18 @@ theorem read_float_iff (slots : Slots) (p : Precision) (i : Nat) (a : Raw p) :
   · exact fun h => ⟨.fp p a, h, by simp [pure, Except.pure]⟩
 
 theorem Inputs.unique (left : Inputs slots op pred) (right : Inputs slots op other) : pred = other := by
-  cases left <;> cases right <;> simp only [← read_word_iff, ← read_float_iff] at * <;> simp_all
+  cases left <;> cases right <;> simp only [IntegerAt, ← read_word_iff, ← read_float_iff] at * <;> simp_all
 
 theorem Inputs.runs (input : Inputs slots op pred) :
     ∃ v, scalarResult slots op = .ok v ∧ pred.reference v := by
-  cases input <;> simp only [← read_word_iff, ← read_float_iff] at * <;>
+  cases input <;> simp only [IntegerAt, ← read_word_iff, ← read_float_iff] at * <;>
     simp only [scalarResult, *, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
   case fromBits => unfold fromBits; split <;> exact ⟨_, rfl, rfl⟩
   case bits => exact ⟨_, rfl, rfl⟩
   case neg =>
     refine ⟨_, rfl, ?_⟩
     simp only [Prediction.reference, ← unpack_negate, encode_unpack]
-  case ofWord => exact ⟨_, rfl, _, rfl, ofWord_spec ..⟩
+  case ofInt => exact ⟨_, rfl, _, rfl, pack_spec _ _ _ _ _ Nat.zero_lt_one⟩
   case convert => exact ⟨_, rfl, _, rfl, convert_spec ..⟩
   case sqrt => exact ⟨_, rfl, _, rfl, sqrt_spec ..⟩
   case binary => exact ⟨_, rfl, _, rfl, binary_spec ..⟩
@@ -97,7 +99,7 @@ private theorem inputs_of_run (fp : floating op) (ran : scalarResult slots op = 
   case fromBits => exact ⟨_, .fromBits hx⟩
   case bits => exact ⟨_, .bits hx⟩
   case neg => exact ⟨_, .neg hx⟩
-  case ofWord => exact ⟨_, .ofWord hx⟩
+  case ofInt => exact ⟨_, .ofInt hx⟩
   case sqrt => exact ⟨_, .sqrt hx⟩
   case convert => exact ⟨_, .convert hx⟩
   case binary =>

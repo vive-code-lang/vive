@@ -17,6 +17,45 @@ theorem Matched.floating (m : Matched d g) : Ensures (fun (i,p) => Typed g i (.f
     exact ⟨hi,by assumption⟩
   exact ensures_throw _
 
+private theorem numeric_bound (m : Matched d g) (ok : numericOperand d n = .ok (.reg i)) :
+    i < g.slots.size := by
+  obtain ⟨_,_,read⟩ := bind_ok ok
+  split at read
+  · cases read
+  simp only [pure_bind] at read
+  obtain ⟨_,hit,eq⟩ := bind_ok read
+  cases Except.ok.inj eq
+  exact m.bound hit
+
+private theorem Matched.floatNumber (m : Matched d g) :
+    Ensures (fun (x,r) => g.floatInteger r x) (floatInteger d n) := by
+  unfold Ensures floatInteger
+  intro pair ok
+  obtain ⟨x,hit,eq⟩ := bind_ok ok
+  cases x with
+  | lit w =>
+    cases Except.ok.inj eq
+    refine ⟨.word,rfl,rfl,?_,by simp⟩
+    exact IntRep.encode_decode64 false w
+  | reg i =>
+    simp only [m.ty] at eq
+    split at eq <;> try contradiction
+    cases Except.ok.inj eq
+    exact ⟨_,by assumption,rfl,numeric_bound m hit,rfl⟩
+
+private theorem float_operands (target : Typed g i (.fp p)) (input : g.floatInteger r x) :
+    Typing.HasOperands g (.scalar i (.ofInt p r x)) := by
+  refine ⟨⟨target.2,input⟩,?_⟩
+  have slots : Typing.operands (.scalar i (.ofInt p r x)) =
+      ([(IR.Role.write,i)],Typing.Traversal.registers x) := by cases x <;> rfl
+  rw [slots]
+  refine ⟨by simpa using target.1,?_⟩
+  intro j used
+  cases x <;> try contradiction
+  cases List.mem_singleton.mp used
+  obtain ⟨_,_,_,arg⟩ := input
+  exact ⟨arg.1,.inl rfl⟩
+
 private theorem branches {p : Prop} [Decidable p] {a b : Result α}
     (yes : Ensures Q a) (no : Ensures Q b) : Ensures Q (if p then a else b) := by
   split <;> assumption
@@ -39,6 +78,8 @@ theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨hi,ty⟩)
   all_goals typedReads m
     (OperandScope.float => apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩)
+    (floatInteger => apply through m.floatNumber; rintro ⟨x,r⟩ type_)
+  all_goals try exact float_operands ⟨hi,ty⟩ type_
   all_goals try split
   all_goals operandShape
   all_goals repeat' first | assumption | rfl | constructor
@@ -50,26 +91,23 @@ private theorem openedFloat (opened : openFloating d name dst inputs)
     (read : inputs.mapM (floatInput d fn) = .ok xs) :
     ((d.slot i).ty matches .var _) ∨
       (OpenArg.reads (xs.map floatArg)).any (fun j => (d.slot j).ty matches .var _) := by
-  simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,index] at opened
-  rcases opened.2 with target | ⟨op,head⟩
+  simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,tag,index] at opened
+  rcases opened.2 with target | head
   · exact .inl target
-  have reg : fn.wordInput = false := by rcases op with rfl|rfl <;> cases tag <;> rfl
   right
   cases inputs with
   | nil => contradiction
   | cons n ns =>
-    cases access : d.index n with
-    | error e => simp [access,Except.toOption] at head
-    | ok j =>
-      have hit : floatInput d fn n = .ok (.reg j) := by simp [floatInput,reg,access];rfl
-      have pair := mapM_ok_iff.mp read
-      cases xs with
-      | nil => contradiction
-      | cons a rest =>
-        rw [List.map_cons,hit,List.map_cons] at pair
-        cases Except.ok.inj (List.cons.inj pair).1
+    have pair := mapM_ok_iff.mp read
+    cases xs with
+    | nil => contradiction
+    | cons a rest =>
+      have hit : floatInput d fn n = .ok a := (List.cons.inj pair).1
+      cases a with
+      | lit w => simp [hit,Except.toOption,floatArg,OpenArg.reg?] at head
+      | reg j =>
         apply List.any_eq_true.mpr
-        exact ⟨j,by simp [OpenArg.reads,OpenArg.reg?,floatArg],by simpa [access] using head⟩
+        exact ⟨j,by simp [OpenArg.reads,OpenArg.reg?,floatArg],by simpa [hit,Except.toOption,floatArg,OpenArg.reg?] using head⟩
 
 theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
     resolveScalar d name dst inputs = .ok op ∨
@@ -105,7 +143,9 @@ theorem Matched.typedFloats (m : Matched d g) : Ensures (Typing.HasOperands g) (
     obtain ⟨_,_,read⟩ := mapM_produced args origin
     unfold floatInput at read
     split at read
-    · exact (m.word read).1
+    · split at read
+      · exact numeric_bound m read
+      · exact (m.word read).1
     obtain ⟨_,hit,eq⟩ := bind_ok read
     cases Except.ok.inj eq
     exact m.bound hit

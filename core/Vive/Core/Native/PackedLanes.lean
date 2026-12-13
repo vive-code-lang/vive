@@ -85,7 +85,7 @@ private def replayTest (frame : LaneFrame p) (n : String) : ScalarOp Value Value
 /-- Casts and basic arithmetic can affect floating status but do not call
     libm. Keep errno for sqrt, FMA and unclassified scalar operations. -/
 private def maySetErrno : ScalarOp Value Value → Bool
-  | .ofWord .. | .neg .. | .convert .. | .binary .. => false
+  | .ofInt .. | .neg .. | .convert .. | .binary .. => false
   | _ => true
 
 /-- Only the last replay condition can postpone a potentially invalid

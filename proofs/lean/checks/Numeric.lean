@@ -63,7 +63,6 @@ run_cmd
 
   let mut blocks := 0
   let mixed := [
-    ("core/std/int_float.vive", "i64_to_f64"),
     ("core/std/float_int.vive", "f64_ceil_u64"),
     ("core/design/ieee/consumers/number.vive", "number_negative"),
     ("core/design/ieee/consumers/resample.vive", "swr_linear_f32_arm")]
@@ -81,26 +80,31 @@ run_cmd
   unless decide target.Forward do throwError "expected a termination certificate for f64_trunc_u64"
   IO.println s!"Certified f64_trunc_u64 through optimization and {target.body.pcs.length} C blocks."
 
-open Vive.Compiler.Correspondence.Conversion in
-run_cmd
   let files ← Vive.Source.load "../../core/std/int_float.vive"
-  discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
+  let group ← IO.ofExcept (ViveProofs.Renderer.Floating.Group.certifyFile files "i64_to_f64")
+  let image := group.issued.image
+  let some _ := (Vive.Compiler.Correspondence.Conversion.signed .binary64).check? image.proc
+    | throwError "expected a signed 64-bit conversion"
+  unless image.singleResult && image.budget?.isSome do throwError "expected a unique, terminating i64_to_f64 result"
+  for ⟨_,header⟩ in headers do
+    let some _ := image.withHeader? header | throwError "cannot link IEEE helpers for i64_to_f64"
   IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
 
 open Vive.Compiler.Correspondence.Conversion.FromInteger in
 run_cmd do
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
+  let signed ← Vive.Source.load "../../core/std/int_float.vive"
   let files : Vive.Source.Files := {texts := [("casts.vive",
     "pub fn byte(x:u8):f64 => f64(x)\npub fn twice(x:i64):f32 => f32(f64(x))\n")]}
   for (src,name,p) in [(integer,"integer32",Vive.IEEE.Precision.binary32),(integer,"temperature32",.binary32),
-                       (files,"byte",.binary64),(files,"twice",.binary32)] do
+                       (files,"byte",.binary64),(files,"twice",.binary32),(signed,"i64_to_f64",.binary64)] do
     let c ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile src name {symbol := "vive_" ++ name})
     let form := recover? p c.translation.selected.graph c.artifact.original
-    if name == "twice" then
-      if form.isSome then throwError "accepted two rounding operations as one"
+    if name == "twice" || name == "i64_to_f64" then
+      if form.isSome then throwError "accepted {name} as a direct cast of the declared input"
     else unless c.artifact.call.image.singleResult && form.isSome do
       throwError "missing single-rounding proof at {name}"
-  IO.println "Certified typed integer rounding at public entries and separated a two-step conversion."
+  IO.println "Certified single rounding of the declared integer and distinguished reinterpretation and two-step rounding."
 
 run_cmd do
   let files ← Vive.Source.load "../../core/std/float_int.vive"

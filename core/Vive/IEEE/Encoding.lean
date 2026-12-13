@@ -64,6 +64,11 @@ def finish (p : Precision) : Number → Raw p
   | .finite s n e => pack p s n 1 e
 
 def convert (src dst : Precision) (a : Raw src) := finish dst (decode src a)
+def ofInt (p : Precision) (n : Int) := pack p (decide (n < 0)) n.natAbs 1 0
+
 def ofWord (p : Precision) (a : UInt64) := pack p false a.toNat 1 0
+
+theorem ofInt_word (p : Precision) (a : UInt64) : ofInt p a.toNat = ofWord p a := by
+  simp [ofInt,ofWord,show ¬(a.toNat:Int) < 0 by omega]
 
 end Vive.IEEE

@@ -20,11 +20,7 @@ private theorem uses (r : ReadMap) (op : Op) : operands (r.operation op) = renam
   · rintro a _ _ rfl
     cases a <;> rfl
 
-private def integer : Op → Bool
-  | .scalar _ (.integer ..) => true
-  | _ => false
-
-private theorem same_integer (r : ReadMap) (op : Op) : integer (r.operation op) = integer op := by
+private theorem same_integer (r : ReadMap) (op : Op) : scalarInt (r.operation op) = scalarInt op := by
   cases op <;> try rfl
   case scalar _ expr => cases expr <;> rfl
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
@@ -84,7 +80,6 @@ theorem HasOperands.remap {r : ReadMap} (h : HasOperands g op) (typed : r.Typed 
     obtain ⟨j,m,rfl⟩ := List.mem_map.mp member
     obtain ⟨in_,kind⟩ := h.2.2 j m
     refine ⟨(typed.words.width j).mpr in_,?_⟩
-    change integer (r.operation op) ∨ g.ty (r.word j) = .word
     rw [same_integer,view typed.words]
     exact kind
 

@@ -1,61 +1,32 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Run
 
-/-! The executable guard obtains the instruction witness from the imported library source.
-    The theorem executes that instruction sequence in the Core reference executor for every word. -/
+/-! Recover the instruction witness from the ordinary library. The
+    theorem executes those instructions for every two's-complement word. -/
 namespace Vive.Core.SignedConversion
 open Reference
 
-/-- Round the mathematical signed integer's absolute value by the existing
-    IEEE nearest-even operation, then attach its sign. -/
-def rounded (word : UInt64) : IEEE.Raw .binary64 :=
-  let z := word.toBitVec.toInt
-  let magnitude := IEEE.ofWord .binary64 (UInt64.ofNat z.natAbs)
-  if z < 0 then IEEE.negate .binary64 magnitude else magnitude
+def rounded (w : UInt64) : IEEE.Raw .binary64 := IEEE.ofInt .binary64 w.toBitVec.toInt
 
-private theorem lower {w : UInt64} (small : w < 0x8000000000000000) :
-    rounded w = IEEE.ofWord .binary64 w := by
-  have low : w.toNat < 2^63 := small
-  have h : 2*w.toNat < 2^64 := by omega
-  have signed : w.toBitVec.toInt = (w.toNat : Int) := by
-    simp [BitVec.toInt_eq_toNat_cond, h]
-  have nonnegative : ¬ w.toBitVec.toInt < 0 := by omega
-  unfold rounded
-  rw [if_neg nonnegative,signed]
-  simp
+private def bitcast : IntOp := ⟨.bits,IntDomain.word.rep,.full ⟨true,.u64⟩⟩
 
-private theorem upper {w : UInt64} (high : ¬w < 0x8000000000000000) :
-    rounded w = IEEE.negate .binary64 (IEEE.ofWord .binary64 (0-w)) := by
-  have low : ¬ w.toNat < 2^63 := high
-  have bounded : w.toNat < 2^64 := w.toNat_lt_size
-  have top : ¬2*w.toNat < 2^64 := by omega
-  have signed : w.toBitVec.toInt = -(↑(2^64-w.toNat : Nat) : Int) := by
-    simp [BitVec.toInt_eq_toNat_cond,top]
-    omega
-  have negative : w.toBitVec.toInt < 0 := by omega
-  have mag : UInt64.ofNat (2^64-w.toNat) = 0-w := by
-    apply UInt64.toFin_inj.mp
-    apply Fin.ext
-    change (2^64-w.toNat) % 2^64 = (0-w).toNat
-    simp [UInt64.toNat_sub]
-  unfold rounded
-  rw [if_pos negative,signed,Int.natAbs_neg,Int.natAbs_ofNat,mag]
+private theorem bits_value (w : UInt64) : bitcast.eval w 0 = some w := by
+  change some (intWord ((IntRep.mk true .u64).decode (intWord ((IntRep.mk false .u64).decode w)))) = _
+  rw [IntRep.encode_decode64,IntRep.encode_decode64]
 
 private def body : Array Instr := #[
-  .step (.cmp .lt (.reg 0) (.lit 0x8000000000000000)) 1 3,
-  .step (.scalar 1 (.ofWord .binary64 (.reg 0))) 2 2, .ret true,
-  .step (.bin .sub 3 (.lit 0) (.reg 0)) 4 4,
-  .step (.scalar 2 (.ofWord .binary64 (.reg 3))) 5 5,
-  .step (.scalar 1 (.neg .binary64 2)) 6 6, .ret true]
+  .step (.scalar 2 (.integer bitcast (.reg 0) (.lit 0))) 1 1,
+  .step (.scalar 1 (.ofInt .binary64 ⟨true,.u64⟩ (.reg 2))) 2 2,
+  .ret true]
 
 private def matchesBody (d : CheckedProc) : Option (PLift (d.code = body)) :=
   match found : d.code.toList with
-  | [.step (.cmp .lt (.reg 0) (.lit 0x8000000000000000)) 1 3,
-     .step (.scalar 1 (.ofWord .binary64 (.reg 0))) 2 2, .ret true,
-     .step (.bin .sub 3 (.lit 0) (.reg 0)) 4 4,
-     .step (.scalar 2 (.ofWord .binary64 (.reg 3))) 5 5,
-     .step (.scalar 1 (.neg .binary64 2)) 6 6, .ret true] =>
-    some ⟨by apply Array.toList_inj.mp; rw [found]; rfl⟩
+  | [.step (.scalar 2 (.integer ⟨.bits,⟨false,.u64⟩,dst⟩ (.reg 0) (.lit 0))) 1 1,
+     .step (.scalar 1 (.ofInt .binary64 ⟨true,.u64⟩ (.reg 2))) 2 2, .ret true] =>
+    if eq : dst = bitcast.dst then
+      some ⟨by apply Array.toList_inj.mp; rw [found,eq]; rfl⟩
+    else none
   | _ => none
 
 private def checked := (Vive.Compiler.fromFiles {texts := [("int_float.vive", include_str "../../../std/int_float.vive")]}).toOption
@@ -63,24 +34,19 @@ private def checked := (Vive.Compiler.fromFiles {texts := [("int_float.vive", in
 #guard checked.any (fun p => p.procs.length == 1 &&
   p.procs[0]!.decl.name == "i64_to_f64" && (matchesBody p.procs[0]!).isSome)
 
-private def input (w : UInt64) : Slots := #[some (.word w),none,none,none]
+private def input (w : UInt64) : Slots := #[some (.word w),none,none]
 
 private def output (w : UInt64) : Slots :=
-  let scratch : Option Value := if w < 0x8000000000000000 then none else some (.word (0-w))
-  let fp : Option Value :=
-    if w < 0x8000000000000000 then none else some (.fp .binary64 (IEEE.ofWord .binary64 (0-w)))
-  #[some (.word w),some (.fp .binary64 (rounded w)),fp,scratch]
+  #[some (.word w),some (.fp .binary64 (rounded w)),some (.word w)]
 
-/-- The checked procedure returns the rounded signed integer and the original
-    input for every word, preserving arbitrary memory and allocation policy. -/
+/-- Execution returns the rounded signed integer, preserves its input
+    and leaves arbitrary memory unchanged under every allocation policy. -/
 theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
     (policy : RunPolicy) (mem : Memory) (w : UInt64) :
-    Machine.exec p policy 5 ⟨d,0,input w⟩ [] mem = .ok (.returned true (output w),mem) := by
-  by_cases lt : w < 0x8000000000000000
-  · simp [Machine.exec,Machine.advance,h,body,runOp,scalarResult,input,output,readArg,readFloat,liveAt,
-      Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
-  · simp [Machine.exec,Machine.advance,h,body,runOp,scalarResult,input,output,readArg,readFloat,liveAt,
-      Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
+    Machine.exec p policy 3 ⟨d,0,input w⟩ [] mem = .ok (.returned true (output w),mem) := by
+  have held : integerValue bitcast.dst w = .word w := rfl
+  simp [Machine.exec,Machine.advance,h,body,runOp,scalarResult,input,output,readInteger,liveAt,
+    bits_value,held,IntRep.decode_i64,rounded,bind,Except.bind,pure,Except.pure]
 
 theorem zero_bits : rounded 0 = BitVec.ofNat 64 0 := by rfl
 

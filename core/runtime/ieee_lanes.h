@@ -34,17 +34,21 @@ static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool 
     const uint64_t distance = limit - first;
     return distance >= VV_IEEE_LANES ? VV_IEEE_LANES : (uint32_t)distance + (uint32_t)inclusive;
 }
-/* Casting a packed word to float can round twice on targets that
-   route through a double. Convert each word in a scalar register there. */
+/* Some targets round packed 64-bit integers twice through double. For
+   strict nearest-even conversion, 32-bit magnitudes can round together
+   before restoring the sign. Use a direct scalar cast for larger values. */
 #if defined(__AVX512DQ__)
 #define vv_ieee_lane_word_bits32(x) ((vv_ieee_lane_u32)__builtin_convertvector((x), vv_ieee_lane_floats))
 #else
 #define vv_ieee_lane_word_bits32(x) __extension__ ({ \
-    const vv_ieee_lane_words words = (x); \
+    const __typeof__(x) words = (x); \
     vv_ieee_lane_u32 result; \
-    if (__builtin_reduce_or(words) <= UINT32_MAX) { \
-        const vv_ieee_lane_u32 narrow = __builtin_convertvector(words, vv_ieee_lane_u32); \
+    const vv_ieee_lane_words sign = (vv_ieee_lane_words)(words < 0); \
+    const vv_ieee_lane_words mag = ((vv_ieee_lane_words)words ^ sign) - sign; \
+    if (__builtin_reduce_or(mag) <= UINT32_MAX) { \
+        const vv_ieee_lane_u32 narrow = __builtin_convertvector(mag, vv_ieee_lane_u32); \
         result = (vv_ieee_lane_u32)__builtin_convertvector(narrow, vv_ieee_lane_floats); \
+        result ^= __builtin_convertvector(sign, vv_ieee_lane_u32) & UINT32_C(0x80000000); \
     } else { \
         for (size_t i = 0; i < VV_IEEE_LANES; ++i) \
             result[i] = vv_ieee_bits32(VV_IEEE_EVAL((float)VV_IEEE_EVAL_WORD(words[i]))); \

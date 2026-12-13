@@ -79,12 +79,12 @@ theorem Inputs.computes (model : Contract host choose) (inputs : Inputs h get op
     refine ⟨_,model.fixed _, .assign rfl (eval_sign read) ?_⟩
     rw [← unpack_negate, encode_unpack]
     rfl
-  case ofWord i w p a =>
-    obtain ⟨e, hit, read⟩ := a
+  case ofInt i w p r a =>
+    obtain ⟨e,_,_,hit,read,bits⟩ := a
     simp [rhs, hit] at parsed
     subst form
-    have req : Calculation.request get p (.ofInt e) = some (.ofInt w.toNat) := by
-      rw [Calculation.request, read]
+    have req : Calculation.request get p (.ofInt (.cast (.fixed r) e)) = some (.ofInt (r.decode w)) := by
+      rw [Calculation.request,eval_cast read,←bits,Arithmetic.decode_encode]
       rfl
     simpa [branch, meaning] using computed (no := no) model req
   case convert p i x q a =>

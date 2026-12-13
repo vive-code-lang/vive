@@ -42,6 +42,12 @@ def Env.rightArg (g : Env) (fn : IntFn) (ty : Ty) (src : IntDomain) (b : Arg) : 
 
 instance (g : Env) : Decidable (g.rightArg fn ty src b) := by unfold Env.rightArg; infer_instance
 
+def Env.floatInteger (g : Env) (r : IntRep) (arg : Arg) :=
+  let ty := match arg with | .lit _ => Ty.integer (.structural (.full r)) | .reg i => g.ty i
+  Found ty.intDomain? fun src => src.rep = r ∧ g.intArg ty src false arg
+
+instance (g : Env) : Decidable (g.floatInteger r a) := by unfold Env.floatInteger; infer_instance
+
 def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   -- An integer domain need not identify a distinct slot type. Raw
   -- words and u64 have the same domain, but register operands still
@@ -61,7 +67,8 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   | .wordOfBool a => dst = .word ∧ g.ty a = .boolean
   | .octetOfWord _ => dst = .octet
   | .wordOfOctet a => dst = .word ∧ g.ty a = .octet
-  | .fromBits p _ | .ofWord p _ => dst = .fp p
+  | .fromBits p _ => dst = .fp p
+  | .ofInt p r a => dst = .fp p ∧ g.floatInteger r a
   | .bits p a => dst = .word ∧ g.ty a = .fp p
   | .convert p q a => dst = .fp q ∧ g.ty a = .fp p ∧ p ≠ q
   | .neg p a | .sqrt p a => dst = .fp p ∧ g.ty a = .fp p
@@ -316,9 +323,11 @@ instance : Decidable (Shape g op) := by
   split <;> try infer_instance
   cases ‹OpenFn› <;> infer_instance
 
+def scalarInt (op : Op) := op matches .scalar _ (.integer ..) | .scalar _ (.ofInt ..)
+
 def HasOperands (g : Env) (op : Op) : Prop :=
   Shape g op ∧ (∀ v ∈ (operands op).1, v.2 < g.slots.size) ∧
-    ∀ i ∈ (operands op).2, i < g.slots.size ∧ ((op matches .scalar _ (.integer ..)) ∨ g.ty i = .word)
+    ∀ i ∈ (operands op).2, i < g.slots.size ∧ (scalarInt op ∨ g.ty i = .word)
 
 instance : Decidable (HasOperands g op) := by unfold HasOperands; infer_instance
 

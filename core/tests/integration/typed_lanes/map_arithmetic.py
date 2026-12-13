@@ -184,6 +184,10 @@ def conversion_frames():
     raw = struct.pack("<36i", *values)
     after = struct.pack("<36f", *values)
     yield Frame("signed_input", (raw,), bytes(len(after)), (36,), True, after)
+    # The packed i64 path also rounds 32-bit magnitudes with mixed signs.
+    counts = [-2**32 + 1, *values[1:8], 2**32 - 1] * 4
+    yield Frame("signed_count", (struct.pack("<36q", *counts),), bytes(len(after)),
+                (36,), True, struct.pack("<36f", *counts))
     after = b"".join(struct.pack("<2f", abs(x), x) for x in values)
     yield Frame("signed_pair", (raw,), bytes(len(after)), (36,), True, after)
 

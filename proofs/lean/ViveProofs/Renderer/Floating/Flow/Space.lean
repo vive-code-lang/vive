@@ -156,6 +156,17 @@ theorem word (live : WordAt slots arg u) (exists_ : ∀ i, arg = .reg i → (var
     refine ⟨.cast .u64 (.load (.outer x.place)),by simp [ScalarC.Homes.arg,homes,hit,plain],?_⟩
     exact cast_bits read (physical_bits ..) (word_range u)
 
+theorem integer (live : Arithmetic.Floating.IntegerAt slots arg u)
+    (exists_ : ∀ i, arg = .reg i → (vars i).isSome) :
+    integerAt (homes vars) (lookup addr store) arg u := by
+  cases arg with
+  | lit => exact integer_literal live
+  | reg i =>
+    obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp (exists_ i rfl)
+    obtain ⟨v,n,got,encoded,bits⟩ := integer_bits live
+    exact ⟨_,_,_,by simp [FloatingC.integerArg,FloatingC.load,homes,hit],
+      (o.load hit got encoded).2,(physical_bits ..).trans bits⟩
+
 theorem float (live : FloatAt slots p i raw) (exists_ : (vars i).isSome) :
     rawAt (homes vars) (lookup addr store) p i raw := by
   obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp exists_
@@ -168,6 +179,7 @@ theorem inputs (input : Arithmetic.Floating.Inputs slots op pred) (named : Float
     Inputs (homes vars) (lookup addr store) op pred := by
   cases input <;> constructor
   all_goals first
+    | apply o.integer (by assumption); rintro k rfl; exact named k List.mem_cons_self
     | apply o.word (by assumption); rintro k rfl; exact named k List.mem_cons_self
     | apply o.float (by assumption); apply named; simp [ScalarOp.inputs]
 

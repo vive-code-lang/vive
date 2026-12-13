@@ -108,12 +108,16 @@ private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run d
   let .step (.openScalar dst operation args) .. := s.instruction | return []
   let line := q.decl.body[s.pc]!
   let target := q.decl.slots[dst]!.ty
-  let source := q.decl.slots[(args.findSome? OpenArg.reg?).getD dst]!.ty
+  let first := args.findSome? OpenArg.reg?
+  let source := q.decl.slots[first.getD dst]!.ty
   let use := fun need => Use.direct need line.location line.words.head!
   match operation with
+  | .floating .ofInt =>
+    let input := if first.isSome then [use (.property .integer source)] else []
+    return use (.property .floating target) :: input
   | .floating fn =>
     let types := if fn == .bits then [source]
-      else if fn.wordInput || target == source then [target] else [target,source]
+      else if fn == .fromBits || target == source then [target] else [target,source]
     return types.map fun t => use (.property .floating t)
   | .integer fn =>
     let source := if fn.shifts then target else source

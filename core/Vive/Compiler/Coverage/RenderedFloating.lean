@@ -18,10 +18,11 @@ private def assumptions (names : List String) : List String :=
    "The C frontend, standard macros, call ABI, C compilation and machine execution are trusted"] ++ ieee
 
 /-- Check the public conversion formula independently of the root's spelling. -/
-private def resultFacts (q : CheckedProc) : List String × List String := Id.run do
+private def resultFacts (q : CheckedProc) (group := false) : List String × List String := Id.run do
   for p in [IEEE.Precision.binary32, .binary64] do
     if ((Correspondence.Conversion.signed p).check? q).isSome then
-      return (["ViveProofs.Arithmetic.Conversion.signed_result", "ViveProofs.Arithmetic.Floating.signedConvert_iff"],
+      let worker := if group then ["ViveProofs.Renderer.Floating.Conversion.signed_iff"] else []
+      return (["ViveProofs.Arithmetic.Conversion.signed_result", "ViveProofs.Arithmetic.Floating.signedConvert_iff"] ++ worker,
         [s!"Every signed 64-bit input produces its nearest-even {p.spelling} encoding. Integer zero produces positive zero"])
   for up in [true, false] do
     if ((Correspondence.Conversion.unsigned up).check? q).isSome then
@@ -65,7 +66,7 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
       "Each modeled return has the same status and declared output types"] ++
       (if exact then ["The numerical result is unique. Completed runs match the deterministic reference in both directions"] else []) ++
       (if let some steps := budget then [s!"Every argument tuple returns within {steps.val} steps, including nested calls and returns"] else [])
-    let (laws, results) := if exact then resultFacts image.proc else ([], [])
+    let (laws, results) := if exact then resultFacts image.proc (group := true) else ([], [])
     let body := proved (relation.map ("ViveProofs.Renderer.Floating.Group." ++ ·) ++ laws) (claims ++ results)
       (assumptions names ++ ["Integer expressions use the scalar C model and specified word helpers"])
     some <| counted body [("blocks", encode (image.members.map (·.pcs.length)).sum), ("workers", encode image.members.length), ("primitives", encode names), ("optimized", encode false)]
@@ -80,7 +81,8 @@ def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)
   let workers := Thunk.mk fun _ => RenderedFloating.Workers.read l product
   if let some report := mixedServices? graph l root workers then return report
   let direct := RenderedFloating.Group.hasSlots q
-  if !direct || (Reference.FloatingSequence.certify graph.records q).isNone then
+  let raw := q.decl.slots.all fun s => (Native.FloatingC.Workers.storage s.ty).isSome
+  if !direct || !raw || (Reference.FloatingSequence.certify graph.records q).isNone then
     return ← mixed graph l root direct workers
   match Native.FloatingC.inspect graph l root product with
   | .error why => return unsupported graph root none why

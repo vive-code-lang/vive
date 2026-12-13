@@ -85,6 +85,12 @@ namespace IntDomain
 def full (r : IntRep) : IntDomain := ⟨r,r.lower,r.upper⟩
 def octet := full ⟨false,.u8⟩
 def word := full ⟨false,.u64⟩
+
+theorem decode_word (x : UInt64) : word.rep.decode x = (x.toNat : Int) := by
+  have lt := x.toNat_lt
+  change ((x.toNat : Int) - 0) % (2^64) + 0 = _
+  omega
+
 /-- Each representation has a single full domain. Reuse those bounds
     across checks and evaluations. -/
 @[inline] private def atWidth (width : IR.WordWidth) (signed : Bool) : IntDomain :=
@@ -199,5 +205,17 @@ def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do
     | .le => if a ≤ b then 1 else 0
   if op.fn.checked && !op.dst.contains n then none
   return intWord (op.dst.rep.decode (intWord n))
+
+theorem IntRep.decode_i64 (w : UInt64) : (IntRep.mk true .u64).decode w = w.toBitVec.toInt := by
+  have lt := w.toNat_lt
+  rw [BitVec.toInt_eq_toNat_cond]
+  change ((w.toNat:Int) - -(2^63)) % (2^64) + -(2^63) =
+    if 2*w.toNat < 2^64 then (w.toNat:Int) else (w.toNat:Int)-2^64
+  split <;> omega
+
+theorem IntRep.encode_decode64 (signed : Bool) (w : UInt64) : intWord ((IntRep.mk signed .u64).decode w) = w := by
+  apply UInt64.toNat_inj.mp
+  have lt := w.toNat_lt
+  cases signed <;> simp [intWord,IntRep.decode,IntRep.bits,IR.WordWidth.bits,IntRep.lower,IntegerBounds.lower] <;> omega
 
 end Vive.Core

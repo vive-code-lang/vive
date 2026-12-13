@@ -36,13 +36,13 @@ def OpenArg.map (f : S → T) (a : OpenArg S) : OpenArg T :=
   Id.run (a.traverse (m := Id) f)
 
 inductive FloatFn where
-  | bits | fromBits | ofWord | convert | neg | sqrt | add | sub | mul | div | fma
+  | bits | fromBits | ofInt | convert | neg | sqrt | add | sub | mul | div | fma
   deriving Repr, Inhabited, DecidableEq
 
 def FloatFn.ofName? : String → Option FloatFn
   | "fp.bits" => some .bits
   | "fp.from_bits" => some .fromBits
-  | "fp.of_word" => some .ofWord
+  | "fp.of_word" => some .ofInt
   | "fp.convert" => some .convert
   | "fp.neg" => some .neg
   | "fp.sqrt" => some .sqrt
@@ -58,20 +58,25 @@ def FloatFn.arity : FloatFn → Nat
   | .fma => 3
   | _ => 1
 
-def FloatFn.wordInput (fn : FloatFn) := fn matches .ofWord | .fromBits
+def FloatFn.takesLiteral (fn : FloatFn) := fn matches .ofInt | .fromBits
 
 def Ty.admitsFloat (t : Ty) := t matches .fp _ | .var _
 
 /-- Register and immediate types needed before the precision is selected.
     Only bit interchange and numeric conversion can change the input type. -/
 def FloatFn.accepts (fn : FloatFn) (dst : Ty) (args : List (OpenArg Ty)) : Bool :=
-  let input := if fn.wordInput then Ty.word else (args.findSome? OpenArg.reg?).getD dst
+  let input := if fn == .fromBits then Ty.word
+    else (args.findSome? OpenArg.reg?).getD (if fn == .ofInt then .word else dst)
+  let compatible := match fn with
+    | .ofInt => input.admitsInteger
+    | .fromBits => true
+    | .convert | .bits => input.admitsFloat
+    | _ => input.admitsFloat && input == dst
   (args.length == fn.arity || (fn == .fromBits && args.length == 2)) &&
     (if fn == .bits then dst == .word else dst.admitsFloat) &&
-    (fn.wordInput || (input.admitsFloat && (fn == .convert || fn == .bits || input == dst))) &&
-    args.all fun
+    compatible && args.all fun
       | .reg ty => ty == input
-      | .value n => fn.wordInput && 0 ≤ n && n < UInt64.size
+      | .value n => fn.takesLiteral && 0 ≤ n && n < UInt64.size
       | .endpoint _ => false
 
 inductive OpenFn where
@@ -147,7 +152,7 @@ inductive ScalarOp (Slot Word : Type) where
   | wordOfOctet (a : Slot)
   | fromBits (p : IEEE.Precision) (a : Word)
   | bits (p : IEEE.Precision) (a : Slot)
-  | ofWord (p : IEEE.Precision) (a : Word)
+  | ofInt (p : IEEE.Precision) (rep : IntRep) (a : Word)
   | convert (src dst : IEEE.Precision) (a : Slot)
   | neg (p : IEEE.Precision) (a : Slot)
   | sqrt (p : IEEE.Precision) (a : Slot)
@@ -158,7 +163,7 @@ inductive ScalarOp (Slot Word : Type) where
 abbrev ScalarInstr := ScalarOp Nat Arg
 
 namespace ScalarInstr
-export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofWord convert neg sqrt binary fma)
+export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBits bits ofInt convert neg sqrt binary fma)
 end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
@@ -166,15 +171,15 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .copy i | .project i _ | .tag i _ | .wordOfBool i => [i]
   | .boolSet _ => []
   | .boolXor a b => [a,b]
-  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
-  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofInt _ _ (.reg i) => [i]
+  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofInt _ _ (.lit _) => []
   | .wordOfOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 /-- Precision of the result when evaluation can change IEEE status. -/
 @[inline] def ScalarOp.arithmeticPrecision? : ScalarOp S W → Option IEEE.Precision
-  | .ofWord p _ | .convert _ p _ | .sqrt p _ | .binary p .. | .fma p .. => some p
+  | .ofInt p .. | .convert _ p _ | .sqrt p _ | .binary p .. | .fma p .. => some p
   | .integer .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool ..
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => none
 

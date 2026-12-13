@@ -108,28 +108,30 @@ theorem Prediction.observes_iff (v : Prediction.valid pred) (ref : pred.referenc
     · rintro ⟨z, act, ok⟩
       exact ⟨_, x, z, rfl, act, (Root.agreement hx v).mpr ok⟩
 
-variable {S W : Type} {word : W → UInt64 → Prop} {fp : (p : Precision) → S → Raw p → Prop}
+def Root.integer (n : Int) : Root := .known (.rational (decide (n < 0)) n.natAbs 1 0)
+
+variable {S W : Type} {word integer : W → UInt64 → Prop} {fp : (p : Precision) → S → Raw p → Prop}
 
 abbrev floating := @ScalarOp.floating S W
 
 /-- The operand relations select the mathematical result before a destination is written. -/
-inductive Instruction (word : W → UInt64 → Prop) (fp : (p : Precision) → S → Raw p → Prop) :
+inductive Instruction (word integer : W → UInt64 → Prop) (fp : (p : Precision) → S → Raw p → Prop) :
     ScalarOp S W → Prediction → Prop where
-  | fromBits (a : word i w) : Instruction word fp (.fromBits p i) (.fixed (fromBits p w))
-  | bits (a : fp p i x) : Instruction word fp (.bits p i) (.fixed (some (.word x.toNat.toUInt64)))
-  | ofWord (a : word i w) : Instruction word fp (.ofWord p i) (.rounded p (.known (.rational false w.toNat 1 0)))
-  | convert (a : fp p i x) : Instruction word fp (.convert p q i) (.rounded q (.known (operand p x)))
-  | neg (a : fp p i x) : Instruction word fp (.neg p i) (.fixed (some (.fp p (encode p (unpack p x).negated))))
-  | sqrt (a : fp p i x) : Instruction word fp (.sqrt p i) (.rounded p (root p x))
-  | binary (a : fp p i x) (b : fp p j y) : Instruction word fp (.binary p op i j)
+  | fromBits (a : word i w) : Instruction word integer fp (.fromBits p i) (.fixed (fromBits p w))
+  | bits (a : fp p i x) : Instruction word integer fp (.bits p i) (.fixed (some (.word x.toNat.toUInt64)))
+  | ofInt (a : integer i w) : Instruction word integer fp (.ofInt p r i) (.rounded p (.integer (r.decode w)))
+  | convert (a : fp p i x) : Instruction word integer fp (.convert p q i) (.rounded q (.known (operand p x)))
+  | neg (a : fp p i x) : Instruction word integer fp (.neg p i) (.fixed (some (.fp p (encode p (unpack p x).negated))))
+  | sqrt (a : fp p i x) : Instruction word integer fp (.sqrt p i) (.rounded p (root p x))
+  | binary (a : fp p i x) (b : fp p j y) : Instruction word integer fp (.binary p op i j)
       (.rounded p (.known (Exact.binary op (operand p x) (operand p y))))
-  | fma (a : fp p i x) (b : fp p j y) (c : fp p k z) : Instruction word fp (.fma p i j k)
+  | fma (a : fp p i x) (b : fp p j y) (c : fp p k z) : Instruction word integer fp (.fma p i j k)
       (.rounded p (.known (((operand p x).mul (operand p y)).add (operand p z))))
 
-theorem Instruction.isFloating (input : Instruction word fp op pred) : floating op := by
+theorem Instruction.isFloating (input : Instruction word integer fp op pred) : floating op := by
   cases input <;> rfl
 
-theorem Instruction.valid (input : Instruction word fp op pred) : pred.valid := by
+theorem Instruction.valid (input : Instruction word integer fp op pred) : pred.valid := by
   cases input <;> first
     | exact True.intro
     | exact Nat.zero_lt_one
@@ -138,23 +140,23 @@ theorem Instruction.valid (input : Instruction word fp op pred) : pred.valid := 
     | exact Exact.binary_valid (operand_valid ..) (operand_valid ..)
     | exact Exact.add_valid (Exact.mul_valid (operand_valid ..) (operand_valid ..)) (operand_valid ..)
 
-theorem Instruction.rounds (input : Instruction word fp op pred) : op.arithmetic = pred.rounds := by
+theorem Instruction.rounds (input : Instruction word integer fp op pred) : op.arithmetic = pred.rounds := by
   cases input <;> rfl
 
-theorem Instruction.observes_iff (input : Instruction word fp op pred) (ref : pred.reference a) :
+theorem Instruction.observes_iff (input : Instruction word integer fp op pred) (ref : pred.reference a) :
     observes op.arithmetic a b ↔ pred.permitted b := by
   rw [input.rounds]
   exact Prediction.observes_iff input.valid ref
 
 /-- The only refusal is conversion from a word with bits above bit 31
     to the raw binary32 representation. -/
-theorem Instruction.refusal (input : Instruction word fp op pred) (ref : pred.reference none) :
+theorem Instruction.refusal (input : Instruction word integer fp op pred) (ref : pred.reference none) :
     ∃ i w, op = .fromBits .binary32 i ∧ word i w ∧ 2 ^ 32 ≤ w.toNat := by
   cases input with
   | fromBits a =>
     obtain ⟨rfl, h⟩ := (fromBits_refuses ..).mp ref.symm
     exact ⟨_, _, rfl, a, h⟩
   | neg | bits => contradiction
-  | ofWord | convert | sqrt | binary | fma => obtain ⟨_, no, _⟩ := ref; contradiction
+  | ofInt | convert | sqrt | binary | fma => obtain ⟨_, no, _⟩ := ref; contradiction
 
 end ViveProofs.Arithmetic.Floating

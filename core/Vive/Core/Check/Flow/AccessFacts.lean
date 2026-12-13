@@ -138,7 +138,7 @@ theorem primitive (one : simple op) :
   case' scalar dst expr =>
     cases expr
     case' integer _ a b => cases a <;> cases b
-    case' octetOfWord a | fromBits _ a | ofWord _ a => cases a
+    case' octetOfWord a | fromBits _ a | ofInt _ _ a => cases a
   case' openWindow w =>
     obtain ⟨d,src,i,k,series⟩ := w
     cases series

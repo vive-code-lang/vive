@@ -1868,21 +1868,23 @@ ordinary fallthrough suffices at either precision.
 
 The continuation checker permits ordinary fallthrough for a binary32 import of a literal word below 2³², a binary64 import, or an octet import of a literal word below 256. A binary32 import or octet import from a word register needs a refusal successor. The source can still write `?` for a primitive that admits propagation when a particular operand makes refusal impossible. Operand liveness and typing apply on both forms. [Continuation admission](../Vive/Core/Check/Continuation.lean) · [Feasible scalar refusal](../Vive/Core/Reference/Refusal.lean)
 
-`fp.of_word dst word` converts an unsigned word. `fp.convert dst value` rounds to the destination precision. At equal precision it copies every bit, including signaling NaN payloads. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
+`fp.of_word dst x` rounds an integer once to the destination precision. A word literal and a `word` slot are unsigned. A typed slot uses its declared signedness and storage width. `fp.convert dst value` rounds to the destination precision. At equal precision it copies every bit, including signaling NaN payloads. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
 
 Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. Inside `static(expr)` they use the exact IEEE reference at compile time, even under an ambient policy. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
 `fp.sqrt dst src` takes one `f32` or `f64` value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. [Signed-zero fixture](examples/sqrt-zero.vive) · [Mixed-precision rejection](examples/sqrt-mixed.vive)
 
-A strict Surface conversion from an `I:integer` parameter uses
-`type.is_signed` to select a signed or unsigned 64-bit carrier.
-`fp.of_word` rounds the magnitude once. For a negative input,
-`fp.neg` restores the sign. The source interval needs no declared bit width.
-Given the input sign-extended to a word `x`, the magnitude is `min(x, 0 -% x)`.
-[The rounding proof](../../proofs/lean/ViveProofs/Arithmetic/Floating/Signed.lean)
-covers this formula for every two's-complement word at both precisions.
+For an input `x:I` with `I:integer` and `F:float`, the strict
+conversion `F(x)` uses `fp.of_word dst x`. Specialization selects the integer
+representation and the result precision. The source interval needs no
+declared bit width. The [rounding proof](../../proofs/lean/ViveProofs/Arithmetic/Conversion/FromInteger.lean)
+covers every input at either precision, including the most negative
+signed integer. Zero produces positive zero.
 
-The ordinary library helper [`i64_to_f64`](../std/int_float.vive) interprets all 64 input bits as a two's-complement signed integer and produces binary64 rounded to nearest, ties to even. It maps integer zero to positive zero and handles `INT64_MIN` through its modular magnitude. A narrower signed encoding must first be sign-extended to 64 bits. The helper uses existing word and floating operations; `fp.of_word` remains unsigned, with no new opcode or Surface numeric default. The [signed-bit fixture](../bench/ieee/signed64/bits.vive) and [independent conversion oracle](../bench/ieee/signed64/check.py) retain separate admission and execution evidence.
+For a word containing a two’s-complement encoding, use
+`f64(i64.from_bits(x))`. The ordinary library helper
+[`i64_to_f64`](../std/int_float.vive) implements this conversion.
+The [signed-bit fixture](../bench/ieee/signed64/bits.vive) and [independent conversion oracle](../bench/ieee/signed64/check.py) retain separate admission and execution evidence.
 
 These operations run in the ordinary typed procedure graph with the existing custody, loan, call and refusal rules. `ScalarStep.frame` preserves memory and non-destination slots, and `ScalarStep.bitOnly` relates a bit-only step to the ordinary reference machine. These are model results, not a proof of emitted C, hardware arithmetic or floating-environment refinement. Native admission is described in VC-013.
 

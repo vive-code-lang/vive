@@ -20,7 +20,8 @@ private partial def inDomain (g : Graph) (v : Value) : StateM (Std.HashMap Value
     | .result pc _ true => do
       let .step (.scalar _ op) .. := g.sites[pc]!.instruction | pure false
       match op with
-      | .ofWord .. | .sqrt .. => pure true
+      | .ofInt _ r _ => pure (!r.signed)
+      | .sqrt .. => pure true
       | .fromBits p (.literal n) => pure (decide (n.toNat ≤ 2^(p.width-1)))
       | .convert _ _ a => read a
       | .binary _ .add a b => pure ((← read a) && (← read b))

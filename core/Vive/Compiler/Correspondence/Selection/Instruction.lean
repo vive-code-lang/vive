@@ -143,7 +143,9 @@ def specializedScalar (d : Proc) (subst : List (String × Ty)) (dst : Nat)
     | .bits,[.reg i] => return .bits p i
     | .fromBits,[a] => return .fromBits p a
     | .fromBits,[a,b] => return .fromBits p (if p == .binary32 then a else b)
-    | .ofWord,[a] => return .ofWord p a
+    | .ofInt,[a] =>
+      let t := match a with | .lit _ => Ty.word | .reg i => ty i
+      return .ofInt p (← t.intDomain?).rep a
     | .convert,[.reg i] =>
       let .fp q := source | none
       return if p == q then .copy i else .convert q p i

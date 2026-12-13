@@ -130,7 +130,7 @@ def Offer.lanes {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Ar
     group := group + match term with
       | .read _ => {loads := 1}
       | .extent _ => {}
-      | .scalar (.ofWord ..) | .scalar (.convert ..) => {conversions := 1}
+      | .scalar (.ofInt ..) | .scalar (.convert ..) => {conversions := 1}
       | _ => {arithmetic := 1}
   let source := regionWork.get
   -- Charge the scalar helper arithmetic once. Loads and stores already occur

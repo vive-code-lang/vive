@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Computation
 import ViveProofs.Arithmetic.Floating.Machine
+import ViveProofs.Renderer.Workers.Storage
 
 /-!
 # Correspondence between raw Core slots and C objects
@@ -67,6 +68,30 @@ theorem Represents.word (rep : Represents h addr store slots) (atSlot : WordAt s
     · simp only [wide, ↓reduceIte]; exact ⟨_, rfl, eval_cast_eq eval fits⟩
     · simp only [wide, Bool.false_eq_true, ↓reduceIte]; exact ⟨_, rfl, eval⟩
 
+theorem integer_literal {get : Lookup} (live : Arithmetic.Floating.IntegerAt slots (.lit u) w) :
+    integerAt h get (.lit u) w :=
+  ⟨_,_,_,rfl,eval_literal (fits_carrier .binary64 u.toNat_lt),(intWord_nat u).trans (Except.ok.inj live)⟩
+
+theorem integer_bits (live : Arithmetic.Floating.IntegerAt slots (.reg i) w) :
+    ∃ v n, slots[i]? = some (some v) ∧ representation v = some n ∧ intWord n.val = w := by
+  obtain ⟨v,got,bits⟩ := Workers.raw_read live
+  cases v <;> try contradiction
+  case word u =>
+    cases bits
+    exact ⟨_,_,got,rfl,intWord_nat _⟩
+  case octet b =>
+    cases bits
+    exact ⟨_,_,got,rfl,by simpa using intWord_nat b.toUInt64⟩
+
+theorem Represents.integer (rep : Represents h addr store slots) (live : Arithmetic.Floating.IntegerAt slots arg w) :
+    integerAt h (lookup addr store) arg w := by
+  cases arg with
+  | lit => exact integer_literal live
+  | reg i =>
+    obtain ⟨v,n,got,encoded,bits⟩ := integer_bits live
+    obtain ⟨place,home,eval⟩ := rep.load got encoded
+    exact ⟨_,_,_,by simp [FloatingC.integerArg,FloatingC.load,home],eval,bits⟩
+
 theorem Represents.float (rep : Represents h addr store slots) (atSlot : FloatAt slots p i x) :
     rawAt h (lookup addr store) p i x := by
   obtain ⟨place, home, eval⟩ := rep.load atSlot (n := ⟨carrier p, x.toNat⟩) rfl
@@ -74,7 +99,10 @@ theorem Represents.float (rep : Represents h addr store slots) (atSlot : FloatAt
 
 theorem Represents.inputs (rep : Represents h addr store slots) (input : Arithmetic.Floating.Inputs slots op pred) :
     Inputs h (lookup addr store) op pred := by
-  cases input <;> constructor <;> first | exact rep.word (by assumption) | exact rep.float (by assumption)
+  cases input <;> constructor <;> first
+    | exact rep.word (by assumption)
+    | exact rep.integer (by assumption)
+    | exact rep.float (by assumption)
 
 theorem install_other (apart : addr dst ≠ i) (v : Option Reference.Value) : install addr store dst v i = store i := by
   unfold install

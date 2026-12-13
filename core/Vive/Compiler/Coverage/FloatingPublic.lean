@@ -56,7 +56,12 @@ private def postconditions (a : Artifact graph root action) : List String × Lis
 private def renderFormula (q : CheckedProc) (p : IEEE.Precision) : Correspondence.Conversion.FloatTerm → Option String
   | .pattern (.input i) => q.decl.args[i]?.map (·.name)
   | .pattern (.lit n) => some s!"bits({n.toNat})"
-  | .ofWord (.input i) => do return s!"{p.spelling}({(← q.decl.args[i]?).name})"
+  | .ofInt r (.input i) => do
+    let a ← q.decl.args[i]?
+    let d ← a.ty.intDomain?
+    let bits := if a.ty == .word then a.name else a.name ++ ".bits"
+    let x := if d.rep == r then a.name else s!"{r.spelling}.from_bits({bits})"
+    return s!"{p.spelling}({x})"
   | .neg x => do return s!"(-{← renderFormula q p x})"
   | .convert src x => do return s!"{p.spelling}({← renderFormula q src x})"
   | .sqrt x => do return s!"sqrt({← renderFormula q p x})"

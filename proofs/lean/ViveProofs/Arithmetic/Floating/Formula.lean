@@ -25,7 +25,7 @@ abbrev RoundingRule := (p : Precision) → Root → Raw p → Prop
 inductive Calculates (round : RoundingRule) (vars : Vive.Compiler.Correspondence.Lexical.Inputs) :
     (p : Precision) → FloatTerm → Raw p → Prop where
   | pattern : Calculates round vars p (.pattern t) (BitVec.ofNat p.width (t.eval vars).toNat)
-  | word (r : round p (.known (.rational false (t.eval vars).toNat 1 0)) bits) : Calculates round vars p (.ofWord t) bits
+  | integer (r : round p (.integer (rep.decode (t.eval vars))) bits) : Calculates round vars p (.ofInt rep t) bits
   | neg (arg : Calculates round vars p t a) : Calculates round vars p (.neg t) (encode p (unpack p a).negated)
   | convert (arg : Calculates round vars src t a) (r : round p (.known (operand src a)) bits) :
       Calculates round vars p (.convert src t) bits
@@ -44,7 +44,7 @@ theorem calculates (t : FloatTerm) (p : Precision) (vars : Vive.Compiler.Corresp
     Calculates Root.bits vars p t (t.eval vars p) := by
   induction t generalizing p with
   | pattern _ => exact .pattern
-  | ofWord _ => exact .word (pack_spec _ _ _ _ _ Nat.zero_lt_one)
+  | ofInt _ _ => exact .integer (pack_spec _ _ _ _ _ Nat.zero_lt_one)
   | neg _ ih => rw [FloatTerm.eval, negate_bits]; exact .neg (ih p)
   | convert src _ ih => exact .convert (ih src) ((convert_iff ..).mp rfl)
   | sqrt _ ih => exact .sqrt (ih p) ((sqrt_iff ..).mp rfl)
@@ -54,7 +54,7 @@ theorem calculates (t : FloatTerm) (p : Precision) (vars : Vive.Compiler.Corresp
 theorem Calculates.fixed (h : Calculates Root.bits vars p t bits) : t.eval vars p = bits := by
   induction h with
   | pattern => rfl
-  | word r => exact (pack_iff Nat.zero_lt_one).mpr r
+  | integer r => exact (pack_iff Nat.zero_lt_one).mpr r
   | neg _ ih => simp only [FloatTerm.eval, ih, negate_bits]
   | convert _ r ih => rw [FloatTerm.eval, ih]; exact (convert_iff ..).mpr r
   | sqrt _ r ih => rw [FloatTerm.eval, ih]; exact (sqrt_iff ..).mpr r
@@ -68,7 +68,7 @@ theorem Calculates.relax {rule other : RoundingRule} (h : Calculates rule vars p
     (more : ∀ {p x b}, rule p x b → other p x b) : Calculates other vars p t bits := by
   induction h with
   | pattern => exact .pattern
-  | word r => exact .word (more r)
+  | integer r => exact .integer (more r)
   | neg _ ih => exact .neg ih
   | convert _ r ih => exact .convert ih (more r)
   | sqrt _ r ih => exact .sqrt ih (more r)

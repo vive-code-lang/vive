@@ -27,6 +27,10 @@ private theorem source_domain (m : r.Typed g.slots) (a b : Arg) :
 private theorem integer (m : r.Typed g.slots) (a : Arg) : g.intArg t src assign (r.argument a) ↔ g.intArg t src assign a := by
   cases a <;> simp [ReadMap.argument,Env.intArg,view m.words,m.words.width]
 
+private theorem floating (m : r.Typed g.slots) (a : Arg) :
+    g.floatInteger rep (r.argument a) ↔ g.floatInteger rep a := by
+  cases a <;> simp [ReadMap.argument,Env.floatInteger,Env.intArg,view m.words,m.words.width]
+
 private theorem right (m : r.Typed g.slots) (b : Arg) :
     g.rightArg fn t src (r.argument b) ↔ g.rightArg fn t src b := by
   unfold Env.rightArg
@@ -67,6 +71,6 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
   all_goals
     simpa only [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,ScalarOp.traverse,
       pure_bind,Id.run,Shape,Scalar,Destination,Object,Host,Protocol,Bank,view m.places,projection m.places,
-      source_domain m,integer m,right m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken,address] using h
+      source_domain m,integer m,floating m,right m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken,address] using h
 
 end Vive.Core.Typing.Allocation

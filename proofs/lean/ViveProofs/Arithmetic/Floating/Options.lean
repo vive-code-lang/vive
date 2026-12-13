@@ -26,7 +26,7 @@ theorem Calculates.fixed_payload (ok : Calculates Root.permitted vars p t a) (fi
     t.eval vars p = a := by
   induction ok with
   | pattern => rfl
-  | word r => exact (pack_iff Nat.zero_lt_one).mpr r
+  | integer r => exact (pack_iff Nat.zero_lt_one).mpr r
   | neg arg ih => rw [FloatTerm.eval, ih fixed, negate_bits]
   | convert | binary | fma | sqrt => contradiction
 
@@ -37,7 +37,7 @@ theorem Root.to_quiet (ref : Root.bits p x a) (valid : x.valid p) (nan : Quiet p
 theorem Calculates.varied (can : t.variableNaN) (nan : Quiet p (t.eval vars p)) (desired : Quiet p b) :
     Calculates Root.permitted vars p t b := by
   induction t generalizing p b with
-  | pattern | ofWord => contradiction
+  | pattern | ofInt => contradiction
   | neg t ih =>
     have q : Quiet p (t.eval vars p) := by simpa only [FloatTerm.eval, negate_twice] using nan.flipped
     have arg := ih can q desired.flipped

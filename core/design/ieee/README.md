@@ -1,6 +1,6 @@
 # Binary32 and binary64 in Vive Core
 
-Use `f32` or `f64` for values in a Core procedure, record, resource or generic collection. The type selects the precision. To exchange a float through a word parameter, choose between importing its **bits** with `fp.from_bits` and converting its **numeric value** with `fp.of_word`. The distinction matters even for zero. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
+Use `f32` or `f64` to select a floating precision. Import an encoding with `fp.from_bits` or round an integer with `fp.of_word`. For example, the word `0x80000000` encodes binary32 negative zero, and its numeric value is 2³¹. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
 
 Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
@@ -105,7 +105,7 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 | If the program needs to… | Operation and guarantee |
 | --- | --- |
 | Preserve a serialized value | `fp.from_bits`, `fp.bits`, moves and byte transfers preserve every payload bit, including a signaling NaN. `fp.neg` toggles the sign bit. |
-| Convert a number | `fp.of_word` converts the unsigned value of all 64 bits. For two’s-complement input use `i64_to_f64`. `fp.convert` changes floating precision explicitly. |
+| Convert a number | `fp.of_word dst x` converts the integer at its declared signedness. A `word` or literal is unsigned. Use `i64_to_f64` to interpret a raw word in two’s complement. `fp.convert` changes floating precision explicitly. |
 | Control rounding | `fp.add`, `fp.sub`, `fp.mul` and `fp.div` round each result to nearest, ties to even, with gradual underflow. `fp.fma` rounds the exact product plus addend once. |
 | Compute a square root | `fp.sqrt` preserves signed zero and positive infinity. Negative nonzero inputs yield a quiet NaN. The reference brackets a finite root with adjacent representable values and compares the squared midpoint. |
 | Inspect an arithmetic NaN | Each NaN-producing instruction may select any quiet representation. Subsequent reads see that stored representation. For a stable serialized NaN, normalize it explicitly. |

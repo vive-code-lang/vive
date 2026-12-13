@@ -21,6 +21,11 @@ open C.Floating (Fragment Formula)
 
 def load (h : Homes) (i : Nat) : Option Expr := (h.place i).map (fun place => .load (.outer place))
 
+/-- The destination cast reads the declared carrier, including signed slots. -/
+def integerArg (h : Homes) : Arg → Option Expr
+  | .lit w => some (.literal .u64 w.toNat)
+  | .reg i => load h i
+
 def operator : IEEE.Binary → C.Scalar.Binary
   | .add => .add
   | .sub => .sub
@@ -34,7 +39,7 @@ def overflow (x : Expr) : Expr :=
 
 def resultType : ScalarInstr → Option C.Scalar.CType
   | .bits .. => some .u64
-  | .fromBits p _ | .ofWord p _ | .convert _ p _ | .neg p _
+  | .fromBits p _ | .ofInt p .. | .convert _ p _ | .neg p _
   | .sqrt p _ | .binary p .. | .fma p .. => some (C.Floating.carrier p)
   | _ => none
 
@@ -46,7 +51,7 @@ def rhs (h : Homes) (domain : Bool) : ScalarInstr → Option Formula
   | .fromBits _ x => do return .integer (← h.arg x)
   | .bits _ i => do return .integer (← load h i)
   | .neg p i => do return .integer (.binary .xor (← load h i) (signMask p))
-  | .ofWord p x => do return .bits p (.ofInt (← h.arg x))
+  | .ofInt p rep x => do return .bits p (.ofInt (.cast (.fixed rep) (← integerArg h x)))
   | .convert p q i => do return .bits q (.convert p (← load h i))
   | .sqrt p i => do return .bits p (.sqrt domain (← load h i))
   | .binary p op i j => do return .bits p (.binary (operator op) (← load h i) (← load h j))

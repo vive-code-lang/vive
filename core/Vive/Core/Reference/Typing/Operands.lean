@@ -22,8 +22,6 @@ theorem sources (h : Reads g f op) : Sources g f op := by
 
 def WordArgs (g : Env) (f : Frame) (op : Op) := ∀ i ∈ (operands op).2, WordOperand (row g f) (.reg i)
 
-def scalarInt (op : Op) := op matches .scalar _ (.integer ..)
-
 theorem wordArgs (types : HasOperands g op) (h : Reads g f op) (other : scalarInt op = false) : WordArgs g f op := by
   intro i hit
   have word : g.ty i = .word := (types.2.2 i hit).2.resolve_left (by change ¬scalarInt op; simp [other])

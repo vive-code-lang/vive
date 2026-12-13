@@ -238,7 +238,8 @@ def Value.boundArg (bounds : StoredWord.Bounds) : Value → Arg
 /-- Unsigned conversion rounds at most to the next power of two.
     Other binary32 operations fit in 32 raw bits. -/
 def scalarCap : ScalarOp S W → Nat
-  | .ofWord p _ => p.integerLimit 64
+  | .ofInt p r _ => if r = IntDomain.word.rep then p.integerLimit 64
+    else if p == .binary32 then 0xffffffff else StoredWord.wordMax
   | .convert _ .binary32 _ | .neg .binary32 _ | .sqrt .binary32 _
   | .binary .binary32 .. | .fma .binary32 .. => 0xffffffff
   | _ => StoredWord.wordMax

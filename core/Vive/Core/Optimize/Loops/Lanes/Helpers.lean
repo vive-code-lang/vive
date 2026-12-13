@@ -121,7 +121,7 @@ def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option La
     let one := if active.isSome && (op matches .div) then (p.bias.toNat * p.unit).toUInt64 else 0
     let (s,y) ← operand active s 1 one
     return s.term 2 (.scalar (.binary p op x y))
-  | .ambient (.fromU64 .binary64) => some (unary fun x => .scalar (.ofWord .binary64 x))
+  | .ambient (.fromU64 .binary64) => some (unary fun x => .scalar (.ofInt .binary64 IntDomain.word.rep x))
   | .ambient (.fromU64 .binary32) => some (narrowInteger .binary32 false)
   | .ambient (.fromI64 .binary32) => some (narrowInteger .binary32 true)
   | .ambient (.fromI32 p) => some (unary (.fromInt32 p true))

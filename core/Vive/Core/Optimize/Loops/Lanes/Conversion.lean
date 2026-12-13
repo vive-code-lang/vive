@@ -42,7 +42,7 @@ private def Plan.smallDivisorCap (plan : Plan p) (n d : Value) : Nat := Id.run d
 
 private def Body.unsignedRatio? (body : Body) (op : IEEE.Binary) (a b : Value) : Option (Value × Value) := do
   let word (v : Value) := do
-    let .scalar (.ofWord .binary64 n) ← body.node? v | none
+    let .scalar (.ofInt .binary64 ⟨false,.u64⟩ n) ← body.node? v | none
     return n
   let product (x y : Value) := do
     let .scalar (.binary .binary64 .div (.literal one) d) ← body.node? y | none
@@ -75,7 +75,7 @@ private def Plan.nonSubnormal (plan : Plan p) (prec : IEEE.Precision) : Array Bo
   let mut facts := #[]
   for term in plan.body.terms do
     let proved := match term with
-      | .scalar (.ofWord q _) | .fromInt32 q .. => prec == q
+      | .scalar (.ofInt q ..) | .fromInt32 q .. => prec == q
       | .scalar (.binary .binary64 op a b) =>
         prec == .binary64 && (plan.body.unsignedRatio? op a b).isSome
       | .select _ a b => known prec facts a && known prec facts b
@@ -120,7 +120,7 @@ private def Plan.floatPreflight? (plan : Plan p) (full : Bool) (used : Array Boo
     let t := terms[i]
     if t.changesFPStatus then first := min first i
     match t with
-    | .scalar (.ofWord .binary64 a) =>
+    | .scalar (.ofInt .binary64 ⟨false,.u64⟩ a) =>
       guard (!floating a)
       let cap := plan.wordCap a
       if !full && cap > binary64WordLimit then
@@ -145,7 +145,7 @@ private def Plan.floatPreflight? (plan : Plan p) (full : Bool) (used : Array Boo
         -- An integer denominator has magnitude at least one unless zero.
         let .term j := b | none
         let d ← match terms[j]! with
-          | .scalar (.ofWord .binary64 d) | .fromInt32 .binary64 _ d => some d
+          | .scalar (.ofInt .binary64 ⟨false,.u64⟩ d) | .fromInt32 .binary64 _ d => some d
           | _ => none
         guard (available first d)
         tests := tests.push (plan.body.zeroTest ⟨.eq, d, .literal 0, true⟩)

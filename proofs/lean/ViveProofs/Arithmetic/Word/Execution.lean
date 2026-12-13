@@ -18,7 +18,7 @@ open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 /-- Obtain a raw word operand from the typing rules of an instruction.
     Fixed integer instructions have their own operand rule. -/
 theorem IntegerFrame.read_arg (aligned : IntegerFrame g held slots)
-    {instr : Op} (raw : (instr matches .scalar _ (.integer ..)) = false)
+    {instr : Op} (raw : Typing.scalarInt instr = false)
     (operands : Typing.HasOperands g instr) (reads : Typing.Reads g held instr)
     (used : ∀ i, arg = .reg i → i ∈ (Typing.operands instr).2) :
     ∃ n, readArg slots arg = .ok n := by

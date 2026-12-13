@@ -8,11 +8,11 @@ import ViveProofs.Arithmetic.Conversion.FromInteger
 namespace ViveProofs.Exports.Floating.FromInteger
 open Vive.Core Reference
 open Native.FloatingC.Export (parameters intervals)
-open Vive.IEEE (Precision Raw)
+open Vive.IEEE (Precision Raw ofInt)
 open Vive.Compiler.Correspondence.Conversion (inputs)
 open Vive.Compiler.Correspondence.Conversion.FromInteger (Formula)
 open Arithmetic (InRange)
-open Arithmetic.Conversion.FromInteger (nearest rounded stored tree_eval)
+open Arithmetic.Conversion.FromInteger (rounded tree_eval)
 open Arithmetic.Floating (IntegerBits Rounded)
 
 variable {c : Artifact graph name output}
@@ -111,14 +111,14 @@ private theorem input_pattern (d : IntDomain) (n : Int) :
   · exact (Renderer.intWord_nat _).symm
 
 theorem value (ok : f.domain.contains n) :
-    Finished graph c.original policy mem c.call.arity [argument f.domain n] (some (result p f.bits (nearest p n))) := by
+    Finished graph c.original policy mem c.call.arity [argument f.domain n] (some (result p f.bits (ofInt p n))) := by
   have fit := fits f ok
   apply formula f.program (legal f ok)
   let v := inputs (slots [argument f.domain n])
   have read : f.domain.rep.decode (v 0) = n := by
     unfold v
     rw [input_pattern,pattern fit,Arithmetic.decode_exact _ _ fit]
-  have law := tree_eval (p := p) (bits := f.bits) (generic := f.generic) f.domain (v := v) (read.symm ▸ ok)
+  have law := tree_eval (p := p) (bits := f.bits) (v := v) f.domain
   rw [read] at law
   rw [Vive.Compiler.Correspondence.Conversion.FromInteger.schema,law]
   cases f.bits <;> rfl

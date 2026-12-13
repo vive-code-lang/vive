@@ -5,9 +5,8 @@ import Vive.Compiler.Correspondence.Conversion.Actions
 # Numerical library interfaces and formulas
 
 The schema specifies the number and type of live input operands, a
-vacant output and the decision tree for its public result. The signed conversion uses
-the high bit as the sign and modular subtraction for the unsigned
-magnitude. The expression works at either result precision.
+vacant output and the decision tree for its public result. The signed
+conversion interprets the word in two's complement at either precision.
 -/
 
 namespace Vive.Compiler.Correspondence.Conversion
@@ -42,9 +41,6 @@ def Schema.program? (s : Schema n) (p : Checked) (q : CheckedProc) : Option (Ver
   if api : Interface q.decl s then (recognizeProgram? p q n s.tree).map (fun h => ⟨api, h⟩) else none
 
 def signed (p : Precision) : Schema :=
-  let input := Term.input 0
-  let nonnegative := Test.ofCmp .lt input (.lit 0x8000000000000000)
-  let magnitude := Term.bin .sub (.lit 0) input
-  ⟨.word, .fp p, .branch nonnegative (.accept (.fp p (.ofWord input))) (.accept (.fp p (.neg (.ofWord magnitude))))⟩
+  ⟨.word, .fp p, .accept (.fp p (.ofInt ⟨true,.u64⟩ (.input 0)))⟩
 
 end Vive.Compiler.Correspondence.Conversion

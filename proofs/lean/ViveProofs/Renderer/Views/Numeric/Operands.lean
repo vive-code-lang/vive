@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Numeric
 import ViveProofs.Renderer.Views.Group.Expressions
-import ViveProofs.Renderer.Floating.Computation
-import ViveProofs.Arithmetic.Floating.Machine
+import ViveProofs.Renderer.Floating.Storage
 
 /-!
 Recover IEEE operands from the declared bit carriers of a byte worker and relate a numerical result to its stored word.
@@ -39,6 +38,22 @@ private theorem word (state : Storage n m s c locs) [Named locs vars] (live : Wo
   obtain ⟨e,hit⟩ := Option.isSome_iff_exists.mp some_
   exact ⟨e,hit,state.arg ((Arithmetic.Floating.read_word_iff ..).mpr live) (Group.operandSource hit)⟩
 
+private theorem integer (state : Storage n m s c locs) [Named locs vars]
+    (live : Arithmetic.Floating.IntegerAt s arg u)
+    (supplied : ∀ i, arg = .reg i → ((homes vars).place i).isSome) :
+    Renderer.Floating.integerAt (homes vars) (Vive.C.Views.lookup vars c) arg u := by
+  cases arg with
+  | lit => exact Renderer.Floating.integer_literal live
+  | reg i =>
+    obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp (supplied i rfl)
+    have key : Vive.C.Views.number? vars x = some i := eq_of_beq (Option.filter_eq_some.mp hit).2
+    have target : Vive.C.Views.readWord c i = some u := by
+      obtain ⟨v,got,raw⟩ := Renderer.Workers.raw_read live
+      obtain ⟨_,slot,held⟩ := state.has got (Named.named i (Vive.C.Views.named_number key))
+      cases held <;> cases raw
+      simp [Vive.C.Views.readWord,slot]
+    exact ⟨_,_,_,by simp [FloatingC.integerArg,FloatingC.load,hit],numberCell key target,intWord_nat u⟩
+
 private theorem raw (state : Storage n m s c locs) (live : FloatAt s p i bits)
     (present_ : ((homes vars).place i).isSome) (kind : Vive.C.Floating.carrier p = carrier vars i) :
     Renderer.Floating.rawAt (homes vars) (Vive.C.Views.lookup vars c) p i bits := by
@@ -56,7 +71,7 @@ theorem inputs (state : Storage n m s c locs) [Named locs vars] (source : Arithm
     Renderer.Floating.Inputs (homes vars) (Vive.C.Views.lookup vars c) op pred := by
   cases source <;> constructor
   all_goals first
-    | apply word state (by assumption)
+    | first | apply word state (by assumption) | apply integer state (by assumption)
       rintro k rfl
       exact (typed k List.mem_cons_self).1
     | apply raw state (by assumption)

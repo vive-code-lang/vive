@@ -170,7 +170,7 @@ def check_effects(image):
 
 def fixture(_work):
     return map_fixture([*channel_frames(), *lookup_frames(), *effect_frames()],
-                       extra_workers=("lookup_fixed", "lookup_slice", "check_table_repeat"),
+                       extra_workers=("lookup_fixed", "lookup_slice", "check_table_repeat", "signed_root"),
                        extra_sources=(HERE / "float_state.c",), probe=check_effects)
 
 

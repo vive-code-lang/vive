@@ -30,7 +30,7 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
     if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
     return none
   | .bits p i => do return some (.word (← readFloat slots p i).toNat.toUInt64)
-  | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
+  | .ofInt p r a => do return some (.fp p (IEEE.ofInt p (r.decode (← readInteger slots a))))
   | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
   | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
   | .sqrt p i => do return some (.fp p (IEEE.sqrt p (← readFloat slots p i)))

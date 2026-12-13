@@ -51,7 +51,7 @@ def prepare (frame : LaneFrame p) (schedule : Grouping) (paired share : Bool) : 
     read := fun layout view i => if layout == .u8 then s!"(uint64_t){inputs.source view}[{i}]"
       else readValue layout s!"({inputs.source view} + {i})",
     fromInt32 := fun p signed x =>
-      scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
+      scalarExpression id id (.ofInt p ⟨signed,.u32⟩ x),
     truncWord := fun p k value x =>
       let arg := if casts then s!"{LaneInputs.validTrunc p k x} ? {x} : 0" else x
       let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"

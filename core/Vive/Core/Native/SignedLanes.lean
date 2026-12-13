@@ -147,11 +147,11 @@ def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array
 
 private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     (rep : WordRep) (node : Term) : Option String := do
-  if let .scalar (.ofWord .binary64 a) := node then
+  if let .scalar (.ofInt .binary64 ⟨false,.u64⟩ a) := node then
     let repr ← binary64Input? (cap a)
-    let ty := match repr with
-      | .signed32 => "int32_t" | .unsigned32 => "uint32_t" | .word => "int64_t"
-    return s.scalar (.ofWord .binary64 s!"(({ty})({s.value plan a}))")
+    let r : IntRep := match repr with
+      | .signed32 => ⟨true,.u32⟩ | .unsigned32 => ⟨false,.u32⟩ | .word => ⟨true,.u64⟩
+    return s.scalar (.ofInt .binary64 r (s.value plan a))
   let .binary op a b := node | none
   if op matches .shr then
     guard (fitsShift32 cap a b)

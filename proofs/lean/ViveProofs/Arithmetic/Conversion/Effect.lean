@@ -62,6 +62,44 @@ theorem limits_iff (p : Precision) (x : Term) :
       · exact test
     · exact test
 
+private theorem entered_word {x : Arg} (got : readArg slots x = .ok w) : readInteger slots x = .ok w := by
+  cases x with
+  | lit => exact got
+  | reg i =>
+    obtain ⟨value,live,eq⟩ := Result.bind_ok got
+    cases value <;> try contradiction
+    rw [readInteger, live]
+    exact eq
+
+theorem cast_value (dst : IntDomain) (t : Term) : (castResult dst t).eval vars = integerValue dst (t.eval vars) := by
+  simp only [castResult,integerValue]
+  split <;> rfl
+
+private theorem octet_bits (w : UInt64) : intWord (IntDomain.octet.rep.decode w) = w.toUInt8.toUInt64 := by
+  apply UInt64.toNat_inj.mp
+  simp [intWord,IntRep.decode,IntDomain.octet,IntDomain.full,IntRep.bits,IR.WordWidth.bits,IntRep.lower]
+  omega
+
+theorem entered_integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots)
+    (hit : tbl.integer? x = some t) : readInteger slots x = .ok (t.eval vars) := by
+  unfold Table.integer? at hit
+  cases word : tbl.word? x with
+  | some r =>
+    simp only [word] at hit
+    cases Option.some.inj hit
+    exact entered_word (read word)
+  | none =>
+    rw [word] at hit
+    cases x <;> try contradiction
+    case reg i =>
+      cases found : tbl.get i <;> simp [found] at hit
+      case some e =>
+        cases e <;> try contradiction
+        case octet y =>
+          cases Option.some.inj hit
+          have held := bytes found
+          simp only [readInteger,liveAt,held,bind,Except.bind,pure,Except.pure,Vive.Compiler.Correspondence.Lexical.Term.eval,octet_bits]
+
 theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = some action) :
     ∃ expr, action.write = some (d, expr) ∧
       scalarResult slots op = .ok (if pass vars action then some (expr.eval vars) else none) := by
@@ -91,51 +129,13 @@ theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = s
     obtain ⟨_, got, rfl⟩ := step
     refine ⟨_, rfl, ?_⟩
     rw [scalarResult]
-    first | rw [model.float got] | rw [model.word got] | rw [model.live got]
+    first | rw [model.float got] | rw [entered_integer model.word model.octets got] | rw [model.live got]
     rfl
 
 def IntegerWrite (a : Action) : Prop :=
   match a.write with
   | none | some (_, .word _) | some (_, .octet _) => True
   | _ => False
-
-private theorem entered_word {x : Arg} (got : readArg slots x = .ok w) : readInteger slots x = .ok w := by
-  cases x with
-  | lit => exact got
-  | reg i =>
-    obtain ⟨value,live,eq⟩ := Result.bind_ok got
-    cases value <;> try contradiction
-    rw [readInteger, live]
-    exact eq
-
-theorem cast_value (dst : IntDomain) (t : Term) : (castResult dst t).eval vars = integerValue dst (t.eval vars) := by
-  simp only [castResult,integerValue]
-  split <;> rfl
-
-private theorem octet_bits (w : UInt64) : intWord (IntDomain.octet.rep.decode w) = w.toUInt8.toUInt64 := by
-  apply UInt64.toNat_inj.mp
-  simp [intWord,IntRep.decode,IntDomain.octet,IntDomain.full,IntRep.bits,IR.WordWidth.bits,IntRep.lower]
-  omega
-
-private theorem entered_integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots)
-    (hit : tbl.integer? x = some t) : readInteger slots x = .ok (t.eval vars) := by
-  unfold Table.integer? at hit
-  cases word : tbl.word? x with
-  | some r =>
-    simp only [word] at hit
-    cases Option.some.inj hit
-    exact entered_word (read word)
-  | none =>
-    rw [word] at hit
-    cases x <;> try contradiction
-    case reg i =>
-      cases found : tbl.get i <;> simp [found] at hit
-      case some e =>
-        cases e <;> try contradiction
-        case octet y =>
-          cases Option.some.inj hit
-          have held := bytes found
-          simp only [readInteger,liveAt,held,bind,Except.bind,pure,Except.pure,Vive.Compiler.Correspondence.Lexical.Term.eval,octet_bits]
 
 private theorem integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots) (step : integer? tbl d op x y = some a) :
     IntegerWrite a ∧ runOp policy slots m (.scalar d (.integer op x y)) = .ok (effect vars slots a m) := by

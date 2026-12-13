@@ -40,7 +40,7 @@ def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
     let x ← tbl.word? a
     return ⟨some (d, .fp p (.pattern x)), limits p x⟩
   | .bits p i => do return assign d (.bits p (← tbl.float? p i))
-  | .ofWord p a => do return assign d (.fp p (.ofWord (← tbl.word? a)))
+  | .ofInt p r a => do return assign d (.fp p (.ofInt r (← tbl.integer? a)))
   | .convert src dst i => do return assign d (.fp dst (.convert src (← tbl.float? src i)))
   | .neg p i => do return assign d (.fp p (.neg (← tbl.float? p i)))
   | .sqrt p i => do return assign d (.fp p (.sqrt (← tbl.float? p i)))

@@ -37,16 +37,6 @@ private theorem physical_return (fit : InRange d.rep value) :
   · simp only [integerValue,beq_iff_eq,if_neg h]
     exact ⟨_,rfl,physical_integer fit⟩
 
-private theorem rawBits (h : Workers.raw v = some u) :
-    ∃ n, representation v = some n ∧ intWord n.val = u := by
-  cases v <;> try contradiction
-  case word w =>
-    cases h
-    exact ⟨_,rfl,intWord_nat _⟩
-  case octet b =>
-    cases h
-    exact ⟨_,rfl,by simpa using intWord_nat b.toUInt64⟩
-
 private theorem argumentValue (target : t = r ∨ t = IntDomain.word.rep)
     (fit : InRange r n) (value : w = intWord n) : ∃ v, InRange t v ∧ w = intWord v := by
   cases target with
@@ -72,8 +62,7 @@ private theorem integerArg {arg : Arg} (live : Space vs addr store slots)
     obtain ⟨var,at_,ty⟩ := Option.map_eq_some'.mp kind
     simp [rawHomes,homes,ScalarC.Homes.arg,at_] at matched
     subst e
-    obtain ⟨v,got,raw⟩ := Workers.raw_read read
-    obtain ⟨n,rep,enc⟩ := rawBits raw
+    obtain ⟨v,n,got,rep,enc⟩ := integer_bits read
     obtain ⟨_,alloc,stored⟩ := live _ _ at_
     obtain ⟨carrier,rfl⟩ := stored v n got rep
     have fits := physical_fits (t:=var.ty) rep

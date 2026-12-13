@@ -79,7 +79,7 @@ def scalarBits : ScalarOp UInt64 UInt64 → Option UInt64
   | .octetOfWord x => if x ≤ 255 then some x else none
   | .fromBits p x => if x.toNat < 2^p.width then some x else none
   | .project .. | .tag .. => none
-  | .ofWord p x => some (IEEE.ofWord p x).toNat.toUInt64
+  | .ofInt p r x => some (IEEE.ofInt p (r.decode x)).toNat.toUInt64
   | .convert p q x => some (IEEE.convert p q (raw p x)).toNat.toUInt64
   | .neg p x => some (IEEE.negate p (raw p x)).toNat.toUInt64
   | .sqrt p x => some (IEEE.sqrt p (raw p x)).toNat.toUInt64

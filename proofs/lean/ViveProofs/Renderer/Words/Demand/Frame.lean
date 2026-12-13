@@ -25,7 +25,7 @@ theorem input_types {p : CheckedProc}
     (h : Typing.HasOperands (Typing.env graph p.decl plan) (.bin f dst x y)) : Input p x ∧ Input p y := by
   have each (i : Nat) (mem : i ∈ (Typing.operands (.bin f dst x y)).2) : WordSlot p i := by
     obtain ⟨valid,ty⟩ := h.2.2 i mem
-    exact ⟨valid,ty.resolve_left (by simp)⟩
+    exact ⟨valid,ty.resolve_left (by simp [Typing.scalarInt])⟩
   constructor
   · cases x with
     | lit => trivial

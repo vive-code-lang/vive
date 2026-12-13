@@ -38,10 +38,13 @@ def representation : Reference.Value → Option Number
 def wordAt (h : Homes) (get : Lookup) (arg : Arg) (w : UInt64) :=
   ∃ e, h.arg arg = some e ∧ Eval get e .u64 w.toNat
 
+def integerAt (h : Homes) (get : Lookup) (arg : Arg) (w : UInt64) :=
+  ∃ e ty v, FloatingC.integerArg h arg = some e ∧ Eval get e ty v ∧ intWord v = w
+
 def rawAt (h : Homes) (get : Lookup) (p : Precision) (i : Nat) (bits : Raw p) :=
   ∃ e, load h i = some e ∧ Eval get e (carrier p) bits.toNat
 
-abbrev Inputs (h : Homes) (get : Lookup) := Instruction (wordAt h get) (rawAt h get)
+abbrev Inputs (h : Homes) (get : Lookup) := Instruction (wordAt h get) (integerAt h get) (rawAt h get)
 
 theorem fits_carrier (p : Precision) {n : Nat} (lt : n < 2 ^ p.width) : (carrier p).Fits (n : Int) := by
   cases p <;> exact unsigned_fits _ rfl lt

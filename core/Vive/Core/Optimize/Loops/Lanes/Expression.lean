@@ -216,7 +216,7 @@ private def Lap.distance (lap : Lap) (term : Term) (a b : Value) : Lap × Value 
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
   let mut term := node
   match node with
-  | .scalar (.ofWord p mag) =>
+  | .scalar (.ofInt p ⟨false,.u64⟩ mag) =>
     if let some x := lap.body.magnitude32? mag then
       -- Fixed arithmetic rounds to nearest. The two signed casts are
       -- symmetric under negation and have the same inexact flag.
@@ -311,6 +311,9 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
   let reg := fun i => lap.read (.reg i)
   match op with
   | .integer op a b => lap.integer? d op a b
+  | .ofInt p r a =>
+    let x ← lap.read a
+    return lap.term d (if r.bits == 64 then .scalar (.ofInt p r x) else .fromInt32 p r.signed x)
   | .copy i | .wordOfOctet i | .wordOfBool i | .bits _ i =>
     return lap.bind d (← reg i)
   | .boolSet b => return lap.bind d (some (.literal (if b then 1 else 0)))

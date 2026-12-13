@@ -60,7 +60,12 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
         exact int_arg (assign := false) base ⟨typed.1,rfl⟩ regs.1
     exact int_arg domain typed regs.1
   case boolSet => trivial
-  case octetOfWord | fromBits | ofWord =>
+  case ofInt p r x =>
+    obtain ⟨_,src,domain,_,typed⟩ := shape
+    have regs := reads.1
+    operand_facts at regs
+    exact int_arg domain typed regs
+  case octetOfWord | fromBits =>
     specialize ws rfl
     operand_facts at ws
     exact ws

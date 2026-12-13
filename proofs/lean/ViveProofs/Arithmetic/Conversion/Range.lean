@@ -15,12 +15,6 @@ private theorem offset (x lo hi : Int) (low : hi - 2^64 < x) (high : x < lo + 2^
   rw [UInt64.toNat_sub, encode_nat,encode_nat,encode_nat]
   omega
 
-private theorem full_bits (signed : Bool) (x : UInt64) : intWord ((IntRep.mk signed .u64).decode x) = x := by
-  apply UInt64.toNat_inj.mp
-  rw [encode_nat,decode_eq]
-  have h := x.toNat_lt
-  cases signed <;> simp [represent,IntRep.bits,IR.WordWidth.bits] <;> omega
-
 theorem castTest_exact (fit : InRange r n) (h : x.eval v = intWord n) :
     (castTest r d x).holds v ↔ d.lo ≤ n ∧ n ≤ d.hi := by
   have bounds : r.upper < r.lower + 2^64 := by
@@ -42,7 +36,7 @@ theorem widen_eval (src : IntRep) (x : Term) :
   · obtain ⟨s,w⟩ := src
     rename_i full
     cases full
-    exact (full_bits s _).symm
+    exact (IntRep.encode_decode64 s _).symm
   · rfl
 
 theorem cast_widen (src : IntRep) (valid : Representable d) (x : Term) :
@@ -72,7 +66,7 @@ theorem bits_wide (src : IntRep) (d : IntDomain) (full : d.rep.width = .u64) (x 
   generalize d.rep = r at full ⊢
   obtain ⟨s,w⟩ := r
   cases full
-  rw [full_bits]
+  rw [IntRep.encode_decode64]
 
 theorem order_value (op : IntOp) {cmp : IR.Cmp} (order : wordOrder? op = some cmp) (x y : UInt64) :
     op.dst = .word ∧ op.eval x y = some (if cmp.eval x y then 1 else 0) := by

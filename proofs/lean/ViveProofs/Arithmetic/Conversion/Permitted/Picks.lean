@@ -59,9 +59,9 @@ theorem picks (model : Holds round vars tbl slots) (calc_ : scalar? tbl d op = s
   case fromBits =>
     obtain ⟨_, term, rfl⟩ := calc_
     exact .inr ⟨_, .fromBits ((read_word_iff ..).mp (model.word term)), .pattern ..⟩
-  case ofWord =>
+  case ofInt =>
     obtain ⟨_, term, rfl⟩ := calc_
-    exact .inr ⟨_, .ofWord ((read_word_iff ..).mp (model.word term)), .rounded (fun _ h => .word h)⟩
+    exact .inr ⟨_, .ofInt (entered_integer model.word model.octets term), .rounded (fun _ h => .integer h)⟩
   case binary =>
     obtain ⟨_, x, _, y, rfl⟩ := calc_
     obtain ⟨_, hx, left⟩ := model.float x

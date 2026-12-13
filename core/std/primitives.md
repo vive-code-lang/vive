@@ -1020,7 +1020,7 @@ reads `columns` and `pitch` from `grid` and widens them to words.
 
 ### Convert between integers and floats
 
-`i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [IEEE execution profile](../design/ieee/README.md)
+Use `f32(x)` or `f64(x)` to round a typed integer once to the nearest representable number, ties to even. For a word containing a signed 64-bit encoding, `i64_to_f64(x)` computes `f64(i64.from_bits(x))`. It handles `INT64_MIN` exactly and maps zero to +0. For a narrower encoding, use its width, as in `f64(i16.from_bits(x))`. Native callers use the [IEEE execution profile](../design/ieee/README.md). [Source](int_float.vive)
 
 From a built `core/` checkout, run `python3 bench/ieee/signed64/check.py --out /tmp/vive-signed64`. The [runner](../bench/ieee/signed64/check.py) checks the [Reference proof](../bench/ieee/signed64/Signed.lean) against the library source and compares Reference and native results to an independent bit oracle. The native probes require Clang 18 and GCC 13.
 

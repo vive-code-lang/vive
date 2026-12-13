@@ -6,11 +6,8 @@ import Vive.Compiler.Correspondence.SignedWord.Representation
 /-!
 # Rounding a signed 64-bit integer to a floating-point representation
 
-The standard conversion branches on bit 63, converts an unsigned
-magnitude and applies the original sign. `signedConvert_iff`
-identifies its exact result as nearest-even rounding of the
-two's-complement integer. Modular subtraction gives the magnitude
-even at the minimum signed input. Zero produces positive zero.
+The standard conversion interprets the input in two's complement.
+`signedConvert_iff` identifies its nearest-even result. Zero produces positive zero.
 Every nonzero result is normal for both precisions, and every
 integer with at most 24 or 53 magnitude bits converts exactly.
 -/
@@ -24,10 +21,7 @@ open Vive.Compiler.Correspondence.SignedWord (integer integer_eq)
     follows from the ordinary mathematical comparison against zero. -/
 def IntegerBits (p : Precision) (n : Int) (v : Raw p) := Rounded p (decide (n < 0)) n.natAbs 1 0 v
 
-/-- Branch on the high bit, convert the unsigned magnitude, and
-    change the output sign for negative two's-complement values. -/
-def signedConvert (p : Precision) (x : UInt64) :=
-  if x < 0x8000000000000000 then ofWord p x else negate p (ofWord p (0 - x))
+def signedConvert (p : Precision) (x : UInt64) := ofInt p (integer x)
 
 theorem Rounded.negated (h : Rounded p s n d t raw) : Rounded p (!s) n d t (negate p raw) := by
   have flips {v} (r : Rounding p s n d t v) : Rounding p (!s) n d t v.negated := by
@@ -43,39 +37,8 @@ theorem Rounded.negated (h : Rounded p s n d t raw) : Rounded p (!s) n d t (nega
   rw [Rounded, unpack_negate]
   exact flips h
 
-theorem signedConvert_spec (p : Precision) (x : UInt64) : IntegerBits p (integer x) (signedConvert p x) := by
-  unfold signedConvert IntegerBits
-  have top := x.toNat_lt
-  have splitAt : (x < 0x8000000000000000) ↔ (x.toNat < 2^63) := UInt64.lt_iff_toNat_lt
-  rw [integer_eq]
-  by_cases pos : x.toNat < 2^63
-  · have h : ¬(x.toNat : Int) < 0 := by omega
-    simp [splitAt, pos, ofWord, h, pack_spec]
-  · have neg : (x.toNat : Int) - 2^64 < 0 := by omega
-    have mag : ((x.toNat : Int) - 2^64).natAbs = (0 - x).toNat := by
-      rw [UInt64.toNat_sub, show (0 : UInt64).toNat = 0 from rfl]; omega
-    simp only [splitAt, pos, ↓reduceIte, neg, decide_true, mag]
-    exact (pack_spec p false _ 1 0 Nat.zero_lt_one).negated
-
-/-- A strict typed cast converts the smaller unsigned encoding of the
-    sign-extended input and its modular negative, then restores the sign. -/
-theorem signed_select_spec (p : Precision) (x : UInt64) :
-    let y := ofWord p (if x < 0 - x then x else 0 - x)
-    IntegerBits p (integer x) (if 0x8000000000000000 ≤ x then negate p y else y) := by
-  have top := x.toNat_lt
-  have mag : (if x < 0 - x then x else 0 - x) =
-      (if x < 0x8000000000000000 then x else 0 - x) := by
-    simp only [UInt64.lt_iff_toNat_lt]
-    change (if x.toNat < (0 - x).toNat then x else 0 - x) =
-      (if x.toNat < 2^63 then x else 0 - x)
-    split <;> split <;> try rfl
-    all_goals apply UInt64.toNat_inj.mp
-    all_goals simp only [UInt64.toNat_sub, show (0 : UInt64).toNat = 0 from rfl] at *; omega
-  have neg : 0x8000000000000000 ≤ x ↔ ¬ x < 0x8000000000000000 := by
-    simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le]; omega
-  rw [mag]
-  by_cases pos : x < 0x8000000000000000 <;>
-    simpa only [signedConvert, neg, pos, not_true, not_false_eq_true, ↓reduceIte] using signedConvert_spec p x
+theorem signedConvert_spec (p : Precision) (x : UInt64) : IntegerBits p (integer x) (signedConvert p x) :=
+  pack_spec _ _ _ _ _ Nat.zero_lt_one
 
 theorem signedConvert_iff (p : Precision) (x : UInt64) {raw : Raw p} :
     signedConvert p x = raw ↔ IntegerBits p (integer x) raw := by

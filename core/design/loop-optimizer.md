@@ -1296,13 +1296,14 @@ use the same selected descriptor.
 [Quiet-mask proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
 
 For signed input bits, write `f32(i32.from_bits(raw))` to round the
-integer once. The conversion computes its unsigned magnitude, rounds
-it, and restores the sign. Both sign choices are total, even for the
-most negative integer and when another output is already live.
+signed integer once. This operation is total, even for the most negative
+integer and when another output is already live.
 For a 64-bit input, rounding first to binary64 can change the binary32
-result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
-conversion where available and a scalar conversion for wide values
-elsewhere. [Boundary cases](../tests/integration/typed_lanes/map_arithmetic.py)
+result. With AVX-512DQ the [runtime](../runtime/ieee_lanes.h) converts
+the group directly. On other vector targets, if every magnitude fits
+in 32 bits, it rounds the magnitudes together and restores their
+signs. For larger values it converts each signed or unsigned integer
+directly to binary32. [Boundary cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
 the magnitude of the signed interpretation. The native loop uses this
@@ -1315,14 +1316,12 @@ where the result is 255. See `carrier_magnitude` in
 [`TermBounds.lean`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) and
 [`magnitude16`](../tests/integration/typed_lanes/maps.vive).
 
-The fixed conversion `f32(i32.from_bits(bits))` rounds the signed
-word once to nearest even. The lane planner recognizes the unsigned
-32-bit magnitude passed to `fp.of_word` and the subsequent sign toggle.
-It sign-extends the input and uses the signed conversion directly. The
-extension fits the existing conversion’s range, including −2³¹. The
-two conversions have the same inexact flag because rounding depends on
-the magnitude. If another expression uses the positive intermediate,
-it clears the sign bit of the rounded result. For a loaded 32-bit cell,
+The conversion `f32(i32.from_bits(bits))` uses a signed 32-bit lane.
+The planner also recognizes a program that rounds the unsigned
+magnitude and then restores the sign. Both programs have the same
+inexact flag because rounding depends on the magnitude. If another
+expression uses the positive intermediate, the planner clears the
+sign bit of the signed result for that use. For a loaded 32-bit cell,
 the original read supplies the floating control dependency through its
 captured base pointer. Computed inputs retain their value dependency.
 Direct packed maps copy the low half of a group and then the high

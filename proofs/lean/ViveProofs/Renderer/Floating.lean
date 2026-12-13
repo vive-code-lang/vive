@@ -109,8 +109,9 @@ correspondence to the original procedure’s public observations.
 
 `Conversion.certify` recovers a public result formula from its source
 worker and also certifies the optimizer and emitted C definition.
-`Conversion.signed_iff` establishes the nearest-even result of the
-standard signed integer conversion through the stored output bits.
+`Conversion.signed_iff` uses the typed image from `Group.certifyFile`.
+The standard signed integer conversion terminates within the original
+instruction count and stores the nearest-even bits in the C result object.
 `Conversion.unsigned_iff` establishes the exact integer result and
 refusal domain of ceiling and truncation for every binary64 encoding,
 using only the scalar C integer model.

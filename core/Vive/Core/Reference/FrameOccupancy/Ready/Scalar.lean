@@ -37,7 +37,8 @@ def ScalarInputs (rs : List Record) (a : Facts) : ScalarInstr → Prop
   | .boolSet _ => True
   | .boolXor i j => WordOperand a (.reg i) ∧ WordOperand a (.reg j)
   | .wordOfBool i => WordOperand a (.reg i)
-  | .octetOfWord x | .fromBits _ x | .ofWord _ x => WordOperand a x
+  | .octetOfWord x | .fromBits _ x => WordOperand a x
+  | .ofInt _ _ x => IntegerOperand a x
   | .wordOfOctet i => a[i]!.fits .octet
   | .bits p i | .neg p i | .sqrt p i | .convert p _ i => a[i]!.fits (.fp p)
   | .binary p _ i j => a[i]!.fits (.fp p) ∧ a[j]!.fits (.fp p)
@@ -68,7 +69,10 @@ theorem Matches.scalarResult (seen : Matches rs args a s) (ok : ScalarInputs rs 
     obtain ⟨_, x⟩ := seen.word ok.1
     obtain ⟨_, y⟩ := seen.word ok.2
     simp [Reference.scalarResult, x, y, bind, Except.bind, pure, Except.pure]
-  case wordOfBool | octetOfWord | ofWord | fromBits =>
+  case ofInt =>
+    obtain ⟨_, x⟩ := seen.integer ok
+    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
+  case wordOfBool | octetOfWord | fromBits =>
     obtain ⟨_, x⟩ := seen.word ok
     simp only [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
     first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩

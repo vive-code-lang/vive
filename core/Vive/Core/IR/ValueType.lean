@@ -123,6 +123,9 @@ def intDomain? : Ty → Option IntDomain
   | .word => some .word | .octet => some .octet | .integer i => some i.storage
   | _ => none
 
+/-- An open parameter carries the integer requirement to its applications. -/
+abbrev admitsInteger (t : Ty) := t.intDomain?.isSome || (t matches .var _)
+
 def ofIntDomain (d : IntDomain) : Ty :=
   if d == .octet then .octet else .integer (.structural d)
 
