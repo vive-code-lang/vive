@@ -54,7 +54,7 @@ private theorem resolved (keyless : KeyLower.keyOperand? ins = none)
         rename_i absent _ _ _ _
         exact (absent _ _ _ _ _ _ rfl).elim
       rename_i absent _ _
-      exact (absent _ _ _ _ _ _ rfl).elim
+      exact (absent _ _ _ _ _ rfl).elim
     | _ => trivial
 
 theorem action_resolved (done : action k src linked names i raw pc ins = some a) : a.Resolved := by
