@@ -1,68 +1,32 @@
 import std.owned_vector (Vector)
 
 places: word
-
 places item:&T@data data:T[] view:T[]@data
 
 arithmetic wrapping
 
-# Both constructors borrow a half-open interval. An invalid interval leaves the
-# output vacant; an empty interval carries the same lifetime as any other.
-pub fn vector_slice<T> data:&Vector<T> first end -> view
-  guard first <= end
-  count := end - first
-  slice.open view data first count ?
-
-# Borrow the entire initialized vector, including its empty slice.
-pub fn vector_as_slice<T>(data:&Vector<T>) -> view
-  n := data.len
-  slice.open view data 0 n ?
+# An empty slice still borrows its source.
+pub fn vector_slice<T> data:&Vector<T> first end -> view => data[first..end]
+pub fn vector_as_slice<T>(data:&Vector<T>) -> view => data[..]
 
 namespace slice
-  pub fn sub<T> data, first end -> view
-    guard first <= end
-    count := end - first
-    slice.open view data first count ?
-
-  pub fn get<T> data, index -> item
-    slice.get item data index ?
-
-  pub fn is_empty<T> data -> result
-    result = data.len == 0
-
-  pub fn first<T> data -> item
-    slice.get item data 0 ?
-
-  pub fn last<T> data -> item
-    last := data.len
-    # For an empty slice the wrapped index takes the ordinary missing exit.
-    last--
-    slice.get item data last ?
+  pub fn sub<T> data, first end -> view => data[first..end]
+  pub fn get<T> data, index -> item => &data[index]
+  pub fn is_empty<T> data -> result => data.len == 0
+  pub fn first<T> data -> item => &data[0]
+  # A wrapped index on empty input takes the ordinary missing exit.
+  pub fn last<T> data -> item => &data[data.len - 1]
 
   pub fn split_at<T> data, mid -> left right:T[]
     n := data.len
-    guard mid <= n else invalid
-    slice.open left data 0 mid else invalid
-    count := n - mid
-    if try slice.open(right, data, mid, count) return
-    drop(left)
-    invalid:
-    fail
+    guard mid <= n
+    return data[..mid], data[mid,n - mid]
 
   pub fn split_first<T> data -> first:&T, rest:T[]
-    if try slice.get(first, data, 0)
-      n := data.len
-      n--
-      if try slice.open(rest, data, 1, n) return
-      drop(first)
-    fail
+    return &data[0], data[1,data.len - 1]
 
   pub fn split_last<T> data -> last:&T, rest:T[]
     n := data.len
-    guard n != 0 else empty
+    guard n != 0
     n--
-    slice.get last data n else empty
-    if try slice.open(rest, data, 0, n) return
-    drop(last)
-    empty:
-    fail
+    return &data[n], data[..n]
