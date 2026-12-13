@@ -76,3 +76,17 @@ pub fn bucket(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, val
 
 pub fn swapped(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, value:&owner@map
   value,key = table.scan_next(map, edit pos)?
+
+pub fn transfer(edit it:members.IntoIter<owner>) -> key:owner
+  key = members.into_next(edit it)?
+
+pub fn skip(edit it:members.IntoIter<owner>) -> key:owner
+  first := members.into_next(edit it)?
+  drop(first)
+  key = members.into_next(edit it)?
+
+pub fn recover(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
+  set = members.drain_finish_empty(move it)?
+
+pub fn discard_rest(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
+  set = members.drain_close(move it)?

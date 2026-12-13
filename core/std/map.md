@@ -237,6 +237,34 @@ put. The instruction bound counts slots up to and including the
 first resident, or through the end of the suffix on a miss.
 `rewind` changes the returned cursor, so it omits this claim.
 
+## Check consuming set iteration
+
+Select `transfer` to check a caller of `into_next` with owning keys.
+The [consuming model](../Vive/Core/Reference/Library/SetInto/Model.lean)
+covers arbitrary keys. `into_iter` releases the directory when it
+takes the set. A successful step transfers the first remaining
+resident, clears its slot and leaves all later residents in place.
+The instruction bound counts slots through that resident. On
+exhaustion no slots are visited and the iterator stays unchanged.
+`into_release_empty` releases the backing only after the last key
+has left. The `skip` caller drops the first key and steps again,
+so it omits the single-step claim.
+
+A drain keeps the directory and starts at the same position.
+`drain_next` transfers a key in the same way. Use `recover` to check
+[`drain_finish_empty`](../Vive/Core/Reference/Library/SetInto/Finish.lean),
+which refuses with the drain intact while any key remains.
+`discard_rest` instead calls [`drain_close`](../Vive/Core/Reference/Library/SetInto/Dispose.lean).
+Its Reference memory result releases the unvisited keys in slot order.
+If the keys require explicit settlement, transfer them one at a time
+with `drain_next` and call `drain_finish_empty` after the last key.
+On success, `drain_finish_empty` and `drain_close` return an empty set
+with its original capacity and allocations. All bucket heads are zero.
+The worker clears them if the drain started with residents. For an empty
+input set, the heads must already be zero. The directory
+and mask must match the capacity, with three words per slot fitting
+in the word range.
+
 ## Check shared map iteration
 
 Select `pairs` or `next_pair` to check a map with owning keys and

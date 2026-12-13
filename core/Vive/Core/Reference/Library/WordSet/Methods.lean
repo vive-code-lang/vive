@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
+import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
 import Vive.Core.Reference.Library.WordSet.Shrink.Reader
 import Vive.Core.Reference.Library.WordSet.Write.Replace
 
-/-! Word-set operations and shared scans on their raw slot frames. -/
+/-! Word-set operations and generic iterators on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
 open Adapter Adapter.Raw
 variable [DecidableEq Instr]
@@ -90,6 +91,15 @@ def get : Registry
   | "set_iter",[_] => some (scan .iter)
   | "set_iter_len",[_] => some (scan .remaining)
   | "set_iter_next",[_] => some (scan .next)
+  | "set_into_iter",[_] => some (SetInto.Methods.into .start)
+  | "set_into_next",[_] => some (SetInto.Methods.into .next)
+  | "set_into_len",[_] => some (SetInto.Methods.into .len)
+  | "set_into_release_empty",[_] => some (SetInto.Methods.into .empty)
+  | "set_drain",[_] => some (SetInto.Methods.into .drain)
+  | "set_drain_next",[_] => some (SetInto.Methods.into .drainNext)
+  | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen)
+  | "set_drain_finish_empty",[_] => some SetInto.Methods.finish
+  | "set_drain_close",[_] => some SetInto.Methods.close
   | "set_init",[.word] => some init
   | "set_clear",[.word] => some clear
   | "set_try_insert",[.word] => some tryInsert
