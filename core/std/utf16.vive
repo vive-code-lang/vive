@@ -1,62 +1,36 @@
-import std.utf8_view
 import std.utf16_unit (Utf16Unit, utf16_unit_read)
-import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word)
+import std.utf8_scalar (utf8_scalar_from_word)
 import std.utf8 (Utf8String, utf8_string_push, utf8_string_with_capacity)
 
 places: word
-
 places text:Utf8String data:Utf16Unit[]
-
-fn read_utf16_unit edit data val index -> value
-  let unit:&Utf16Unit
-  if try slice.get(unit, data, index)
-    if try invoke utf16_unit_read(unit, value)
-      drop(unit)
-      return
-    drop(unit)
-  fail
-
 arithmetic wrapping
 
-fn decode_utf16 edit data val lossy -> text
-  let first, scalar:Utf8Scalar
+fn read_unit data index -> value => utf16_unit_read(&data[index])?
+
+# The caller found a surrogate. Consume the next unit only for a valid pair.
+fn decode_pair data index high -> value
+  guard high < 0xdc00
+  low := read_unit(data index)?
+  guard low in 0xdc00..0xe000
+  return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00)
+
+fn decode_utf16 data lossy -> text
   n := data.len
-  invoke utf8_string_with_capacity n text ?
+  text = utf8_string_with_capacity(n)?
+  using on fail text
   i := 0
   while i < n
-    invoke read_utf16_unit data i first else failed
+    value := read_unit(data i)?
     i++
-    guard first >= 55296, 57343 >= first else basic
-    guard first < 56320 else malformed
-    invoke read_utf16_unit data i second else malformed
-    guard second >= 56320, 57343 >= second else unpaired
-    i++
-    value := first - 55296 << 10
-    second -= 56320
-    value = value + second + 65536
-    drop(second)
-    goto emit
-    unpaired:
-    drop(second)
-    malformed:
-    guard lossy != 0 else failed
-    value = 65533
-    goto emit
-    basic:
-    value = first
-    emit:
-    drop(first)
-    invoke utf8_scalar_from_word .. else failed
-    invoke utf8_string_push .. else drop_scalar
-    drop(scalar)
-  return
-  drop_scalar:
-  drop(scalar)
-  failed:
-  drop(text)
-  fail
+    if value in 0xd800..0xe000
+      if try invoke decode_pair data i value scalar
+        value = scalar
+        i++
+      else
+        guard lossy != 0
+        value = 0xfffd
+    utf8_string_push(edit text, utf8_scalar_from_word(value)?)?
 
-static for (operation, value) in [(utf8_string_from_utf16, 0), (utf8_string_from_utf16_lossy, 1)]
-  pub fn operation edit data -> text
-    lossy := value
-    invoke decode_utf16 .. ?
+pub fn utf8_string_from_utf16 data -> text => decode_utf16(data, 0)?
+pub fn utf8_string_from_utf16_lossy data -> text => decode_utf16(data, 1)?

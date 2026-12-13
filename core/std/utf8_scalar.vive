@@ -5,7 +5,7 @@ places: word
 places scalar:Utf8Scalar
 
 namespace utf8_scalar
-  pub fn from_word val value -> scalar
+  pub fn from_word value -> scalar
     guard value <= 0x10ffff
     if value >= 0xd800
       guard value > 0xdfff

@@ -57,6 +57,16 @@ For ASCII case conversion in place, transfer the string to an exclusive view of 
 
 ## Convert UTF-16
 
+[`utf16_unit_from_word(value)?`](../utf16_unit.vive) accepts every
+16-bit code unit, including surrogates.
+[`utf8_scalar_from_word(value)?`](../utf8_scalar.vive) accepts values
+through U+10FFFF except U+D800 through U+DFFF. Both read `value` as a
+shared word.
+
+Pass a shared `Utf16Unit[]` to `utf8_string_from_utf16(units)?` or
+`utf8_string_from_utf16_lossy(units)?`. You can keep using the slice
+after either call.
+
 The strict constructor reads shared 16-bit code units and refuses an unpaired surrogate. The lossy constructor emits U+FFFD for it and retains the following unit if it starts another character. Allocation refusal leaves the result vacant for either constructor. To encode, stream units from a UTF-8 view using a cloneable cursor tied to its backing string. The comparisons with Rust cover each Unicode scalar and each raw code unit. [Transcoding source](../utf16.vive) · [UTF-16 checks](../../bench/utf16/README.md)
 
 ## Read the Rust 1.88 inventory
