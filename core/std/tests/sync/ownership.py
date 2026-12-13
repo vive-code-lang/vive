@@ -7,6 +7,12 @@ def admission(work):
     path = work / "client.vive"
     source = (HERE / "closures.vive").read_text()
     check_source(path, source.replace("second(b)", "first(b)"), "disjoint")
+    for ty in ("span", "view<word>"):
+        check_source(path, f"""fn read(a:{ty})
+  x := a[0]
+fn pair(p:{ty})
+  invoke parallel read(p[..]) | read(p[..])?
+""")
     # The workers run concurrently even though the flow graph checks one first.
     for arms in ("read(a)|write(p)", "write(p) | read(a)"):
         check_source(path, f"""record Point x:word
@@ -18,6 +24,13 @@ fn update(edit p:Point)
   a := &p
   invoke parallel {arms} ?
 """, "live read")
+        check_source(path, f"""fn read(a:span)
+  x := a[0]
+fn write(edit p:owner)
+  p[0] = 7
+fn update(edit p:owner)
+  invoke parallel {arms.replace("read(a)", "read(p[..])")} ?
+""", "live read span")
     check_source(path, """fn write(edit x:mutbytes)
   x[0] = 7
 fn race(edit parent:mutbytes)

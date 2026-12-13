@@ -46,11 +46,11 @@ inductive Holds : Value → Inventory → Prop where
       (order : entries.map Prod.fst = children v) (each : ∀ e ∈ entries, Holds e.1 e.2) :
       Holds v (collect entries (localInventory v))
 
-/-- Borrowing bytes gives a descriptor no owning storage ID, handle or capacity. -/
-theorem byte_view_empty {view : ByteView} (account : Holds (.byteView view) t) : t = {} := by
+/-- A leaf carries just its local inventory. Borrowed descriptors carry none. -/
+theorem leaf_inventory (account : Holds v t) (leaf : children v = []) : t = localInventory v := by
   cases account with
   | node _ entries order _ =>
-    have empty : entries = [] := by simpa [children] using order
+    have empty : entries = [] := by simpa [leaf] using order
     subst entries
     rfl
 

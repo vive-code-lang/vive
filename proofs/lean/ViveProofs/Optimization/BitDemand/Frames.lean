@@ -105,7 +105,7 @@ private theorem append (h : Aligned d s t) (xs : Slots) : Aligned d (s ++ xs) (t
 
 theorem Aligned.entered (h : Aligned d s t) (q : CheckedProc) :
     Aligned d (entrySlots q s) (entrySlots q t) := by
-  let init := fun (get : ByteSource → Option ByteView) (l : Slot) => (l.byteSource.bind get).map Value.byteView
+  let init := fun (get : ByteSource → Option Value) (l : Slot) => l.byteSource.bind get
   change Aligned d (s ++ q.decl.locals.toArray.map (init (initialView s))) (t ++ q.decl.locals.toArray.map (init (initialView t)))
   rw [view h]
   exact append h _

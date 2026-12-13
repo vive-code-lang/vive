@@ -16,7 +16,7 @@ theorem unowned {q : CheckedProc} (local_ : args.size ≤ i) (r : Row) :
   have live : (entrySlots q args)[i]? = some (some (.owner token xs)) := by
     rw [getElem!_pos (entrySlots q args) i bound] at held
     simp [bound,held]
-  obtain ⟨_,bad⟩ := entry_local_byte q args i local_ live
+  have bad := entry_local_view q args i local_ live
   contradiction
 
 structure Born (base prefixLen count i : Nat) (y : Resident) : Prop where

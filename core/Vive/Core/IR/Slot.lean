@@ -70,20 +70,22 @@ def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
 def Slot.sharedReferenceInput (s : Slot) : Bool :=
   s.live && s.origins.isNone && (s.ty matches .ref _)
 
+def Slot.captured (s : Slot) := s.byteSource matches some (.input _)
+
 /-- A shared descriptor may be captured again without widening its
     authority or changing its element layout. -/
-def Slot.sharedViewInput (s : Slot) := s.live && s.ty.isWindow && !s.ty.isExclusiveView
+def Slot.sharedViewInput (s : Slot) := s.live && s.ty.isView && !s.ty.isExclusiveView
 
 def ByteSource.admitted (args : List Slot) (ty : Ty) : ByteSource → Bool
   | .literal lit => ty == .bytes && lit.linked.all (fun (_,size) => size > 0)
   | .input i => args[i]?.any fun s => s.sharedViewInput && s.ty == ty
 
 theorem ByteSource.captured (legal : (ByteSource.input i).admitted args ty) :
-    ∃ s, args[i]? = some s ∧ s.ty = ty ∧ s.live ∧ s.ty.isWindow := by
+    ∃ s, args[i]? = some s ∧ s.ty = ty ∧ s.live ∧ s.ty.isView := by
   cases hit : args[i]? <;> simp [ByteSource.admitted,Slot.sharedViewInput,hit] at legal
   exact ⟨_,rfl,legal.2,legal.1.1⟩
 
-theorem ByteSource.window (legal : ByteSource.admitted args ty src) : ty.isWindow := by
+theorem ByteSource.view (legal : ByteSource.admitted args ty src) : ty.isView := by
   cases src with
   | literal b =>
     have raw := beq_iff_eq.mp (Bool.and_eq_true_iff.mp legal).1

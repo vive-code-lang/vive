@@ -21,12 +21,12 @@ private theorem noVariable (h : Representation rs [] (.var n)) : False := by
 private theorem host (h : t matches .var _ | .host _) (rep : Representation rs [] t) : Inert rs t := by
   cases t <;> first | contradiction | exact (noVariable rep).elim | exact inert_borrowed rfl
 
-theorem inert_window (view : t.isWindow) : Inert rs t := by
+theorem inert_view (view : t.isView) : Inert rs t := by
   apply inert_borrowed
   cases t <;> first | contradiction | rfl
 
 theorem inert_byteView (bytes : t.isByteView) : Inert rs t :=
-  inert_window (by simp [Ty.isWindow,bytes])
+  inert_view (by simp [Ty.isView,Ty.isMemoryView,bytes])
 
 export Typing (forget_permission)
 
@@ -53,7 +53,7 @@ theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.de
     simp only [if_neg (Nat.not_lt.mpr local_)] at extra
     have legal := extra.2
     rw [src] at legal
-    exact inert_window (ByteSource.window legal)
+    exact inert_view (ByteSource.view legal)
 
 variable {r : Resources}
 

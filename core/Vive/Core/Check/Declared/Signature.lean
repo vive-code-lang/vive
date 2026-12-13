@@ -88,7 +88,7 @@ theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
   intro bytes
   have valid := init.admitted
   cases src : s.byteSource <;> simp [src] at bytes valid
-  have view := ByteSource.window valid
+  have view := ByteSource.view valid
   rw [ty] at view
   contradiction
 

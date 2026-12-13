@@ -18,7 +18,7 @@ open Vive.SourceSlots (identifier)
 open Header (Resolve slot)
 
 /-- Each worker keeps a distinct physical capture. An immutable incoming view
-    can supply several descriptors of the same bytes without transferring storage. -/
+    can supply several descriptors of the same storage through the join. -/
 def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
     Proc × List String := Id.run do
   let mut proc := p

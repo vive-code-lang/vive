@@ -170,7 +170,7 @@ theorem Signature.positioned (sig : Signature g) (layout : g.slots = g.caller.sl
   obtain ⟨init,read⟩ := Option.isSome_iff_exists.mp (args.1.trans live)
   have legal := args.2
   rw [read] at legal
-  have window : (g.ty i).isWindow := ByteSource.window legal
+  have window : (g.ty i).isView := ByteSource.view legal
   cases ty : g.ty i <;> rw [ty] at window owns <;> contradiction
 
 end Vive.Core.Typing

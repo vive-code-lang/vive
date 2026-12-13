@@ -238,6 +238,9 @@ def Ty.isTypedView (t : Ty) := t matches .view ..
 
 def Ty.isWindow (t : Ty) := t.isByteView || t.isTypedView
 
+/-- Word spans and byte-backed descriptors can lend their storage for a call. -/
+def Ty.isView (t : Ty) := t.isMemoryView || t.isTypedView
+
 def Ty.isExclusiveView (t : Ty) := t == .mutbytes || (t matches .view true _ | .packedBytes true _)
 
 def Ty.isLoan : Ty → Bool

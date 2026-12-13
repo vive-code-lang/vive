@@ -37,15 +37,12 @@ private theorem input (size : args.size = q.decl.args.length)
       obtain ⟨bytes,at_,eq⟩ := allowed
       exact ⟨.literal,by simp,_,_,rfl,at_,by simp [eq]⟩
     | input j =>
-      simp only [source] at assigned
-      change (initialView args (.input j)).map _ = some stored at assigned
-      simp only [initialView] at assigned
-      split at assigned
-      · rename_i view at_
-        cases assigned; cases seen
-        refine ⟨.arg j,by simp,⟨_,Present.here ?_,Within.unscaled _ p q j⟩⟩
-        simpa only [CallInventory.value_eq_join] using at_
-      · contradiction
+      simp only [source,Option.bind,initialView,Option.filter_eq_some] at assigned
+      obtain ⟨at_,shared⟩ := assigned
+      cases stored <;> try contradiction
+      cases seen
+      refine ⟨.arg j,by simp,⟨_,Present.here ?_,Within.unscaled _ p q j⟩⟩
+      simpa only [CallInventory.value_eq_join] using at_
 
 theorem Body.enter (body : Body p q) (size : args.size = q.decl.args.length) : StoredAt p q args 0 (entrySlots q args) :=
   (input size body.2.1).widen body.2.2.1

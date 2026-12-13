@@ -42,7 +42,9 @@ def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
         | .ref _ | .slice _ => .input i shape
         | .named .. => .loan [.payload i] shape
         | _ => Fact.store shape
-      else .bytes
+      else match d.locals[i.val-d.args.length]!.byteSource with
+        | some (.input j) => Fact.store (layout records d.args[j]!.ty)
+        | _ => .bytes
 
 /-- Byte-view grants use the separate descriptor and backing rules.
     A product or variant can carry a typed loan. -/

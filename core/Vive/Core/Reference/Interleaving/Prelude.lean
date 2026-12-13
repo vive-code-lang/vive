@@ -87,7 +87,7 @@ private def localShape (a : Shapes) (slot : Slot) :=
 
 def initialized (q : CheckedProc) (a : Shapes) := q.decl.locals.all fun slot =>
   match slot.byteSource with
-  | some (.input i) => a[i]!.origin?.isSome
+  | some (.input i) => a[i]!.origin?.isSome || a[i]! == .span
   | none => true
   | some (.literal _) => false
 
@@ -105,12 +105,14 @@ theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
     cases source with
     | literal _ => simp_all
     | input j =>
-      cases ty : a[j]! <;> simp_all [Shape.origin?]
       have shape := h.slot j
-      rw [ty] at shape
-      obtain ⟨v,hv,within⟩ := shape
-      simp only [initialView,← CallInventory.value_eq_join,hv,Option.map_some]
-      exact ⟨v,rfl,within⟩
+      have value : initialView s (.input j) = s[j]! := by
+        cases ty : a[j]! <;> simp [chosen,ty,Shape.origin?] at legal
+        all_goals
+          rw [ty] at shape
+          first | obtain ⟨v,stored,_⟩ := shape | obtain ⟨v,stored⟩ := shape
+          rw [initialView,← CallInventory.value_eq_join,stored]; rfl
+      simpa [value] using shape
 
 theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
     Fit o (gatherArgs a xs) (gatherArgs s xs) :=

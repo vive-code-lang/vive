@@ -10,7 +10,7 @@ open Vive.Core (Proc Line Slot)
 open Vive.Frontend (parallelInputs)
 
 def Matches (slot : Slot) (name : String) :=
-  slot.name = name ∧ slot.live ∧ slot.ty.isWindow ∧ ¬slot.ty.isExclusiveView
+  slot.name = name ∧ slot.live ∧ slot.ty.isView ∧ ¬slot.ty.isExclusiveView
 
 def Shared (q : Proc) (seen : List String) (name : String) (i : Nat) :=
   name ∈ seen ∧ ∃ hi : i < q.args.length, Matches q.args[i] name ∧ ∀ j (h : j < i), ¬Matches q.args[j] name

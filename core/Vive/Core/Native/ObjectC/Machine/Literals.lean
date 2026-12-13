@@ -67,7 +67,7 @@ theorem Prepared.entry (h : Prepared pool ctx q locals)
       simp only [UInt64.toNat_one]
       omega
     · exact current.span
-  let value := fun (origin : Option ByteSource) => (origin.bind (initialView s)).map Value.byteView
+  let value := fun (origin : Option ByteSource) => origin.bind (initialView s)
   have initial : entrySlots q s = s ++ (locals.map (fun o => value (o.map source))) := by
     unfold entrySlots
     congr 1

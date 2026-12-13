@@ -42,7 +42,7 @@ theorem Guarded.entry (s : Guarded p next g q) (args : Slots) :
     entrySlots q args = args ++ #[input g s.region] := by
   unfold entrySlots
   congr 1
-  let f := fun (v : Option ByteSource) => (v.bind (initialView args)).map Value.byteView
+  let f := fun (v : Option ByteSource) => v.bind (initialView args)
   change q.decl.locals.toArray.map (fun x => f x.byteSource) = _
   apply Array.toList_inj.mp
   have h := congrArg (List.map f) s.literal

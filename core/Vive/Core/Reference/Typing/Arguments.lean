@@ -7,7 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
     activation to its entry and return contexts in declarative typing. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (Shaped layout Inputs Outputs window_layout)
+open FrameOccupancy.Composition (Shaped layout Inputs Outputs)
 
 variable {resources : Resources}
 
@@ -80,20 +80,6 @@ private theorem local_source (checked : Signature (env p d plan))
 def Literals [Resources] (d : Proc) :=
   ∀ slot ∈ d.locals, ∀ b, slot.byteSource = some (.literal b) → Resources.bytes b.region
 
-private theorem declared_view (literals : Literals d) (input : Inputs rs d args) (legal : ByteSource.admitted d.args slot.ty src)
-    (hit : slot ∈ d.locals) (binding_ : slot.byteSource = some src) :
-    ∃ view, initialView args src = some view ∧ Resources.admits view.region := by
-  cases src with
-  | literal b => exact ⟨_,rfl,literals slot hit b binding_⟩
-  | input i =>
-    obtain ⟨arg,parameter,_,live,window⟩ := ByteSource.captured legal
-    obtain ⟨_,eq,shape⟩ := input.stored i arg parameter live
-    rw [window_layout window] at shape
-    cases shape with
-    | bytes allowed =>
-      rw [CallInventory.value_eq_join] at eq
-      exact ⟨_, by simp only [initialView,eq], allowed⟩
-
 private theorem initial_local (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.locals[j]? = some slot) :
     Payload p.records slot.ty slot.live (entrySlots q args)[q.decl.args.length + j]! := by
@@ -105,9 +91,15 @@ private theorem initial_local (literals : Literals q.decl) (input : Inputs p.rec
   | none => exact .vacant
   | some b =>
     simp only [source,Option.all_some] at valid
-    obtain ⟨view,eq,region⟩ := declared_view literals input valid (List.mem_of_getElem? hit) source
-    simp [eq]
-    exact .live (by rw [window_layout (ByteSource.window valid)]; exact .bytes region)
+    cases b with
+    | literal lit =>
+      have bytes : slot.ty = .bytes := eq_of_beq (Bool.and_eq_true_iff.mp valid).1
+      rw [bytes]
+      exact .live (.bytes (literals slot (List.mem_of_getElem? hit) lit source))
+    | input i =>
+      obtain ⟨_,eq,shape⟩ := input.captured valid
+      simp [eq]
+      exact .live shape
 
 private theorem initial_slot (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.slots[i]? = some slot) :

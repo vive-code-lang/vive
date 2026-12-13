@@ -21,17 +21,16 @@ theorem Values.enter (old : Values p.records q.decl.args.toArray args) (arity : 
   have hit : q.decl.locals[i - args.size]? = some slot := by
     simpa [Proc.slots,arity,List.getElem?_append_right (Nat.le_of_not_gt arg)] using formal
   rw [entrySlots_local_value (by omega) hit,initialLocal] at got
-  obtain ⟨_,read,_⟩ := Option.map_eq_some.mp got
-  cases source : slot.byteSource <;> rw [source] at read
+  cases source : slot.byteSource <;> rw [source] at got
   · contradiction
   rename_i b
   have member : (slot,i) ∈ (env p q.decl plan).slots.toList.zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr (by simpa [env] using formal)
   have info := (sig.2.2.2.2.2.2.2 _ member).2.2.2
   simp only [env,arg,if_false,source,Option.all_some] at info
-  have bytes := ByteSource.window info.2
+  have view := ByteSource.view info.2
   apply Valid.plain
-  cases ty : slot.ty <;> rw [ty] at bytes <;> first | contradiction | rfl
+  cases ty : slot.ty <;> rw [ty] at view <;> first | contradiction | rfl
 
 theorem Values.formals {d : Proc} (h : Values rs d.slots.toArray slots) : Values rs d.args.toArray slots := by
   intro i slot formal

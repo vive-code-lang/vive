@@ -68,7 +68,7 @@ theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
 /-- Every admissible shared capture names a live descriptor. -/
 def ByteInputs (d : Proc) (args : Slots) : Prop :=
   ∀ i ty, (ByteSource.input i).admitted d.args ty →
-    ∃ view : ByteView, args[i]? = some (some (Value.byteView view))
+    (initialView args (.input i)).isSome
 
 private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
     (arity : args.size = p.decl.args.length)
@@ -96,8 +96,7 @@ private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
       | literal val => simp [initialView]
       | input src =>
         simp only [b,Option.all_some] at accepted
-        obtain ⟨view,present⟩ := byteInputs src slot.ty accepted
-        simp [initialView,present]
+        exact byteInputs src slot.ty accepted
 
 /-- The shape of incoming arguments is the host/caller precondition. Normal
     locals start empty, and immutable views start with their declared descriptor. -/

@@ -10,9 +10,6 @@ private theorem slot (q : CheckedProc) (p : Checked) (plan) (i) :
     (Typing.env p q.decl plan).slot i = q.decl.slots[i]! := by
   simp only [Typing.env,Typing.Env.slot,List.getElem?_toArray,List.getElem!_eq_getElem?_getD]
 
-private theorem input_is_some (src : Option ByteSource) (h : (src matches some (.input _))) : src.isSome := by
-  cases src <;> first | contradiction | rfl
-
 private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.env p q.decl plan) i formal = some d) :
     ∃ u, Parallel.capture loc (i < q.decl.args.length) q.decl.slots[i]! formal = some u ∧ u.goal = .property d.1.property d.2 := by
   unfold Typing.captureDuty at need
@@ -28,19 +25,11 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   rename_i noDest
   split at need <;> try contradiction
   rename_i allowed
-  simp only [Typing.env,Bool.and_eq_true,Bool.or_eq_true] at allowed
-  let s := q.decl.slots[i]!
-  let omitted := (decide (i < q.decl.args.length) || (s.byteSource matches some (.input _))) && s.live && (s.ty.isMemoryView || s.ty.isTypedView)
-  have required : omitted = false := Bool.eq_false_iff.mpr (by
-    intro h
-    simp only [omitted,Bool.and_eq_true,Bool.or_eq_true] at h
-    obtain ⟨⟨has,live⟩,view⟩ := h
-    exact allowed ⟨⟨live,has.imp_right (input_is_some _)⟩,view⟩)
   split
   · rename_i t eq
     exact (noDest t eq).elim
-  change ∃ u : Use, (if omitted then none else some _) = some u ∧ u.goal = _
-  simp only [required,Bool.false_eq_true,↓reduceIte]
+  simp only [Typing.env] at allowed
+  rw [if_neg allowed]
   refine ⟨_,rfl,?_⟩
   dsimp only
   split at need <;> (try split at need) <;> cases Option.some.inj need

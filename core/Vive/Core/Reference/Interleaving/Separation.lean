@@ -201,7 +201,7 @@ private theorem liveDescriptor (typed : Composition.Inputs rs q.decl args)
   have live := typed.present i _ (getElem?_pos q.decl.args i bound)
   rw [←CallInventory.value_eq_join,value] at live
   simp only [Schedule.descriptor,getElem?_pos q.decl.args i bound,Option.any_some,←live,Option.isSome_some,Bool.true_and]
-  cases e : q.decl.args[i].ty <;> simp_all [Ty.isExclusiveView,Ty.isTypedView,Ty.isMemoryView,Ty.isByteView]
+  cases e : q.decl.args[i].ty <;> simp_all [Ty.isExclusiveView,Ty.isView,Ty.isTypedView,Ty.isMemoryView,Ty.isByteView]
 
 /-- Includes all shared and writable byte and object windows. -/
 def borrowed (rs : List Record) (q : CheckedProc) (args : Slots) (r : ByteRegion) (pos : Nat) :=

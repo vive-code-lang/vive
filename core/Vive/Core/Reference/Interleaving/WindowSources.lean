@@ -50,9 +50,7 @@ theorem Live.incoming (here : Live source p names policy root args a)
     rw [key] at value
     change initialLocal actual _ = some (.byteView v) at value
     simp only [initialLocal,origin,Option.bind,initialView] at value
-    split at value <;> try contradiction
-    rename_i parent seen
-    cases value
+    have seen := (Option.filter_eq_some.mp value).1
     have bound := Ownership.inFrame ((CallInventory.value_eq_join actual _).trans seen)
     refine ⟨source,?_⟩
     rw [CallInventory.value_eq_join,Path.descriptor steps safe stable here.site.known source,entrySlots_arg bound,seen]

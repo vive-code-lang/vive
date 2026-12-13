@@ -20,7 +20,8 @@ private theorem overwritten_empty {select : Inventory → Prop} (empty : ¬selec
   split at live
   · have same : Value.byteView view = v := Option.some.inj live
     subst v
-    exact empty (byte_view_empty held ▸ chosen)
+    rw [leaf_inventory held rfl] at chosen
+    exact empty chosen
   · contradiction
 
 private theorem parents_carry {select : Inventory → Prop} (empty : ¬select {}) (parents : List (Nat × ByteView))

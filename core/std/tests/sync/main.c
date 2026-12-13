@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
     n = 99;
     assert(!vive_store(1, 10, &n) && n == 99);
     assert(!vive_sum_point(9, 12, &n) && n == 99);
+    assert(!vive_word_pair(counts, 2, &n) && n == 99);
     assert(!vive_weighted_pair(weights, 4, counts, 2, &n) && n == 99);
     assert(vive_snapshot_point(4, &n) && n == 5);
     assert(vive_outcomes(0, 0, &n) && n == 10 - UINT64_C(29));
@@ -86,6 +87,8 @@ int main(int argc, char **argv) {
     assert(vive_outcomes(1, 1, &n) && n == 23);
     assert(vive_sum_byte(255, &n) && n == 512);
     assert(vive_sum_point(9, 12, &n) && n == 42);
+    assert(vive_word_pair(counts, 2, &n) && n == 11);
+    assert(!vive_word_pair(counts, 1, &n) && n == 11);
     assert(vive_weighted_pair(weights, 4, counts, 2, &n) && n == 539);
     assert(vive_cancel(&n) && n == 8);
     assert(vive_compute(10, &n) && n == 42);

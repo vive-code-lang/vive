@@ -124,12 +124,21 @@ theorem prepare_size (done : prepareCall s args windows = .ok (some (actual,kept
 def restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
 
-def initialView (args : Slots) : ByteSource → Option ByteView
-  | .literal b => some ⟨b.region, 0, b.data.size⟩
-  | .input i => match args[i]?.join with | some (.byteView view) => some view | _ => none
+def Value.isView (v : Value) := v matches .span .. | .byteView ..
 
-def initialLocal (args : Slots) (s : Slot) : Option Value :=
-  (s.byteSource.bind (initialView args)).map .byteView
+def initialView (args : Slots) : ByteSource → Option Value
+  | .literal b => some (.byteView ⟨b.region, 0, b.data.size⟩)
+  | .input i => args[i]?.join.filter Value.isView
+
+def initialLocal (args : Slots) (s : Slot) := s.byteSource.bind (initialView args)
+
+theorem initial_view (hit : initialLocal args s = some v) : v.isView := by
+  cases src : s.byteSource <;> simp only [initialLocal,src,Option.bind] at hit
+  · contradiction
+  rename_i b
+  cases b with
+  | literal => cases hit; rfl
+  | input => exact (Option.filter_eq_some.mp hit).2
 
 def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
@@ -205,28 +214,22 @@ theorem entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slo
     (input : args[src]? = some (some (Value.byteView view))) :
     (entrySlots p args)[args.size + j]? = some (some (Value.byteView view)) := by
   rw [entrySlots_local (by omega),Nat.add_sub_cancel_left,localSlot]
-  simp [initialLocal,source,initialView,input]
+  simp [initialLocal,source,initialView,input,Value.isView]
 
-/-- An initially live local holds an immutable descriptor, including a captured input. -/
-theorem entry_local_byte (p : CheckedProc) (args : Slots) (i : Nat)
-    (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) :
-    ∃ view, v = .byteView view := by
+/-- An initially live local holds a view, including a captured input. -/
+theorem entry_local_view (p : CheckedProc) (args : Slots) (i : Nat)
+    (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) : v.isView := by
   rw [entrySlots_local localSlot] at live
-  cases found : p.decl.locals[i - args.size]? with
-  | none => simp [found] at live
-  | some slot =>
-    cases src : slot.byteSource.bind (initialView args) with
-    | none => simp [found, initialLocal, src] at live
-    | some view =>
-      exact ⟨view, (by simpa [found, initialLocal, src] using live : Value.byteView view = v).symm⟩
+  obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp live
+  exact initial_view eq
 
-/-- An initialized local is an immutable byte descriptor. Word locals still
+/-- An initialized local holds an immutable descriptor. Word locals still
     enter vacant, including those selected for narrow arithmetic. -/
 theorem entry_local_not_word (p : CheckedProc) (args : Slots) (i : Nat)
     (localSlot : args.size ≤ i) (v : UInt64) :
     (entrySlots p args)[i]? ≠ some (some (.word v)) := by
   intro live
-  obtain ⟨_, impossible⟩ := entry_local_byte p args i localSlot live
+  have impossible := entry_local_view p args i localSlot live
   contradiction
 
 end Vive.Core.Reference

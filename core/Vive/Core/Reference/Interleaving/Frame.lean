@@ -237,12 +237,12 @@ theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
         cases write <;> try contradiction
         rw [ty] at shape
         obtain ⟨v,hv,original⟩ := shape
-        simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
         exact ⟨v,hv,hv.symm⟩
       case alias =>
         rw [ty] at shape
         obtain ⟨v,hv,original⟩ := shape
-        simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
         exact ⟨v,hv,hv.symm⟩
 
 theorem Realizes.gather (h : Realizes args a s) (xs : List Nat) :

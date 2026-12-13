@@ -11,7 +11,7 @@ theorem entrySlots_sources {a b : CheckedProc}
     (sources : a.decl.locals.toArray.map Slot.byteSource = b.decl.locals.toArray.map Slot.byteSource)
     (args : Slots) :
     entrySlots a args = entrySlots b args := by
-  let init := fun (source : Option ByteSource) => (source.bind (initialView args)).map Value.byteView
+  let init := fun (source : Option ByteSource) => source.bind (initialView args)
   have same := congrArg (fun src : Array (Option ByteSource) => args ++ src.map init) sources
   simp only [Array.map_map] at same
   exact same

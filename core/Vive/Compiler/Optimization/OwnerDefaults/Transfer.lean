@@ -50,7 +50,7 @@ private theorem initial (d : Patch) (i) (s) : initialView (d.slots i s) = initia
   | input k =>
     by_cases same : k = i
     · subst k
-      simp [initialView,slots,Visibility.project,held,edit,value]
+      simp [initialView,slots,Visibility.project,held,edit,value,Option.filter,Value.isView]
     · rw [initialView,initialView,show (d.slots i s)[k]? = s[k]? from Visibility.get (by simp [same])]
 
 theorem entered (d : Patch) (inside : j < s.size) :

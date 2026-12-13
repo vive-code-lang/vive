@@ -24,21 +24,21 @@ private theorem joined {x : Option (Option Value)} : x.join = some v ↔ x = som
 
 private theorem whole_of_selected {select : Inventory → Prop} (account : Holds v t)
     (selected : select t) (empty : ¬select {}) :
-    ∀ view, v ≠ .byteView view := by
-  intro view same
-  subst v
-  exact empty (byte_view_empty account ▸ selected)
+    ¬v.isView := by
+  intro view
+  cases v <;> try contradiction
+  all_goals rw [leaf_inventory account rfl] at selected; exact empty selected
 
 private theorem entered_iff {v : Value} {j : Nat} (prepared : prepareCall s args windows = .ok (some (actual, parents)))
-    (whole : ∀ (view : ByteView), v ≠ .byteView view) :
+    (owned : ¬v.isView) :
     (entrySlots callee actual)[j]? = some (some v) ↔ ∃ i, args[j]? = some i ∧ s[i]! = some v := by
+  have whole (b : ByteView) (e : v = .byteView b) : False := by subst v; exact owned rfl
   constructor
   · intro live
     by_cases formal : j < actual.size
     · rw [entrySlots_arg formal] at live
       exact prepare_whole_source prepared whole live
-    · obtain ⟨view, same⟩ := entry_local_byte callee actual j (Nat.le_of_not_gt formal) live
-      exact False.elim (whole view same)
+    · exact (owned (entry_local_view callee actual j (Nat.le_of_not_gt formal) live)).elim
   · rintro ⟨i, index, source⟩
     exact (prepare_whole prepared index source whole).1
 

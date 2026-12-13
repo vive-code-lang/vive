@@ -146,8 +146,11 @@ theorem entry (a : Asset) (proc : CheckedProc) (args : Slots) :
   apply weight.zero
   intro x mem
   obtain ⟨s,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp mem)
-  unfold initialLocal
-  cases s.byteSource.bind (initialView args) <;> simp
+  cases hit : initialLocal args s with
+  | none => simp
+  | some v =>
+    have view := initial_view hit
+    cases v <;> first | contradiction | simp
 
 theorem gathered (a : Asset) (s : Slots) (ids : List Nat) :
     a.frame (gatherArgs s ids) = weight (fun i => a.slot s[i]!) ids := by

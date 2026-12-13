@@ -17,9 +17,9 @@ def declaredUses (g : Env) : List Permit := g.slots.toList.flatMap fun s =>
     Destination views move each filled item to their arena. -/
 def captureDuty (g : Env) (i : Nat) (formal : Slot) : Option Permit := Id.run do
   let s := g.slot i
-  if formal.live && formal.origins.isNone && formal.ty.isByteView && s.ty.isByteView then return none
+  if formal.live && formal.origins.isNone && formal.ty.isView && s.ty.isView then return none
   if let .ref (.destinations elem) := s.ty then return some (.mobile,elem)
-  if s.live && (i < g.caller.args.length || s.byteSource.isSome) && (s.ty.isMemoryView || s.ty.isTypedView) then return none
+  if (i < g.caller.args.length || s.captured) && s.live && s.ty.isView then return none
   if formal.live && formal.origins.isNone then
     match s.ty with
     | .ref t | .slice t => return some (.share,t)

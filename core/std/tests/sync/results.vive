@@ -101,6 +101,13 @@ pub fn split_marks(edit bytes:mutbytes, cut:word):word !{spawn}
     err, err => return 0
     unstarted => return 4
 
+fn word_at(xs:span, i:word):word
+  return xs[i]
+
+pub fn word_pair(xs:span):word !{spawn}
+  invoke parallel word_at(xs, 0, x) | word_at(xs, 1, y)?
+  return x +% y
+
 fn weighted_count(weights:bytes<u16be>, counts:view<word>, i:word):word
   return weights[i] *% counts[i]
 

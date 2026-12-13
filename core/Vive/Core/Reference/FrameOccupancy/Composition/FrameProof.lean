@@ -60,14 +60,19 @@ theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
       exact ih (before.put i (Fact.subst_holds entered (done.slot j)))
   exact applyWrites xs.zipIdx (seen.clear xs)
 
+theorem Inputs.captured [Resources] (input : Inputs records d args) (accepted : (ByteSource.input i).admitted d.args ty) :
+    ∃ v, initialView args (.input i) = some v ∧ Shaped records (layout records ty) v := by
+  obtain ⟨slot,found,same,live,view⟩ := ByteSource.captured accepted
+  obtain ⟨v,hv,shape⟩ := input.stored i slot found live
+  rw [same] at shape view
+  have held : v.isView := by
+    cases ty <;> first | contradiction | cases shape; rfl
+  exact ⟨v,Option.filter_eq_some.mpr ⟨(CallInventory.value_eq_join _ _).symm.trans hv,held⟩,shape⟩
+
 theorem Inputs.bytes [Resources] (h : Inputs records d args) : ByteInputs d args := by
   intro i ty accepted
-  obtain ⟨slot,found,_,live,bytes⟩ := ByteSource.captured accepted
-  obtain ⟨_,hv,shape⟩ := h.stored i slot found live
-  rw [window_layout bytes] at shape
-  cases shape
-  rw [CallInventory.value_eq_join] at hv
-  cases val : args[i]? <;> simp_all
+  obtain ⟨_,present,_⟩ := h.captured accepted
+  simp [present]
 
 theorem Matches.inputs (seen : Matches records args actuals values) (valid : Fits records d actuals) :
     Inputs records d values := by
@@ -85,6 +90,17 @@ theorem Matches.inputs (seen : Matches records args actuals values) (valid : Fit
   · intro i slot atI live
     obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atI
     exact Fact.shaped (seen.slot i) ((valid.2 ⟨i,inside⟩).2.2 live)
+
+private theorem Inputs.shapeOf {i : Nat} (h : Inputs records d args) (read : args[i]! = some v) :
+    Shaped records (layout records d.args[i]!.ty) v := by
+  have bound : i < d.args.length := h.arity ▸ Ownership.inFrame read
+  have found := getElem?_pos d.args i bound
+  have live := h.present i _ found
+  rw [←CallInventory.value_eq_join,read] at live
+  obtain ⟨_,held,shape⟩ := h.stored i _ found live.symm
+  rw [read] at held
+  cases Option.some.inj held
+  simpa only [getElem!_pos d.args i bound] using shape
 
 theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
     Matches records args (initial records proc.decl live) (entrySlots proc args) := by
@@ -104,13 +120,11 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
         by_cases formal : i < proc.decl.args.length <;> simp only [formal,ite_true,ite_false]
         · have same : (entrySlots proc args)[i]! = args[i]! := by
             simp only [entrySlots_value (inputs.arity.symm ▸ formal)]
-          rw [getElem!_pos proc.decl.args i formal]
-          have found := getElem?_pos proc.decl.args i formal
-          have live := inputs.present i _ found
-          rw [← CallInventory.value_eq_join, ← same,occupied] at live
-          obtain ⟨v,here,shape⟩ := inputs.stored i _ found live.symm
+          rw [same] at occupied
+          obtain ⟨v,here⟩ := Option.isSome_iff_exists.mp occupied
+          have shape := inputs.shapeOf here
           have carried : Fact.Holds records args (entrySlots proc args)[i]!
-              (.loan [.payload i] (layout records proc.decl.args[i].ty)) :=
+              (.loan [.payload i] (layout records proc.decl.args[i]!.ty)) :=
             ⟨v,same.trans here,shape,fun _ valid => valid (.payload i) (by simp) v here⟩
           split <;> first
             | exact ⟨same,v,same.trans here,shape⟩
@@ -125,9 +139,17 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
           have actual : (entrySlots proc args)[i]! = initialLocal args s :=
             entrySlots_local_value past (getElem?_pos proc.decl.locals _ valid)
           rw [actual,initialLocal] at occupied ⊢
-          cases h : s.byteSource.bind (initialView args) with
-          | none => simp [h] at occupied
-          | some v => exact ⟨v,rfl,Resources.admits_all _⟩
+          rw [←inputs.arity, getElem!_pos proc.decl.locals _ valid]
+          cases src : s.byteSource with
+          | none => simp [src] at occupied
+          | some b =>
+            cases b with
+            | literal => exact ⟨_,rfl,Resources.admits_all _⟩
+            | input j =>
+              simp only [src,Option.bind] at occupied
+              obtain ⟨v,got⟩ := Option.isSome_iff_exists.mp occupied
+              have here := (CallInventory.value_eq_join args j).trans (Option.filter_eq_some.mp got).1
+              simpa [s,src,got] using Fact.stored (inputs.shapeOf here)
   · rw [getElem!_neg (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
     trivial
 
