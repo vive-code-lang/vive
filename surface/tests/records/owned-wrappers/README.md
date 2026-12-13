@@ -26,12 +26,20 @@ The replay needs the pinned Lake and a C compiler with address and
 undefined-behavior sanitizers. Set `CC` to choose the compiler.
 
 ```sh
-python3 -m unittest surface.tests.component.test_owned_results
+python3 -m unittest surface.tests.component.test_owned_results surface.tests.component.test_owned_products
 python3 -m surface.tests.owned_wrapper_cases
 ```
 
 The thirteen original `CASES.json` files supply 87 input and output rows.
-Reference checks the tag, payload, refusal, absence of faults, and remaining
+Another six [product rows](../../owned-products/CASES.json) and
+[terminal outcomes](../../owned-products/terminal-errors/CASES.json) yield
+one score each. `unpack_one` reads the first vector and disposes of the
+second. `finish_two` reassembles both owners after reading their metadata.
+Each close consumes a vector on either exit and contributes independently
+to the score. The component tests change field order or force a close
+status to show which observations distinguish these errors.
+
+Reference checks the outputs, refusal, absence of faults, and remaining
 elements. C uses both an output-pointer call and a returned struct at O0, O2
 and with sanitizers. A refusal leaves the pointer words untouched and the
 struct's result fields zero. These are finite checks over the current

@@ -24,6 +24,17 @@ def cases():
             yield entry, row
 
 
+def products():
+    here = HERE.parents[1] / "owned-products"
+    original = json.loads((here / "CASES.json").read_text())
+    for row in original["cases"]:
+        yield "unpack_one", dict(id=str(row["input"]), inputs=[row["input"]], expected=dict(
+            native_ok=True, words=[row["expected_word"]],
+            reference_elements_held=original["reference_elements_held"]))
+    for row in json.loads((here / "terminal-errors/CASES.json").read_text())["cases"]:
+        yield "finish_two", dict(row, expected=dict(row["expected"], native_ok=row["expected"]["ok"]))
+
+
 def run(*argv):
     return subprocess.check_output(list(map(str, argv)), text=True, cwd=CORE,
                                    env=dict(os.environ, VIVE_LIBRARY_ROOT=str(CORE.parent)))
@@ -47,23 +58,30 @@ def native(work, rows):
     pairs, value_roots = [], []
     declarations = ["#include <stdbool.h>", "#include <stdint.h>"]
     body = ["#include <inttypes.h>", "#include <stdio.h>"]
+    outputs = {entry: ("tag", "payload") if entry in ENTRIES.values() else ("score",)
+               for entry, _ in rows}
     for entry, arity in {entry: len(row["inputs"]) for entry, row in rows}.items():
         pointer, value = "vive_pointer_" + entry, "vive_value_" + entry
         pairs.extend([entry, pointer, entry, value])
         value_roots.extend(["--value-root", value])
-        params = ", ".join(["uint64_t"] * arity + ["uint64_t *"] * 2)
+        params = ", ".join(["uint64_t"] * arity + ["uint64_t *"] * len(outputs[entry]))
         declarations.append(f"extern bool {pointer}({params});")
         body.append(f'#include "{value}.h"')
     run(CORE / ".lake/build/bin/nativeC", "export-many", SOURCE, work, *pairs, *value_roots)
     body.append("int main(void) {")
     for entry, row in rows:
         argv = ", ".join(map(str, row["inputs"]))
+        fields = outputs[entry]
+        pointers = ", ".join(f"&out[{i}]" for i in range(len(fields)))
         body.extend([
-            "{ uint64_t tag = 987654321, payload = 987654322;",
-            f"bool ok = vive_pointer_{entry}({argv}, &tag, &payload);",
+            "{ uint64_t out[2] = {987654321, 987654322};",
+            f"bool ok = vive_pointer_{entry}({argv}, {pointers});",
             f"struct vive_value_{entry}_result v = vive_value_{entry}({argv});",
-            'printf("%d %" PRIu64 " %" PRIu64 " %d %" PRIu64 " %" PRIu64 "\\n",',
-            "       ok, tag, payload, v.ok, v.out_tag, v.out_payload); }",
+            'printf("%d", ok);',
+            *[f'printf(" %" PRIu64, out[{i}]);' for i in range(len(fields))],
+            'printf(" %d", v.ok);',
+            *[f'printf(" %" PRIu64, v.out_{name});' for name in fields],
+            'puts(""); }',
         ])
     body.append("}")
     (work / "client.c").write_text("\n".join(body))
@@ -85,7 +103,7 @@ def native(work, rows):
 
 
 def main():
-    rows = list(cases())
+    rows = [*cases(), *products()]
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         reference(work, rows)

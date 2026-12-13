@@ -362,3 +362,41 @@ fn nested(n:Large, flag:bool, flow:Small):Answer
 pub fn metadata(n flag flow:word) -> tag payload:word
   answer := nested(Large(n), Bit(flag) != 0, Small(flow))?
   return publish(answer)?
+
+record Pair data:Numbers left right:word
+
+pub fn unpack_one(n:word) -> score:word
+  first := create(false, 35)?
+  let second:Numbers
+  using on fail first
+    second = create(false, 99)?
+  box := Pair(move first, n, 3)
+  other := Pair(move second, 9, 8)
+  unpack(box, data, left, right)
+  using other
+  using data
+  item := vector_pop(edit data)?
+  return item + 10 * left + right
+
+fn close(take row:Pair)
+  unpack(row, data, left, right)
+  conditional_finish(move data)?
+
+pub fn finish_two(a b:word) -> score:word
+  first := create(false, a)?
+  let second:Numbers
+  using on fail first
+    second = create(false, b)?
+  left := Pair(move first, 2, 3)
+  right := Pair(move second, 5, 8)
+  unpack(left, a_data, ah, al)
+  unpack(right, b_data, bh, bl)
+  left = Pair(move a_data, ah, al)
+  right = Pair(move b_data, bh, bl)
+  a_mark := 0
+  if try close(move left)
+    a_mark = 100
+  b_mark := 0
+  if try close(move right)
+    b_mark = 1000
+  return 10 * ah + al + 10 * bh + bl + a_mark + b_mark

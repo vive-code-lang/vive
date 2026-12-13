@@ -1,58 +1,72 @@
-"""Project an internal product from the ordinary checked resource binding."""
+"""Both exits consume the selected vector and preserve the other owner's metadata."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
-from surface.tests.fixtures.owned_product import FIELDS, SOURCE, checked, product
-from surface.tests.native import Diagnostic
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.owned_wrapper_cases import CORE, SOURCE, products
+
+
+NESTED = """import std.owned_vector (Vector)
+domain Count = -9..=9
+domain Other = -9..=9
+record Pair z:Count a:bool derive copy forget
+record Meta pair:Pair tail:Other derive copy forget
+record Bundle data:Vector<word> snapshot:Meta last:Count
+fn finish(take box:Bundle):Count
+  unpack(box, data, stamp, last)
+  using data
+  return last
+"""
 
 
 class OwnedProducts(unittest.TestCase):
-    def test_descriptor_retains_source_identity_and_physical_word_storage(self):
-        model = checked()
-        value = product(model)
-        self.assertEqual([value[field] for field in ('module', 'name', 'ownerNominal', 'terminalName')],
-                         ['owned', 'Bundle', 'Numbers', 'discard'])
-        self.assertEqual(value['logicalFields'], [list(row) for row in FIELDS])
-        self.assertEqual(value['coreFields'], [['child','buffer<word>'], ['m0','word'], ['m1','word']])
-        self.assertEqual([(f['kind'], f['bounds']) for f in value['metadata']],
-                         [('Meta', [0, 17]), ('Bool', [0, 1])])
-        self.assertEqual(value['sourceSingletons'], [0, 0])
-        self.assertNotIn('Bundle', model.observation['resources'])
-        self.assertNotIn('Bundle', model.observation['records'])
-        self.assertNotIn('Bundle', model.api('run').get('records', {}))
+    def test_repack_and_each_terminal_exit(self):
+        check_calls(SOURCE, [Call(entry, tuple(row["inputs"]), row["expected"]["words"][0])
+                             for entry, row in products()], CORE)
 
-    def test_equal_ranges_keep_distinct_nominal_domains(self):
-        value = product(checked(), [FIELDS[0], ('a', 'Meta'), ('b', 'Other')])
-        self.assertEqual([(f['kind'], f['bounds']) for f in value['metadata']],
-                         [('Meta', [0, 17]), ('Other', [0, 17])])
+    def test_scores_distinguish_terminal_status_and_field_order(self):
+        text = SOURCE.read_text()
+        probes = list(products())
+        terminal = "  conditional_finish(move data)?"
+        ignored = "  invoke conditional_finish(data) either"
+        swapped = (text.replace("first, n, 3", "first, 3, n")
+                       .replace("first, 2, 3", "first, 3, 2")
+                       .replace("second, 5, 8", "second, 8, 5"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "changed.vive"
+            for source, rows, scores in [
+                (swapped, probes, (65, 72, 1217, 217, 1117, 117)),
+                (text.replace(terminal, ignored), probes[2:], (1181,) * 4),
+                (text.replace(terminal, ignored + "\n  fail"), probes[2:], (81,) * 4),
+            ]:
+                path.write_text(source)
+                check_calls(path, [Call(entry, tuple(row["inputs"]), score)
+                                   for (entry, row), score in zip(rows, scores, strict=True)], CORE)
 
-    def test_singletons_come_from_checked_source_domains(self):
-        model = checked(SOURCE.replace('domain Done=0..0;', 'domain Done=3..3; domain ErrCode=9..9;')
-                        .replace('Result[Done,Done]', 'Result[Done,ErrCode]'))
-        value = product(model)
-        self.assertEqual(value['sourceSingletons'], [3,9])
-        self.assertIn('call vector_drop<word> child -> done refused', value['core'])
+    def test_signed_nested_metadata_keeps_field_order_and_domain_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "signed.vive"
+            path.write_text(NESTED)
+            report = json.loads(subprocess.check_output(
+                [CORE / ".lake/build/bin/declarations", "--within", path], cwd=CORE))
 
-    def test_existing_name_metadata_collisions_and_invalid_fields_refuse(self):
-        cases = [
-            ('Meta', FIELDS, 'collides'),
-            ('Bundle', [('data', 'Numbers'), ('data', 'Meta')], 'duplicate'),
-            ('Bundle', [FIELDS[0], ('next', 'Numbers')], 'copyable records or scalar'),
-            ('Bundle', [FIELDS[0], ('extra', 'Bytes')], 'local declared contract'),
-            ('Bundle', [FIELDS[0], ('other', 'Unknown')], 'local declared contract'),
-            ('Bundle', [('data', 'Meta')], 'ordinary resource'),
-        ]
-        for record, fields, message in cases:
-            with self.subTest(name=record, fields=fields), self.assertRaisesRegex(RuntimeError, message):
-                product(checked(), fields, record=record)
+        def fields(name):
+            return next(row["fields"] for row in report["nominals"] if row["name"] == name)
 
-    def test_pending_owner_and_nonconsuming_terminal_refuse(self):
-        with self.assertRaises(Diagnostic) as pending:
-            product(checked(SOURCE.replace('resource Numbers using discard;', 'resource Numbers;')))
-        self.assertEqual(pending.exception.code, 'S_OPERATION')
-        with self.assertRaises(Diagnostic) as retaining:
-            product(checked(SOURCE.replace('take owner:', 'edit owner:')))
-        self.assertEqual(retaining.exception.code, 'S_RESOURCE')
+        data, snapshot, last = fields("Bundle")
+        pair, tail = fields(snapshot["ty"]["name"])
+        count, flag = fields(pair["ty"]["name"])
+        self.assertEqual(data["ty"]["kind"], "buffer")
+        self.assertEqual([count["name"], flag["name"]], ["z", "a"])
+        self.assertEqual(count["ty"], last["ty"])
+        self.assertEqual([count["ty"]["bounds"], tail["ty"]["bounds"]], [[-9, 9], [-9, 9]])
+        self.assertNotEqual(count["ty"]["name"], tail["ty"]["name"])
+        owner = next(p for p in report["procedures"] if p["name"] == "finish")["formals"][0]
+        self.assertEqual((owner["entry"], owner["ok"], owner["err"]), (True, False, False))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
