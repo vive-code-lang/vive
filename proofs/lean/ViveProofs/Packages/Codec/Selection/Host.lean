@@ -10,7 +10,7 @@ open Vive.Core
 open KeyLower
 
 open Reference
-open Vive.Compiler.Package (runPrepared runReference invokeReference referenceProgram bindByteData BytePayloads)
+open Vive.Compiler.Package (invokeReference referenceProgram bindByteData BytePayloads)
 open Vive.Compiler (HostCall)
 open Vive.Compiler.HostCall (runEntry)
 
@@ -36,14 +36,6 @@ theorem abi (p : Checked) (root : String) (inputs : List String) :
 
 theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
   simp only [runEntry,abi,HostCall.observeReference,observed tokens]
-
-theorem prepared (tokens : Headers p) (n : String) (call : HostCall) :
-    runPrepared (graph p) n call ranges fuel = runPrepared p n call ranges fuel := by
-  simp only [runPrepared,HostCall.reference,HostCall.observeReference,observed tokens]
-
-theorem run_ref (tokens : Headers p) (n : String) :
-    runReference (graph p) n inputs ranges fuel = runReference p n inputs ranges fuel := by
-  simp only [runReference,abi,prepared tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
@@ -139,14 +131,14 @@ theorem reference (us : List Image) :
     | ok p => exact bound p bytes
 
 theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) (root : String) :
-    (reopen us >>= fun units => invokeReference units root inputs ranges fuel bytes) =
-      invokeReference us root inputs ranges fuel bytes := by
+    (reopen us >>= fun units => invokeReference units root inputs fuel bytes) =
+      invokeReference us root inputs fuel bytes := by
   rw [reopen_image]
-  change invokeReference (us.map image) root inputs ranges fuel bytes = invokeReference us root inputs ranges fuel bytes
+  change invokeReference (us.map image) root inputs fuel bytes = invokeReference us root inputs fuel bytes
   unfold invokeReference
   rw [reference,then_map]
   apply Replay.bind_same
   intro p h
-  exact run_ref (ready p h) root
+  simp only [abi,HostCall.reference,HostCall.observeReference,observed (ready p h)]
 
 end ViveProofs.Packages.Codec.Select

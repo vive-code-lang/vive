@@ -38,7 +38,7 @@ def ProtectedRoute (symbol worker code : String) (split : Bool) : Prop :=
 
 theorem host_route
     (built : HostABI.exportWrapper m q symbol
-      {protectCancellation := true, embedded, byValue := value, workspace, invalidInputs := checks,
+      {protectCancellation := true, embedded, byValue := value, workspace,
        form, reborrow, sharedFrame, storageDeclared, cleanupFP} = .ok w) :
     ProtectedRoute symbol (m.symbol q.decl.name) w.code
       (if form.prepared then form == .bound .dispatch else sharedFrame) := by
@@ -69,7 +69,7 @@ theorem host_route
 theorem host_issued
     (built : HostABI.exportWrapper m q symbol
       {protectCancellation := true, embedded, byValue := value, workspace,
-       invalidInputs := checks, form, reborrow, storageDeclared} = .ok w)
+       form, reborrow, storageDeclared} = .ok w)
     (direct : (form == .bound .dispatch) = false := by rfl) :
     Enclosed (m.symbol q.decl.name) w.code := by
   rcases host_route built with guarded|⟨split,_⟩

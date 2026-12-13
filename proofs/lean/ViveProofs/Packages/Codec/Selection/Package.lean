@@ -19,7 +19,7 @@ theorem reference_ready (given : Supplies us) (used : referenceProgram us bytes 
 /-- Exact reply from the package `run` command after the first read,
     for every public input, declared entry range and fuel supply. -/
 theorem reference_call (given : Supplies us) (root : String) :
-    (reopen us >>= fun units => invokeReference units root ins ranges fuel bytes) = invokeReference us root ins ranges fuel bytes :=
+    (reopen us >>= fun units => invokeReference units root ins fuel bytes) = invokeReference us root ins fuel bytes :=
   invoke (fun _ used => reference_ready given used) root
 
 def plan (us : List Image) (roots : List String) := link us >>= (·.specializeRoots roots)
