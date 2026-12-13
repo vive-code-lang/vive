@@ -294,11 +294,12 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
                     "[", frame-index, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, "=", logical-values | destination-names, "=", logical-results
-                 | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
+frame-assignment = frame-index-store | frame-place, "=", logical-values | tuple-places, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
 destination-names = name-part, { name-part } ;
+binding-names = destination-names | name-part, ",", name-part, { ",", name-part } ;
+tuple-places = destination-names | place-path, ",", place-path, { ",", place-path } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -315,7 +316,8 @@ frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
 computed-word = [ IDENT | family-name ], "{", "(", logical-value, ")", { infix-op, frame-prefix }, "}" ;
-frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | ".", family-name | "[", ( frame-window | frame-index ), "]" } ;
+frame-place = ( CORE-NAME | family-name | computed-word ),
+              { ".", name-part, [ "(", logical-value, ")", "[", frame-index, "]" ] | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 (* A logical assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
@@ -380,11 +382,11 @@ logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
-                | ( destination-names | name-part, ",", name-part, { ",", name-part } ), ":=", logical-results ;
+                | binding-names, ":=", logical-results ;
 logical-fallback = "or", "return", [ logical-body-results ] ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
-logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
-logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
+logical-using = "using", [ "on", "fail" ], name-part, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
+logical-cleanup = ( "drop" | "clear" ), name-part, { ",", name-part } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 logical-local = name-part, { name-part }, [ ":", role-type ] ;
 logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } )
@@ -414,12 +416,12 @@ logical-line = "on", "fail", logical-line
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
+static-iteration = "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ;
 logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
                 | scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
-                    | logical-iteration
-                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ),
+                    | logical-iteration | static-iteration ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "static", "if", logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
                   [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
@@ -457,12 +459,15 @@ logical-case-bindings = CORE-NAME, "(", [ case-fields ], ")", "?" ;
 logical-label = code-number | CORE-NAME | family-name ;
 place-bindings = "(", case-fields, ")" ;
 outcome = ( "ok" | "err" ), [ "(", ( CORE-NAME | ".." ), { [ "," ], ( CORE-NAME | ".." ) }, ")" ] ;
-match-subject = logical-value, [ "as", catalog-name ] | "try", logical-call | parallel-call ;
+match-subject = logical-value, [ "as", catalog-name ] | "try", ( logical-call | "{", CORE-NAME, "}" ) | parallel-call ;
 arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING }
             | outcome, [ ",", outcome ] | "unstarted" | "_" ;
-logical-arm = arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-value-match-head = CORE-NAME, [ ":", role-type ], ":=" | frame-place, "=" | "return" | "fail" | "yield" ;
-value-arm = arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = static-iteration, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT
+            | arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+value-match-head = binding-names, ":=" | destination-names, ":", role-type, ":="
+                  | ( tuple-places | frame-place ), "=" | "return" | "fail" | "yield" ;
+value-arm = static-iteration, NEWLINE, INDENT, value-arm, { value-arm }, DEDENT
+          | arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
@@ -474,7 +479,7 @@ dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | name-part | code-value | catalog-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
-place-type-base = integer-type | range-type | object-view
+place-type-base = integer-type | range-type | object-view | "array", "<", place-type, ",", dimension, ">"
                 | role-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 role-path = name-part, { ".", name-part } ;
@@ -510,7 +515,7 @@ logical-type-decl = indented-impl | [ "pub" ], ( indented-interface | indented-d
                     | permissions, NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
                   | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
-                  | domain-decl, NEWLINE | "type", place-name, "=", place-type, NEWLINE ) ;
+                  | "opaque", CORE-NAME, NEWLINE | domain-decl, NEWLINE | "type", place-name, "=", place-type, NEWLINE ) ;
 progress = "[", "deadlock_free", "]" ;
 template-effect-name = [ place-path, "." ], family-name, { ".", ( CORE-NAME | family-name ) } ;
 effect-path = place-path, effect-target ;
@@ -550,5 +555,6 @@ dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
 indented-dynamic = dynamic-header, NEWLINE | "dynamic", CORE-NAME, interface-body ;
 indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], "variant", place-name, [ anchor ],
                    ( "=", variant-case, { "|", variant-case }, [ permissions ], NEWLINE
-                   | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT ) ;
+                   | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT
+                   | permissions, NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, DEDENT ) ;
 variant-case = CORE-NAME, [ product-fields ] ;

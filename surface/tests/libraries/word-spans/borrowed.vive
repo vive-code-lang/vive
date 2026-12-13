@@ -8,7 +8,7 @@ pub domain Bit = 0..=1
 family Fetch name Width read
   pub fn name(words:span, first last:word, i:u32):Read<Width>
     part := words[first..last]?
-    match try read
+    match try {read}
       ok(n) => return Read.Ok<Width>(Width(n))
       err => return Read.Err<Width>()
 

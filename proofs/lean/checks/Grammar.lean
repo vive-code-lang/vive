@@ -60,6 +60,10 @@ run_cmd
   discard <| IO.ofExcept (Grammar.recognize grammar "program" "selected value" arms .logical)
   if (Grammar.recognize grammar "program" "missing value" (arms.replace "0 => 9" "0 =>") .logical).isOk then
     throwError "expected a value in the selected match arm"
+  let rows := "fn f(mode:word):word\n  a b := match mode\n    static expand k in [3 5]\n      k => mode, k + 1\n    _ => 0, 1\n  return a + b"
+  discard <| IO.ofExcept (Grammar.recognize grammar "program" "selected tuple" rows .logical)
+  if (Grammar.recognize grammar "program" "empty arm group" (rows.replace "      k =>" "    k =>") .logical).isOk then
+    throwError "expected indented arms for each expanded row"
   let imports := "pub import wire.steps (\n  Cell,\n  next as advance\n)"
   discard <| IO.ofExcept (Grammar.recognize grammar "program" "selections" imports .logical)
   if (Grammar.recognize grammar "program" "no continuation" (imports ++ ",\n  wire.keys (Key)") .logical).isOk then

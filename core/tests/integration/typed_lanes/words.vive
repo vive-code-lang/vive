@@ -129,7 +129,7 @@ static for name join cell size bits in PrefixCases
     state := seed
     for i in first..limit
       place x = bank.{cell}[@src +% size *% i]
-      state = if i == 0 then x else (state join x) & bits
+      state = if i == 0 then x else (state {join} x) & bits
       bank.{cell}[@dst +% size *% i] = (state ^ flip) & bits
     return state
 

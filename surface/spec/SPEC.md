@@ -1699,7 +1699,7 @@ Use an indented body if the child needs its own block.
 
 In an `if`, `while` or `until` condition, `try` runs the operation once and tests success. `!try` tests refusal. For example, `if try slots.has(cells, pos)` tests occupancy. A logical call such as `if try queue.push_reserved(move item)` supplies only live inputs. If the signature declares `! item`, the original owner is live on refusal. Fresh results are private temporaries, subject to the usual custody and cleanup rules. To name result places, use `invoke`. A scalar output introduced by a `while` or `until` test starts vacant on each visit. Read an output after the loop only if it is live on every exit. For instance, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. In `if try invoke adjust count input next then add sum next ?`, the call binds `next` before the body reads it. A refusal while computing an operand propagates to the enclosing handler. Core checks both continuations. A fault keeps its ordinary unwind behavior.
 
-A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
+A logical statement match over an integer or a byte view requires at least one arm. A `static expand` inside a match repeats its indented arms in row order. See [`selected_default`](../../core/tests/integration/typed_lanes/maps.vive). The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
 An integer label may be an expression. The match captures its selector
 once and evaluates each label only if all earlier arms missed. Use
@@ -1971,7 +1971,7 @@ takes the argument supplied to `Both`. A [reference alias](../tests/component/te
 such as `type Loan<T> = &Both<T>` preserves the shared loan and the
 types of the fields reached through it.
 
-Use `pub` to export a type name. A body can use records, resources, variants and transparent aliases declared later in the file. An alias preserves the target’s permissions and constructor defaults. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
+Use `pub` to export a type name. For example, `pub opaque Handle` exports a [nominal host type](../../core/spec/SPEC.md#vc-004) with no source fields or type parameters. A body can use records, resources, variants and transparent aliases declared later in the file. An alias preserves the target’s permissions and constructor defaults. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
 
 A record or resource header with no fields may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Put the `derive` clause on the header or on the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
@@ -3262,6 +3262,10 @@ keep their local source positions. The declaration's place types and
 arithmetic apply through that body. Dedenting restores the instantiating
 scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
 [Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
+
+When a family parameter holds a complete call, write `match try {read}`
+to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
+passes `raw.read_at(part, word(i))` or `raw.count_words(part)` for `read`.
 
 A family argument can also be an indexed path such as `rows[i].counts[0]`.
 Each index must be a name or an integer literal. The compiler substitutes
@@ -5780,7 +5784,7 @@ pub variant Change<T>
   Delete
 ```
 
-You can also put the cases on one line after `=`, as in `pub variant Change<T> = Set item:Item<T> | Delete`. Both forms number Set as 0 and Delete as 1. The case order also governs static iteration. Any trailing group of payload names takes the current `places:` type. Put `derive` after the last case.
+You can also put the cases on one line after `=`, as in `pub variant Change<T> = Set item:Item<T> | Delete`. Both forms number Set as 0 and Delete as 1. The case order also governs static iteration. Any trailing group of payload names takes the current `places:` type. Put `derive` after the last case or, for indented cases, on the header.
 
 Supply each field once in declaration order. Here `Item<owner>` carries one owner in its payload. In the store's `round_trip` procedure, `Set(move item)` takes the entire item. Matching `event` transfers the item to `replacement` in the `Set` arm. The `Delete` arm has no payload to transfer.
 
