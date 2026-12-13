@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
 import ViveProofs.Grammar.Identifier
+import ViveProofs.Text.Prefix
 
 /-! The scanner may test a leading UTF-8 byte for an ASCII character.
     These tests implement the corresponding tests on the source scalar.
@@ -150,3 +151,32 @@ theorem Suffix.has_digit (h : Suffix s i xs) :
   | cons c cs => simp [h.byte, lead_numeric]
 
 end ViveProofs.Text
+
+namespace ViveProofs.Grammar.Lexer
+open Vive.Surface.Lexer ViveProofs.Text
+
+private theorem starts_two (raw : String) (p : Char) (small : Ascii p) (nz : p.toNat ≠ 0) :
+    raw.startsWith (String.mk ['0',p]) ↔ byteAt raw 0 = ascii '0' ∧ byteAt raw 1 = ascii p := by
+  rw [startsWith_iff]
+  have h := Suffix.start raw
+  constructor
+  · rintro ⟨cs,eq⟩
+    rw [eq] at h
+    exact ⟨(h.head_eq (by decide) (by decide)).mpr rfl, ((h.forward (by decide)).head_eq small nz).mpr rfl⟩
+  · rintro ⟨first,second⟩
+    obtain ⟨cs,eq⟩ := List.head?_eq_some_iff.mp ((h.head_eq (c:='0') (by decide) (by decide)).mp first)
+    rw [eq] at h ⊢
+    obtain ⟨tail,rfl⟩ := List.head?_eq_some_iff.mp (((h.forward (by decide)).head_eq small nz).mp second)
+    exact ⟨tail,rfl⟩
+
+/-- Testing the two ASCII bytes recognizes exactly the lowercase integer prefixes. -/
+theorem numeralPrefix_eq (raw : String) :
+    Vive.Surface.number.prefix? raw =
+      if raw.startsWith "0x" then some .hex else if raw.startsWith "0b" then some .binary else none := by
+  have hx : raw.startsWith "0x" ↔ byteAt raw 0 = ascii '0' ∧ byteAt raw 1 = ascii 'x' :=
+    starts_two raw 'x' (by decide) (by decide)
+  have hb : raw.startsWith "0b" ↔ byteAt raw 0 = ascii '0' ∧ byteAt raw 1 = ascii 'b' :=
+    starts_two raw 'b' (by decide) (by decide)
+  by_cases zero : byteAt raw 0 = ascii '0' <;> simp [Vive.Surface.number.prefix?,radixAt?,hx,hb,zero]
+
+end ViveProofs.Grammar.Lexer

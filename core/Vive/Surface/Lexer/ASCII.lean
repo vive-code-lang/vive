@@ -29,12 +29,14 @@ def radix : Option RadixPrefix → Nat
   | some .hex => 16
   | some .binary => 2
 
-@[inline] def prefix? (s : String) (pos : Nat) (first : UInt8) : Option RadixPrefix :=
+@[inline] def radixAt? (s : String) (pos : Nat) (first : UInt8) : Option RadixPrefix :=
   if first != ascii '0' then none else
     let second := byteAt s (pos+1)
-    if second == ascii 'x' && numericDigit (byteAt s (pos+2)) (some .hex) then some .hex
-    else if second == ascii 'b' && numericDigit (byteAt s (pos+2)) (some .binary) then some .binary
-    else none
+    if second == ascii 'x' then some .hex else if second == ascii 'b' then some .binary else none
+
+@[inline] def prefix? (s : String) (pos : Nat) (first : UInt8) : Option RadixPrefix :=
+  let pre := radixAt? s pos first
+  if pre.isSome && numericDigit (byteAt s (pos+2)) pre then pre else none
 
 end Lexer
 
@@ -51,7 +53,7 @@ def number.readDigits (raw : String) (pre : Option RadixPrefix) (i n : Nat) (nee
   else if needsDigit then none else some n
 
 @[inline] def number.prefix? (raw : String) : Option Lexer.RadixPrefix :=
-  if raw.startsWith "0x" then some .hex else if raw.startsWith "0b" then some .binary else none
+  Lexer.radixAt? raw 0 (Lexer.byteAt raw 0)
 
 def number.value? (raw : String) :=
   let pre := number.prefix? raw

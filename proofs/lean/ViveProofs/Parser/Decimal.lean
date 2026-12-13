@@ -32,10 +32,10 @@ theorem marker_not_base10 (p : Lexer.RadixPrefix) (cs : List Char) :
   cases p with
   | hex =>
     have pref : (String.mk ('0' :: 'x' :: cs)).startsWith "0x" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
-    simp [number.prefix?,marker,pref]
+    simp [numeralPrefix_eq,marker,pref]
   | binary =>
     have pref : (String.mk ('0' :: 'b' :: cs)).startsWith "0b" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
-    simp only [number.prefix?,marker,pref,↓reduceIte]
+    simp only [numeralPrefix_eq,marker,pref,↓reduceIte]
     split <;> rfl
 
 private theorem not_marked (h : Numeral cs) : marked (String.mk cs) = false := by
@@ -70,7 +70,7 @@ private theorem marked_float (h : Floating w) : marked w := by
   have noHex : w.startsWith "0x" = false := no 'x' (by unfold Grammar.Lexical.FloatChar; decide)
   have noBinary : w.startsWith "0b" = false := no 'b' (by unfold Grammar.Lexical.FloatChar; decide)
   obtain ⟨_,mem,rfl | rfl | rfl⟩ := h.mark <;>
-    simp [marked,Token.isDecimal,Token.isBase10,number.prefix?,digit,noHex,noBinary,contains_of_mem mem]
+    simp [marked,Token.isDecimal,Token.isBase10,numeralPrefix_eq,digit,noHex,noBinary,contains_of_mem mem]
 
 /-- Every EBNF float has the mark used by the production parser. -/
 theorem DecimalSpelling.marker (h : DecimalSpelling t) : t.isDecimal := marked_float h

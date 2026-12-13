@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.IntegerBytes
+import ViveProofs.Grammar.Lexer.Ascii
 
 /-! S-LEX-001. An integer token is a nonempty sequence of ASCII digits,
     with at most one underscore between successive digits. A lowercase
@@ -10,7 +11,7 @@ namespace ViveProofs.Grammar.Lexical
 
 open Vive.Surface
 open number (readDigits)
-open Lexer (RadixPrefix)
+open Vive.Surface.Lexer (RadixPrefix)
 
 /-- The UTF-8 byte at `i` spells digit `d` in the selected radix. -/
 def DigitAt (raw : String) (pre : Option RadixPrefix) (i d : Nat) : Prop :=
@@ -80,7 +81,8 @@ private theorem digits_of_read (got : readDigits raw pre i n true = some v) : Di
 termination_by raw.utf8ByteSize - i
 
 theorem Integer.value_iff (raw : String) (v : Nat) : number.value? raw = some v ↔ Integer raw v := by
-  unfold number.value? number.prefix? Integer
+  unfold number.value? Integer
+  rw [ViveProofs.Grammar.Lexer.numeralPrefix_eq]
   cases raw.startsWith "0x" <;> cases raw.startsWith "0b" <;> exact ⟨digits_of_read, Digits.read⟩
 
 def integer (raw : String) : Bool := (number.value? raw).isSome

@@ -13,10 +13,11 @@ def marker : RadixPrefix → Char
 theorem prefix_iff (p : RadixPrefix) :
     prefix? s i b = some p ↔ b = ascii '0' ∧ byteAt s (i+1) = ascii (marker p) ∧
       numericDigit (byteAt s (i+2)) (some p) := by
-  unfold prefix?
+  unfold prefix? radixAt?
   have distinct : ascii 'x' ≠ ascii 'b' := by decide
   by_cases zero : b = ascii '0' <;> by_cases hex : byteAt s (i+1) = ascii 'x' <;>
-    cases p <;> simp [marker, zero, hex, distinct, Bool.and_eq_true, beq_iff_eq]
+    by_cases bin : byteAt s (i+1) = ascii 'b' <;>
+    cases p <;> simp [marker,zero,hex,bin,distinct,Ne.symm distinct,Bool.and_eq_true,beq_iff_eq]
 
 theorem numeric_byte (seen : numericDigit (byteAt s i) pre) : i < s.utf8ByteSize := by
   by_cases h : i < s.utf8ByteSize
