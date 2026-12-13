@@ -547,7 +547,8 @@ arguments in order.
 Use `T:integer` for arithmetic on an integer type parameter.
 For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
 caller’s range and signedness. If `x` is an `i8` equal to 126,
-`advance(x)?` propagates refusal. A predicate like
+`advance(x)?` propagates refusal. `T.min` and `T.max` are the least
+and greatest values in the caller's domain. A predicate like
 `fn earlier<T:integer>(x y:T):bool => x < y` returns a fixed
 `bool` for every integer type. See the [integer examples](../core/tests/integration/integers/generic.vive).
 

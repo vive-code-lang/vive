@@ -53,6 +53,7 @@ def endpointHead? (owner : Expr) (field : Token) : Option (Token × Option Token
 
 inductive ScalarEndpoint where
   | integer (value : Int)
+  | parameter (name : String) (upper : Bool)
   | floating (precision : IEEE.Precision) (bits : Nat)
 
 inductive MemberAccess where
@@ -70,6 +71,9 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .integer value =>
     let magnitude := Expr.literalAt root.toSite value.natAbs
     if value < 0 then .unary {root with text := "-"} magnitude else magnitude
+  | .parameter name upper =>
+    let key := if upper then "max" else "min"
+    .field (.name root) {root with text := key, role := .endpoint name}
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where

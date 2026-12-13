@@ -241,6 +241,8 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     if let .field _ key := e then return ← projection (.field row key) dst
   let held := (root.term matches .window ..) || (← Surface.Frame.readsByteColumn indexedTable? root.term)
   if let .field _ key := e then
+    if let .endpoint ty := key.role then
+      return ← receiveNumber key.toSite ty dst none fun out => effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
     if key.text == "len" || key.text == "stride" then
       if let some (src,ty) ← byteProjection? base.term then
         if let some (.array _ .octet) ← declaredType? src then

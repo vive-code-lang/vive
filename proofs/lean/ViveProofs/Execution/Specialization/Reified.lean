@@ -40,8 +40,8 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
   all_goals try solve | apply (ensures_pure _).mpr; exact fixed rfl
   rename_i op yes no
   split
-  case h_9 =>
-    rename_i noCall _ noHashRef noHash _ noEq noCmp noRef
+  case h_10 =>
+    rename_i noCall _ noHashRef noHash _ noEq noCmp noRef _
     have keep := ok (by
       cases op
       case call => exact (noCall _ _ _ _ rfl).elim

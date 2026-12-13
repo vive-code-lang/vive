@@ -67,6 +67,23 @@ def openOperands (scope : OperandScope) (source : Ty) : List String → Result (
     if let some n ← intLiteral? arg then return (reads,n :: literals)
     return ((← scope.typed arg source) :: reads,literals)
 
+/-- A place in the frame takes precedence over a type member. -/
+def integerEndpoint? (s : OperandScope) (fn : IntFn) (t : Ty) (xs : List String) :=
+  match fn,t,xs with
+  | .set,.var param,[x] =>
+    if Identifier.valid param true && (s.integerRegister? x).isNone then
+      let path := x.splitOn "."
+      if path == [param,"min"] then some false
+      else if path == [param,"max"] then some true else none
+    else none
+  | _,_,_ => none
+
+def openInputs (scope : OperandScope) (fn : IntFn) (t : Ty) (args : List String) :
+    Result (List Nat × List IntLiteral) := do
+  if let some upper := integerEndpoint? scope fn t args then return ([],[.endpoint upper])
+  let (ids,ns) ← openOperands scope t args
+  return (ids,ns.map .value)
+
 def openIntegerTarget (op : IntFn) (dst : Slot) : Result Unit := do
   if op.compares then expectTy dst .boolean
   else unless dst.ty.admitsInteger do throw s!"expected an integer, found {dst.ty.spelling}"
@@ -84,7 +101,7 @@ def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List
   openIntegerTarget op (scope.slot i)
   unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
-  let (reads,literals) ← openOperands scope source args
+  let (reads,literals) ← openInputs scope op source args
   return .openInteger i op reads literals
 
 end Vive.Core.Check

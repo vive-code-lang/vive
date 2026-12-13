@@ -4636,7 +4636,7 @@ The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2
 #### Specializing an integer procedure
 
 <a id="s-infer-003"></a>
-**S-INFER-003 - Integer type parameters.** Write `<T:integer>` on a [procedure](#s-frame-002) to require an integer argument for `T`. The bound applies even if the body only forwards its input. The compiler checks the body and records any additional requirements on the integer representation or range. At each concrete call, it substitutes the actual types and rechecks the operations. Equal bounds on distinct nominal types do not make them interchangeable. Use a concrete wrapper for a native entry.
+**S-INFER-003 - Integer type parameters.** Write `<T:integer>` on a [procedure](#s-frame-002) to require an integer argument for `T`. `T.min` and `T.max` have type `T` and denote the inclusive endpoints of the substituted domain. The bound applies even if the body only forwards its input. The compiler checks the body and records any additional requirements on the integer representation or range. At each concrete call, it substitutes the actual types and rechecks the operations. Equal bounds on distinct nominal types do not make them interchangeable. Use a concrete wrapper for a native entry.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Integer predicates.** A comparison of two values of `T` returns `bool` and uses the signedness of the actual type. A fixed result type supplies no information about `T`. In this example, the inputs to `run` select `i16`, so `run(-3, 2)` returns true.

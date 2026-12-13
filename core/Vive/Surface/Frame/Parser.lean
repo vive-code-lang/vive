@@ -118,8 +118,7 @@ def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
-  scalarMember? fun ty =>
-    if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
+  scalarMember? fun ty => shapes.scalar? (calls.nominals.resolve ty)
 
 def name : Compile Token := syntaxP parseName
 

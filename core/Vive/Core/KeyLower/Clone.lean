@@ -105,6 +105,11 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
       let .ref t := keyTy left | throw "expected a borrowed key"
       if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
       else pure ([.text ["set", slot dst, "1"], invoke (plan.keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
+    | .openInteger dst .set [] [.endpoint upper] =>
+      let some domain := (keyTy dst).intDomain? | throw "expected an integer domain"
+      let value := if upper then domain.hi else domain.lo
+      let line := {line with content := ["int.set",slot dst,toString value]}
+      pure ([.text (primitiveWords line op yes no following)], none)
     | _ => pure ([.text (primitiveWords line op yes no following)], none)
 
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/

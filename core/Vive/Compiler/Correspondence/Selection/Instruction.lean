@@ -118,7 +118,7 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     operands. Verify both against the admitted operation before selecting
     a representation from the substituted slot types. -/
 def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
-    (fn : IntFn) (reads : List Nat) (literals : List Int) : Option (ScalarOp Nat Arg) := do
+    (fn : IntFn) (reads : List Nat) (literals : List IntLiteral) : Option (ScalarOp Nat Arg) := do
   let line ← d.body[pc]?
   let opcode :: out :: args := Check.Continuation.operationWords line.words | none
   guard (IntFn.parse? opcode == some fn)
@@ -126,6 +126,9 @@ def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
   let .openInteger i _ xs ns ← (Check.typedInteger scope fn out args).toOption | none
   guard (i == dst && xs == reads && ns == literals)
   let actual := {scope with slots := scope.slots.map fun (s : Slot) => {s with ty := s.ty.subst subst}}
+  if let [.endpoint upper] := literals then
+    let domain ← (actual.slot dst).ty.intDomain?
+    return .integer ⟨.set,domain.rep,domain⟩ (.lit (intWord (if upper then domain.hi else domain.lo))) (.lit 0)
   let .scalar _ op ← (Check.resolveInteger actual fn out args).toOption | none
   return op
 

@@ -12,6 +12,13 @@ namespace Vive.Core
 
 export IR (Arg Cmp)
 
+/-- Endpoints become exact integers after substitution. They impose
+    no extra restriction on the domain selected by the caller. -/
+inductive IntLiteral where
+  | value (n : Int)
+  | endpoint (upper : Bool)
+  deriving Repr, Inhabited, DecidableEq
+
 abbrev Bin := IR.Bin
 
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
@@ -248,7 +255,7 @@ inductive Operation (Slot Word : Type) where
   | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
   /-- Reads, refusal edge and literal requirements of a polymorphic integer
       operation. Specialization binds the original instruction in its domain. -/
-  | openInteger (dst : Slot) (fn : IntFn) (reads : List Slot) (literals : List Int)
+  | openInteger (dst : Slot) (fn : IntFn) (reads : List Slot) (literals : List IntLiteral)
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Arg

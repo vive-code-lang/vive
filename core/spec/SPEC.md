@@ -255,6 +255,9 @@ Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` 
 
 A generic procedure can use the same operations on a type parameter.
 The checked declaration reports an integer requirement on that parameter.
+In `int.set result T.min` and `int.set result T.max`, `result` has type
+`T`. A slot with the operand's name takes precedence. Otherwise the
+operand becomes the selected domain's lower or upper bound.
 An `int.set` literal must belong to the selected domain. An arithmetic
 operand need only fit the representation. For example, `int.add next x 2 ?`
 at `range<20,40,u8>` produces 22 when `x` is 20 and refuses at 39.
