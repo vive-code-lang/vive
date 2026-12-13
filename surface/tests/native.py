@@ -66,7 +66,7 @@ def _program(path, source, library, source_profile, features):
     if source is not None:
         fields['source'] = source
     if library is not None:
-        fields.update(provider=str(library.entry), providerInterface=library.interface)
+        fields.update(providerFiles=[str(library.entry)], providerInterface=library.interface)
         if 'outputDirectory' in library.options:
             fields['outputDir'] = library.options['outputDirectory']
     if features:

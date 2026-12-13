@@ -25,6 +25,24 @@ class ProviderExportGroups(unittest.TestCase):
                     observed = request('run', path=output / module, entry=row['core_entry'], inputs=[1])
                     self.assertEqual(observed['observation'], dict(status='ok', result=expected))
 
+    def test_repeated_providers_survive_stdout_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'first.vive').write_text('pub fn add(n:word):word => n + 7\n')
+            (root / 'second.vive').write_text('pub fn twice(n:word):word => n * 2\n')
+            (root / 'client.vive').write_text("""import proc add
+import proc twice
+pub fn main():word
+  if try invoke add(10, x)
+    if try invoke twice(x, y)
+      return y
+  return 0
+""")
+            core = subprocess.check_output([ROOT / 'vive', 'emit-core-export', 'client.vive',
+                '--core-library', 'first.vive', '--core-library', 'second.vive'], cwd=root, text=True)
+            observed = request('run', path=root / 'again.vive', source=core)
+            self.assertEqual(observed['observation'], dict(status='ok', result=34))
+
     def test_external_public_names_stay_in_their_original_module(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -34,7 +52,7 @@ class ProviderExportGroups(unittest.TestCase):
             provider.write_text(f'pub import {json.dumps(worker.name)} as worker (run as mix)\n'
                                 'pub fn run(n:word):word => n + 7\n')
             emitted = request('emit-core-export', path=FIXTURE / 'source.vive', entry='run',
-                              provider=provider, outputDir=root)
+                              providerFiles=[provider], outputDir=root)
             observed = request('run', path=root / 'export.vive', source=emitted['core'],
                                entry=emitted['core_entry'], inputs=[1])
             self.assertEqual(observed['observation'], dict(status='ok', result=11))

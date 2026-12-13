@@ -543,7 +543,7 @@ The report suggests `import scheme_library.extrema as extrema;` and `extrema.max
 
 ## Check a Core provider
 
-A Surface declaration can bind an operation implemented by a Core library. A [standard module](../core/std/modules.md) imports its dependencies. For a separate implementation, select the provider with `--core-library FILE`. First check the source bindings, then emit the callable procedure and check its graph in Core.
+A Surface declaration can bind an operation implemented by a Core library. A [standard module](../core/std/modules.md) imports its dependencies. On a standalone file, repeat `--core-library FILE` to select multiple providers for `check`, `api`, `signature`, `run`, `build`, `emit-core` or `emit-core-export`. First check the source bindings, then emit the callable procedure and check its graph in Core.
 
 ```sh
 dir=surface/tests/libraries/multi-output
@@ -582,7 +582,7 @@ or [a loan into an imported collection](RESOURCES.md#follow-two-owners-through-a
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
 
-Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. Include edits to indirect imports, such as a value module reached through a framed caller. For physical imports and provider files, use absolute paths or paths relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If an edit has a syntax error, `error.token` reports the token at the diagnostic location in the edited text when one is available. If you compile emitted Core separately, its imports still refer to files on disk.
+Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. Include edits to indirect imports, such as a value module reached through a framed caller. To override physical imports or provider files, use absolute paths or keys relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If an edit has a syntax error, `error.token` reports the token at the diagnostic location in the edited text when one is available. If you compile emitted Core separately, its imports still refer to files on disk.
 
 If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
 
@@ -595,6 +595,8 @@ printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry
 ```
 
 For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
+
+Select external procedure providers with `"providerFiles":["first.vive","second.vive"]`. As with `--core-library`, relative provider paths start in the compiler’s working directory. [Two-provider example](tests/component/test_provider_export_groups.py)
 
 Set `outputDir` to the directory where you will write the generated Core. Imports are relative to that directory. If you omit `outputDir`, they are relative to the compiler’s working directory. The same rule applies when `emit-core-export` prints Core to stdout. To write it elsewhere, use `-o path/to/entry.vive`.
 

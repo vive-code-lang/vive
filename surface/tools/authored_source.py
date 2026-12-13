@@ -108,7 +108,7 @@ class CapturedFiles:
 
 
 def _provider(library):
-    return {} if library is None else dict(provider=str(library.entry))
+    return {} if library is None else dict(providerFiles=[str(library.entry)])
 
 
 def checked_context(path, data, entry, library, expand, dependencies, output_format):

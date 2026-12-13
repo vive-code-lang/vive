@@ -38,7 +38,7 @@ class RelativeProviderImport(unittest.TestCase):
             for target, value in ((left, 4), (right, 7), (left, 4)):
                 selected.unlink(missing_ok=True)
                 selected.symlink_to(target)
-                result = request('run', path=FIXTURE / 'source.vive', provider=provider,
+                result = request('run', path=FIXTURE / 'source.vive', providerFiles=[provider],
                                  entry='run', inputs=[4])
                 self.assertEqual(result['observation'], dict(status='ok', result=value))
 
@@ -55,7 +55,7 @@ class RelativeProviderImport(unittest.TestCase):
             source = current/'source.vive'
             source.write_text((FIXTURE/'source.vive').read_text())
             requests = [dict(operation='emit-core-export', path=str(source), entry='run',
-                             provider=requested, outputDir=str(output))
+                             providerFiles=[requested], outputDir=str(output))
                         for requested in [provider.name, str(provider), alias.name]]
             run = subprocess.run([str(BINARY), 'serve'], cwd=current,
                                  input=''.join(json.dumps(r)+'\n' for r in requests),

@@ -20,10 +20,8 @@ def outputDir (r : Json) : IO FilePath := do
   | none => pure cwd
 
 def providerFiles (obj : Json) : Except String (List FilePath) := do
-  let providers ← match field? obj "providerFiles" with
-    | some files => fromJson? files
-    | none => pure (string? obj "provider").toList
-  return providers.map FilePath.mk
+  let some files := field? obj "providerFiles" | return []
+  return (← fromJson? (α := List String) files).map FilePath.mk
 
 /-- Resolve source overrides beside the entry. Physical imports and generated
     calls use the same absolute names as the provider catalog. -/

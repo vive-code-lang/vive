@@ -13,7 +13,7 @@ structure Options where
   output : Option System.FilePath := none
   sourceMap : Option System.FilePath := none
   exportName : Option String := none
-  provider : Option String := none
+  providers : Array String := #[]
   inputs : Array Json := #[]
   opt : String := "2"
   debug : Bool := false
@@ -39,7 +39,7 @@ private partial def flags (o : Options) : List String → Except String Options
       | "-o" | "--output" => pure {o with output := some ⟨v⟩}
       | "--map" => pure {o with sourceMap := some ⟨v⟩}
       | "--export-name" => pure {o with exportName := some v}
-      | "--core-library" => pure {o with provider := some v}
+      | "--core-library" => pure {o with providers := o.providers.push v}
       | "--opt" => do
         unless ["0","2","s"].contains v do throw "expected --opt 0, 2 or s"
         pure {o with opt := v}
@@ -57,17 +57,15 @@ def options (args : List String) : Except String Options := do
     throw "--export-name is supported only by emit-core-export or build-lib"
   if (o.debug || o.debugInfo) && op != "build" then throw "--debug and --debug-info require build"
   if op == "build" && o.output.isNone then throw "build requires --output"
-  if o.provider.isSome && op == "emit-core-export" && o.output.isNone then
-    throw "library emission requires --output to anchor relative Core imports"
   if op == "emit-core-export" && !o.inputs.isEmpty then
     throw s!"{op} binds inputs at runtime; omit --inputs"
   return o
 
 def Options.request (o : Options) : Json :=
   let dir := o.output.map fun f => (f.parent.getD ".").toString
-  let options := [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),("outputDir",dir)]
+  let options := [("entry",o.entry),("exportName",o.exportName),("outputDir",dir)]
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),
-    ("inputs",toJson o.inputs),
+    ("inputs",toJson o.inputs),("providerFiles",toJson o.providers),
     ("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
     ("observationOnly",toJson o.sourceMap.isNone),("includeMap",toJson o.sourceMap.isSome)] ++
     options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))

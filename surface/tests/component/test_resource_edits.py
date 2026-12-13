@@ -48,7 +48,7 @@ class ResourceEdits(ProviderFiles):
                 self.assertEqual(after['revision'], changed['revision'])
                 self.assertEqual(after['body'], body)
 
-            product = request('emit-core-export', path=self.path, provider=self.provider,
+            product = request('emit-core-export', path=self.path, providerFiles=[self.provider],
                               entry='run', outputDir=self.base)
             source = self.base / 'run.vive'
             source.write_text(product['core'])
@@ -66,10 +66,10 @@ class ResourceEdits(ProviderFiles):
                                      outputs=expected if expected is not None else cases['sentinels']))
                     if n > 9:
                         with self.assertRaisesRegex(Diagnostic, 'outside Seed'):
-                            request('run', path=self.path, provider=self.provider, entry='run',
+                            request('run', path=self.path, providerFiles=[self.provider], entry='run',
                                     inputs=[encode(n)])
                     else:
-                        result = request('run', path=self.path, provider=self.provider, entry='run', inputs=[n])
+                        result = request('run', path=self.path, providerFiles=[self.provider], entry='run', inputs=[n])
                         self.assertEqual(result['observation'],
                                          dict(status='ok' if expected is not None else 'err', result=expected))
 

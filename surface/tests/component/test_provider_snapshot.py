@@ -42,7 +42,7 @@ class ProviderSnapshots(unittest.TestCase):
         client = 'import proc same\npub fn run(left right:word):word => same<word>(left,right)?\n'
         for n, answer in [(0, 1), (1, 0)]:
             call = request('run', path=self.path.with_name('client.vive'), source=client,
-                           provider=provider.entry, entry='run', inputs=[0, n])
+                           providerFiles=[provider.entry], entry='run', inputs=[0, n])
             self.assertEqual(call['observation'], dict(status='ok', result=answer))
 
     def test_exact_bytes_unknown_interface_facts_and_stable_identity(self):

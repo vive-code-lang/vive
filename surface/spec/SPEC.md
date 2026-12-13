@@ -6620,6 +6620,11 @@ The group contains one `libvive.so`. Each entry has its own `vive_<entry>` symbo
 
 #### Build with a checked Core provider
 
+For standalone file commands, each `--core-library FILE` selects a
+provider. The [frontend service](../BUILDING.md#call-the-frontend-from-a-tool)
+accepts the same paths in its `providerFiles` array. An export to
+standard output anchors imports in the working directory.
+
 <a id="s-build-003"></a>
 **S-BUILD-003 - Capture and stage the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Select a separate provider for an interface with `--core-library FILE`. For `build-lib`, the running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
 
