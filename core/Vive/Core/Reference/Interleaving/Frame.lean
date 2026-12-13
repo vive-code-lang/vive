@@ -47,10 +47,6 @@ def Cell.data? : Cell → Option Entry.Data
   | .product fields => some (.product fields)
   | _ => none
 
-def Cell.scalar? : Cell → Option Scalar
-  | .scalar k => some k
-  | _ => none
-
 abbrev Row := Array Cell
 
 def tokens (a : Row) := a.toList.filterMap Cell.token

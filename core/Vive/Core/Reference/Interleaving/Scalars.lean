@@ -31,7 +31,6 @@ private theorem Readable.number (h : Readable slot s) (arg : (operand slot x).is
     all_goals simp [readInteger,atSlot,bind,Except.bind,pure,Except.pure]
 
 def result? (slot : Nat → Option Scalar) : ScalarInstr → Option Scalar
-  | .copy i => slot i
   | .integer f x y =>
     if (operand slot x).isSome ∧ (operand slot y).isSome then some (.integer f.dst) else none
   | .octetOfWord x => if operand slot x = some .word then some .octet else none
@@ -42,9 +41,6 @@ theorem Readable.execute (h : Readable slot s) (kind : result? slot op = some k)
     (∃ v, runOp policy s m (.scalar d op) = .ok ⟨true,s.set! d (some v),m⟩ ∧ k.accepts v) ∨
     runOp policy s m (.scalar d op) = .ok ⟨false,s,m⟩ := by
   cases op <;> simp only [result?] at kind <;> try contradiction
-  case copy i =>
-    obtain ⟨v,seen,ok⟩ := h i k kind
-    exact .inl ⟨v,by simp [runOp,scalarResult,seen,bind,Except.bind,pure,Except.pure],ok⟩
   all_goals split at kind <;> cases kind
   case integer f x y args =>
     obtain ⟨u,hu⟩ := h.number args.1

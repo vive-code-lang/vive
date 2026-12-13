@@ -929,16 +929,19 @@ Some queries establish stronger or more specific results.
 - `parallelExecution` proves that every modeled step can run and
   preserves worker ownership and backing. `dispatchEntry` checks
   setup through the first launch. `interleaving` records all five
-  outcomes at each site. Both checks use [the same scalar rules](../Vive/Core/Reference/Interleaving/Scalars.lean).
+  outcomes at each site. Both checks use [the same transfers for scalar
+  data and whole slots](../Vive/Core/Reference/Interleaving/DataSlots.lean).
   For example, [`joined_steps`](../std/tests/sync/results.vive) can refuse
   a checked addition before launch or inside a worker. A refused addition
   leaves its frame unchanged. In `paint_jobs` and `snapshot_point`, the
   worker proof tracks the fields of a copyable scalar record through
   copies, field reads and unpacking. Each owner or loan still has a
-  unique holder. In `split_heads`, `dispatchEntry` follows the checks
+  unique holder. In `snapshot_point`, `dispatchEntry` follows a copy
+  for the first worker and a helper that edits the original while
+  preparing the second worker. In `split_heads`, it follows the checks
   on two word spans and the end of the first loan if the second fails.
-  `scheduledReturn` tracks caller obligations
-  through the join. These individual readers can decline a program
+  `scheduledReturn` tracks caller obligations through the join.
+  These individual readers can decline a program
   covered by the more general ownership proof.
 - `scheduler` covers the [common protocol machine](../Vive/Language.lean)
   and its library laws. `dequeRead` proves which element an admitted

@@ -14,7 +14,9 @@ theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
       (.active {a with frame := {a.frame with pc := if out.ok then y else n, slots := out.slots}, banks},
        {w with memory := out.mem}) := by
   have selected := hit atPC
-  cases rule <;>
+  cases rule
+  case' data action => cases action
+  all_goals
     simp [Scheduler.active,Scheduler.advanceFrame,selected,Machine.advance,atPC,ran,bind,Except.bind,pure,Except.pure]
 
 structure Arrived (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop where

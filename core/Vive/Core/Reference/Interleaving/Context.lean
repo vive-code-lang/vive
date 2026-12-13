@@ -31,9 +31,11 @@ private theorem Context.primitive (k : Context) {a : Activation} (rule : Rule en
     (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
     Scheduler.active p cfg policy (k.extend a) w = .ok (k.enclose merged t,v) := by
   have selected := hit atPC
-  cases rule <;> simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,selected,Machine.advance,atPC,
+  cases rule
+  case' data action => cases action
+  all_goals simp [Scheduler.active,Scheduler.advanceFrame,Context.extend,selected,Machine.advance,atPC,
     opstep,bind,Except.bind,pure,Except.pure] at step ⊢
-  case release => split at step <;> rename_i edit <;> simp [edit,Context.enclose,Context.extend] at step ⊢ <;> obtain ⟨rfl,rfl⟩ := step <;> exact ⟨rfl,rfl⟩
+  case release | data.drop => split at step <;> rename_i edit <;> simp [edit,Context.enclose,Context.extend] at step ⊢ <;> obtain ⟨rfl,rfl⟩ := step <;> exact ⟨rfl,rfl⟩
   all_goals obtain ⟨rfl,rfl⟩ := step; exact ⟨rfl,rfl⟩
 
 private theorem Cursor.enclose {c : Worker p q} (k : Context) (here : Cursor c policy args base f input i a)

@@ -114,7 +114,8 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
       simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
     | step site rule onward =>
       rcases rule.sound (policy := policy) (m := w.memory) known with ⟨_,done,fit⟩ | ⟨bad,_⟩
-      · exact ⟨_,w,rule.runs site done,.refl,.setup (.op prior site done) fit onward⟩
+      · obtain ⟨_,ran⟩ := rule.runs (a := ⟨⟨_,_,slots⟩,[],noGrants,banks,[]⟩) (p := p) (cfg := cfg) (w := w) site done
+        exact ⟨_,w,ran,.refl,.setup (.op prior site done) fit onward⟩
       · contradiction
     | @delegate _ name ts xs first ws y n _ l r site child cut allowed windows input yes no =>
       rcases windows.prepare known (known.valid ready allowed) with refused|⟨given,parents,take,shape,safe⟩

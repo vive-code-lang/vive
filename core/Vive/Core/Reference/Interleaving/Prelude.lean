@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Transfers
-import Vive.Core.Reference.Refusal
 
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
@@ -223,31 +222,30 @@ def signature (p : Checked) (d : Proc) : Option Shapes := do
 def Arguments (p : Checked) (d : Proc) (s : Slots) (m : Memory) : Prop :=
   ∃ a, signature p d = some a ∧ Fit ⟨d,s⟩ a s ∧ (Origin.mk d s).valid m
 
-private def Shape.scalar? : Shape → Option Scalar
-  | .value (.scalar k) => some k
-  | _ => none
+def Shape.slots : DataSlots Shape where
+  empty := .empty
+  value := .value
+  ref := .reference
+  data? | .value d => some d | _ => none
+  present s := s != .empty
 
-def word (a : Shapes) (x : Arg) := Scalar.operand (fun i => a[i]!.scalar?) x == some .word
+theorem Shape.models (o : Origin) : Shape.slots.Models (Shape.holds o) where
+  vacant := rfl
+  read := by
+    intro c v d seen data
+    cases c <;> cases data
+    exact seen
+  write := fun valid => ⟨_,rfl,valid⟩
+  borrow := fun valid => ⟨_,rfl,valid⟩
+  occupied := by
+    intro c v seen
+    cases c <;> simp [Shape.holds] at seen <;> simp [Shape.slots]
+    all_goals cases v <;> simp_all
 
-private def cleared (a : Shapes) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
-
-private theorem Fit.clear (h : Fit o a s) (xs : List Nat) : Fit o (cleared a xs) (moveArgs s xs) :=
-  SlotRelation.clear h xs Shape.empty none rfl
-
-private theorem Fit.scalars (h : Fit o a s) : Scalar.Readable (fun i => a[i]!.scalar?) s := by
-  intro i k head
-  have value := h.slot i
-  change a[i]!.scalar? = some k at head
-  have held : a[i]! = .value (.scalar k) := by
-    unfold Shape.scalar? at head
-    split at head <;> cases head
-    assumption
-  rw [held] at value
-  obtain ⟨x,seen,typed⟩ := value
-  exact ⟨x,liveAt_iff.mpr seen,typed⟩
+def word (a : Shapes) (x : Arg) := decide (Shape.slots.word a x)
 
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v :=
-  h.scalars.word (eq_of_beq valid)
+  ((Shape.models o).scalars h).word (of_decide_eq_true valid)
 
 def Shape.words (v : Shape) := v matches .span | .owner
 def Shape.hasLength (v : Shape) := v.words || (v matches .bytes .. | .slice ..)
@@ -273,58 +271,22 @@ private theorem Fit.length (h : Fit o a s) (valid : a[i]!.hasLength) :
 
 /-- An instruction before dispatch. Refusal preserves the incoming slots. -/
 inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
-  | set (arg : word a x) : Setup a (.set d x) (a.set! d (.value (.scalar .word))) false
-  | bin (left : word a x) (right : word a y) :
-      Setup a (.bin op d x y) (a.set! d (.value (.scalar .word))) false
-  | cmp (left : word a x) (right : word a y) : Setup a (.cmp op x y) a true
+  | data (h : Shape.slots.Rule a op e) : Setup a op e.1 e.2
   | length (kind : a[i]!.hasLength) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
   | span (kind : a[i]!.words) (start : word a x) (count : word a y) :
       Setup a (.openSpan d i x y) (a.set! d .span) true
-  | expire : Setup a (.endLoans xs) (cleared a xs) false
-  | scalar (kind : Scalar.result? (fun i => a[i]!.scalar?) op = some k) :
-      Setup a (.scalar d op) (a.set! d (.value (.scalar k))) (ScalarInstr.canTakeFailure op)
-  | borrow (found : a[i]! = .value t) : Setup a (.borrow d i ⟨false,[]⟩) (a.set! d (.reference t)) false
-  | pack (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
-      Setup a (.pack d xs) ((cleared a xs).set! d (.value (.product ks))) false
 
 def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
-  | .set d x => if h : word a x then some ⟨(a.set! d (.value (.scalar .word)),false),.set h⟩ else none
-  | .bin _ d x y => if h : word a x ∧ word a y then some ⟨(a.set! d (.value (.scalar .word)),false),.bin h.1 h.2⟩ else none
-  | .cmp _ x y => if h : word a x ∧ word a y then some ⟨(a,true),.cmp h.1 h.2⟩ else none
   | .len d i => if h : a[i]!.hasLength then some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩ else none
   | .openSpan d i x y => if h : a[i]!.words ∧ word a x ∧ word a y then
       some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
-  | .endLoans xs => some ⟨(cleared a xs,false),.expire⟩
-  | .scalar d op => match h : Scalar.result? (fun i => a[i]!.scalar?) op with
-    | some k => some ⟨(a.set! d (.value (.scalar k)),ScalarInstr.canTakeFailure op),.scalar h⟩
-    | none => none
-  | .borrow d i ⟨false,[]⟩ => match h : a[i]! with
-    | .value t => some ⟨(a.set! d (.reference t),false),.borrow h⟩
-    | _ => none
-  | .pack d xs => match h : xs.mapM (fun (i : Nat) => a[i]!.scalar?) with
-    | some ks => some ⟨((cleared a xs).set! d (.value (.product ks)),false),.pack h⟩
-    | _ => none
-  | _ => none
+  | op => (Shape.slots.rule? a op).map fun r => ⟨r.val,.data r.property⟩
 
 theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨
     (refuses = true ∧ runOp policy s m op = .ok ⟨false,s,m⟩) := by
   cases step with
-  | set arg =>
-    obtain ⟨w,hw⟩ := h.word arg
-    exact .inl ⟨_,by simp [runOp,hw,bind,Except.bind,pure,Except.pure] <;> rfl,
-      h.put _ ⟨.word w,rfl,True.intro⟩⟩
-  | @bin x y op d left right =>
-    obtain ⟨u,hu⟩ := h.word left
-    obtain ⟨v,hv⟩ := h.word right
-    exact .inl ⟨_,by simp [runOp,hu,hv,bind,Except.bind,pure,Except.pure] <;> rfl,
-      h.put _ ⟨.word (op.eval u v),rfl,True.intro⟩⟩
-  | @cmp x y op left right =>
-    obtain ⟨u,hu⟩ := h.word left
-    obtain ⟨v,hv⟩ := h.word right
-    cases yes : op.eval u v
-    · exact .inr ⟨rfl,by simp [runOp,hu,hv,yes,bind,Except.bind,pure,Except.pure]⟩
-    · exact .inl ⟨_,by simp [runOp,hu,hv,yes,bind,Except.bind,pure,Except.pure],h⟩
+  | data rule => exact rule.sound (Shape.models o) h
   | length kind =>
     obtain ⟨n,seen⟩ := h.length kind
     exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,
@@ -336,18 +298,5 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     cases cut : Span.project xs i.toNat n.toNat
     · exact .inr ⟨rfl,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
     · exact .inl ⟨_,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨_,rfl⟩⟩
-  | expire => exact .inl ⟨_,rfl,h.clear _⟩
-  | @scalar op k d kind =>
-    rcases h.scalars.execute (d := d) (m := m) (policy := policy) kind with ⟨v,run,ok⟩ | refused
-    · exact .inl ⟨_,run,h.put d ⟨v,rfl,ok⟩⟩
-    · exact .inr ⟨(runOp_outcome refused).resolve_left (by simp),refused⟩
-  | @borrow i _ _ found =>
-    have item := h.slot i
-    rw [found] at item
-    obtain ⟨x,held,ok⟩ := item
-    exact .inl ⟨_,by simp [runOp,target (liveAt_iff.mpr held),bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
-  | pack valid =>
-    obtain ⟨vs,read,typed⟩ := Values.collect valid h.scalars
-    exact .inl ⟨_,by simp [runOp,read,bind,Except.bind,pure,Except.pure] <;> rfl,(h.clear _).put _ ⟨.record vs,rfl,typed⟩⟩
 
 end Vive.Core.Reference.Interleaving.Entry
