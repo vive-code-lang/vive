@@ -1,7 +1,7 @@
-import ../../std/linked_list.vive
-import ../borrowed_lookup/inputs.vive
+import std.linked_list (LinkedList, ListCursor, list_back, list_cursor, list_cursor_close, list_cursor_current, list_cursor_step, list_front, list_init, list_len, list_pop_front, list_push_back)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
-proc list_reads_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc list_reads_run in n:word mode:word result?:word ok n mode result err n mode
   locals list:LinkedList<owner> view:ref<LinkedList<owner>> cur:ListCursor<owner> cv:ref<ListCursor<owner>> first:ref<owner> last:ref<owner> here:ref<owner> item:owner i:word steps:word
   call list_init<owner> list n else refused
   set i 0
@@ -22,7 +22,7 @@ one:
   jump rotate
 read:
   ref.local view list
-  call list_len_ref<owner> view result else bad_view
+  call list_len<owner> view result else bad_view
   call list_front<owner> view first else empty
   call list_back<owner> view last else broken
   call borrow_fold first result else broken_ends

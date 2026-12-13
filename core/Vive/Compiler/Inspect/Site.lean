@@ -109,7 +109,7 @@ def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty
         ("scalarReadOnly",encode scalar),
         ("entry",encode formal.live),("ok",encode (ok formal.name)),
         ("err",encode (err formal.name))]
-  [("procedure",encode d.name),("types",encode (types.map Ty.spelling)),
+  [("procedure",encode d.name),("sourceName",encode d.sourceName),("types",encode (types.map Ty.spelling)),
    ("bindings",encode mapping),("effects",e.report target types)]
 
 def callAt (p : Checked) (e : Effects) (q : CheckedProc) (pc : Nat) : Option Value := do

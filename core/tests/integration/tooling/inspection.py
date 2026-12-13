@@ -304,14 +304,14 @@ def deque_trials():
     reads = "bench/sequence-reads/deque_reads.vive"
     point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
                     "call deque_front<owner> view last else broken",
-                    "call deque_pop_front<owner> q item else broken")
+                    "call owned_deque.deque_pop_front<owner> q item else broken")
     site, = (s for s in point["sites"] if s["call"])
     frame = {s["name"]: s for s in site["slots"]}
     assert site["owners"] == ["q"] and frame["q"]["heldBy"] == ["view"]
     assert frame["first"]["origin"]["parents"] == ["view"] and frame["first"]["access"] == "shared"
     assert frame["last"]["state"] == "vacant"
     yes, no = point["trials"]
-    assert yes["admitted"] and yes["calls"][0]["procedure"] == "deque_front"
+    assert yes["admitted"] and yes["calls"][0]["sourceName"] == "deque_front"
     result = yes["calls"][0]["bindings"][-1]
     assert result["ok"] and not result["err"] and result["origin"]["parents"] == ["view"]
     assert not no["admitted"] and "Finish using 'view'" in no["reason"]
@@ -450,7 +450,7 @@ def owned_collections():
     collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
     service = collection["proofs"]["serviceExecution"]
     assert service["status"] == "proved" and service["serviceInput"] == "interpreted", service
-    library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
+    library = {row["sourceName"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
     assert front["proofs"]["referenceFrame"]["status"] == "proved"
     assert front["proofs"]["dequeRead"]["status"] == "proved"

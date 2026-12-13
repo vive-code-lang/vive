@@ -1,7 +1,9 @@
-import ../deque-gap/wrap.vive
-import ../borrowed_lookup/inputs.vive
+import "../deque-gap/wrap.vive" (wrap_rotate)
+import std.owned_deque (Deque, deque_back, deque_front, deque_get, deque_init, deque_len, deque_push_back)
+import "../ordered/order.vive" (ordered_index)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
-proc deque_reads_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc deque_reads_run in n:word mode:word result?:word ok n mode result err n mode
   locals q:Deque<owner> view:ref<Deque<owner>> item:owner first:ref<owner> last:ref<owner> here:ref<owner> i:word index:word rotate:word
   call deque_init<owner> q n else refused
   set i 0
@@ -15,7 +17,7 @@ wrap:
   set rotate 1
   call wrap_rotate<owner> q n rotate else bad
   ref.local view q
-  call deque_len_ref<owner> view result else bad_view
+  call deque_len<owner> view result else bad_view
   call deque_front<owner> view first else done
   call deque_back<owner> view last else broken
   call borrow_fold first result else broken_ends

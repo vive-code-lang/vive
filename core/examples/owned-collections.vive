@@ -1,12 +1,12 @@
-import ../std/owned_deque.vive
-import ../std/owned_hash_map.vive
-import ../std/owned_hash_set.vive
+import std.owned_deque (Deque, DequeEntry, deque_close, deque_init, deque_open, deque_pop_front, deque_push_back)
+import std.owned_hash_map (HashMap, MapEntry, map_close, map_init, map_open, map_put)
+import std.owned_hash_set (HashSet, set_init, set_insert_if_absent)
 
-record Packet id:word data:owner
+pub record Packet id:word data:owner
 
 # Open the first element without copying its payload. While the ticket is live
 # the deque cannot be used. Closing reinstalls the element in the same slot.
-private proc queue_edit in packet:Packet ok packet err -
+proc queue_edit in packet:Packet ok packet err -
   locals queue:Deque<Packet> ticket:DequeEntry<Packet> cap:word i:word id:word data:owner n:word
   set cap 0
   call deque_init<Packet> queue cap else lose_packet
@@ -42,7 +42,7 @@ end
 
 # A map lookup transfers the resident value into a slot and the map into an
 # opaque ticket. Reading the value and closing the ticket preserves membership.
-private proc lookup in map:HashMap<word,Packet> key:word result?:word ok map key result err key
+proc lookup in map:HashMap<word,Packet> key:word result?:word ok map key result err key
   locals ticket:MapEntry<word,Packet> packet:Packet id:word data:owner
   call map_open<word,Packet> map key ticket packet else missing
   unpack packet id data
@@ -64,7 +64,7 @@ bad_close:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals map:HashMap<word,Packet> seen:HashSet<word> packet:Packet data:owner id:word cap:word first:word
   owner.from data 35 else failed
   set id 7

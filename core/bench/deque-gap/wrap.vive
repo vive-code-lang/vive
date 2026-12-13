@@ -1,7 +1,7 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_pop_back, deque_pop_front, deque_push_back)
 
 # Rotate the full ring before the push that will double its capacity.
-proc wrap_rotate<T> in q:Deque<T> n:word mode:word ok = err =
+pub proc wrap_rotate<T> in q:Deque<T> n:word mode:word ok = err =
   locals count:word item:T
   shr count n 2
   mul count count mode
@@ -20,7 +20,7 @@ failed:
   return err
 end
 
-proc wrap_pop<T> in q:Deque<T> step:word item?:T ok q step item err q step
+pub proc wrap_pop<T> in q:Deque<T> step:word item?:T ok q step item err q step
   locals side:word
   and side step 1
   eq side 0 -> front back
