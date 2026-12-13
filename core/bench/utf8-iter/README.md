@@ -11,6 +11,15 @@ The [Lean proofs](Decode.lean) compare these two assembly orders on 64-bit
 words. They assume the indicated width and cover neither validation nor cursor
 bounds.
 
+The [character cursor reader](../../Vive/Core/Reference/Library/UTF8/Characters/Reader.lean)
+checks the selected Core instructions in both directions. Given a valid UTF-8
+interval, a step yields one scalar, advances the corresponding endpoint and
+returns the byte offset if requested. Exhaustion leaves the cursor unchanged.
+The [UTF-16 reader](../../Vive/Core/Reference/Library/UTF16/Reader.lean) also
+checks emission of a pending low surrogate. The
+[authored library check](../../../proofs/lean/checks/Authored.lean) applies
+these readers to the SDK. These proofs concern the Reference machine.
+
 ## Recorded comparison before the decoder change
 
 Rust 1.88 and native Vive agreed on 2,265,840 queries and all 2,313,344 individual index/value records. They include every Unicode scalar in both directions, mixed-width substrings, empty and invalid ranges, and alternation from either end. The native allocator recorded 2,263,896 constructed owners and 11,853 forced denials. Release and untraced fatal ASan/UBSan/LSan runs agreed. The reference interpreter compared 786 outcomes including their complete destination bytes. The checker and exporter both rejected scalar forgery, substitution of a byte iterator, and using a cursor with a different owner. Three 64-bit proofs establish that forward and reverse payload assembly agree for each multibyte width. These proofs concern assembly of an already validated sequence. [Rust oracle](stock.rs) · [Native comparison](native.c) · [Reference replay](../../tests/integration/ReferenceCases.lean) · [Decode proofs](Decode.lean) · [Refusals](refusals.py)

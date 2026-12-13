@@ -21,27 +21,11 @@ theorem supplied_byte (h : index r i=j) (le : j<total r) :
 @[simp] theorem band (w k) : evaluate r (Plan.band w k)=evaluate r w &&& k := rfl
 @[simp] theorem shift (w k) : evaluate r (Plan.shift w k)=evaluate r w <<< k.toUInt64 := (UInt64.shiftLeft_eq_shiftLeft_mod ..).symm
 @[simp] theorem combine (v w) : evaluate r (Plan.combine v w)=evaluate r v ||| evaluate r w := rfl
-@[simp] theorem continuation_ {b : UInt8} (h : evaluate r w=b.toUInt64) :
-    Question.test r (Plan.continuations w)=decide (continuation b.toNat) := by
-  change ((evaluate r w &&& 192) == 128)=_
-  apply Bool.eq_iff_iff.mpr; rw [beq_iff_eq,decide_eq_true_eq,h,Window.mark]
 theorem offset (h : index r i=j) (inside : j<upper) (bound : upper<2^64) :
     index r (i+1)=j+1 := by rw [Collection.Laws.add _ (by rw [h,Collection.Laws.atOne]; omega),h,Collection.Laws.atOne]
 theorem earlier (h : index r i=j) (inside : 0<j) : index r (i-1)=j-1 := by
   rw [Collection.Laws.sub _ (by rw [h,Collection.Laws.atOne]; omega),h,Collection.Laws.atOne]
 @[simp] theorem lit (n : Nat) (h : n<2^64) : index r (OfNat.ofNat n : Word)=n := UInt64.toNat_ofNat_of_lt' h
-theorem starts (b : UInt8) (h : evaluate r w=b.toUInt64) :
-    Continues r (Plan.header w) (fun d => evaluate r d.1=Payload.first b ∧ d.2=width b.toNat-1) := by
-  have val : index r w=b.toNat := by rw [index,h,UInt8.toNat_toUInt64]
-  unfold Continues Plan.header
-  simp only [Adapter.Diagram.eval,Collection.Laws.lt,val,decide_eq_true_eq]
-  change ∃ v, (if b.toNat<128 then _ else if b.toNat<224 then _ else if b.toNat<240 then _ else _) = some v ∧ _
-  unfold Payload.first width
-  split
-  · exact ⟨_,rfl,h,rfl⟩
-  split
-  · exact ⟨_,rfl,by rw [band,h]; rfl,rfl⟩
-  split <;> exact ⟨_,rfl,by rw [band,h]; rfl,rfl⟩
 
 instance (n) : Decidable (unicode n) := inferInstanceAs (Decidable (_ ∧ _))
 theorem legal (r : Input) (v : Word) (y z : Collection.Tree α) :

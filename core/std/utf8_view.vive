@@ -271,10 +271,11 @@ namespace utf16
     using scalar := utf8_chars_next(text, edit chars)?
     front = chars.front
     code := utf8_scalar_value(scalar)?
-    if code < 65536 return unit_from_word(code)?
-    code -%= 65536
-    pending = 56320 +% (code & 1023)
-    return unit_from_word(55296 +% (code >> 10))?
+    if code >= 65536
+      code -%= 65536
+      pending = (code & 1023) +% 56320
+      code = (code >> 10) +% 55296
+    return unit_from_word(code)?
 
   pub fn encode_clone text ..iter:Utf16Encoding@text -> copy:Utf16Encoding@text
     return Utf16Encoding(front, back, pending)

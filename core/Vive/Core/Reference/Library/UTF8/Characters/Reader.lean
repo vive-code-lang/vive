@@ -33,6 +33,6 @@ theorem equivalent (idx b : Bool) (s : Cursor) : (Plan.advance idx b).spec s.env
   · rw [if_pos (s.live got)]
     exact (Frame.reached s got).publish (fun _ x => publish got x)
 def read? (idx b : Bool) :=
-  Reachable.certifyTrips? 3 (Plan.advance idx b) Cursor.env (spec idx b) (equivalent idx b) full
+  Reachable.certify? (Plan.advance idx b) Cursor.env (spec idx b) (equivalent idx b) full
 
 end Vive.Core.Reference.Library.UTF8.Characters

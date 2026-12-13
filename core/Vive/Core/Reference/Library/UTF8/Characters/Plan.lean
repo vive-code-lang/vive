@@ -32,29 +32,36 @@ def band (n : Word) (mask : UInt64) := Adapter.Formula.bin .band n (.lit mask)
 def shift (n : Word) (count : Nat) := Adapter.Formula.bin .shl n (.lit count.toUInt64)
 def combine (x y : Word) := Adapter.Formula.bin .bor x y
 def append (x y : Word) := combine (shift x 6) (band y 63)
-def continuations (v : Word) := Question.cmp .eq (band v 192) 128
-def header (v : Word) : Work (Word × Nat) :=
-  .branch (.cmp .lt v 128) (ready (v,0)) <|
-  .branch (.cmp .lt v 224) (ready (band v 31,1)) <|
-  .branch (.cmp .lt v 240) (ready (band v 15,2)) (ready (band v 7,3))
 def valid_ (x : Word) (y z : Tree α) :=
   Adapter.Diagram.branch (.cmp .le x 1114111) (.branch (.cmp .le 55296 x) (.branch (.cmp .lt 57343 x) y z) y) z
 def accept (pos x : Word) : Result_ := valid_ x (ready (pos,x)) avoid
-def forward : Nat → Word → Word → Result_
-  | 0,p,x => accept p x
-  | n+1,p,x => Stages.step (read p) fun y => forward n (p+1) (append x y)
-def first := Stages.step (read front) fun v => Stages.step (header v) fun q => forward q.2 (front+1) q.1
-def lastPos := limit-1
+
+-- Each of the three unrolled steps tests its own threshold. The two
+-- impossible combinations have no output frame.
+def tails (v : Word) : Work Nat :=
+  .branch (.cmp .lt v 128) (ready 0) <|
+  .branch (.cmp .le 128 v)
+    (.branch (.cmp .le 224 v) (.branch (.cmp .le 240 v) (ready 3) (ready 2))
+      (.branch (.cmp .le 240 v) avoid (ready 1))) avoid
+def mask : Nat → UInt64 | 0 => 31 | 1 => 1023 | _ => 32767
+def forward : Nat → Nat → Word → Word → Result_
+  | 0,_,p,x => accept p x
+  | n+1,j,p,x => Stages.step (read p) fun y =>
+      forward n (j+1) (p+1) (append (band x (mask j)) y)
+def first := Stages.step (read front) fun v => Stages.step (tails v) fun n => forward n 0 (front+1) v
+
 def add (acc v : Word) (off : Nat) := combine acc (shift v off)
-def lastHeader (pos acc byte : Word) (off : Nat) :=
-  Stages.step (header byte) fun h => accept pos (add acc h.1 off)
-def backward (pos acc byte : Word) (off : Nat) : Nat → Result_
-  | 0 => .branch (continuations byte) avoid (lastHeader pos acc byte off)
-  | n+1 => .branch (continuations byte)
-    (Stages.step (read (pos-1)) fun b => backward (pos-1) (add acc (band byte 63) off) b (off+6) n)
-    (lastHeader pos acc byte off)
+def backThird (pos acc : Word) :=
+  Stages.step (read pos) fun v =>
+  Adapter.Diagram.branch (.cmp .le 192 v) (accept pos (add acc (band v 15) 12))
+    (Stages.step (read (pos-1)) fun h => accept (pos-1) (add (add acc (band v 63) 12) (band h 7) 18))
+def backSecond (pos acc : Word) :=
+  Stages.step (read pos) fun v =>
+  let code := add acc (band v 63) 6
+  Adapter.Diagram.branch (.cmp .lt v 192) (backThird (pos-1) code) (accept pos code)
+def lastPos := limit-1
 def last := Stages.step (read lastPos) fun v =>
-  Adapter.Diagram.branch (.cmp .lt v 128) (accept lastPos v) (backward lastPos 0 v 0 3)
+  Adapter.Diagram.branch (.cmp .lt v 128) (accept lastPos v) (backSecond (lastPos-1) (band v 63))
 def decode (back : Bool) := if back then last else first
 def advance (idx back : Bool) : Contract :=
   let input := Plan.args idx

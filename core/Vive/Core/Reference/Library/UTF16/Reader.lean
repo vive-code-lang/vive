@@ -35,6 +35,6 @@ theorem equivalent : Plan.read.spec s.env=s.spec := by
       exact (s.arrives spare got).publish (fun _ h => produce s (s.found spare got).1 h)
   · rw [if_neg spare]
     exact (s.second spare).publish (fun _ h => produce s (s.spare_ spare).1 h)
-def read? := Collection.Reachable.certifyTrips? 3 Plan.read Cursor.env Cursor.spec equivalent (fun _ => rfl)
+def read? := Collection.Reachable.certify? Plan.read Cursor.env Cursor.spec equivalent (fun _ => rfl)
 
 end Vive.Core.Reference.Library.UTF16
