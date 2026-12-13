@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Text.Scan
 
 /-! Streaming the physical rows of a source file. Crossing a line
     boundary advances by one byte past the end of its content. A
@@ -11,40 +12,21 @@ def lineEnd (s : String) (i : Nat) : Nat :=
   else i
 termination_by s.utf8ByteSize - i
 
-private theorem nextByte {i stop : UInt32} (live : i < stop) : (i+1).toNat = i.toNat+1 := by
-  rw [UInt32.toNat_add]
-  change (i.toNat + 1) % UInt32.size = i.toNat + 1
-  exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (UInt32.lt_iff_toNat_lt.mp live) stop.toNat_lt_size)
+@[inline] private def newline (s : String) (i : Nat) (h : i < s.utf8ByteSize) (u : Unit) :
+    Text.ByteStep (fun n _ => lineEnd s n) i u := by
+  have eq := lineEnd.eq_1 s i
+  rw [dif_pos h] at eq
+  split at eq
+  · exact .stop i eq.symm
+  · exact .next u eq.symm
 
-/-- Use an unboxed index while proving equality to the natural-number scan. -/
-private def byteEnd (s : String) (stop : UInt32) (extent : stop.toNat = s.utf8ByteSize) (i : UInt32) :
-    {j : Nat // j = lineEnd s i.toNat} :=
-  if h : i < stop then
-    have pos : i.toNat < s.utf8ByteSize := extent ▸ UInt32.lt_iff_toNat_lt.mp h
-    if end_ : s.getUtf8Byte i.toNat pos == '\n'.toNat.toUInt8 then
-      ⟨i.toNat, by rw [lineEnd,dif_pos pos,if_pos end_]⟩
-    else
-      let next := byteEnd s stop extent (i+1)
-      ⟨next.val, next.property.trans (by rw [nextByte h, lineEnd.eq_1 s i.toNat,dif_pos pos,if_neg end_])⟩
-  else ⟨i.toNat, by rw [lineEnd,dif_neg (by simpa [UInt32.lt_iff_toNat_lt,extent] using h)]⟩
-termination_by stop.toNat - i.toNat
-decreasing_by rw [nextByte h]; have := UInt32.lt_iff_toNat_lt.mp h; omega
-
-/-- Use the narrow index only when the conversion preserves both offsets. -/
 private def lineScan (s : String) (i : Nat) :=
-  let stop := UInt32.ofNat s.utf8ByteSize
-  let pos := UInt32.ofNat i
-  if fits : stop.toNat = s.utf8ByteSize ∧ pos.toNat = i then (byteEnd s stop fits.1 pos).val
-  else lineEnd s i
+  (Text.byteScan s.utf8ByteSize _ (newline s) (fun j h _ =>
+    ⟨j,by rw [lineEnd,dif_neg h]⟩) i ()).val
 
 @[csimp] private theorem lineEnd_eq : lineEnd = lineScan := by
   funext s i
-  unfold lineScan
-  dsimp only
-  split
-  · rename_i fits
-    rw [(byteEnd ..).property, fits.2]
-  · rfl
+  symm; exact (Text.byteScan ..).property
 
 namespace Rows
 
