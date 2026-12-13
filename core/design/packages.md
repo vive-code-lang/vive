@@ -4141,7 +4141,12 @@ and requirements stay the same. If the method has its own body,
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
 needs `pair<A,B>` can lose an implementation if an intermediate worker
-switches to `pair<B,A>`, even with the same set of bindings.
+switches to `pair<B,A>`, even with the same set of bindings. The report
+also follows checked calls to methods whose default body imposes no
+requirements. An override that calls a foreign function can prevent an
+existing caller from spawning the worker. A nested selection that depends on
+using a specific default appears with that default. If the caller also
+makes the nested call directly, its own entry records the selection.
 A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish

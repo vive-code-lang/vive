@@ -550,6 +550,18 @@ pub fn visit<T>(n:T):word => first(n)?
     old = capture(fallback)
     assert capture(fallback.replace("== 1", "== 128"))["referencedBindings"] != old["referencedBindings"]
 
+    # The i8 override of outer skips the range check. A direct call does not.
+    guarded = """fn test<T:integer>(n:T):word => if n == 128 then 1 else 0
+fn inner<T>(n:T):word => test(n)?
+fn outer<T>(n:T):word => inner(n)?
+fn wide(n:word):word => 20
+fn small(n:i8):word => 10
+bind inner<word> wide
+bind outer<i8> small
+pub fn visit<T>(n:T):word => outer(n)?"""
+    old = capture(guarded)
+    assert capture(guarded + " +% inner(n)?")["procedures"]["visit"] != old["procedures"]["visit"]
+
     # The same private target cannot serve visit<word,u32> after a tuple swap.
     pairs = """method pair<P,Q> in out?:word ok out err -
 fn exact():word => 9
@@ -561,6 +573,23 @@ pub fn visit<A,B>():word => step<A,B>()?
     changed = capture(pairs.replace("pair<A,B>", "pair<B,A>"))
     assert changed["referencedBindings"] == old["referencedBindings"]
     assert changed["procedures"]["visit"] != old["procedures"]["visit"]
+
+    # An unsafe override can also be reached after a recursive tuple swap.
+    pure = """extern c fn host() -> out:word = query
+fn unsafe_leaf():word => host()?
+fn pair<P,Q>():word => 2
+bind pair<u32,word> unsafe_leaf
+fn step<P,Q>(d:word):word
+  if d == 0
+    return pair<P,Q>()?
+  return step<P,Q>(d -% 1)?
+pub fn visit<A>():word => step<word,A>(1)?
+"""
+    old = capture(pure)
+    override = capture(pure + "bind pair<word,word> unsafe_leaf\n")
+    switched = capture(pure.replace("return step<P,Q>", "return step<Q,P>"))
+    assert override["referencedBindings"] != old["referencedBindings"]
+    assert switched["procedures"]["visit"] != old["procedures"]["visit"]
 
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)

@@ -17,13 +17,14 @@ open Core Lean
 private structure View where
   declarations : Declarations.RequirementView
   members : Std.HashMap String Member
+  defaults : Declarations.DefaultSelections
 
 /-- Equal source names in distinct files can carry separate obligations. -/
 private def reference (d : Proc) :=
   d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
 
 private def View.applications (v : View) (name : String) :=
-  (v.declarations.applications name).filter fun app => (v.declarations.methods.lookup app.name).isSome
+  (v.declarations.applications name v.defaults).filter fun app => (v.declarations.methods.lookup app.name).isSome
 
 private def View.requirements (v : View) (m : Member) (name : String) : List (String × Json) :=
   let rename := fun n => if n == m.signature.name then name else
@@ -137,14 +138,19 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
       else if let some key := dataName? d then
         declarations := declarations.insert key d
   let procs := Analysis.toMap u.members fun m => (m.signature.name,m.signature)
-  let view : View := ⟨⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩,
-    Analysis.toMap u.members fun m => (m.signature.name,m)⟩
+  let workers := Analysis.toMap u.slices fun s => (s.source.name,s)
+  let ids := visible.procedures.values ++ visible.inherent.values.flatMap (·.values)
+  let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
+  let members := Analysis.toMap u.members fun m => (m.signature.name,m)
+  let duties : Declarations.RequirementView := ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩
+  let defaults := duties.defaultSelections entries u.methods fun name =>
+    ((members[name]?.bind (·.body)).bind fun b => (b.decl.bodyFlow b.code).toOption).elim [] (·.calls)
+  let view : View := ⟨duties,members,defaults⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?
     guard (!m.signature.isPrivate && !(h.bind (·.emptyValue?)).isSome)
     return view.member m h
-  let workers := Analysis.toMap u.slices fun s => (s.source.name,s)
   let slice : String → Option Json := fun symbol => do
     let s ← workers[symbol]?
     return Json.mkObj <| s.entries.map fun (key,name) =>
@@ -158,7 +164,6 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     | none => (declaration symbol).map fun schema =>
       (scope.alias? symbol).elim schema fun (_,ty) =>
         schema.setObjVal! "resolved" (toJson (Declarations.typeJson ty))
-  let ids := visible.procedures.values ++ visible.inherent.values.flatMap (·.values)
   let procedures := ids.filterMap fun key => do
     let d ← (workers[key]?.map (·.source)) <|> procs[key]?
     guard (!d.isPrivate)
@@ -168,8 +173,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let reachable := api.reachableTypes (published.toList ++ roots) scope
-  let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
-  let required := if u.methods.isEmpty then [] else view.declarations.requiredBindings entries reachable
+  let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable defaults
   let bindings := required.map fun (d,b) =>
     let name := reference d
     let choices := view.bindings name b
