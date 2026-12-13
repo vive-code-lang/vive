@@ -68,7 +68,7 @@ theorem storedHeader_iff : storedHeader ts ↔ StoredHeader ts := by
   simp [storedHeader,StoredHeader,usingName,word_iff,and_assoc]
 
 def Open (ts : Array Token) (deep : Bool) :=
-  Control ts ∨
+  Control ts ∨ (ts[0]!.text = "scope" ∧ ts.size = 1) ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ (Has ts 1 ":" ∨ Has ts 1 ":=") ∧ "fn" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
