@@ -115,6 +115,8 @@ structure State where
   lines : Array Source.Line := #[]
   locals : Array String := #[]
   bindings : Std.HashMap String String := {}
+  scopeNames : List (Token × String) := []
+  scopedPlaces : List Source.ScopedPlace := []
   labelPlaces : List (String × List (String × String)) := []
   labelCleanup : List (String × Source.LabelCleanup) := []
   types : Std.HashMap String String := {}

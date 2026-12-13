@@ -216,6 +216,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
     reserved := s.reserved.insert name.text
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
+    scopeNames := if s.nested && name.text != n then (name,n) :: s.scopeNames else s.scopeNames
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
@@ -241,12 +242,27 @@ def State.resumeEditor (s : State) (outer : Option EditTarget) :=
     | some ("return" :: dst :: _) => dst == place
     | _ => false
 
+private def State.closeNames (s : State) : List Source.ScopedPlace :=
+  if s.scopeNames.isEmpty then s.scopedPlaces else
+  -- Layout anchors closing braces and statement separators at the
+  -- beginning of a row. Finish at the last authored token instead.
+  let last := Id.run do
+    for i in [:s.cursor.pos] do
+      let t := s.cursor.tokens[s.cursor.pos - i - 1]!
+      unless t.text == "}" || t.text == ";" do return t
+    return s.cursor.tokens[0]!
+  let stop := (last.line,last.sourceColumn + last.width)
+  s.scopeNames.foldl (fun places (t,slot) =>
+    ⟨t.text,slot,(t.line,t.sourceColumn),stop⟩ :: places) s.scopedPlaces
+
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,editor?,cursor := {placeNames, fieldNames,values?,..},..} ← get
-  modify fun s => {s with scope := {},nested := true}
+  let {bindings,scope,scopeNames,nested,closing,recoveryLabel,calls,localCalls,editor?,cursor := {placeNames, fieldNames,values?,..},..} ← get
+  modify fun s => {s with scope := {},scopeNames := [],nested := true}
   let result ← action
   modify fun s => {s with
-    bindings, scope, nested, closing, recoveryLabel, calls, localCalls, editor? := s.resumeEditor editor?
+    bindings, scope, scopeNames, nested, closing, recoveryLabel, calls, localCalls
+    editor? := s.resumeEditor editor?
+    scopedPlaces := s.closeNames
     cursor := {s.cursor with placeNames, fieldNames,values?}}
   return result
 
@@ -268,6 +284,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       lines := lines.push s.lines[i]
   return {declaration with
     body := lines
+    scopedPlaces? := if s.scopedPlaces.isEmpty then none else some s.scopedPlaces
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := some s.logical.arithmetic

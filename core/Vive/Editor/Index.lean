@@ -64,6 +64,7 @@ structure Index where
   /-- Public types mentioned by imported contracts can lack a lexical name. -/
   typeOrigin? : String → Option String := fun _ => none
   locals : Array Binding := #[]
+  scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
   /-- Exact binding sites from the value solver. -/
   uses : Std.HashMap Position Symbol := {}
   /-- Receiver targets selected by frame lowering. -/

@@ -53,8 +53,22 @@ private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Tok
     return ⟨{field with name},i.doc.span (member,member)⟩
   return ⟨alias,i.doc.span (owner,owner)⟩
 
-/-- Frames have procedure-local places. The line-oriented and braced
-    frontends both retain the declaration site and spellings of slots. -/
+/-- Inner bindings shadow outer ones until the end of their branch.
+    Explicit call labels take precedence over both. -/
+private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := Id.run do
+  let some places := idx.scopedPlaces[p.name]? | return #[]
+  let slots := Std.HashMap.ofList (p.slots.map fun s => (s.name,s.ty))
+  let mut out := #[]
+  for x in places do
+    let some ty := slots[x.slot]? | continue
+    let t := (Surface.Site.atPosition x.start.1 x.start.2).token x.name
+    let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
+    let detail := t.text ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames ty.spelling
+    let sym := (idx.doc.symbol t .variable detail).withPlace ty
+    out := out.push ⟨sym,idx.doc.span (t,stop)⟩
+  return out
+
+/-- Index the source spellings visible in this procedure. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option LabelLookup) : Index := Id.run do
   let doc := index.doc
@@ -119,7 +133,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  return {idx with locals := idx.locals ++ sites}
+  return {idx with locals := idx.locals ++ idx.scopedSlots p ++ sites}
 
 private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
   let mut targets := {}
@@ -395,8 +409,17 @@ def Index.importSites (idx : Index) (entries : Array (Surface.Token × String)) 
     | some b => bindings.push ⟨{b.symbol with name := path.text},idx.doc.span (path,path)⟩
     | none => bindings
 
-private def moduleHeader? (doc : Document) (input : Source.Files) : Option Surface.Token := do
-  let owner ← input.preambles[doc.path]?.bind (·.owner?)
+def scopedPlaces (units : List Source.Module) (file : String) : Std.HashMap String (List Source.ScopedPlace) := Id.run do
+  let mut places := {}
+  for unit in units do
+    for d in unit.declarations do
+      unless d.header.file == some file do continue
+      let some ps := d.scopedPlaces? | continue
+      let some p := d.procedure | continue
+      places := places.insert (Source.Targets.name p.name) ps
+  return places
+
+def Document.moduleHeader? (doc : Document) (owner : String) : Option Surface.Token := do
   let row ← doc.rows.find? (fun row => row[0]?.any (·.text == "module"))
   doc.findName owner row[0]!.line 1
 
@@ -405,13 +428,14 @@ private def moduleHeader? (doc : Document) (input : Source.Files) : Option Surfa
 def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document) :
     Array Binding := Id.run do
   let edges := input.importsAt doc.path doc.map.source
+  let header := fun (d : Document) => (input.preambles[d.path]?.bind (·.owner?)).bind d.moduleHeader?
   let mut idx : Index := {doc}
-  if let some name := moduleHeader? doc input then
+  if let some name := header doc then
     idx := {idx with locals := #[⟨doc.moduleSymbol name,doc.span (name,name)⟩]}
   for (entry,path) in edges do
     let some alias := entry.alias | continue
     let some other := docs[path]? | continue
-    let name := (moduleHeader? other input).getD ((Surface.Site.atPosition 1 1).token "")
+    let name := (header other).getD ((Surface.Site.atPosition 1 1).token "")
     idx := idx.qualifier alias (some (other.moduleSymbol name))
   return idx.importSites (doc.coreImports (edges.map Prod.fst))
 
@@ -434,6 +458,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
+    let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
     let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
     let raw := input.preparedFrames.getD doc.path {}
     let prefixes := headerNamespaces doc.path raw.headers raw.expansion

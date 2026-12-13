@@ -98,7 +98,7 @@ private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Documen
     let key := label r spec.name
     let some doc := spec.files.findSome? (fun file => docs[documentKey r file]?) | continue
     let name := if spec.name.isEmpty then r.identity.takeWhile (· != '@') else spec.name
-    let site := (doc.findName name 1 1).getD ((Surface.Site.atPosition 1 1).token name)
+    let site := (doc.moduleHeader? name).getD ((Surface.Site.atPosition 1 1).token name)
     origins := origins.insert key {doc.moduleSymbol site with target := key}
   return origins
 
@@ -227,7 +227,11 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     (scope : Option FileScope) (calls : Surface.Frame.Callables)
     (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
-  let mut idx : Index := {doc,calls,typeNames := types.bindings}
+  let locals : Array Binding := img.origins.toArray.filterMap fun (_,sym) => do
+    let site ← sym.location
+    guard (site.uri == doc.uri && (doc.moduleHeader? sym.name).isSome)
+    return ⟨sym,site.range⟩
+  let mut idx : Index := {doc,calls,locals,typeNames := types.bindings}
   let some sc := scope | return idx
   for (n,id) in sc.names.procedures do
     let some c := calls.find? n | continue
@@ -240,8 +244,10 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     let some alias := entry.alias | continue
     let key := modules.names.getD path path
     let other := (img.docs[documentKey r path]?).map fun d =>
-      d.moduleSymbol ((Surface.Site.atPosition 1 1).token alias)
-    let fallback : Symbol := {name := alias,target := key,kind := .module}
+      d.moduleSymbol ((d.moduleHeader? entry.name).getD ((Surface.Site.atPosition 1 1).token ""))
+    let fallback : Symbol := {
+      name := alias, target := key, kind := .module
+      presentation := .pure {detail := "module " ++ entry.name}}
     let sym := (catalog.origins[key]? <|> other).getD fallback
     idx := idx.qualifier alias (some sym)
   return {idx with locals := idx.importSites (doc.coreImports (sc.imports.map Prod.fst))}
@@ -254,7 +260,8 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let all := deps ++ [img]
   let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
-  let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names
+  let idx := fileIndex doc spec.request img scope calls a.sources.scope names
+  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file}
   for dep in all do
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     if let some source := dep.admitted then

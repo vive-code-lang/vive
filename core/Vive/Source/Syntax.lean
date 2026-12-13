@@ -55,6 +55,14 @@ inductive TableType where
   | cell (ty : String)
   | rows (offsets width : String)
 
+/-- A branch-local spelling, its physical slot and the half-open source interval. -/
+structure ScopedPlace where
+  name : String
+  slot : String
+  start : Nat × Nat
+  stop : Nat × Nat
+  deriving Inhabited, DecidableEq
+
 /-- One complete top-level declaration. Block bodies retain their lexical
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
@@ -75,6 +83,7 @@ structure Declaration where
   emptyValue? : Option (String × List (String × Int)) := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
+  scopedPlaces? : Option (List ScopedPlace) := none
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/
   labelPlaces : List (String × List (String × String)) := []
   /-- Only labels inside a scope with pending cleanup need a snapshot. -/
