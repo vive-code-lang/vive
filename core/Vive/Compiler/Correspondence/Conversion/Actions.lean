@@ -48,7 +48,31 @@ def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
   | .fma p i j k => do return assign d (.fp p (.fma (← tbl.float? p i) (← tbl.float? p j) (← tbl.float? p k)))
   | _ => none
 
+def castResult (dst : IntDomain) (x : Term) : Expression :=
+  if dst == .octet then .octet x else .word x
+
+/-- Translate the overlap of the source and target intervals to zero.
+    A single unsigned comparison tests either signedness. -/
+def castTest (src : IntRep) (dst : IntDomain) (x : Term) : Test :=
+  let lo := max src.lower dst.lo
+  let hi := min src.upper dst.hi
+  if hi < lo then .ofCmp .eq (.lit 0) (.lit 1)
+  else .ofCmp .le (.bin .sub x (.lit (intWord lo))) (.lit (intWord (hi-lo)))
+
+def integer? (tbl : Table) (dst : Nat) (op : IntOp) (x y : Arg) : Option Action := do
+  let value ← tbl.word? x
+  if op.src.width = .u64 ∧ y = .lit 0 then
+    match op.fn with
+    | .bits => if op.dst.rep.width = .u64 then some (assign dst (.word value)) else none
+    | .cast =>
+      if op.dst.rep.lower ≤ op.dst.lo ∧ op.dst.lo ≤ op.dst.hi ∧ op.dst.hi ≤ op.dst.rep.upper then
+        return ⟨some (dst,castResult op.dst value),some (castTest op.src op.dst value)⟩
+      none
+    | _ => none
+  else none
+
 def action? (tbl : Table) : Op → Option Action
+  | .scalar d (.integer op x y) => integer? tbl d op x y
   | .scalar d op => scalar? tbl d op
   | .countZeros side d a => do return assign d (.word (.count side (← tbl.word? a)))
   | .set d a => do return assign d (.word (← tbl.word? a))

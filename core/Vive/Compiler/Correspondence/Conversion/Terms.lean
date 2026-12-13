@@ -54,12 +54,14 @@ inductive Expression where
   | word (value : Term)
   | fp (p : Precision) (value : FloatTerm)
   | encoded (p : Precision) (value : FloatTerm)
+  | octet (value : Term)
   deriving DecidableEq
 
 def Expression.eval (v : Lexical.Inputs) : Expression → Value
   | .word t => .word (t.eval v)
   | .fp p t => .fp p (t.eval v p)
   | .encoded p t => .word (t.eval v p).toNat.toUInt64
+  | .octet t => .octet (t.eval v).toUInt8
 
 def Expression.bits (p : Precision) : FloatTerm → Expression
   | .pattern t => .word (match p with | .binary64 => t | .binary32 => .bin .band t (.lit 0xffffffff))

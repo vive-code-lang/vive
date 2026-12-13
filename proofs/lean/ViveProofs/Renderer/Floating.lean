@@ -5,6 +5,7 @@ import ViveProofs.Renderer.Floating.Emission
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Renderer.Floating.Conversion.Truncation
 import ViveProofs.Renderer.Floating.Group.Worker
 import ViveProofs.Renderer.Floating.Ambient.MXCSR
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding

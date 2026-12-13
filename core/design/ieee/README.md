@@ -241,6 +241,17 @@ sign-extended from its C storage width. An unsigned input is zero-extended.
 The proof recovers the live Reference result from the C object's value,
 including an octet or a negative integer.
 
+The [numeric proof client](../../../proofs/lean/checks/Numeric.lean) also checks
+the [truncation formula](../../../proofs/lean/ViveProofs/Arithmetic/Floating/Truncation.lean)
+on `f64_as_Count` and a direct `u8(x)?` conversion from `f32`.
+The [formula certificate](../../../proofs/lean/ViveProofs/Renderer/Floating/Conversion/Truncation.lean)
+matches the selected graph and its callees. For every input encoding,
+the modeled C worker refuses NaNs and infinities. It truncates a finite
+value toward zero and succeeds exactly when that integer lies in the
+declared interval. Both signed zeros and fractions strictly between
+−1 and 1 give the integer zero, which `Count` excludes.
+This mathematical result requires a separate check from worker coverage.
+
 For the reverse conversion, run
 `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
 The [imported helper](../../tests/integration/integers/generic.vive)

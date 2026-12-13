@@ -73,18 +73,6 @@ theorem finished_tree {val : Option Datum} (code : Program p q n tree)
     cases status
     exact ⟨_, out, run, .value x (slot rfl)⟩
 
-theorem transport (tree : Tree) (vars : Vive.Compiler.Correspondence.Lexical.Inputs) :
-    ∃ v : Option Datum, tree.eval vars = v.map Datum.value := by
-  induction tree with
-  | reject => exact ⟨none,rfl⟩
-  | accept expr =>
-    cases expr with
-    | fp p value => exact ⟨some (.fp p (value.eval vars p)),rfl⟩
-    | encoded p value => exact ⟨some (.word (value.eval vars p).toNat.toUInt64),rfl⟩
-    | word v => exact ⟨some (.word (v.eval vars)),rfl⟩
-  | branch test _ _ yes no =>
-    by_cases ok : test.holds vars <;> simp only [Tree.eval, ok, ↓reduceIte] <;> assumption
-
 theorem classified_iff (form : Classified p q n kind)
     (valid : FrameOccupancy.Composition.Inputs p.records q.decl (slots xs)) :
     Permitted p q policy mem n xs answer ↔
@@ -94,12 +82,16 @@ theorem classified_iff (form : Classified p q n kind)
 
 theorem canonical_tree (form : Common c) (h : Legal c xs) :
     form.sourceForm.tree.eval (inputs (slots xs)) = form.targetForm.tree.eval (inputs (slots xs)) := by
-  obtain ⟨a, src⟩ := transport form.sourceForm.tree (inputs (slots xs))
-  obtain ⟨b, dst⟩ := transport form.targetForm.tree (inputs (slots xs))
-  have original := finished_tree (policy := {}) (m := {}) form.sourceForm.program h.source src
-  have target := finished_tree (policy := {}) (m := {}) form.targetForm.program (supplied c.call.signature h.target).toInputs dst
-  have eq := ((finished_iff h).mp original).unique target
-  rw [src,dst,eq]
+  obtain ⟨a,x,src,output⟩ := Arithmetic.Conversion.program (policy := {}) (m := {}) (extra := 0)
+    form.sourceForm.program h.source
+  obtain ⟨b,y,dst,value⟩ := Arithmetic.Conversion.program (policy := {}) (m := {}) (extra := 0)
+    form.targetForm.program (supplied c.call.signature h.target).toInputs
+  obtain ⟨_,_,run,obs⟩ := (completed_path c.path c.found c.call.image.selected h.source).mp ⟨_,_,src,rfl⟩
+  have same := congrArg Prod.fst (Machine.exec_unique run dst)
+  dsimp at same
+  rw [same,arity_eq c.call.signature.modes,arity_eq (source_modes c)] at obs
+  obtain ⟨rfl,slot⟩ := Renderer.Floating.Flow.Optimized.observation (Nat.lt_succ_self _) obs
+  exact Arithmetic.Conversion.Permitted.unique output ⟨value.1,fun ok => slot.symm.trans (value.2 ok)⟩
 
 theorem optimized_iff (form : Common c) (h : Legal c xs) :
     Permitted source c.original policy mem c.call.arity xs v ↔ Permitted c.target c.call.image.proc policy mem c.call.arity xs v := by

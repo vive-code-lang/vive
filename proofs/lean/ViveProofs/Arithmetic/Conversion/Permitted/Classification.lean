@@ -59,12 +59,12 @@ theorem numerical (c : Carrier) (t : FloatTerm) :
 
 theorem expression_iff (t : Expression) : Allows Root.permitted vars t v ↔ Alternatives t.variation (some (t.eval vars)) v := by
   cases t with
-  | word =>
+  | word | octet =>
     constructor
     · rintro ⟨⟩
       exact .inl rfl
     · rintro (rfl|bad)
-      · exact .word
+      · constructor
       · contradiction
   | fp p term =>
     apply Iff.trans _ (numerical .typed term)

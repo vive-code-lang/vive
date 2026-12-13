@@ -48,12 +48,12 @@ theorem after (run : Run p policy f stack m ok out final) (site : f.proc.code[f.
     cases Except.ok.inj (move.symm.trans ran)
   | foreign h => cases h; contradiction
 
-theorem unchanged {op : Op} (free : ∀ d s, op ≠ .scalar d s) : alters (.step op y n) = false := by
+theorem unchanged {op : Op} (free : ∀ d s, op = .scalar d s → s.arithmetic = false) : alters (.step op y n) = false := by
   unfold alters
   split
   · rename_i d v eq
     cases eq
-    exact (free _ _ rfl).elim
+    exact free _ _ rfl
   · rfl
 
 end ViveProofs.Arithmetic.Conversion.Permitted

@@ -37,7 +37,7 @@ def Carrier.variation (c : Carrier) (p : Precision) (expr : FloatTerm) :=
   if expr.variableNaN then Variation.nan c p else .fixed
 
 def Expression.variation : Expression → Variation
-  | .word _ => .fixed
+  | .word _ | .octet _ => .fixed
   | .fp p t => Carrier.typed.variation p t
   | .encoded p t => Carrier.word.variation p t
 

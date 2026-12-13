@@ -24,6 +24,7 @@ variable {vars : Vive.Compiler.Correspondence.Lexical.Inputs} {tbl : Table} {slo
 
 inductive Allows (round : RoundingRule) (vars : Vive.Compiler.Correspondence.Lexical.Inputs) : Expression → Option Value → Prop where
   | word : Allows round vars (.word t) (some (.word (t.eval vars)))
+  | octet : Allows round vars (.octet t) (some (.octet (t.eval vars).toUInt8))
   | fp {p : Precision} {bits : Raw p} (value : Calculates round vars p t bits) :
       Allows round vars (.fp p t) (some (.fp p bits))
   | encoded {p : Precision} {bits : Raw p} (value : Calculates round vars p t bits) :
@@ -39,6 +40,7 @@ theorem Allows.present (h : Allows round vars x v) : v.isSome := by cases h <;> 
 theorem Allows.reference (x : Expression) : Allows Root.permitted vars x (some (x.eval vars)) := by
   cases x with
   | word => exact .word
+  | octet => exact .octet
   | fp | encoded => constructor; exact (Arithmetic.Floating.calculates ..).allowed
 
 theorem Allows.project (h : Calculates round vars p t bits) :
@@ -98,7 +100,7 @@ theorem initial_Holds {q : CheckedProc} (args : FrameOccupancy.Composition.Input
 theorem Allows.enforce (h : Allows Root.permitted vars t v) :
     ∃ k, ∀ w, Allows (Uniform k) vars t w → w = v := by
   cases h with
-  | word =>
+  | word | octet =>
     refine ⟨0, fun _ other => ?_⟩
     cases other
     rfl

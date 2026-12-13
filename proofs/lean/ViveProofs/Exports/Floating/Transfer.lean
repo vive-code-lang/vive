@@ -53,7 +53,7 @@ theorem Legal.target (h : Legal c xs) : Arguments c.call xs :=
 theorem Legal.source (h : Legal c xs) : Inputs source.records c.original.decl (slots xs) :=
   (supplied_modes (source_modes c) h).toInputs
 
-private theorem completed_path (path : Path p root t) (left : p.findProc? root = some a) (right : t.findProc? root = some b)
+theorem completed_path (path : Path p root t) (left : p.findProc? root = some a) (right : t.findProc? root = some b)
     (supplied : Inputs p.records a.decl args) :
     Completed p a policy args m obs mem ↔ Completed t b policy args m obs mem := by
   cases path with

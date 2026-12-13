@@ -81,16 +81,17 @@ theorem picks (model : Holds round vars tbl slots) (calc_ : scalar? tbl d op = s
   case sqrt => exact .inr ⟨_, .sqrt held, .rounded (fun _ h => .sqrt val h)⟩
   case convert => exact .inr ⟨_, .convert held, .rounded (fun _ h => .convert val h)⟩
 
-theorem committed (model : Holds round vars tbl slots) (writes : WordWrite a) :
+theorem committed (model : Holds round vars tbl slots) (writes : IntegerWrite a) :
     Holds round vars (update tbl a) (commit vars slots a) := by
   unfold update commit
   cases h : a.write with
   | none => exact model
   | some pair =>
     obtain ⟨i,t⟩ := pair
-    rw [WordWrite, h] at writes
+    rw [IntegerWrite, h] at writes
     cases t <;> try contradiction
-    exact model.install _ .word
+    · exact model.install _ .word
+    · exact model.install _ .octet
 
 theorem install (model : Holds round vars tbl slots) (prod : Produces round vars d a pred)
     (pick : Chooses round pred v) :

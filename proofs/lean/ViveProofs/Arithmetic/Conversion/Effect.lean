@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Machine
 import ViveProofs.Arithmetic.Conversion.Model
+import ViveProofs.Arithmetic.Conversion.Range
 
 /-!
 # Exact physical effect of a symbolic conversion instruction
@@ -93,17 +94,63 @@ theorem Model.scalar (model : Model vars tbl slots) (step : scalar? tbl d op = s
     first | rw [model.float got] | rw [model.word got] | rw [model.live got]
     rfl
 
-def WordWrite (a : Action) : Prop :=
+def IntegerWrite (a : Action) : Prop :=
   match a.write with
-  | none | some (_, .word _) => True
+  | none | some (_, .word _) | some (_, .octet _) => True
   | _ => False
 
+private theorem entered_word {x : Arg} (got : readArg slots x = .ok w) : readInteger slots x = .ok w := by
+  cases x with
+  | lit => exact got
+  | reg i =>
+    obtain ⟨value,live,eq⟩ := Result.bind_ok got
+    cases value <;> try contradiction
+    rw [readInteger, live]
+    exact eq
+
+theorem cast_value (dst : IntDomain) (t : Term) : (castResult dst t).eval vars = integerValue dst (t.eval vars) := by
+  simp only [castResult,integerValue]
+  split <;> rfl
+
+private theorem integer (read : WordReads vars tbl slots) (step : integer? tbl d op x y = some a) :
+    IntegerWrite a ∧ runOp policy slots m (.scalar d (.integer op x y)) = .ok (effect vars slots a m) := by
+  unfold integer? at step
+  obtain ⟨v,get,h⟩ := Option.bind_eq_some.mp step
+  split at h <;> try contradiction
+  rename_i width
+  obtain ⟨full,rfl⟩ := width
+  have first := entered_word (read get)
+  have second : readInteger slots (.lit 0) = .ok 0 := rfl
+  obtain ⟨fn,src,dst⟩ := op
+  cases fn <;> try contradiction
+  case bits =>
+    dsimp at h
+    split at h <;> try contradiction
+    rename_i wide
+    cases Option.some.inj h
+    have big : dst ≠ .octet := fun eq => by cases eq; contradiction
+    refine ⟨True.intro,?_⟩
+    simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,bits_wide src dst full wide,
+      integerValue,big,Conversion.effect,assign,pass,commit,Expression.eval]
+  case cast =>
+    dsimp at h
+    split at h <;> try contradiction
+    rename_i valid
+    cases Option.some.inj h
+    constructor
+    · by_cases byte : dst = .octet <;> simp [IntegerWrite,castResult,byte]
+    · by_cases admit : (castTest src dst v).holds vars <;>
+        simp [admit,runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,cast_branch src valid full v,
+        Conversion.effect,pass,commit,cast_value]
+
 theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some a) :
-    (∃ d scalar, op = .scalar d scalar) ∨
-      ((∀ d scalar, op ≠ .scalar d scalar) ∧ WordWrite a ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
+    (∃ d scalar, op = .scalar d scalar ∧ scalar? tbl d scalar = some a) ∨
+      ((∀ d scalar, op = .scalar d scalar → scalar.arithmetic = false) ∧ IntegerWrite a ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
   cases op <;> try contradiction
-  case scalar => exact .inl ⟨_, _, rfl⟩
-  all_goals refine .inr ⟨by intros; simp, ?_⟩
+  case scalar d op =>
+    cases op <;> try exact .inl ⟨_,_,rfl,step⟩
+    exact .inr ⟨by intro _ _ eq; cases eq; rfl,integer read step⟩
+  all_goals refine .inr ⟨by intros; contradiction, ?_⟩
   all_goals simp [action?, bind, Option.bind_eq_some] at step
   case set | countZeros =>
     obtain ⟨_, got, rfl⟩ := step
@@ -131,8 +178,8 @@ theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some
 
 theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
     runOp policy slots m op = .ok (effect vars slots a m) := by
-  rcases classify model.word step with ⟨_, _, rfl⟩ | ⟨_, _, ran⟩
-  · obtain ⟨expr, e, result⟩ := model.scalar step
+  rcases classify model.word step with ⟨_, _, rfl, scalar_⟩ | ⟨_, _, ran⟩
+  · obtain ⟨expr, e, result⟩ := model.scalar scalar_
     unfold Conversion.effect
     rw [runOp, result]
     split <;> simp [Conversion.commit, e, bind, Except.bind, pure, Except.pure]

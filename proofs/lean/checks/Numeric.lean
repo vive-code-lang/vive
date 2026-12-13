@@ -10,6 +10,7 @@ import ViveProofs.Exports.Floating.Runtime
 import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Renderer.Floating.Conversion.Truncation
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Expressions.Reader
 
@@ -159,6 +160,12 @@ run_cmd do
   let files ← Vive.Source.load "../../core/tests/integration/ieee_bits/float_int_issuer.vive"
   let name := "f64_as_Count"
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files name)
+  let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify c
+    | throwError "missing truncation law for a generic interval conversion"
+  let direct := "pub fn byte(x:f32):u8 => u8(x)?\n"
+  let b ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("cast.vive",direct)]} "byte")
+  let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify b
+    | throwError "missing truncation law for a concrete octet conversion"
   let unit := c.issued.artifact.unit
   let altered := {unit with definitions := unit.definitions.map (·.replace " > UINT64_C(7)" " > UINT64_C(8)")}
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
@@ -170,7 +177,7 @@ run_cmd do
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   for root in ["integer64", "temperature32"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile integer root)
-  IO.println "Certified generic numeric conversions, signed addition with a word shift count and an octet round trip."
+  IO.println "Certified exact checked truncation, signed addition with a word shift count and an octet round trip."
 
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling
