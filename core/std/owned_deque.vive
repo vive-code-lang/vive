@@ -1,4 +1,4 @@
-pub import std.deque_storage (Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious, deque_capacity, deque_close, deque_drop, deque_get, deque_init, deque_insert, deque_is_empty, deque_len, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve, deque_reserve_exact)
+pub import std.deque_storage (Deque, DequeEntry, DequeScope, RingAdvance, RingPosition, RingPrevious, deque_capacity, deque_close, deque_drop, deque_get, deque_init, deque_insert, deque_is_empty, deque_len, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve, deque_reserve_exact, deque_truncate)
 import std.iter_steps (IterSteps, SequenceEnds)
 import std.ordered_bound (OrderedScan)
 
@@ -223,25 +223,6 @@ namespace
 
 namespace deque
   arithmetic wrapping
-  # Drop the suffix in logical order without moving the retained prefix.
-  pub fn truncate<T> deq, length
-    let pos:word
-    let item
-    with edit deq as ..
-      len := cells.len
-      guard length < len else done
-      cap := cells.capacity
-      expand RingPosition pos head length cap
-      left := len - length
-      remove:
-      slots.take cells pos item ?
-      drop item
-      left--
-      guard left != 0 else done
-      expand RingAdvance pos cap
-      goto remove
-      done:
-
   # Fill the missing logical suffix directly, including a wrapped tail.
   pub fn resize_copy<T>(deq, target, value:T)
     let pos, cells:slots<T>, head

@@ -1,4 +1,4 @@
-import std.deque_storage (Deque, deque_len, deque_pop_back, deque_pop_front, deque_release_empty)
+import std.deque_storage (Deque, deque_len, deque_pop_back, deque_pop_front, deque_release_empty, deque_truncate)
 import std.into_sequence (IntoSequence)
 
 namespace deque
@@ -9,8 +9,6 @@ namespace deque
   # A caller with mandatory elements explicitly settles each remaining original
   # before release. This convenience form uses the element's disposer.
   pub fn into_discard<T> take iter:DequeIntoIter<T>
-    let item:T
-    round:
-    while try invoke deque_into_next(..)
-      drop item
-    invoke into_release_empty .. else round
+    unpack iter deq
+    invoke deque_truncate deq 0 either
+    drop deq

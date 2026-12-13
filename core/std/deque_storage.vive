@@ -183,6 +183,25 @@ namespace deque
       pack deq ..
       fail
 
+  # Drop the suffix in logical order without moving the retained prefix.
+  pub fn truncate<T> deq, length
+    let pos:word
+    let item
+    with edit deq as ..
+      len := cells.len
+      guard length < len else done
+      cap := cells.capacity
+      expand RingPosition pos head length cap
+      left := len - length
+      remove:
+      slots.take cells pos item ?
+      drop item
+      left--
+      guard left != 0 else done
+      expand RingAdvance pos cap
+      goto remove
+      done:
+
   pub fn drop<T> take deq
     drop deq
 

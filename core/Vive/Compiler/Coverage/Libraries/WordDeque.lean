@@ -97,7 +97,7 @@ private def dequeInto (p : Checked) (proc : CheckedProc) : Option Value := do
         | .len => "Returns the number of words remaining in the consuming iterator, preserving the owner and memory"
         | .discard => "Consumes all remaining words and releases the backing capacity. Returns Ok(0)"
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
-        "Vive.Core.Reference.Library.WordDeque.Into.Discard.Certificate.disposes"] [meaning] dequeAssumptions
+        "Vive.Core.Reference.Library.WordDeque.Into.disposed_word"] [meaning] dequeAssumptions
       let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per original word"
       return operation "S-LIBRARY-030" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none

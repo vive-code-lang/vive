@@ -10,6 +10,7 @@ import Vive.Core.Reference.Library.WordDeque.Runs.Reader
 import Vive.Core.Reference.Library.WordDeque.Iter.Reader
 import Vive.Core.Reference.Library.WordDeque.Acquire.Reader
 import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
+import Vive.Core.Reference.Library.WordDeque.Pop.Reader
 import Vive.Core.Reference.Library.WordDeque.Into.Reader
 import Vive.Core.Reference.Library.WordDeque.Insert.Reader
 import Vive.Core.Reference.Library.WordDeque.Remove.Reader
@@ -119,8 +120,8 @@ def iter (q : Iter.Operation) (success : String) :=
     (if q=.len then scalar 2 true else borrow 2) q.spec (fun p => Iter.cases_ p q)
 def into (q : Into.Operation) (result frame : String) (layout : Layout) :=
   project (model "Into.Operation.spec" result always frame "live items"
-    (if q=.construct then ring else "An iterator owning a valid word ring"))
-    layout q.spec (fun p => Into.cases_ p q)
+    (if q=.construct then residents else "An iterator owning a valid ring of arbitrary residents"))
+    layout (q.spec (α:=Reference.Value)) (fun p => Into.cases_ p q)
 def remaining : Layout :=
   ⟨[.input 0,.vacant],.original,[.vacant,(Layout.Place.output 0).field 0],[]⟩
 def intoLen : Layout :=
@@ -171,10 +172,6 @@ def base : String → Option Rule
   | "deque_iter_len" => some (iter .len "Returns the window length")
   | "deque_iter_next" => some (iter .next "Borrows the first remaining word and advances the front")
   | "deque_iter_next_back" => some (iter .back "Borrows the last remaining word and retreats the back")
-  | "deque_into_iter" => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
-  | "deque_into_len" => some (into .len "Returns the number of remaining items" readOnly intoLen)
-  | "deque_into_remaining" => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
-  | "deque_into_discard" => some (into .discard "Disposes the remaining ring" dispose (scalar 1))
   | "deque_drain" => some drain
   | "deque_drain_len" => some drainLen
   | "deque_drain_next" => some (drainNext .front)
@@ -197,6 +194,10 @@ def get : Registry
   | "deque_remove",[_] => some remove
   | "deque_pop_front",[_] => some (pop ⟨.deque,.front⟩)
   | "deque_pop_back",[_] => some (pop ⟨.deque,.back⟩)
+  | "deque_into_iter",[_] => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
+  | "deque_into_len",[_] => some (into .len "Returns the number of remaining items" readOnly intoLen)
+  | "deque_into_remaining",[_] => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
+  | "deque_into_discard",[_] => some (into .discard "Disposes the remaining residents in logical order" dispose (scalar 1))
   | "deque_into_next",[_] => some (pop ⟨.iter,.front⟩)
   | "deque_into_next_back",[_] => some (pop ⟨.iter,.back⟩)
   | "deque_reserve",[_] => some (reserve .reserve "geometric")
