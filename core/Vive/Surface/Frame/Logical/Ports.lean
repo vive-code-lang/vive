@@ -64,7 +64,15 @@ def spawnBound : Parse (Option Bool) := do
   Surface.expect "{"
   let allow ← Surface.accept "spawn"
   unless ← Surface.accept "}" do
-    Surface.parseError (← Surface.peek) "S_EFFECT" "expected !{spawn} or !{}"
+    let named ← if allow then Surface.accept "," else pure true
+    let t ← Surface.peek
+    if named && Identifier.valid t.text true then
+      let reason := if t.text == "spawn" then "duplicate" else "unknown"
+      Surface.parseError t "S_EFFECT" (s!"{reason} effect '{t.text}'. " ++ "Use !{spawn} or !{}")
+    Surface.parseError t "S_SYNTAX" "expected !{spawn} or !{}"
+  let next ← Surface.peek
+  if next.text == "!" then
+    Surface.parseError next "S_EFFECT" "declare one spawn bound after any refusal places"
   return some allow
 
 /-- An inline body without a declared success place supplies one unnamed
