@@ -110,9 +110,12 @@ theorem Span.read (h : Span content c hd row last) (v : Sound c) (s : State) (cl
     exact payload a rfl v row_
   have same : {t with current := none} = s := by cases s; cases closed; rfl
   have three : t.read types file last = .ok (s.publish (columnAt file hd row)) := by
-    rw [State.read,scan h.finalRow ⟨declared l b,rfl,head⟩,end_column t rfl open_ last_,same]
+    rw [State.read,scan h.finalRow ⟨declared l b,rfl,head⟩]
+    change t.add types z = _
+    rw [end_column t rfl open_ last_,same]
     rfl
-  simp [one,two,three,bind,Except.bind,pure,Except.pure]
+  simp only [List.foldlM_cons,List.foldlM_nil,one,two,three,bind,Except.bind]
+  rfl
 
 end Render
 
