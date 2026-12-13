@@ -11,19 +11,15 @@ namespace Vive.Core
 
 open Check
 
-private partial def scopedTy : Ty → String
-  | .var n => "parameter " ++ n
-  | .named n [] => "record " ++ n
-  | .named n args => n ++ "<" ++ String.intercalate "," (args.map scopedTy) ++ ">"
-  | .cell t => "cell<" ++ scopedTy t ++ ">"
-  | .buf t => "buffer<" ++ scopedTy t ++ ">"
-  | .slots t => "slots<" ++ scopedTy t ++ ">"
-  | .slice t => "slice<" ++ scopedTy t ++ ">"
-  | .ref t => "ref<" ++ scopedTy t ++ ">"
-  | t => t.spelling
-
 private def typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
-  let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
+  -- Entry declarations keep bare identities. Quote them so a cyclic
+  -- import can display its local name without translating the prose.
+  let quote := fun n : String => if n.startsWith "#" then n else "“" ++ n ++ "”"
+  let same := slot.ty.spelling == ty.spelling
+  let showTy := Ty.spell {
+    integer := fun t => t.name?.elim t.spelling quote
+    nominal := fun n => if same then "record " ++ quote n else quote n
+    parameter := fun n => if same then "parameter " ++ n else n }
   let expected := showTy ty
   let found := showTy slot.ty
   if name == SourceSlots.anonymousResult then

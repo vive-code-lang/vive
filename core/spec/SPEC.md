@@ -5054,6 +5054,10 @@ policy selects one schedule from those allowed by the formal model.
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
 
+File and package diagnostics translate linked symbols to source names.
+For a slot type mismatch, this includes an entry type that a peer imports
+under another name. Ordinary words in the message keep their spelling.
+
 The editor resolves a located diagnostic against indexed and open files. It chooses the longest known file name followed by a valid source address, including names with colons, spaces or digits. An open file supplies the URI, text and version used for its diagnostic. [Diagnostic publication](../../proofs/lean/ViveProofs/Diagnostics/Editor/Report.lean)
 
 Native [debug information](../design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.

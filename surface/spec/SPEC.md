@@ -7108,7 +7108,7 @@ Stripping removes ordinary symbol and debug information while retaining the dyna
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
 
-When reporting a bound type or procedure in a file diagnostic, prefer a spelling visible in the file at the error site. An imported body can use a different alias than its caller.
+For a linked type or procedure, prefer a spelling visible at the error site. An imported body can use a different alias than its caller. A declaration named `found` leaves the word `found` in the [diagnostic text](../tests/component/test_module_lexical.py) unchanged.
 
 In an editor diagnostic, a file name can contain colons, spaces or digits. The server uses the longest known path with a valid source address after it and publishes a diagnostic for an open file against its current text and version. [Document choice](../../proofs/lean/ViveProofs/Diagnostics/Editor/Choice.lean)
 

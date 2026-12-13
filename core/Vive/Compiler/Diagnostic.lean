@@ -3,13 +3,19 @@ import Vive.Source.Module.Files
 
 namespace Vive.Compiler.Diagnostic
 
-/-- Replace complete identifiers in a refusal, using only registered keys. -/
+/-- Translate marked linker keys and quoted type names without rewriting prose. -/
 def render (names : Source.Symbols) (message : String) : String := Id.run do
   if names.isEmpty then return message
   let mut out := ""
   let mut word := ""
   for c in message.toList do
-    if c.isAlphanum || c == '_' || c == '-' || (c == '#' && word.isEmpty) || (c == '`' && word == "#") then
+    if word.isEmpty then
+      if c == '#' || c == '“' then word := String.singleton c else out := out.push c
+    else if c == '”' && word.front == '“' then
+      let key := word.drop 1
+      out := out ++ names.getD key (word.push c)
+      word := ""
+    else if c.isAlphanum || c == '_' || c == '-' || (c == '`' && word == "#") then
       word := word.push c
     else
       out := (out ++ names.getD word word).push c
@@ -35,6 +41,7 @@ def localNominals (files : Std.HashMap String Source.FileNames) (visible known :
 /-- Prefer the spelling available at the error site. A public alias can
     hide its constituent types. Qualify those names only if ambiguous. -/
 def file (files : Source.Files) (message : String) : String := Id.run do
+  unless message.contains '#' || message.contains '“' do return message
   let site := files.texts.findSome? fun (path,_) => if message.startsWith (path ++ ":") then some path else none
   let path := site.getD ((files.texts.head?.map Prod.fst).getD "")
   let scope := files.names.getD path {}

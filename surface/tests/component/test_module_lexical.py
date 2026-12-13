@@ -124,6 +124,22 @@ pub fn peek(val c:Choice):u8
             report('import modes as m\npub fn report(n:word):word => n', [9], files=files)
         self.assertIn('Missing', caught.exception.message)
 
+    def test_diagnostic_names_imported_type_without_rewriting_prose(self):
+        files = {
+            'types.vive': 'pub record Box n:word derive copy forget',
+            'peer.vive': 'import types (Box as Row)\ntype found = u8\npub fn bad(x:Row):word => x',
+        }
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path='client.vive', source='import peer\ntype found = u16', files=files)
+        self.assertIn('expected word, found Row', caught.exception.message)
+
+    def test_cycle_renders_the_selected_entry_type(self):
+        source = 'import peer\npub record found n:word derive copy forget'
+        peer = 'import client (found as Row)\npub fn bad(x:Row):word => x'
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path='client.vive', source=source, files={'peer.vive': peer})
+        self.assertIn('expected word, found Row', caught.exception.message)
+
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive', 'clean.vive'):
             path = HERE/root
