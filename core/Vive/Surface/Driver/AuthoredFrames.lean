@@ -10,7 +10,8 @@ open Frame
 def fileTypeNames (files : Source.Files) (scope : Callables) : TypeNames := Id.run do
   let mut names := sourceTypeNames scope
   for (file,local_) in files.names do
-    let some owner := files.preambles[file]?.bind (·.owner?) | continue
+    let owner := (files.preambles[file]?.bind (·.owner?)).getD
+      ((System.FilePath.mk file).fileStem.getD file)
     for (name,id) in local_.types.bindings do
       if names.bindings.contains id then continue
       if (scope.typeOrigins.getD id []).any (·.file == some file) then
