@@ -3,30 +3,30 @@ import std.crc32_portable (crc32_ieee_update_portable)
 
 # x9 points to the tail and x10 counts its full 16-byte groups.
 # The low 4 bits of the original length select the last loads.
-fragment Crc32Tail()
-  | cbz x10, 2f
-  | 1: ldp x11, %[used], [x9], #16
-  | crc32x %w[value], %w[value], x11
-  | crc32x %w[value], %w[value], %[used]
-  | subs x10, x10, #1
-  | b.ne 1b
-  | 2: mov %[used], %[data_len]
-  | tst %[used], #15
-  | b.eq 6f
-  | tbz %[used], #3, 3f
-  | ldr x11, [x9], #8
-  | crc32x %w[value], %w[value], x11
-  | 3:
-  | tbz %[used], #2, 4f
-  | ldr w11, [x9], #4
-  | crc32w %w[value], %w[value], w11
-  | 4: tbz %[used], #1, 5f
-  | ldrh w11, [x9], #2
-  | crc32h %w[value], %w[value], w11
-  | 5: tbz %[used], #0, 6f
-  | ldrb w11, [x9]
-  | crc32b %w[value], %w[value], w11
-  | 6:
+asm fragment Crc32Tail()
+  cbz x10, 2f
+  1: ldp x11, %[used], [x9], #16
+  crc32x %w[value], %w[value], x11
+  crc32x %w[value], %w[value], %[used]
+  subs x10, x10, #1
+  b.ne 1b
+  2: mov %[used], %[data_len]
+  tst %[used], #15
+  b.eq 6f
+  tbz %[used], #3, 3f
+  ldr x11, [x9], #8
+  crc32x %w[value], %w[value], x11
+  3:
+  tbz %[used], #2, 4f
+  ldr w11, [x9], #4
+  crc32w %w[value], %w[value], w11
+  4: tbz %[used], #1, 5f
+  ldrh w11, [x9], #2
+  crc32h %w[value], %w[value], w11
+  5: tbz %[used], #0, 6f
+  ldrb w11, [x9]
+  crc32b %w[value], %w[value], w11
+  6:
 
 # AArch64 consumes the whole view. On x86-64, used counts complete blocks.
 # In each 512-byte block, CRC32X processes 192 bytes while PMULL folds
@@ -39,124 +39,127 @@ fragment Crc32Tail()
 asm fn checksum data:bytes seed:word -> used value:word
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __ARM_FEATURE_CRYPTO.HWCAP_PMULL.crypto __AARCH64EL__
   clobber x[9..16] v[0..8] v[16..21]
-  | mov %w[value], %w[seed]
-  | mov x9, %[data]
-  | and x10, %[data_len], #-512
-  | cbz x10, 9f
-  | ldr q16, 6f
-  | ldr d18, 8f
-  | ldr q17, 7f
-  | .macro vv_arm_fold lane,part,key
-  | pmull v19.1q, v\lane\().1d, v\key\().1d
-  | pmull2 v20.1q, v\lane\().2d, v\key\().2d
-  | eor v19.16b, v19.16b, v20.16b
-  | eor v\lane\().16b, v19.16b, v\part\().16b
-  | .endm
-  | .macro vv_arm_crc_pair
-  | ldp x13, x14, [x9], #16
-  | crc32x %w[value], %w[value], x13
-  | crc32x %w[value], %w[value], x14
-  | .endm
-  | 1:
-  | add x12, x9, #192
-  | ldp q0, q1, [x12], #32
-  | ldp q2, q3, [x12], #32
-  | mov x15, #4
-  | 2:
-  | ldp q4, q5, [x12], #32
-  | ldp q6, q7, [x12], #32
-  | vv_arm_fold 0, 4, 16
-  | vv_arm_crc_pair
-  | vv_arm_fold 1, 5, 16
-  | vv_arm_crc_pair
-  | vv_arm_fold 2, 6, 16
-  | vv_arm_crc_pair
-  | vv_arm_fold 3, 7, 16
-  | subs x15, x15, #1
-  | b.ne 2b
-  | vv_arm_fold 0, 2, 17
-  | vv_arm_fold 1, 3, 17
-  | fmov d19, %[value]
-  | pmull v19.1q, v19.1d, v18.1d
-  | eor v0.16b, v0.16b, v19.16b
-  | mov %w[value], wzr
-  | .irp lane,0,1
-  | fmov x13, d\lane
-  | umov x14, v\lane\().d[1]
-  | crc32x %w[value], %w[value], x13
-  | crc32x %w[value], %w[value], x14
-  | .endr
-  | mov x9, x12
-  | subs x10, x10, #512
-  | b.ne 1b
-  | b 9f
-  | .balign 8
-  | 6: .quad 0x8f352d95, 0x1d9513d7
-  | 7: .quad 0xf1da05aa, 0x81256527
-  | 8: .quad 0x2c538639
-  | 9:
-  | .purgem vv_arm_fold
-  | .purgem vv_arm_crc_pair
-  | ubfx x10, %[data_len], #4, #5
-  expand Crc32Tail()
+  instructions
+    mov %w[value], %w[seed]
+    mov x9, %[data]
+    and x10, %[data_len], #-512
+    cbz x10, 9f
+    ldr q16, 6f
+    ldr d18, 8f
+    ldr q17, 7f
+    .macro vv_arm_fold lane,part,key
+    pmull v19.1q, v\lane\().1d, v\key\().1d
+    pmull2 v20.1q, v\lane\().2d, v\key\().2d
+    eor v19.16b, v19.16b, v20.16b
+    eor v\lane\().16b, v19.16b, v\part\().16b
+    .endm
+    .macro vv_arm_crc_pair
+    ldp x13, x14, [x9], #16
+    crc32x %w[value], %w[value], x13
+    crc32x %w[value], %w[value], x14
+    .endm
+    1:
+    add x12, x9, #192
+    ldp q0, q1, [x12], #32
+    ldp q2, q3, [x12], #32
+    mov x15, #4
+    2:
+    ldp q4, q5, [x12], #32
+    ldp q6, q7, [x12], #32
+    vv_arm_fold 0, 4, 16
+    vv_arm_crc_pair
+    vv_arm_fold 1, 5, 16
+    vv_arm_crc_pair
+    vv_arm_fold 2, 6, 16
+    vv_arm_crc_pair
+    vv_arm_fold 3, 7, 16
+    subs x15, x15, #1
+    b.ne 2b
+    vv_arm_fold 0, 2, 17
+    vv_arm_fold 1, 3, 17
+    fmov d19, %[value]
+    pmull v19.1q, v19.1d, v18.1d
+    eor v0.16b, v0.16b, v19.16b
+    mov %w[value], wzr
+    .irp lane,0,1
+    fmov x13, d\lane
+    umov x14, v\lane\().d[1]
+    crc32x %w[value], %w[value], x13
+    crc32x %w[value], %w[value], x14
+    .endr
+    mov x9, x12
+    subs x10, x10, #512
+    b.ne 1b
+    b 9f
+    .balign 8
+    6: .quad 0x8f352d95, 0x1d9513d7
+    7: .quad 0xf1da05aa, 0x81256527
+    8: .quad 0x2c538639
+    9:
+    .purgem vv_arm_fold
+    .purgem vv_arm_crc_pair
+    ubfx x10, %[data_len], #4, #5
+    expand Crc32Tail()
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
   clobber x[9..12]
-  | mov %w[value], %w[seed]
-  | mov x9, %[data]
-  | lsr x10, %[data_len], #4
-  expand Crc32Tail()
+  instructions
+    mov %w[value], %w[seed]
+    mov x9, %[data]
+    lsr x10, %[data_len], #4
+    expand Crc32Tail()
   target x86_64 __PCLMUL__.1.ecx.1
   clobber rax rcx xmm[0..8]
-  | mov %[data_len], %[used]
-  | and $-16, %[used]
-  | mov %k[seed], %k[value]
-  | jz 9f
-  | mov %[used], %%rcx
-  | mov %[data], %%rax
-  | movd %k[seed], %%xmm0
-  | movdqu (%%rax), %%xmm4
-  | pxor %%xmm4, %%xmm0
-  | add $16, %%rax
-  | sub $16, %%rcx
-  | .macro vv_crc_fold lane,input,key
-  | movdqa %%xmm\lane, %%xmm5
-  | pclmulqdq $0, %%xmm\key, %%xmm\lane
-  | pclmulqdq $17, %%xmm\key, %%xmm5
-  | pxor %%xmm5, %%xmm\lane
-  | pxor %%xmm\input, %%xmm\lane
-  | .endm
-  | movdqu 7f(%%rip), %%xmm6
-  | cmp $48, %%rcx
-  | jb 4f
-  | movdqu 0(%%rax), %%xmm1
-  | movdqu 16(%%rax), %%xmm2
-  | movdqu 32(%%rax), %%xmm3
-  | add $48, %%rax
-  | sub $48, %%rcx
-  | movdqu 6f(%%rip), %%xmm7
-  | cmp $64, %%rcx
-  | jb 3f
-  | 2:
-  | .irp lane,0,1,2,3
-  | movdqu (16*\lane)(%%rax), %%xmm4
-  | vv_crc_fold \lane,4,7
-  | .endr
-  | add $64, %%rax
-  | sub $64, %%rcx
-  | cmp $64, %%rcx
-  | jae 2b
-  | 3:
-  | vv_crc_fold 0,1,6
-  | vv_crc_fold 0,2,6
-  | vv_crc_fold 0,3,6
-  | 4:
-  | test %%rcx, %%rcx
-  | jz 5f
-  | movdqu (%%rax), %%xmm4
-  | vv_crc_fold 0,4,6
-  | add $16, %%rax
-  | sub $16, %%rcx
-  | jmp 4b
+  instructions
+    mov %[data_len], %[used]
+    and $-16, %[used]
+    mov %k[seed], %k[value]
+    jz 9f
+    mov %[used], %rcx
+    mov %[data], %rax
+    movd %k[seed], %xmm0
+    movdqu (%rax), %xmm4
+    pxor %xmm4, %xmm0
+    add $16, %rax
+    sub $16, %rcx
+    .macro vv_crc_fold lane,input,key
+    movdqa %xmm\lane, %xmm5
+    pclmulqdq $0, %xmm\key, %xmm\lane
+    pclmulqdq $17, %xmm\key, %xmm5
+    pxor %xmm5, %xmm\lane
+    pxor %xmm\input, %xmm\lane
+    .endm
+    movdqu 7f(%rip), %xmm6
+    cmp $48, %rcx
+    jb 4f
+    movdqu 0(%rax), %xmm1
+    movdqu 16(%rax), %xmm2
+    movdqu 32(%rax), %xmm3
+    add $48, %rax
+    sub $48, %rcx
+    movdqu 6f(%rip), %xmm7
+    cmp $64, %rcx
+    jb 3f
+    2:
+    .irp lane,0,1,2,3
+    movdqu (16*\lane)(%rax), %xmm4
+    vv_crc_fold \lane,4,7
+    .endr
+    add $64, %rax
+    sub $64, %rcx
+    cmp $64, %rcx
+    jae 2b
+    3:
+    vv_crc_fold 0,1,6
+    vv_crc_fold 0,2,6
+    vv_crc_fold 0,3,6
+    4:
+    test %rcx, %rcx
+    jz 5f
+    movdqu (%rax), %xmm4
+    vv_crc_fold 0,4,6
+    add $16, %rax
+    sub $16, %rcx
+    jmp 4b
   instructions .. crc product factor mask:%xmm[0..4]
     5:
     pcmpeqd mask, mask
@@ -183,22 +186,20 @@ asm fn checksum data:bytes seed:word -> used value:word
     psrldq $4, crc
     movd crc, %k[value]
     jmp 9f
-  | 6: .quad 0x154442bd4,0x1c6e41596
-  | 7: .quad 0x1751997d0,0xccaa009e
-  | 8: .quad 0x1db710641,0x1f7011641
-  | 10: .quad 0xccaa009e
-  | 11: .quad 0x163cd6124
-  | 9:
+    6: .quad 0x154442bd4,0x1c6e41596
+    7: .quad 0x1751997d0,0xccaa009e
+    8: .quad 0x1db710641,0x1f7011641
+    10: .quad 0xccaa009e
+    11: .quad 0x163cd6124
+    9:
 end
 
 pub fn crc32_ieee_update src:bytes edit crc:word
-  let used value:word
   size := src.len
-  invoke checksum src crc used value else portable
-  crc = value
-  if size != used
-    size -%= used
-    invoke crc32_ieee_update_portable src[used,size] crc ?
-  return
-  portable:
-  crc32_ieee_update_portable(..)?
+  if try invoke checksum src crc used value
+    crc = value
+    if size != used
+      size -%= used
+      invoke crc32_ieee_update_portable src[used,size] crc ?
+  else
+    crc32_ieee_update_portable(..)?
