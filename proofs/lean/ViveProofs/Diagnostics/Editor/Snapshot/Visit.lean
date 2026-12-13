@@ -16,13 +16,13 @@ open _root_.System (FilePath)
 structure After (tab : Table) (prior : Snapshot) (key : String) (out : Snapshot) : Prop where
   valid : Recorded tab out
   extends_ : Extends prior out
-  present : has out.texts key
+  present : has out.sourceTexts key
 
 theorem After.added (valid : Recorded tab prior) (missing : ¬prior.seen.contains key) (value : Reading tab key text)
     (parsed : Update (add prior key text) next) :
     After tab prior key next := by
   refine ⟨(valid.new missing value).copy parsed.1,(Extends.add ..).trans parsed.2,?_⟩
-  rw [parsed.1.2]
+  rw [parsed.1.source]
   exact List.mem_cons_self
 
 theorem After.descend (parent : After tab prior name state) (same : Update state t)
@@ -58,16 +58,22 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨valid,.refl _,(valid.index _).mp already⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
+  obtain ⟨source,_,prepare,run⟩ := then_.mp run
+  have clean := (lifted.mp prepare).1
+  simp only [Comments.read] at clean
+  split at clean
+  · cases clean
+  cases Except.ok.inj clean
   obtain ⟨_,_,_,run⟩ := then_.mp run
   obtain ⟨out,_,steps,run⟩ := then_.mp run
   cases (given.mp run).1
   rw [←Array.forIn_toList] at steps
   refine loop steps (After tab prior path.toString) ?_ ?_
-  · exact After.added valid missing ⟨_,_,_,fetch⟩ ⟨⟨rfl,rfl⟩,.unchanged rfl rfl⟩
+  · exact After.added valid missing ⟨_,_,_,fetch⟩ ⟨⟨rfl,rfl,rfl⟩,.unchanged rfl rfl⟩
   · intro dep state a move b prev step
     split at step
     · cases (given.mp step).1
-      exact ⟨prev.valid.copy ⟨rfl,rfl⟩,⟨prev.extends_.added,prev.extends_.prepared⟩,prev.present⟩
+      exact ⟨prev.valid.copy ⟨rfl,rfl,rfl⟩,⟨prev.extends_.added,prev.extends_.prepared⟩,prev.present⟩
     split at step
     obtain ⟨selector,_,_,step⟩ := then_.mp step
     all_goals
@@ -75,14 +81,14 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
       obtain ⟨next,_,call,done⟩ := then_.mp step
       cases (given.mp done).1
       have same := resolved sel
-      exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
+      exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy (same.edge _).1))
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z :=
   visits tab choices path s site _ _ _ run before
 
 theorem requested_text (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s)
-    (supply : tab[path.toString]? = some source) : (path.toString,source) ∈ z.texts := by
+    (supply : tab[path.toString]? = some source) : (path.toString,source) ∈ z.sourceTexts := by
   have after_ := visit run before
   obtain ⟨text,mem⟩ := has_iff.mp after_.present
   have same := after_.valid.text _ mem _ supply

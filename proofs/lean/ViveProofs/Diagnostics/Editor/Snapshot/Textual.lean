@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Editor.Snapshot.Roots
 import ViveProofs.Diagnostics.Captured.Binding
 
-/-! Each physical Core document reaches the parser with its original rows and header cache, including in a mixed closure. -/
+/-! Each physical Core document reaches the parser with its lexical rows and header cache, including in a mixed closure. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -20,7 +20,7 @@ theorem Unique.same (h : Unique docs) (a : (key,left) ∈ docs) (b : (key,right)
   have y : (Std.HashMap.ofList docs)[key]? = some right := Std.HashMap.getElem?_ofList_of_mem (k' := key) (by simp) keys b
   exact Option.some.inj (x.symm.trans y)
 
-/-- A loaded file in the physical Core profile has its original
+/-- A loaded file in the physical Core profile has its lexical
     source body even when other units use framed declarations. -/
 theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v)
     (member : (key,text) ∈ files.texts) (raw : CoreSyntax.File.standalone text) :
@@ -28,10 +28,13 @@ theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts ch
   obtain ⟨first,_,load,finish⟩ := then_.mp ok
   have bind_ := (lifted.mp finish).1
   rw [Captured.bound bind_] at member
-  obtain ⟨_,_,_,ready,meta⟩ := capture_all load
+  obtain ⟨_,_,_,ready,view,meta⟩ := capture_all load
+  have unique : Unique first.texts := by
+    rw [Unique,view,rendered_keys]
+    exact ready.unique
   have direct : Captured.native first.texts key := by
     intro t seen
-    rw [Unique.same ready.unique seen member]
+    rw [Unique.same unique seen member]
     exact (Bool.and_eq_true_iff.mp raw).2
   exact Captured.binding_preserves direct (by simp [meta,CoreSyntax.File.Original.none]) raw bind_
 

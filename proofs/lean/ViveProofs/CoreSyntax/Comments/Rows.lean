@@ -13,13 +13,13 @@ def Input (source : String) (lines : Array String) :=
   ∃ spans visible, Inventory source spans ∧ Render 0 spans source.toList visible ∧ Delimited '\n' visible lines.toList
 
 theorem rows_iff : (templateRows source).1 = rows ↔ Input source rows := by
-  let visible := (Vive.Source.Comments.inspect source).templateText source
+  let visible := (Vive.Source.Comments.inspect source).render source
   change (visible.splitOn "\n").toArray = rows ↔ _
   constructor
   · rintro rfl
     exact ⟨_,visible.toList,inventory_iff.mp rfl,view source,(splitOn_iff visible '\n').mp rfl⟩
   · rintro ⟨spans,shown,inventory,render,lines⟩
-    have eq : visible = String.mk shown := templateText_iff.mpr ⟨spans,inventory,render⟩
+    have eq : visible = String.mk shown := render_iff.mpr ⟨spans,inventory,render⟩
     rw [eq]
     exact congrArg List.toArray ((splitOn_iff (String.mk shown) '\n').mpr lines)
 

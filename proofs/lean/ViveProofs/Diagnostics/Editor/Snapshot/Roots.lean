@@ -33,7 +33,7 @@ private def source (tab : Table) (choices : Implementations) (providers : List F
 
 private theorem walk {paths : List FilePath} (ok : Returned (forIn paths s (source tab choices providers dir)) u out v)
     (first : Recorded tab s) :
-    Recorded tab out ∧ Extends s out ∧ Roots choices dir paths out.texts := by
+    Recorded tab out ∧ Extends s out ∧ Roots choices dir paths out.sourceTexts := by
   induction paths generalizing u s with
   | nil => cases (given.mp ok).1; exact ⟨first,.refl _,by simp [Roots]⟩
   | cons path paths ih =>
@@ -56,8 +56,8 @@ structure Loaded (tab : Table) (choices : Implementations) (dir : FilePath) (pat
 
 theorem Loaded.consistent (h : Loaded tab choices dir paths texts) : consistent tab texts := h.received.consistent
 
-private theorem publish (recorded : Recorded tab s) (every : Roots choices dir paths s.texts) :
-    Loaded tab choices dir paths s.texts.reverse := by
+private theorem publish (recorded : Recorded tab s) (every : Roots choices dir paths s.sourceTexts) :
+    Loaded tab choices dir paths s.sourceTexts.reverse := by
   refine ⟨by simpa [Received] using recorded.received,?_,?_⟩
   · rw [List.map_reverse]
     exact (List.reverse_perm _).nodup_iff.mpr recorded.distinct
@@ -65,41 +65,48 @@ private theorem publish (recorded : Recorded tab s) (every : Roots choices dir p
 
 def lookup (supplied : Texts) := Std.HashMap.ofList supplied.reverse
 
+theorem Recorded.published (h : Recorded tab s) : s.texts.reverse = rendered s.sourceTexts.reverse := by
+  simp [h.lexical,rendered,List.map_reverse]
+
 /-- Every requested root is present with the selected canonical or
     implementation path. A supplied text takes precedence wherever
     its physical path enters the recursive Core import traversal. -/
-theorem capture_all (ok : Returned (captureRoots paths supplied_ choices) u out v) :
-    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts ∧ out.preparedFrames = ∅ := by
+theorem capture_all (ok : Returned (captureRoots paths supplied_ choices modules owners interfaces) u out v) :
+    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.sourceTexts ∧
+      out.texts = rendered out.sourceTexts ∧ out.preparedFrames = ∅ := by
   obtain ⟨snapshot,_,captured,ret⟩ := then_.mp ok
   cases (given.mp ret).1
   obtain ⟨dir,_,read,ok⟩ := then_.mp captured
   obtain ⟨s,_,scan,ok⟩ := then_.mp ok
   cases (given.mp ok).1
-  obtain ⟨valid,extension,all⟩ := walk scan (Recorded.empty rfl rfl)
-  exact ⟨_,_,read,publish valid all,extension.prepared⟩
+  obtain ⟨valid,extension,all⟩ := walk scan (Recorded.empty rfl rfl rfl)
+  exact ⟨_,_,read,publish valid all,valid.published,extension.prepared⟩
 
 theorem capture (ok : Returned (captureRoots paths supplied_ choices) u out v) :
-    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts := by
-  obtain ⟨dir,start,located,loaded,_⟩ := capture_all ok
-  exact ⟨dir,start,located,loaded⟩
+    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.sourceTexts ∧
+      out.texts = rendered out.sourceTexts := by
+  obtain ⟨dir,start,located,loaded,view,_⟩ := capture_all ok
+  exact ⟨dir,start,located,loaded,view⟩
 
 theorem loadRoots (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v) :
-    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) choices dir ps files.texts := by
+    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) choices dir ps files.sourceTexts ∧
+      files.texts = rendered files.sourceTexts := by
   obtain ⟨base,_,roots,finish⟩ := then_.mp ok
   obtain ⟨dir,start,directory,inputs⟩ := capture roots
-  rw [Captured.bound (lifted.mp finish).1]
+  rw [Captured.bound_source (lifted.mp finish).1,Captured.bound (lifted.mp finish).1]
   exact ⟨dir,start,directory,inputs⟩
 
 theorem loadEntry (ok : Returned (Vive.Source.loadEntry path texts providers) u files v) :
-    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) {} dir [path] files.texts := by
+    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) {} dir [path] files.sourceTexts ∧
+      files.texts = rendered files.sourceTexts := by
   unfold Vive.Source.loadEntry at ok
   obtain ⟨_,_,captured,finish⟩ := then_.mp ok
   obtain ⟨dir,_,directory,run⟩ := then_.mp captured
   obtain ⟨s,_,scan,ret⟩ := then_.mp run
   cases (given.mp ret).1
-  obtain ⟨valid,_,roots⟩ := walk scan (Recorded.empty rfl rfl)
-  rw [Captured.bound (lifted.mp finish).1]
-  exact ⟨_,_,directory,publish valid roots⟩
+  obtain ⟨valid,_,roots⟩ := walk scan (Recorded.empty rfl rfl rfl)
+  rw [Captured.bound_source (lifted.mp finish).1,Captured.bound (lifted.mp finish).1]
+  exact ⟨_,_,directory,publish valid roots,valid.published⟩
 
 end Capture
 

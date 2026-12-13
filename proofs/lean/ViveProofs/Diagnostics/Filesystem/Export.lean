@@ -7,7 +7,6 @@ namespace ViveProofs.Diagnostics.Filesystem
 open Vive.Core
 
 open Editor (Returned)
-open Editor.Capture (Bytes)
 open Debug (destination)
 open Debug.Export (Selector Stream Receipt)
 open Native
@@ -37,7 +36,7 @@ variable {h : Input path choices u g v} {r : Receipt h.files g req root out mode
 theorem marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code) :
     ∃ src : Specialization.Source h.files g root w.proc.decl pc,
       s.shows f pc (destination debug src.site.line.location) ∧
-      ((src.capture.snapshot = h.files ∧ Bytes src.capture.path src.capture.text ∧
+      ((src.capture.snapshot = h.files ∧ LexicalBytes h.files src.capture.path src.capture.text ∧
         (CoreSyntax.File.standalone src.capture.text → s.Marker f src)) ∨
         (src.capture.snapshot = KeySources.files ∧ Nonempty (Specialization.Dependency g root))) := by
   obtain ⟨src,shown⟩ := s.fault belongs retained
@@ -50,7 +49,7 @@ theorem marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code) :
 theorem loaded_marker (belongs : f ∈ w.bodies) (retained : (.fault,pc) ∈ s.code)
     (no : ¬Nonempty (Specialization.Dependency g root)) :
     ∃ src : Specialization.Source h.files g root w.proc.decl pc, src.capture.snapshot = h.files ∧
-      Bytes src.capture.path src.capture.text ∧ (CoreSyntax.File.standalone src.capture.text → s.Marker f src) := by
+      LexicalBytes h.files src.capture.path src.capture.text ∧ (CoreSyntax.File.standalone src.capture.text → s.Marker f src) := by
   obtain ⟨src,_,where_⟩ := marker s belongs retained
   exact ⟨src,where_.resolve_right (fun dep => no dep.2)⟩
 

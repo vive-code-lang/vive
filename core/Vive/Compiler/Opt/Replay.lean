@@ -36,9 +36,10 @@ private def Root.read (files : Source.Files) (root : String) : Result Root := do
   return {program,name}
 
 private def Snapshot.source (s : Snapshot) : Result Root := do
-  let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
+  let sourceTexts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
+  let texts ← sourceTexts.mapM fun (path,raw) => do return (path, ← Source.Comments.read path raw)
   let files : Source.Files := {
-    texts
+    texts, sourceTexts
     dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
   Root.read (← files.bindFrameImports) s.root
@@ -118,7 +119,7 @@ def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request ×
     return (← linked.resolveWorker r, ← linked.admit s.frames)
 
 private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) (root : String) : Snapshot :=
-  let modules := files.texts.toArray.map fun (name,text) =>
+  let modules := files.sourceTexts.toArray.map fun (name,text) =>
     {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
   {root, frames := linked.frames, modules}
 

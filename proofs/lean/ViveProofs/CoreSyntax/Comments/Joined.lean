@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Comments.Inspection
 namespace ViveProofs.CoreSyntax.Comments
 open Grammar.Lexer (select Longest Missing)
 open Text (Suffix width window)
-open Vive.Surface.Lexer (continued joinedRows inspectLine lineInfo LineInfo mayOpenBlock)
+open Vive.Surface.Lexer (continued joinedRows inspectLine lineInfo LineInfo mayOpenNote)
 
 inductive Joined : List Char → Option Nat → Prop where
   | eof : Joined [] (some 0)
@@ -47,7 +47,7 @@ theorem Inspection.rows (h : Inspection src pos info result) :
 
 private theorem scanned (h : Suffix s pos src) (line col : Nat) :
     ∃ n, Joined src n ∧ (joinedRows s pos line col).toOption = n.map (line + ·) := by
-  have summary := (inspectLine_iff (col:=col) (init:={count:=line}) h).mp rfl
+  have summary := (inspectLine_iff (col:=col) (origin:=0) (init:={count:=line}) h).mp rfl
   obtain ⟨_,joined,eq⟩ := summary.rows
   refine ⟨_,joined,?_⟩
   unfold joinedRows
@@ -64,10 +64,9 @@ def Extra (part rest : List Char) (n : Nat) :=
   (¬Opener part ∧ n = 0) ∨ (Opener part ∧ ∃ result, Joined (part ++ rest) result ∧ result.getD 0 = n)
 
 private theorem counted (r : Substring) :
-    continued r = if mayOpenBlock r.str r.startPos.byteIdx r.stopPos.byteIdx then
+    continued r = if mayOpenNote r.str r.startPos.byteIdx r.stopPos.byteIdx then
       (joinedRows r.str r.startPos.byteIdx 0 1).toOption.getD 0 else 0 := by
   unfold continued lineInfo joinedRows
-  simp only [Bool.false_or]
   split
   · cases inspectLine r.str r.startPos.byteIdx 1 {} <;> rfl
   · rfl
@@ -76,15 +75,15 @@ theorem continued_iff (h : Suffix s i (part ++ rest)) : continued (window s i pa
   have joined := (joinedRows_iff (col := 1) h).mp rfl
   rw [counted]
   unfold Extra
-  simp only [window,mayOpenBlock_iff h]
+  simp only [window,mayOpenNote_iff h]
   by_cases has : Opener part
-  · rw [if_pos ((mayOpenBlock_iff h).mpr has)]
+  · rw [if_pos ((mayOpenNote_iff h).mpr has)]
     constructor
     · exact fun eq => .inr ⟨has,_,joined,eq⟩
     · rintro (⟨no,_⟩ | ⟨_,x,run,eq⟩)
       · contradiction
       · rw [joined.unique run,eq]
-  · rw [if_neg (mt (mayOpenBlock_iff h).mp has)]
+  · rw [if_neg (mt (mayOpenNote_iff h).mp has)]
     simp [has,eq_comm]
 
 theorem Extra.exists (part rest : List Char) : ∃ n, Extra part rest n := by

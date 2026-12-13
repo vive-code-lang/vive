@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.File.Index
 namespace ViveProofs.CoreSyntax.Comments
 open Vive.Source.Comments (Region State plan step hidden inspect)
 open Vive.Source.Rows (Row)
-open Vive.Surface.Lexer (continued mayOpenBlock LineInfo lineInfo)
+open Vive.Surface.Lexer (continued mayOpenNote LineInfo lineInfo)
 open Text (Suffix window width)
 open File (Document Authored)
 
@@ -29,12 +29,12 @@ theorem group_iff (h : Authored text r) : Group text r n ↔ continued r.slice =
     obtain ⟨tail,s⟩ := h.spelling
     exact ⟨tail,s,(continued_iff s).mp (by rwa [eq])⟩
 
-def Observed (text : String) (r : Row) (table : Bool) (info : LineInfo) :=
+def Observed (text : String) (r : Row) (info : LineInfo) :=
   let start := r.slice.startPos.byteIdx
   let part := r.slice.toString.toList
-  ∃ after, Suffix text start (part ++ after) ∧ Summary part after start table info
+  ∃ after, Suffix text start (part ++ after) ∧ Summary part after start info
 
-theorem observed_iff (h : Authored text r) : Observed text r table info ↔ lineInfo r.slice table = info := by
+theorem observed_iff (h : Authored text r) : Observed text r info ↔ (lineInfo r.slice r.number).toOption.getD {} = info := by
   have eq := h.window
   constructor
   · rintro ⟨_,s,span⟩
@@ -49,8 +49,8 @@ def Covered (text : String) (number : Nat) (reg : Region) (pending : Nat) : List
   | r::rows =>
     if pending > 0 then r.number = number ∨ Covered text number reg (pending-1) rows
     else if (plan reg r).scan then
-      ∃ info, Observed text r (plan reg r).region.table info ∧
-        Covered text number ((plan reg r).region.after info) info.count rows
+      ∃ info, Observed text r info ∧
+        Covered text number (plan reg r).region info.count rows
     else Covered text number (plan reg r).region 0 rows
 
 private theorem accumulated (auth : ∀ row ∈ rows, Authored text row) (s : State) :
@@ -66,12 +66,12 @@ private theorem accumulated (auth : ∀ row ∈ rows, Authored text row) (s : St
       cases h : (plan s.region r).scan <;> simp [empty,h,observed_iff pos]
 
 def Masked (text : String) (n : Nat) := Opener text.toList ∧
-  ∃ rows stop, Document text rows stop ∧ Covered text n .core 0 rows
+  ∃ rows stop, Document text rows stop ∧ Covered text n {} 0 rows
 
 theorem hidden_iff (text : String) : (hidden text).contains n ↔ Masked text n := by
   have has := opener_iff text
   unfold hidden Vive.Source.Comments.inspect Masked
-  by_cases open_ : mayOpenBlock text 0 text.utf8ByteSize
+  by_cases open_ : mayOpenNote text 0 text.utf8ByteSize
   · rw [if_pos open_]
     obtain ⟨rows,stop,doc⟩ := Document.exists text
     have all := File.Stream.authored doc (Suffix.start text)

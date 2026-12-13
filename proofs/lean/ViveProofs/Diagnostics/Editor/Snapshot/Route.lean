@@ -12,7 +12,6 @@ open Returned
 
 open Vive.Editor
 open _root_.System (FilePath)
-open Vive.Surface (ModuleGraph)
 
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
@@ -52,11 +51,11 @@ theorem proposal {p : Proposal s params} (v : Validated p initial stop) :
   validate v.validated v.admitted
 
 theorem proposed_text (p : Proposal s params) (captured : Accepted (draft p) p.overlay library?)
-    (included : (p.doc.path,text) ∈ captured.files.texts) : text = p.proposed :=
+    (included : (p.doc.path,text) ∈ captured.files.sourceTexts) : text = p.proposed :=
   captured.ready.consistent _ included _ p.target
 
 theorem imported_buffer (p : Proposal s params) (captured : Accepted (draft p) p.overlay library?)
-    (other : p.doc.path ≠ key) (opened : s.docs[key]? = some f) (included : (key,text) ∈ captured.files.texts) :
+    (other : p.doc.path ≠ key) (opened : s.docs[key]? = some f) (included : (key,text) ∈ captured.files.sourceTexts) :
     text = f.index.doc.map.source :=
   captured.ready.consistent _ included _ ((p.others other).trans (Buffers.active opened))
 

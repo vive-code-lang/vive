@@ -61,8 +61,9 @@ fn secret() -> out:word
   return 8
 """)
     (work / "bridge.vive").write_text("pub import low (Cell as Item, make as get)\n")
-    source = r"""import bridge (
-  Item, get as left
+    source = r"""import/* selected exports */bridge (
+  Item, // a type
+  get as left
 ), "h\u{69}gh.vive" as h
 pub fn choose(x:word) -> result:word
   first:Item := left(x)?

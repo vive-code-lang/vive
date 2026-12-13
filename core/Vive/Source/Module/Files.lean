@@ -20,7 +20,10 @@ structure ReaderInputs where
   imports : Std.HashMap String Surface.Frame.Codes
 
 structure Files where
+  /-- Lexical inputs in visitation order. -/
   texts : Texts := []
+  /-- Exact spellings captured before the comment pass. -/
+  sourceTexts : Texts := texts
   dependencies : Std.HashMap String (List String) := {}
   /-- Redirected physical requests paired with their selected source or implementation. -/
   aliases : Array (String × String) := #[]
@@ -42,8 +45,6 @@ structure Files where
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
-abbrev Files.sourceTexts := Files.texts
-
 /-- Keep namespace directories when copying named imports. -/
 def Files.moduleRoots (files : Files) : Array String := Id.run do
   if files.localImports then return #[]
@@ -56,7 +57,7 @@ def Files.moduleRoots (files : Files) : Array String := Id.run do
   return roots
 
 /-- A symlink can switch between two files already in the captured texts. -/
-def Files.sourceSnapshot (files : Files) := (files.texts,files.aliases)
+def Files.sourceSnapshot (files : Files) := (files.sourceTexts,files.aliases)
 
 def Files.sourcePaths (files : Files) : Array String :=
   files.texts.foldl (fun paths row => paths.push row.1) (files.aliases.map Prod.fst)

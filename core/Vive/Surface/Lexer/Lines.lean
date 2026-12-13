@@ -6,23 +6,24 @@ import Vive.Surface.Lexer
     inside a maximal lexical span belongs to its enclosing comment. -/
 namespace Vive.Surface.Lexer
 
-@[inline] def opensBlock (source : String) (pos : Nat) := byteAt source pos == ascii '/' && byteAt source (pos+1) == ascii '*'
+@[inline] def opensNote (source : String) (pos : Nat) :=
+  byteAt source pos == ascii '/' && (byteAt source (pos+1) == ascii '*' || byteAt source (pos+1) == ascii '/')
 
 /-- Test the second byte first. Only a slash there can start an
     overlapping opener, so other misses skip both bytes. -/
-def mayOpenBlock (source : String) (pos stop : Nat) : Bool :=
+def mayOpenNote (source : String) (pos stop : Nat) : Bool :=
   scan (pos+1) (min stop source.utf8ByteSize) (Nat.min_le_right ..)
 where
   scan (i limit : Nat) (bound : limit ≤ source.utf8ByteSize) : Bool :=
     if inside : i < limit then
       let next := source.getUtf8Byte i (by omega)
-      if next == ascii '*' && source.getUtf8Byte (i-1) (by omega) == ascii '/' then true
+      if (next == ascii '*' || next == ascii '/') && source.getUtf8Byte (i-1) (by omega) == ascii '/' then true
       else if next == ascii '/' then scan (i+1) limit bound
       else scan (i+2) limit bound
     else false
   termination_by limit - i
 
-structure BlockRange where
+structure CommentRange where
   first : Nat
   stop : Nat
   deriving Inhabited
@@ -30,22 +31,20 @@ structure BlockRange where
 structure LineInfo where
   count : Nat := 0
   visible : Bool := false
-  closesTable : Bool := false
-  blocks : Array BlockRange := #[]
+  ranges : Array CommentRange := #[]
 
-def LineInfo.add (info : LineInfo) (first stop line : Nat) (text : Option String) (block : Bool) : LineInfo :=
+def LineInfo.add (info : LineInfo) (first stop line : Nat) (text : Option String) (comment : Bool) : LineInfo :=
   { count := line
     visible := info.visible || text.isSome
-    closesTable := info.closesTable || text == some "]"
-    blocks := if block then info.blocks.push ⟨first,stop⟩ else info.blocks }
+    ranges := if comment then info.ranges.push ⟨first,stop⟩ else info.ranges }
 
 /-- Inspect maximal spans through the first exposed LF. A comment
     can close on a row that opens another block comment. -/
-def inspectLine (source : String) (pos column : Nat) (info : LineInfo) : Except String LineInfo :=
+def inspectLine (source : String) (pos column : Nat) (info : LineInfo) (origin := 0) : Except String LineInfo :=
   if inside : pos < source.utf8ByteSize then
     if source.getUtf8Byte pos inside == ascii '\n' then .ok info
-    else scanStep source "" true pos info.count column inside fun i l c t =>
-      inspectLine source i.val c (info.add pos i.val l t (opensBlock source pos))
+    else scanStep source "" true pos (origin+info.count) column inside fun i l c t =>
+      inspectLine source i.val c (info.add pos i.val (l-origin) t (opensNote source pos)) origin
   else .ok info
 termination_by source.utf8ByteSize - pos
 decreasing_by have := i.property; omega
@@ -66,13 +65,13 @@ def noteRows? (row : Substring) : Option Nat := do
 def joinedRows (source : String) (pos line column : Nat) :=
   (inspectLine source pos column {count:=line}).map LineInfo.count
 
-def lineInfo (row : Substring) (table := false) :=
-  if table || mayOpenBlock row.str row.startPos.byteIdx row.stopPos.byteIdx then
-    ((inspectLine row.str row.startPos.byteIdx 1 {}).toOption).getD {}
-  else {}
+def lineInfo (row : Substring) (origin := 0) : Except String LineInfo :=
+  if mayOpenNote row.str row.startPos.byteIdx row.stopPos.byteIdx then
+    inspectLine row.str row.startPos.byteIdx 1 {} origin
+  else .ok {}
 
 /-- Number of subsequent row starts hidden by comments beginning on
     this row. Malformed spans remain the responsibility of the parser. -/
-def continued (row : Substring) := (lineInfo row).count
+def continued (row : Substring) := ((lineInfo row).toOption.getD {}).count
 
 end Vive.Surface.Lexer

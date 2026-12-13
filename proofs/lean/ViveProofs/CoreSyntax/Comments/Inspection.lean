@@ -6,32 +6,23 @@ import ViveProofs.Text.Window
 /-! Inspect one physical row through the first exposed LF. The
     mixed lexer skips quoted and commented delimiters, counts
     hidden line starts and records the ranges of complete block
-    comments. A visible closing bracket ends a family table. -/
+    comments. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Grammar.Lexer (Category select Longest Missing)
 open Text (Suffix width window)
-open Vive.Surface.Lexer (LineInfo inspectLine lineInfo opensBlock mayOpenBlock)
+open Vive.Surface.Lexer (LineInfo inspectLine lineInfo opensNote mayOpenNote)
 
-private theorem block_iff (h : Suffix s pos (c::cs)) : opensBlock s pos ↔ select true c cs = .block := by
-  have pair : opensBlock s pos ↔ c = '/' ∧ cs.head? = some '*' := pair_at h
-  rw [pair]
-  by_cases block : c = '/' ∧ cs.head? = some '*'
-  · simp [block.1,block.2,select]
-  · simp only [block,select,↓reduceIte]
-    grind
-
-def included (info : LineInfo) (pos : Nat) (kind : Category) (piece : List Char) : LineInfo :=
+def included (info : LineInfo) (pos : Nat) (c : Char) (cs piece : List Char) : LineInfo :=
   { count := info.count + piece.count '\n'
-    visible := info.visible || (kind.emitted piece).isSome
-    closesTable := info.closesTable || kind.emitted piece == some "]"
-    blocks := if kind = .block then info.blocks.push ⟨pos,pos+width piece⟩ else info.blocks }
+    visible := info.visible || ((select true c cs).emitted piece).isSome
+    ranges := if Mark c cs then info.ranges.push ⟨pos,pos+width piece⟩ else info.ranges }
 
 inductive Inspection : List Char → Nat → LineInfo → Option LineInfo → Prop
   | eof : Inspection [] pos info (some info)
   | lf : Inspection ('\n'::tail) pos info (some info)
   | fail (other : c ≠ '\n') (miss : Missing ((select true c cs).form true c) (c::cs)) : Inspection (c::cs) pos info none
   | more (other : c ≠ '\n') (best : Longest ((select true c cs).form true c) (c::cs) piece rest)
-      (live : piece ≠ []) (next_ : Inspection rest (pos+width piece) (included info pos (select true c cs) piece) result) :
+      (live : piece ≠ []) (next_ : Inspection rest (pos+width piece) (included info pos c cs piece) result) :
       Inspection (c::cs) pos info result
 
 theorem Inspection.unique (x : Inspection src pos info a) (y : Inspection src pos info b) : a = b := by
@@ -51,8 +42,8 @@ theorem Inspection.unique (x : Inspection src pos info a) (y : Inspection src po
       obtain ⟨rfl,rfl⟩ := best.unique picked
       exact ih run
 
-private theorem observed (h : Suffix s pos src) (info : LineInfo) (col : Nat) :
-    Inspection src pos info (inspectLine s pos col info).toOption := by
+private theorem observed (h : Suffix s pos src) (info : LineInfo) (col origin : Nat) :
+    Inspection src pos info (inspectLine s pos col info origin).toOption := by
   cases src with
   | nil => rw [inspectLine,dif_neg (by rw [h.empty]; omega)]; exact .eof
   | cons c cs =>
@@ -62,20 +53,21 @@ private theorem observed (h : Suffix s pos src) (info : LineInfo) (col : Nat) :
     by_cases e : c = '\n'
     · subst c; rw [if_pos rfl]; exact .lf
     rw [if_neg e]
-    let k : Grammar.Lexer.Continue LineInfo := fun i l c t => inspectLine s i c (info.add pos i l t (opensBlock s pos))
-    rcases Grammar.Lexer.scanStep_effect (path:="") (mode:=true) (line:=info.count) (col:=col) h k with
+    let k : Grammar.Lexer.Continue LineInfo := fun i l c t => inspectLine s i c (info.add pos i (l-origin) t (opensNote s pos)) origin
+    rcases Grammar.Lexer.scanStep_effect (path:="") (mode:=true) (line:=origin+info.count) (col:=col) h k with
       ⟨miss,fail⟩ | ⟨piece,rest,best,live,eq⟩
     · rw [fail]; exact .fail e miss
     · rw [eq,Grammar.Lexer.resumed]
-      let after := Grammar.Lexer.advance (.atPosition info.count col) piece
+      let after := Grammar.Lexer.advance (.atPosition (origin+info.count) col) piece
       let kind := select true c cs
-      have added : info.add pos (pos+width piece) after.line (kind.emitted piece) (opensBlock s pos) =
-          included info pos kind piece := by
-        simp only [LineInfo.add,included,after,kind,Grammar.Lexer.advance_line,Vive.Surface.Site.atPosition,block_iff h]
+      have added : info.add pos (pos+width piece) (after.line-origin) (kind.emitted piece) (opensNote s pos) =
+          included info pos c cs piece := by
+        simp only [LineInfo.add,included,after,kind,Grammar.Lexer.advance_line,Vive.Surface.Site.atPosition,
+          show opensNote s pos ↔ Mark c cs from pair_at h,Nat.add_assoc,Nat.add_sub_cancel_left]
       apply Inspection.more e best live
-      change Inspection rest _ _ (inspectLine s _ after.column (info.add _ _ after.line _ _)).toOption
+      change Inspection rest _ _ (inspectLine s _ after.column (info.add _ _ (after.line-origin) _ _) origin).toOption
       rw [added]
-      exact observed (Suffix.advance (best.split ▸ h)) _ _
+      exact observed (Suffix.advance (best.split ▸ h)) _ _ origin
 termination_by src.length
 decreasing_by
   have eq := congrArg List.length best.split
@@ -84,16 +76,17 @@ decreasing_by
   subst_vars
   omega
 
-theorem inspectLine_iff (h : Suffix s pos src) : (inspectLine s pos col init).toOption = out ↔ Inspection src pos init out :=
-  ⟨fun eq => eq ▸ observed h init col,(observed h init col).unique⟩
+theorem inspectLine_iff (h : Suffix s pos src) :
+    (inspectLine s pos col init origin).toOption = out ↔ Inspection src pos init out :=
+  ⟨fun eq => eq ▸ observed h init col origin,(observed h init col origin).unique⟩
 
-def Summary (row rest : List Char) (pos : Nat) (table : Bool) (info : LineInfo) :=
-  (table = false ∧ ¬Opener row ∧ info = {}) ∨
-  ((table = true ∨ Opener row) ∧ ∃ scan, Inspection (row ++ rest) pos {} scan ∧ info = scan.getD {})
+def Summary (row rest : List Char) (pos : Nat) (info : LineInfo) :=
+  (¬Opener row ∧ info = {}) ∨
+  (Opener row ∧ ∃ scan, Inspection (row ++ rest) pos {} scan ∧ info = scan.getD {})
 
-theorem lineInfo_iff (h : Suffix s pos (row ++ rest)) : lineInfo (window s pos row) table = info ↔
-    Summary row rest pos table info := by
-  simp only [lineInfo,Summary,window,←inspectLine_iff (col:=1) h,←mayOpenBlock_iff h]
-  cases table <;> cases mayOpenBlock s pos (pos+width row) <;> simp [eq_comm]
+theorem lineInfo_iff (h : Suffix s pos (row ++ rest)) :
+    (lineInfo (window s pos row) origin).toOption.getD {} = info ↔ Summary row rest pos info := by
+  simp only [lineInfo,Summary,window,←inspectLine_iff (origin:=origin) (col:=1) h,←mayOpenNote_iff h]
+  cases mayOpenNote s pos (pos+width row) <;> simp [eq_comm,Except.toOption]
 
 end ViveProofs.CoreSyntax.Comments

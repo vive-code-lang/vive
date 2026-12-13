@@ -147,8 +147,9 @@ text in the bound file set, with the defining file unchanged.
 through canonical path resolution, implementation selection, recursive
 imports and lexical binding. A successful result includes each root
 under its selected path, with distinct physical names. For every
-captured physical file present in the overlay, its stored text is
-the supplied text. `Capture.physical` recovers a successful public
+captured physical file present in the overlay, `sourceTexts` stores
+the supplied text. The parser uses `texts`, derived from the same
+documents by replacing slash comments in place. `Capture.physical` recovers a successful public
 `Compiler.fromFiles` check on that actual snapshot from a successful
 physical editor validation. `Accepted.buffer` identifies the open
 text in the snapshot. `Capture.validate` distinguishes a package
@@ -221,8 +222,9 @@ recover the site of each emitted instruction.
 
 `Filesystem.host` starts with the results of `Vive.Compiler.load`
 and `runHostObserved`. For a fault in a submitted module, its
-source text encodes exactly the bytes returned by the regular-file
-read at the captured path. If this file is standalone physical Core,
+`LexicalBytes` witness identifies the captured document and the exact
+bytes read at that path. `Comments.Render.at` determines each scalar
+in the parser input, preserving columns and line breaks. For standalone physical Core,
 the theorem recovers its literal fault, declared name, line and
 full diagnostic even when its imports use other source forms.
 `Filesystem.exported`, `grouped` and `marker` give the corresponding

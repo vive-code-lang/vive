@@ -10,10 +10,10 @@ open Vive.Source
 open Returned
 
 structure Extends (x y : Snapshot) : Prop where
-  added : ∃ fresh, y.texts = fresh ++ x.texts
+  added : ∃ fresh, y.sourceTexts = fresh ++ x.sourceTexts
   prepared : y.preparedFrames = x.preparedFrames
 
-theorem Extends.unchanged {x y : Snapshot} (r : y.texts = x.texts) (p : y.preparedFrames = x.preparedFrames) : Extends x y :=
+theorem Extends.unchanged {x y : Snapshot} (r : y.sourceTexts = x.sourceTexts) (p : y.preparedFrames = x.preparedFrames) : Extends x y :=
   ⟨⟨[],r⟩,p⟩
 
 theorem Extends.refl (s : Snapshot) : Extends s s := .unchanged rfl rfl
@@ -23,7 +23,7 @@ theorem Extends.trans (h : Extends x y) (next : Extends y z) : Extends x z := by
   obtain ⟨ys,b⟩ := next.added
   exact ⟨⟨ys ++ xs,by rw [b,a,List.append_assoc]⟩,next.prepared.trans h.prepared⟩
 
-theorem Extends.keep (h : Extends x y) (old : has x.texts path) : has y.texts path := by
+theorem Extends.keep (h : Extends x y) (old : has x.sourceTexts path) : has y.sourceTexts path := by
   obtain ⟨more,eq⟩ := h.added
   simp [has,eq] at *
   exact .inr old
@@ -38,10 +38,10 @@ theorem resolved (run : Returned (Snapshot.resolve base choices req site bundled
   obtain ⟨physical,_,_,run⟩ := then_.mp run
   simp only [proceed] at run
   split at run <;> obtain ⟨eq,_⟩ := given.mp run <;> cases (Prod.mk.inj eq).1
-  all_goals exact ⟨⟨rfl,rfl⟩,.unchanged rfl rfl⟩
+  all_goals exact ⟨⟨rfl,rfl,rfl⟩,.unchanged rfl rfl⟩
 
 theorem Update.edge {x y : Snapshot} (h : Update x y) (deps) : Update x {y with dependencies := deps} :=
-  ⟨h.1,h.2.added,h.2.prepared⟩
+  ⟨⟨h.1.index,h.1.source,h.1.lexical⟩,h.2.added,h.2.prepared⟩
 
 end Capture
 

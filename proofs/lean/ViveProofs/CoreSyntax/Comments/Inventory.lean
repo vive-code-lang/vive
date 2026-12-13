@@ -7,24 +7,21 @@ import ViveProofs.CoreSyntax.Comments.Ranges
 namespace ViveProofs.CoreSyntax.Comments
 open Vive.Source.Comments (plan step Region State)
 open Vive.Source.Rows (Row)
-open Vive.Surface.Lexer (BlockRange LineInfo lineInfo mayOpenBlock)
+open Vive.Surface.Lexer (CommentRange LineInfo lineInfo mayOpenNote)
 open File (Authored Document Stream)
 open Text (Suffix)
 
-def kept (reg : Region) (r : Row) (info : LineInfo) :=
-  if (plan reg r).mask then info.blocks.toList else []
-
-inductive Recorded (s : String) : Region → Nat → List Row → List BlockRange → Prop
+inductive Recorded (s : String) : Region → Nat → List Row → List CommentRange → Prop
   | done : Recorded s reg k [] []
   | covered (tail : Recorded s reg k rows spans) : Recorded s reg (k+1) (row::rows) spans
   | outside (off : (plan reg row).scan = false) (tail : Recorded s (plan reg row).region 0 rows spans) :
       Recorded s reg 0 (row::rows) spans
-  | seen (on : (plan reg row).scan) (info_ : Observed s row (plan reg row).region.table info)
-      (tail : Recorded s ((plan reg row).region.after info) info.count rows spans) :
-      Recorded s reg 0 (row::rows) (kept reg row info ++ spans)
+  | seen (on : (plan reg row).scan) (info_ : Observed s row info)
+      (tail : Recorded s (plan reg row).region info.count rows spans) :
+      Recorded s reg 0 (row::rows) (info.ranges.toList ++ spans)
 
 private theorem collect (rows : List Row) (all : ∀ r ∈ rows, Authored text r) (s : State) :
-    ∃ xs, Recorded text s.region s.remaining rows xs ∧ (rows.foldl step s).blocks.toList = s.blocks.toList ++ xs := by
+    ∃ xs, Recorded text s.region s.remaining rows xs ∧ (rows.foldl step s).ranges.toList = s.ranges.toList ++ xs := by
   induction rows generalizing s with
   | nil => exact ⟨[],.done,by simp⟩
   | cons r rows ih =>
@@ -37,10 +34,10 @@ private theorem collect (rows : List Row) (all : ∀ r ∈ rows, Authored text r
     | zero =>
       cases choice : (plan s.region r).scan
       · simp [step,k,choice] at read ⊢; exact .outside choice read
-      · have info := (observed_iff (table:=(plan s.region r).region.table) auth).mpr rfl
+      · have info := (observed_iff auth).mpr rfl
         simp only [step,k,Nat.lt_irrefl,choice,↓reduceIte] at read ⊢
         refine ⟨_,.seen choice info read,?_⟩
-        cases m : (plan s.region r).mask <;> simp [kept,m]
+        simp
 
 theorem Recorded.unique (a : Recorded s reg k rows xs) (b : Recorded s reg k rows ys)
     (all : ∀ r ∈ rows, Authored s r) : xs=ys := by
@@ -61,11 +58,11 @@ theorem Recorded.unique (a : Recorded s reg k rows xs) (b : Recorded s reg k row
       cases ((observed_iff auth).mp info).symm.trans ((observed_iff auth).mp other)
       rw [ih tail rest]
 
-def Inventory (text : String) (spans : List BlockRange) :=
+def Inventory (text : String) (spans : List CommentRange) :=
   (¬Opener text.toList ∧ spans = []) ∨
-    (Opener text.toList ∧ ∃ rows stop, Document text rows stop ∧ Recorded text .core 0 rows spans)
+    (Opener text.toList ∧ ∃ rows stop, Document text rows stop ∧ Recorded text {} 0 rows spans)
 
-theorem inventory_iff : (Vive.Source.Comments.inspect text).blocks.toList = spans ↔ Inventory text spans := by
+theorem inventory_iff : (Vive.Source.Comments.inspect text).ranges.toList = spans ↔ Inventory text spans := by
   have has := opener_iff text
   unfold Vive.Source.Comments.inspect Inventory
   by_cases h : Opener text.toList

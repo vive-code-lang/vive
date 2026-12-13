@@ -61,7 +61,7 @@ Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and tes
 
 ### Write indented blocks
 
-Indent the body of a function, branch or loop. Use `return x` to exit with a value. Omit braces, semicolons, `end` and the colon after `if`.
+Start declarations in column 1. Indent each body. Use `#` or `//` for line comments and `/* ... */` for block comments. Use `return x` to exit with a value. Omit braces, semicolons, `end` and the colon after `if`.
 
 Beside `units.vive` (§13), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 

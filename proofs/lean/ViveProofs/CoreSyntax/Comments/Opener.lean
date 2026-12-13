@@ -3,18 +3,18 @@ import Vive.Surface.Lexer.Lines
 import ViveProofs.Grammar.Lexer.Ascii
 import ViveProofs.Text.Encoding
 
-/-! The byte search guarding multiline comment inspection. Both
+/-! The byte search guarding slash comment inspection. Both
     delimiter bytes are ASCII, so a match lies at two complete
     scalar positions in the tested interval. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Text (Suffix width)
-open Vive.Surface.Lexer (byteAt ascii mayOpenBlock)
+open Vive.Surface.Lexer (byteAt ascii mayOpenNote)
 
 inductive Opener : List Char → Prop where
-  | here : Opener ('/' :: '*' :: after)
+  | here (mark : c = '*' ∨ c = '/') : Opener ('/' :: c :: after)
   | skip (h : Opener cs) : Opener (c :: cs)
 
-private abbrev pair := Vive.Surface.Lexer.opensBlock
+private abbrev pair := Vive.Surface.Lexer.opensNote
 private def Bytes (s : String) (pos stop : Nat) := ∃ j, pos ≤ j ∧ j+1 < stop ∧ pair s j
 
 private theorem skipped (miss : ¬pair s pos) : Bytes s pos stop ↔ Bytes s (pos+1) stop := by
@@ -25,8 +25,8 @@ private theorem skipped (miss : ¬pair s pos) : Bytes s pos stop ↔ Bytes s (po
   · rintro ⟨j,lo,hi,ok⟩; exact ⟨j,by omega,hi,ok⟩
 
 private theorem scan (pos : Nat) (bound : stop ≤ s.utf8ByteSize) :
-    mayOpenBlock.scan s (pos+1) stop bound ↔ Bytes s pos stop := by
-  rw [mayOpenBlock.scan]
+    mayOpenNote.scan s (pos+1) stop bound ↔ Bytes s pos stop := by
+  rw [mayOpenNote.scan]
   by_cases inside : pos+1 < stop
   · rw [dif_pos inside]
     have at_ (i : Nat) (h : i < s.utf8ByteSize) : s.getUtf8Byte i h = byteAt s i := by
@@ -49,8 +49,8 @@ private theorem scan (pos : Nat) (bound : stop ≤ s.utf8ByteSize) :
     · rintro ⟨_,lo,hi,_⟩; omega
 termination_by stop-pos
 
-private theorem byte_search (pos : Nat) : mayOpenBlock s pos stop ↔ Bytes s pos stop := by
-  rw [mayOpenBlock,scan]
+private theorem byte_search (pos : Nat) : mayOpenNote s pos stop ↔ Bytes s pos stop := by
+  rw [mayOpenNote,scan]
   constructor
   · rintro ⟨j,lo,hi,hit⟩; exact ⟨j,lo,by omega,hit⟩
   · rintro ⟨j,lo,hi,hit⟩
@@ -59,9 +59,15 @@ private theorem byte_search (pos : Nat) : mayOpenBlock s pos stop ↔ Bytes s po
     have star := (Bool.and_eq_true_iff.mp hit).2
     simp [byteAt,inside,ascii] at star
 
-theorem pair_at (h : Suffix s i (c :: cs)) : pair s i ↔ c = '/' ∧ cs.head? = some '*' := by
-  rw [pair,Vive.Surface.Lexer.opensBlock,h.byte]
-  exact h.pair_eq (by decide) (by decide) (by decide)
+def Mark (c : Char) (cs : List Char) := c = '/' ∧ (cs.head? = some '*' ∨ cs.head? = some '/')
+instance : Decidable (Mark c cs) := by unfold Mark; infer_instance
+
+theorem pair_at (h : Suffix s i (c :: cs)) : pair s i ↔ Mark c cs := by
+  rw [pair,Vive.Surface.Lexer.opensNote,h.byte]
+  have block := h.pair_eq (a:='/') (b:='*') (by decide) (by decide) (by decide)
+  have line := h.pair_eq (a:='/') (b:='/') (by decide) (by decide) (by decide)
+  simp only [Bool.and_eq_true] at block line
+  simp only [Bool.and_eq_true,Bool.or_eq_true,Mark,and_or_left,block,line]
 
 private theorem beyond (h : Suffix s i (c :: cs)) (later : i < j) (m : pair s j) : i+c.utf8Size ≤ j := by
   by_cases done : i+c.utf8Size ≤ j
@@ -86,29 +92,29 @@ private theorem detected (h : Suffix s i (xs ++ rest)) (found : Bytes s i (i + w
       obtain ⟨rfl,next⟩ := (pair_at h).mp hit
       cases xs with
       | nil => exact (Nat.lt_irrefl _ hi).elim
-      | cons x xs => cases Option.some.inj next; exact .here
+      | cons x xs => exact .here (by simpa using next)
     · have small := beyond h (by omega) hit
       exact .skip (ih h.tail ⟨j,small,by simpa [Nat.add_assoc] using hi,hit⟩)
 
 private theorem present (h : Opener xs) (start : Suffix s i (xs ++ rest)) : Bytes s i (i + width xs) := by
   induction h generalizing i with
-  | here =>
-    refine ⟨i,Nat.le_refl _,?_,(pair_at start).mpr ⟨rfl,rfl⟩⟩
+  | @here c _ mark =>
+    refine ⟨i,Nat.le_refl _,?_,(pair_at start).mpr ⟨rfl,by simpa using mark⟩⟩
     rw [Text.width_cons,Text.width_cons]
     have := '/'.utf8Size_pos
-    have := '*'.utf8Size_pos
+    have := c.utf8Size_pos
     omega
   | skip _ ih =>
     obtain ⟨j,lo,hi,eq⟩ := ih start.tail
     exact ⟨j,by omega,by simpa [Nat.add_assoc] using hi,eq⟩
 
-theorem mayOpenBlock_iff (h : Suffix s i (part ++ rest)) : mayOpenBlock s i (i + width part) ↔ Opener part := by
+theorem mayOpenNote_iff (h : Suffix s i (part ++ rest)) : mayOpenNote s i (i + width part) ↔ Opener part := by
   rw [byte_search]
   exact ⟨detected h,fun m => present m h⟩
 
-theorem opener_iff (text : String) : mayOpenBlock text 0 text.utf8ByteSize ↔ Opener text.toList := by
+theorem opener_iff (text : String) : mayOpenNote text 0 text.utf8ByteSize ↔ Opener text.toList := by
   have h : Suffix text 0 (text.toList ++ []) := by simpa using Suffix.start text
-  have := mayOpenBlock_iff h
+  have := mayOpenNote_iff h
   rw [Nat.zero_add] at this
   exact this
 

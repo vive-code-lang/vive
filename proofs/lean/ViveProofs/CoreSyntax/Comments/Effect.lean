@@ -1,19 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Comments.Text
 
-/-! Pointwise effect of the template view. A scalar within a selected
+/-! Pointwise effect of the lexical view. A scalar within a selected
     range becomes a space, except for LF. Every other scalar retains
     its exact spelling at its original scalar index. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Text (width)
-open Vive.Surface.Lexer (BlockRange)
+open Vive.Surface.Lexer (CommentRange)
 open Vive.Source.Comments (blank inspect)
 
-def InRange (spans : List BlockRange) (pos : Nat) := ∃ r ∈ spans, r.first ≤ pos ∧ pos < r.stop
+def InRange (spans : List CommentRange) (pos : Nat) := ∃ r ∈ spans, r.first ≤ pos ∧ pos < r.stop
 
 instance : Decidable (InRange spans pos) := by unfold InRange; infer_instance
 
-def shownAt (ranges : List BlockRange) (pos : Nat) (c : Char) := if InRange ranges pos then blank c else c
+def shownAt (ranges : List CommentRange) (pos : Nat) (c : Char) := if InRange ranges pos then blank c else c
 
 private def draw (f : Nat → Char → Char) (pos : Nat) : List Char → List Char
   | [] => []
@@ -94,19 +94,19 @@ theorem Render.at (h : Render pos ranges (before++c::rest) output) :
   rw [←pointwise h,draws,List.getElem?_append_right (by simp [draw_length])]
   simp [draw_length,draw]
 
-theorem view (s : String) : Render 0 (Vive.Source.Comments.inspect s).blocks.toList s.toList
-    ((Vive.Source.Comments.inspect s).templateText s).toList := by
-  obtain ⟨_,items,h⟩ := (templateText_iff (src:=s)).mp rfl
+theorem view (s : String) : Render 0 (Vive.Source.Comments.inspect s).ranges.toList s.toList
+    ((Vive.Source.Comments.inspect s).render s).toList := by
+  obtain ⟨_,items,h⟩ := (render_iff (src:=s)).mp rfl
   rwa [inventory_iff.mpr items]
 
 theorem coordinates (s : String) :
-    let text := (Vive.Source.Comments.inspect s).templateText s
+    let text := (Vive.Source.Comments.inspect s).render s
     text.length = s.length ∧ text.toList.map (· == '\n') = s.toList.map (· == '\n') :=
   ⟨(view s).length,(view s).breaks⟩
 
 theorem scalar (input : s.toList = before ++ c :: rest) :
-    ((Vive.Source.Comments.inspect s).templateText s).toList[before.length]? =
-      some (shownAt (Vive.Source.Comments.inspect s).blocks.toList (width before) c) := by
+    ((Vive.Source.Comments.inspect s).render s).toList[before.length]? =
+      some (shownAt (Vive.Source.Comments.inspect s).ranges.toList (width before) c) := by
   have spec := view s
   rw [input] at spec
   simpa using spec.at

@@ -20,7 +20,7 @@ inductive Trivia : List Char → Nat → Prop
 private theorem visible (kind : Category) (piece : List Char) : (kind.emitted piece).isSome = kind.visible := by
   cases kind <;> rfl
 
-private theorem unseen : (included info pos kind piece).visible = false ↔ info.visible = false ∧ kind.visible = false := by
+private theorem unseen : (included info pos c cs piece).visible = false ↔ info.visible = false ∧ (select true c cs).visible = false := by
   simp [included,visible]
 
 private theorem Inspection.quiet (h : Inspection xs pos info result) (eq : result = some final)
@@ -40,7 +40,7 @@ private theorem Trivia.inspect {info : LineInfo} (h : Trivia xs n) (blank : info
   | eof => exact ⟨_,.eof,blank,rfl⟩
   | lf => exact ⟨_,.lf,blank,rfl⟩
   | @more c cs piece rest n ne quiet best move tail ih =>
-    obtain ⟨out,read,no,eq⟩ := ih (pos:=pos+width piece) (info:=included info pos (select true c cs) piece)
+    obtain ⟨out,read,no,eq⟩ := ih (pos:=pos+width piece) (info:=included info pos c cs piece)
       (unseen.mpr ⟨blank,quiet⟩)
     exact ⟨out,.more ne best move read,no,by simpa [included,Nat.add_assoc] using eq⟩
 

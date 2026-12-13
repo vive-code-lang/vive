@@ -118,11 +118,11 @@ the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
 
-`Comments.mayOpenBlock_iff` specifies the byte search for `/*` as
+`Comments.mayOpenNote_iff` specifies the byte search for `/*` and `//` as
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
 maximal lexical spans through the last continued row. `Comments.hidden_iff`
 characterizes which one-based rows the import and declaration prepasses
-skip inside comments in recognized Surface regions. `Comments.spans_iff`
+skip inside comments. Literal assembly rows keep their marker text. `Comments.spans_iff`
 recovers the contiguous source span and original line number read by
 private parameter inference for each visible row.
 For an indented logical declaration, `Logical.indexed_iff` recovers

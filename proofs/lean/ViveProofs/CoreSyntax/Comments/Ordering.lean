@@ -8,9 +8,9 @@ import ViveProofs.CoreSyntax.Comments.Position
 namespace ViveProofs.CoreSyntax.Comments
 open Text (width)
 open Vive.Source.Comments (plan)
-open Vive.Surface.Lexer (BlockRange)
+open Vive.Surface.Lexer (CommentRange)
 
-def ValidRanges (s : String) (start : Nat) (ranges : List BlockRange) :=
+def ValidRanges (s : String) (start : Nat) (ranges : List CommentRange) :=
   Ordered start s.utf8ByteSize ranges ∧ ∀ r ∈ ranges, Occurs s r
 
 private def Limit (text : String) (pos next_ : Nat) := pos = 0 ∨ ∃ n, n < next_ ∧ Point text pos n
@@ -44,17 +44,14 @@ private theorem recorded (h : Recorded text reg count rows ranges)
       .inr ⟨_,by omega,end_⟩
     obtain ⟨remaining,after_⟩ := ih pos.2 next_
     have earlier := before.before start_
-    unfold kept
-    split
-    · exact ⟨(order.earlier earlier).append remaining,List.forall_mem_append.mpr ⟨valid,after_⟩⟩
-    · exact ⟨remaining.earlier (by omega),after_⟩
+    exact ⟨(order.earlier earlier).append remaining,List.forall_mem_append.mpr ⟨valid,after_⟩⟩
 
 theorem Inventory.valid (h : Inventory text spans) : ValidRanges text 0 spans := by
   rcases h with ⟨_,rfl⟩ | ⟨_,_,_,doc,found⟩
   · exact ⟨Nat.zero_le _,by simp⟩
   · exact recorded found (positioned doc) (.inl rfl)
 
-theorem intervals (text : String) : ValidRanges text 0 (Vive.Source.Comments.inspect text).blocks.toList :=
+theorem intervals (text : String) : ValidRanges text 0 (Vive.Source.Comments.inspect text).ranges.toList :=
   (inventory_iff.mp rfl).valid
 
 end ViveProofs.CoreSyntax.Comments

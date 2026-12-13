@@ -50,12 +50,14 @@ open scoped Vive.Analysis.IOOrder in
 def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (context : ImportContext := {}) : IO Snapshot := do
   if prior.seen.contains path.toString then return prior
-  let source ← Snapshot.fetch path supplied context.site
+  let raw ← Snapshot.fetch path supplied context.site
   let key := path.toString
+  let source ← IO.ofExcept (Comments.read key raw)
   let preamble ← IO.ofExcept (ImportHeader.read key source)
   let imports := preamble.items ++ providerImports context.providers
   let mut input := {prior with
     seen := prior.seen.insert key, texts := (key,source) :: prior.texts,
+    sourceTexts := (key,raw) :: prior.sourceTexts,
     preambles := prior.preambles.insert key preamble,
     localImports := prior.localImports && imports.all (fun dep => siblingFile dep.label)}
   for dep in imports do
@@ -81,7 +83,7 @@ def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices 
   for path in paths do
     let (resolved, root) ← snapshot.resolve choices (dir / path) none
     snapshot ← Snapshot.visit root resolved overlay choices {providers}
-  return {snapshot with texts := snapshot.texts.reverse}
+  return {snapshot with texts := snapshot.texts.reverse, sourceTexts := snapshot.sourceTexts.reverse}
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (modules : ExportIndex := {})

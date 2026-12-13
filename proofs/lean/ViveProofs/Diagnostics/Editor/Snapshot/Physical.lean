@@ -31,17 +31,18 @@ structure Accepted (doc : Document) (tab : Table) (library? : Option FilePath :=
   selection : ∃ u, Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList tab) u providers initial
   load : Returned (Vive.Source.loadEntry doc.path tab.toList providers) initial files final_
   directory : FilePath
-  ready : Loaded tab {} directory [doc.path] files.texts
+  ready : Loaded tab {} directory [doc.path] files.sourceTexts
+  lexical : files.texts = rendered files.sourceTexts
   program : Checked
   admission : Vive.Compiler.fromFiles files = .ok program
 
 theorem Accepted.buffer {s : Server} (h : Accepted doc s.texts library?) (key : String) (active : s.docs[key]? = some f)
-    (captured : (key,value) ∈ h.files.texts) : value = f.index.doc.map.source :=
+    (captured : (key,value) ∈ h.files.sourceTexts) : value = f.index.doc.map.source :=
   h.ready.consistent _ captured _ (Buffers.active active)
 
 theorem Accepted.root (h : Accepted doc tab library?) :
     ∃ u key v text, Returned (Vive.Surface.ModuleGraph.overlayPath (h.directory / FilePath.mk doc.path)) u key v ∧
-      (key.toString,text) ∈ h.files.texts ∧ provided tab key.toString text := by
+      (key.toString,text) ∈ h.files.sourceTexts ∧ provided tab key.toString text := by
   obtain ⟨path,⟨a,real,b,lookup_,orig⟩,present⟩ := h.ready.requested _ List.mem_cons_self
   simp [choose] at orig
   cases orig
@@ -53,8 +54,8 @@ private theorem finish {library? : Option FilePath}
     (a : Returned (Vive.Source.loadEntry doc.path tab.toList providers) u files v)
     (read : files.modules = .ok units) (parse : Vive.Frontend.declarations units = .ok ds)
     (checked : Vive.Core.check ds.program = .ok output) : Nonempty (Accepted doc tab library?) := by
-  obtain ⟨dir,_,_,input⟩ := loadEntry a
-  refine ⟨⟨providers,_,_,_,⟨_,selected⟩,a,_,input.overlay,output,?_⟩⟩
+  obtain ⟨dir,_,_,input,lexical⟩ := loadEntry a
+  refine ⟨⟨providers,_,_,_,⟨_,selected⟩,a,_,input.overlay,lexical,output,?_⟩⟩
   simp [Vive.Compiler.fromFiles,Vive.Compiler.check,read,parse,checked,bind,Except.bind,pure,Except.pure]
 
 theorem physical (run : Returned (Vive.Editor.physical doc tab library?) u idx v) (admitted : idx.error = none) :

@@ -1,4 +1,5 @@
 """Check fields, generic signatures and generated frame statements."""
+import json
 import subprocess
 
 from caller import BIN, run, run_cases
@@ -97,69 +98,43 @@ pub fn probe(n:word):word => forward(n)?
 
 def embedded_markers(work):
     source = work / 'markers.vive'
-    source.write_text("/*\npub fn hidden()\n  return\n*/\n")
+    source.write_text('pub/* Unfinished\nimport "missing.vive"\n')
     rejected = subprocess.run([BIN/'vive', 'check', source], text=True, capture_output=True)
-    assert rejected.returncode == 1 and "markers.vive:1: expected" in rejected.stderr.splitlines()[0], rejected.stderr
-    source.write_text("""// Expose the first real declaration after both kinds of slash note.
-/*
-import missing.vive
-fn hidden
-*/
-proc value in val end:word result?:word ok = result err =
-  surface\t{
-    /* The next line belongs to this comment.
-end
-    */
-    return
-end
-    ;
-  } # done
-end # next procedure
+    assert rejected.returncode == 1 and "markers.vive:1:4: S_SYNTAX: unterminated block comment" in rejected.stderr, rejected.stderr
+    source.write_text("""// Comments apply to declarations as well as their bodies.
+pub/* α */fn value(end:word):word
+  return end +% ("/*".len -% b"//".len)
 
-proc physical in val end:word result?:word ok = result err =
-  surface\tframe {
-    return ok(result =
-end
-    );
-  }
+pub proc physical in val end:word result?:word ok = result err = // an empty refusal
+  set/* words */result end # // /*
+  return ok
 end
 
-fragment Complete()
-  return ok(result = end);
+fragment Complete(syntax x)
+  return x
 
-proc generated in val end:word result?:word ok = result err =
-  surface\tframe {
-    /* These rows are hidden from import, family and header discovery.
-import missing.vive
+pub fn generated(end:word):word
+  /* Hide these lines from import, template and header discovery.
+import "missing.vive"
   expand Missing()
-family Broken
 fragment Bad
-instantiate Nothing
-codes Fake lookup missing
-static for name in nowhere
 fn broken
-proc broken
-signature bad
-    */
-    expand Complete()
-  }
-end
+  */
+  expand Complete(end)
 
-private fn adjust(edit x)
+fn adjust(edit x:word)
 /* The closing row also contains a live update.
-private fn adjust(garbage)
-import missing.vive
+fn adjust(garbage)
+import "missing.vive"
   */ x +%= 3
 
-proc inferred in val x:word value?:word ok = value err =
-  set value x
-  call adjust value -> good bad
-good:
-  return ok
-bad:
-  return err
-end
+pub fn inferred(x:word):word
+  n := x
+  adjust(edit n)?
+  return n
 """)
+    snapshot = json.loads(subprocess.check_output([BIN/'declarations', '--sources', source]))
+    assert dict(snapshot['sources'])[str(source.resolve())] == source.read_text()
     identity = [(7, 7), (2**64 - 1, 2**64 - 1)]
     run_cases(source, value=identity, physical=identity, generated=identity,
               inferred=[(4, 7), (2**64 - 1, 2)])

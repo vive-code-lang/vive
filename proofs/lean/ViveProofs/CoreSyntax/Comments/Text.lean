@@ -1,19 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Comments.Ordering
 
-/-! Render ordered template comments as spaces. Intervening and
+/-! Render ordered slash comments as spaces. Intervening and
     trailing source spans are exact copies of their Unicode scalars,
     and line breaks within each comment remain at their positions. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Text (Suffix width)
-open Grammar.Lexer (Block Longest)
-open Vive.Surface.Lexer (BlockRange)
+open Vive.Surface.Lexer (CommentRange)
 open Vive.Source.Comments (State blank blanks appendSpan)
 
-inductive Render : Nat → List BlockRange → List Char → List Char → Prop
+inductive Render : Nat → List CommentRange → List Char → List Char → Prop
   | tail : Render start [] rest rest
   | mask (from_ : span.first = start + width gap) (stop : span.stop = span.first + width piece)
-      (comment : Longest Block (piece++rest) piece rest) (next_ : Render span.stop spans rest after_) :
+      (comment : Comment (piece++rest) piece rest) (next_ : Render span.stop spans rest after_) :
       Render start (span::spans) (gap ++ (piece ++ rest)) (gap ++ (piece.map blank ++ after_))
 
 theorem valid_render (ok : ValidRanges text start spans) (src : Suffix text start chars) :
@@ -48,7 +47,7 @@ private theorem remaining (src : Suffix s start rest) : s.extract ⟨start⟩ s.
   change s.extract ⟨start⟩ ⟨s.utf8ByteSize⟩ = _
   rw [src.size,h.extract]
 
-private theorem appendSpan_eq {span : BlockRange} (src : Suffix text start (gap ++ (piece ++ rest)))
+private theorem appendSpan_eq {span : CommentRange} (src : Suffix text start (gap ++ (piece ++ rest)))
     (begin : span.first = start+width gap) (stop : span.stop = span.first+width piece) :
     appendSpan text (start,acc) span = (span.stop,acc ++ String.mk gap ++ String.mk (piece.map blank)) := by
   unfold appendSpan
@@ -66,11 +65,11 @@ private theorem Render.complete (h : Render start ranges chars shown) (src : Suf
     apply congrArg String.mk
     simp
 
-theorem Render.shown (s : State) (h : Render 0 s.blocks.toList src.toList out) : s.templateText src = String.mk out := by
-  unfold State.templateText
+theorem Render.shown (s : State) (h : Render 0 s.ranges.toList src.toList out) : s.render src = String.mk out := by
+  unfold State.render
   split
   · rename_i empty
-    have nil : s.blocks.toList = [] := by simpa using empty
+    have nil : s.ranges.toList = [] := by simpa using empty
     rw [nil] at h
     cases h
     rfl
@@ -79,7 +78,7 @@ theorem Render.shown (s : State) (h : Render 0 s.blocks.toList src.toList out) :
     simp only [String.empty_append] at complete
     exact complete
 
-theorem templateText_iff : (Vive.Source.Comments.inspect src).templateText src = out ↔
+theorem render_iff : (Vive.Source.Comments.inspect src).render src = out ↔
     ∃ ranges, Inventory src ranges ∧ Render 0 ranges src.toList out.toList := by
   let s := Vive.Source.Comments.inspect src
   constructor

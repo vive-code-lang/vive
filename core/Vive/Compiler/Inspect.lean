@@ -145,6 +145,7 @@ def atSite (files : Source.Files) (p : Checked) (name selector : String)
   let site ← point sources p name selector
   let admit : String → Result Checked := fun line => do
     let (path,changed) ← site.replaceLine line
+    let changed ← Source.Comments.read path changed
     let texts := files.texts.map fun (f,t) => (f, if f == path then changed else t)
     let input : Source.Files := {texts, dependencies := files.dependencies}
     fromFiles (← input.bindFrameImports)
