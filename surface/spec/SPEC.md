@@ -6002,7 +6002,7 @@ The C provider may call back zero or more times on the calling thread. It must r
 Use `emit-core-export` to produce Core source for one entry, or `emit-core-exports` to produce a group. A native consumer selects a C symbol and ABI when it admits the resulting Core. For a packaged native library, see [S-BUILD-004](#s-build-004) and the [build guide](../BUILDING.md).
 
 <a id="s-export-001"></a>
-**S-EXPORT-001 - Named callable modules.** `--entry` selects the public declaration. By default the emitted Core procedure keeps its name. A distinct `--export-name` adds a forwarding tail call with the same frame. The bare name must match `[A-Za-z_][A-Za-z_0-9-]*` and avoid local and imported public procedure names. A generic alias inherits the original type parameters and bounds. An explicit parameter list must match the original. Existing private names in other files do not reserve a public export.
+**S-EXPORT-001 - Named callable modules.** `--entry` selects the public declaration. By default the emitted Core procedure keeps its name. A distinct `--export-name` adds a forwarding tail call with the same frame. The bare name must match `[A-Za-z_][A-Za-z_0-9-]*` and be available in the emitted module. A qualified import leaves the bare names of its members available. A generic alias inherits the original type parameters and bounds. An explicit parameter list must match the original. Existing private names in other files do not reserve a public export.
 
 <!-- vive:run -->
 ```sh
@@ -6463,7 +6463,7 @@ mode mismatch identifies the formal and the required argument form.
 #### Integer inputs and results in JSON
 
 <a id="s-tool-001"></a>
-**S-TOOL-001 - Typed Reference calls.** File and package `run --entry` commands bind live inputs in declaration order. A normal return gives `status: "ok"` and `result`. An ordinary refusal gives `status: "err"`, `result: null` and any refusal payload in `error`. One value appears directly. Several appear in declared exit order as an array. An empty success gives `[]`. On either exit, named inline edits appear in `edits`. A worker fault gives `status: "trap"` and exit status 1. The `mutableBytes` arrays show completed external writes in argument order, including writes before a fault.
+**S-TOOL-001 - Typed Reference calls.** File and package `run --entry` commands bind live inputs in declaration order. A file lists public procedure re-exports under their selected names in `api`. A typed call, fixed-input build or callable export by that name selects the same defining procedure through any intermediate selections. A normal return gives `status: "ok"` and `result`. An ordinary refusal gives `status: "err"`, `result: null` and any refusal payload in `error`. One value appears directly. Several appear in declared exit order as an array. An empty success gives `[]`. On either exit, named inline edits appear in `edits`. A worker fault gives `status: "trap"` and exit status 1. The `mutableBytes` arrays show completed external writes in argument order, including writes before a fault.
 
 The following encodings apply at every nesting level.
 

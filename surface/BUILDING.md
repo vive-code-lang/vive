@@ -31,7 +31,11 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. For example, the [private forwarding client](tests/operations/split/forwarding-candidate.vive) reports `S_LIBRARY` at `finish` without its [owned-read provider](../core/bench/resource/owned-read/protocol.vive). The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
 
 Use `./vive run FILE --entry NAME --inputs VALUE...` to call a checked entry.
-The same command accepts a [package](#call-a-package-function-by-its-declared-types)
+Choose a public name from `./vive api FILE`. If the file declares
+`pub import "steps.vive" (next as advance)`, use `--entry advance` for
+`run`, `build` or `emit-core-export`. In a library bundle use
+`--entries advance`. Each call reaches `next` in its defining file.
+The typed `run` command accepts a [package](#call-a-package-function-by-its-declared-types)
 or an archive. Arguments follow the declaration order. Check `status` even when
 the command exits 0.
 

@@ -92,7 +92,8 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
                     core_admission=response.get('core_admission','not-run'),entries=products,**revision_scope(graph.root))
     if bundle:
         manifest['core_module'] = 'exports.vive'
-        files['exports.vive'] = ''.join('import ' + p['core'] + '\n' for p in products)
+        files['exports.vive'] = ''.join(
+            f'pub import "{p["core"]}" as _unit{ix} ({p["core_entry"]})\n' for ix, p in enumerate(products))
     plan = dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=response.get('bindings',{}))
     if isinstance(library, ProviderSnapshot):
         plan['provider'] = library

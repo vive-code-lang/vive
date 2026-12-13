@@ -1,4 +1,5 @@
 """Reference execution and publication of fixed-input programs."""
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,43 @@ pub fn change(edit count:i16, b:bool) -> yes:i16 ! no:i16
                     report = json.loads(subprocess.check_output(cmd))
                     self.assertEqual(report['status'], status)
                     self.assertEqual([r['word'] for r in report['rows']], words)
+
+    def test_file_reexports_retain_the_defining_worker(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            (root / "digit.vive").write_text("""pub domain Digit = 0..=9
+pub fn square(x:Digit):word
+  return word(x) * word(x)
+pub fn other():word
+  return 7
+""")
+            (root / "middle.vive").write_text('pub import "digit.vive" (square as next, Digit as Count)\n')
+            src = root / "root.vive"
+            src.write_text('pub import "middle.vive" (next as choose, Count as Number)\n'
+                           'pub fn bundle_entry_0(x:word):word\n  return x + 1\n')
+            api = json.loads(subprocess.check_output([ROOT / "vive", "api", src]))
+            roles = {f["name"]: f["frame"] for f in api["functions"]}
+            self.assertEqual(set(roles), {"choose", "bundle_entry_0"})
+            self.assertIn("x:Number", roles["choose"])
+            args = [src, "--entry", "choose", "--inputs", "5"]
+            self.assertEqual(json.loads(subprocess.check_output([ROOT / "vive", "run", *args]))["result"], 25)
+            caller = root / "bound.vive"
+            subprocess.check_output([ROOT / "vive", "emit-core", *args, "-o", caller])
+            self.assertEqual(json.loads(subprocess.check_output([ROOT / "vive", "run", caller, "--observe"]))
+                             ["rows"][0]["word"], 25)
+            libdir = root / "library"
+            subprocess.check_output([ROOT / "vive", "build-lib", src, "--entries", "choose", "bundle_entry_0",
+                                     "-o", libdir])
+
+            class Result(ctypes.Structure):
+                _fields_ = [("ok", ctypes.c_bool), ("value", ctypes.c_uint64)]
+
+            lib = ctypes.CDLL(str(libdir / "libvive.so"))
+            for fn, expected in ((lib.vive_choose, 25), (lib.vive_bundle_entry_0, 6)):
+                fn.restype = Result
+                out = fn(ctypes.c_uint64(5))
+                self.assertTrue(out.ok)
+                self.assertEqual(out.value, expected)
 
     def test_closed_main_keeps_its_rows_and_receipts(self):
         with tempfile.TemporaryDirectory() as cwd:
