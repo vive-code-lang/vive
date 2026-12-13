@@ -414,6 +414,9 @@ A private alias applies to `signature` inside your file.
 For a declaration family whose generated inputs omit their types, check
 `roles.default` and `roles.named` on the family’s API entry. These
 types and the `arithmetic` mode come from the family’s defining file.
+If a parameter default reads a code, `constants` gives its value.
+For example, `ViewHeapSort` in `std.view_sort` defaults to
+`HeapTies::KeepEqual`, whose value is 0.
 
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or

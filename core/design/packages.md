@@ -4098,6 +4098,9 @@ when its file supplies a default type or names with declared types.
 Each named role records its input type, edit permission, any field selection
 and the type available to body locals, if any. For example, changing
 `places: u16` to `places: u32` widens an unannotated generated input.
+A template’s `constants` records scalar code reads in its parameter
+defaults. Changing a private tag used as a default or adding a member
+to a family whose length sets an array size can change existing calls.
 If a signature, typed fragment input, captured role, alias or visible field reaches
 a type with no exported spelling, `referencedTypes` reports
 its accessible shape under the checked identity. For example, a caller can

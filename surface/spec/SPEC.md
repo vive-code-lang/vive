@@ -231,8 +231,11 @@ object gives the captured default place type and named input roles,
 including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
-spelling. Syntax parameters keep their own names. Types
-reached through these declarations contribute to the module fingerprint.
+spelling. Syntax parameters keep their own names. A template’s
+optional `constants` object maps literal scalar code reads in parameter
+defaults to their values, including masks, column cells and family lengths.
+These values and the types reached through the declarations contribute
+to the module fingerprint.
 
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the

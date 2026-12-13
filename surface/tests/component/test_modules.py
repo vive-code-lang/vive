@@ -252,6 +252,22 @@ pub family Typed name
         self.assertNotEqual(new['fingerprint'], old['fingerprint'])
         self.assertEqual(request('run', **call)['observation']['result'], 70000)
 
+    def test_template_defaults_read_private_code_values_and_lengths(self):
+        decl = """codes Bounds = End=3 Other=7
+pub fragment Assign(place dst, input:word=(Bounds::End+Bounds.len))
+  dst = input
+"""
+        shared = dict(path='root.vive', files={'data.vive': decl})
+        query = dict(shared, source='pub import data (Assign)')
+        call = dict(shared, entry='answer', source='import data (Assign)\npub fn answer():word\n'
+                    '  n := 0\n  expand Assign n\n  return n\n')
+        old = request('api', **query)['fingerprint']
+        for change, value in ((decl.replace('7', '8'), 5), (decl.replace('3', '4'), 6),
+                              (decl.replace(' Other=7', ''), 4)):
+            shared['files']['data.vive'] = change
+            self.assertEqual(request('run', **call)['observation']['result'], value)
+            self.assertEqual(request('api', **query)['fingerprint'] == old, value == 5)
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'
