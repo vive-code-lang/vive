@@ -20,7 +20,7 @@ def resultHead (ts : Array Token) (i : Nat) :=
 -- how to group them after substitution.
 private def cellPart (word : String) :=
   let c := word.front
-  c.isAlphanum || c == '_' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']' || word == ".."
+  c.isAlphanum || c == '_' || c == '`' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']' || word == ".."
 
 /-- The site moves with its physical row under static expansion and
     keeps the width of its authored spelling. -/
@@ -29,24 +29,22 @@ def seam (ts : Array Token) (i : Nat) :=
   let prev := ts[i-1]!
   (t.line != prev.line || Column.separated ts i) && cellPart t.text && cellPart prev.text
 
-/-- Ordinary bodies pass through without materializing a new stream. -/
-def active (ts : Array Token) : Bool := Id.run do
-  let mut depth := 0
-  let mut results := false
-  for i in [:ts.size] do
-    let t := ts[i]!
-    -- A single marked operand ending at a separator needs no expansion.
-    let marked := transferWord ts[i-1]!.text
-    if marked && !ts[i+1]?.any (fun next => next.text == "," || next.text == ")") then return true
-    if depth == 0 then
-      if t.line != ts[i-1]!.line then results := false
-      if resultHead ts i then
-        results := true
-        continue
-    if t.text == "(" then depth := depth+1
-    else if t.text == ")" then depth := depth-1
-    else if !marked && (depth > 0 || (results && !resultHead ts (i-1))) && seam ts i then return true
-  return false
+/-- Inspect only possible gaps in calls and results. A single marked
+    operand ending at a separator needs no expansion. -/
+def active (ts : Array Token) (i depth := 0) (results := false) : Bool :=
+  if h : i < ts.size then
+    let t := ts[i]
+    let prev := ts[i-1]
+    let marked := transferWord prev.text
+    let results := results && (depth != 0 || t.line == prev.line)
+    if marked && !ts[i+1]?.any (fun next => next.text == "," || next.text == ")") then true
+    else if t.text == "(" then active ts (i+1) (depth+1) results
+    else if t.text == ")" then active ts (i+1) (depth-1) results
+    else if depth == 0 && resultHead ts i then active ts (i+1) depth true
+    else if !marked && (depth != 0 || (results && !resultHead ts (i-1))) && seam ts i then true
+    else active ts (i+1) depth results
+  else false
+termination_by ts.size - i
 
 abbrev reserved := Column.reserved
 
@@ -62,15 +60,21 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
     | .results line => t.line != line || [";","<dedent>","\n","<eof>","else"].contains t.text ||
         (t.text == "or" && ts[i+1]?.any (·.text == "return"))
 
-/-- Simple payloads use the static row reader. -/
+def placeWord (word : String) := placeName word || word.front == '`'
+
+/-- Logical places use contextual names. The static row grammar supplies
+    literal cells, code values and indices. -/
 def payload : Parse Unit := do
   let t ← peek
   if reserved t.text then syntaxError t "expected a positional cell"
-  let value ← Family.value
-  discard (referenceFields value)
+  if placeWord t.text then
+    discard take
+    discard (Family.qualified (← dottedFields identifier t.text) false)
+  else
+    discard (referenceFields (← Family.value))
 
 def Group.named (g : Group) (ts : Array Token) (i : Nat) :=
-  (g matches .arguments) && operandLabelAt ts i && ts[i]?.any (fun t => Identifier.valid t.operandName.text)
+  (g matches .arguments) && operandLabelAt ts i && ts[i]?.any (fun t => Identifier.valid t.operandName.unquoted.text)
 
 /-- The ordinary range reader keeps `.. item` together. A following
     `name:` starts an override, so its preceding range is bare. -/
@@ -126,7 +130,7 @@ def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   | _ => scope
 
 def called (prev : String) :=
-  prev != "fn" && (placeName prev || prev.front == '`' || prev == "." || prev == ">" || prev == ">>")
+  prev != "fn" && (placeWord prev || prev == "." || prev == ">" || prev == ">>")
 
 /-- Parentheses on a root in a place declaration or before the source
     of a traversal select fields. Subscript expressions have a fresh scope. -/
@@ -151,17 +155,17 @@ def start? (ts : Array Token) (i : Nat) (s : Scope) (top : Bool) : Option Group 
   else if top && s.selection == 0 && resultHead ts i then some (.results ts[i]!.line)
   else none
 
-def step (p : Prefix) (i : Nat) (word : String) : Prefix × Separator :=
+def step (p : Prefix) (ts : Array Token) (i : Nat) (word : String) : Prefix × Separator :=
   match p with
   | .packed (k::rest) => if k == i then (.packed rest,.comma) else (p,.none)
   | .start =>
     if word == "edit" then (.head .edit,.none)
     else if word == "move" then (.head .move,.none)
     else (.value,.none)
-  | .head m => if Identifier.valid word then (.tail m,.none) else (.value,.none)
+  | .head m => if placeWord word then (.tail m,.none) else (.value,.none)
   | .tail m =>
     if word == "." then (.head m,.none)
-    else if Identifier.valid word then (.tail m,.inherit m)
+    else if placeWord word && seam ts i then (.tail m,.inherit m)
     else (.value,.none)
   | _ => (.value,.none)
 
@@ -184,7 +188,7 @@ def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
   else if word == ")" || word == "]" then ((outer.headD {}).resume ts[i]!.line, outer.drop 1, .none)
   else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, .none)
   else
-    let (p,m) := step s.head i word
+    let (p,m) := step s.head ts i word
     ({s with head := p}, outer, m)
 
 def write (t : Token) (before : Separator) (out : Array Token) : Array Token :=

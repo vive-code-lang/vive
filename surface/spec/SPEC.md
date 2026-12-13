@@ -3872,7 +3872,9 @@ frame-value-arguments = static-elements | frame-value-argument, { ",", frame-val
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".
    A bare range may end a group or precede a labelled atom. A mode
-   change or compound operand still uses a comma. *)
+   change or compound operand still uses a comma. An access mode
+   applies to the following group of places, including quoted names
+   and places private to an expanded fragment. *)
 (* A finite operand column has at least two cells on one row,
    with a gap before each successive head. *)
 finite-name = CORE-NAME, { ".", CORE-NAME } ;
@@ -3880,7 +3882,8 @@ finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
 column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
-positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
+positional-cell = place-path, { "[", [ "@" ], ( code-name | code-number ), "]", { ".", IDENT } }
+                | family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
 argument-cell = [ place-path, ":" ], positional-cell | argument-range ;

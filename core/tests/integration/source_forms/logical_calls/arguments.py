@@ -699,6 +699,33 @@ pub fn caller a b ab -> pass delta bound
         path.write_text(source.replace("ordered x y\n  guard x < y", "ordered x\n  guard x != 0"))
         self.assert_rejected([VIVE, "check", path], "ordered expects 1 input")
 
+    def test_private_and_quoted_place_groups(self):
+        source = """record Row x:word derive copy forget
+fn bump(edit a b:word)
+  a +%= 2
+  b +%= 3
+fn digits(a b:word):word => a *% 10 +% b
+fragment Fill(place out, n)
+  a := n
+  b := n
+  bump(edit a b)?
+  out = digits(a b)?
+pub fn caller(n:word) -> first second kept:word
+  a := n
+  expand Fill(first,n)
+  row := Row(n)
+  `if` := n
+  bump(edit row.`x` `if`)?
+  second = digits(`a`: `if` b:row.`x`)?
+  return first `second` a
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 17) == (210, 219, 17)
+        self.check_framed("sourceEvaluation")
+
+        self.source.write_text(source.replace("row.`x` `if`", "row.`x``if`"))
+        self.assert_rejected([VIVE, "check", self.source])
+
     def test_range_groups(self):
         source = """places: word
 record Triple repr C a b c derive copy forget

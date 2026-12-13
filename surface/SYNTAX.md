@@ -213,7 +213,10 @@ pub fn width low high -> size
 ```
 
 `width(2 7)` returns 5. With `width(7 2)`, the test refuses and
-the caller returns 0. Use a comma around a mode or an expression,
+the caller returns 0. A leading `edit` or `move` applies to every
+place in its group. For example, `` bump(edit row.`x` `if`)? `` edits
+both places. A group inside a fragment can also use its private places.
+Use a comma when changing modes or including an expression,
 as in `update(edit buffer, start stop, x + 1)?`. In `max(x -y, 0)`
 the subtraction forms one argument. Within parentheses you can continue
 a call or a constructor on the next line. A nested group can wrap too.
