@@ -4040,7 +4040,9 @@ operations and require no additional Core instruction or native grant.
   `span`. `total(input)` refuses on unsigned overflow.
   `count(input, key)` counts matching values. Both return zero on empty
   input. `find(input, key)` returns `Some(index)` for the first match
-  relative to the view, or `None`. See [sorted search](#s-library-044)
+  relative to the view, or `None`. A subspan argument such as
+  `words.total(input[first..last])?` requires `first <= last <= input.len`.
+  Equal endpoints select an empty span. See [sorted search](#s-library-044)
   and the [scalar client](../../core/std/tests/scalars/lib.vive).
 - Compare values of the same integer domain directly with `min`, `max`,
   `==`, `<` or inclusive membership in `low..=high`.

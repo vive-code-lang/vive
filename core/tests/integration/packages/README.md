@@ -34,6 +34,7 @@ Use `./dev check packages --match mixed_check.py` to run all [mixed-language cli
 | Proposed edits and local renaming | [interop_edits.py](interop_edits.py) |
 | Exported edits, returned loans and inline workers | [interop_exports.py](interop_exports.py) |
 | Replacing a procedure implementation behind a shared interface | [interop_policies.py](interop_policies.py) |
+| Byte order, word subspans and checked writes | [interop_scalars.py](interop_scalars.py) |
 | Filtered catalogs and imported row or record templates | [interop_templates.py](interop_templates.py) |
 
 Use `./dev check packages --match scoped_imports.py` to run all [scoped import checks](scoped_imports.py). Each client keeps its source edits in order and compares cached results with a fresh check.

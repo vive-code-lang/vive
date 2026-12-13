@@ -31,6 +31,8 @@ def scalars(tmp):
 
     assert reference('lookup', 'span:3,4,4', '4')['result'] == 1
     assert reference('lookup', 'span:3,4,4', '9')['result'] == 3
+    assert reference('subtotal', 'span:99,3,4,99', '1', '3')['result'] == 7
+    assert reference('subtotal', 'span:3,4', '2', '1')['status'] == 'err'
     assert reference('flip', 'hex:010203')['mutableBytes'] == [[3, 2, 1]]
 
 

@@ -31,6 +31,9 @@ Only `Width` is available by its short name here. `wire` selects the other publi
 
 Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 
+Pass a subspan as `words.total(data[first..last])?`. The interval includes
+`first` and excludes `last`. Reversed or out-of-bounds endpoints refuse.
+
 For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)?` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
 
 The [scalar client](tests/scalars/lib.vive) writes a little-endian field, checks it by reading it back and leaves the fourth byte untouched.
