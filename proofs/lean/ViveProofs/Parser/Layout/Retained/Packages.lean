@@ -3,70 +3,26 @@ import Vive.Compiler.Correspondence.Sources.Packages
 import ViveProofs.Parser.Layout.Retained.Files
 
 /-! Package lookups select the first admitted image publishing the
-    checked worker. A logical body comes from that image's direct
-    snapshot or an indexed mixed file in the same package. -/
+    checked worker. Its direct snapshot supplies the logical body. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence
 open Vive.Compiler.Package (Admitted)
 open Vive.Core.Result (bind_ok)
 
-def Indexed (a : Admitted) (file proc : String) (s : Frame.Source) :=
-  ∃ index, a.sources.index? = some index ∧
-    ∃ input ∈ index.units.toList, ∃ unit, input.framed = some unit ∧
-      ∃ info, a.sources.infos.find? (·.disk == input.disk) = some info ∧
-        ∃ ctx, info.names a.sources.scope = .ok ctx ∧ file = ctx.owner.package ++ "/" ++ input.disk ∧
-          Registered unit file proc s
-
-def PackageEntry (read : SnapshotReader) (a : Admitted) (file proc : String) (s : Frame.Source) :=
-  (∃ text, a.sources.direct[file]? = some text ∧ read text file proc s) ∨ Indexed a file proc s
-
-abbrev PackageBody := PackageEntry FromText
+def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
+  ∃ text, a.sources.direct[file]? = some text ∧ FromText text file proc s
 
 private theorem package_read {lookup : SourceLookup}
-    (ok : packageSource names (PackageSources.of names schemas a) proc lookup = .ok (some (.framed worker)))
+    (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some (.framed worker)))
     (same : bare worker = bare s) : PackageBody a lookup.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
   split at ok
   · rename_i doc found
     obtain ⟨source,_,mem,made⟩ := document_source found
-    obtain ⟨_,read,ok⟩ := bind_ok ok
-    cases ok
-    rw [made] at read
-    exact .inl ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload read same⟩
-  · obtain ⟨_,_,ok⟩ := bind_ok ok
-    split at ok
-    · rename_i readers prepared
-      change a.sources.index?.map (packageReaders names schemas a) = some readers at prepared
-      obtain ⟨index,found,rfl⟩ := Option.map_eq_some.mp prepared
-      dsimp only [packageReaders,Readers.of] at ok
-      split at ok
-      · cases ok
-      obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨reader,mapped,ok⟩ := bind_ok ok
-      cases reader with
-      | none => cases ok
-      | some reader =>
-        dsimp only [Vive.Core.deferredIndex,Thunk.get,Thunk.mk] at mapped
-        unfold Except.map at mapped
-        split at mapped
-        · cases mapped
-        rename_i choice picked
-        obtain ⟨unit,selected,rfl⟩ := Option.map_eq_some.mp (Except.ok.inj mapped)
-        rw [selected] at picked
-        obtain ⟨listed,path⟩ := named_entry picked
-        simp only [packageFrames,List.mem_filterMap] at listed
-        obtain ⟨input,mem,selected⟩ := listed
-        obtain ⟨pending,stored,selected⟩ := Option.bind_eq_some.mp selected
-        obtain ⟨info,located,selected⟩ := Option.bind_eq_some.mp selected
-        obtain ⟨ctx,named,selected⟩ := bind_ok (Option.some.inj selected)
-        cases selected
-        obtain ⟨authored,hit,ok⟩ := bind_ok ok
-        split at ok <;> cases ok
-        have origin := (Option.some.inj path).symm
-        exact .inr ⟨index,found,input,mem,pending,stored,info,located,ctx,named,origin,
-          origin ▸ (registered hit).atWorker same⟩
-    · cases ok
+    rw [made] at ok
+    exact ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload ok same⟩
+  · cases ok
 
 def publisher (sources : List Admitted) (name : String) :=
   sources.find? fun a => a.product.image.members.any (·.signature.name == name)
