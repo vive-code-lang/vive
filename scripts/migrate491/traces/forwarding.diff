@@ -12,7 +12,7 @@
 +  let roles := fields.map fun field =>
 +    let name := key field
 +    (name, if overrides.any (·.1.text == name) then some "" else changed field name)
-+  let location := Lean.toJson (file, site.line, site.column)
++  let location := Lean.Json.mkObj [("argument", Lean.toJson (file, site.line, site.column))]
 +  "VIVE491 " ++ (Lean.Json.arr #[.str "forwarding", location, Lean.toJson (kind, roles)]).compress
 +
  /-- A source group is a set of visible input places. Both call readers

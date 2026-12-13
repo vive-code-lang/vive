@@ -1,0 +1,30 @@
+places: word
+fn next(edit n:word):word
+  n += 1
+  return n
+fn keep_count(edit data:mutbytes, n:word) -> saved:word
+  data[0] = n
+  return n
+
+fragment Advance destination
+  destination = next(..)?
+fragment Adjust step=1 local increment
+  increment := n + step
+  n = increment
+fragment Save step bias
+  invoke keep_count dst[1,1] .. ?
+  saved += step + bias
+fragment Outer
+  expand Advance total
+  expand Save(.., 3)
+
+fn main():word
+  dst:u8[2] := ..0
+  n := 8
+  step := 4
+  let total saved:word
+  expand Adjust
+  expand Adjust(..)
+  expand Outer
+  guard dst[1] == n
+  return n * 100 + total * 10 + saved

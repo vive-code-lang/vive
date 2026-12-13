@@ -35,7 +35,7 @@ private def argumentOrigins (files : Source.Files) : Json := Id.run do
 
 private def slot (s : Core.Slot) : Json :=
   Json.mkObj [("name",toJson s.name), ("type",toJson s.ty.spelling), ("live",toJson s.live),
-              ("roots",toJson s.roots)]
+              ("roots",toJson s.roots), ("at",toJson s.location)]
 
 private def proc (p : Core.Proc) : Json :=
   let body := p.body.map fun ln =>

@@ -206,6 +206,9 @@ def observe_project(path: Path, draft: Path, features=()):
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
                 proc["origin"] = locate(proc["origin"])
+                for slot in proc["args"] + proc["locals"]:
+                    if slot["at"]:
+                        slot["at"] = locate(slot["at"])
                 for op in proc["body"]:
                     op["location"] = locate(op["location"])
             for origin in info["bindings"]["origins"]:
@@ -233,6 +236,8 @@ def observe_project(path: Path, draft: Path, features=()):
             continue
         if home.is_relative_to(draft):
             continue
+        if name == "fragment_use":
+            payload[1][0] = locate(payload[1][0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)

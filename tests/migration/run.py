@@ -18,6 +18,7 @@ OUTCOMES = {
     "bindings": 524,
     "braced": 83,
     "call_order": 11,
+    "captures": 1561,
     "collections": 65,
     "columns": 1135,
     "conditions": 30,
@@ -71,7 +72,7 @@ def packages(work, draft, vive):
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
-    (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n")
+    (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
@@ -82,7 +83,7 @@ def packages(work, draft, vive):
                                   "fn main():word\n"
                                   '  n := ascii_decimal("36", ceiling()?)?\n'
                                   "  invoke bump n y ?\n"
-                                  "  Twice y\n"
+                                  "  seen := 0\n  Twice y\n  guard seen == 1\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"
                                   "  return read(edit value)?\n")
     if main(["--write", str(app)], draft=draft, vive=vive):
@@ -305,6 +306,25 @@ pub fn main():word
     assert run(vive, "run", path, "--entry", "main")["result"] == 3
 
 
+def fragment_range(path, draft, vive):
+    # A range written inside the fragment changed scope. The same expression
+    # supplied by its caller retains that caller's scope.
+    src = (HERE / "captures.vive491").read_text()
+    src = src.replace("Advance destination", "Advance n destination")
+    src = src.replace("expand Advance total", "expand Advance step total")
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    args = ["--write", str(path)]
+    path.write_text(src)
+    assert run(old, "run", path, "--entry", "main")["value"] == 1561
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == src
+    src = src.replace("destination\n  destination = next(..)?", "destination term\n  destination = term")
+    src = src.replace("expand Advance step total", "expand Advance step total (next(..)?)")
+    path.write_text(src)
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 1561
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
@@ -323,6 +343,7 @@ def check(draft, vive):
         packed_family(path, draft, vive)
         implicit_result(path, draft, vive)
         case_call(path, draft, vive)
+        fragment_range(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)

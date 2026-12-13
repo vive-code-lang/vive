@@ -9,7 +9,7 @@ import sys
 import tempfile
 import tomllib
 
-from . import (assignments, builtins, byte_index, call_order, calls, collections, conditions, forwarding, imports,
+from . import (assignments, builtins, byte_index, call_order, calls, captures, collections, conditions, forwarding, imports,
                interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
                products, providers, returns, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
@@ -41,6 +41,7 @@ def propose(paths, draft, features=(), libraries=()):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
+    captures.rewrite(files)
     for src in files.values():
         modules = rewrite(src)
         if manifests and modules:
