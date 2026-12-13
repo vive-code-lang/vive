@@ -1,6 +1,6 @@
-import @LIB@
+import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, @RESERVE@)
 
-private proc reserve_work in seq:Deque<@T@> extra:word turns:word ok = err =
+proc reserve_work in seq:Deque<@T@> extra:word turns:word ok = err =
   locals item:@T@ i:word
   eq turns 0 -> reserve exchange
 reserve:
@@ -22,7 +22,7 @@ refused:
   return err
 end
 
-proc bench_reserve in out:mutbytes n:word cap:word pivot:word extra:word turns:word result?:word ok = result err =
+pub proc bench_reserve in out:mutbytes n:word cap:word pivot:word extra:word turns:word result?:word ok = result err =
   locals seq:Deque<@T@> view:ref<Deque<@T@>> item:@T@ i:word tag:word tail:word actual:word at:word
   call deque_init<@T@> seq cap else failed
   set i 0

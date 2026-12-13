@@ -1,9 +1,11 @@
-import ../../std/deque_search.vive
-import ../../std/deque_shrink.vive
+import std.deque_search (deque_binary_search)
+import std.deque_storage (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_reserve_exact)
+import std.owned_deque (deque_resize_words)
+import std.deque_shrink (deque_shrink_to_fit)
 
 # Seed a sorted ring at each possible split. Exact growth may leave an odd
 # capacity for the following resize, push, shrink and search operations.
-private proc seed in q:Deque<word> n:word pivot:word ok = err =
+proc seed in q:Deque<word> n:word pivot:word ok = err =
   locals i:word item:word
   set i 0
 next:
@@ -26,7 +28,7 @@ done:
   return ok
 end
 
-private proc extend in q:Deque<word> cap:word n:word mode:word ok = err =
+proc extend in q:Deque<word> cap:word n:word mode:word ok = err =
   locals target:word item:word repeated:word
   set repeated 1000
   eq mode 0 -> fit growth
@@ -62,7 +64,7 @@ refused:
   return err
 end
 
-proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
+pub proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
   locals q:Deque<word> view:ref<Deque<word>> key:word needle:ref<word> actual:word pos:word found:word len:word at:word item:word
   call deque_init<word> q cap else refused
   call seed q n pivot else discard

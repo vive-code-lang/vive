@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, DequeDrain, DequeRun, deque_append, deque_capacity_ref, deque_drain, deque_drain_close, deque_init, deque_insert, deque_len, deque_pop_back, deque_push_back, deque_push_front, deque_release_empty, deque_remove, deque_reserve_exact, deque_rotate_right, deque_run_len, deque_runs, deque_split_off, deque_swap)
 
-private proc fill in seq:Deque<owner> n:word pivot:word ok = err =
+proc fill in seq:Deque<owner> n:word pivot:word ok = err =
   locals i:word tag:word tail:word item:owner
   set i 0
 next:
@@ -31,7 +31,7 @@ done:
   return ok
 end
 
-private proc shape in seq:ref<Deque<owner>> capacity?:word width?:word ok = capacity width err =
+proc shape in seq:ref<Deque<owner>> capacity?:word width?:word ok = capacity width err =
   locals a:DequeRun<owner>@seq b:DequeRun<owner>@seq cap:word len:word
   call deque_capacity_ref<owner> seq cap else refused
   call deque_runs<owner> seq a b else refused
@@ -48,7 +48,7 @@ refused:
   return err
 end
 
-private proc edit in seq:Deque<owner> n:word mode:word ok = err =
+proc edit in seq:Deque<owner> n:word mode:word ok = err =
   locals i:word j:word item:owner donor:Deque<owner> drain:DequeDrain<owner>
   eq n 0 -> done choose
 choose:
@@ -93,7 +93,7 @@ done:
   return ok
 end
 
-proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
+pub proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
   locals seq:Deque<owner> view:ref<Deque<owner>> actual:word width:word flag:word len:word at:word item:owner tag:word
   call deque_init<owner> seq cap else refused
   call fill seq n pivot else discard

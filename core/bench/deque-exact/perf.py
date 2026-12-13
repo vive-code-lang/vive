@@ -9,6 +9,8 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.bench.host_oracle import outline_worker, worker_symbol
 sys.path.insert(0,str(core/"bench/owned-vector"))
 from scoped_ir import read
 
@@ -17,8 +19,8 @@ flags=["-O3","-march=x86-64-v3"]
 labels=["spare","contiguous-one","wrapped-one","quarter-head-half","quarter-tail-half","large-growth","cycle-ends"]
 roles=["checked","geometric","previous","rust"]
 
-def run(argv):
-    p=subprocess.run(argv,text=True,capture_output=True,env=os.environ|{"LD_BIND_NOW":"1"})
+def run(argv, env=None):
+    p=subprocess.run(argv,text=True,capture_output=True,env=(env or os.environ)|{"LD_BIND_NOW":"1"})
     if p.returncode:
         raise RuntimeError((list(map(str,argv)),p.returncode,p.stdout[-350:],p.stderr[-1600:]))
     return p.stdout
@@ -35,7 +37,8 @@ def compile_rust(directory,payload,clock):
 
 def compile_vive(issuer,library,directory,payload,role):
     src=directory/"trace.vive"
-    fields=dict(LIB=os.path.relpath(library,directory),T=payload,
+    env = os.environ | {"VIVE_LIBRARY_ROOT": str(library.resolve().parent)}
+    fields=dict(T=payload,
                 RESERVE="deque_reserve_exact" if role=="checked" else "deque_reserve",
                 MAKE="set item tag",READ="set tag item")
     if payload=="owner":
@@ -46,16 +49,12 @@ def compile_vive(issuer,library,directory,payload,role):
     for key,value in fields.items(): source=source.replace("@"+key+"@",value)
     src.write_text(source)
     bins=issuer/".lake/build/bin"
-    checked=run([bins/"vive","check",src]).strip()
-    unit=run([bins/"nativeC","export",src,"bench_reserve","vive_reserve"])
-    symbol=run(["lean","--run",core/"bench/slice-match/query-only/Worker.lean",src,"bench_reserve","reserve_work"]).strip()
-    types=re.findall(r"static inline (bool|int) "+symbol+r"\(",unit)
-    assert len(types)==2 and types[0]==types[1],(symbol,types)
-    signature="static inline "+types[0]+" "+symbol+"("
-    assert unit.count(signature)==2
-    unit=unit.replace(signature,"__attribute__((noinline)) "+types[0]+" ring_work(").replace(symbol+"(","ring_work(")
+    checked=run([bins/"vive","check",src],env).strip()
+    unit=run([bins/"nativeC","export",src,"bench_reserve","vive_reserve"],env)
+    symbol=worker_symbol(issuer,src,"bench_reserve","reserve_work",env=env)
+    unit=outline_worker(unit,symbol,"ring_work")
     (directory/"unit.c").write_text(unit)
-    if types[0]=="int":
+    if "int ring_work(" in unit:
         timed,hits=re.subn(r"(int status = ring_work\([^;]+\);)",r"ring_start(); \1 ring_stop();",unit)
     else:
         timed,hits=re.subn(r"if \((ring_work\([^\n]+?\))\) goto (L\d+); goto (L\d+);",
@@ -94,7 +93,7 @@ def build(issuer,baseline,out,payload,previous_exact=False):
             libs=["-ldl","-lm","-lpthread"]
         else:
             source=baseline if role=="previous" else core
-            workers[role]=compile_vive(issuer,source/"std/owned_deque.vive",directory,payload,"checked" if exact else role)
+            workers[role]=compile_vive(issuer,source,directory,payload,"checked" if exact else role)
             ordinary,timed=directory/"ordinary.o",directory/"timed.o"
         stock=directory/"ordinary"
         run([cc,directory/"main.o",ordinary,*libs,"-o",stock])
