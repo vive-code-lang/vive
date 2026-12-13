@@ -32,48 +32,71 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
   · rintro ⟨_,⟨rfl,e⟩,eq⟩; exact ⟨eq,e⟩
   · rintro ⟨eq,e⟩; exact ⟨_,⟨rfl,e⟩,eq⟩
 
-def Input (statements : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
-  if (token s).text = "=" then
-    ∃ text, Textual (advance s) text t ∧ v = .fallback text
-  else if statements = true ∧ (token s).text = ":" then
+def Mode (k : Bool) (s : Cursor) (m : Option Frame.TemplateInput) (t : Cursor) :=
+  if k then m = Frame.DeclarationFamily.mode? (token s).text ∧
+    (if (Frame.DeclarationFamily.mode? (token s).text).isSome then advance s else s) = t
+  else m = some .text ∧ s = t
+
+private theorem mode_iff : Reads (Frame.DeclarationFamily.mode k) s m t ↔ Mode k s m t := by
+  cases k
+  · simp [Frame.DeclarationFamily.mode,Mode,eq_comm (a:=m)]
+  · cases h : Frame.DeclarationFamily.mode? (token s).text <;>
+      simp [Frame.DeclarationFamily.mode,Mode,h,and_assoc,exists_and_left,eq_comm (a:=m)] <;> exact and_comm
+
+theorem Mode.span (h : Mode k s m t) : Span s t := by
+  unfold Mode at h
+  split at h <;> rw [←h.2]
+  · split <;> first | exact .advance | exact .refl
+  · exact .refl
+
+def Input (chosen : Option Frame.TemplateInput) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
+  if chosen.isNone ∧ (token s).text = ":" then
     let x := token (advance s)
-    ∃ h : validName x.text,
-      v = .capture (if x.text == "expr" then none else some ⟨x.text,h⟩) ∧ advance (advance s) = t
-  else v = .text ∧ s = t
+    ∃ h : validName x.text, v = .capture (.value (some ⟨x.text,h⟩)) ∧ advance (advance s) = t
+  else v = chosen.getD (.capture (.value none)) ∧ s = t
 
 private theorem input_iff :
-    Reads (Frame.DeclarationFamily.formalInput kind) s v t ↔ Input kind s v t := by
-  by_cases fallback : (token s).text = "="
-  · simp [Frame.DeclarationFamily.formalInput,Input,fallback,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
-  · cases kind
-    · simp [Frame.DeclarationFamily.formalInput,Input,fallback,eq_comm (a:=v)]
-    · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
-        simp [Frame.DeclarationFamily.formalInput,Frame.DeclarationFamily.annotation,Frame.DeclarationFamily.input,
-          Frame.TemplateInput.annotated?,Input,mark,fallback,id,and_assoc,exists_and_left,eq_comm (a:=v)]
+    Reads (Frame.DeclarationFamily.formalInput chosen) s v t ↔ Input chosen s v t := by
+  cases chosen
+  · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
+      simp [Frame.DeclarationFamily.formalInput,Input,mark,id,and_assoc,exists_and_left,eq_comm (a:=v)]
+  · simp [Frame.DeclarationFamily.formalInput,Input,eq_comm (a:=v)]
+
+def Fallback (s : Cursor) (v : Option String) (t : Cursor) :=
+  if (token s).text = "=" then ∃ text, Textual (advance s) text t ∧ v = some text
+  else v = none ∧ s = t
+
+private theorem fallback_iff : Reads Frame.DeclarationFamily.fallback s v t ↔ Fallback s v t := by
+  by_cases mark : (token s).text = "=" <;>
+    simp [Frame.DeclarationFamily.fallback,Fallback,mark,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
 
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
-  ∃ u, Binder false s f.key u ∧ Input kind u f.input t
+  ∃ m p u w, Mode kind s m p ∧ Binder false p f.key u ∧ Input m u f.input w ∧ Fallback w f.default? t
 
 theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
-  rw [show Frame.DeclarationFamily.formal kind = Frame.Family.parameter false >>= fun key =>
-    Frame.DeclarationFamily.formalInput kind >>= fun v => pure ⟨key,v⟩ from rfl]
   cases f
-  simp only [Formal,reads_bind,binder_iff,input_iff,reads_pure,
-    Frame.TemplateFormal.mk.injEq]
+  simp only [Frame.DeclarationFamily.formal,Formal,reads_bind,mode_iff,binder_iff,input_iff,fallback_iff,
+    reads_pure,Frame.TemplateFormal.mk.injEq]
   constructor
-  · rintro ⟨_,u,h,_,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,h,q⟩
-  · rintro ⟨u,h,q⟩; exact ⟨_,u,h,_,t,q,⟨rfl,rfl⟩,rfl⟩
+  · rintro ⟨m,p,a,_,u,b,_,w,c,_,_,d,⟨rfl,rfl,rfl⟩,rfl⟩
+    exact ⟨m,p,u,w,a,b,c,d⟩
+  · rintro ⟨m,p,u,w,a,b,c,d⟩
+    exact ⟨m,p,a,_,u,b,_,w,c,_,t,d,⟨rfl,rfl,rfl⟩,rfl⟩
 
 theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨u,key,tag⟩ := h
-  have rest : Span u t := by
+  obtain ⟨m,p,u,w,mode,key,tag,tail⟩ := h
+  have middle : Span u w := by
     unfold Input at tag
     split at tag
-    · obtain ⟨_,text,_⟩ := tag; exact Span.advance.trans text.progress.1
-    · split at tag
-      · obtain ⟨_,_,rfl⟩ := tag; exact Span.advance.trans .advance
-      · rw [←tag.2]; exact .refl
-  exact ⟨key.span.1.trans rest, Nat.lt_of_lt_of_le key.span.2 rest.forward⟩
+    · obtain ⟨_,_,rfl⟩ := tag; exact Span.advance.trans .advance
+    · rw [←tag.2]; exact .refl
+  have rest : Span w t := by
+    unfold Fallback at tail
+    split at tail
+    · obtain ⟨_,text,_⟩ := tail; exact Span.advance.trans text.progress.1
+    · rw [←tail.2]; exact .refl
+  exact ⟨((mode.span.trans key.span.1).trans middle).trans rest,
+    Nat.lt_of_le_of_lt mode.span.forward (Nat.lt_of_lt_of_le key.span.2 (middle.trans rest).forward)⟩
 
 def Continue (paren : Bool) := if paren then Probe true "," else More
 
@@ -89,12 +112,12 @@ theorem Continue.span (h : Continue paren s b t) : Span s t := by
 
 /-- Once a parameter has a default, every later parameter has one. -/
 def Trailing (fs : List Frame.TemplateFormal) :=
-  fs.Pairwise (fun a b => (∃ src, a.input = .fallback src) → ∃ src, b.input = .fallback src)
+  fs.Pairwise (fun a b => (∃ src, a.default? = some src) → ∃ src, b.default? = some src)
 
 private theorem optional_iff (f : Frame.TemplateFormal) :
-    Frame.DeclarationFamily.optional f ↔ ∃ src, f.input = .fallback src := by
+    Frame.DeclarationFamily.optional f ↔ ∃ src, f.default? = some src := by
   unfold Frame.DeclarationFamily.optional
-  cases f.input <;> simp
+  cases f.default? <;> simp
 
 theorem trailing_iff (fs : List Frame.TemplateFormal) :
     Frame.DeclarationFamily.trailing fs ↔ Trailing fs := by
@@ -144,10 +167,10 @@ theorem formals_iff : Reads (Frame.DeclarationFamily.formals k) s ns t ↔ Forma
   · simp [Frame.DeclarationFamily.formals,FormalList,left,more_iff,More,members_iff,and_assoc,exists_and_left]
     cases more s <;> simp [members_iff]
 
-def Signature (statements : Bool) (s : Cursor) (pair : Token × Array Frame.TemplateFormal) (t : Cursor) :=
-  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList statements (afterName s) pair.2 t
+def Signature (statements assembly : Bool) (s : Cursor) (pair : Token × Array Frame.TemplateFormal) (t : Cursor) :=
+  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList (statements && !assembly) (afterName s) pair.2 t
 
-theorem signature_iff : Reads (header statements) s pair t ↔ Signature statements s pair t := by
+theorem signature_iff : Reads (header statements assembly) s pair t ↔ Signature statements assembly s pair t := by
   cases pair
   simp only [Signature,Prefix,tag,name,afterName,header,reads_bind,reads_expect,reads_identifier,reads_pure,
     Prod.mk.injEq,and_assoc,exists_and_left,exists_eq_left',formals_iff]
@@ -182,10 +205,10 @@ theorem FormalList.span (h : FormalList k s ns t) : Span s t := by
   · exact h.span
   · rw [←h.2]; exact .refl
 
-theorem Signature.span (h : Signature statements s pair t) : Span s t :=
+theorem Signature.span (h : Signature statements assembly s pair t) : Span s t :=
   afterName_span.trans h.2.2.span
 
-theorem Signature.distinct (h : Signature statements s pair t) : (pair.2.map (·.key)).toList.Nodup := h.2.2.distinct
+theorem Signature.distinct (h : Signature statements assembly s pair t) : (pair.2.map (·.key)).toList.Nodup := h.2.2.distinct
 
 def MoreLocals (s : Cursor) (more : Bool) (t : Cursor) :=
   if more then (token s).text ≠ "<eof>" ∧ ∃ comma, Probe true "," s comma t
@@ -216,10 +239,10 @@ def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (loca
      (args.toList.map (fun x => Frame.Family.unbraced x.key) ++ keys.toList.map Frame.Family.unbraced).Nodup
   else locals = none ∧ s = t
 
-def Description (stmts : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
-  ∃ u, Signature stmts s (out.1,out.2.1) u ∧ Suffix stmts out.2.1 u out.2.2 t
+def Description (stmts assembly : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
+  ∃ u, Signature stmts assembly s (out.1,out.2.1) u ∧ Suffix stmts out.2.1 u out.2.2 t
 
-private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmts) s out t ↔ Description stmts s out t := by
+private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmts assembly) s out t ↔ Description stmts assembly s out t := by
   rcases out with ⟨nm,args,locals⟩
   unfold Frame.DeclarationFamily.definition Description
   rw [reads_bind]
@@ -241,7 +264,7 @@ private theorem description_iff : Reads (Frame.DeclarationFamily.definition stmt
       · exact .inl ⟨by assumption,rfl,rfl,suffix.1.symm,suffix.2⟩
 
 def Definition (stmts assembly exported : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
-  ∃ a, Required exported "pub" s a ∧ ∃ u, Required assembly "asm" a u ∧ Description stmts u out t
+  ∃ a, Required exported "pub" s a ∧ ∃ u, Required assembly "asm" a u ∧ Description stmts assembly u out t
 
 theorem definition_iff : Reads (Frame.DeclarationFamily.reader stmts assembly exported) s out t ↔
     Definition stmts assembly exported s out t := by

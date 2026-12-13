@@ -12,7 +12,7 @@ inductive Item where
   | index
   | view (op base : String)
   | indexed (hidden : Bool) (selectItem : String → String → Read Unit)
-  | table (name offsets row : String)
+  | table (name offsets row value : String) (publish : Read Unit)
 
 structure Extent where
   first : String
@@ -34,16 +34,28 @@ private def view (site : Site) (src : Expr) : Read Extent := do
   effect site (kind ++ ".len") [stop, base]
   return ⟨"0", stop, .view kind base⟩
 
-private def table (site : Site) (key : String) (index : Expr) : Read Extent := do
+private def table (site : Site) (r : RangeSource) (key : String) (index : Expr) : Read Extent := do
   let some (.rows offsets) := (← read).source.environment.tables[key]? | throw "missing row offsets"
   let row ← word index
   let first ← temporary
   let stop ← temporary
+  let ordinal ← r.inputs.ordinal.mapM fun n => do
+    let pos ← temporary
+    effect site "set" [pos,"0"]
+    return (← introduce n.text "word",pos)
   effect site "set" [first, row]
   effect site "call" [offsets, first] .propagate
   effect site "add" [stop, row, "1"]
   effect site "call" [offsets, stop] .propagate
-  return ⟨first, stop, .table key offsets row⟩
+  let name := r.inputs.first.item.text
+  let assigned := r.inputs.first.mode == .assign
+  let value ← if assigned then temporary else introduce name "word"
+  let publish := do
+    if let some (dst,pos) := ordinal then
+      effect site "set" [dst,pos]
+      effect site "add" [pos,pos,"1"]
+    if assigned then discard <| valueInto (.name (site.token value)) (← writablePlace name)
+  return ⟨first, stop, .table key offsets row value publish⟩
 
 private inductive Items where
   | view (src : Expr)
@@ -95,22 +107,20 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
   if let .interval hi _ := extent then return ← endpoints source hi
   let bounds := extent.bounds?
   if let .index (.field (.name t) field) _ row := source then
-    if bounds.isNone && field.text == "rows" then return ← Framed.table site t.text row
+    if bounds.isNone && field.text == "rows" && (← nameType t.text).isNone then
+      return ← Framed.table site r t.text row
   match ← items ordinal first source (bounds.isSome || !companions.isEmpty) with
   | .view src => view site src
   | .indexed startOf length readFirst =>
     let (start,stop) := bounds.getD (.literalAt startOf 0,length)
-    let mut next := #[]
+    let loop ← endpoints start stop
+    let mut reads := #[readFirst]
     for (item,src) in companions do
       let .indexed _ len select ← items ordinal item src true | throw "missing companion collection"
-      next := next.push (len, select)
-    let loop ← endpoints start stop
-    if bounds.isNone then
-      for (len,_) in next do
-        effect len.site "eq" [loop.stop, ← word len] .propagate
+      if bounds.isNone then effect len.site "eq" [loop.stop, ← word len] .propagate
+      reads := reads.push select
     let readItems := fun visible counter => do
-      readFirst bounds.isSome visible counter
-      for (_,select) in next do select bounds.isSome visible counter
+      for select in reads do select bounds.isSome visible counter
     return {loop with item := .indexed ordinal.isNone readItems}
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
@@ -120,9 +130,10 @@ private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read
     if !hidden then effect site "set" [dst, index]
     selectItem dst index
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
-  | .table key _ _ =>
+  | .table key _ _ _ publish =>
     effect site "set" [dst, index]
     effect site "call" [key, dst] .propagate
+    publish
 
 def iteration (step done_ : String) (body : Read Unit) : Read Unit := scopedBody do
   modify fun s => {s with scope := {s.scope with loop := some (done_, step, markOf s.scope.closing)}}
@@ -131,9 +142,9 @@ def iteration (step done_ : String) (body : Read Unit) : Read Unit := scopedBody
 private def Extent.describe (e : Extent) (binder : Token) (visible i test deliver step done_ : String) :
     Surface.Frame.CountLoop :=
   {binder, index := i, test, advance := step, stop := done_, limit := e.stop
-   first := match e.item with | .table _ _ row => row | _ => e.first
-   body := match e.item with | .table .. => none | _ => some deliver
-   tables := match e.item with | .table key offsets _ => some (offsets, key) | _ => none
+   first := match e.item with | .table _ _ row .. => row | _ => e.first
+   body := some deliver
+   tables := match e.item with | .table key offsets .. => some (offsets, key) | _ => none
    item := match e.item with
      | .indexed true _ => none
      | .index | .indexed .. | .table .. => some (.index visible)
@@ -145,10 +156,13 @@ def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Re
   match h : rangeHead parser header with
   | .error reason => throw reason
   | .ok (binder, source) =>
-    let extent ← source.bounds site
     nested do
+      let extent ← source.bounds site
       let hidden := extent.item matches .indexed true _
-      let visible ← if hidden then temporary else introduce binder.text "word"
+      let visible ← match extent.item with
+        | .indexed true _ => temporary
+        | .table _ _ _ value _ => pure value
+        | _ => introduce binder.text "word"
       let i ← if hidden then pure visible else if extent.item matches .table .. then pure extent.first else temporary
       let test ← label
       let deliver ← label

@@ -1,24 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Issued.Bound
 import ViveProofs.Cost.Cache.Rows
-import Vive.Compiler.Package.Refinements
 
 namespace ViveProofs.Packages.Codec.Issued
 open Vive.Core
 
 open Admission Result
-open Vive.Compiler.Package (packageMemo refineMember)
-open Diagnostics.Cache (obtainProc restored)
-open Cost.Cache (refined)
-
-def Preserves (refine_ : CheckedProc → Std.HashSet String → Result CheckedProc) :=
-  ∀ q names r, refine_ q names = .ok r → r.decl = q.decl
-
-theorem ordinary : Preserves (refineMember surface types) := by
-  intro q names r ran
-  unfold refineMember at ran
-  repeat' first | split at ran | obtain ⟨_,_,ran⟩ := bind_ok ran
-  all_goals cases Except.ok.inj ran; rfl
+open Vive.Compiler.Package (packageMemo)
 
 private def flags (d : Proc) := (d.nativeLeaf,d.floatFamily)
 
@@ -44,23 +32,8 @@ private theorem elaborated {b : Body} (good : Form b.decl) : Form (b.elaborate b
   · exact .inl (leaf.trans at_)
   simpa [Body.elaborate,at_] using good.foreign
 
-private theorem cached_decl {c : Bodies} (preserved : Preserves f)
-    (done : c.cached (packageMemo identity saved f) sig (.ok b) = .ok row) : row.member.checked.decl = b.decl := by
-  rw [Cost.Cache.issued] at done
-  cases ok : refined c saved f b <;> rw [ok] at done
-  · contradiction
-  cases done
-  obtain ⟨q,got,ran⟩ := bind_ok ok
-  refine (preserved _ _ _ ran).trans ?_
-  unfold obtainProc at got
-  cases hit : restored c (packageMemo "" saved f) b <;> rw [hit] at got
-  · exact (Cost.Cache.source got).decl
-  · cases got
-    obtain ⟨_,_,rfl⟩ := Cost.Cache.restore_source hit
-    rfl
-
-theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (preserved : Preserves f) (valid : ∀ d ∈ ds, Form d)
-    (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved f)) except = .ok (procs,rows))
+theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (valid : ∀ d ∈ ds, Form d)
+    (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved)) except = .ok (procs,rows))
     (inside : row ∈ rows) : Form row.member.checked.decl := by
   let batch := prepareBodies p ds scope methods inputs
   let calls := localCalls p ds scope methods inputs
@@ -76,15 +49,15 @@ theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (preserved : Pre
   unfold read at choice
   cases ok : resolveBody p calls methods d <;> simp only [ok,Except.map] at choice
   · contradiction
-  rw [cached_decl preserved choice]
+  rw [(Cost.Cache.row_source choice).2.decl]
   exact elaborated (resolved (valid d m) ok)
 
-theorem checked {row : Row} (given : Parsed p) (preserved : Preserves f) (ok : checkPackage p supplied (packageMemo label saved f) = .ok snap)
+theorem checked {row : Row} (given : Parsed p) (ok : checkPackage p supplied (packageMemo label saved) = .ok snap)
     (hit : row ∈ snap.rows) : Form row.member.checked.decl := by
   obtain ⟨unit,_,_,run,rfl⟩ := prepared_output ok
   obtain ⟨b,bound,run⟩ := bind_ok run
   obtain ⟨⟨_,_⟩,rows,done⟩ := bind_ok run
   cases done
-  exact entries preserved (fun _ h => locals given bound h) rows hit
+  exact entries (fun _ h => locals given bound h) rows hit
 
 end ViveProofs.Packages.Codec.Issued

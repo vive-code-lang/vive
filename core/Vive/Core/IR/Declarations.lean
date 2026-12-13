@@ -64,6 +64,8 @@ structure MapSpec where
   mapper : String
   capture : Option MapCapture := none
   reverseInput : Bool := false
+  /-- Preserve the source permission when rechecking the generated loop. -/
+  spawn? : Option Bool := none
   deriving Repr, Inhabited
 
 def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input

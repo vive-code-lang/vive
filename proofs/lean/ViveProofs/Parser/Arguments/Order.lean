@@ -58,7 +58,7 @@ private theorem middle {named : α → Option (Token × α)}
 def supplied (s : State) (target : Option Vive.Source.LogicalCall) (gap : Expr) (key : String)
     (mode : Expr → String) (byValue := true) : Option Expr := do
   let label := gap.site.token key
-  let source := operandSources gap s.sourceFields target key
+  let source := operandSources gap s.inputViews.fields target key
   let value ← suppliedOperand s label source
   let requested := mode value
   let mode := operandMode source requested
@@ -124,7 +124,7 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
     intro f u x v h
     unfold selected supplied
     dsimp only at h ⊢
-    generalize suppliedOperand s (gap.site.token (key f)) (operandSources gap s.sourceFields target (key f)) = choice at h ⊢
+    generalize suppliedOperand s (gap.site.token (key f)) (operandSources gap s.inputViews.fields target (key f)) = choice at h ⊢
     cases choice with
     | none => exact (refused h).elim
     | some _ => cases h; exact ⟨rfl,rfl⟩)
@@ -147,28 +147,29 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   cases resolved
   exact order seg
 
-def framePlace (site : Token) (c : Callable) (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
-  match (inputDefaults c.frame.logical)[f.name]? with
-  | some n => some (FrameActual.defaultInput site.toSite n)
+def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callables.InputViews)
+    (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
+  match frameSources site gap c views f with
+  | some input => some input
   | none => if f.name == anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
 
-/-- Overrides keep their modes and selectors. Optional inputs use their
-    declared defaults. A vacant place can take its name from the frame. -/
+/-- Overrides keep their modes and selectors. Unspecified positions
+    use the range's source and preserve declaration order. -/
 theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
-    (ok : Reads (forwardFrame site args c) s out t) :
+    (ok : Reads (forwardFrame site args c views) s out t) :
     t = s ∧ out.length = c.frame.formals.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
-      Aligned (fun f => inputLabel (inputLabels c.frame.logical) f.name) (framePlace site c s)
+      Aligned (fun f => inputLabel (inputLabels c.frame.logical) f.name) (framePlace site gap c views s)
         ((c.frame.formals.drop pre.length).take (c.frame.formals.length - pre.length - post.length))
         (args.filterMap FrameActual.named?) ys := by
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   simp only [pure_bind] at fill
   split at fill <;> try exact (refused fill).elim
   split at fill <;> try exact (refused fill).elim
-  obtain ⟨rfl,order⟩ := aligned (pick := framePlace site c) fill (by
+  obtain ⟨rfl,order⟩ := aligned (pick := framePlace site gap c views) fill (by
     intro f u x v h
     unfold framePlace
-    generalize (inputDefaults c.frame.logical)[f.name]? = value at h ⊢
+    generalize frameSources site gap c views f = value at h ⊢
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>

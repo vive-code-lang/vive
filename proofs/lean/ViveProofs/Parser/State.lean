@@ -98,7 +98,7 @@ theorem forward : Forward := by
       ⟨expr, op, member, post, atom, arg, block, branch, stmt, from_⟩
   all_goals intros
   all_goals try parser_motion [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp,
-    Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.actualValue, Vive.Surface.Parser.projectedArgument,
+    Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument,
     Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   -- Bind the leading token before splitting a branch reader.
   all_goals try (apply Advances.bind _ _ Advances.peek; intro t)

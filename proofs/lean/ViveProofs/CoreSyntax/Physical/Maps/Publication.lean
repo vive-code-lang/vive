@@ -17,11 +17,12 @@ theorem classified (head : d.header.words = start hidden args) :
   have same : (locatedLine path d.header).words = d.header.words := rfl
   cases hidden <;> simp [Inputs.classify,Inputs.worker,Inputs.nominalHead,Declaration.words,head,same,start,pure,Except.pure,bind,Except.bind]
 
-def spec (h : MapHeader) (x : Instance) : MapSpec := {
-  input := x.2.1, separateOutput := x.2.2, mapper := h.mapper, capture := h.capture, reverseInput := h.reverseInput}
+def spec (h : MapHeader) (hidden : Bool) (x : Instance) : MapSpec := {
+  input := x.2.1, separateOutput := x.2.2, mapper := h.mapper, capture := h.capture, reverseInput := h.reverseInput,
+  spawn? := Vive.Source.spawnPermission hidden h.spawn?}
 
 def made (h : MapHeader) (path loc : String) (hidden : Bool) (x : Instance) :=
-  (spec h x).declaration x.1 path loc hidden
+  (spec h hidden x).declaration x.1 path loc hidden
 
 def Published (sets : List LayoutSet) (path : String) (location : String) (hidden : Bool) (args : List String) (procs : List Proc) :=
   ∃ h vs, HeaderForm args h ∧ Instances sets h.name h.src h.dst vs ∧

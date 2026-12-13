@@ -75,7 +75,7 @@ private theorem unique (h : Distinct ms) : Distinct (ms.map member) := by
 
 theorem available_body (ok : Returned (admitSources req deps prior overlay) u p v)
     (seen : x ∈ publication p.product c inc) : priorBody (image p.product.image) x.entry.1 = (member x.worker).body := by
-  have names_ := (Packages.Memo.coherent Packages.Memo.ordinary (Loader.admitted_product ok)).1
+  have names_ := (Packages.Memo.coherent (Loader.admitted_product ok)).1
   obtain ⟨_,workers,choose⟩ := inventory (c := c) (inc := inc) (aligned ok)
   have m : x.worker ∈ p.product.image.members := workers ▸ List.mem_map.mpr ⟨x,seen,rfl⟩
   have found := findDecl?_named (unique names_) (List.mem_map.mpr ⟨x.worker,m,rfl⟩)

@@ -8,8 +8,6 @@ USAGE = """Usage: vive COMMAND ...
   run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
-  surface run PROJECT --entry MODULE.NAME --inputs VALUE...
-                                     Call a public function or framed procedure
   run PROJECT [--bin NAME] [-- ARGS...]
   build FILE -o PATH [--entry NAME] [--inputs VALUE...] [--debug | --debug-info]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
@@ -65,11 +63,10 @@ def dispatch(args: list[str]) -> tuple[str, list[str]]:
             return "package", args[1:]
         if command in ("test", "lock", "deps"):
             return "package", args
-    value_call = explicit == "surface" and command == "run"
-    if command in _PROJECT and (explicit is None or value_call):
+    if command in _PROJECT and explicit is None:
         path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
         if path.is_dir() or path.suffix in (".toml", ".vpkg"):
-            return "package", (["--surface", *args] if value_call else args)
+            return "package", args
 
     if command in ("check", "run"):
         typed = {"--core-library", "--entry", "--inputs"} if command == "run" else {"--core-library"}

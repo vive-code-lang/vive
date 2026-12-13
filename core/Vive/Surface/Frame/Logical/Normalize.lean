@@ -10,6 +10,17 @@ namespace Vive.Surface.Frame.Logical
 def bodyMarkers := ["=", "=>"]
 def headerEnd := bodyMarkers ++ ["<eof>"]
 
+/-- An explicit mask follows the closing parenthesis of the entry list. -/
+def hasMasks (ts : Array Token) (start : Nat) : Bool := Id.run do
+  let mut depth := 0
+  for i in [start:ts.size] do
+    let word := ts[i]!.text
+    if word == "(" then depth := depth + 1
+    if word == ")" then
+      depth := depth - 1
+      if depth == 0 then return ts[i+1]?.any (·.text == "ok")
+  return false
+
 def nameIndex (tokens : Array Token) :=
   let i := if tokens[0]?.any (·.text == "pub") then 1 else 0
   if tokens[i]?.any (·.text == "policy") then i+2 else i+1
@@ -163,7 +174,7 @@ termination_by ts.size - i
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarker ts i word (!g.inputs) (g.inputs && (g.names || g.closed)) ||
-    (g.inputs && endInputs word))
+    (g.inputs && endInputs word) || (word == "ok" && ts[i-1]?.any (·.text == ")")))
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then

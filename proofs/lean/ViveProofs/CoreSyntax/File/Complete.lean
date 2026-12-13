@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Headers.Frame
     and all body routes operate on the same indexed document, with
     family expansion and remapping at the specified boundaries. -/
 namespace ViveProofs.CoreSyntax.File
-open Vive.Source (parseCore needsFrameImports frameHeaders prepareFrame embeddedBodies FrameSource FrameInterface Module)
+open Vive.Source (parseCore needsFrameImports frameHeaders prepareFrame FrameSource FrameInterface Module)
 open Headers (Bound Prepared frameHeaders_iff prepareFrame_iff)
 open Header (bind_iff)
 
@@ -48,22 +48,9 @@ theorem parseCore_complete (text : String) : parseCore text file imports = .ok m
   · rintro ⟨p,seed,w⟩
     exact ⟨p,seed,(prepared_iff seed.ready).mpr w⟩
 
-/-- The source-format dispatcher chose the physical reader. -/
-theorem parse_complete (physical : Vive.Surface.Frame.isModule text = false) (raw : Vive.Source.isSurface text = false) :
-    Vive.Source.parse text file = .ok m ↔ Complete text file {} m := by
-  simpa [Vive.Source.parse,physical,raw] using (parseCore_complete (file := file) (imports := {}) (m := m) text)
-
-/-- Capturing braced bodies directly from an unexpanded text uses
-    the imported names for header resolution and retains the body
-    tokens alongside their original positions. -/
-theorem embeddedBodies_iff (text file : String) (scope : FrameInterface) :
-    embeddedBodies text file scope = .ok (m,saved) ↔
-      ∃ p, Bound text (some file) false ⟨scope.calls.nominals,scope.inputs?⟩ id p scope.codes ∧ Mixed text (some file) scope p true m saved := by
-  simp only [embeddedBodies,bind_iff,frameHeaders_iff]
-  constructor
-  · rintro ⟨p,h,body⟩
-    exact ⟨p,h,(coreBodies_iff h.recorded.aligned).mp body⟩
-  · rintro ⟨p,h,body⟩
-    exact ⟨p,h,(coreBodies_iff h.recorded.aligned).mpr body⟩
+/-- Every standalone source uses these same header and body walks. -/
+theorem parse_complete (text : String) :
+    Vive.Source.parse text file = .ok m ↔ Complete text file {} m :=
+  parseCore_complete text
 
 end ViveProofs.CoreSyntax.File

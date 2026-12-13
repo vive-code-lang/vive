@@ -82,10 +82,11 @@ theorem bodyMarker_iff : bodyMarker? ts r = some i ↔ FirstMarker ts r (bareInp
 
 def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
   BodyMark ts (!st.inputs) (st.inputs && (st.names || st.closed)) i st.nesting t.text ∨
-    (st.nesting = 0 ∧ st.inputs ∧ t.text ∈ ["->","!"])
+    (st.nesting = 0 ∧ st.inputs ∧ t.text ∈ ["->","!"]) ∨
+    (st.nesting = 0 ∧ t.text = "ok" ∧ word ts (i-1) = some ")")
 
 theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
-  simp [completes,End,←marker_iff,endInputs,and_or_left]
+  simp [completes,End,←marker_iff,endInputs,and_or_left,word_test,or_assoc]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i

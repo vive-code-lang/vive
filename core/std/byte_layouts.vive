@@ -1,31 +1,31 @@
 # Named cell layouts and order tags used in public maps.
 static for width in [16 24 32 48 64]
-  type LE{width} = bytes<u{width}le>
-  type BE{width} = bytes<u{width}be>
+  pub type LE{width} = bytes<u{width}le>
+  pub type BE{width} = bytes<u{width}be>
   layouts U{width}Order l:u{width}le b:u{width}be
 
 static for width in [32 64]
-  type LEF{width} = bytes<f{width}le>
-  type BEF{width} = bytes<f{width}be>
+  pub type LEF{width} = bytes<f{width}le>
+  pub type BEF{width} = bytes<f{width}be>
 
 # Packed little-endian cells, in order of increasing byte width.
-codes LECells columns width:u8 mask:u64
+pub codes LECells columns width:u8 mask:u64
   u8 1 u8.max
   u16le 2 u16.max
   u32le 4 u32.max
   u64le 8 u64.max
 
 # Select one packed layout by its width in bytes. Other widths skip the body.
-fragment SelectLECell size cell width mask supported
+pub fragment SelectLECell syntax size syntax cell syntax width syntax mask syntax supported
   static for cell width mask in LECells
     static if supported
       if size == width
         ..body
 
-fragment LECellWhere size:expr cell width mask supported
+pub fragment LECellWhere size syntax cell syntax width syntax mask syntax supported
   expand SelectLECell ..
     ..body
 
-fragment LECell size:expr cell width mask
+pub fragment LECell size syntax cell syntax width syntax mask
   expand SelectLECell .. true
     ..body

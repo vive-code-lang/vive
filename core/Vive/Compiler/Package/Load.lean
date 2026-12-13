@@ -3,36 +3,10 @@ import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Sources
 import Vive.Compiler.Package.Promises
-import Vive.Compiler.Package.Refinements
-import Vive.Core.DeferredIndex
 
-/-! Admit captured modules and check their contracts, effects and expansion reads. -/
+/-! Admit captured modules and publish their declared interfaces. -/
 namespace Vive.Compiler.Package
 open Lean Core
-
-/-- A package template precedes a public file re-export. Retain the
-    spellings that a new package template could shadow after expansion. -/
-private def missingTemplates (r : SourceRequest) (files : Source.Files) : Std.HashSet String := Id.run do
-  if r.imports.isEmpty then return {}
-  let some env := files.texts.findSome? (fun (file,_) => files.frameImports[file]?) | return {}
-  let edges := (env.calls.fileScope.map (·.publicImports.get.edges)).getD {}
-  if edges.isEmpty then return {}
-  let exposed := edges.fold (init := ({} : Std.HashSet String)) fun paths _ deps => paths.insertMany deps
-  let mut names : Std.HashSet String := {}
-  for file in exposed do
-    names := names.insertMany (files.frameImports.getD file {}).ownInputs.keys
-  for (name,group) in env.published.candidates.get do
-    if group.any (exposed.contains ·.file) then names := names.insert name
-  for (name,_) in r.templateImports.getD [] do names := names.erase name
-  return names
-
-/-- A Core implementation may rename the slots of a typed interface.
-    Resolve edit positions after expanding logical parameters into carriers. -/
-def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat) :=
-  p.signatures.fold (init := {}) fun edits name call =>
-    let positions := call.frame.formals.zipIdx.filterMap fun (f,i) =>
-      if call.mode f == .edit then some i else none
-    if positions.isEmpty then edits else edits.insert name positions
 
 /-- Discover calls from computed tables after expansion and name resolution.
     The usual checker handles unresolved calls and indirect selections. -/
@@ -54,21 +28,6 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
-/-- Spawn permissions depend on the published ABI. Only hand-written Core
-    needs to reconstruct SSA to prove its entry and return ranges. -/
-private def checkModuleContracts (image : Unit) (deps : List Unit)
-    (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
-  let sigs := deferredIndex fun _ =>
-    SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
-  for m in image.members do
-    let some body := m.body | continue
-    let d := body.decl
-    if m.abi.parallel then
-      if let some c := contracts[d.name]? then
-        unless c.spawn do throw s!"{d.location}: {c.site} requires a spawn effect"
-    unless surface.contains d.name do
-      checkRefinements (body.open sigs.get) contracts
-
 /-- Display the source identity of a packaged type on refusal. Only replace
     complete identifiers belonging to the loaded modules. -/
 private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String) : String := Id.run do
@@ -87,22 +46,14 @@ private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String)
       word := ""
   return out ++ names.getD word word
 
-/-- The package builder and editor admit the same units and check the same
-    refinements. Only an editor supplies an overlay and retains located syntax. -/
+/-- The package builder and editor admit the same units. Only an editor
+    supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
-  let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
-  let missing := if editor then {} else missingTemplates r files
-  let infos := prepared.infos.toList
-  let rules := prepared.rules
-  let origins := Std.HashMap.ofList (infos.flatMap fun input =>
-    input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
-  let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
-  let contracts := Analysis.toMap rules fun c => (c.name,c)
-  let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
-  let refine := refineMember surface contracts
-  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
-    (editPositions prepared) (r.dataSymbols.getD []) dep source headers summaries
+  let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
+  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
+    prepared.origins prepared.hidden (r.dataSymbols.getD [])
+    dep source headers summaries
   let report := nominalDiagnostic prepared.scope
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
@@ -113,14 +64,15 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
         let more ← supply wanted
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
-  unless rules.isEmpty do
-    IO.ofExcept (checkModuleContracts result.image deps surface contracts)
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
-    IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
+    let units := result.image :: deps
+    let published := Promises.publish r.identity (prepared.scope.modules.toList.map Prod.snd)
+      (units.flatMap (·.members)) (units.flatMap fun u => u.headers.flatMap (·.declarations.toList)) (units.flatMap (·.slices))
+    IO.ofExcept ((Promises.check published expected).mapError fun err => s!"{path}: {err}")
   let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
-  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,missing⟩
+  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
     (overlay : Option (Std.HashMap String String) := none) (openTables? : Option OpenTables := none) : IO Admitted := do

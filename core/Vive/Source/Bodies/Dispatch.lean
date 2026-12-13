@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
-import Vive.Source.Braced
 import Vive.Source.LocalNames
 import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Family.Directive
@@ -26,31 +25,28 @@ abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 
 inductive Directive where
-  | surface (owner : Declaration)
   | instructions (owner : Declaration)
   | metadata
   | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical (header : Surface.Frame.Logical.Header)
   | fileGroup
-  | quotedImport
+  | moduleHeader
 
 def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
-    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice && !decl.isTypedAssembly then
-      return some (.surface decl)
     if AssemblyText.header slice && decl.words.head? == some "asm" then
       return some (.instructions decl)
   else
     if surfaceNotes then
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if fileGroupDirective slice then return some .fileGroup
-    if (RowHead.after? slice.trimLeft "import").any (·.front == '"') then return some .quotedImport
+    if RowHead.begins slice ["module"] then return some .moduleHeader
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
-  if current.isNone && logicalHead slice then
+  if current.isNone then
     return match headers[row.number]? with
       | some header => some (.logical header)
       | none => none

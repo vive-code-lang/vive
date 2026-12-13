@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Lemmas
 import ViveProofs.Packages.Promises.Change
 
 /-! A contract publishes a set of serialized open obligations and a

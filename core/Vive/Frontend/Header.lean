@@ -165,6 +165,6 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
            origin, isPrivate, bounds := declaration.bounds,
            floatFamily := declaration.floatFamily, valueInputs,
            takenInputs? := signature.logical.map (·.consumed),
-           requiredReadOnly := signature.requiredReadOnly, spawn? := signature.spawnBound isPrivate }
+           requiredReadOnly := signature.requiredReadOnly, spawn? := Source.spawnPermission isPrivate signature.spawn? }
 
 end Vive.Frontend.Header

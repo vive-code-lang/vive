@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Framed.Headers
-import ViveProofs.Parser.Layout.Retained.Physical
+import ViveProofs.Parser.Layout.Retained.Replay
 
 /-! Locate the defining framed body behind a member of the selected
     instance graph. Lookup follows its original definition name, then
@@ -13,15 +13,12 @@ open Parser.Layout
 open Vive.Core (Checked CheckedProc)
 open Vive.Compiler.Package (Admitted)
 
-def FileDefinition (read : Retained.SnapshotReader) (files : Vive.Source.Files) (input : Checked) (n : String) (s : Frame.Source) :=
-  ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ proc, Retained.Requested n s proc ∧ Retained.FileEntry read files q.decl.origin proc s
+def InFile (files : Vive.Source.Files) (input : Checked) (n : String) (s : Frame.Source) :=
+  ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ proc, Retained.Requested n s proc ∧ Retained.FileBody files q.decl.origin proc s
 
-def PackageDefinition (read : Retained.SnapshotReader) (units : List Admitted) (input : Checked) (n : String) (s : Frame.Source) :=
+def InPackage (units : List Admitted) (input : Checked) (n : String) (s : Frame.Source) :=
   ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ a, Retained.publisher units n = some a ∧
-    ∃ proc, Retained.Requested n s proc ∧ Retained.PackageEntry read a q.decl.origin proc s
-
-abbrev InFile := FileDefinition Retained.FromText
-abbrev InPackage := PackageDefinition Retained.FromText
+    ∃ proc, Retained.Requested n s proc ∧ Retained.PackageBody a q.decl.origin proc s
 
 def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (n : String) (s : Frame.Source) :=
   ∃ inst raw, Selection.instanceOf named n = some inst ∧ at_ inst.name raw ∧ s = raw.specialize inst.types
@@ -32,13 +29,6 @@ def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (
 theorem located_header (retained : Retained.FromText text file proc raw)
     (selected : s = {raw with inst := args}) :
     ∃ r h, Retained.AuthoredAt text file (h.collections s.environment.codes s.environment.shapes text.names.types) r h s.body := by
-  subst s
-  exact retained.authored
-
-theorem located_payload (retained : Retained.Payload snap file proc raw)
-    (selected : s = {raw with inst := args}) :
-    (∃ r h, Retained.AuthoredAt snap file (h.collections s.environment.codes s.environment.shapes snap.names.types) r h s.body) ∨
-      Retained.AtBlock snap file s := by
   subst s
   exact retained.authored
 
@@ -127,11 +117,10 @@ theorem package_definition {whole : Whole.Certificate (packageCatalog units inpu
   ⟨package_source found logical,interpreted c hit found⟩
 
 /-- A selected lexical worker has an authored parent block in the
-    actual input. This covers logical rows, embedded physical frame
-    blocks and registered bodies of prepared mixed modules. -/
+    actual input. -/
 theorem file_frame {whole : Whole.Certificate (fileCatalog files input) v} (c : Certificate whole)
     (hit : c.meaning.findProc? n = some q) (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s)) :
-    Located (FileDefinition Retained.Payload files input) named n s ∧ Interpreted s v.context graph n q := by
+    Located (InFile files input) named n s ∧ Interpreted s v.context graph n q := by
   refine ⟨?_,interpreted c hit found⟩
   obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
   obtain ⟨d,mem,key,origin⟩ := Retained.file_frame look
@@ -140,7 +129,7 @@ theorem file_frame {whole : Whole.Certificate (fileCatalog files input) v} (c : 
 theorem package_frame {whole : Whole.Certificate (packageCatalog units input images) v} (c : Certificate whole)
     (hit : c.meaning.findProc? n = some q)
     (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s)) :
-    Located (PackageDefinition Retained.Payload units input) named n s ∧ Interpreted s v.context graph n q := by
+    Located (InPackage units input) named n s ∧ Interpreted s v.context graph n q := by
   refine ⟨?_,interpreted c hit found⟩
   obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
   obtain ⟨d,mem,key,a,publisher,origin⟩ := Retained.package_frame look

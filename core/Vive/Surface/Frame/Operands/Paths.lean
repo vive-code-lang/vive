@@ -14,7 +14,9 @@ def operandRange? (arg : Expr) : Option OperandRange := match arg with
   | .name t => if t.text == ".." then some .scope else none
   | .field e t => if t.text == ".." then some (.fields e) else none
   | e@(.unary t value) =>
-    if t.text == ".." then some (.fill (if value matches .literal _ 0 then e else value)) else none
+    if t.text == ".." && !(t.role matches .initializer) then
+      some (.fill (if value matches .literal _ 0 then e else value))
+    else none
   | _ => none
 
 def namedArgument? : Expr → Option (Token × Expr)

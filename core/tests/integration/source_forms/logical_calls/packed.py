@@ -11,11 +11,11 @@ class Packed(Caller):
             _fields_ = [("data", BYTE), ("len", c.c_size_t)]
 
         fn = self.export("""places: word
-private fn tick(edit visits, n) -> value
+fn tick(edit visits, n) -> value
   visits += 1
   return n
-private fn width(part:bytes, extra) -> n = part.len + extra
-fn caller(rows:bytes[], row size) -> used steps value
+fn width(part:bytes, extra) -> n => part.len + extra
+pub fn caller(rows:bytes[], row size) -> used steps value
   visits := 0
   on fail return 0, visits, 0
   part := rows[tick(edit visits, row)?][..tick(edit visits, size)?]
@@ -37,15 +37,15 @@ fn caller(rows:bytes[], row size) -> used steps value
         self.check_framed()
 
         fn = self.export("""places: word
-private fn tick(edit visits, tag) -> zero
+fn tick(edit visits, tag) -> zero
   visits = visits * 10 + tag
   return 0
-private fn width(part:bytes, extra) -> n = part.len + extra
-fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
+fn width(part:bytes, extra) -> n => part.len + extra
+pub fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
   visits := 0
   on fail return 0, visits, 0
-  n := width((if use then src[at..] else rows[at])[..size], tick(edit visits, 1)?)?
-  part := (if use then src[at..] else rows[at])[..n]
+  n := width((if use != 0 then src[at..] else rows[at])[..size], tick(edit visits, 1)?)?
+  part := (if use != 0 then src[at..] else rows[at])[..n]
   x := part[tick(edit visits, 2)?]
   return part.len, visits, x
 """, [c.POINTER(Bytes), c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
@@ -59,11 +59,11 @@ fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
     def test_byte_table_selectors(self):
         fn = self.export(r"""type Row = bytes
 type Table = Row[]
-private fn tick(edit seen:word, x:word) -> v:word
+fn tick(edit seen:word, x:word) -> v:word
   seen = 10 * seen + x + 1
   return x
 
-fn caller(i j:word) -> seen size data:word
+pub fn caller(i j:word) -> seen size data:word
   seen = 0
   on fail return seen 55 66
   rows:Table := ["é.\0", "longer"]
@@ -78,10 +78,10 @@ fn caller(i j:word) -> seen size data:word
         self.check_framed()
 
         bad = self.work / "bad.vive"
-        bad.write_text("""private fn touch(edit data:u8[2]) -> index:word
+        bad.write_text("""fn touch(edit data:u8[2]) -> index:word
   data[0] = 9
   return 0
-fn caller() -> result:word
+pub fn caller() -> result:word
   data:u8[2] := [4 7]
   rows:bytes[] := [data]
   return rows[0][touch(edit data)?]
@@ -89,7 +89,7 @@ fn caller() -> result:word
         self.assert_rejected([VIVE, "check", bad], "live read span or reference")
 
     def test_inferred_byte_rows(self):
-        source = """fn caller(n:word) -> original edited letter:word
+        source = """pub fn caller(n:word) -> original edited letter:word
   data:u8[2] := [4 7]
   copies := [data]
   data[0] = 9
@@ -109,17 +109,18 @@ fn caller() -> result:word
 
     def test_byte_table_lengths(self):
         fn = self.export("""places: word
-fn caller(left right:bytes, n index side) -> first last size
+pub fn caller(left right:bytes, n index side) -> first last size
   on fail return 0 0 0
-  if side then head = left[1,n]
+  let head:bytes
+  if side != 0 then head = left[1,n]
   else head = right[1,n]
-  width = n
+  width := n
   next := right[..width]
   rows := [head next]
   item := rows[index]
   width += 1
   longer := left[..width]
-  let tails:bytes[] = [longer next]
+  tails:bytes[] := [longer next]
   part := tails[index]
   return item[0], part[part.len - 1], part.len
 """, [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
@@ -133,16 +134,16 @@ fn caller(left right:bytes, n index side) -> first last size
             assert observe(fn, left, 3, right, 4, 3, 0, side) == (0, 0, 0)
 
         fn = self.export("""places: word
-private fn pair(data:bytes, side) -> bytes@data
-  if side then return data[1,2]
+fn pair(data:bytes, side):bytes@data
+  if side != 0 then return data[1,2]
   return data[..2]
-private fn prefix(data:bytes, side) -> :bytes@data
-  if side then return data[..3]
+fn prefix(data:bytes, side):bytes@data
+  if side != 0 then return data[..3]
   return data[..2]
-fn caller(data:bytes, side index) -> first last size
+pub fn caller(data:bytes, side index) -> first last size
   on fail return ..0
-  let pairs:bytes[] = [pair(data,side)? pair(data,0)?]
-  let parts:bytes[] = [prefix(data,side)? pair(data,0)?]
+  pairs:bytes[] := [pair(data,side)? pair(data,0)?]
+  parts:bytes[] := [prefix(data,side)? pair(data,0)?]
   item := pairs[index]
   part := parts[index]
   return item[0], part[part.len - 1], part.len
@@ -159,12 +160,12 @@ fn caller(data:bytes, side index) -> first last size
 places: word
 arithmetic wrapping
 
-private choose(edit count:word, width:word) =>
+fn choose(edit count:word, width:word):word
   count++
   return width
 
-fn caller width -> calls, filtered, plain
-  count a b = ..0
+pub fn caller width -> calls, filtered, plain
+  count a b:word := 0
   expand LECellWhere(choose(edit count, width)?, cell, width, _, (width <= 4))
     a = width
   expand LECell(choose(edit count, width)?, cell, width, _)
@@ -181,16 +182,16 @@ fn caller width -> calls, filtered, plain
         source = """import byte_layouts.vive
 type Samples = BE24
 packed Header Samples:u8[0]
-struct Counter Samples:array<word,1>
+record Counter repr C Samples:word[1] derive copy forget
 arithmetic wrapping
 
-private fn flip(edit dst:mutbytes<u24be>)
+fn flip(edit dst:mutbytes<u24be>)
   dst[0] ^= 1
 
-fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
+pub fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
   data.u24be[i] = sample
   flip(edit data.BE24[i,1])?
-  let ctr:Counter = ..0
+  ctr:Counter := ..0
   ctr.Samples[0] = data.Header.Samples
   return data.u24be[@i], data.Samples[i], ctr.Samples[0]
 """
@@ -207,25 +208,25 @@ fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
     def test_scalar_octets(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
         fn = self.export("""import byte_layouts.vive
-struct Row data:u8[7]
+record Row repr C data:u8[7] derive copy forget
 places: word
 arithmetic wrapping
 
-private fn first(src:BE24) => src[0]
-private fn flip(edit dst:mutbytes<u24be>, value)
+fn first(src:BE24) => src[0]
+fn flip(edit dst:mutbytes<u24be>, value)
   dst[0] = value ^ 1
-private fn next(edit cursor) -> index
+fn next(edit cursor) -> index
   index = cursor
   cursor += 1
 
-fn caller(edit data:mutview<u8>, i) -> count size progress
-  let row:Row = ..0
+pub fn caller(edit data:mutview<u8>, i) -> count size progress
+  row:Row := ..0
   flip(edit row.data.BE24, first(data.BE24)?)?
   data.BE24[0] = first(row.data.BE24)?
   cells := data.BE24
-  extent = cells.bytes.len
-  cursor = i
-  stride = data.BE24[next(edit cursor)?,1].stride
+  extent := cells.bytes.len
+  cursor := i
+  stride := data.BE24[next(edit cursor)?,1].stride
   return row.data.BE24.len, extent, stride + cursor
 """, [BYTE, c.c_size_t, WORD])
         data = (c.c_uint8 * 7).from_buffer_copy(bytes.fromhex("01 23 45 67 89 ab cd"))
@@ -238,24 +239,24 @@ fn caller(edit data:mutview<u8>, i) -> count size progress
         self.check_framed()
 
         self.source.write_text("""import byte_layouts.vive
-private fn head(src:BE24) -> value:word = src[0]
-fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
-  raw = head(src.BE24[i,1])?
+fn head(src:BE24) -> value:word => src[0]
+pub fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
+  raw := head(src.BE24[i,1])?
   return src.BE24.len, src.BE24.stride, raw
 """)
         self.check_framed()
 
     def test_named_packed_layout(self):
         (self.work / "wire_layout.vive").write_text(
-            "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
+            "pub packed Packet words:u32le Stamp:u16be[3]\npub packed Stamp low:u16be[1]\n")
         source = """import wire_layout.vive
 places: word
 arithmetic wrapping
-private fn next(edit index) -> pos
+fn next(edit index) -> pos
   pos = index
   index += 1
-private fn read_stamp(stamp:Stamp) -> bits = stamp.low
-fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
+fn read_stamp(stamp:Stamp) -> bits => stamp.low
+pub fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
   cursor := i
   data.words[next(edit cursor)?] = payload
   data.Stamp = data.Stamp.low ^ 0x0101
@@ -278,20 +279,20 @@ fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
         fn = self.export("""import byte_layouts.vive
 places: word
-struct Record f32le:array<word,2>
-private fn next(edit i) -> at
+record Record repr C f32le:word[2] derive copy forget
+fn next(edit i) -> at
   at = i
   i +%= 1
-fn caller(edit data:mutbytes, order raw wide) -> a b c
+pub fn caller(edit data:mutbytes, order raw wide) -> a b c
   i := 1
   data.f32(order)[@next(edit i)?] = f32.from_bits(raw)?
   first := data.f32(order)[@1]
   data.f64be[@5] = f64.from_bits(wide)
   read data[5] f64be(second)
   write data[1] f32le(first)
-  let fields:Record = ..0
+  fields:Record := ..0
   fields.f32le[1] = i
-  seen = fields.f32le[1]
+  seen := fields.f32le[1]
   for x in data.LEF32
     seen ^= x.bits
   again := data.f32le[@1]
@@ -314,10 +315,10 @@ fn caller(edit data:mutbytes, order raw wide) -> a b c
         self.check_framed()
 
     def test_endian_selector(self):
-        fn = self.export("""type Octets = slice<u8>
-fn caller(src:Octets, endian:word) -> offset field total:word
+        fn = self.export("""type Octets = u8[]
+pub fn caller(src:Octets, endian:word) -> offset field total:word
   read src[0] u8(start)
-  value = src.u16(endian)[@start]
+  value := src.u16(endian)[@start]
   sum := 0
   for item in src.u16be
     sum = sum +% item
@@ -330,15 +331,15 @@ fn caller(src:Octets, endian:word) -> offset field total:word
         self.check_framed()
 
     def test_nested_access_order(self):
-        fn = self.export("""private fn next(edit n:word) -> i:word
+        fn = self.export("""fn next(edit n:word) -> i:word
   n += 1
   return 0
-fn caller(first count endian:word) -> accepted visits value:word
-  let row:array<u8,8> = ..0
+pub fn caller(first count endian:word) -> accepted visits value:word
+  row:u8[8] := ..0
   write row[0] u32be(0x10203040)
   n := 0
   on fail return 0, n, 0
-  row[first,count].u16le[next(edit n)?] += 1
+  row[first,count].u16le[@next(edit n)?] += 1
   row.u32(endian)[1] = row.u32be[0]
   return 1, n, row.u32be[1]
 """, [WORD, WORD, WORD])
@@ -346,6 +347,24 @@ fn caller(first count endian:word) -> accepted visits value:word
         assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)
         assert observe(fn, 1, 8, 1) == (0, 0, 0)
         assert observe(fn, 1, 1, 1) == (0, 1, 0)
+        self.check_framed()
+
+    def test_ordered_window_update(self):
+        fn = self.export("""fn step(edit n:word, value:word):word
+  n += 1
+  return value
+pub fn caller(edit data:mutbytes, start i first:word) -> accepted order result:word
+  order = first
+  on fail return 0, order, 0
+  data[start..].u16(order)[step(edit order, i)?] += step(edit order, 1)?
+  return 1, order, data[start..].u16(first)[i]
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 6)(0, 1, 2, 0x12, 0x34, 5)
+        assert observe(fn, data, 6, 7, 1, 0) == (0, 0, 0)
+        assert observe(fn, data, 6, 1, 2, 0) == (0, 1, 0)
+        assert observe(fn, data, 6, 1, 1, 0) == (1, 2, 0x3413)
+        assert observe(fn, data, 6, 1, 1, 1) == (1, 3, 0x1335)
+        assert bytes(data) == bytes([0, 1, 2, 0x13, 0x35, 5])
         self.check_framed()
 
 

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Arguments.Groups
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Operands
@@ -41,55 +43,77 @@ def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
   | .fill e | .fields e => some e
   | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
 
-def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
+def State.inputViews (s : State) : Callables.InputViews :=
+  ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
+
+def Callables.InputViews.forwardedMode (views : Callables.InputViews) (c : Callable) :=
+  views.calls.forwardedMode c views.lookup
 
 /-- A constructor field, value parameter or fresh transfer supplies a
     destination for typed zero. Other inputs keep the scalar literal. -/
 def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
   match value with
-  | .unary {text := "..", ..} atom => if byValue || mode == "move" then value else atom
+  | .unary t@{text := "..", ..} atom =>
+    if byValue || mode == "move" then .unary {t with role := .initializer} atom else atom
   | _ => value
 
-def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
+private def CallOperand.term (x : CallOperand) (site : Site) (parent? : Option Expr := none) : Expr :=
+  let base := fun n => parent?.getD (.name (site.token n))
+  match x with
+  | .place n => base n
+  | .window n i count => .window (base n) site i count
+  | .resident e => e
+
 def FrameActual.sourceRange (arg : FrameActual) := match arg.value with
-  | .resident e => (operandRange? e matches some (.fields ..))
+  | .resident e => arg.label?.isNone && (operandRange? e).isSome
   | _ => false
+def FrameActual.range (arg : FrameActual) := (arg.value matches .place "..") || arg.sourceRange
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
-def FrameActual.defaultInput (site : Site) (n : Int) : FrameActual :=
-  ⟨none,.resident (defaultLiteral site n),none⟩
+def FrameActual.input (e : Expr) : FrameActual := ⟨none,.resident e,none⟩
 
-def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) :=
-  namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun _ omitted overrides => do
+/-- A physical frame shares logical projection and literal selection.
+    Its bare roles can also name vacant destinations. -/
+def frameSources (site : Token) (gap : FrameActual) (c : Callable)
+    (views : Callables.InputViews) : Source.Formal → Option FrameActual :=
+  let select := operandSources (gap.value.term site.toSite) views.fields c.frame.logical
+  fun f => match select f.name with
+    | .scope => none
+    | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
+    | .fields e =>
+      let borrow := views.forwardedMode c f e == "&"
+      some (.input (if borrow then .unary (e.site.token "&") e else e))
+
+def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views : Callables.InputViews) :
+    Compile (List FrameActual) :=
+  namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun gap omitted overrides => do
     if !overrides.isEmpty && c.frame.entry.length != c.frame.formals.length then
       problem site "forward named places from an expanded frame"
-    if let some (label,_) := overrides.find? (·.2.range) then
+    if let some (label,_) := overrides.find? (fun p => p.2.value matches .place "..") then
       problem label "expected one operand after the label"
-    let defaults := inputDefaults c.frame.logical
+    let select := frameSources site gap c views
     let names := inputLabels c.frame.logical
     placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
-      match defaults[field.name]? with
-      | some n => pure (FrameActual.defaultInput site.toSite n)
+      match select field with
+      | some input => pure input
       | none => forwardRole site field.name field.live FrameActual.place (inputLabel names)
 
 /-- A label fixes a frame position. Only a declared input default can
     fill a skipped position, never a vacant destination. -/
-private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
-  if args.any FrameActual.range then return ← forwardFrame site args c
+private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (views : Callables.InputViews) :
+    Compile (List FrameActual) := do
+  if args.any FrameActual.range then return ← forwardFrame site args c views
   unless args.any (·.label?.isSome) do return args
   let fields := c.frame.formals
   if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
   let defaults := inputDefaults c.frame.logical
   let names := inputLabels c.frame.logical
-  let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.defaultInput site.toSite)
+  let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.input ∘ defaultLiteral site.toSite)
   match namedSuffix "frame place" fields (fun f => inputLabel names f.name) args FrameActual.named? supply with
   | .ok bound => return bound
   | .error why => problem site why
 
-def State.bufferWindows (s : State) :=
-  s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
-
-private def contextualInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) : Bool := Id.run do
+private def contextualInputs (windows : Callables.InputViews) (args : List FrameActual) (c : Callable) : Bool := Id.run do
   let mut typed := false
   let mut expanded := true
   for field in c.frame.entry do
@@ -100,29 +124,26 @@ private def contextualInputs (windows : Callables.BufferWindows) (args : List Fr
       if windows.slice ty then return true
       typed := typed || ty != "word"
     | _ => expanded := false
-  return expanded && args.any fun arg => match arg.value with
-    | .place name => name == "true" || name == "false" || (typed && name.front.isDigit)
+  return expanded && typed && args.any fun arg => match arg.value with
+    | .place name => name.front.isDigit
     | _ => false
 
 /-- A bare range can supply defaults. Scalar literals and buffer
     places can also need the type of the receiving input. -/
-def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) :=
+def bindsFrameInputs (windows : Callables.InputViews) (args : List FrameActual) (c : Callable) :=
   contextualInputs windows args c ||
     (c.frame.logical.any (fun h => h.defaults?.isSome || h.inputPaths?.isSome) && args.any FrameActual.range)
 
 /-- Use the expression reader for typed literals. -/
 private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
-  if name == "true" || name == "false" then
-    guard (!cursor.hasPlace name)
-    return .boolean site (name == "true")
   guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
   let t := site.token name
   if t.isDecimal then return .name t
   return .literal t (← number.value? name)
 
 private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
-    (windows : Callables.BufferWindows) (f : Source.Formal) : FrameActual := Id.run do
+    (windows : Callables.InputViews) (f : Source.Formal) : FrameActual := Id.run do
   unless f.live do return arg
   if let .place src := arg.value then
     if let some e := f.type.bind (fun ty => inputAtom? cursor site ty src) then
@@ -148,20 +169,13 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
   let names := inputLabels callee.frame.logical
   declaredOperands "input" site defaults fields (·.name) args expr unlabel literal (inputLabel names)
 
-private def CallOperand.term (x : CallOperand) (site : Site) (parent? : Option Expr := none) : Expr :=
-  let base := fun n => parent?.getD (.name (site.token n))
-  match x with
-  | .place n => base n
-  | .window n i count => .window (base n) site i count
-  | .resident e => e
-
 /-- A full frame inherits each live role's mode. A written loan
     already carries its own marker. -/
 def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : CallOperand)
     (parent? : Option Expr := none) : Expr :=
   let e := arg.term site parent?
   let marker := (c.mode f).argument
-  if marker.isEmpty || (e matches .unary {text := "&", ..} _) then e
+  if marker.isEmpty || (marker == "move" && computedInput e) || (e matches .unary {text := "&", ..} _) then e
   else .unary (site.token marker) e
 
 private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
@@ -178,7 +192,7 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
   let scope := (st.logical.map (·.inputGroups)).getD {}
   let place : Expr → String → FrameActual := fun e _ => match e with
     | .name t => .place t.text
-    | _ => ⟨none,.resident e,none⟩
+    | _ => .input e
   match groupArguments scope c.frame.logical args c.frame.formals (FrameActual.groupTerm site.toSite)
       (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") (completeFrame := true) with
   | .ok expanded => return expanded
@@ -187,11 +201,11 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
 /-- Expand aliases after filling the frame so an implicit edit selects
     the same resident as its fully written path. -/
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
-    (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
-  let args ← bindFrame site (← frameGroups site args c) c
+    (views : Callables.InputViews) : Compile (List FrameActual) := do
+  let args ← bindFrame site (← frameGroups site args c) c views
   let cursor := (← get).cursor
-  let args := if contextualInputs buffers args c && args.length == c.frame.formals.length then
-      args.zipWith (fun a f => a.contextual cursor site.toSite buffers f) c.frame.formals else args
+  let args := if contextualInputs views args c && args.length == c.frame.formals.length then
+      args.zipWith (fun a f => a.contextual cursor site.toSite views f) c.frame.formals else args
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg
@@ -213,7 +227,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     | .error reason => problem site reason
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-    let select := operandSources gap s.sourceFields target
+    let select := operandSources gap s.inputViews.fields target
     let names := inputLabels target
     placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
       let label := gap.site.token (key field)

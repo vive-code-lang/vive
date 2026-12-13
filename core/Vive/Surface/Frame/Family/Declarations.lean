@@ -7,21 +7,23 @@ import Vive.Surface.Frame.Origins
 /-! Template definitions, their providers and the bindings retained for an expansion. -/
 namespace Vive.Surface.Frame
 
-inductive TemplateInput where
-  | text
-  | capture (type? : Option {s : String // validName s})
-  | fallback (text : String)
+inductive TemplateBinding where
+  | value (type? : Option {s : String // validName s})
+  | place
+  | constant
   deriving Inhabited
 
-def TemplateInput.annotated? (name : String) : Option TemplateInput :=
-  if h : validName name then some (.capture (if name == "expr" then none else some ⟨name,h⟩))
-  else none
+inductive TemplateInput where
+  | text
+  | capture (binding : TemplateBinding)
+  deriving Inhabited
 
 def TemplateInput.captured (input : TemplateInput) := input matches .capture _
 
 structure TemplateFormal where
   key : String
   input : TemplateInput
+  default? : Option String := none
   deriving Inhabited
 
 /-- A local keeps its authored key, including braces for explicit interpolation. -/
@@ -93,7 +95,7 @@ structure Capture where
   start : Nat
   stop : Nat
   supplied? : Option (String × LocalMarks) := none
-  type? : Option {s : String // validName s} := none
+  binding : TemplateBinding
 
 abbrev BookSource := Thunk (Except String Codes)
 

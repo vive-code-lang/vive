@@ -53,7 +53,7 @@ structure Contribution (modules : List Vive.Source.Module) (deps : Images) (img 
   checked : Provenance (bindDisposers source.program combined.records) lib.methods bodies
   emitted : img.methods = publishMethods bodies.methods lib.methods
 
-theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
+theorem admitted (ran : admit identity modules deps previous origins hidden symbols = .ok product) :
     Nonempty (Contribution modules deps product.image) := by
   obtain ⟨combined,merged_,run⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,run⟩ := Result.bind_ok run
@@ -65,7 +65,7 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
   obtain ⟨unit,_,_,ok,end_⟩ := Admission.prepared_output snapshot
   obtain ⟨b,_,facts,_,_,same⟩ := prepared ok
   have m : s.checked.methods = b.methods := by rw [←end_]; exact same
-  have bs := Publication.declarations (bindDisposers source.program combined.records) symbols origins edits
+  have bs := Publication.declarations (bindDisposers source.program combined.records) symbols origins
   exact ⟨⟨combined,source,lib,b,merged_,loaded,by simpa using parsed,
     ⟨facts.records.trans bs.1,facts.bindings.trans bs.2,facts.scope,facts.authored,facts.rebased⟩,
     congrArg (publishMethods · lib.methods) m⟩⟩

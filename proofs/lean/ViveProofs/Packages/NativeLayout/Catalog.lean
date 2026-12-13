@@ -57,9 +57,9 @@ theorem Covered.profile (sources : Covered rs) (unique : (rs.map Record.name).No
   exact ok.profile.products d hit
 
 private theorem lexical (src : Vive.Frontend.packageDeclarations modules hs = .ok (d,headers)) :
-    Separate (preparedSource d.program dep symbols origins edits).records := by
+    Separate (preparedSource d.program dep symbols origins).records := by
   unfold preparedSource
-  rw [(Publication.declarations (bindDisposers d.program dep.records) symbols origins edits).1]
+  rw [(Publication.declarations (bindDisposers d.program dep.records) symbols origins).1]
   obtain ⟨rebind,eq,same⟩ := Publication.bound_disposers d.program dep.records
   rw [eq]
   intro x hit flag
@@ -81,7 +81,7 @@ theorem prepared (done : Request.prepare input = .ok job) : Declared job.bound.r
     the source-visible record types of its dependencies. -/
 def Publisher (u : Vive.Compiler.Package.Unit) (rs : List Record) := Declared rs ∧ u.records ⊆ rs
 
-theorem publisher (ran : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
+theorem publisher (ran : admit identity modules deps prev origins hidden symbols = .ok product) :
     ∃ rs, Publisher product.image rs := by
   obtain ⟨_,_,_,_,s,_,_,parsed,_,_,done,_,h⟩ := Publication.admitted_image ran
   obtain ⟨unit,_,_,made,eq⟩ := Admission.prepared_output done

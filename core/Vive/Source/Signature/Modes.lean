@@ -4,6 +4,13 @@ import Vive.Source.Signature.Types
 /-! Slot mode words shared by the physical and braced header readers. -/
 namespace Vive.Source
 
+def splitSpawn (words : List String) : Option Bool × List String :=
+  let bound := match words.getLast? with
+    | some "!{spawn}" => some true
+    | some "!{}" => some false
+    | _ => none
+  (bound,if bound.isSome then words.dropLast else words)
+
 def SlotMode.marker? (word : String) : Option SlotMode :=
   if word == "val" then some .value
   else if word == "read" then some .read

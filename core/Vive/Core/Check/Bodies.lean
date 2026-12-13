@@ -352,15 +352,14 @@ def Bodies.inspect (c : Bodies) (excluded : Std.HashSet String) (result : Result
   let q ← c.admit b (c.plan b)
   return {q with excludesExplicitFault := excluded.contains b.decl.name}
 
-/-- Resolve the body before consulting the cache. The same refinement
-    is applied to the restored or freshly admitted procedure. -/
+/-- Resolve the body before consulting the cache. -/
 def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Result Body) : Result Row := do
   let b ← result
   let plan := c.plan b
   let used := CallFrame.projected plan b.needs
   let key := inputs c.recordIndex.get c.callees c.withoutErr b.decl b.code used
   let old := cache.restore key c.signatures
-  let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
+  let proc ← old.elim (c.admit b plan) pure
   return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
 
 /-- The order of results, including the first error, is the declaration order. -/

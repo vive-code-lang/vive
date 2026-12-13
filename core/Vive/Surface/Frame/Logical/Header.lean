@@ -81,7 +81,7 @@ def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (to
 namespace InputGroup
 
 def eligible (sig : Array Token) : Bool :=
-  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" &&
+  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" && !hasMasks sig 0 &&
     !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
 
 def contents (sig : Array Token) : List Token :=

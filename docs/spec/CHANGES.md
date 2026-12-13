@@ -6,51 +6,51 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 491 / contract 503 — Declarations, calls and standalone files
 
-Use the [source migration guide](../migration.md) for worked upgrades
+Use the [source migration guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md) for worked upgrades
 from draft 490. Start with these changes to existing programs.
 
 ### Declarations and access
 
 | Check | How to keep the intended behavior | Rules |
 | --- | --- | --- |
-| [One result after `->`](../migration.md#preserve-named-procedure-results) | A built-in type, capitalized name or compound type supplies one anonymous result. An input or place default with that name takes precedence. A path such as `-> m.Item` returns the input member if it exists. Use `-> :m.Item` to select an imported place type. Under `places: word`, write `-> word:word` or `-> bytes:word` to keep an output named `word` or `bytes`. Under `places: u16`, write `-> word:u16`. Compare names and types on both exits. A borrowed result `-> bytes@src` must come from the input `src`. | VC-003, VC-012 |
+| [One result after `->`](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#preserve-named-procedure-results) | A built-in type, capitalized name or compound type supplies one anonymous result. An input or place default with that name takes precedence. A path such as `-> m.Item` returns the input member if it exists. Use `-> :m.Item` to select an imported place type. Under `places: word`, write `-> word:word` or `-> bytes:word` to keep an output named `word` or `bytes`. Under `places: u16`, write `-> word:u16`. Compare names and types on both exits. A borrowed result `-> bytes@src` must come from the input `src`. | VC-003, VC-012 |
 | Fresh places after `!` | Both names in `! tag code:u8` use `u8`. Write `! tag, code:u8` to keep the default for `tag`. Already typed places retain their types. | VC-003, VC-004 |
-| [Grouped names](../migration.md#check-grouped-names-in-braced-core-procedures) | A braced procedure with `(a b:word)` takes two live inputs. A variant case `Shift(a b:word)` likewise has two fields. Write `ab:word` for one name. Physical `in a b:word` still starts `a` vacant. | VC-003, VC-004, VC-007 |
-| [Logical input modes](../migration.md#name-an-input-called-view) | `view g:Group` declares one read-only input and overrides an inherited `edit` mode. For two inputs named `view` and `g`, write `view:Group, g:Group`. | VC-003, VC-005 |
-| [Edited records in generated C](../migration.md#regenerate-c-callers-of-emitted-core) | When you use `emit-core-export` followed by `nativeC`, regenerate the declarations. For an inline record, `edit state:State` now takes a pointer as it does in a direct export. Pass `&s` so the caller keeps the edit. | VC-003, VC-013 |
+| [Grouped names](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#check-grouped-names-in-braced-core-procedures) | A braced procedure with `(a b:word)` takes two live inputs. A variant case `Shift(a b:word)` likewise has two fields. Write `ab:word` for one name. Physical `in a b:word` still starts `a` vacant. | VC-003, VC-004, VC-007 |
+| [Logical input modes](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#name-an-input-called-view) | `view g:Group` declares one read-only input and overrides an inherited `edit` mode. For two inputs named `view` and `g`, write `view:Group, g:Group`. | VC-003, VC-005 |
+| [Edited records in generated C](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#regenerate-c-callers-of-emitted-core) | When you use `emit-core-export` followed by `nativeC`, regenerate the declarations. For an inline record, `edit state:State` now takes a pointer as it does in a direct export. Pass `&s` so the caller keeps the edit. | VC-003, VC-013 |
 | Read-only methods | If a method promises to read an input, mark that position read-only in every implementation and keep it unchanged on both exits. For a physical procedure, use `read` in the typed header. | VC-003, VC-005 |
-| [Modes in calls](../migration.md#separate-a-destination-named-edit-or-move) | In a call without parentheses, `edit dst` or `move msg` marks one visible operand. An existing place named `edit` or `move` keeps its name. To give a fresh destination that name before an existing one, write `invoke pair(n, edit, saved)?`. | VC-003, VC-005 |
+| [Modes in calls](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#separate-a-destination-named-edit-or-move) | In a call without parentheses, `edit dst` or `move msg` marks one visible operand. An existing place named `edit` or `move` keeps its name. To give a fresh destination that name before an existing one, write `invoke pair(n, edit, saved)?`. | VC-003, VC-005 |
 | Host descriptor bindings | `view row := rows[i]` binds one descriptor. Write `view, size := pair()?` when the first of two result places is named `view`. Copies still share the callback lifetime. | VC-003, VC-005 |
-| [Jump labels](../migration.md#put-a-jump-label-on-a-separate-line) | Put `retry:` on its own line. In a logical or physical procedure, `retry: x := value` declares a local named `retry` with type `x`. | VC-002, VC-004 |
+| [Jump labels](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#put-a-jump-label-on-a-separate-line) | Put `retry:` on its own line. In a logical or physical procedure, `retry: x := value` declares a local named `retry` with type `x`. | VC-002, VC-004 |
 
 ### Integer behavior
 
 | Check | How to keep the intended behavior | Rules |
 | --- | --- | --- |
-| [Untyped negative integers](../migration.md#keep-unsigned-bit-patterns-explicit) | Without a destination or typed peer, a negative literal in a logical procedure infers `i64`. Even in wrapping arithmetic, `-1 < 0` holds. Write `word.max` for the unsigned mask. | VC-001 |
-| [Generic numeric calls](../migration.md#give-a-wider-local-its-intended-type) | Given `fn second<T>(a b:T) -> value:T = b` and `item:u16`, `v := second(9, item)? +% 1` retains `u16`. For `item = 65534`, the next `v +% 1` produces zero. Write `v:word := second(9, item)? +% 1` to widen the result of the 16-bit addition. | VC-001, VC-003 |
+| [Untyped negative integers](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#keep-unsigned-bit-patterns-explicit) | Without a destination or typed peer, a negative literal in a logical procedure infers `i64`. Even in wrapping arithmetic, `-1 < 0` holds. Write `word.max` for the unsigned mask. | VC-001 |
+| [Generic numeric calls](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#give-a-wider-local-its-intended-type) | Given `fn second<T>(a b:T) -> value:T = b` and `item:u16`, `v := second(9, item)? +% 1` retains `u16`. For `item = 65534`, the next `v +% 1` produces zero. Write `v:word := second(9, item)? +% 1` to widen the result of the 16-bit addition. | VC-001, VC-003 |
 | Array counts | Write each integer as one token. Replace `u8[1 2]` with `u8[12]` for twelve octets or `u8[1 + 2]` for three. In a value, `[1 2]` still contains two elements. | VC-001, VC-007 |
 | Typed operands | With `v:u8` equal to 255, `1 +% v` wraps to zero. A conversion or call retains its result type, so `word(1) +% v` yields 256. Leave the literal untyped to keep the narrower width. | VC-001 |
-| [Word conversions](../migration.md#choose-the-checked-integer-conversion) | In a logical or physical procedure, a visible function named `word` or `Word` wins for its exact spelling. Use the unshadowed spelling for the unsigned conversion. For signed `n:i16`, `x:i32 := n` preserves negative values. `x := i32(word(n)?)?` refuses them. | VC-001, VC-012 |
+| [Word conversions](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#choose-the-checked-integer-conversion) | In a logical or physical procedure, a visible function named `word` or `Word` wins for its exact spelling. Use the unshadowed spelling for the unsigned conversion. For signed `n:i16`, `x:i32 := n` preserves negative values. `x := i32(word(n)?)?` refuses them. | VC-001, VC-012 |
 | Shifts in logical procedures | Any integer type can supply the count. A nonnegative literal can use the full word range even with narrow data. Checked shifts require a nonnegative count smaller than the data width. Masked shifts reduce the count modulo that width. With `x:i8` equal to −128 and `k:word` equal to 9, `x >>% k` yields −64 and `x >> k` refuses. | VC-001, VC-016 |
 | Checked shifts in value functions | Built-in integers use their declared width. For a dynamic `x:u8`, `x >> 8` traps even for zero. Use `word(x) >> 8` to shift a 64-bit word. Named intervals still use 64 bits. | VC-001, VC-016 |
-| [Masked shifts in value functions](../migration.md#review-masked-shifts-in-value-functions) | Draft 490 could shift right for `<<%`. Use `<<%` for left and `>>%` for right, with a full unsigned word and the low six count bits. For `x >> (k & 63)`, the masked value must fit the domain of `k`. Retest generic shifts even if an old archive loads. Before accepting `numeric.fixedWidth` in a saved promise, check the types callers pass. | VC-001, VC-016 |
+| [Masked shifts in value functions](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#review-masked-shifts-in-value-functions) | Draft 490 could shift right for `<<%`. Use `<<%` for left and `>>%` for right, with a full unsigned word and the low six count bits. For `x >> (k & 63)`, the masked value must fit the domain of `k`. Retest generic shifts even if an old archive loads. Before accepting `numeric.fixedWidth` in a saved promise, check the types callers pass. | VC-001, VC-016 |
 
 ### Name resolution
 
 | Check | How to keep the intended behavior | Rules |
 | --- | --- | --- |
-| [Code families](../migration.md#check-qualified-column-reads) | `Shape::Red.count` reads the family column. Use `Shape_count[Shape::Red]` to read a local array. Keep declarations outside a code list, where `codes Width` names two members. | VC-001, VC-012 |
-| [Nested static scopes](../migration.md#distinguish-nested-static-loop-variables) | An inner `static for n` binds its own `n`. A named table cell sees surrounding static bindings. To keep a cell named `value` bound to a runtime input, write `static let {value} = 3` and use `{value}` for the constant. | VC-002, VC-007 |
-| [Fragment locals](../migration.md#pass-fragment-outputs-explicitly) | With `local ..`, every group in a `let` is private, including after a multiline initializer. To share a name with the caller, make it a parameter. A private place declared as `key:word` keeps its private name. The label in `key: key` keeps its public spelling. | VC-002, VC-012 |
-| [Private helper inputs](../migration.md#type-a-helper-called-with-a-shadowing-local) | If `let n:u8 = 7` or `for n in 0..2` hides a private caller’s input `n:word`, a call with that local no longer supplies the outer input’s type. Declare the helper’s input types or pass the original `n` after the block ends. | VC-002, VC-003 |
+| [Code families](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#check-qualified-column-reads) | `Shape::Red.count` reads the family column. Use `Shape_count[Shape::Red]` to read a local array. Keep declarations outside a code list, where `codes Width` names two members. | VC-001, VC-012 |
+| [Nested static scopes](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#distinguish-nested-static-loop-variables) | An inner `static for n` binds its own `n`. A named table cell sees surrounding static bindings. To keep a cell named `value` bound to a runtime input, write `static let {value} = 3` and use `{value}` for the constant. | VC-002, VC-007 |
+| [Fragment locals](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#pass-fragment-outputs-explicitly) | With `local ..`, every group in a `let` is private, including after a multiline initializer. To share a name with the caller, make it a parameter. A private place declared as `key:word` keeps its private name. The label in `key: key` keeps its public spelling. | VC-002, VC-012 |
+| [Private helper inputs](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#type-a-helper-called-with-a-shadowing-local) | If `let n:u8 = 7` or `for n in 0..2` hides a private caller’s input `n:word`, a call with that local no longer supplies the outer input’s type. Declare the helper’s input types or pass the original `n` after the block ends. | VC-002, VC-003 |
 | Static iteration | If a record and a code family share a short name, use the full name in `static for`. Imported templates and loops can supply competing names. Inside an import cycle, their generated names reach other procedure bodies after declaration expansion. Use `Family.len` for the member count. | VC-001, VC-007, VC-012 |
 | Open families | With `LanePacket` and `SignalPacket` in scope, qualify `Packet` in an annotation, constructor or variant case. For example, write `LanePacket` or introduce `types Lane: Packet`. | VC-007, VC-012 |
-| [Imported interfaces](../migration.md#check-imported-methods) | With `import accumulate as lib`, `impl lib.Accumulate for Total` binds the imported declaration. A receiver call now selects the imported method ahead of a free procedure. Private bindings stay in their declaring file. To keep a free procedure, call it directly with the receiver as the first argument. | VC-012 |
-| [Receiver calls](../migration.md#check-method-calls-with-explicit-type-arguments) | Explicit type arguments no longer bypass the selected method. Use `total.push<Total,word>(n)?` to specify both receiver and item types. To select a different procedure, call its full name with the receiver as its first argument. | VC-002, VC-012 |
-| [Short names from typed files](../migration.md#qualify-names-shared-by-typed-files) | Local declarations take precedence, including public procedures in other files of the same registered module. To keep calling the import, qualify it. If two imports supply `value` or `Cell`, write `import alpha as a` in the file that needs it. Use `a.value(x)?` or `a.Cell`. Distinct paths to the same module count once. | VC-012 |
-| [File and package names](../migration.md#give-conflicting-imports-distinct-names) | Both `import alpha` and `import "alpha"` bind the name `alpha`. In the same file, `import tools as alpha` then conflicts, even if `tools` is a package module. Use `import tools as t` and change calls into that module to `t.value(x)?`. | VC-012, VC-015 |
-| [Import collisions](../migration.md#disambiguate-dependency-paths) | Give distinct modules distinct aliases. Each alias is one identifier, even for `import util.steps as steps`. Among dependencies an exact package-qualified name wins over a short name. Resolve duplicate providers by aligning versions or renaming a module. An alias cannot select a provider. | VC-012, VC-015 |
+| [Imported interfaces](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#check-imported-methods) | With `import accumulate as lib`, `impl lib.Accumulate for Total` binds the imported declaration. A receiver call now selects the imported method ahead of a free procedure. Private bindings stay in their declaring file. To keep a free procedure, call it directly with the receiver as the first argument. | VC-012 |
+| [Receiver calls](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#check-method-calls-with-explicit-type-arguments) | Explicit type arguments no longer bypass the selected method. Use `total.push<Total,word>(n)?` to specify both receiver and item types. To select a different procedure, call its full name with the receiver as its first argument. | VC-002, VC-012 |
+| [Short names from typed files](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#qualify-names-shared-by-typed-files) | Local declarations take precedence, including public procedures in other files of the same registered module. To keep calling the import, qualify it. If two imports supply `value` or `Cell`, write `import alpha as a` in the file that needs it. Use `a.value(x)?` or `a.Cell`. Distinct paths to the same module count once. | VC-012 |
+| [File and package names](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#give-conflicting-imports-distinct-names) | Both `import alpha` and `import "alpha"` bind the name `alpha`. In the same file, `import tools as alpha` then conflicts, even if `tools` is a package module. Use `import tools as t` and change calls into that module to `t.value(x)?`. | VC-012, VC-015 |
+| [Import collisions](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#disambiguate-dependency-paths) | Give distinct modules distinct aliases. Each alias is one identifier, even for `import util.steps as steps`. Among dependencies an exact package-qualified name wins over a short name. Resolve duplicate providers by aligning versions or renaming a module. An alias cannot select a provider. | VC-012, VC-015 |
 
 For Lean clients, [`Inference.Origins.Tokens.suffix`](../../proofs/lean/ViveProofs/Inference/Origins/Tokens/Reference.lean)
 now takes a `Suffix false` witness, the form used by the value parser.
@@ -104,7 +104,7 @@ so the token-origin result does not extend to every logical selector.
   or structured context for qualified nominal identities. If a private
   provider shares the name, the public qualified call keeps its
   source spelling (VC-012, VC-018).
-- If an [optimizer snapshot](../migration.md#refresh-a-saved-optimizer-case)
+- If an [optimizer snapshot](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#refresh-a-saved-optimizer-case)
   reports a changed frame or instruction template, keep the original.
   This can affect `rank_idct`, bit masks and CRC32 workers. A runtime
   `nameof(Kind, i)` with equally spaced, nonconsecutive tags can
@@ -121,7 +121,7 @@ so the token-origin result does not extend to every logical selector.
 
 - Group file paths with `imports` and quote paths containing spaces.
   Line-based procedures can qualify value module calls and select
-  [bundled providers](../migration.md#use-bundled-value-modules).
+  [bundled providers](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#use-bundled-value-modules).
   An explicit `--core-library` replaces all automatically selected
   providers. In `emit-core-exports` and `build-lib`,
   `--core-library std/utf8` tries the working directory first.
@@ -173,7 +173,7 @@ so the token-origin result does not extend to every logical selector.
   (VC-012, VC-013, VC-015).
 - If any export needs the frame runtime, choose another C name for
   an export called `vive_init` or `vive_pair_first`. You can keep
-  its Vive procedure name. See [C exports](../migration.md#avoid-runtime-symbols-in-c) (VC-013).
+  its Vive procedure name. See [C exports](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#avoid-runtime-symbols-in-c) (VC-013).
 - For a plugin table named `vive_scale`, rename any provider
   called `vive_scale_type`, `VV_PLUGIN_vive_scale` or
   `VV_HOST_TYPES` (VC-013).
@@ -208,7 +208,7 @@ the ABI of direct C exports (VC-005, VC-012, VC-013, VC-019).
 
 ### Optional source forms
 
-The [migration guide](../migration.md#optional-shorter-forms) compares
+The [migration guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#optional-shorter-forms) compares
 the new spellings with working draft 490 programs.
 
 - A field path can name either operand of

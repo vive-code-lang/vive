@@ -1,0 +1,74 @@
+--- a/core/Vive/Surface/Frame/Expressions/Selection.lean
++++ b/core/Vive/Surface/Frame/Expressions/Selection.lean
+@@ -242,8 +242,20 @@
+   return r
+ 
++def observeByteIndex (site : Site) (base index : Expr) (kind : String) (byte : Bool) : Compile Unit := do
++  if kind == "read" && !(base matches .field .. | .call ..) then return
++  let same := fun a : Site => a.line == site.line && a.column == site.column
++  if same index.site then return
++  let inside := kind == "place" || same base.site
++  let loc := if inside then index.site else site
++  let path := (← get).cursor.path
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "byte_index", Lean.Json.mkObj [("argument", Lean.toJson (path,loc.line,loc.column))],
++    Lean.Json.arr #[Lean.toJson kind,Lean.toJson byte,Lean.toJson inside]]).compress)
++  pure ()
++
+ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)
+     (dest : Option String) : Compile String := do
+   if let some ty ← fieldType? base then
+     if let some (kind,elem) := (← get).shapes.indexed? ty then
++      observeByteIndex s base idx "read" false
+       let place ← resolvePlace (s.token "[") base
+       let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
+@@ -251,5 +263,7 @@
+       readIndexed s kind elem root (← eval.coordinateInput idx) out (root != place.root)
+       return out
+-  if let some path ← indexedPath? e then return ← eval.readPath e path dest
++  if let some path ← indexedPath? e then
++    observeByteIndex s base idx "read" false
++    return ← eval.readPath e path dest
+   if let some ⟨t,kind,_⟩ ← indexedTable? base then
+     if let .bytes col := kind then
+@@ -272,4 +286,5 @@
+     return r
+   if let some (_,fmt) ← cellLayout? base then
++    if fmt.bytes > 1 then observeByteIndex s base idx "read" false
+     return ← packedRead s fmt.precision dest fun r =>
+       eval.withPackedRead base idx fun root op => do
+@@ -277,4 +292,5 @@
+         emit s [op,r,root,offset,fmt.raw,"?"]
+   let layout := PackedLayout.access? base
++  if layout.any (·.bytes > 1) then observeByteIndex s base idx "read" true
+   return ← packedRead s (layout.bind (·.precision)) dest fun r => do
+     match base with
+--- a/core/Vive/Surface/Frame/Expressions/Store.lean
++++ b/core/Vive/Surface/Frame/Expressions/Store.lean
+@@ -232,4 +232,5 @@
+   let root ← writablePlace t
+   let steps := path.steps
++  if let .index parent@(.field ..) site index := lhs then observeByteIndex site parent index "write" false
+   let target := path.ty
+   let (op,rhs) ← assignment
+@@ -316,4 +317,5 @@
+     let layout ← fmt.mapM fun field => do
+       let some info := PackedLayout.parse? field.text endian.isSome | problem field "unknown byte layout"
++      if info.bytes > 1 then observeByteIndex site parent index "write" implicitLayout.isNone
+       pure (field,info)
+     let (endian,idx,v) ← Observe.group do
+--- a/core/Vive/Surface/Frame/Expressions/Lower.lean
++++ b/core/Vive/Surface/Frame/Expressions/Lower.lean
+@@ -93,4 +93,13 @@
+     | .ok names => pure names
+     | .error why => problem b.target why
++  if cells.isNone && !b.items.isEmpty then
++    let fields := fun (root : Expr) (names : List String) =>
++      names.foldl (fun src field => selectedField (symbols.getD {}) src (b.target.toSite.token field)) root
++    let mut owner := fields (s.cursor.placeExpr b.target) (b.path.splitOn ".").tail!
++    for (i,fs) in b.items do
++      if let .field src tag := owner then
++        let wire ← s.calls.byteField? declaredByteType? src tag.text
++        observeByteIndex b.target.toSite owner i "place" ((wire matches some (_, .layout (some _))) && (Core.PackedFormat.scalar? tag.text).isSome)
++      owner := fields (.index owner i.site i) fs
+   for (alias,path) in names do
+     if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"

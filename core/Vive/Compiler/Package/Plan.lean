@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.ABI
 import Vive.Compiler.Package.Image
-import Vive.Compiler.Package.WordContract
 import Vive.Core.Native.TableShape
 import Vive.Core.Native.Arguments
 
@@ -23,7 +22,6 @@ structure Export where
   name : String
   symbol : String
   host : Bool := true
-  entryRanges : List WordContract := []
   callSite : Bool := false
   /-- Positions of inputs supplied again at each bound call. -/
   boundCall : Option (List Nat) := none
@@ -114,7 +112,6 @@ structure Recipe where
   residents : List (String × ResidentCall)
   effects : List (String × CallSummary)
   imports : List String
-  entryRanges : List WordContract := []
   callSite : Bool := false
   boundCall : Option (List Nat) := none
   boundEntries : List BoundEntry := []

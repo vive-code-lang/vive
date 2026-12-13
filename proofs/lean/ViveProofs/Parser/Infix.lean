@@ -19,7 +19,7 @@ def comparison (p : Nat) : Bool := p == 4
     binary operators. Parentheses make the grouped expression a fresh term. -/
 def Operand (s : Cursor) (value : Expr) (t : Cursor) : Prop :=
   let tok := token s
-  ∃ e u, Reads (primary tok false (if s.hasPlace tok.text then "" else tok.text)) s e u ∧
+  ∃ e u, Reads (primary tok false tok.text) s e u ∧
     Reads (Vive.Surface.Parser.postfix false e) u value t
 
 theorem Operand.span (h : Operand s e t) : Span s t := by

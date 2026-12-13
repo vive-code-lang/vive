@@ -115,14 +115,7 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
   block
   modify fun s => {s with loopTargets := outer}
 
-private structure Traversal where
-  start : Expr
-  limit : Expr
-  equalLengths : Array Expr
-  bindItem : String → String → Compile Unit
-
 private structure Elements where
-  site : Site
   length : Expr
   bindItem : Bool → String → String → Compile Unit
 
@@ -160,26 +153,117 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
     let key := if width == 1 || bounded then i
       else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     expressionTo dst (at_ key)
-  return some ⟨s,length,bindItem⟩
+  return some ⟨length,bindItem⟩
 
-/-- A whole traversal requires equal element counts. An explicit range
-    leaves each access to check the index when it is reached. -/
-private def traversal? (inputs : Logical.TraversalHead) (input : Expr) : Compile (Option Traversal) := do
-  if inputs.extent matches .interval .. then return none
-  let {ordinal,first,companions,extent,..} := inputs
-  let bounded := extent.bounds?.isSome
-  let some head ← elements? ordinal first input (bounded || !companions.isEmpty) | return none
-  let (start,limit) := extent.bounds?.getD (.literalAt head.site 0,head.length)
-  let mut more := #[]
-  for (item,src) in companions do
-    let some next ← elements? ordinal item (← prepareSelection src) true
+private structure Visits where
+  first : String
+  limit : String
+  cursor : String
+  item : Option (RangeItem String)
+  deliver : Compile Unit
+  tables : Option (String × String) := none
+
+/-- The table workers take absolute payload offsets. An optional visible
+    index counts from zero in the selected row. -/
+private def tableVisits (s : Site) (h : Logical.TraversalHead)
+    (table : Token) (key : Expr) : Compile Visits := do
+  let some (.rows offsets) := (← get).tables[table.text]?
+    | problem table "row iteration requires a table with offsets"
+  let binder := h.first.item
+  if h.first.mode == .place || !h.fields.isEmpty then problem binder "a table row supplies word values"
+  if binder.text == table.text || h.ordinal.any (fun n => n.text == binder.text || n.text == table.text) then
+    problem binder "traversal needs distinct index, item and collection names"
+  let row ← expressionValue key
+  let i ← freshWord
+  let stop ← freshWord
+  let ordinal ← h.ordinal.mapM fun n => do
+    let next ← freshWord
+    emit s ["set",next,"0"]
+    return (← declare n "word",next)
+  emit s ["set",i,row]; emit s ["call",offsets,i,"?"]
+  emit s ["add",stop,row,"1"]; emit s ["call",offsets,stop,"?"]
+  let assign := h.first.mode == .assign
+  let value ← if assign then freshWord else declare binder "word"
+  let deliver := do
+    emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
+    if let some (dst,next) := ordinal then
+      emit s ["set",dst,next]; emit s ["add",next,next,"1"]
+    if assign then expressionTo (← writablePlace binder) (.name (s.token value))
+  return ⟨row,stop,i,some (.index value),deliver,some (offsets,table.text)⟩
+
+private def bounds (lo hi : Expr) : Compile (String × String) := do
+  let value ← expressionValue lo
+  let limit ← freshWord
+  Observe.group do
+    let first ← holdBefore lo value hi
+    expressionTo limit hi
+    return (first,limit)
+
+/-- Only a whole traversal checks every length before binding the items.
+    An explicit range leaves each access to check its own index. -/
+private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
+  let src ← prepareSelection h.source
+  let binder := h.first.item
+  if let .interval stop _ := h.extent then
+    if h.first.mode != .fresh || !h.fields.isEmpty then problem binder "numeric range needs a fresh index"
+    let (first,limit) ← bounds src stop
+    let dst ← declare binder "word"
+    let i ← freshWord
+    return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
+  if let .index (.field (.name table) field) _ key := src then
+    if field.text == "rows" && (h.extent matches .whole) && (← nameType table.text).isNone then
+      return ← tableVisits s h table key
+  let cut ← if clipped src then byteExtent? src else pure none
+  let src ← if cut.isSome then pure (.name (src.site.token (← expressionValue src))) else pure src
+  let over := h.extent.bounds?
+  let some head ← elements? h.ordinal h.first src (over.isSome || !h.companions.isEmpty) | do
+    let base ← expressionValue src
+    let some kind := (← placeType base).bind (← get).calls.wordView?
+      | problem binder "expected a byte or word view"
+    let limit ← freshWord
+    emit s [kind ++ ".len",limit,base]
+    let dst ← declare binder "word"
+    let i ← freshWord
+    let item := if kind == "bytes" then RangeItem.byte dst base else .word dst base
+    return ⟨"0",limit,i,some item,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
+  let (lo,hi) := over.getD (.literalAt src.site 0,head.length)
+  let (first,limit) ← bounds lo hi
+  let mut items := #[head]
+  for (item,input) in h.companions do
+    let some next ← elements? h.ordinal item (← prepareSelection input) true
       | problem item.item "expected a named collection"
-    more := more.push next
-  let bindItem := fun visible counter => do
-    head.bindItem bounded visible counter
-    for next in more do next.bindItem bounded visible counter
-  let equalLengths := if bounded then #[] else more.map (·.length)
-  return some ⟨start,limit,equalLengths,bindItem⟩
+    if over.isNone then emit next.length.site ["eq",limit,← expressionValue next.length,"?"]
+    items := items.push next
+  let ordinal ← h.ordinal.mapM (declare · "word")
+  let i ← freshWord
+  let deliver := do
+    if let some dst := ordinal then emit s ["set",dst,i]
+    for next in items do next.bindItem over.isSome (ordinal.getD i) i
+  return ⟨first,limit,i,ordinal.map RangeItem.index,deliver,none⟩
+
+/-- Count ranges, collections and table rows share the same test,
+    continue edge and last-iteration rule. -/
+private def counted (s : Site) (h : Logical.TraversalHead) (body : Compile Unit) : Compile Unit := withScope do
+  let ⟨first,limit,i,item,deliver,tables⟩ ← visits s h
+  let test ← freshLabel
+  let enter ← freshLabel
+  let advance ← freshLabel
+  let stop ← freshLabel
+  let inclusive := h.extent.inclusive
+  if (← get).observed.isSome then
+    modify fun st => {st with observed := st.observed.map fun o =>
+      {o with counts := o.counts.push ⟨h.index,first,limit,i,test,some enter,advance,stop,item,tables,inclusive⟩}}
+  if tables.isNone then emit s ["set",i,first]
+  mark s test
+  emit s [if inclusive then "le" else "lt",i,limit,"->",enter,stop]
+  mark s enter
+  deliver
+  loopBody stop advance body
+  mark s advance
+  if inclusive then emit s ["lt",i,limit,"else",stop]
+  emit s ["add",i,i,"1"]
+  jump s test
+  mark s stop
 
 /-- Emit the selected body and return the label for the alternative. -/
 private def conditionalBody (site : Site) (block : Compile Unit) : Compile String := do
@@ -255,86 +339,7 @@ partial def structured? (block : Compile Unit) (itemBody : List PlaceBinding →
   | "for" =>
     discard take
     let inputs ← syntaxP (Logical.traversalHead (← get).logical.isSome)
-    let binder := inputs.first.item
-    let fields := inputs.fields
-    let mode := inputs.first.mode
-    let index := inputs.index
-    let source ← prepareSelection inputs.source
-    let cut ← if clipped source then byteExtent? source else pure none
-    let source ← if cut.isSome then pure (.name (source.site.token (← expressionValue source))) else pure source
-    let walk ← traversal? inputs source
-    if mode == .place && walk.isNone then problem binder "expected a collection for place binding"
-    if mode == .assign && walk.isNone then problem binder "expected a collection for assignment"
-    if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"
-    let hidden := inputs.ordinal.isNone && walk.isSome
-    if let some (table,rowIndex) := (match source with
-        | .index (.field (.name t) field) _ row => if walk.isNone && (inputs.extent matches .whole) && field.text == "rows" then some (t,row) else none
-        | _ => none) then
-      if (← nameType table.text).isSome then problem table "expected an immutable table"
-      let some (.rows offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
-      let row ← expressionValue rowIndex
-      let i ← freshWord
-      let end_ ← freshWord
-      emit s ["set",i,row]; emit s ["call",offsets,i,"?"]
-      emit s ["add",end_,row,"1"]; emit s ["call",offsets,end_,"?"]
-      withScope do
-        let value ← declare index "word"
-        let head ← freshLabel
-        let stop ← freshLabel
-        let advance ← freshLabel
-        if (← get).observed.isSome then
-          modify fun st => {st with observed := st.observed.map fun o =>
-            {o with counts := o.counts.push ⟨index,row,end_,i,head,none,advance,stop,
-              some (.index value), some (offsets,table.text),false⟩}}
-        mark s head; emit s ["lt",i,end_,"else",stop]
-        emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
-        loopBody stop advance (itemBody [])
-        mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
-      return true
-    let source := walk.elim source (·.start)
-    let lower ← expressionValue source
-    let upper ← freshWord
-    let bound := match inputs.extent with
-      | .interval stop _ => some stop
-      | _ => walk.map (·.limit)
-    let (first,view) ← if let some bound := bound then Observe.group do
-      let first ← holdBefore source lower bound
-      expressionTo upper bound
-      pure (first,none)
-    else do
-      let some kind := (← placeType lower).bind (← get).calls.wordView?
-        | problem index "expected a byte or word view"
-      emit s [kind ++ ".len",upper,lower]
-      pure ("0",some (kind,lower))
-    if let some w := walk then
-      for length in w.equalLengths do
-        emit length.site ["eq",upper,← expressionValue length,"?"]
-    let inclusive := inputs.extent.inclusive
-    withScope do
-      let visible ← if hidden then freshWord else declare index "word"
-      let i ← if hidden then pure visible else freshWord
-      let test ← freshLabel
-      let body ← freshLabel
-      let advance ← freshLabel
-      let stop ← freshLabel
-      if (← get).observed.isSome then
-        let item := match view with
-          | none => RangeItem.index visible
-          | some ("bytes",src) => .byte visible src
-          | some (_,src) => .word visible src
-        modify fun st => {st with observed := st.observed.map fun o =>
-          {o with counts := o.counts.push ⟨index,first,upper,i,test,some body,advance,stop,if hidden then none else some item,none,inclusive⟩}}
-      emit s ["set",i,first]
-      mark s test; emit s [if inclusive then "le" else "lt",i,upper,"->",body,stop]
-      mark s body
-      if let some (kind,src) := view then emit s [kind ++ ".load",visible,src,i,"?"]
-      else if !hidden then emit s ["set",visible,i]
-      if let some w := walk then w.bindItem visible i
-      loopBody stop advance (itemBody fields)
-      mark s advance
-      if inclusive then emit s ["lt",i,upper,"else",stop]
-      emit s ["add",i,i,"1"]; jump s test
-      mark s stop
+    counted s inputs (itemBody inputs.fields)
   | "break" | "continue" =>
     discard take
     let (stop,test,keep)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"

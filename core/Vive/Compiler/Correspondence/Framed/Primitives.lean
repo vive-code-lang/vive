@@ -74,6 +74,28 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
       return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
+/-- Both exits publish their selected slots directly, including live
+    takes that the handler returns to the caller. -/
+def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
+    (edge : Continuation) : Read Unit := do
+  let first ← checkpoint site
+  effect site "call" (callee.target.text :: "with" :: frame.row) edge
+  let last ← checkpoint site
+  let direct (fs : List Source.Formal) (position : String) :=
+    let actions := fs.map fun f =>
+      let place := frame.slot f
+      Issue.send ⟨f.name,place,place⟩
+    CallOutputs.mk actions position position
+  let (accepted,refused?) := match edge with
+    | .branch yes no => (yes,some no)
+    | _ => (last,none)
+  let results := direct callee.signature.successResults accepted
+  let failure? := refused?.map (direct callee.signature.failureResults)
+  let ctx ← read
+  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx callee.signature.frame)
+    args results failure? first last
+  modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
+
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
@@ -86,23 +108,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
       if !outputs.isEmpty then freshResults site callee.signature frame.row
       let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
       pure {frame with vacant}
-  let first ← checkpoint site
-  let edge ← args.val.testedEdge edge
-  effect site "call" (callee.target.text :: "with" :: {frame with inputs:=row}.row) edge
-  let last ← checkpoint site
-  let direct (fs : List Source.Formal) (position : String) :=
-    let actions := fs.filterMap fun f =>
-      (frame.vacant.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
-    CallOutputs.mk actions position position
-  let (accepted,refused?) := match edge with
-    | .branch yes no => (yes,some no)
-    | _ => (last,none)
-  let results := direct callee.signature.successResults accepted
-  let failure? := refused?.map (direct callee.signature.failureResults)
-  let ctx ← read
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx callee.signature.frame)
-    args.val results failure? first last
-  modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
+  callee.directCall site args.val {frame with inputs:=row} (← args.val.testedEdge edge)
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
@@ -126,9 +132,8 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     inputs := inputs.push (c.inputAt site f arg)
   let dest ← c.signature.successResults.mapM fun f => do
     let some key := places.lookup f.name | throw "expected a result place"
-    let existing ← name key
-    if (← typeOf existing).isSome then return Destination.place existing
-    return Destination.binding key false
+    if ← needsPlace key then return Destination.binding key true
+    return Destination.place (← name key)
   if ← inputs.toList.anyM residentOperand then
     discard <| c.resident inputs.toList (some dest) none (some edge)
   else
@@ -207,8 +212,7 @@ private def callbackPlan (c : Context) (more : String → String → (xs : List 
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let plan ← callbackPlan c (editorArgs c site) site op
-  effect site "edit.call" plan.val.request edge
-  modify fun s => {s with program := {s.program with editors := s.program.editors.push plan.val}}
+  plan.val.dispatch edge
 
 private def pairArgs (_ _ : String) (xs : List String) : Read (EditCall.Extra xs) :=
   if h : ∀ x ∈ xs, x ≠ ".." then pure ⟨[],xs,.explicit h⟩ else throw "missing pair argument"

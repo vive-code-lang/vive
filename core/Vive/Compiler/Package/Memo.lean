@@ -103,9 +103,8 @@ def InputKey.agrees (old : InputKey) (current : Admission.Inputs) : Bool :=
   | .fresh before => decide (InputKey.normalized before = InputKey.normalized current)
   | .stored bytes => bytes == (InputKey.logical current).compress
 
-def packageMemo (identity : String) (saved : Saved)
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
-  {package := identity, refine, restore := fun key calls => do
+def packageMemo (identity : String) (saved : Saved) : Admission.Memo :=
+  {package := identity, restore := fun key calls => do
     let old ← saved.frames[key.decl.name]?
     guard (saved.matches old.key key.records && old.key.agrees key)
     return old.toSavedFrame.open key.decl key.code calls}

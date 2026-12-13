@@ -1,0 +1,71 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Data.Json
+import Vive.Surface.Frame.Parser
+
+/-! Observe casts and operand widths before draft 491 erases the source types. -/
+namespace Vive.Surface.Frame.Numbers
+
+private def preserve (site : Site) (ty : String) (choice := false) : Compile Unit := do
+  let c := (← get).cursor
+  let span := c.expressionSpans[(site.line,site.column)]?
+  let first := (span.map (·.1.toSite)).getD site
+  let last := span.map fun (_,t) => (c.path,t.line,t.endColumn)
+  let at_ := (c.path,first.line,first.column)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numbers",Lean.toJson at_,Lean.toJson (ty,choice,last)]).compress)
+
+/-- Equal numeric domains can still have different types (word and u64). -/
+def promotion (site : Site) (source target : Option String) (branch := false) : Compile Unit := do
+  let shapes := (← get).shapes
+  let some a := source.bind shapes.integerDomain? | return
+  let some ty := target | return
+  let .wider b := shapes.integerFit source target | return
+  let changed := a.rep.signed != b.rep.signed || a.rep.bits > b.rep.bits || a == b
+  if changed || branch then preserve site ty (!changed)
+
+private def contextual : Expr → Bool
+  | .literal .. => true
+  | .unary op x => (op.text == "~" || op.text == "-") && contextual x
+  | .binary op x y =>
+    contextual x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextual y))
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextual a && contextual b
+  | _ => false
+
+/-- Nested literal arithmetic ran at its own width before the cast. -/
+def intermediate (e : Expr) (value : String) (target : Option String) : Compile Unit := do
+  if integerAtom e || !contextual e then return
+  let some ty ← placeType value | return
+  let shapes := (← get).shapes
+  if target.any shapes.fixedInteger && !(shapes.integerFit (some ty) target matches .identity) then
+    preserve e.site ty
+
+def operands (a b : Expr) (x y : String) : Compile Unit := do
+  let u ← placeType x
+  let v ← placeType y
+  if !contextual b then intermediate a x v
+  if !contextual a then intermediate b y u
+  if (← get).shapes.integerFit u v matches .wider _ then promotion a.site u v
+  else promotion b.site v u
+
+/-- A bare shift inherited the count's type, even in a word destination. -/
+def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
+  if (IntegerOp.shift? op).isSome && integerAtom a then
+    if let some ty := (← placeType count).filter (← get).shapes.fixedInteger then preserve a.site ty
+
+/-- Unsigned choices used the receiving type, or word for an intermediate. -/
+def selection (site : Site) (a b : Expr) (x y : String) (target : Option String) : Compile Unit := do
+  let s := (← get).shapes
+  if !(s.isInteger x && s.isInteger y) || s.canBeNegative x || s.canBeNegative y then return
+  let ty := target.getD "word"
+  if s.fixedInteger ty && ((!contextual a && s.isWord x) || (!contextual b && s.isWord y)) then
+    return ← promotion site (some "word") target
+  if !s.isInteger ty || (!contextual a && x == ty) || (!contextual b && y == ty) then return
+  if !contextual a && s.fixedInteger x then preserve a.site ty
+  else if !contextual b && s.fixedInteger y then preserve b.site ty
+
+/-- A checked field used to convert each selected arm independently. -/
+def checkedArm (e : Expr) (ty target : String) : Compile Unit := do
+  let s := (← get).shapes
+  if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then
+    preserve e.site target
+
+end Vive.Surface.Frame.Numbers
