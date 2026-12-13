@@ -131,7 +131,8 @@ def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compil
   return "f64"
 
 def numericConstructor? (name : String) : Compile (Option String) := do
-  (← get).shapes.numericConstructor? hasCall name
+  let s ← get
+  s.shapes.numericConstructor? s.calls.nominals hasCall name
 
 def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) := do
   let s ← get

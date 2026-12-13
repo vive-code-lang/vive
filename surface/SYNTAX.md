@@ -2988,6 +2988,11 @@ pub fn invert(x:Octet):Octet => ~x
 `invert` returns 255 at zero. `Octet` inherits eight-bit arithmetic from
 `u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
 
+If `units.vive` exports `pub domain Volume = 0..=1000`, write
+`import units as u` and convert with `v := u.Volume(raw)?`.
+To use `Volume(raw)?` without a qualifier, select `import units (Volume)`.
+Both calls refuse when `raw` exceeds 1000.
+
 Use an interval to give each value a checked range. `domain Count = 0..20`
 ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
 built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`

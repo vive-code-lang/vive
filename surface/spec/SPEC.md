@@ -4028,6 +4028,8 @@ A `domain` gives an integer a nominal identity. For example,
 `~x` at `x:Octet` complements eight bits. An explicit conversion is
 required between distinct nominal domains or between a nominal domain
 and a built-in integer. A `type` alias retains the identity of its target.
+A numeric conversion resolves imported type names in the same scope as
+an annotation. A visible procedure takes precedence at a call to its name.
 
 `domain T = a..b` includes `a` and excludes `b`. Write `a..=b` to
 include `b`, or a single value for a singleton. Each endpoint is a signed

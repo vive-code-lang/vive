@@ -12,7 +12,8 @@ namespace Vive.Surface.Frame
     their identity across evaluation of the other arguments. -/
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later do return src
-  unless ← (← get).shapes.namesScalar callTarget e do return src
+  let s ← get
+  unless ← s.shapes.namesScalar s.calls.nominals callTarget e do return src
   let some ty ← placeType src | return src
   unless (← get).isScalar ty do return src
   let dst ← freshSlot ty
@@ -27,7 +28,7 @@ namespace Expressions
 def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
   let some call ← resolveCall? t args
-    | return InputEdits.unresolved (← get).shapes t args
+    | return InputEdits.unresolved (← get).shapes (← get).calls.nominals t args
   -- An intrinsic can use the spelling of a worker with a different
   -- signature. Only a valid application can edit its named inputs.
   let s ← get
@@ -42,7 +43,7 @@ private def editsInput (e : Expr) : Compile Bool := do
   let bound := fun target => do
     if s.localCalls.contains target then return true
     hasCall target
-  if s.logical.isSome then s.shapes.editsInput e callTarget bound else pure (mayEdit e)
+  if s.logical.isSome then s.shapes.editsInput s.calls.nominals e callTarget bound else pure (mayEdit e)
 
 def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false

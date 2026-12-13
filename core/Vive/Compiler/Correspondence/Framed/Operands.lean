@@ -84,7 +84,7 @@ def borrowType (e : Expr) : Read String := do
   return "ref<" ++ base ++ ">"
 
 def Context.numericConstructor? (ctx : Context) (name : String) :=
-  Id.run (ctx.source.environment.shapes.numericConstructor? (pure ∘ ctx.calls.contains) name)
+  Id.run (ctx.source.environment.shapes.numericConstructor? ctx.calls.nominals (pure ∘ ctx.calls.contains) name)
 
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
@@ -537,7 +537,7 @@ def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := d
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
   let start := (← get).program.commands.size
   let ctx ← read
-  if needed && Id.run (ctx.source.environment.shapes.namesScalar (pure ∘ resolveTarget ctx) e) then
+  if needed && Id.run (ctx.source.environment.shapes.namesScalar ctx.calls.nominals (pure ∘ resolveTarget ctx) e) then
     if let some ty ← scalarType? src then
       let saved ← temporary ty
       effect e.site (if ctx.source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
@@ -547,7 +547,7 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
 def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
   if ctx.source.body.logical.isSome then
-    Id.run (ctx.source.environment.shapes.editsInput e (pure ∘ resolveTarget ctx) (pure ∘ bound))
+    Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
   else mayWrite e
 
 def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do

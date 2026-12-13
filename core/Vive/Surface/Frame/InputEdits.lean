@@ -9,23 +9,23 @@ namespace Vive.Surface.Frame
 /-- These expressions can return the original scalar place, including a
     conversion through a transparent alias of word. -/
 def RecordShapes.namesScalar {m} [Monad m] (shapes : RecordShapes)
-    (resolve : String → m String) : Expr → m Bool
+    (types : TypeNames) (resolve : String → m String) : Expr → m Bool
   | .name t => pure (!t.isDecimal)
   | .window (.field _ {text := "bits", ..}) _ (.literal _ 0) (.literal _ 64)
   | .field .. => pure true
-  | .propagate _ e => shapes.namesScalar resolve e
-  | .call n _ => do return shapes.isWord (← resolve n.text)
+  | .propagate _ e => shapes.namesScalar types resolve e
+  | .call n _ => do return shapes.isWord (types.resolve (← resolve n.text))
   | _ => pure false
 
 /-- Numeric conversions and IEEE intrinsics can only edit through their
     operands. A visible procedure of the same name keeps its own effects. -/
 private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
-    (bound : String → m Bool) (name : String) (arity : Nat) : m Bool := do
+    (types : TypeNames) (bound : String → m Bool) (name : String) (arity : Nat) : m Bool := do
   let floating := if name == "static" then arity == 1
     else (Source.FloatIntrinsic.ofName? name).any (·.arity == arity)
   if floating && (shapes.lookup? name).isNone then return !(← bound name)
   unless arity == 1 do return false
-  return (← shapes.numericConstructor? bound name).isSome
+  return (← shapes.numericConstructor? types bound name).isSome
 
 @[specialize] private def writes {m} [Monad m] (builtin : String → Nat → m Bool) : Expr → m Bool
   | .call t args => do
@@ -42,14 +42,12 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
 /-- Loan decisions keep every call, even a numeric conversion. -/
 def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
 
-def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
+def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (types : TypeNames) (e : Expr)
     (resolve : String → m String) (declared : String → m Bool) : m Bool :=
   let bound := fun name => do
     if (← resolve name) != name then return true
     declared name
-  writes (fun name arity => do
-    if name.contains '.' then return false
-    shapes.numericBuiltin bound name arity) e
+  writes (shapes.numericBuiltin types bound) e
 
 def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
   !s.parameters.isEmpty && (s.parameters.contains ty ||
@@ -101,8 +99,8 @@ def targets (backing? : Option Backing) (path : String → String) (c : Callable
 
 /-- After local, receiver and declared calls have been ruled out, the
     visitor accounts for all edits in a scalar call's operands. -/
-def unresolved (shapes : RecordShapes) (t : Token) (args : Array Expr) : List (Option String) :=
-  if Id.run (shapes.numericBuiltin (fun _ => pure false) t.text args.size) then [] else [none]
+def unresolved (shapes : RecordShapes) (types : TypeNames) (t : Token) (args : Array Expr) : List (Option String) :=
+  if Id.run (shapes.numericBuiltin types (fun _ => pure false) t.text args.size) then [] else [none]
 
 private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
     (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do

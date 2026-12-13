@@ -201,7 +201,7 @@ theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Inpu
 private def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
   let some c ← callee? t args[0]?
-    | return InputEdits.unresolved (← read).source.environment.shapes t args
+    | return InputEdits.unresolved (← read).source.environment.shapes (← read).calls.nominals t args
   let .ok inputs := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
   let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
   return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.actuals.map Input.term) captures
