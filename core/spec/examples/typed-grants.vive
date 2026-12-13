@@ -6,18 +6,17 @@ end
 proc send(edit n:word, @tx, %Message.empty) ok(n, @tx, %Message) err(n, @tx, %Message)
   n +%= 1
   sent = n
-  channel.send n ?
+  channel.send(sent)?
   return ok
 
-pub proc main in n sent @tx @rx ok n:word sent:word err n:word sent:word
-  set n 72
-  call send n sent else refused
-  channel.recv n else refused
-  channel.close-tx
-  channel.close-rx
+pub proc main(n? sent?:word, @tx, @rx) ok(n, sent) err(n, sent)
+  n = 72
+  invoke send(n, sent) else refused
+  channel.recv(n) else refused
+  channel.close-tx()
+  channel.close-rx()
   return ok
-refused:
-  channel.close-tx
-  channel.close-rx
+  refused:
+  channel.close-tx()
+  channel.close-rx()
   return err
-end

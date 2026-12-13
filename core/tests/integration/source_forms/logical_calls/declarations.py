@@ -137,6 +137,9 @@ pub fn caller(go:word) -> a b c:word
 
     def test_emit_typed_frame_and_grant(self):
         sample = CORE / "spec/examples/typed-grants.vive"
+        proofs = json.loads(subprocess.check_output([VIVE, "coverage", sample, "main"]))["exports"][0]["proofs"]
+        for family in ("sourceSchedule", "sourceContract"):
+            assert proofs[family]["status"] == "proved", proofs[family]["firstUnsupported"]
         subprocess.run([SURFACE, "emit-core-export", sample, "--entry", "main", "-o", self.source], check=True)
         for args, status, messages in [([], "ok", [73]), (["--channel-io-error"], "err", [])]:
             run = json.loads(subprocess.check_output([VIVE, "run", self.source, *args]))

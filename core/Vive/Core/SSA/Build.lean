@@ -66,11 +66,11 @@ def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → 
   | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
   | .fault => return ⟨.fault, [], [], []⟩
 
-/-- Host indexing keeps the receiver's address for loan provenance.
-Read the extent from that same home so its guard refers to the descriptor
-that the access will actually use. -/
+/-- A scheduled send observes the sender slot. A host bound or child
+    window likewise needs the same places as the guarded access. -/
 def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
   | .step (.openSlice _ 0 (.reg _) (.reg _)) .. | .step (.reverseRange 0 (.reg _) (.reg _)) .. => children
+  | .step (.protocol (.sendWord ..)) .. => true
   | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false
