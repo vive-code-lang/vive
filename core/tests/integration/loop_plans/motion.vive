@@ -68,3 +68,22 @@ done:
   set last cursor
   return ok
 end
+
+# The first byte read can refuse before the scaled word is assigned.
+pub fn observe_all src:bytes, val cursor:word, x y mode:word -> status last value:word
+  if mode < 2
+    invoke observe_motion src cursor x y mode status last value ?
+    return
+  status = 0
+  last = cursor
+  value = y
+  i := x
+  while true
+    if !try bytes.load next src last return
+    if next == 255
+      status = 1
+      return
+    value = value +% (i <<% 3)
+    if next == 254 return
+    last = next
+    i = i +% 1

@@ -21,8 +21,8 @@ def main():
         with rows.open("w") as expected:
             run([args.bin_dir / "loopPlans", "motion", source], stdout=expected, check=True)
         run([args.bin_dir / "nativeC", "export-many", "--rust-bindings", source, out,
-             "observe_motion", "vive_motion", "--value-root", "vive_motion"], check=True)
-        run([CORE / "tools/rust_host.py", "export-many", source, "observe_motion", out / "direct.rs"], check=True)
+             "observe_all", "vive_motion", "--value-root", "vive_motion"], check=True)
+        run([CORE / "tools/rust_host.py", "export-many", source, "observe_all", out / "direct.rs"], check=True)
         obj = out / "vive_motion.o"
         run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-pthread", "-I", CORE / "runtime",
              "-c", out / "vive_motion.c", "-o", obj], check=True)

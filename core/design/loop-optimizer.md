@@ -2275,10 +2275,18 @@ read from a neighbouring channel keeps that order.
 
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
-The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
+The same executable [checks three motion plans](../tests/integration/loop_plans/MotionRows.lean)
 and supplies the observed status, cursor and result for each Reference
 call. A [Rust caller](../tests/integration/loop_plans/motion.rs) checks
 the generated C and Rust workers against those observations.
+
+A comparison at the loop header can guard the initialization of cached
+words. If there is no such comparison and every cached word is a linear
+recurrence, C initializes them on entry from the occupied header words.
+The original destinations change only when execution reaches their writes.
+This keeps one loop body even when the first read or call can refuse.
+For other unguarded plans, C runs the original first iteration and
+initializes the cache when control returns to the header.
 
 Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 

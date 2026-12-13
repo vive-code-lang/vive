@@ -248,8 +248,11 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
       body := body.push (test.retarget (label dst) init)
       pure dst
     | _,_ => do
-      body := body.push (Statement.jump (block "first_" region.header))
-      body := body.push (← lap "first_" init {})
+      -- Linear initializers use only occupied header words and modular arithmetic.
+      -- Start those recurrences immediately to keep one copy of the loop.
+      unless motion.items.all (fun item => item.init matches .linear ..) do
+        body := body.push (Statement.jump (block "first_" region.header))
+        body := body.push (← lap "first_" init {})
       pure region.header
   body := body.push (Statement.mark init ++ " ;")
   let (initial,updates) := cachedWords e cached motion

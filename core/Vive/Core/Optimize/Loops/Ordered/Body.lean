@@ -48,9 +48,8 @@ def Plan.at? (plan : Plan) (pc : Nat) : Option (Nat × Item) := do
   let i ← plan.positions[pc]?
   return (i,plan.items[i]!)
 
-/-- A pure entry comparison can guard scratch initialization directly. For
-    other control flow the lowerer executes the first original lap and starts
-    cached execution only upon a backedge. -/
+/-- Find the in-loop successor of an entry comparison that can guard scratch
+    initialization without changing any checked word. -/
 def entryBody? (p : CheckedProc) (region : Region) : Option Nat := do
   let .step (.cmp ..) yes no := p.code[region.header]! | none
   let taken := region.contains yes
