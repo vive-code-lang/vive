@@ -39,14 +39,14 @@ structure Shape (w : Worker) (p : Plan) where
   valid : pos.valid w p
   acc : Nat
   ready : validTarget w p pos acc
-  budget : p.method.fits p.batch
+  budget : ∀ b ∈ p.batches, p.method.fits b
   defined : p.defined
   steps : Path w p p.fallback .enter (cost w p)
 
 def shape (w : Worker) (p : Plan) : Option (Shape w p) := do
   let r := Fields.mk (← view? w.vars p.range.source) (← word? w.vars p.range.cursor) (← word? w.vars p.last)
   let acc := (p.target.bind (word? w.vars)).getD 0
-  if ok : r.valid w p ∧ validTarget w p r acc ∧ p.method.fits p.batch ∧ p.defined then
+  if ok : r.valid w p ∧ validTarget w p r acc ∧ (∀ b ∈ p.batches, p.method.fits b) ∧ p.defined then
     let ⟨value,found⟩ ← (cycle w p).attach
     have hit : cycle w p = some value := found
     have count : cost w p = value.val := by rw [cost,hit]; rfl

@@ -26,6 +26,17 @@ def check_packed(core, out):
         data, end = prefix + suffix, word()
         assert space(data, len(data), 1, ctypes.byref(end)) and end.value == len(prefix)
 
+    control = load("first_control", 2, 1)
+    for first in range(406):
+        data = (b" " * first + b"\x1f" + b" " * 405)[:405]
+        for start, stop in ((0, 405), (3, 388), (3, 412)):
+            hit = data.find(b"\x1f", start, stop)
+            at = word()
+            ok = control(data, len(data), start, stop, ctypes.byref(at))
+            assert ok == (hit >= 0 or stop <= len(data))
+            if ok:
+                assert at.value == (stop if hit < 0 else hit)
+
     byte = load("probe8", 3, 3)
     for key in (37, 256):
         for size in (0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 63):

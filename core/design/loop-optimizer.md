@@ -266,7 +266,21 @@ with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean
 looks for a check it can remove. The scan already checks its own
 window. Only other accesses can justify the extra worker.
 
-In the [packed search fixture](../tests/integration/packed_predicates.vive), each
+In [`first_control`](../tests/integration/packed_predicates.vive), a
+read-only loop stops at the first byte below 32. When the default
+speed plan selects lanes for a single comparison to a literal, the
+C worker probes 16 bytes first. A failed probe goes straight to the
+scalar loop. Otherwise the worker tries groups of 128, 32 and 8 bytes,
+skipping widths that exceed the remaining readable span. A failed group
+leaves the cursor and last byte unchanged for the next, smaller group
+or the scalar loop. The cost estimate covers one 16-byte group. An
+explicit growth budget or lane width keeps the single-width schedule.
+The [C reader](../Vive/C/Views/Lanes/Syntax.lean) checks the same
+predicate and writes in every group. Its
+[execution proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Execution.lean)
+relates their combined progress to the scalar loop.
+
+In the same fixture, each multi-byte
 lap reads a word, masks it and compares it to a literal. The
 `predicate` plan covers 16-, 32- and 64-bit fields in either byte order.
 It accepts a unit cursor

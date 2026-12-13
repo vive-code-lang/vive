@@ -9,17 +9,20 @@ namespace Vive.C.Views.Lanes
 
 inductive Batch where
   | full (width : Nat)
+  | probe (width : Nat)
   | capped (ceiling : Nat)
   | all
   deriving DecidableEq, Repr
 
 def Batch.size (p : Batch) (n : Nat) : Nat := match p with
-  | .full k => k
+  | .full k | .probe k => k
   | .capped k => min n k
   | .all => n
 
+def Batch.once (b : Batch) := b matches .probe _
+
 def Batch.within (p : Batch) (bound : Nat) : Bool := match p with
-  | .full k | .capped k => k * 255 < bound
+  | .full k | .probe k | .capped k => k * 255 < bound
   | .all => false
 
 inductive Method where

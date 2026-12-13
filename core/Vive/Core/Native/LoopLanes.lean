@@ -124,6 +124,16 @@ private def transfer (frame : LaneFrame p) (window : Window) (t : Loops.Lanes.Tr
   lines := frame.advance lines "skip" "    "
   return block (lines.push "  }")
 
+/-- Larger read-only groups skip long runs. After a failed test smaller
+    groups narrow the scalar restart without publishing a partial lap. -/
+private def bytePredicate (p : Plan proc) (s : Grouping) : Bool := Id.run do
+  unless p.commitLanes.isNone && (s.batch matches .fixed _) && p.body.stores.isEmpty &&
+      p.reductions.isEmpty && p.body.reads.size == 1 do return false
+  let #[t] := s.tests | return false
+  let #[(_,value)] := p.writebacks | return false
+  let some (.read src) := p.body.node? value | return false
+  return src.unitByte && (value.other? t.left t.right).any (·.literal?.isSome)
+
 private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Grouping)
     (window : Window) (share branch : Bool) : Option String := do
   let plan := frame.plan
@@ -159,7 +169,6 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
       schedule := { schedule with batch := .guarded }
     else if let some proof := plan.conversionPreflight? (plan.termsFor schedule.tests) frame.writes then
       schedule := { schedule with batch := .checked proof }
-  let count := schedule.batch.extent
   let body? := group? frame schedule mask (paired := paired)
     (move := move) (wholeRows := plan.independentPlanes frame.admittedByteLoans ||
       (branch && plan.independentLaps frame.admittedByteLoans))
@@ -199,6 +208,7 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
     s!"      const uint64_t lane_batch = lane_count < {cap} ? lane_count : {cap};"
   if let some cap := limit then
     lines := lines ++ #["  while (lane_count) {", bounded s!"UINT64_C({cap})"]
+    lines := frame.advance (lines ++ body) "lane_batch" ++ #["      lane_count -= lane_batch;","  }"]
   else if fitted then
     let ordinary := Thunk.mk fun _ => block (lines ++ direct body)
     if move.isNone && !window.pairedMap then
@@ -209,18 +219,28 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
     -- window therefore preserves even a write into the next lap's input.
     let orderedStore := (schedule.batch matches .guarded) && plan.body.stores.size == 1
     let separate := if orderedStore then [] else frame.separationTests
-    let checked := schedule.batch matches .checked _
-    let full := s!"lane_count >= {schedule.batch.capacity}"
-    let active := if checked then "lane_count" else full
-    let guard := String.intercalate " && " ([full] ++ controls ++ separate)
-    lines := lines.push ("  if (" ++ guard ++ ") {")
-    unless schedule.batch matches .guarded do lines := lines.push (s!"    while ({active})" ++ " {")
-    if checked then lines := lines.push (bounded schedule.batch.capacity)
-  lines := frame.advance (lines ++ body) count
-  if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
-  else unless fitted || (schedule.batch matches .guarded) do
-    lines := lines ++ #[s!"      lane_count -= {count};", "    }"]
-  lines := lines.push "  }"
+    let staged := fun (batch : Batch) (body : Array String) (once : Bool) => Id.run do
+      let checked := batch matches .checked _
+      let full := s!"lane_count >= {batch.capacity}"
+      let active := if checked then "lane_count" else full
+      let guard := String.intercalate " && " ([full] ++ controls ++ separate)
+      let mut group := #["  if (" ++ guard ++ ") {"]
+      let repeat_ := !once && !(batch matches .guarded)
+      if repeat_ then group := group.push (s!"    while ({active})" ++ " {")
+      if checked then group := group.push (bounded batch.capacity)
+      group := frame.advance (group ++ body) batch.extent
+      unless batch matches .guarded do group := group.push s!"      lane_count -= {batch.extent};"
+      if repeat_ then group := group.push "    }"
+      return group.push "  }"
+    if e.loops.policy.growthBytes.isNone && bytePredicate plan schedule then
+      -- A failing first probe breaks out of the whole scan.
+      lines := lines.push "  do {"
+      lines := lines ++ staged schedule.batch body true
+      for width in [128,32,8] do
+        let batch := Batch.fixed width
+        lines := lines ++ staged batch (← group? frame {schedule with batch}) false
+      lines := lines.push "  } while (0);"
+    else lines := lines ++ staged schedule.batch body false
   if fallback then lines := lines.push "#endif"
   -- A total map needs no further checks inside its clipped range. For
   -- a tail, observe each value directly instead of staging a full group.

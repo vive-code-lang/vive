@@ -8,13 +8,16 @@ open Scalar (Place Expr Tokens)
 open Scalar.Header (consume)
 open Scalar.Parser (expression)
 
-structure Plan where
-  range : Window
-  batch : Batch
+structure Lap where
   last : Place
   tests : List Expr
   method : Method
   target : Option Place
+  deriving Repr, DecidableEq
+
+structure Plan extends Lap where
+  range : Window
+  batches : List Batch
   fallback : String
   deriving Repr, DecidableEq
 
@@ -37,16 +40,17 @@ private def width (ts : Tokens) : Option (Batch × Tokens) := do
     return (.capped n.toNat,rest)
   let .number w :: ts ← consume "if (lane_count >=" ts | none
   guard (0 < w && w < 2^31)
+  if let some tail := consume ") { uint8_t lane_ok = 1;" ts then return (.probe w,tail)
   let ts ← literal w (← consume ") { while (lane_count >=" ts)
   return (.full w,← consume ") { uint8_t lane_ok = 1;" ts)
 
 private def ref (b : Batch) : Tokens → Option Tokens := match b with
-  | .full k => literal k
+  | .full k | .probe k => literal k
   | .capped _ => ident "lane_batch"
   | .all => ident "lane_count"
 
 private def conditional : Batch → Bool
-  | .full _ => true
+  | .full _ | .probe _ => true
   | _ => false
 
 private def partialType : String → Option Method
@@ -106,7 +110,7 @@ private def advance (r : Window) (w : Batch) (ts : Tokens) : Option Tokens := do
   guard (cursor == r.cursor)
   let rest ← consume ";" (← ref w rest)
   let rest ← if w = .all then some rest else consume ";" (← ref w (← consume "lane_count -=" rest))
-  r.after (← consume (if conditional w then "} }" else "}") rest)
+  consume (if w matches .full _ then "} }" else "}") rest
 
 private def protectedNames (last : String) := ["lane_count","lane_batch","capacity","available","lane","lane_ok","lv0",last]
 
@@ -114,13 +118,13 @@ private def distinct (ids : List String) : Place → Bool
   | .name id | .deref (.name id) => !ids.contains id
   | _ => false
 
-private def readGroup (r : Window) (size : Batch) (ts : Tokens) : Option (Plan × Tokens) := do
+private def readGroup (r : Window) (size : Batch) (fuel : Nat) (ts : Tokens) : Option (Lap × Tokens) := do
   let (local_,ts) ← store ts
   let (acc,ts) := match partDecl ts with
     | some (part_,tail) => (some part_,tail)
     | none => (none,ts)
   let ts ← load r (← head size ts)
-  let (checks,ts) ← if conditional size then trials ts.length ts else some ([],ts)
+  let (checks,ts) ← if conditional size then trials fuel ts else some ([],ts)
   let ts ← match acc with | none => some ts | some d => sumLane d ts
   let (dst,ts) ← result size local_ ts
   let (target,ts) ← match acc with
@@ -131,12 +135,28 @@ private def readGroup (r : Window) (size : Batch) (ts : Tokens) : Option (Plan �
   let names := (acc.map Prod.fst).toList ++ protectedNames local_
   guard ([r.source,r.cursor,dst].all (distinct names) && target.all (distinct names))
   if let .arg limit := r.limit then guard (distinct names limit)
-  let ts ← advance r size ts
-  let .name fallback :: .symbol ":" :: _ := ts | none
-  return (⟨r,size,dst,checks,(acc.map Prod.snd).getD .add64,target,fallback⟩,ts)
+  return (⟨dst,checks,(acc.map Prod.snd).getD .add64,target⟩,← advance r size ts)
 
-def read (r : Window) (ts : Tokens) : Option (Plan × Tokens) := do
-  let (size,ts) ← width ts
-  readGroup r size ts
+/-- Each full-group loop leaves the remaining count and cursor to the
+    next loop. All groups must implement exactly the same lap. -/
+private def groups (r : Window) (wrapped : Bool) : Nat → Tokens → Option (Plan × Tokens)
+  | 0,_ => none
+  | fuel+1,ts => do
+    let (size,ts) ← width ts
+    guard (!size.once || wrapped)
+    let (lap,ts) ← readGroup r size fuel ts
+    let close := if wrapped then consume "} while (0);" ts else some ts
+    if let some tail := close.bind r.after then
+      let .name fallback :: .symbol ":" :: _ := tail | none
+      return (⟨lap,r,[size],fallback⟩,tail)
+    guard (conditional size)
+    let (more,tail) ← groups r wrapped fuel ts
+    guard (lap == more.toLap)
+    return ({more with batches := size :: more.batches},tail)
+
+def read (r : Window) (ts : Tokens) :=
+  match consume "do {" ts with
+  | some rest => groups r true rest.length rest
+  | none => groups r false ts.length ts
 
 end Vive.C.Views.Lanes

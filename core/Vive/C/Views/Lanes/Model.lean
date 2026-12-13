@@ -39,19 +39,24 @@ def Plan.commit (p : Plan) (vars : Vars) (s : Slots) (i : UInt64) (last : UInt8)
   putWord vars out p.range.cursor i
 
 def Plan.iterate (p : Plan) (vars : Vars) (data : Descriptor) (heap : Heap)
-    (s : Slots) (i : UInt64) (n : Nat) : Option (Nat × Slots) := do
-  let width := p.batch.size n
-  if _h : 0 < width ∧ width ≤ n then
-    let group ← samples data heap i width
-    let part_ ← p.method.subtotal group
-    unless ← p.permit group do return (0,s)
-    let next := i+width.toUInt64
-    let out ← p.commit vars s next (← group.getLast?) part_
-    let (k,after_) ← p.iterate vars data heap out next (n-width)
-    return (width+k,after_)
-  else return (0,s)
-termination_by n
-decreasing_by omega
+    (batches : List Batch) (s : Slots) (i : UInt64) (n : Nat) : Option (Nat × Slots) :=
+  match batches with
+  | [] => some (0,s)
+  | b::tail => do
+    let width := b.size n
+    if _h : 0 < width ∧ width ≤ n then
+      let group ← samples data heap i width
+      let part_ ← p.method.subtotal group
+      if ← p.permit group then
+        let next := i+width.toUInt64
+        let out ← p.commit vars s next (← group.getLast?) part_
+        let todo := if b.once then tail else b::tail
+        let (k,after_) ← p.iterate vars data heap todo out next (n-width)
+        return (width+k,after_)
+      if b.once then return (0,s)
+    p.iterate vars data heap tail s i n
+termination_by (n,batches.length)
+decreasing_by all_goals simp_wf <;> omega
 
 def Plan.run (p : Plan) (vars : Vars) (s : Slots) (heap : Heap) : Option (Nat × Slots) := do
   let idx ← value (lookup vars s) (word p.range.cursor)
@@ -59,7 +64,7 @@ def Plan.run (p : Plan) (vars : Vars) (s : Slots) (heap : Heap) : Option (Nat ×
   if p.range.test idx hi then
     let data ← getView vars s p.range.source
     let count := p.range.count idx hi data.len
-    p.iterate vars data heap s idx count.toNat
+    p.iterate vars data heap p.batches s idx count.toNat
   else return (0,s)
 
 end Vive.C.Views.Lanes
