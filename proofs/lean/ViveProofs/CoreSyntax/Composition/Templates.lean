@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Composition.Template.Origin
 import ViveProofs.CoreSyntax.Composition.Assembly
 import Vive.Source.AssemblyText
+import ViveProofs.Parser.Family.Assembly.Rebind
 
 /-! The fragment and static headers use the Surface grammar. Their
     indented payloads contain assembly members and physical frame
@@ -64,16 +65,57 @@ def command (raw physical : String) : Command :=
     | "expand"::_ => .call text
     | _ => if directive == some "let" || bodyMarker text then .local_ text else .member text
 
-def Syntax (sg cg : Rules) (path : String) : Command → Prop
+open Vive.Surface
+open Parser.Family.Assembly (formals Symbolic)
+
+def loopNames? (path line : String) : Option (Array String) := do
+  let tokens ← (lex path line 1).toOption
+  let (b,_) ← (Pass.finish (Frame.Family.binders true <* expect "in") {path,tokens,pos := 2}).toOption
+  return b.names.filter (· != "_")
+
+def localName? (path line : String) : Option String := do
+  guard ((words false line).head? == some "static")
+  let tokens ← (lex path line 1).toOption
+  guard (Frame.FamilyDirective.operation tokens 0 == "let")
+  let (key,_) ← (Frame.StaticWord.binder path tokens 0).toOption
+  return key
+
+/-- Substitute only name-bearing clauses. Pipe text keeps its machine syntax. -/
+def operand (names : Array String) (raw : String) :=
+  if names.isEmpty || !raw.contains '{' then raw else
+  match words true raw with
+  | "target"::_ | "clobber"::_ | "operand"::_ => Frame.Substitution.text raw (formals names)
+  | _ => raw
+
+/-- A formal can supply a range endpoint. Concrete ranges still derive
+    through the Core vocabulary, including their ordering requirement. -/
+private def range (names : Array String) (s : String) : Bool := Id.run do
+  let [bank,tail] := s.splitOn "[" | return false
+  let [a,b] := (tail.dropRight 1).splitOn ".." | return false
+  let bound (x : String) := names.any (fun n => Frame.Family.unbraced n == x)
+  return Vive.Identifier.valid bank && tail.endsWith "]" && (bound a || bound b) &&
+    (bound a || a.toNat?.isSome) && (bound b || b.toNat?.isSome)
+
+private def vocabulary (names : Array String) := { Ebnf.vocabulary with
+  token := fun k s => Ebnf.vocabulary.token k s || k == "ASM-CLOBBER" && range names s }
+
+def Clause (cg : Rules) (names : Array String) (row : String) :=
+  let s := operand names row
+  Symbolic names row ∧
+    (Grammar.Derives cg (vocabulary names) (.ref "assembly-member") (words true s) ∨ Target cg s)
+
+instance : Decidable (Clause cg names row) := by unfold Clause; infer_instance
+
+def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → Prop
   | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)
   | .alternative => True
   | .loop s => Sentence sg "static-header" path s .mixed
   | .predicate s => Sentence sg "logical-value" path s .mixed
   | .local_ s => Sentence sg (if bodyMarker s then "logical-line" else "family-declaration") path s .logical
   | .call s => Sentence sg "fragment-call" path s .mixed
-  | .member s => Member cg s ∨ Target cg s
+  | .member s => Clause cg names s
 
-def syntax_ (c : Closed sg) (cg : Rules) (path : String) (k : Command) : Decidable (Syntax sg cg path k) := by
+def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (k : Command) : Decidable (Syntax sg cg path names k) := by
   cases k <;> unfold Syntax
   · infer_instance
   · exact sentence c _ _ _ _
@@ -94,30 +136,48 @@ def opens (k : Command) (depth : Nat) (tail : List (Nat × Command)) :=
   | .call _ => tail.head?.any (fun (x : Nat × Command) => decide (x.1 > depth))
   | _ => false
 
-/-- A selector requires a deeper block. An outdent resumes at the exact
-    width of a surrounding level. Each level keeps whether its most
-    recent command was a predicate, the only possible partner of an else. -/
-def nested (stack : List (Nat × Bool)) (opening : Bool) : List (Nat × Command) → Bool
-  | [] => !opening
-  | (n,k)::rest =>
-    let current := (n,k matches .predicate _)
+structure Scope where
+  depth : Nat
+  predicate : Bool
+  names : Array String
+  deriving Inhabited
+
+/-- An outdent restores the enclosing scope and its pending predicate.
+    Loop bindings enter only the indented body. Constants persist for
+    subsequent siblings at their own depth. -/
+def scopes (path : String) (stack : List Scope) (opening : Option (Array String)) :
+    List (Nat × Command) → Option (List (Array String × Command))
+  | [] => if opening.isSome then none else some []
+  | (n,k)::rest => do
     let other := k matches .alternative
-    if opening then
-      n > stack.head!.1 && !other && nested (current::stack) (opens k n rest) rest
-    else
-      match stack.dropWhile (·.1 > n) with
-      | (depth,predicate)::parents =>
-        n != 0 && n == depth && (!other || predicate) && nested (current::parents) (opens k n rest) rest
-      | [] => false
+    let (names,parents) ← match opening with
+      | some names => do
+        guard (n > stack.head!.depth && !other)
+        pure (names,stack)
+      | none => do
+        let top::parents := stack.dropWhile (·.depth > n) | none
+        guard (n != 0 && n == top.depth && (!other || top.predicate))
+        pure (top.names,parents)
+    let bound := match k with
+      | .loop raw => names ++ (loopNames? path raw).getD #[]
+      | .local_ raw => ((localName? path raw).map names.push).getD names
+      | _ => names
+    let inner := opens k n rest
+    let here := {depth := n, predicate := k matches .predicate _, names := if inner then names else bound}
+    return (names,k) :: (← scopes path (here::parents) (if inner then some bound else none) rest)
 
-def Payload (sg cg : Rules) (path : String) (src lines : List String) :=
-  let parts := commands src lines
-  src.length = lines.length ∧ nested [(0,false)] true parts ∧ ∀ p ∈ parts, Syntax sg cg path p.2
+def Payload (sg cg : Rules) (path : String) (src lines : List String) (names : Array String := #[]) :=
+  src.length = lines.length ∧
+    match scopes path [⟨0,false,names⟩] (some names) (commands src lines) with
+    | some parts => ∀ p ∈ parts, Syntax sg cg path p.1 p.2
+    | none => False
 
-def payload (c : Closed sg) (cg : Rules) (path src lines) : Decidable (Payload sg cg path src lines) := by
-  letI : DecidablePred (fun p : Nat × Command => Syntax sg cg path p.2) := fun p => syntax_ c cg path p.2
+def payload (c : Closed sg) (cg : Rules) (path src lines) (names : Array String := #[]) :
+    Decidable (Payload sg cg path src lines names) := by
+  letI : DecidablePred (fun p : Array String × Command => Syntax sg cg path p.1 p.2) :=
+    fun p => syntax_ c cg path p.1 p.2
   unfold Payload
-  infer_instance
+  split <;> infer_instance
 
 end Staged
 
@@ -125,14 +185,14 @@ structure InstructionRows where
   rows : List String
   selections : List (List String × List String) := []
 
-def InstructionRows.Valid (rows : InstructionRows) (sg cg : Rules) (path : String) :=
-  ∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2
+def InstructionRows.Valid (rows : InstructionRows) (sg cg : Rules) (path : String) (names : Array String := #[]) :=
+  ∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2 names
 
-def InstructionRows.valid (rows : InstructionRows) (c : Closed sg) (cg : Rules) (path : String) :
-    Decidable (rows.Valid sg cg path) :=
-  letI : DecidablePred (fun p : List String × List String => Staged.Payload sg cg path p.1 p.2) :=
-    fun p => Staged.payload c cg path p.1 p.2
-  inferInstanceAs (Decidable (∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2))
+def InstructionRows.valid (rows : InstructionRows) (c : Closed sg) (cg : Rules) (path : String) (names : Array String := #[]) :
+    Decidable (rows.Valid sg cg path names) :=
+  letI : DecidablePred (fun p : List String × List String => Staged.Payload sg cg path p.1 p.2 names) :=
+    fun p => Staged.payload c cg path p.1 p.2 names
+  inferInstanceAs (Decidable (∀ p ∈ rows.selections, Staged.Payload sg cg path p.1 p.2 names))
 
 private def layoutRow (s : String) :=
   ["target","operand","clobber","instructions"].contains ((words true s).headD "")
@@ -181,16 +241,30 @@ def fragmentRows (hd : String) (src normalized : List String) : List String :=
     (assemblyRows ("instructions" :: src)).rows.tail
   else normalized
 
-def Fragment (sg cg : Rules) (path hd : String) (src xs : List String) :=
-  Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
-    if (kindWords hd).head? == some "asm" then Staged.Payload sg cg path src xs
-    else Indented (active true xs) ∧ active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v
+private def fragmentNames (path hd : String) : Array String :=
+  let exported := (words false hd).head? == some "pub"
+  match Vive.Surface.Frame.DeclarationFamily.readLine
+      (Vive.Surface.Frame.DeclarationFamily.reader true true exported) path hd 1 with
+  | .ok (_,ps,_) => ps.map Vive.Surface.Frame.TemplateFormal.key
+  | .error _ => #[]
 
-def fragment (c : Closed sg) (cg : Rules) (path hd src xs) : Decidable (Fragment sg cg path hd src xs) := by
+/-- A staged fragment checks its supplied blocks in the same traversal
+    that introduces their lexical names. -/
+def Fragment (sg cg : Rules) (path hd : String) (src : List String) (normalized : InstructionRows) :=
+  let xs := fragmentRows hd src normalized.rows
+  Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
+    if (kindWords hd).head? == some "asm" then Staged.Payload sg cg path src xs (fragmentNames path hd)
+    else normalized.Valid sg cg path ∧ Indented (active true xs) ∧ active true xs ≠ [] ∧
+      ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v
+
+def fragment (c : Closed sg) (cg : Rules) (path hd src normalized) : Decidable (Fragment sg cg path hd src normalized) := by
+  let xs := fragmentRows hd src normalized.rows
+  letI := normalized.valid c cg path
   letI := sentence c "fragment-header" path hd .mixed
   letI : DecidablePred (Item sg cg path) := item c cg path
-  letI := Staged.payload c cg path src xs
+  letI := Staged.payload c cg path src xs (fragmentNames path hd)
   unfold Fragment
+  dsimp only
   split <;> infer_instance
 
 end ViveProofs.CoreSyntax.Composition

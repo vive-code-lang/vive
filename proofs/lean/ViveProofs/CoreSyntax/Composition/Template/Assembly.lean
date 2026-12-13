@@ -77,19 +77,8 @@ private def selector? (path heading : String) (outer : Bool) : Option (String ×
     guard outer
     let (_,params) ← (readLine (accept "pub" *> header false) path heading 1).toOption
     return ("family-header", params.map (·.key))
-  | "static"::"for"::_ =>
-    let tokens ← (lex path heading 1).toOption
-    let (b,_) ← (Pass.finish (Frame.Family.binders true <* expect "in") {path,tokens,pos := 2}).toOption
-    return ("static-header", b.names.filter (· != "_"))
+  | "static"::"for"::_ => return ("static-header", ← Staged.loopNames? path heading)
   | _ => none
-
-/-- Render only the operand names. Ordinary pipe payloads stay literal. -/
-private def operands (names : Array String) (rows : List String) : List String :=
-  if names.isEmpty then rows else
-  let env := formals names
-  rows.map fun raw => match words true raw with
-    | "target"::_ | "clobber"::_ | "operand"::_ => Frame.Substitution.text raw env
-    | _ => raw
 
 def resolved (names : Array String) (hd : String) : Bool :=
   !hd.contains '{' || !(words false (Frame.Substitution.text hd (formals names))).any (·.contains '{')
@@ -105,18 +94,19 @@ private def boundary (hd : String) (xs : List String) := xs.findIdx (fun s => de
 private def alternative (hd : String) (rows : List String) (i : Nat) :=
   rows[i]?.any fun other => depth hd == depth other && words false other == ["static","else"]
 
-private def localName? (path heading : String) : Option String := do
-  guard ((words false heading).head? == some "static")
-  let tokens ← (lex path heading 1).toOption
-  guard (Frame.FamilyDirective.operation tokens 0 == "let")
-  let (key,_) ← (Frame.StaticWord.binder path tokens 0).toOption
-  return key
+private def continuation (path hd : String) (xs : List String) :=
+  if (kindWords hd).take 2 != ["static","for"] then 0 else
+    ((Frame.StaticBlock.header path (hd::xs).toArray 0).toOption.map (fun p => p.2 - 1)).getD 0
+
+private def logicalText (hd : String) (xs : List String) :=
+  printRows ((hd::xs).map (·.drop (depth hd)))
 
 /-- An else belongs to the predicate and an end belongs to the leaf.
     Subsequent declarations resume in the enclosing scope. -/
-private def region? (outer : Bool) (hd : String) (rows : List String) : Option (Fin rows.length) := do
+private def region? (outer : Bool) (path hd : String) (rows : List String) : Option (Fin rows.length) := do
   guard (!outer)
-  let i := boundary hd rows
+  let count := continuation path hd rows
+  let i := count + boundary hd (rows.drop count)
   let stop := if alternative hd rows i then i + 1 + boundary hd (rows.drop (i+1))
     else if rows[i]?.any (fun row => words true row == ["end"]) then i+1
     else i
@@ -131,40 +121,46 @@ private def sibling (hd : String) (rows : List String) :=
 private def Clauses (sg cg : Rules) (path : String) (names : Array String) (src : List String) :=
   let normalized := assemblyRows src true
   let rows := active true normalized.rows
-  normalized.Valid sg cg path ∧
-    if rows.any (fun r => Frame.FamilyDirective.control r.toSubstring.trimLeft) then
-      Staged.Payload sg cg path src (operands names normalized.rows)
-    else SourceSections sg cg path (operands names rows) ∧ ∀ s ∈ rows, Symbolic names s
+  if rows.any (fun r => Frame.FamilyDirective.control r.toSubstring.trimLeft) then
+    Staged.Payload sg cg path src normalized.rows names
+  else
+    normalized.Valid sg cg path names ∧
+    SectionRows (fun s => Start sg cg path (Staged.operand names s))
+      (fun s => Staged.Clause cg names s ∨ Sentence sg "fragment-call" path s .mixed) rows
 
 private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (src : List String) :
     Decidable (Clauses sg cg path names src) := by
   unfold Clauses
   dsimp only
   let normalized := assemblyRows src true
-  letI := normalized.valid c cg path
-  letI := Staged.payload c cg path src (operands names normalized.rows)
+  letI := normalized.valid c cg path names
+  letI := Staged.payload c cg path src normalized.rows names
   letI : DecidablePred (Start sg cg path) := start c cg path
-  letI : DecidablePred (Item sg cg path) := item c cg path
+  letI : DecidablePred (fun s => Sentence sg "fragment-call" path s .mixed) := fun s => sentence c _ _ s _
   split <;> infer_instance
 
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
-    incoming names. Each leaf is a complete assembly declaration. -/
+    incoming names. A template may mix complete assembly declarations
+    with indented logical declarations. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | hd::xs =>
-    match localName? path hd with
+    match Staged.localName? path hd with
     | some name => outer = false ∧ Sentence sg "family-declaration" path hd.trimLeft .logical ∧
         sibling hd xs ∧ Scoped sg cg path false (names.push name) xs
     | none =>
-      match region? outer hd xs with
+      match region? outer path hd xs with
       | some stop =>
         sibling hd (xs.drop stop.val) ∧
         Scoped sg cg path false names (hd :: xs.take stop.val) ∧ Scoped sg cg path false names (xs.drop stop.val)
       | none =>
         match selector? path hd outer with
-        | some (rule,params) => Sentence sg rule path hd .mixed ∧ nested hd xs ∧
-            Scoped sg cg path false (names ++ params) xs
+        | some (rule,params) =>
+          let count := continuation path hd xs
+          (if count = 0 then Sentence sg rule path hd .mixed
+            else Template.Prefix sg path (hd::xs).toArray 0 (count+1)) ∧
+            nested hd (xs.drop count) ∧ Scoped sg cg path false (names ++ params) (xs.drop count)
         | none =>
           match Staged.command hd hd with
           | .predicate value =>
@@ -174,7 +170,9 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               Scoped sg cg path false names (xs.take i) ∧
               (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
           | _ =>
-            resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
+            if (kindWords hd).head? == some "asm" then
+              resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
+            else outer = false ∧ nested hd xs ∧ Sentence sg "logical-program" path (logicalText hd xs) .logical
 termination_by lines => lines.length
 decreasing_by all_goals simp_wf <;> omega
 
@@ -198,8 +196,9 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
       · split
         · rename_i rule params _
           letI := sentence c rule path hd .mixed
-          letI := decideScopes c r path false (names ++ params) n xs size
-          infer_instance
+          letI := decideScopes c r path false (names ++ params) n (xs.drop (continuation path hd xs)) (by simp; omega)
+          dsimp only
+          split <;> infer_instance
         · split
           · rename_i value _
             letI := sentence c "logical-value" path value .mixed
@@ -208,7 +207,8 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             infer_instance
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
-            infer_instance
+            letI := sentence c "logical-program" path (logicalText hd xs) .logical
+            split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)
     (lines : List String) : Decidable (Scoped sg r.rules path outer names lines) :=

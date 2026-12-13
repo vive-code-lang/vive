@@ -43,7 +43,8 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
     "      asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
   let direct := "family Select enabled\n  asm fn value -> n:word\n    static if enabled\n" ++
-    "      target x86_64\n      static for x in [7]\n        |> movq ${x}, %[n]\n" ++
+    "      static for x isa count in [7 sse2 2]\n        target x86_64 cpu.{isa}\n" ++
+    "        clobber xmm[0..{count}]\n        |> movq ${x}, %[n]\n" ++
     "    static else\n      target x86_64\n      | movq $9, %[n]\n  end\n"
   for declaration in [choose,direct] do
     for (enabled,result) in [("true","7"),("false","9")] do
@@ -53,8 +54,8 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
       let lines := ((CoreSyntax.Composition.generated source selected.out).splitOn "\n").map String.trim
       unless lines.filter (·.startsWith "|") == ["| movq $" ++ result ++ ", %[n]"] do
         throw <| IO.userError "wrong assembly declaration selected"
-  if (pair.read "select" (choose.replace "| movq $9" "|> movq ${x}")).isOk then
-    throw <| IO.userError "assembly loop binding escaped into the other declaration"
+    if (pair.read "select" (declaration.replace "| movq $9" "|> movq ${x}")).isOk then
+      throw <| IO.userError "assembly loop binding escaped into the other arm"
 
 private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
@@ -153,7 +154,7 @@ static for bank isa in Banks
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throw <| IO.userError "the second substitution produces a table entry outside the Core grammar"
-  for name in ["float_to_int", "byte_translate", "int32_rows"] do
+  for name in ["float_to_int", "byte_translate", "int32_rows", "f32_integral_rows"] do
     let path := s!"../../core/std/native/{name}.vive"
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   for name in ["binary16_rows", "float16_rows_api", "float16_rows", "native/bfloat16_rows", "strided_range"] do

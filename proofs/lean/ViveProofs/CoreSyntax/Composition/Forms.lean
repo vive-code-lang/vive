@@ -23,8 +23,8 @@ structure Context where
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
   | .original =>
     let normalized := assemblyRows rest (Vive.Surface.Frame.FamilyDirective.assembly hd.toSubstring)
-    (normalized.Valid sg cg path ∧
-      (Fragment sg cg path hd rest (fragmentRows hd rest normalized.rows) ∨ Static sg cg path hd rest)) ∨
+    Fragment sg cg path hd rest normalized ∨
+      (normalized.Valid sg cg path ∧ Static sg cg path hd rest) ∨
       NamedAssembly.Scoped sg cg path true #[] (hd :: active true rest)
   | .prepared =>
     let normalized := assemblyRows rest
@@ -41,10 +41,10 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
   | .original =>
     let normalized := assemblyRows rest (Vive.Surface.Frame.FamilyDirective.assembly hd.toSubstring)
     letI := normalized.valid c r.rules path
-    letI := fragment c r.rules path hd rest (fragmentRows hd rest normalized.rows)
+    letI := fragment c r.rules path hd rest normalized
     letI := static_ c r.rules path hd rest
     letI := NamedAssembly.scoped_ c r path true #[] (hd :: active true rest)
-    inferInstanceAs (Decidable ((_ ∧ (_ ∨ _)) ∨ _))
+    inferInstanceAs (Decidable (_ ∨ (_ ∧ _) ∨ _))
 
 /-- Derive the authored role header as Surface and each instruction
     through the closing row as Core. -/
