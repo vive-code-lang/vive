@@ -1,8 +1,8 @@
-import ../../../../core/std/btree_set.vive
+import std.btree_set (BTreeSet, btree_set_init, btree_set_try_insert, btree_set_replace)
 
 # Materialize either exit for the caller to inspect after another operation.
-sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
-proc replace_key in resident:word candidate:word choice?:BTreeSetReplace<word> ok = choice err =
+pub sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
+pub proc replace_key in resident:word candidate:word choice?:BTreeSetReplace<word> ok = choice err =
   locals set:BTreeSet<word> first:word next:word
   call btree_set_init<word> set 4 ?
   set first resident
@@ -23,10 +23,10 @@ failed:
   return err
 end
 
-resource Ticket storage:owner
-sealed variant Delivery = Empty | Granted ticket:Ticket | Denied reason:word
+pub opaque record Ticket storage:owner
+pub sealed variant Delivery = Empty | Granted ticket:Ticket | Denied reason:word
 
-proc issue in mode:word number:word result?:Delivery ok = result err =
+pub proc issue in mode:word number:word result?:Delivery ok = result err =
   locals storage:owner ticket:Ticket reason:word
   eq mode 0 -> empty make
 make:
@@ -41,7 +41,7 @@ denied:
   return result Denied reason
 end
 
-proc settle in ticket:Ticket value?:word ok value err -
+pub proc settle in ticket:Ticket value?:word ok value err -
   locals storage:owner
   unpack ticket storage
   owner.load value storage 0 else failed

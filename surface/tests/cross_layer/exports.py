@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from compiler_sources import compiler_sources
-from oracles import KNOWN, corpus, expected
+from oracles import KNOWN, corpus, expected, input_refusal
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -40,21 +40,20 @@ def main():
     parser.add_argument('--core-revision', help='caller-supplied Core revision; not authenticated')
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
-    parser.add_argument('--calls', choices=['inline', 'shared'], default='inline')
     parser.add_argument('--opt', choices=['0', '2', 's'], default='2')
     args = parser.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=True)
     logs = out / 'logs'; logs.mkdir(exist_ok=True)
     report = {'status': 'running', 'commands': [], 'runtime_object_linked': False,
-              'call_strategy': args.calls, 'native_optimization': '-O'+args.opt}
+              'native_optimization': '-O'+args.opt}
 
     def save():
         temporary = out / 'results.json.tmp'
         temporary.write_text(json.dumps(report, indent=2) + '\n')
         temporary.replace(out / 'results.json')
 
-    def run(label, argv):
+    def run(label, argv, refusal=None):
         argv = [str(value) for value in argv]
         result = subprocess.run(argv, cwd=out, capture_output=True, timeout=120)
         stdout = logs / (label + '.stdout'); stderr = logs / (label + '.stderr')
@@ -62,6 +61,9 @@ def main():
         report['commands'].append({'label': label, 'argv': argv, 'exit': result.returncode,
                                    'stdout': str(stdout), 'stderr': str(stderr)})
         save()
+        if refusal:
+            assert result.returncode == 1 and refusal in result.stderr.decode(), (label, result)
+            return None
         if result.returncode:
             raise RuntimeError(f'{label}: exit {result.returncode}\n{result.stderr.decode()}')
         return result.stdout
@@ -111,19 +113,24 @@ def main():
             generated = out / (entry + '.vive')
             run('emit-' + entry, [ROOT / 'surface/vive', 'emit-core-export',
                                   source, '--entry', entry, '--output', generated,
-                                  '--calls', args.calls,
                                   '--map', out / (entry + '.map.json')])
             c = out / (entry + '.c')
             c.write_bytes(run('export-' + entry, [native, 'export', generated,
-                                                 'surface_export', 'vive_scalar_' + entry]))
+                                                 entry, 'vive_scalar_' + entry]))
             obj = out / (entry + '.o'); objects.append(obj)
             run('compile-' + entry, [cc, '-std=c11', '-O'+args.opt, '-I', headers, '-c', c, '-o', obj])
 
         references = []
         for case in cases:
-            raw = json.loads(run('reference-' + case['id'], [native, 'reference',
-                out / (case['entry'] + '.vive'), 'surface_export',
-                *[int(value) for value in case['inputs']]]))
+            entry, values = case['entry'], case['inputs']
+            refusal = input_refusal(entry, values)
+            reply = run('reference-' + case['id'], [native, 'reference',
+                out / (entry + '.vive'), entry, *map(json.dumps, values)], refusal)
+            if refusal:
+                assert case['expected']['status'] == 'trap'
+                references.append({'id': case['id'], 'input_refusal': refusal})
+                continue
+            raw = json.loads(reply)
             wanted = ({'status': 'err', 'result': None} if case['expected']['status'] == 'trap'
                       else {'status': 'ok', 'result': int(case['expected']['value'])})
             assert raw == wanted, (case, raw, wanted)
@@ -131,9 +138,10 @@ def main():
 
         declarations, arms = [], []
         for index, entry in enumerate(entries):
-            params = [f'x{i}: u64' for i in range(arity[entry])] + ['result: *mut u64']
+            kind = 'bool' if entry in ('boolean', 'inferred_bool') else 'u64'
+            params = [f'x{i}: {kind}' for i in range(arity[entry])] + ['result: *mut u64']
             declarations.append(f'    fn vive_scalar_{entry}({", ".join(params)}) -> bool;')
-            inputs = [f'words[{i}]' for i in range(arity[entry])] + ['&mut result']
+            inputs = [f'words[{i}]' + (' != 0' if kind == 'bool' else '') for i in range(arity[entry])] + ['&mut result']
             arms.append(f'            {index} => vive_scalar_{entry}({", ".join(inputs)}),')
         caller = '''unsafe extern "C" {
 DECLARATIONS
@@ -181,10 +189,12 @@ ARMS
             ok = case['expected']['status'] == 'ok'
             value = int(case['expected']['value']) if ok else 0xdead_beef_f00d_fade
             assert result == {'id': case['id'], 'ok': ok, 'result': value}, (case, result)
-        report.update(status='passed', entries=entries, reference_calls=len(references),
+        refused = sum('input_refusal' in row for row in references)
+        report.update(status='passed', entries=entries, reference_calls=len(references) - refused,
+                      input_refusals=refused,
                       rust_calls=len(outputs), references=references, rust_results=outputs)
         save()
-        print(f'PASS: {len(entries)} exports, {len(references)} reference and {len(outputs)} Rust calls')
+        print(f'PASS: {len(entries)} exports, {len(references) - refused} reference, {refused} input refusals and {len(outputs)} Rust calls')
         return 0
     except Exception as error:
         report.update(status='failed', error=str(error)); save()

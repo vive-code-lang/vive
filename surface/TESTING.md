@@ -32,8 +32,8 @@ The Make targets build the Surface compiler with `lake` on `PATH`. They default 
 | One parser rule or independent model | `make test-surface-unit` | A syntax tree, source location or known answer for a small input. [Unit tests](tests/unit/) |
 | Behavior across Surface stages | `make test-surface-component` | The result of loading, checking, editing or lowering a fixture through the compiled frontend. [Component guide](tests/component/README.md) |
 | A saved qualification | `make test-surface-evidence` | The saved observations and their pinned inputs satisfy the packet’s validator. The observation date belongs to the original run. [Evidence validators](tests/retained_evidence/) |
-| A generated executable | `make test-surface-core` | Scalar outputs and traps in Core Reference and native `-O0`/`-O2`, followed by the stored-variant provider replay. [Standalone runner](tests/cross_layer/README.md#standalone-programs) |
-| A callable scalar export | `make test-surface-exports` | A Rust caller supplies runtime inputs to the compiled C export. Check status and value on success and the untouched output on a trap. [Export runner](tests/cross_layer/README.md#callable-exports) |
+| A generated executable | `make test-surface-core` | Typed input refusals, scalar outputs and error exits in Core Reference and native `-O0`/`-O2`, followed by the stored-variant provider replay. [Standalone runner](tests/cross_layer/README.md#standalone-programs) |
+| A callable scalar export | `make test-surface-exports` | A Rust caller supplies runtime inputs to the compiled C export. Check status and value on success and the untouched output on refusal. [Export runner](tests/cross_layer/README.md#callable-exports) |
 
 <a id="reference-tapes"></a>
 

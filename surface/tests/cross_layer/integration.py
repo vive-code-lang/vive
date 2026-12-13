@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / 'surface/tests')]
 from compiler_sources import compiler_sources
 from surface.tools.json_wire import encode
-from oracles import corpus, expected, KNOWN
+from oracles import corpus, expected, input_refusal, KNOWN
 
 CORE = ROOT / 'core'
 CLI = ROOT / 'surface/vive'
@@ -38,7 +38,7 @@ def result(text, is_bool=False):
     live = [row['word'] for row in value['rows'] if row['word'] is not None]
     if value['status'] == 'err':
         assert not live, value
-        return {'status': 'trap'}
+        return {'status': 'err'}
     assert len(live) == 1 and type(live[0]) is int, value
     if is_bool:
         assert live[0] in (0, 1), value
@@ -78,8 +78,18 @@ def case_run(case, root, cc, bins):
     source = ROOT / ('surface/spec/examples/sum.vive' if case['entry'] == 'sum_to'
                      else 'surface/tests/programs/scalars.vive')
     core, mapping = directory / 'generated.vive', directory / 'source-map.json'
-    run([sys.executable, CLI, 'emit-core', source, '--entry', case['entry'],
-         '--inputs', json.dumps(encode(case['inputs'])), '--output', core, '--map', mapping])
+    argv = [sys.executable, CLI, 'emit-core', source, '--entry', case['entry'],
+            '--inputs', json.dumps(encode(case['inputs'])), '--output', core, '--map', mapping]
+    refusal = input_refusal(case['entry'], case['inputs'])
+    if refusal:
+        rejected = subprocess.run(argv, cwd=ROOT, text=True, capture_output=True, timeout=60)
+        assert case['expected']['status'] == 'trap' and rejected.returncode == 2
+        diagnostic = json.loads(rejected.stderr)['diagnostic']
+        assert diagnostic['code'] == 'S_INPUT' and refusal in diagnostic['message'], rejected
+        assert not core.exists() and not mapping.exists()
+        return {**case, 'source': source.relative_to(ROOT).as_posix(), 'input_refusal': diagnostic,
+                'status': 'passed'}
+    run(argv)
     emission_time = time.monotonic() - started
     records = json.loads(mapping.read_text())
     assert records['mappings'] and all(r['line'] > 0 and r['column'] > 0 for r in records['mappings'])
@@ -87,7 +97,8 @@ def case_run(case, root, cc, bins):
     outputs, sizes, times = execute_core(core, directory, cc, bins, is_bool=is_bool)
     times['surface_emit_process'] = round(emission_time, 6)
     for stage, value in outputs.items():
-        assert value == case['expected'], (case['id'], stage, value, case['expected'])
+        wanted = {'status': 'err'} if case['expected']['status'] == 'trap' else case['expected']
+        assert value == wanted, (case['id'], stage, value, case['expected'])
     return {**case, 'source': source.relative_to(ROOT).as_posix(),
             'generated_core': f"{case['id']}/generated.vive",
             'source_map': f"{case['id']}/source-map.json",
@@ -109,7 +120,7 @@ def controls(root, cc, bins):
     directory, source, core = stage('baseline')
     base = emit(original, [4], core)
     directory, source, core = stage('source-edit')
-    source.write_text(original.read_text().replace('return total;', 'return Total(n);'))
+    source.write_text(original.read_text().replace('return total', 'return Total(n)'))
     edited = emit(source, [4], core); assert edited != base
     outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x == {'status': 'ok', 'value': 4} for x in outputs.values()), outputs
@@ -121,7 +132,7 @@ def controls(root, cc, bins):
     directory, source, core = stage('comparison-mutation')
     original_core = emit(original, [4], core)
     (directory / 'original.vive').write_text(original_core)
-    mutated, count = re.subn(r'(?m)^([ \t]*)lt(?= )', r'\1le', original_core)
+    mutated, count = re.subn(r'(?m)^([ \t]*)int\.lt(?= )', r'\1int.le', original_core)
     assert count == 1, 'expected one strict loop comparison'
     core.write_text(mutated); outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x != expected('sum_to', [4]) for x in outputs.values())
@@ -130,36 +141,37 @@ def controls(root, cc, bins):
     # The loop still traps at its Count boundary, so use a simple identity program
     # to isolate a missing input guard rather than credit a surviving guard.
     directory, source, core = stage('domain-guard-mutation')
-    source.write_text('module control; domain N = 0..20; pub identity(n:N)->N { return n; }')
-    run([sys.executable, CLI, 'emit-core', source, '--entry', 'identity', '--inputs', '[21]', '--output', core])
-    (directory / 'original.vive').write_text(core.read_text())
-    # Widen the actual guard. Keep the same failure edge reachable in the Core
-    # graph, so the control measures a bad bound without depending on slot names.
-    widened, count = re.subn(r'(?m)^([ \t]*le \S+ )20(?= (?:else|->) )',
-                             r'\g<1>18446744073709551615', core.read_text())
-    assert count == 1, 'expected one input-domain guard'
+    source.write_text('pub domain N = 0..=20\npub fn narrow(n:word):N => N(n)?\n')
+    run([sys.executable, CLI, 'emit-core', source, '--entry', 'narrow', '--inputs', '[21]', '--output', core])
+    emitted = core.read_text()
+    (directory / 'original.vive').write_text(emitted)
+    outputs, _, _ = execute_core(core, directory, cc, bins)
+    assert all(x == {'status': 'err'} for x in outputs.values())
+    widened = emitted.replace('0 ..= 20', '0 ..= 21')
+    assert widened != emitted
     core.write_text(widened)
     outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x == {'status': 'ok', 'value': 21} for x in outputs.values())
-    mutations.append('missing domain guards detected in reference and both native profiles')
+    mutations.append('widened conversion bound detected in reference and both native profiles')
+
     # Public CLI routes are tested as well as the inspectable stage-by-stage path.
     prefix = [sys.executable, str(CLI)]
     directory, source, core = stage('cli-run')
     observed = run(prefix + ['run', original, '--entry', 'sum_to', '--inputs', '[4]'])
     (directory / 'observation.json').write_text(observed)
-    assert json.loads(observed) == expected('sum_to', [4])
-    directory, source, core = stage('cli-trap')
-    trapped = subprocess.run(prefix + ['run', str(original), '--entry', 'sum_to', '--inputs', '[21]'],
+    assert json.loads(observed) == {'status': 'ok', 'result': 10}
+    directory, source, core = stage('cli-input-refusal')
+    refused = subprocess.run(prefix + ['run', str(original), '--entry', 'sum_to', '--inputs', '[21]'],
                              capture_output=True, text=True, timeout=60, cwd=ROOT)
-    (directory / 'stdout.json').write_text(trapped.stdout)
-    (directory / 'stderr.txt').write_text(trapped.stderr)
-    assert trapped.returncode == 1 and json.loads(trapped.stdout) == {'status': 'trap'}
+    (directory / 'stdout.json').write_text(refused.stdout)
+    (directory / 'stderr.txt').write_text(refused.stderr)
+    assert refused.returncode == 2 and json.loads(refused.stderr)['diagnostic']['code'] == 'S_INPUT'
     directory, source, core = stage('cli-rejection')
-    source.write_text('module control; domain N = 0..1; pub f(n:N)->N { return 2; }')
+    source.write_text('pub domain N = 0..=1\npub fn f(n:N):N => 2\n')
     rejected = subprocess.run(prefix + ['check', str(source)], capture_output=True, text=True, timeout=60, cwd=ROOT)
     (directory / 'stdout.txt').write_text(rejected.stdout)
     (directory / 'diagnostic.json').write_text(rejected.stderr)
-    assert rejected.returncode == 2 and json.loads(rejected.stderr)['diagnostic']['code'] == 'S_CONSTANT'
+    assert rejected.returncode == 2 and json.loads(rejected.stderr)['diagnostic']['code'] == 'S_CORE_REJECTED'
     directory, source, core = stage('cli-build')
     executable = directory / 'cli-program'
     built = run(prefix + ['build', original, '--entry', 'sum_to', '--inputs', '[4]', '--output', executable])
@@ -167,7 +179,7 @@ def controls(root, cc, bins):
     observed = run([executable]); (directory / 'observation.json').write_text(observed)
     assert json.loads(built)['status'] == 'built' and result(observed) == expected('sum_to', [4])
     return {'source_edit_changes_behavior': True, 'cosmetic_edit_preserves_behavior': True,
-            'public_cli_run_build_rejection_trap': 'passed',
+            'public_cli_run_build_rejection': 'passed',
             'mutation_controls': mutations}
 
 
@@ -180,7 +192,7 @@ def main():
                         help='retain generated witnesses in a new directory')
     args = parser.parse_args()
     started = time.monotonic()
-    report = {'schema_version': 1, 'profile': 'scalar-0', 'status': 'running', 'passed': False,
+    report = {'schema_version': 1, 'profile': 'typed scalars', 'status': 'running', 'passed': False,
               'stage': 'toolchain', 'cases': []}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     def save():
@@ -241,14 +253,15 @@ def main():
                         print(f"Full-flow cases: {len(report['cases'])}/{len(cases)}", flush=True); save()
             report['controls'] = controls(directory, cc, bins)
         report['cases'].sort(key=lambda x: x['id'])
-        report.update(status='passed', passed=True, stage='complete',
+        refused = sum('input_refusal' in row for row in report['cases'])
+        report.update(status='passed', passed=True, stage='complete', input_refusals=refused,
             elapsed_seconds=round(time.monotonic()-started, 3),
             limitations=['Scalar development subset only; no resource/concurrency/host-export/Wasm/Defra parity.',
                         'Inputs are bound in a generated standalone Core entry; no dynamic native ABI.',
                         'Observed native test artifacts include tracing support; sizes are not deployment wins.',
                         'Independent finite tests and mutation controls are not a compiler correctness proof.'])
         save()
-        print(f'PASS: {len(cases)} Surface cases through Core admission/reference and native -O0/-O2, plus edit/mutation controls.')
+        print(f'PASS: {refused} input refusals and {len(cases)-refused} cases through Core admission/reference and native -O0/-O2, plus edit/mutation controls.')
         return 0
     except Exception as error:
         report.update(status='failed', passed=False, error=str(error),

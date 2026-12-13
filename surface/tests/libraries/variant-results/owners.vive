@@ -1,18 +1,23 @@
-module tickets;
-domain Mode = 0..2;
-domain Value = 0..255;
-domain Code = 0..0;
-resource Ticket using settle;
-sum Delivery { Empty, Granted(Ticket), Denied(Value) }
-issue(mode:Mode, number:Value) -> Delivery;
-settle(take ticket:Ticket) -> Result[Value,Code];
+import "provider.vive" (issue, settle)
+import std.result (Result)
+pub domain Mode = 0..=2
+pub domain Value = 0..=255
+pub domain Code = 0..=0
 
-pub receive(mode:Mode, number:Value) -> Result[Value,Code] {
-  held := issue(mode,number);
-  changed:Value := number + 1;
-  match held {
-    Empty => { return Ok(changed); }
-    Granted(ticket) => { return settle(ticket); }
-    Denied(reason) => { return Ok(reason); }
-  }
-}
+pub fn receive(mode:Mode, number:Value):Result<Value,Code>
+  held := issue(word(mode), word(number))?
+  let changed:Value
+  using on fail held
+    changed = number + 1
+  match held
+    Empty => return Ok(changed)
+    Granted(ticket) =>
+      value := settle(move ticket)?
+      return Ok(Value(value)?)
+    Denied(reason) => return Ok(Value(reason)?)
+
+pub fn unpack(mode:Mode, number:Value) -> tag value:word
+  answer := receive(mode, number)?
+  match answer
+    Ok(x) => return 0, word(x)
+    Err(code) => return 1, word(code)

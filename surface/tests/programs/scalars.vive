@@ -1,58 +1,62 @@
-module tests.scalars;
-domain Tiny = 0..10;
-domain Total = 0..210;
-domain Wide = 0..4294967295;
-domain Positive = 10..20;
+module tests.scalars
+pub domain Tiny = 0..=10
+pub domain Total = 0..=210
+pub domain Wide = 0..=4294967295
+pub domain Positive = 10..=20
 
-pub difference(a: Tiny, b: Tiny) -> Tiny { return a - b; }
-pub product(a: Wide, b: Wide) -> Wide { return a * b; }
-pub intermediate(n: Tiny) -> Tiny { return (n + 1) - 1; }
-pub narrow(n: Total) -> Tiny { return Tiny(n); }
-pub branch(n: Tiny) -> Tiny {
-    if n == 0 { return 0; } else { return n - 1; }
-}
-pub short_and(n: Tiny) -> Bool { return n < 10 && n + 1 > n; }
-pub short_or(n: Tiny) -> Bool { return n == 10 || n + 1 > n; }
-pub shadow(n: Tiny) -> Tiny {
-    x := n;
-    if n < 5 {
-        x: Tiny := 9;
-        if x == 9 { return x; }
-    }
-    return x;
-}
-bump(n: Tiny) -> Tiny { return n + 1; }
-pub compose(n: Tiny) -> Tiny { return bump(bump(n)); }
-pub inferred(n: Tiny) -> Tiny {
-    i := 0;
-    while i < n { i = i + 1; }
-    return i;
-}
-pub control(n: Tiny) -> Tiny {
-    i := 0;
-    while i < n {
-        i = i + 1;
-        if i == 3 { continue; }
-        if i == 5 { break; }
-    }
-    return i;
-}
-pub lower_bound(n: Positive) -> Positive { return n - 1; }
-pub boolean(a: Bool, b: Bool) -> Bool { return !a || a == b; }
-pub precedence(n: Tiny) -> Tiny { return n + 2 * 3; }
-pub associativity(n: Tiny) -> Tiny { return n - 2 - 1; }
-pub parentheses(n: Tiny) -> Tiny { return n * (2 + 1); }
-stall(n: Tiny) -> Tiny { while n == 10 { n = n; } return n; }
-first(a: Tiny, b: Tiny) -> Tiny { return a; }
-pub evaluation_order(n: Tiny) -> Tiny { return first(bump(n), stall(n)); }
-pub constant_conversion(n: Tiny) -> Tiny { return Tiny(1 + 2) + n; }
-private_bump(n) -> Tiny { return n + 1; }
-pub inferred_compose(n: Tiny) -> Tiny { return private_bump(private_bump(n)); }
-private_narrow(n) -> Tiny { return Tiny(n); }
-pub inferred_conversion(n: Total) -> Tiny { return private_narrow(n); }
-private_not(value) -> Bool { return !value; }
-pub inferred_bool(value: Bool) -> Bool { return private_not(value); }
-private_copy(a, b) -> Tiny { a = a + 1; return b; }
-pub copied_arguments(n: Tiny) -> Tiny { return private_copy(n, n); }
-private_zero() -> Tiny { return 3; }
-pub with_private_zero(n: Tiny) -> Tiny { return private_zero() + n; }
+pub fn difference(a b:Tiny):Tiny => a - b
+pub fn product(a b:Wide):Wide => a * b
+pub fn intermediate(n:Tiny):Tiny => (n + 1) - 1
+pub fn narrow(n:Total):Tiny => Tiny(n)?
+pub fn branch(n:Tiny):Tiny
+  if n == 0 return 0
+  return n - 1
+pub fn short_and(n:Tiny):bool => n < 10 && n + 1 > n
+pub fn short_or(n:Tiny):bool => n == 10 || n + 1 > n
+pub fn shadow(n:Tiny):Tiny
+  x := n
+  if n < 5
+    x:Tiny := 9
+    if x == 9 return x
+  return x
+fn bump(n:Tiny):Tiny => n + 1
+pub fn compose(n:Tiny):Tiny => bump(bump(n)?)?
+pub fn inferred(n:Tiny):Tiny
+  i:Tiny := 0
+  while i < n
+    i += 1
+  return i
+pub fn control(n:Tiny):Tiny
+  i:Tiny := 0
+  while i < n
+    i += 1
+    if i == 3 continue
+    if i == 5 break
+  return i
+pub fn lower_bound(n:Positive):Positive => n - 1
+pub fn boolean(a b:bool):bool => !a || a == b
+pub fn precedence(n:Tiny):Tiny => n + 2 * 3
+pub fn associativity(n:Tiny):Tiny => n - 2 - 1
+pub fn parentheses(n:Tiny):Tiny => n * (2 + 1)
+fn stall(val n:Tiny):Tiny
+  while n == 10
+    n = n
+  return n
+fn first(a b:Tiny):Tiny => a
+pub fn evaluation_order(n:Tiny):Tiny => first(bump(n)?, stall(n)?)?
+pub fn constant_conversion(n:Tiny):Tiny => Tiny(1 + 2) + n
+places: Tiny
+fn private_bump(n):Tiny => n + 1
+pub fn inferred_compose(n:Tiny):Tiny => private_bump(private_bump(n)?)?
+fn private_copy(val a, b):Tiny
+  a += 1
+  return b
+pub fn copied_arguments(n:Tiny):Tiny => private_copy(n, n)?
+fn private_zero():Tiny => 3
+pub fn with_private_zero(n:Tiny):Tiny => private_zero()? + n
+signature: n_total:Total
+fn private_narrow(n_total):Tiny => Tiny(n_total)?
+pub fn inferred_conversion(n:Total):Tiny => private_narrow(n)?
+signature: value:bool
+fn private_not(value):bool => !value
+pub fn inferred_bool(value:bool):bool => private_not(value)?
