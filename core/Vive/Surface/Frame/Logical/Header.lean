@@ -12,7 +12,7 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
-  return ts.set! 0 (name.toSite.token "fn")
+  return ts
 
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/

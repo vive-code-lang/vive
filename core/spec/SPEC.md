@@ -487,7 +487,8 @@ importer can call. Logical signatures retain the input modes and ordered results
 exits alongside the physical frame. `fn f(x:T):U` allocates one
 anonymous slot of type `U`, vacant on entry and live only on success.
 `fn f(x:T) -> U` names a place `U` whose type comes from the
-enclosing defaults. An imported call uses the declaring
+enclosing defaults. Use `proc` to place a vacant output anywhere in the entry list or to
+select a named frame state. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.

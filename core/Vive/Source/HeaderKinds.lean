@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Source.LineLexer
 import Vive.Source.RowHead
 
 namespace Vive.Source
@@ -40,6 +41,21 @@ def sourceHeader (words : List String) :=
   else if usesPublicMarker words then "pub" :: words else words
 
 def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
+
+/-- A raw instruction header spells its slot clauses with in/ok/err.
+    A structured header carries roles, frame states or parenthesized masks. -/
+def structuredSlots (words : List String) : Bool :=
+  let args := (words.drop (words.idxOf "proc" + 2)).dropWhile (["cold","deadlock_free"].contains ·)
+  match args with
+  | "in" :: _ => false
+  | "(" :: xs =>
+    match xs.dropWhile (· != ")") with
+    | ")" :: "ok" :: t :: _ => t == "("
+    | _ => true
+  | _ => true
+
+def structuredProc (row : Substring) :=
+  procHeads.any (RowHead.begins row) && structuredSlots (lineTokens row)
 
 namespace Headers
 
@@ -88,6 +104,6 @@ def functionHead (s : Substring) :=
   privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
 
 def logicalHead (s : Substring) :=
-  functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
+  functionHead s || structuredProc s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
 
 end Vive.Source.Bodies

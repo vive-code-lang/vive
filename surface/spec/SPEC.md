@@ -169,6 +169,14 @@ A free function starts with `fn` and is private to its defining file.
 on a private function widens access to that sibling alone.
 [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
 
+Use `proc` when the header places vacant slots among its inputs or
+names a Core frame state. A reused signature follows the same rule.
+In `proc exchange(?out:word, take old:word, add:word) -> out old ! old`,
+the first physical slot is vacant at entry. A logical call takes just
+`old` and `add`. Success fills `out` and returns `old`. Refusal
+returns `old` in its original slot and keeps `out` vacant.
+[Interleaved slots](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+
 A colon after the parenthesized inputs declares one anonymous result.
 For example, `pub fn identity(n:word):word => n` returns a word.
 A refusal clause may follow the result type. An expression call receives
@@ -322,7 +330,7 @@ supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before `=>` or
 `!`. See the [bitmap operations](../../core/std/bitmap.vive).
 
-`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.

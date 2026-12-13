@@ -76,7 +76,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
 | `x:&T` | `&item` or an existing reference | Shared borrow. The owner stays live. |
-| `?out:T` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
+| `?out:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
 
