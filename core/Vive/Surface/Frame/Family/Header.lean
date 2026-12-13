@@ -155,12 +155,23 @@ def loopHead (joined splice : Bool) : Parse Binders := do
 
 end Family
 
+/-- Names selected from a catalog have the scope of its selector.
+    There is no separate source token for each field. -/
+def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
+    (first : Token) (rows : Array (Array String)) : Family :=
+  let sites :=
+    if scope.any (fun s => !s.sites.isEmpty) && Identifier.valid first.text then
+      let origins := Std.HashMap.ofList (b.fields.toList.map fun key => (key,first.toSite))
+      Array.replicate rows.size origins
+    else #[]
+  {b.family rows with sites}
+
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
   let first ← peek
   if scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty) && first.text == "[" then
     return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
   let rows ← Family.selection scope b.tuple b.fields.size
-  return b.family rows
+  return b.catalog scope first rows
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
   let b ← Family.loopHead scope.isSome splice

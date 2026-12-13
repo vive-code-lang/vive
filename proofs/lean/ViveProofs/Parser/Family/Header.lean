@@ -118,7 +118,7 @@ def Delivered (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cursor)
     (rows : Array (Array String)) (f : Frame.Family) :=
   if capture scope s then
     ∃ cells, ItemLiteral LocatedValue b.fields.size s cells t ∧ rows = cells.map (·.map Prod.fst) ∧ f = b.located cells
-  else f = b.family rows
+  else f = b.catalog scope (token s) rows
 
 theorem Delivered.value (h : Delivered scope b s t rows f) :
     f.names = b.names ∧ f.rows = (b.family rows).rows := by

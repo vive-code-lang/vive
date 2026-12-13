@@ -161,8 +161,8 @@ def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (cal
       return t }
 
 def callAt (t : Token) : Compile String := do
-  if t.isIntrinsic then return t.text
   let st ← get
+  if t.isIntrinsic then return st.calls.nominals.call t.text
   match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
   | .ok none => callTarget t.text
   | .ok (some target) => pure target

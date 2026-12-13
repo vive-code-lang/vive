@@ -245,6 +245,37 @@ instantiate Pair(caller)
 """, [WORD])
         assert observe(fn, 3) == (10, 17, 27)
 
+    def test_fragment_record_selector_supplies_names(self):
+        source = """record Pair first second:word
+fragment Bump syntax fields
+  static expand {field} in fields
+    {field} +%= 1
+pub fn caller(base:word) -> a b c:word
+  first := base
+  second := 9
+  expand Bump(Pair)
+  return first, second, base
+"""
+        fn = self.export(source, [WORD])
+        self.assertEqual(observe(fn, 3), (4, 10, 3))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("in fields", "in Pair"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "needs an input for 'first'")
+
+    def test_family_layout_uses_selected_types(self):
+        (self.work / "book.vive").write_text("""type Lane = u8
+pub family Grid(T)
+  pub fn caller() -> a b c:word
+    return sizeof<Lane[6]>(), sizeof<T[2]>(), sizeof<T>()
+""")
+        fn = self.export("""import book (Grid)
+type Lane = u16
+instantiate Grid(Lane)
+""", [])
+        self.assertEqual(observe(fn), (6, 4, 2))
+        self.check_framed("sourceProgram")
+
     def test_fragment_catalog_origins(self):
         (self.work / "book.vive").write_text("""static table Rows
   A 9, B 3

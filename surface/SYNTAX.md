@@ -3307,6 +3307,11 @@ fn count(n:word):word
 can also pass `next(..)?` to a `syntax` parameter. In that case
 the range selects the caller's `n` each time the expression runs.
 
+A `syntax` input can supply a list of names through a record or table.
+For example, `expand AcquireEmpty(Selection)` passes the caller's
+places named by the fields of `Selection`. A selector written inside
+the fragment uses the fragment's scope.
+
 Each expansion has its own labels, including each copy in a static loop.
 Pass a label as a `syntax` input to share it with the caller. To define
 the shared label inside the fragment, write `{target}:` for the input
