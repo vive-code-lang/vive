@@ -1,5 +1,13 @@
 # Nested private copyable records
 
+The [current component test](../../component/test_nested_records.py) replays all
+seven original outcomes and the deeper copy in [the follow-up](informed/CASES.json)
+using [typed record helpers](../inference/checked.vive). It also edits a nested
+field after copying, passes a layout with 512 leaf fields through a helper,
+and checks cycles and nominal mismatches.
+
+## Historical results
+
 Independent [Sources and expected behaviors](CASES.json) are frozen before
 implementation. Root adopts the [proposed contract](CONTRACT.md): same-module
 acyclic record composition, nested snapshots and helper returns; cycles and wrong

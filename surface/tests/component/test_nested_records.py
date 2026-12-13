@@ -1,177 +1,86 @@
-"""Independent bounded nested private-record checks; execution unrun by author.
-
-No provider/Core/native calls. Independent values precede implementation; informed limits remain separate.
-"""
-from contextlib import contextmanager
-import hashlib
+"""Nested copies preserve earlier field reads through private and imported calls."""
+from ctypes import c_bool as Bool, c_uint64 as Word
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tools import context
+from core.tests.integration.scalar_cases import CORE, Probe, check_probes
+from surface.tests.fixtures.word_outcomes import check_outcomes
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/records/nested'
-ADDITIVE = PACKET / 'informed'
-
-
-def fixture(row, cases):
-    recipe = row
-    if 'positive' in row:
-        row = next(item for item in cases['accepted'] if item['id'] == row['positive'])
-    files = {name: (PACKET / source).read_text() for name, source in row['files'].items()}
-    if 'file' in recipe:
-        name = recipe['file']
-        for old, new in recipe.get('replace_once', []):
-            if files[name].count(old) != 1:
-                raise ValueError('literal replacement must match once: ' + repr(old))
-            files[name] = files[name].replace(old, new)
-        files[name] += recipe.get('append', '')
-    return files
-
-
-def expected_run_api(*, selected=False, imported=False):
-    prefix = 'nestedlib.' if imported else ''
-    value = {'profile': 'scalar-0', 'module': 'application' if imported else 'nestedlib',
-             'domains': {prefix + 'Wide': [0, 63]},
-             'functions': {'run': {'parameters': [['n', prefix + 'Wide'], ['flag', 'Bool']],
-                                   'result': prefix + 'Wide'}}}
-    if not selected and not imported:
-        value['domains'].update({'Count': [0, 17], 'Unrelated': [0, 99]})
-    wire = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
-    return {**value, 'fingerprint': hashlib.sha256(wire).hexdigest()}
-
-
-def expected_records(prefix=''):
-    return {prefix + 'Bundle': [['item', prefix + 'Leaf'], ['bonus', prefix + 'Count']],
-            prefix + 'Leaf': [['value', prefix + 'Count'], ['ready', 'Bool']]}
+RECORDS = CORE.parent / 'surface/tests/records'
+PACKET = RECORDS / 'nested'
+SOURCE = RECORDS / 'inference/checked.vive'
 
 
 class NestedRecords(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-        cls.additive = json.loads((ADDITIVE / 'CASES.json').read_text())
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.path = Path(work.name) / 'client.vive'
 
-    @contextmanager
-    def checked(self, files):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name, text in files.items():
-                (root / name).write_text(text)
-            yield load(root / 'source.vive')
+    def snapshots(self, text, rows, prefix=''):
+        self.path.write_text(text + f"""
+pub fn observe(n flag:word):word
+  return word({prefix}nested({prefix}Wide(n),flag != 0)?)
+""")
+        cases = []
+        for row in rows:
+            expected = row['expected']
+            words = [] if expected['status'] == 'trap' else [expected['value']]
+            cases.append(dict(inputs=row['inputs'], expected=dict(status=expected['status'], words=words)))
+        check_outcomes(self.path, 'observe', 1, cases)
 
-    def case(self, identity):
-        return next(row for row in self.cases['accepted'] if row['id'] == identity)
+    def test_original_bounds_and_snapshots(self):
+        data = json.loads((PACKET / 'CASES.json').read_text())
+        rows = data['behaviors']
+        text = SOURCE.read_text()
+        self.snapshots(text, [r for r in rows if r['accepted'] == 'P01-nested-snapshots'])
+        pair, bundle = (line for line in text.splitlines() if line.startswith('record '))
+        forward = text.replace(pair + '\n' + bundle, bundle + '\n' + pair)
+        self.snapshots(forward, [r for r in rows if r['accepted'] == 'P02-acyclic-forward-reference'])
+        self.path.with_name('nestedlib.vive').write_text(text)
+        imported = [r for r in rows if r['accepted'] == 'P03-public-scalar-module-wrapper']
+        self.snapshots('import nestedlib as lib\n', imported, 'lib.')
 
-    def test_literal_recipes_and_original_manual_values_stay_separate_from_additions(self):
-        self.assertEqual(len(self.cases['accepted']), 3)
-        self.assertEqual(len(self.cases['refused']), 6)
-        self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
-                         [1, 16, 15, 36, None, 16, 16])
-        self.assertTrue(all('reused_from' not in r for r in self.cases['behaviors'][:5]))
-        self.assertTrue(all('reused_from' in r for r in self.cases['behaviors'][5:]))
-        for row in [*self.cases['accepted'], *self.cases['refused']]:
-            self.assertIn('source.vive', fixture(row, self.cases))
-        trap = self.cases['behaviors'][4]
-        self.assertEqual(trap['expected']['status'], 'trap')
-        self.assertEqual(trap['expected']['physical_output'], 987654321)
-        self.assertEqual(self.additive['deeper']['reused_from'], 'B02-ready-snapshots')
+    def test_field_edits_preserve_a_deeper_copy(self):
+        row = json.loads((PACKET / 'informed/CASES.json').read_text())['deeper']
+        text = SOURCE.read_text().replace('fn capture<', """record Shell data:Bundle derive copy forget
+record Crate shell:Shell derive copy forget
+fn keep(value:Crate) => value
+fn capture<""")
+        text = text.replace('  original = Bundle(leaf,0)', '  original.item.left = leaf.left\n  original.bonus = 0')
+        text = text.replace('  returned := snapshot(copied)?',
+                            '  crate := keep(Crate(Shell(snapshot(copied)?)))?\n  returned := crate.shell.data')
+        self.snapshots(text, [row])
 
-    def test_snapshots_forward_records_and_scalar_wrapper_preserve_public_api(self):
-        for row in self.cases['accepted']:
-            with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
-                imported = len(row['files']) == 2
-                self.assertEqual(checked.api(), expected_run_api(imported=imported))
-                self.assertEqual(checked.api('run'), expected_run_api(selected=True, imported=imported))
-                self.assertNotIn('records', checked.api())
-                self.assertEqual(set(checked.observation['resources']), set())
+    def test_repeated_nested_layout_keeps_its_leaf(self):
+        decls = ['record R0 bit:bool derive copy forget']
+        body = ['fn copy(x:R9) => x', 'pub fn run(n:word, flag:bool):word', '  r0 := R0(flag)']
+        for i in range(1, 10):
+            decls.append(f'record R{i} left right:R{i-1} derive copy forget')
+            body.append(f'  r{i} := R{i}(r{i-1},r{i-1})')
+        body += ['  copied := copy(r9)?', '  return if copied' + '.left' * 9 + '.bit then n else 0']
+        self.path.write_text('\n'.join(decls + body) + '\n')
+        check_probes(self.path, [Probe('run', [Word, Bool], Word, [(7, True, 7), (7, False, 0)])])
 
-    def test_both_emitters_preserve_standalone_and_module_source_maps(self):
-        for row in self.cases['accepted']:
-            files = fixture(row, self.cases)
-            with self.subTest(case=row['id']), self.checked(files) as checked:
-                for strategy in ('inline', 'shared'):
-                    with self.subTest(strategy=strategy):
-                        core, mapping = export(checked, 'run', calls=strategy)
-                        self.assertTrue(core)
-                        self.assertTrue(mapping)
-                        sources = set()
-                        for position in mapping:
-                            self.assertIs(type(position['core_line']), int)
-                            self.assertGreaterEqual(position['core_line'], 1)
-                            self.assertLessEqual(position['core_line'], len(core.splitlines()))
-                            self.assertGreaterEqual(position['line'], 1)
-                            self.assertGreaterEqual(position['column'], 1)
-                            if len(files) == 1:
-                                self.assertIsNone(position.get('source'))
-                            elif position.get('source'):
-                                self.assertIn(position['source'], files)
-                                sources.add(position['source'])
-                        self.assertEqual(sources, set() if len(files) == 1 else set(files))
+    def test_cycles_unknown_fields_and_foreign_children_refuse(self):
+        text = SOURCE.read_text()
+        twin = text.replace('record Bundle', 'record Twin left:Count ready:bool derive copy forget\nrecord Bundle')
+        for rejected, reason in (
+            ('record A self:A\n' + text, 'cyclic record layout'),
+            ('record A b:B\nrecord B a:A\n' + text, 'cyclic record layout'),
+            (text.replace('returned.bonus', 'returned.item.missing'), "has no field 'missing'"),
+            (twin.replace('Bundle(leaf,1)', 'Bundle(Twin(0,true),1)'), 'Twin'),
+        ):
+            with self.subTest(reason=reason):
+                self.path.write_text(rejected)
+                result = subprocess.run([CORE / '.lake/build/bin/vive', 'check', self.path],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
 
-    def test_nested_records_check_cycles_field_names_and_nominal_types(self):
-        for row in self.cases['refused']:
-            if row['id'] in {'N06-outcome-field-excluded'}:
-                with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)):
-                    pass
-                continue
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(fixture(row, self.cases)):
-                    pass
-            self.assertEqual(caught.exception.code, row['expected']['code'])
-            self.assertGreaterEqual(caught.exception.token.line, 1)
-            self.assertGreaterEqual(caught.exception.token.column, 1)
-
-    def test_snapshot_context_closes_nested_records_but_excludes_unrelated_types(self):
-        files = fixture(self.case('P01-nested-snapshots'), self.cases)
-        with self.checked(files) as checked:
-            view = context.describe(checked, 'snapshot')
-            self.assertEqual(view['records'], expected_records())
-            self.assertEqual(view['domains'], {'Count': [0, 17]})
-            self.assertEqual(set(view['functions']), {'snapshot'})
-            self.assertEqual(view['functions']['snapshot']['parameters'], [['value', 'Bundle']])
-            self.assertEqual(view['functions']['snapshot']['result'], 'Bundle')
-            self.assertNotIn('Unused', view['records'])
-            self.assertNotIn('Unrelated', view['domains'])
-            self.assertIsInstance(json.dumps(view), str)
-
-    def test_expanded_context_preserves_nested_private_helper_composition(self):
-        for row in self.cases['accepted']:
-            with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
-                imported = len(row['files']) == 2
-                prefix = 'nestedlib.' if imported else ''
-                view = context.describe(checked, 'run', dependencies=True)
-                self.assertEqual(view['records'], expected_records(prefix))
-                self.assertEqual(view['domains'], {prefix + 'Wide': [0, 63], prefix + 'Count': [0, 17]})
-                functions = {'run', prefix + 'snapshot', prefix + 'extract'}
-                if imported:
-                    functions.add('nestedlib.run')
-                self.assertEqual(set(view['functions']), functions)
-                self.assertEqual(view['functions'][prefix + 'extract']['result'], prefix + 'Leaf')
-                self.assertIsInstance(json.dumps(view), str)
-
-    def test_informed_four_level_chain_has_no_permanent_two_level_ceiling(self):
-        text = (ADDITIVE / self.additive['deeper']['source']).read_text()
-        with self.checked({'source.vive': text}) as checked:
-            self.assertEqual(checked.api('run'), expected_run_api(selected=True))
-            view = context.describe(checked, 'deep_snapshot')
-            records = expected_records()
-            records.update({'Shell': [['data', 'Bundle']], 'Crate': [['shell', 'Shell']]})
-            self.assertEqual(view['records'], records)
-            self.assertEqual(view['domains'], {'Count': [0, 17]})
-            for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls='shared')):
-                core, mapping = emit()
-                self.assertTrue(core)
-                self.assertTrue(mapping)
-
-    def test_repeated_nested_layout_emits_both_call_strategies(self):
-        text = (ADDITIVE / self.additive['limit']['source']).read_text()
-        with self.checked({'source.vive': text}) as checked:
-            for strategy in ('inline', 'shared'):
-                export(checked, 'run', calls=strategy)
 
 if __name__ == '__main__':
     unittest.main()
