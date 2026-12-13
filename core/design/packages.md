@@ -1253,6 +1253,10 @@ caller's environment on return. The shortest path excludes these
 callback edges. Strict arithmetic elsewhere still requires entry
 preflight. A scope does not waive any other provider or storage grant.
 
+The callback after `via` uses the driver's lexical imports. For
+`import "policy.vive" (Worker as Action)`, write `via Action.apply<W>`
+to select the defining worker with the driver's type argument `W`.
+
 Use `WithSavedFP` or a trusted `noescape saved_fp` driver when a
 callback should start with the current controls and retain accrued
 exception flags. The driver restores the caller’s controls on return.

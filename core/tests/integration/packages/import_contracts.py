@@ -393,6 +393,14 @@ pub fragment Copy(v, place dest)
     assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
     assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
 
+    (work / "policy.vive").write_text("pub interface Worker\n  fn apply(edit self:Self)\n")
+    callbacks = capture("""pub import "policy.vive" (Worker as Action)
+pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp via Action.apply<W>
+""")["procedures"]
+    duty, = callbacks["enter"]["requires"]
+    assert duty["binding"]["method"] == callbacks["Action_apply"]["definition"][1]
+    assert duty["binding"]["types"] == [{"var": {"name": "W"}}]
+
     table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\nend\n"
     before = capture(table)["tables"]
     after = capture(table.replace("257 3\n  5", "257\n  3 5"))["tables"]

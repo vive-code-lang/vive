@@ -59,14 +59,17 @@ private def initializer (calls : Surface.Frame.Callables) (site : Line) (target 
   unless calls.emptyOwners.contains n do site.problem s!"'{ty}' does not grant derive zero"
   return calls.zeroFactory t.spelling
 
+private def bindTarget (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String)
+    (target : String) : Except String String := do
+  let n := Targets.name target
+  if n == "..0" then return ← initializer calls site target
+  return (← resolve n) ++ target.drop n.length
+
 def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String) :
     Except String Line := do
   let .text words := site.content |
     return {site with content := ← Targets.mapInstruction site.content resolve}
-  let words ← Targets.mapApplications words fun target => do
-    let n := Targets.name target
-    if n == "..0" then return ← initializer calls site target
-    return (← resolve n) ++ target.drop n.length
+  let words ← Targets.mapApplications words (bindTarget calls site resolve)
   return {site with content := .text words}
 
 /-- Rewrite only call operands, callback targets and the declaration
@@ -91,7 +94,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
       | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width
       | ty => ty
     return {d with header := {d.header with content := .text words},tableType?}
-  let d ← d.mapCallback (resolve d.header)
+  let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
   let mut callSites := d.callSites
   unless calls.privateCalls.isEmpty do
     for h : i in [0:d.body.size] do
