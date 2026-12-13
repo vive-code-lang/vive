@@ -636,8 +636,10 @@ The [imported example](../tests/integration/packages/import_templates.py)
 uses both in one expansion, with private handlers that share names.
 For a [named state argument](../tests/integration/source_forms/frame_places/inputs.py),
 the check expands the group with the caller's field visibility to locate
-its slots. An editor's forwarded roles are checked against the selected
-handler's own field names.
+its slots. For an edit, split or ranges request with `..`, the
+[binding proof](../Vive/Compiler/Correspondence/Framed/EditCall/Dispatch.lean)
+matches the remaining roles to the selected handler's field names in order.
+The resident or two child windows are supplied by the store.
 Within `..`, the replay takes optional inputs from the declaration and
 records any typed slot initialized for a default before dispatch.
 

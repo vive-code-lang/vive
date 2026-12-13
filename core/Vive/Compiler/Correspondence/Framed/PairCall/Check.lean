@@ -13,6 +13,8 @@ namespace Vive.Compiler.Correspondence.Framed.PairCall
 open Core
 open EditCall (Roles)
 
+def Plan.verb (w : Plan) : Source.Targets.HandlerKind := if w.splitAt then .split else .ranges
+
 def Plan.kind (w : Plan) (r : Roles) : SlicePair.Kind :=
   if w.splitAt then (if r.child then .splitChild else .split) else (if r.child then .rangesChild else .ranges)
 
@@ -30,7 +32,7 @@ structure Called (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (w : Pla
   n : Nat
   header : SlicePair.Header p.graph.records callee.decl (w.kind r) n
   selected : SlicePair.Selected (w.kind r) n p.graph callee
-  handler : EditCall.Bound toDispatch selected.name
+  handler : EditCall.Bound toDispatch w.call w.verb selected.name selected.handler.decl
 
 def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (pc : Nat) :
     Result (PLift (Nonempty (Called p q pc w r))) := do
@@ -39,7 +41,7 @@ def called (p : Frame.Order.Program) (q : CheckedProc) (w : Plan) (r : Roles) (p
   let n := d.callee.decl.args.length - k.width
   if h : SlicePair.Header p.graph.records d.callee.decl k n then
     let some selected := SlicePair.selected? p.graph d.callee k n | throw s!"different pair adapter '{d.name}'"
-    let binding ← d.bind selected.name
+    let binding ← d.bind w.call w.verb selected.name selected.handler.decl
     return ⟨d,n,h,selected,binding⟩
   throw s!"different pair signature of '{d.name}'"
 

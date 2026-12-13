@@ -41,17 +41,30 @@ def dispatch (p : Frame.Order.Program) (q : CheckedProc) (r : Roles) (pc : Nat) 
 
 variable {p : Frame.Order.Program} {r : Roles} {pc : Nat} {q : CheckedProc}
 
-structure Bound (c : Dispatch p q pc r) (name : String) where
+open Source.Targets (HandlerKind)
+
+/-- A resident editor receives one value. A child pair receives the
+    owner and both windows. Only trailing roles can be forwarded. -/
+abbrev HandlerFields (r : Roles) (w : Plan) (kind : HandlerKind) (decl : Proc) :=
+  let roles := w.extra.fields.drop kind.extraBounds
+  let leading := if kind matches .edit then 1 else 5
+  w.written.contains ".." → (memberSlots r.layouts decl.origin roles).toOption = some ((decl.args.drop leading).map (·.name))
+
+structure Bound (c : Dispatch p q pc r) (w : Plan) (kind : HandlerKind) (name : String) (decl : Proc) where
   handler : ProcInstance
   target : Selection.instanceOf p.context.named name = some handler
   binding : p.context.linked.selectMethod (.ofCall r.handler.name c.adapter.types []) = .ok handler
+  fields : HandlerFields r w kind decl
 
-def Dispatch.bind (c : Dispatch p q pc r) (name : String) : Result (Bound c name) :=
+def Dispatch.bind (c : Dispatch p q pc r) (w : Plan) (kind : HandlerKind) (name : String) (decl : Proc) :
+    Result (Bound c w kind name decl) := do
   match h : p.context.linked.selectMethod (.ofCall r.handler.name c.adapter.types []) with
-  | .error why => .error why
+  | .error why => throw why
   | .ok chosen =>
-    if same : Selection.instanceOf p.context.named name == some chosen then .ok ⟨chosen,eq_of_beq same,h⟩
-    else .error s!"different storage handler '{r.handler.name}' at {pc}"
+    if same : Selection.instanceOf p.context.named name == some chosen then
+      if roles : HandlerFields r w kind decl then return ⟨chosen,eq_of_beq same,h,roles⟩
+      throw s!"different storage handler roles at {pc} for '{w.handler}'"
+    throw s!"different storage handler '{r.handler.name}' at {pc}"
 
 theorem Dispatch.prepare (c : Dispatch p q pc r) (width : s.size = q.decl.slots.length)
     (path : Frame.Order.Actual p.graph q policy start pc s log) : prepareCall s c.args [] = .ok (some (r.values s,[])) := by
