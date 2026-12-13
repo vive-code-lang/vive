@@ -110,14 +110,17 @@ def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
     else if t == "]" then depth := depth-1
   return false
 
-def reservedHead (ts : Array Token) (start limit : Nat) :=
-  reserved.contains ts[start]!.text || (viewInitializer? ts start).isSome || recordUpdate ts start limit ||
-    (ts[start]!.text == "edit" && placeName ts[start+1]!.text && (ts.extract start limit).any (·.text == "as"))
+def nameHead (ts : Array Token) (i : Nat) :=
+  symbol ts i && !reserved.contains ts[i]!.text && !(viewInitializer? ts i).isSome
 
-def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
+def editHead (ts : Array Token) (i limit : Nat) :=
+  recordUpdate ts i limit ||
+    (ts[i]!.text == "edit" && placeName ts[i+1]!.text && (ts.extract i limit).any (·.text == "as"))
+
+def first? (ts : Array Token) (start limit : Nat) (bare := nameHead ts start) : Option Nat := do
   let head := callee ts start limit
-  guard (head < limit && symbol ts head)
-  guard (ts[head]!.text != "parallel" && (head != start || !reservedHead ts start limit))
+  guard (head < limit &&
+    if head == start then bare && !editHead ts start limit else symbol ts head && ts[head]!.text != "parallel")
   let i := through limit (selector ts) (head+1)
   guard (i < limit)
   let word := ts[i]!.text
@@ -156,17 +159,13 @@ structure Group where
 def namePart (ts : Array Token) (i : Nat) :=
   symbol ts i || (ts[i]!.text == "}" && i ≥ 2 && Template.hole ts (i-2))
 
-/-- Keep the original statement when its first name is a keyword. -/
-def destinationEnd? (ts : Array Token) (start limit : Nat) : Option Nat := do
-  guard (symbol ts start && !reserved.contains ts[start]!.text)
-  guard (!(viewInitializer? ts start).isSome)
-  let stop := through limit (namePart ts) start
-  guard (start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text)
-  return stop
-
-def group? (ts : Array Token) (start limit : Nat) : Option Group :=
-  if let some stop := destinationEnd? ts start limit then some ⟨start,stop,false⟩
-  else (first? ts start limit).map fun first => ⟨first,limit,true⟩
+def group? (ts : Array Token) (start limit : Nat) : Option Group := do
+  let bare := nameHead ts start
+  if bare then
+    let stop := through limit (namePart ts) (start+1)
+    if start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text then
+      return ⟨start,stop,false⟩
+  (first? ts start limit bare).map fun first => ⟨first,limit,true⟩
 
 structure Insert extends Group where
   stop : Nat

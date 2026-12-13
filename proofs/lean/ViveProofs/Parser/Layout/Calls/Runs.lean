@@ -78,8 +78,10 @@ def Symbol (ts : Array Token) (i : Nat) := (Vive.Surface.Frame.placeName ts[i]!.
 theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
 
 def Target (ts : Array Token) (i limit head : Nat) :=
-  head < limit ∧ Symbol ts head ∧ ts[head]!.text ≠ "parallel" ∧
-    (head ≠ i ∨ reservedHead ts i limit = false)
+  head < limit ∧ Symbol ts head ∧
+    if head = i then ts[i]!.text ∉ Frame.Logical.Calls.reserved ∧
+      (Frame.Logical.viewInitializer? ts i).isSome = false ∧ editHead ts i limit = false
+    else ts[head]!.text ≠ "parallel"
 
 def Initial (word : String) := suffix word = false ∧ word ∉ ["in","then"]
 
@@ -97,14 +99,10 @@ private theorem guarded {p : Prop} [Decidable p] {x : Option α} :
 private theorem attempt : first? ts i limit = some j ↔
     Target ts i limit (callee ts i limit) ∧
       through limit (selector ts) (callee ts i limit + 1) = j ∧ j < limit ∧ Initial ts[j]!.text := by
-  simp only [first?,guarded,Target,symbol_iff,Initial,Bool.and_eq_true,Bool.or_eq_true,decide_eq_true_eq,Option.pure_def,
-    Option.some.injEq]
-  simp
-  constructor
-  · rintro ⟨⟨fits,name⟩,word,fit,initial,rfl⟩
-    exact ⟨⟨fits,name,word⟩,rfl,fit,initial⟩
-  · rintro ⟨⟨fit,name,word⟩,rfl,inside,initial⟩
-    exact ⟨⟨fit,name⟩,word,inside,initial,rfl⟩
+  simp only [first?,guarded,Option.pure_def,Option.some.injEq]
+  by_cases bare : callee ts i limit = i <;>
+    by_cases hit : through limit (selector ts) (callee ts i limit + 1) = j <;>
+    simp_all [Target,Initial,nameHead,symbol_iff,and_assoc]
 
 theorem first_iff (fit : i ≤ limit) : first? ts i limit = some j ↔ Candidate ts i limit j := by
   rw [attempt]
@@ -130,15 +128,19 @@ structure Names (ts : Array Token) (i limit stop : Nat) : Prop where
   before : stop < limit
   marker : ts[stop]!.text ∈ ["=",":="]
 
-theorem destination_iff (fit : i ≤ limit) : destinationEnd? ts i limit = some stop ↔ Names ts i limit stop := by
-  simp only [destinationEnd?,guarded,Option.pure_def,Option.some.injEq,Bool.and_eq_true,
-    symbol_iff,Bool.not_eq_true',List.contains_iff_mem,decide_eq_true_eq]
+private theorem destination_iff (fit : i ≤ limit) : Names ts i limit stop ↔
+    nameHead ts i ∧ through limit (namePart ts) (i+1) = stop ∧
+      (i+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text) := by
+  have shift (first : Symbol ts i) (inside : i < limit) :
+      through limit (namePart ts) i = through limit (namePart ts) (i+1) := by
+    rw [through,if_pos (by simp [inside,namePart,symbol_iff.mpr first])]
+  simp only [nameHead,Bool.and_eq_true,symbol_iff,Bool.not_eq_true',List.contains_iff_mem,decide_eq_true_eq]
   constructor
-  · rintro ⟨⟨first,ordinary⟩,separate,⟨⟨multiple,before⟩,marker⟩,rfl⟩
-    exact ⟨first,by simpa using ordinary,separate,(through_iff fit).mp rfl,multiple,before,marker⟩
   · rintro ⟨first,ordinary,separate,run,multiple,before,marker⟩
-    rw [(through_iff fit).mpr run]
-    exact ⟨⟨first,by simpa using ordinary⟩,separate,⟨⟨multiple,before⟩,marker⟩,rfl⟩
+    rw [←shift first (by omega),(through_iff fit).mpr run]
+    exact ⟨⟨⟨first,by simpa using ordinary⟩,separate⟩,rfl,⟨multiple,before⟩,marker⟩
+  · rintro ⟨⟨⟨first,ordinary⟩,separate⟩,rfl,⟨multiple,before⟩,marker⟩
+    exact ⟨first,by simpa using ordinary,separate,(through_iff fit).mp (shift first (by omega)),multiple,before,marker⟩
 
 inductive ListHead (ts : Array Token) (i limit : Nat) : Group → Prop where
   | names (names : Names ts i limit stop) : ListHead ts i limit ⟨i,stop,false⟩
@@ -146,25 +148,24 @@ inductive ListHead (ts : Array Token) (i limit : Nat) : Group → Prop where
       ListHead ts i limit ⟨first,limit,true⟩
 
 theorem group_iff (fit : i ≤ limit) : group? ts i limit = some g ↔ ListHead ts i limit g := by
-  have absent : destinationEnd? ts i limit = none ↔ ∀ stop, ¬Names ts i limit stop := by
-    simp only [←destination_iff fit]
-    cases destinationEnd? ts i limit <;> simp
+  let stop := through limit (namePart ts) (i+1)
+  let marker := i+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text
+  have hit (j) : Names ts i limit j ↔ stop = j ∧ (nameHead ts i && marker) := by
+    rw [destination_iff fit]
+    by_cases eq : stop = j <;> simp_all [stop,marker]
+  have choose : group? ts i limit = if nameHead ts i && marker then some ⟨i,stop,false⟩
+      else (first? ts i limit).map fun j => ⟨j,limit,true⟩ := by
+    by_cases name : nameHead ts i <;> simp [group?,name,marker,stop]
+  rw [choose]
   constructor
-  · intro ok
-    cases h : destinationEnd? ts i limit with
-    | some stop =>
-      simp [group?,h] at ok
-      exact ok ▸ .names ((destination_iff fit).mp h)
-    | none =>
-      cases first : first? ts i limit with
-      | none => simp [group?,h,first] at ok
-      | some index =>
-        simp [group?,h,first] at ok
-        exact ok ▸ .call (absent.mp h) ((first_iff fit).mp first)
-  · intro h
-    cases h with
-    | names x => simp [group?,(destination_iff fit).mpr x]
-    | call no first => simp [group?,absent.mpr no,(first_iff fit).mpr first]
+  · split <;> rename_i guard
+    · intro found
+      exact Option.some.inj found ▸ .names ((hit stop).mpr ⟨rfl,guard⟩)
+    · intro found
+      obtain ⟨j,first,rfl⟩ := Option.map_eq_some.mp found
+      exact .call (fun k h => guard ((hit k).mp h).2) ((first_iff fit).mp first)
+  · intro list
+    cases list <;> simp_all [←first_iff fit]
 
 theorem ListHead.bounds (h : ListHead ts i limit g) : i ≤ g.first ∧ g.first < g.limit ∧ g.limit ≤ limit := by
   cases h with
