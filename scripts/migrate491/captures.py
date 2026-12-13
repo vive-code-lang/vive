@@ -224,11 +224,14 @@ def rewrite(files, sdk=()):
                 owner[site] = active
                 labels = [t.text for t in row]
                 words[site] = set(labels)
+                editor = labels[0] == "edit" and "->" in labels
                 if len(labels) == 2 and labels[1] == ":":
                     active.labels[labels[0]] = row[0]
-                elif ":=" in labels or labels[0] == "let":
-                    end = next((i for i, t in enumerate(row) if t.text in ("=", ":=")), len(row))
-                    for i, token in enumerate(row[:end]):
+                elif ":=" in labels or labels[0] == "let" or editor:
+                    start = labels.index("->") + 1 if editor else 0
+                    stops = ("?", "else") if editor else ("=", ":=")
+                    end = next((i for i in range(start, len(row)) if labels[i] in stops), len(row))
+                    for i, token in enumerate(row[start:end], start):
                         name = token.text
                         if name not in active.bound:
                             typed = i+1 < end and row[i+1].text == ":"

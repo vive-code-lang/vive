@@ -32,7 +32,15 @@ fn low(x:word):word
 fragment Sum
   total:word := count(37)? + low(26)?
 
+fragment Adjust(rows)
+  edit rows[0] as n -> delta:word?
+    n += 2
+    delta = 17
+
 fn main():word
+  rows:array<word,2> := [3,4]
+  expand Adjust(rows)
+  guard delta == 17, rows[0] == 5
   a := advance(0)?
   b := advance(1)?
   c := advance(2)?

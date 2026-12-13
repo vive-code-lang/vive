@@ -1,12 +1,12 @@
 --- a/core/Vive/Surface/Frame/Closure.lean
 +++ b/core/Vive/Surface/Frame/Closure.lean
-@@ -50,6 +50,9 @@
- private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
-     (moveAll : Bool) : Compile Unit := do
-+  let site := Lean.toJson ((← get).cursor.path, t.line, t.column)
+@@ -104,6 +104,9 @@
+   let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
+   let decl := h.declaration
+   let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
++  let source := Lean.toJson ((← get).cursor.path, t.line, t.column)
 +  let binding := Lean.toJson (target, t.text, c.frame.formals.map (·.name))
-+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", site, binding]).compress)
-   let mut actuals := #[]
-   for cap in captures do
-     let actual ← if cap.mode == .take || moveAll then do
-         let dst ← freshSlot cap.ty
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", source, binding]).compress)
+   let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
+   let generated := compiled.procedureBody lifted
+   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
