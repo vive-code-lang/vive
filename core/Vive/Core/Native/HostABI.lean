@@ -184,17 +184,13 @@ def workerCall (m : Module) (entry : Proc) (formals : List (Slot × Nat))
 
 /-- Admission precedes every handoff. A taken carrier lends its storage
     to the worker and recovers its disposer only on a live return. -/
-def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBinding :=
+def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole)
+    (snapshot := Foreign.admitsSnapshot m.graph.records) : StateBinding :=
   let fault := m.faulty.contains entry.name
-  let retired := if fault && part != .dispatch then entry.args.zipIdx.filterMap fun (s,i) => do
-    guard s.hostEdit
-    let t ← Snapshot.type? m.layout s
-    let field := if Foreign.admitsSnapshot m.graph.records t then "ready = 0" else "drop = NULL"
-    return s!"    x{i}->{field};"
-  else []
+  let retired := if fault && part != .dispatch then entry.args.zipIdx.filterMap retire else []
   let state := stateBinding m.layout (stateSlots entry) (m.inputs.getD entry.name []) fault part retired.toArray
   let taking := if part == .dispatch then [] else entry.args.zipIdx.filter fun (s,i) => Snapshot.take m.layout entry s i
-  let (snapshots,owners) := taking.partition (Foreign.admitsSnapshot m.graph.records ·.1.ty)
+  let (snapshots,owners) := taking.partition (snapshot ·.1.ty)
   let take := snapshots.map (fun (_,i) => s!"  x{i}->ready = 0;") ++ owners.map (fun (_,i) => s!"  x{i}->drop = NULL;")
   -- A split worker can have a local copy of the destructor. Keep the
   -- exact function pointer that the public entry checked.
@@ -207,6 +203,13 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
   let retire := (state.retire ++ ready) ++ restore
   let status := if fault && !retire.isEmpty then ["  int state_status;"] else []
   { prepare := status ++ state.prepare ++ save, take, retire }
+where
+  retire (slot : Slot × Nat) : Option String := do
+    let (s,i) := slot
+    guard s.hostEdit
+    let t ← Snapshot.type? m.layout s
+    let field := if snapshot t then "ready = 0" else "drop = NULL"
+    return s!"    x{i}->{field};"
 
 private structure Activation where
   prepare : List String
@@ -263,7 +266,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let dispatch := form == .bound .dispatch
   let execute := form == .bound .execute
   let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
-  let state := frameBinding module entry part
+  let state := frameBinding module entry part (!host.owned.contains ·)
   let invoke := fun (_ : Unit) => activation module entry options publication host state
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none

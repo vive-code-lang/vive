@@ -41,3 +41,10 @@ pub fn claim(accept:bool, val backup:Payload, take item:Payload) -> tick:word ! 
   guard accept
   tick = deadline(&backup)?
   drop item
+
+pub fn redeem_job(accept:bool, take ticket:Ticket, take item:Payload) -> item ! ticket
+  if accept
+    drop ticket
+    return item
+  drop item
+  fail ticket

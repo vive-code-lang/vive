@@ -125,6 +125,9 @@ for move-only carriers in the same order. `NativeLayout.privateOwners_eq`
 gives the corresponding result for linked packages. `NativeLayout.checkOwners_eq`
 shows that checking layout, mobility and disposal together preserves
 the result of checking each type in order, including the first refusal.
+[`ABI.frameBinding_prepared`](ViveProofs/ABI/Carriers.lean) proves that
+reusing the prepared owner set gives the same frame for transfers,
+fault cleanup and restoration on either exit as checking each type again.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
 in the same order as checking each type separately.

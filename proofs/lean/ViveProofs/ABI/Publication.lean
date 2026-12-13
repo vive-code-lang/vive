@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native
 import Vive.Core.Requirements.Permissions
+import ViveProofs.ABI.Carriers
 import ViveProofs.Execution
 import ViveProofs.Packages.Enumeration
 
@@ -150,7 +151,8 @@ theorem issued
   cases workspace <;> simp only [Bool.false_eq_true, if_false, if_true, pure_bind] at built
   · obtain ⟨xs, pick, built⟩ := Result.bind_ok built
     refine ⟨xs, pick, ⟨by rw [vacant pick]; exact ofSlots_order _⟩, ?_⟩
-    obtain ⟨_, _, built⟩ := Result.bind_ok built
+    obtain ⟨_, prepared, built⟩ := Result.bind_ok built
+    rw [frameBinding_prepared m _ prepared] at built
     cases built
     constructor
     simp only [List.length_zipIdx,show (Form.ordinary == .bound .dispatch) = false from rfl, Bool.and_false]

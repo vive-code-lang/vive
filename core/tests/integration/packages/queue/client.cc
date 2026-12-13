@@ -556,7 +556,7 @@ static void check_value_owner() {
     assert(vive::entry<v::vive_publish_new>(&host, 19));
 }
 
-static unsigned released[5];
+static unsigned released[6];
 extern "C" void release_ticket(uint64_t id) { ++released[id]; }
 
 static void check_tickets() {
@@ -773,6 +773,16 @@ static void check_jobs() {
     assert(v::vive_deadline(saved, &tick) && tick == 24);
     assert(v::vive_claim(true, saved, std::move(body), &tick) && tick == 24);
     assert(!v::vive_deadline(body, &tick));
+
+    vv_val_Ticket ticket;
+    assert(v::vive_issue_ticket(5, ticket));
+    body = saved;
+    assert(!v::vive_redeem_job(false, std::move(ticket), std::move(body)));
+    assert(ticket && !released[5] && !v::vive_deadline(body, &tick));
+    vive::bound_call<&vive_redeem_job> redeem;
+    assert(v::bind(redeem, ticket, saved));
+    assert(v::call(redeem, true, std::move(ticket), std::move(saved)));
+    assert(!ticket && released[5] == 1 && v::vive_deadline(saved, &tick) && tick == 24);
 }
 
 extern "C" void check_c_frames(void);
