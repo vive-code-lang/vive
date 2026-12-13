@@ -1182,7 +1182,7 @@ fn visit(i:word) -> mask hits:word
 
 Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
 
-`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
+`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
 ### Specialize an algorithm by type
 

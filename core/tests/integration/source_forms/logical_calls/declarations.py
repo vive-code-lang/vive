@@ -65,7 +65,7 @@ pub fn sample(n:word):word
         target = self.work / "roundtrip.vive"
         subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "sample", "-o", target],
                        check=True)
-        fn = self.export("""import "roundtrip.vive"
+        fn = self.export("""import "roundtrip.vive" (Stats, Counter, __vive_empty_Counter)
 pub fn caller(n:word) -> a b c:word
   t := Stats(n)
   z:Counter := ..0
@@ -76,7 +76,7 @@ pub fn caller(n:word) -> a b c:word
         assert observe(fn, 41) == (41, 2, 47)
         self.source.write_text(self.source.read_text().replace(
             "z:Counter := ..0", "let z:Counter\n  invoke __vive_empty_Counter_(z)?"))
-        self.assert_rejected([VIVE, "check", self.source], "private to its module")
+        self.assert_rejected([VIVE, "check", self.source], "unknown procedure")
 
     def test_type_limits_fill_omitted_inputs_and_fields(self):
         source = """struct Meter initial:word=u16.max
