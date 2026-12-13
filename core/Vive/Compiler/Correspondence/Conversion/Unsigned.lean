@@ -26,8 +26,7 @@ def exponent (x : Term) : Term := .bin .shr x (.lit 52)
 
 def rightShift (x : Term) : Term := .bin .sub (.lit 1086) (exponent x)
 
-def aligned (x : Term) : Term :=
-  .bin .bor (.bin .shl x (.bin .sub (.lit 63) (.lit 52))) (.lit 0x8000000000000000)
+def aligned (x : Term) : Term := .bin .bor (.bin .shl x (.lit 11)) (.lit 0x8000000000000000)
 
 def normalized (up : Bool) (x : Term) : Tree :=
   let m := aligned x
