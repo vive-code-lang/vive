@@ -1,61 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Promises.Report
 
-/-! Recover a typed public declaration from each contract field and
-    identify the original module that supplied each numeric scheme. -/
 namespace ViveProofs.Packages.Contracts
 open Lean Vive.Core Vive.Compiler.Package
-open Vive.Surface.Package (SourceScheme Interface)
+open Promises (Published)
 
-def PublicMember (u : Public) (keys : Keys) (m : Member) := m ∈ u.members ∧ m.signature.isPrivate = false ∧ Selected keys (nameOf m)
+def PublicMember (u : Public) (keys : Keys) (p : Published) := p ∈ u ∧ Selected keys p.name
 
-def layout (u : Public) (keys : Keys) (modules : Modules) (m : Member) :=
-  (inventory u (want keys) modules).shapes[m.signature.name]?
+def Issued (u : Public) (keys : Keys) (name : String) (value : Json) :=
+  ∃ p, PublicMember u keys p ∧ p.name = name ∧ Promises.offer p.worker p.shape = value
 
-def Revealed (keys : Keys) (modules : Modules) (n : String) (s : SourceScheme) :=
-  (modules.flatMap (schemes (want keys))).reverse.lookup n = some s
+variable {u : Public} {report : Json} {keys : Keys} {n : String} {m a b : Published}
 
-def Issued (u : Public) (keys : Keys) (modules : Modules) (n : String) (value : Json) :=
-  (∃ m, PublicMember u keys m ∧ nameOf m = n ∧ Promises.offer m (layout u keys modules m) = value) ∨
-  (∃ scheme, Revealed keys modules n scheme ∧ Promises.schemeOffer scheme = value)
-
-variable {u : Public} {logical report : Json} {keys : Keys} {modules : Modules} {n : String}
-  {m a b : Member} {s : SourceScheme}
-
-private theorem lookup_mem {xs : List (String × α)} (hit : xs.reverse.lookup n = some v) : (n,v) ∈ xs := by
-  obtain ⟨left,right,eq,_⟩ := List.lookup_eq_some_iff.mp hit
-  apply List.mem_reverse.mp
-  rw [eq]; simp
-
-theorem Revealed.origin (r : Revealed keys modules n s) :
-    ∃ m ∈ modules, ∃ name, m.schemes[name]? = some s ∧ n = m.name ++ "." ++ name ∧ Selected keys n :=
-  (scheme_name modules).mp (lookup_mem r)
-
-private theorem joined {xs ys : Wire.Object.Fields} (fresh : Fresh xs ys) :
-    (Json.mkObj (xs ++ ys)).getObjVal? n = .ok value ↔ (n,value) ∈ ys ∨ xs.reverse.lookup n = some value := by
-  have eq : (n,value) ∈ ys ↔ ys.reverse.lookup n = some value :=
-    (Wire.Object.field fresh.1).symm.trans Wire.Object.lookup
-  rw [eq,Wire.Object.lookup,List.reverse_append,List.lookup_append]
-  cases r : ys.reverse.lookup n with
-  | none => simp
-  | some item =>
-    have miss : n ∉ xs.map Prod.fst := fresh.2 _ (List.mem_map.mpr ⟨_,lookup_mem r,rfl⟩)
-    have not_ : xs.reverse.lookup n ≠ some value := fun hit => miss (List.mem_map.mpr ⟨_,lookup_mem hit,rfl⟩)
-    simp [not_]
-
-private theorem transform (xs : List (String × SourceScheme)) :
-    (offers xs).lookup n = (xs.lookup n).map Promises.schemeOffer := by
-  induction xs with
-  | nil => rfl
-  | cons row xs ih =>
-    rcases row with ⟨k,s⟩
-    cases eq : n == k <;> simp [List.lookup,eq,offers] at *; assumption
-
-theorem exposed_iff (m : Member) : m ∈ u.members.filter (exposed keys) ↔ PublicMember u keys m := by
+theorem exposed_iff (m : Published) : m ∈ u.filter (exposed keys) ↔ PublicMember u keys m := by
   simp [exposed,selected,PublicMember]
 
-private theorem distinct_keys {xs : List Member} (unique : (xs.map nameOf).Nodup)
-    (a' : a ∈ xs) (b' : b ∈ xs) (same : nameOf a = nameOf b) : a = b := by
+private theorem distinct_keys {xs : Public} (unique : (xs.map Published.name).Nodup)
+    (a' : a ∈ xs) (b' : b ∈ xs) (same : a.name = b.name) : a = b := by
   induction xs with
   | nil => cases a'
   | cons m xs ih =>
@@ -67,46 +28,30 @@ private theorem distinct_keys {xs : List Member} (unique : (xs.map nameOf).Nodup
     · exact ih unique.2 ma mb
 
 namespace Report
-variable (h : Report u logical keys modules report)
+variable (h : Report u keys report)
 include h
 
 theorem valid : Wire.Object.Valid report := by rw [h.data]; exact Wire.Object.valid _
 
-theorem distinct (ma : PublicMember u keys a) (mb : PublicMember u keys b) (same : nameOf a = nameOf b) : a = b := by
-  have names := h.fresh.1
-  simp only [declarations,physical,List.map_map] at names
+theorem distinct (ma : PublicMember u keys a) (mb : PublicMember u keys b) (same : a.name = b.name) : a = b := by
+  have names := h.unique
+  simp only [offers,List.map_map] at names
   exact distinct_keys names ((exposed_iff _).mpr ma) ((exposed_iff _).mpr mb) same
 
-theorem lookup : report.getObjVal? n = .ok value ↔ Issued u keys modules n value := by
-  rw [h.data,offeredFields,joined h.fresh]
-  have src : (sources keys modules).reverse = offers (modules.flatMap (schemes (want keys))).reverse := by
-    simp [sources,offers]
-  rw [src,transform]
-  simp only [declarations,physical,declaration,List.mem_map,exposed_iff,Prod.mk.injEq,
-    Issued,Revealed,layout]
-  simp
+theorem lookup : report.getObjVal? n = .ok value ↔ Issued u keys n value := by
+  rw [h.data,Wire.Object.field h.unique]
+  simp only [offers,declaration,List.mem_map,exposed_iff,Prod.mk.injEq,Issued]
 
-theorem row : (n,value) ∈ Wire.Object.rows report ↔ Issued u keys modules n value :=
+theorem row : (n,value) ∈ Wire.Object.rows report ↔ Issued u keys n value :=
   (Wire.Object.get h.valid).symm.trans h.lookup
 
 theorem member (hit : PublicMember u keys m) :
-    (nameOf m, Promises.offer m (layout u keys modules m)) ∈ Wire.Object.rows report :=
-  h.row.mpr (.inl ⟨m,hit,rfl,rfl⟩)
-
-theorem scheme (hit : Revealed keys modules n s) :
-    (n,Promises.schemeOffer s) ∈ Wire.Object.rows report := h.row.mpr (.inr ⟨s,hit,rfl⟩)
-
-theorem surface (r : Revealed keys modules n s) :
-    ∃ key api m name, (key,api) ∈ Wire.Object.rows logical ∧ Interface.fromApi api = .ok m ∧
-      m.schemes[name]? = some s ∧ n = m.name ++ "." ++ name ∧ Selected keys n := by
-  obtain ⟨m,hit,name,get,qualified,asked⟩ := r.origin
-  obtain ⟨key,api,seen,decoded⟩ := decoded_module h.loaded hit
-  exact ⟨key,api,m,name,seen,decoded,get,qualified,asked⟩
+    (m.name,Promises.offer m.worker m.shape) ∈ Wire.Object.rows report :=
+  h.row.mpr ⟨m,hit,rfl,rfl⟩
 
 theorem selected (row : (n,value) ∈ Wire.Object.rows report) : Selected keys n := by
-  rcases h.row.mp row with ⟨_,hit,rfl,_⟩|⟨_,src,_⟩
-  · exact hit.2.2
-  · obtain ⟨_,_,_,_,_,ask⟩ := src.origin; exact ask
+  obtain ⟨_,hit,rfl,_⟩ := h.row.mp row
+  exact hit.2
 
 theorem requested (m : n ∈ keys.getD []) : ∃ value, (n,value) ∈ Wire.Object.rows report := by
   have found := (contains _ _).mpr (h.needed m)

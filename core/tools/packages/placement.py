@@ -145,7 +145,7 @@ def resolve_reborrows(exports, headers):
 
 def worker_entry(member, *, local=True):
     return dict(name=member["signature"]["name"], symbol=member["abi"]["symbol"], host=False,
-                localBodies=local, callSite=False, boundCall=None, headerInline=False, entryRanges=[])
+                localBodies=local, callSite=False, boundCall=None, headerInline=False)
 
 
 def resolve_workers(root, images, local, inline, packages):
@@ -247,17 +247,12 @@ def select(args, packages, images, installed, data):
         if unknown := symbols - public:
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
     bound_calls.update(root.reborrow)
-    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+    exports = [{"name": exported_member(root, images.header(root), name), "symbol": symbol, "host": True,
                 "callSite": not args.program and symbol in call_sites,
                 "boundCall": None if args.program else bound_calls.get(symbol),
                 "headerInline": not args.program and symbol in inline,
                 "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
-    if root.modules:
-        header = images.header(root)
-        for export in exports:
-            export["name"] = exported_member(root, header, export["name"])
-            export["entryRanges"] = header.get("entryRanges", {}).get(export["name"], [])
     if args.action == "pack":
         exports = [worker_entry(m, local=False) for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]

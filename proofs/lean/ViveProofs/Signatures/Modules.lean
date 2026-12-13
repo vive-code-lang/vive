@@ -88,16 +88,4 @@ theorem Snapshot.read (h : Snapshot logical ms) (pairs : jsonPairs logical = .ok
   obtain ⟨m,hm,checked⟩ := ok.member row
   exact ⟨m,hm,checked.api,checked.key.symm⟩
 
-/-- A bad logical module anywhere in the request invalidates every selection,
-    including requests for a different module or package. -/
-theorem malformed (pairs : jsonPairs logical = .ok entries) (row : (key,api) ∈ entries)
-    (bad : ¬ ∃ m, Interface.fromApi api = .ok m ∧ m.origin = key) (identity : String) (entry : Option String) :
-    ∃ e, callableSignatures identity logical entry = .error e := by
-  cases h : callableSignatures identity logical entry with
-  | error e => exact ⟨e,rfl⟩
-  | ok j =>
-    obtain ⟨ms,hms,_⟩ := Vive.Core.Result.bind_ok h
-    obtain ⟨m,_,ok⟩ := (modules_iff.mp hms).read pairs row
-    exact (bad ⟨m,ok⟩).elim
-
 end ViveProofs.Signatures

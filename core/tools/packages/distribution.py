@@ -74,7 +74,7 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
     if logical:
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
-        unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
+        unit["entryNames"] = {n: labels for image in images for n, labels in image.get("entryNames", {}).items()}
     # Downstream table evaluation can call separately compiled helpers.
     index = project.call_index
     body_names = index.reachable(index.tables).union(requested)

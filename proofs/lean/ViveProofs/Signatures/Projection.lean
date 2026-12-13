@@ -1,94 +1,87 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Signature
+import Vive.Compiler.Package.Signature
+import Vive.Core.Result.Lists
+import ViveProofs.Signatures.Exports
 
 namespace ViveProofs.Signatures
-open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
+open Vive Vive.Surface.Package Vive.Surface.Driver
+open Vive.Compiler.Package (SignatureRequest)
 
-def qualified (m : Interface) (name : String) := m.name ++ "." ++ name
+private theorem inserted (rows : List (String × α)) (table : Std.HashMap String α)
+    (hit : (table.insertMany rows)[key]? = some value) :
+    (key,value) ∈ rows ∨ table[key]? = some value := by
+  induction rows generalizing table with
+  | nil => exact .inr (by simpa using hit)
+  | cons row rows ih =>
+    obtain ⟨name,v⟩ := row
+    rw [Std.HashMap.insertMany_cons] at hit
+    rcases ih _ hit with later|prior
+    · exact .inl (List.mem_cons_of_mem _ later)
+    rw [Std.HashMap.getElem?_insert] at prior
+    by_cases h : name = key
+    · subst name
+      obtain rfl : v = value := by simpa using prior
+      exact .inl List.mem_cons_self
+    · exact .inr (by simpa [h] using prior)
 
-def Public (m : Interface) (name : String) (f : Member) : Prop :=
-  f.public = true ∧ name ∉ m.privateFinalizers
+variable {r : SignatureRequest} {ms : List Interface}
 
-/-- An explicit name can refer to a physical implementation absent from the
-    logical member table. Such a request has its own diagnostic. -/
-def Physical (m : Interface) (name : String) : Prop :=
-  name ∉ m.members ∧ name ∉ m.schemes
+theorem defining_header (hit : r.declarations[symbol]? = some (line,proc)) :
+    ∃ d ∈ r.frames, d.isPrivate = false ∧ d.header = line ∧
+      d.procedure = some proc ∧ Source.Targets.name proc.name = symbol := by
+  unfold SignatureRequest.declarations at hit
+  have original := (inserted _ {} hit).resolve_right (by simp)
+  obtain ⟨d,member,match_⟩ := List.mem_filterMap.mp original
+  cases visible : d.isPrivate <;> simp [guard,failure,visible] at match_
+  obtain ⟨p,body,found⟩ := Option.bind_eq_some.mp match_
+  cases found
+  exact ⟨d,member,visible,rfl,body,rfl⟩
 
-theorem checkPhysical_iff : checkPhysical m target name = .ok () ↔
-    ¬ (target = qualified m name ∧ Physical m name) := by
-  simp only [checkPhysical, qualified, Physical, Std.HashMap.mem_iff_contains, Bool.and_eq_true,
-    beq_iff_eq, Bool.not_eq_true', Bool.not_eq_true, and_assoc]
-  split <;> rename_i h <;> simp [h, failAt, pure, Except.pure]
+def Chosen (r : SignatureRequest) (ms : List Interface) (e : ExportedName)
+    (line : Source.Line) (proc : Source.Procedure) :=
+  e.source ∈ ms ∧ e.source.package = r.identity ∧ e.source.core[e.localName]? = some e.symbol ∧
+    r.entry.all (· == e.name) ∧ r.declarations[e.symbol]? = some (line,proc)
 
-theorem physical (found : Physical m name) : ∃ message,
-    checkPhysical m (qualified m name) name =
-      failAt m.path (Site.atPosition 1 1) "S_UNSUPPORTED" message := by
-  simp only [Physical, Std.HashMap.mem_iff_contains, Bool.not_eq_true] at found
-  obtain ⟨members, schemes⟩ := found
-  simp [checkPhysical, qualified, members, schemes]
-  exact ⟨_,rfl⟩
-
-def ordinary (m : Interface) (f : Member) := callableInfo m f.name f.params f.result #[] f.effects
-
-private theorem visible : (m.privateFinalizers.contains name || !f.public) = false ↔ Public m name f := by
-  simp [Public, and_comm]
-
-/-- A finalizer is hidden even if its member record says it is public. -/
-theorem member_iff : memberInfo? m entry name f = .ok (some row) ↔
-    Public m name f ∧ ordinary m f = row := by
-  rw [← visible]
-  cases flag : m.privateFinalizers.contains name || !f.public <;> simp only [memberInfo?, flag, Bool.false_eq_true, Bool.true_eq_false, ↓reduceIte, true_and, false_and, iff_false]
-  · change Except.ok (some (ordinary m f)) = Except.ok (some row) ↔ _
-    simp
-  · split <;> simp [failAt, bind, Except.bind, pure, Except.pure]
-
-theorem skipped_iff : memberInfo? m entry name f = .ok none ↔
-    ¬ Public m name f ∧ entry ≠ some (qualified m name) := by
-  rw [← visible]
-  cases flag : m.privateFinalizers.contains name || !f.public <;> simp only [memberInfo?, flag, Bool.false_eq_true, Bool.true_eq_false, ↓reduceIte, not_false_eq_true, not_true_eq_false, false_and, true_and]
-  · simp [bind, Except.bind, pure, Except.pure]
-  · by_cases eq : entry = some (m.name ++ "." ++ name) <;> simp [eq, qualified, failAt, pure, Except.pure, bind, Except.bind]
-
-theorem hidden (priv : ¬ Public m name f) : ∃ message,
-    memberInfo? m (some (qualified m name)) name f =
-      failAt m.path (Site.atPosition 1 1) "S_VISIBILITY" message := by
-  have hide : (m.privateFinalizers.contains name || !f.public) = true := by
-    rw [← visible] at priv
-    cases flag : m.privateFinalizers.contains name || !f.public
-    · contradiction
-    · rfl
-  simp only [memberInfo?, hide, qualified, beq_self_eq_true, ↓reduceIte]
-  exact ⟨_,rfl⟩
-
-def scheme (m : Interface) (s : SourceScheme) (row : SignatureInfo) : Prop :=
-  ∃ d f, s.unit.declarations.toList = [d] ∧ d.value = .function f ∧
-    callableInfo m d.name f.params f.result.get! f.typeParameters = row
-
-theorem scheme_iff : schemeInfo m s = .ok row ↔ scheme m s row := by
+theorem selected_iff : (e,line,proc) ∈ r.selected ms ↔ Chosen r ms e line proc := by
+  simp only [SignatureRequest.selected,List.mem_filterMap]
   constructor
-  · intro pass
-    unfold schemeInfo at pass
-    split at pass
-    · rename_i d only
-      split at pass
-      · rename_i f body
-        exact ⟨d,f,only,body,Except.ok.inj pass⟩
-      · contradiction
-    · contradiction
-  · rintro ⟨d,f,only,body,rfl⟩
-    simp only [schemeInfo, only, body]
-    rfl
+  · rintro ⟨key,pub,row⟩
+    cases select : r.entry.all (· == key.name) <;> simp [select,guard,failure] at row
+    obtain ⟨_,hit,equal⟩ := Option.bind_eq_some.mp row
+    cases equal
+    obtain ⟨known,root,symbol⟩ := (exported_iff _).mp pub
+    exact ⟨known,root,symbol,select,hit⟩
+  · rintro ⟨known,root,symbol,select,hit⟩
+    refine ⟨e,(exported_iff _).mpr ⟨known,root,symbol⟩,?_⟩
+    simp [guard,select,hit]
 
-/-- A logical row has a visible source member or a numeric scheme. -/
-inductive Published (m : Interface) (row : SignatureInfo) : Prop
-  | member (hit : m.members[name]? = some f) (pub : Public m name f) (desc : ordinary m f = row)
-  | numeric {name : String} (hit : m.schemes[name]? = some s) (desc : scheme m s row)
+theorem display_origin (done : SignatureRequest.display types e line proc = .ok i) :
+    i.name = e.name ∧ i.scope = "package" ∧ i.public_ ∧
+      i.file = line.file.getD "<source>" ∧ i.line = line.number ∧ i.column = line.column := by
+  obtain ⟨⟨name,c⟩,bound,printed⟩ := Core.Result.bind_ok done
+  obtain ⟨d,_,declared⟩ := Core.Result.bind_ok bound
+  cases declared
+  cases printed
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
-theorem Published.origin (h : Published m row) : row.file = m.origin ∧ row.public_ ∧ row.scope = "package" := by
-  cases h with
-  | member _ _ eq => cases eq; exact ⟨rfl,rfl,rfl⟩
-  | numeric _ desc =>
-    obtain ⟨_,_,_,_,rfl⟩ := desc
-    exact ⟨rfl,rfl,rfl⟩
+def Produced (r : SignatureRequest) (ms : List Interface)
+    (types : Std.HashMap String Surface.Frame.TypeNames) (i : SignatureInfo) :=
+  ∃ e line p, Chosen r ms e line p ∧ SignatureRequest.display types[e.source.origin]! e line p = .ok i
+
+/-- The display uses one shared nominal spelling table per publishing module. -/
+theorem frame_rows (done : r.frameInfos ms = .ok infos) :
+    ∃ types, ∀ i, i ∈ infos ↔ Produced r ms types i := by
+  let entries := r.selected ms
+  let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
+  let types := sources.map fun _ m => frameTypeNames (signatureScope r.identity ms) m
+  change entries.mapM (fun (e,line,p) => SignatureRequest.display types[e.source.origin]! e line p) = .ok infos at done
+  refine ⟨types,fun i => ?_⟩
+  rw [Core.Result.mapM_mem_iff done]
+  simp only [entries,Prod.exists,selected_iff,Produced]
+
+theorem Produced.matches (h : Produced r ms types i) : r.entry.all (· == i.name) := by
+  obtain ⟨_,_,_,⟨_,_,_,match_,_⟩,done⟩ := h
+  rw [(display_origin done).1]
+  exact match_
 
 end ViveProofs.Signatures
