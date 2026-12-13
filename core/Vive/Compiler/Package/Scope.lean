@@ -23,7 +23,7 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
         calls := calls.withType d
         let some p := d.procedure | continue
         let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
-        if d.isPrivate then calls := calls.hide name d.header
+        if d.isPrivate || d.emptyValue?.isSome then calls := calls.hide name d.header
         else if publicNames.contains name then calls := calls.insert name c
   for dep in deps do
     let indirect := Std.HashSet.ofList (dep.members.filterMap fun m =>
