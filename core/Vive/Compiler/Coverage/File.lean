@@ -12,9 +12,8 @@ private def FileInput.owned (input : FileInput) : CheckedProc → Bool :=
   | _ => ownedByFile input.root
 
 private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
-  if let .standalone src? := input.evidence then
-    let members := src?.elim {} (fun s => Entries.published s.toFiles input.root)
-    return ← Entries.inFile input.program input.root name members
+  if let .standalone (some src) := input.evidence then
+    return ← Entries.inspectFile input.program src.toFiles input.root name
   let selector := if input.evidence matches .package .. then Entries.packageSelector input.root
     else Proc.name
   Entries.select (input.program.procs.filter input.owned) input.root name selector

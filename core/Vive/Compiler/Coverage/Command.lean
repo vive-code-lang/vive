@@ -16,7 +16,7 @@ private def checkFile (path : System.FilePath) (check : CheckQuery) : IO UInt32 
   let files := (← CommandSource.capture path).files
   let p ← Compiler.checkFiles files
   let root := files.texts.head!.1
-  let resolve := fun name => Entries.inFile p root name (Entries.published files root)
+  let resolve := Entries.inspectFile p files root
   IO.println (← IO.ofExcept (check.run p resolve)).compress
   return 0
 

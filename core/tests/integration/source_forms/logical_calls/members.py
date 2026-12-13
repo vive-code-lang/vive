@@ -48,6 +48,19 @@ pub fn step(x:word):word => x + 7
         assert [row["sourceName"] for row in rows] == ["step", "step"]
         self.assert_rejected([VIVE, "coverage", self.source, "sibling", "--waits"], "unknown procedure")
 
+    def test_bounded_worker_alias(self):
+        body = """fn swap(edit left right:mutslice<word>)
+  first := left[0]
+  left[0] = right[0]
+  right[0] = first
+"""
+        (self.work / "leaf.vive").write_text("pub " + body)
+        self.source.write_text('pub import "leaf.vive" (swap as exchange)\n' + body)
+        for name, file in [("exchange", "leaf.vive"), ("swap", self.source.name)]:
+            row, = json.loads(subprocess.check_output([VIVE, "coverage", self.source, name]))["exports"]
+            assert row["sourceName"] == "swap" and file in row["location"]
+            assert row["proofs"]["sourceProgram"]["status"] == "proved"
+
     def test_opaque_payload_of_sealed_reply(self):
         (self.work / "provider.vive").write_text("""pub fn query(x:word) -> reply:Reply => Reply.Found(Alias<word>(x))
 type Alias<T> = Hidden<T>

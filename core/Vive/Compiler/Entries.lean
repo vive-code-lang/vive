@@ -40,13 +40,25 @@ def publicNames (files : Source.Files) (file : String) : CheckedProc → List St
 
 /-- A query can inspect local helpers. An imported worker must be published
     by the root, which may expose it under a different name. -/
-def inFile (p : Checked) (file name : String) (members : Source.Symbols := {}) : Result String := do
-  if let some key := members[name]? then
+def inFile (p : Checked) (file name : String) (members : Source.Symbols := {})
+    (scopes : Std.HashMap String Source.FileNames := {}) : Result String := do
+  let own? := fun origin label => scopes[origin]?.bind fun s => s.own.procedures[label]?
+  if let some key := members[name]? <|> own? file name then
     if (p.findProc? key).isSome then return key
+    -- ExclusiveSlices.Group.members places the bounded worker before
+    -- its adapters. They all keep the origin and authored name.
+    if let some q := p.procs.find? fun q =>
+        !q.decl.childWindows.isEmpty && own? q.decl.origin q.decl.sourceName == some key then
+      return q.decl.name
   if let some q := p.findProc? name then
     unless q.decl.origin == file || (!q.decl.isPrivate && members.values.contains name) do
       throw s!"procedure '{name}' is outside the public interface of '{file}'"
     return name
   select (p.procs.filter (·.decl.origin == file)) file name
+
+/-- Named queries can inspect private projections of a visible declaration. -/
+def inspectFile (p : Checked) (files : Source.Files) (file : String) : String → Result String :=
+  let members := published files file
+  fun name => inFile p file name members files.names
 
 end Vive.Compiler.Entries

@@ -414,6 +414,10 @@ to select features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports each public worker once, including those explicitly re-exported. For `pub import "reader.vive" (read as next)`, query `next` with `coverage` or `inspect`. The report keeps the worker’s defining name and location. A named query can also select a private helper defined in the requested file.
 
+For an `edit` parameter of type `mutslice<T>`, query the procedure by its
+source name or published alias to inspect its bounded worker. This worker
+stays private to the checked program and has no native export.
+
 For a helper instantiated from a family, both `coverage` and `inspect`
 accept its unique local source name. For example, query the copy of
 `deque_wrap` in `owned_deque.vive` with
