@@ -30,6 +30,8 @@ structure Input where
   providers : List String
   declarations : Frontend.SourceDeclarations
   checked : Core.Checked
+  sourceMethods : Core.MethodTable
+  workerNames : Source.Symbols
   entries : Thunk Source.Module
   physical : Thunk Physical
   requirements : Thunk (Source.Symbols × Core.Declarations.RequirementView)
@@ -141,8 +143,11 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
   let declarations ← admitted files (Frontend.declarations modules)
   let program := declarations.program
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  let (checked,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked rows =>
-    (checked,Thunk.mk fun _ =>
+  let (checked,methods,workers,requirements) ← admitted files <| Core.Admission.checkBindings program false fun unit _ table =>
+    let (workers,rows) := unit.project table
+    let methods := unit.sourceMethods
+    let scope := unit.sourceScope
+    (unit.checked,methods,workers,Thunk.mk fun _ =>
       let symbols := Compiler.Entries.published files root.file.get!
       -- A file of physical headers alone can omit the lexical procedure index.
       let names := if !symbols.isEmpty then Source.preferredNames symbols else
@@ -155,7 +160,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
         some (files.exports.values.foldl (fun ids f => ids.insertMany f.nominals.values) {})
       let caller := Core.Declarations.LocalNames.mk none names publicTypes?
       (symbols,Core.Declarations.RequirementView.mk (.ofList methods) rows procs program.records (some caller)))
-  return ⟨moduleName files req.path,root,modules.tail,files,providers,declarations,checked,
+  return ⟨moduleName files req.path,root,modules.tail,files,providers,declarations,checked,methods,workers,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ =>
       -- A lowered header omits import proc. Keep the declarations that

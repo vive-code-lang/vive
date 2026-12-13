@@ -19,20 +19,22 @@ namespace Vive.Core
 open Check
 
 private def sourceRequirements (a : ExclusiveSlices.Authored) (scope : ProcedureScope)
-    (rows : Requirements.Table) : Requirements.Table :=
+    (rows : Requirements.Table) : Std.HashMap String String × Requirements.Table :=
   let names := a.scope.procs.filterMap fun d => (a.target? scope d.name).map (d.name, ·)
   let sourceNames := Std.HashMap.ofList (names.map Prod.swap)
   let sourceName := fun n => sourceNames[n]?.getD n
-  names.foldl (init := {}) fun out (source, checked) => match rows[checked]? with
+  let duties := names.foldl (init := {}) fun out (source, checked) => match rows[checked]? with
     | some row => out.insert source (row.map (·.rename sourceName))
     | none => out
+  (sourceNames,duties)
 
 structure Admission.Prepared where
   sourceScope : ProcedureScope
   sourceMethods : MethodTable
   checked : Checked
   sources : List Proc
-  project : Requirements.Table → Requirements.Table
+  /-- Recover authored names and duties after exclusive children acquire workers. -/
+  project : Requirements.Table → Std.HashMap String String × Requirements.Table
   rows : List Admission.Row
   slices : List SliceInterface
 
@@ -111,7 +113,7 @@ def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) 
   let authored := b.authored
   let slices := (memo.bind fun m => authored.map (·.interfaces scope m.templateFiles)).getD []
   return ⟨b.sourceScope,b.sourceMethods,checked,b.source.procs,
-    (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
+    (fun requirements => authored.elim ({},requirements) fun a => sourceRequirements a scope requirements),
     rows,slices⟩
 
 def Admission.prepareBindings (p : Program) (rechecking : Bool)
@@ -162,7 +164,7 @@ structure Admission.Snapshot where
     Global method selection and requirement discharge still see the linked declarations. -/
 def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo) : Result Admission.Snapshot :=
   Admission.checkBindings p false (fun unit selected table =>
-    ⟨unit.checked, selected, unit.project table, unit.rows, unit.slices⟩) imports (some memo)
+    ⟨unit.checked, selected, (unit.project table).2, unit.rows, unit.slices⟩) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
@@ -171,7 +173,7 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
     Result α := Admission.checkBindings p false fun unit _ table =>
-      finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table)
+      finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table).2
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

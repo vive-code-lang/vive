@@ -57,6 +57,33 @@ pub fn visit<T>():word => pick<Left,T>()?
         with self.assertRaisesRegex(Diagnostic, 'no implementation'):
             request('check', files={'model.vive': model.replace('Left,T', 'Right,T')}, **caller)
 
+    def test_slice_worker_exposes_overrides_forwarded_without_type_requirements(self):
+        model = """extern c fn host() -> out:word = query
+fn foreign():word => host()?
+fn pair<P,Q>():word => 2
+bind pair<u32,word> foreign
+fn step<P,Q>():word => pair<P,Q>()?
+pub fn visit<A>(edit left right:mutslice<word>) -> out:word => step<word,A>()?
+"""
+        caller = """import model (visit)
+fn worker() -> out:word
+  using data:buffer<word> := ..0
+  split.call(visit<word>, data, 0, out)?
+pub fn answer():word !{spawn}
+  scope
+    h := spawn worker()?
+    result := await h
+    return result
+"""
+        fields = dict(path='main.vive', source=caller, entry='answer')
+        self.assertEqual(request('run', files={'model.vive': model}, **fields)['observation']['result'], 2)
+        before = request('api', path='model.vive', source=model, entry='visit')
+        for changed in (model.replace('word,A', 'u32,A'), model + 'bind pair<word,word> foreign'):
+            after = request('api', path='model.vive', source=changed, entry='visit')
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+            with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
+                request('check', files={'model.vive': changed}, **fields)
+
     def test_key_supplies_order_through_a_private_helper(self):
         head = 'fn ordered<O:ord>(v:O):word => 0\npub fn visit<K:key>(x:K):word => '
         self.assertEqual(request('api', path='model.vive', source=head + '0'),

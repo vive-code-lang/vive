@@ -203,8 +203,11 @@ bounds on remaining parameters in `type_bounds`.
 
 The optional `bindings` array covers methods and overrides reached by
 the selected calls or their nominal receivers. Each entry has a public
-`name` when available. Its `applications` record the type tuples from
-checked obligations and name the `caller` when public. Each choice
+`name` when available. Its `applications` record the type tuples used
+by each caller, including calls through ordinary helpers and exclusive
+slice workers. The `caller` field gives a public name when available.
+A generic with overrides contributes its selection even when its
+default body has no type requirements. Each choice
 lists its `kind`, matching `types` and implementation's `requires`.
 An `exact` tuple takes precedence over a fixed `receiver`, a receiver
 `family` or an ordinary generic's `default` body. A generic with

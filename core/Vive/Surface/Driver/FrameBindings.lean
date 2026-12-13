@@ -81,6 +81,18 @@ private def bindingTypes (visible reached : Source.Reachable.Paths) (label : Str
   let keys := sorted (roles.toList.map fun (id,uses) => (sorted uses,id))
   return (Std.HashMap.ofList (keys.zipIdx.map fun ((_,id),j) => (id,ordinal j)),extra.toList)
 
+/-- Follow the checked edges through generated slice wrappers under the authored names. -/
+private def Input.defaultSelections (i : Input) (view : RequirementView) (roots : List String) :
+    Core.Declarations.DefaultSelections := Id.run do
+  unless i.sourceMethods.any (·.2.hasDefault) do return {}
+  let source := fun n => i.workerNames.getD n n
+  let bodies := Analysis.toMap i.checked.procs fun p => (source p.decl.name,p)
+  let view := if i.workerNames.isEmpty then view else
+    {view with procedures := bodies.fold (fun out n p => out.insertIfNew n p.decl) view.procedures}
+  return view.defaultSelections roots i.sourceMethods fun n =>
+    let calls := (bodies[n]?.bind (·.callSites.toOption)).getD []
+    if i.workerNames.isEmpty then calls else calls.map fun (target,ts) => (source target,ts)
+
 /-- A selected entry or receiver can bring a policy into scope without
     publishing the worker. Its applications include forwarded substitutions. -/
 def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array Source.Declaration)
@@ -96,7 +108,8 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let roots := (Std.HashSet.ofList ((entries ++ inherent).map Prod.fst)).toList
   let direct := roots.filterMap fun n => do
     return (← view.procedures[n]?,← view.methods.lookup n)
-  let policies := direct ++ view.requiredBindings roots reached
+  let defaults := i.defaultSelections view roots
+  let policies := direct ++ view.requiredBindings roots reached defaults
   if policies.isEmpty then return ([],[])
   let names := if whole then Analysis.Associations.extend names inherent else names.insertMany entries
   let view := {view with caller := some ⟨none,names,some publicTypes⟩}
@@ -107,7 +120,7 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let mut calls : Std.HashMap String (List Selection) := {}
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
-    for a in view.applications n do
+    for a in view.applications n defaults do
       if (view.methods.lookup a.name).isNone then continue
       let a := if names.contains n then a else a.subst (p.params.zip (params p))
       let site : Selection := {fields := named "caller" names[n]?,types := a.types}
