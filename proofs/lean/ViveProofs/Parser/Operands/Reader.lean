@@ -9,20 +9,21 @@ open Vive.Surface
 open scoped Pass.Recursion
 open Pass.Recursion (loop)
 
-private abbrev Acc := MProd (List String) (Array String)
+private abbrev Acc (α : Type) := MProd (List String) α
 
-private structure Reader (stops : List String) (step : Acc → Parse (ForInStep Acc))
-    (finish : Token → Acc → Parse String) : Prop where
-  code : Frame.parseWord stops = (peek >>= fun first => loop step ⟨[],#[]⟩ >>= finish first)
+private structure Reader (stops : List String) (initial : α) (push : α → Token → α)
+    (value : Token → α → Parse β) (step : Acc α → Parse (ForInStep (Acc α)))
+    (finish : Token → Acc α → Parse β) : Prop where
+  code : Frame.foldWord stops initial push value = (peek >>= fun first => loop step ⟨[],initial⟩ >>= finish first)
   read : ∀ stack vals s, step ⟨stack,vals⟩ s =
     if Stop stops stack (token s) then .ok (.done ⟨stack,vals⟩) s else
     match shift stack (token s).text with
-    | some next => .ok (.yield ⟨next, vals.push (Frame.symbolText (token s))⟩) (advance s)
+    | some next => .ok (.yield ⟨next, push vals (token s)⟩) (advance s)
     | none => syntaxError (token s) s!"unexpected {(token s).text} in operand" (advance s)
   emit : ∀ first stack vals s, finish first ⟨stack,vals⟩ s =
     match stack with
     | expected :: _ => syntaxError (token s) s!"expected {expected}" s
-    | [] => if vals.isEmpty then syntaxError first "expected an operand" s else .ok (String.join vals.toList) s
+    | [] => value first vals s
 
 private theorem look (f : Token → Parse α) (s : Cursor) : (peek >>= f) s = f (token s) s := by
   simp only [bind, EStateM.bind, peek_eq]
@@ -35,10 +36,11 @@ private theorem skip (f : Unit → Parse α) (s : Cursor) : (discard take >>= f)
 private theorem bail (t : Token) (why : String) (f : β → Parse α) :
     (syntaxError t why >>= f) = syntaxError t why := rfl
 
-private theorem reader (stops : List String) : ∃ step finish, Reader stops step finish := by
+private theorem reader (stops : List String) (initial : α) (push : α → Token → α)
+    (value : Token → α → Parse β) : ∃ step finish, Reader stops initial push value step finish := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   rotate_left 2
-  · rw [Frame.parseWord,Frame.collectWord]
+  · rw [Frame.foldWord]
     simp only [forIn_eq]
     exact rfl
   · intro stack vals s
@@ -72,10 +74,10 @@ private theorem segment_of_input {tok : Token} (h : input s = xs ++ tok :: tail)
   change Segment _ _ ((input s).take _) _ at span
   simpa [h,show s.pos+xs.length-s.pos=xs.length by omega] using span
 
-private theorem Reader.walk (h : Reader stops step finish) (w : Walk stops stack xs last)
-    (at_ : Segment s.tokens s.pos xs i) (vals : Array String) :
+private theorem Reader.walk (h : Reader stops initial push value step finish) (w : Walk stops stack xs last)
+    (at_ : Segment s.tokens s.pos xs i) (vals) :
     loop step ⟨stack,vals⟩ s =
-      loop step ⟨last,vals ++ (xs.map Frame.symbolText).toArray⟩ (forward s xs.length) := by
+      loop step ⟨last,xs.foldl push vals⟩ (forward s xs.length) := by
   induction w generalizing s vals with
   | empty => simp
   | next read moved more ih =>
@@ -83,20 +85,39 @@ private theorem Reader.walk (h : Reader stops step finish) (w : Walk stops stack
     rw [loop]
     simp only [bind, EStateM.bind, h.read, head, if_neg read, moved]
     rw [ih rest]
-    rw [List.map_cons, List.toArray_cons, ←Array.append_assoc, Array.append_singleton,
-      List.length_cons, forward_advance]
+    rw [List.foldl_cons, List.length_cons, forward_advance]
+
+private def pushWord (parts : Array String) (t : Token) := parts.push (Frame.symbolText t)
+private def textWord (first : Token) (parts : Array String) : Parse String := do
+  if parts.isEmpty then syntaxError first "expected an operand"
+  return parts.foldl (· ++ ·) ""
+
+private theorem parsed : Frame.parseWord stops = Frame.foldWord stops #[] pushWord textWord := rfl
+
+private theorem spell (xs : List Token) (vals : Array String) :
+    xs.foldl pushWord vals = vals ++ (xs.map Frame.symbolText).toArray := by
+  induction xs generalizing vals with
+  | nil => simp
+  | cons t xs ih =>
+    rw [List.foldl_cons,ih,List.map_cons,List.toArray_cons,←Array.append_assoc,Array.append_singleton]
+    rfl
+
+private theorem textWord_eq :
+    textWord first vals s = if vals.isEmpty then syntaxError first "expected an operand" s else .ok (String.join vals.toList) s := by
+  simp only [textWord, String.join, Array.foldl_toList]
+  split <;> rfl
 
 private theorem at_cursor {next : Token} (segment : Segment s.tokens s.pos xs i) (hit : token (forward s xs.length) = next) (walk : Walk stops [] xs stack)
     (last : Terminal stops stack next) :
     (Frame.parseWord stops).finish s =
       (outcome stops s.path xs stack next).map (fun v => (v,forward s xs.length)) := by
-  obtain ⟨step,finish,h⟩ := reader stops
-  rw [Pass.finish, h.code]
+  obtain ⟨step,finish,h⟩ := reader stops #[] pushWord textWord
+  rw [Pass.finish, parsed, h.code]
   simp only [look, bind, EStateM.bind, peek_eq]
   rw [h.walk walk segment, loop]
-  simp only [bind, EStateM.bind, h.read, hit, Array.empty_append]
+  simp only [bind, EStateM.bind, h.read, hit, spell, Array.empty_append]
   by_cases done : Stop stops stack next
-  · simp only [if_pos done, pure, EStateM.pure, h.emit, hit, outcome]
+  · simp only [if_pos done, pure, EStateM.pure, h.emit, textWord_eq, hit, outcome]
     cases stack with
     | cons want final => rfl
     | nil =>
@@ -180,9 +201,9 @@ def Operand (stops : List String) (s : Cursor) (text : String) (t : Cursor) :=
   ∃ xs, Segment s.tokens s.pos xs t.pos ∧ Compound stops xs (token t) ∧
     render xs = text ∧ t = forward s xs.length
 
-private theorem Reader.trace (r : Reader stops step finish) (h : Steps (fun a => Reads (step a)) x s y t) :
+private theorem Reader.trace (r : Reader stops initial push value step finish) (h : Steps (fun a => Reads (step a)) x s y t) :
     ∃ xs, Segment s.tokens s.pos xs t.pos ∧ t = forward s xs.length ∧ Walk stops x.fst xs y.fst ∧
-      Stop stops y.fst (token t) ∧ y.snd.toList = x.snd.toList ++ xs.map Frame.symbolText := by
+      Stop stops y.fst (token t) ∧ y.snd = xs.foldl push x.snd := by
   induction h with
   | @done x s y t seen =>
     obtain ⟨stack,vals⟩ := x
@@ -205,6 +226,32 @@ private theorem Reader.trace (r : Reader stops step finish) (h : Steps (fun a =>
         exact ⟨token s :: xs, .next seg, by simpa using eq, .next more move scan, stop, by simpa using parts⟩
       · cases seen
 
+/-- Accumulating a value or observing the boundary does not affect which
+    delimiter-balanced segment the production reader consumes. -/
+theorem foldWord_iff :
+    Reads (Frame.foldWord stops initial push value) s result t ↔
+      ∃ xs u, Segment s.tokens s.pos xs u.pos ∧ u = forward s xs.length ∧
+        Walk stops [] xs [] ∧ Stop stops [] (token u) ∧
+        Reads (value (token s) (xs.foldl push initial)) u result t := by
+  obtain ⟨step,finish,h⟩ := reader stops initial push value
+  constructor
+  · intro ok
+    rw [h.code, reads_bind] at ok
+    obtain ⟨_,_,first,body⟩ := ok
+    obtain ⟨rfl,rfl⟩ := reads_peek.mp first
+    obtain ⟨⟨stack,vals⟩,end_,ran,emit⟩ := (reads_bind ..).mp body
+    obtain ⟨xs,seg,eq,walk,stop,parts⟩ := h.trace ((loop_iff step).mp ran)
+    change vals = xs.foldl push initial at parts
+    rw [Reads,h.emit,parts] at emit
+    cases stack with
+    | cons => contradiction
+    | nil => exact ⟨xs,end_,seg,eq,walk,stop,emit⟩
+  · rintro ⟨xs,_,seg,rfl,walk,done,emit⟩
+    rw [Reads,h.code]
+    simp only [look,bind,EStateM.bind,peek_eq]
+    rw [h.walk walk seg,loop]
+    simpa only [Reads,bind,EStateM.bind,h.read,if_pos done,pure,EStateM.pure,h.emit] using emit
+
 theorem Operand.reads (w : Operand stops s text t) : Reads (Frame.parseWord stops) s text t := by
   obtain ⟨xs,seg,⟨full,walk,done⟩,rfl,rfl⟩ := w
   rw [←finish_iff,at_cursor seg rfl walk (.inl done)]
@@ -212,28 +259,37 @@ theorem Operand.reads (w : Operand stops s text t) : Reads (Frame.parseWord stop
 
 theorem operand_iff : Reads (Frame.parseWord stops) s text t ↔ Operand stops s text t := by
   refine ⟨?_,Operand.reads⟩
-  intro ok
-  obtain ⟨step,finish,h⟩ := reader stops
-  rw [h.code, reads_bind] at ok
-  obtain ⟨_,_,first,result⟩ := ok
-  obtain ⟨rfl,rfl⟩ := reads_peek.mp first
-  obtain ⟨⟨stack,vals⟩,end_,ran,emit⟩ := (reads_bind ..).mp result
-  obtain ⟨xs,seg,eq,scan,stop,parts⟩ := h.trace ((loop_iff step).mp ran)
-  have same : vals.toList = xs.map Frame.symbolText := parts
-  rw [Reads, h.emit] at emit
-  cases stack with
-  | cons => contradiction
-  | nil =>
-    dsimp only at emit
-    split at emit
-    · contradiction
-    · rename_i full
-      cases emit
-      have source : xs ≠ [] := by
-        rintro rfl
-        have nil_ : vals = #[] := by simpa using same
-        simp [nil_] at full
-      exact ⟨xs,seg,⟨source,scan,stop⟩,congrArg String.join same.symm,eq⟩
+  rw [parsed,foldWord_iff]
+  rintro ⟨xs,end_,seg,eq,scan,stop,emit⟩
+  rw [Reads,textWord_eq,spell,Array.empty_append] at emit
+  cases xs with
+  | nil => contradiction
+  | cons h xs =>
+    simp at emit
+    obtain ⟨rfl,rfl⟩ := emit
+    exact ⟨_,seg,⟨by simp,scan,stop⟩,rfl,eq⟩
+
+private theorem filled (xs : List Token) (start : Bool) (h : xs ≠ [] ∨ start) :
+    xs.foldl (fun _ _ => true) start = true := by
+  induction xs generalizing start with
+  | nil => simpa using h
+  | cons t tail ih => exact ih true (.inr rfl)
+
+/-- Lookahead finds exactly the same nonempty operand and stopping cursor
+    as the spelling reader, even without a final marker. -/
+theorem skipWord_iff : Reads (Frame.skipWord stops) s true t ↔ ∃ text, Reads (Frame.parseWord stops) s text t := by
+  simp only [operand_iff]
+  rw [Frame.skipWord,foldWord_iff]
+  constructor
+  · rintro ⟨xs,end_,seg,eq,walk,stop,emit⟩
+    have full : xs ≠ [] := by rintro rfl; cases emit
+    rw [filled xs false (.inl full)] at emit
+    cases emit
+    exact ⟨_,xs,seg,⟨full,walk,stop⟩,rfl,eq⟩
+  · rintro ⟨_,xs,seg,⟨full,walk,done⟩,_,eq⟩
+    refine ⟨xs,t,seg,eq,walk,done,?_⟩
+    rw [filled xs false (.inl full)]
+    rfl
 
 theorem operand_word (live : Ended (input s)) : Operand stops s text t ↔ Word stops s text t :=
   operand_iff.symm.trans (word_iff live)
@@ -244,6 +300,23 @@ theorem progress (ok : Reads (Frame.parseWord stops) s text t) : Span s t ∧ s.
   obtain ⟨xs,_,⟨full,_⟩,_,rfl⟩ := operand_iff.mp ok
   have size : 0 < xs.length := by cases xs <;> first | contradiction | simp
   exact ⟨⟨rfl,Nat.le_add_right ..⟩,Nat.lt_add_of_pos_right size,rfl⟩
+
+/-- On a template row with no later initializer operator, a label cannot
+    name a typed initializer. -/
+theorem initializer_forward (ts : Array Token) (h : Frame.Logical.typedInitializer? ts i = some k) :
+    ts.any (·.text == ":=") (i+2) := by
+  simp only [Frame.Logical.typedInitializer?, Option.bind_eq_bind, Option.bind_eq_some] at h
+  obtain ⟨_,_,_,_,_,_,h⟩ := h
+  split at h
+  next c read =>
+    simp only [Option.bind_eq_some] at h
+    obtain ⟨t,hitt,_,yes,_⟩ := h
+    obtain ⟨_,seen⟩ := skipWord_iff.mp read
+    have next := (progress seen).2.1
+    obtain ⟨hit,rfl⟩ := Array.getElem?_eq_some_iff.mp hitt
+    refine Array.any_iff_exists.mpr ⟨c.pos, hit, Nat.le_of_lt next, hit, ?_⟩
+    simpa [guard] using yes
+  next => contradiction
 
 theorem Operand.span (h : Operand stops s x t) : Span s t := (progress h.reads).1
 

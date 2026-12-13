@@ -24,9 +24,10 @@ abbrev parseName := bindingName true
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
-@[specialize] def collectWord (stops : List String) (spelling : Array String → Token → String) : Parse String := do
+@[specialize] def foldWord (stops : List String) (initial : α) (push : α → Token → α)
+    (finish : Token → α → Parse β) : Parse β := do
   let start ← Surface.peek
-  let mut parts := #[]
+  let mut parts := initial
   let mut closers : List String := []
   repeat
     let t ← Surface.peek
@@ -41,12 +42,20 @@ open scoped Vive.Surface.Pass.Recursion in
       if closers.head? == some t.text then closers := closers.tail!
       else if t.text != ">" then Surface.syntaxError t s!"unexpected {t.text} in operand"
     | _ => pure ()
-    parts := parts.push (spelling parts t)
+    parts := push parts t
   if let expected :: _ := closers then Surface.syntaxError (← Surface.peek) s!"expected {expected}"
-  if parts.isEmpty then Surface.syntaxError start "expected an operand"
-  return String.join parts.toList
+  finish start parts
+
+@[inline] def collectWord (stops : List String) (spelling : Array String → Token → String) : Parse String :=
+  foldWord stops #[] (fun parts t => parts.push (spelling parts t)) fun start parts => do
+    if parts.isEmpty then Surface.syntaxError start "expected an operand"
+    return parts.foldl (· ++ ·) ""
 
 def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
+
+/-- Look ahead for a nonempty operand without constructing its spelling. -/
+def skipWord (stops : List String) : Parse Bool :=
+  foldWord stops false (fun _ _ => true) (fun _ => pure)
 
 /-- Each type identifier and integer must be a whole token. -/
 @[inline] def typeOperand (reader : Parse String) : Parse String := do
@@ -83,7 +92,7 @@ def typeWord (stops : List String) (callee := false) : Parse String := do
 def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
   let colon ← ts[name+1]?
   guard (colon.text == ":" && (← ts[name+2]?).line == colon.line)
-  let .ok _ c := parseWord [":=",",","=",":",";","<indent>","<dedent>"] {path := "", tokens := ts, pos := name+2}
+  let .ok true c := skipWord [":=",",","=",":",";","<indent>","<dedent>"] {path := "", tokens := ts, pos := name+2}
     | none
   guard ((← ts[c.pos]?).text == ":=")
   return c.pos

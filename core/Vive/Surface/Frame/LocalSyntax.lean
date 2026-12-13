@@ -92,7 +92,7 @@ def localLabel (ts : Array Token) (i : Nat) (keyword : String → String := id) 
       let some arrow := (ts.extract head i).findIdx? (·.text == "->") | return false
       pure (head+arrow+1)
     | "using" => return i == Logical.Layout.Line.usingName ts head
-    | _ => return (Logical.typedInitializer? ts i).isSome
+    | _ => return ts.any (·.text == ":=") (i+2) && (Logical.typedInitializer? ts i).isSome
   return groupLabel i {path := "",tokens := ts,pos := start} matches .ok true _
 
 /-- Names sharing an annotation copy a single initializer. An
