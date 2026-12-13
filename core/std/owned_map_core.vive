@@ -105,10 +105,11 @@ pub fn map_iter_next<K,V> ..ReadMap edit iter:HashMapIter<K,V>@map -> key:&K, va
   value = &bucket.value
 
 static for field Mode Item _ _ _ in MapProjections
-  pub fn map_{field}s<K,V> ..ReadMap -> iter:HashMapProjection<K,V,MapOnly{Mode}>@map
+  pub type HashMap{Mode}<K,V> = HashMapProjection<K,V,MapOnly{Mode}>
+  pub fn map_{field}s<K,V> ..ReadMap -> iter:HashMap{Mode}<K,V>@map
     invoke hm_iter .. ?
 
-  pub fn map_{field}s_next<K,V> ..ReadMap edit iter:HashMapProjection<K,V,MapOnly{Mode}>@map -> {field}:&Item
+  pub fn map_{field}s_next<K,V> ..ReadMap edit iter:HashMap{Mode}<K,V>@map -> {field}:&Item
     invoke hm_iter_bucket .. ?
     field = &bucket.{field}
 

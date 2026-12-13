@@ -139,6 +139,28 @@ can remain live across all three queries.
 
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
+## Borrow keys or values
+
+Call `table.keys(view)` or `table.values(view)` to walk one field of
+each pair in bucket order. Advance with `keys_next` or `values_next`,
+passing the same map view and granting `edit` on the iterator.
+`projection_len` counts the remaining pairs. `projection_clone`
+starts an independent reader at the same position.
+
+Use `table.Keys<K,V>@map` or `table.Values<K,V>@map` to name the
+iterator in a function signature. This helper borrows the next value
+without advancing the caller's iterator. The result borrows the map
+and stays live when the local copy goes out of scope.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub fn peek<K,V>(map:&table.Map<K,V>, it:table.Values<K,V>@map) -> value:&V@map
+  using copy := table.projection_clone(map,it)?
+  value = table.values_next(map,edit copy)?
+```
+
 ## Check a word operation
 
 The [example callers](../tests/integration/tooling/hash.vive) exercise

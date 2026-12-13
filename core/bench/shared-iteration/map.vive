@@ -1,35 +1,34 @@
 import std.map as m
-import std.owned_map_core (map_keys, map_keys_next, map_projection_clone, map_projection_len, map_values, map_values_next)
 import rows (make_item, write_owner)
 
 fn map_read(view:&m.Map<word,owner>, limit mode:word, edit out:mutbytes) -> rows left held:word
   on fail
     fault()
   let first:&owner
-  using keys := map_keys(view)?
-    using values := map_values(view)?
-    using second := map_projection_clone(view, values)?
+  using keys := m.keys(view)?
+    using values := m.values(view)?
+    using second := m.projection_clone(view, values)?
     let item:&owner, key:&word, k:word
-    if !try invoke map_values_next view second first
-      if try invoke map_keys_next view keys key then fault()
-      return 0, map_projection_len(view, values)?, 0xffffffffffffffff
+    if !try invoke m.values_next view second first
+      if try invoke m.keys_next view keys key then fault()
+      return 0, m.projection_len(view, values)?, 0xffffffffffffffff
     using on fail first
     if mode == 2 then fault()
     pos := 0
     rows = 0
     while rows < limit
-      if !try invoke map_keys_next view keys key
-        if try invoke map_values_next view values item then fault()
+      if !try invoke m.keys_next view keys key
+        if try invoke m.values_next view values item then fault()
         break
-      item = map_values_next(view, edit values)?
+      item = m.values_next(view, edit values)?
       ref.word k key
       guard k == item[0]
-      remaining := map_projection_len(view, values)?
+      remaining := m.projection_len(view, values)?
       invoke write_owner out pos item remaining ?
       drop key
       drop item
       rows +%= 1
-    left = map_projection_len(view, values)?
+    left = m.projection_len(view, values)?
   held = first[0]
 
 pub fn map_history(n reserve prune unused limit mode:word, edit out:mutbytes) -> rows left held:word
