@@ -322,8 +322,8 @@ namespace utf8_string
 
   # The absolute front after decoding is the end of the interval to remove.
   pub fn remove edit text:Utf8String val at -> scalar
-    let end, held:&Utf8String
-    using held = &text
+    let end
+    using held := &text
       guard is_char_boundary(held, at)? == 1
       using chars:Utf8Chars@held := Utf8Chars(at, at, len(held)?)
       scalar = utf8_chars_next(held, edit chars)?

@@ -58,6 +58,28 @@ class AnchoredIteratorGates(unittest.TestCase):
         self.observe(2, [0,0,0,2,8,9])
         self.observe(3, None)
 
+    def test_local_anchor_follows_the_visible_reference(self):
+        source = """record Text size:word
+opaque record Pos anchored Text index:word
+fn at(root:&Text, p:Pos@root):word => root.size + p.index
+
+pub fn run(x:word):word
+  using text := Text(x)
+  using root := &text
+  place outer = root
+  using root := &text
+    using inner:Pos@root := Pos(1)
+    pick:Pos@root := match x
+      0 => Pos(2)
+      _ => Pos(3)
+    using pick
+    return at(root, inner)? + at(root, pick)?
+"""
+        self.source.write_text(source)
+        self.observe(0, 3)
+        self.observe(1, 6)
+        self.reject(source.replace('at(root,', 'at(outer,'), 'different view')
+
     def test_live_cursor_protects_its_parent_and_cannot_be_copied(self):
         for operation, reason in [
             ('d.deque_push_back(edit q,9)?', "Finish using 'parent'"),

@@ -83,7 +83,7 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
     let (n,rest,ty,fresh) ← syntaxP matchDestination
     unless fresh do return ← storeMatch t.toSite block (← writablePlace n)
     if let some raw := ty then
-      let ty := (← get).calls.nominals.annotation raw
+      let ty := localType (← get) raw
       let dst ← freshSlot ty
       intoSlots t.toSite block #[n] #[dst] true
       shareInitial n dst ty rest

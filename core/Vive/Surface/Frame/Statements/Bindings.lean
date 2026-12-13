@@ -71,6 +71,12 @@ private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : 
   shareInitial n slot ty rest
   return slot
 
+/-- Resolve authored origins before installing a local that may shadow a name.
+    Inferred types already refer to physical slots. -/
+def localType (s : State) (raw : String) :=
+  let ty := s.calls.nominals.annotation raw
+  if ty.contains '@' then mapAnchors ty s.path else ty
+
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
   if ← accept ".." then
@@ -82,8 +88,7 @@ def localPlaces (compact := false) : Compile Unit := do
     return
   repeat
     let group ← syntaxP (localGroup compact)
-    let names := (← get).calls.nominals
-    let ty := group.ty?.map names.annotation
+    let ty := group.ty?.map (localType (← get))
     if let some input := group.initial? then
       if group.capture then
         let value := match input with | .propagate _ e => e | e => e
@@ -97,7 +102,7 @@ def localPlaces (compact := false) : Compile Unit := do
         problem group.first "'let' declares vacant storage. To initialize here, remove 'let' and use ':='."
       let context := (← get).placeTypes
       for n in group.first :: group.rest do
-        let expected := ty <|> (context.lookup n.text).map names.annotation
+        let expected := ty <|> (context.lookup n.text).map (localType (← get))
         discard <| declare n (expected.getD "")
     if !(← accept ",") then break
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
@@ -336,7 +341,7 @@ def assignOpened? : Compile Bool := do
     cleanup only once the initializer or assignment has succeeded. -/
 def scopedPlace : Compile Token := do
   let place ← name
-  let ty := (← syntaxP localAnnotation).map (← get).calls.nominals.annotation
+  let ty := (← syntaxP localAnnotation).map (localType (← get))
   if ty.isSome || (← peek).text == ":=" then
     expect ":="
     let dst ← bindInitial place ty (← syntaxP valueExpression)
