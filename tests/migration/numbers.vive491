@@ -1,4 +1,15 @@
+family Mask name carrier
+  fn name(amount:word) -> value:word
+    shift := carrier(amount)
+    low := (1 << shift) - 1
+    high := carrier.max >> carrier(amount)
+    value = word(low ^ high)
+instantiate Mask byte u8
+instantiate Mask full word
+
 pub fn main():word
+  guard byte(2)? == 60
+  guard full(40)? == 1099494850560
   x:u8 := 1
   signed := (10 + x) + i16(-8)
   chosen := min(x, 255) +% 255
