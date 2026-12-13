@@ -41,14 +41,16 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     | other => other
   return {s with signature := {p.frame with entry}}
 
-/-- Restrict resident-worker replay to the parent encoded by its
-    generated name. Package linkage may qualify the lexical spelling. -/
-def exchangeOwner (target : Proc) (parent : Source.Procedure) : Bool :=
-  let stem := Surface.Frame.workerPrefix .exchange (parent.name.takeWhile (· != '<'))
-  target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
+/-- Restrict resident and task worker replay to their lexical parent.
+    Package linkage may qualify a generated name. -/
+def generatedOwner (target : Proc) (parent : Source.Procedure) : Bool :=
+  let name := parent.name.takeWhile (· != '<')
+  [Surface.Frame.WorkerKind.exchange,.task].any fun kind =>
+    let stem := Surface.Frame.workerPrefix kind name
+    target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
 
 def mayLift (target : Proc) (source : Frame.Source) :=
-  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (exchangeOwner target)
+  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (generatedOwner target)
 
 /-- A helper reuses its parent's retained lexical body. Its declaration
     and frame belong to the helper returned by elaborating that body. -/
@@ -196,7 +198,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   if h.declaration.isTypedAssembly || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
   let body := (Source.Rows.indented row).1
-  if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
+  if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := doc.snapshot.names.types
   let codes := Surface.Frame.Logical.CodeScope.forHeader doc.env.codes types h
