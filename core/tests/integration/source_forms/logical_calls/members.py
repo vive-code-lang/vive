@@ -5,6 +5,39 @@ from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_opaque_payload_of_sealed_reply(self):
+        (self.work / "provider.vive").write_text("""pub opaque record Meter read stamp:word secret:word derive forget
+pub sealed variant Reply = Missing | Found meter:Meter derive forget
+pub fn query(x:word) -> reply:Reply => Reply.Found(Meter(x, 7))
+""")
+        source = """import "provider.vive"
+pub fn caller(x:word) -> a b c:word
+  state := query(x)?
+  match state
+    Missing => return 0, 0, 0
+    Found(m) => return 1, m.stamp, 0
+"""
+        assert observe(self.export(source, [WORD]), 19) == (1, 19, 0)
+        self.source.write_text(source.replace("m.stamp", "m.secret"))
+        self.assert_rejected([VIVE, "check", self.source], "private to its module")
+
+    def test_generated_product_fields(self):
+        fn = self.export("""places: word
+static table Channels
+  red 5, green 2, blue 0
+resource Pulse ..Channels:u8 n=7
+record Meter
+  ..Channels:u8
+  count
+  derive forget
+pub fn caller(x:word) -> a b c:word
+  meter := Meter(4, 3, 2, x)
+  pulse := Pulse(1, 2, 3)
+  unpack pulse r g blue n
+  return word(meter.blue), meter.count, n + word(r)
+""", [WORD])
+        assert observe(fn, 9) == (2, 9, 8)
+
     def test_move_opened_field(self):
         source = SOURCE.with_name("opened_moves.vive").read_text()
         fn = self.export(source, [WORD, WORD])

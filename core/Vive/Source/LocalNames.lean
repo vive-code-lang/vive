@@ -76,9 +76,10 @@ def parse (site : Line) : Except String (List Alias) :=
   | _ => site.problem "expected types Prefix: Name ..., calls prefix: name ... or private type Short = Name"
 
 def nominal? (line : Line) : Option String :=
-  match (recordModifiers line.words).2.2 with
+  let words := (nominalHeader line.words).2
+  match (recordModifiers words).2.2 with
   | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
-  | _ => TypeNames.declared? {header := line}
+  | _ => TypeNames.declared? {header := {line with content := .text words}}
 
 def nameCodes (published : String → String) (header : Line) : Line :=
   match header.words with
@@ -91,6 +92,7 @@ structure Inventory where
   stem : String := ""
   directives : Array Rows.Row := #[]
   nominal : Array String := #[]
+  published : Array String := #[]
   members : Array (String × String) := #[]
   start : Nat := 0
 
@@ -104,7 +106,8 @@ private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id
     return found
   if let some name := nominal? ⟨row.number,lineTokens row.slice,none,1⟩ then
     let target := found.stem ++ name
-    let found := {found with nominal := found.nominal.push target}
+    let published := if RowHead.begins row.slice ["pub"] then found.published.push target else found.published
+    let found := {found with nominal := found.nominal.push target,published}
     if found.stem.isEmpty then return found
     return {found with members := found.members.push (name,target)}
   if !found.stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then

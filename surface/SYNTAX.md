@@ -456,7 +456,7 @@ Write each name once, in declaration order. With
 
 ### Give record fields a default
 
-An ordinary `record` or `struct` can declare the usual value of an
+A `record`, `resource` or `struct` can declare the usual value of an
 integer field. Here `stride` defaults to one for a contiguous span.
 The caller supplies `first` and names `count` after the omitted field.
 
@@ -1848,6 +1848,8 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
+Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
@@ -1879,15 +1881,16 @@ field groups below it. Put any `derive` clause on the last indented line.
 
 ```vive
 places: word
-struct Cursor
+record Cursor repr C
   start count
   tag:u8
+  derive copy forget
 ```
 
 The `places:` default supplies the type for the last group on each
-`struct` line when the annotation is omitted. Here `start` and
+record or resource line when the annotation is omitted. Here `start` and
 `count` are words, and `tag` is a byte. You could also write
-`struct Cursor start count:word tag:u8` on one line.
+`record Cursor repr C start count:word tag:u8 derive copy forget` on one line.
 
 When a static table already lists the fields in layout order, use its
 first column directly. For example, the [pixel encoder](../core/examples/byte_pixels.vive)
@@ -1897,13 +1900,13 @@ uses the same names to declare the record and to pack each channel.
 static table Fields
   red 5 3, green 2 3, blue 0 2
 
-struct Pixel ..Fields:u8
+record Pixel repr C ..Fields:u8 derive copy forget
 ```
 
 This declares `red green blue:u8`. A code family supplies its labels
 in declaration order, even when their numeric values are out of order.
 Use an earlier or imported collection and give the group an explicit
-type. Each label must be a field name unique within the struct.
+type. Each label must be a field name unique within the record or resource.
 Changing the row order changes the C layout and positional constructor.
 
 `struct Cursor` requests the layout and permissions of

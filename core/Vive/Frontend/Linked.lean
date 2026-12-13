@@ -163,8 +163,8 @@ def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Recor
   for m in modules do
     for d in m.declarations do
       let some defaults := d.fieldDefaults? | continue
-      let (_,_, "record" :: name :: _) := Vive.Source.recordModifiers d.words
-        | d.header.problem "expected a record with defaults"
+      let (_,_, _ :: name :: _) := Vive.Source.recordModifiers d.words
+        | d.header.problem "expected a product with defaults"
       let some record := byName.get[name.takeWhile (· != '<')]?
         | d.header.problem s!"unknown record '{name}'"
       let fields := Analysis.toMap record.fields fun f => (f.name,f.ty)

@@ -5,6 +5,17 @@ import Vive.Identifier
     and Surface field projection. -/
 namespace Vive.Source
 
+/-- Separate source publication from the physical product's permissions.
+    `opaque Name` alone declares a host-owned type. -/
+def nominalHeader (words : List String) : Bool × List String :=
+  let published := words.head? == some "pub"
+  let head := if published then words.drop 1 else words
+  let fields := match head with
+    | "opaque" :: "record" :: _ :: _ | "opaque" :: "variant" :: _ :: _
+    | "opaque" :: "mobile" :: "record" :: _ :: _ => "private" :: head.drop 1
+    | _ => head
+  (published,fields)
+
 /-- Record modifiers shared by declaration admission and field projection. -/
 def recordModifiers (source : List String) : Bool × Bool × List String :=
   let (isPrivate, words) := match source with
@@ -89,7 +100,7 @@ def bare (x : String) (first : Bool) : Bool :=
 
 def isMarker (x : String) := x == "read" || x == "order"
 
-/-- Complete an untyped final group in a struct row. Markers can be
+/-- Complete an untyped final group in a product row. Markers can be
     names once a bare field starts a group. -/
 def defaultGroup (ty : String) (first : Bool) : List String → List String
   | [] => []
