@@ -35,12 +35,14 @@ def selectorInput (file : String) (first : Nat) (body : Array String) (i : Nat) 
   let (stop,text) := FamilyBody.group body i
   (stop,lex file text (first+i))
 
-/-- Repeated assembly expansions share selector tokens and their physical extent. A lexical error
-    is reported only when expansion selects the row. -/
+/-- Copies share a selector's tokens and extent. Report lexical errors
+    only when expansion visits the row. -/
+@[specialize] def selectorSlots (rows : Array String) (input : Nat → α) : Array (Option α) :=
+  rows.mapIdx fun i row =>
+    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (input i) else none
+
 def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bool) :=
-  if asm then body.mapIdx fun i row =>
-    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (selectorInput file first body i) else none
-  else #[]
+  if asm then selectorSlots body (selectorInput file first body) else #[]
 
 inductive CapturedSignature where
   | inputs (group : PublishedInputs)
@@ -74,7 +76,7 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
     d.selector i = selectorInput d.file d.firstLine d.body i := by
   unfold selector
   rw [d.selectors.property]
-  unfold selectorInputs
+  unfold selectorInputs selectorSlots
   by_cases h : d.assembly
   · rw [if_pos h,Array.getElem?_mapIdx]
     cases d.body[i]? with

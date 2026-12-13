@@ -64,7 +64,7 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   · cases eq; exact Nat.lt_succ_self _
   cases step with
   | loop _ capture _ => exact (capture.range live).1
-  | staged => exact Nat.lt_succ_self _
+  | staged => exact (FamilyBody.group_bounds live).1
 
 def Opening (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (rows : List ExpandedRow) :=
   if grouped body r.writer.mask i then r.piece body env i rows else rows = []
@@ -105,7 +105,7 @@ inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
       (rest : Trace r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ys) :
       Trace r (.rows body env i prev) (xs++ys)
   | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))
-      (rest : Trace r (.rows body (env.insert name value) (i+1) none) xs) :
+      (rest : Trace r (.rows body (env.insert name value) stop none) xs) :
       Trace r (.rows body env i prev) xs
   | nest (inside : i < body.rows.size) (yes : Action r.writer body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)

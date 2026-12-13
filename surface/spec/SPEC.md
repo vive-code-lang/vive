@@ -3158,6 +3158,8 @@ At module scope a static family accepts symbol, word or quoted byte-string rows,
 
 At the declaration margin of a static loop or named family, `static name := value` and
 `static if` use the same expression rules and the preceding code families.
+Here and in a projected catalog, a parenthesized expression can span
+lines. Its closing row precedes the next binding or indented body.
 Each arm has its own bindings and restores the incoming arithmetic mode on
 exit. A module loop can select which `instantiate` rows to emit. The body of
 a named family still excludes module directives. A deeper directive inside a

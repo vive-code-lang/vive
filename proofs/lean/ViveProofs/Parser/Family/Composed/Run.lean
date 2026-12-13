@@ -71,8 +71,8 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
         | none =>
           let next ← r.writer.put (directive body r.writer.mask i) body env i s
           perform r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) next
-      | some (_, .binding key value) =>
-        perform r (.rows body (env.insert key value) (i+1) none) s
+      | some (stop, .binding key value) =>
+        perform r (.rows body (env.insert key value) stop none) s
       | some (first, .rows f test) =>
         let sub ← nested r.writer.path body (relativeRows body) first f
         r.writer.check sub.body

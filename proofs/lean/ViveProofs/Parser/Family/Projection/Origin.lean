@@ -33,10 +33,10 @@ def Captured (grouped : Bool) (before : List ExpandedRow) (P : Env → Prop) (x 
 theorem Captured.include_ (h : Captured grouped xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured grouped ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
 
-theorem origin (plan : Rows grouped codes path lines env prev margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
+theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys) (ok : Binds P codes path) (valid : P env) (hit : x ∈ ys) :
     Captured grouped xs P x := by
-  let one := fun env prev m xs ys (_ : Rows grouped codes path lines env prev m xs ys) => P env → x ∈ ys → Captured grouped xs P x
-  let many := fun env names m xs vs ys (_ : Copies grouped codes path lines env names m xs vs ys) =>
+  let one := fun env prev m xs ys (_ : Rows grouped codes path lines sites env prev m xs ys) => P env → x ∈ ys → Captured grouped xs P x
+  let many := fun env names m xs vs ys (_ : Copies grouped codes path lines sites env names m xs vs ys) =>
     (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured grouped xs P x
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
@@ -54,7 +54,7 @@ theorem origin (plan : Rows grouped codes path lines env prev margin xs ys) (ok 
           by simp [emittedRows,Ne.symm (Nat.ne_of_lt deeper),members]⟩
     · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
-    exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ m)
+    exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
   · intro r m env prev stop f test tail first body next expanded out _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
     · exact (inner (ok _ _ _ _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))

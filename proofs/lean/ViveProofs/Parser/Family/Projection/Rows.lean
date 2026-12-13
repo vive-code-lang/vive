@@ -9,6 +9,19 @@ namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
 open Vive.Core.Result (bind_ok)
 
+theorem headers_eq (path lines first stop) : (headers path lines first stop).read = selectorInput path 1 lines := by
+  funext i
+  unfold Headers.read headers selectorSlots
+  dsimp only
+  by_cases lower : i < first
+  · simp [lower]
+  rw [if_neg lower,Array.getElem?_mapIdx]
+  cases (lines.extract first stop)[i-first]? with
+  | none => rfl
+  | some row =>
+    have at_ : i-first+first = i := by omega
+    by_cases ok : FamilyDirective.starts row.toSubstring.trimLeft "static" <;> simp [ok,at_,Thunk.get]
+
 /-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
     (env : Substitution.Bindings) (f : Family) :=
@@ -18,7 +31,7 @@ def Selected (codes : Codes) (path : String) (row : ExpandedRow)
 theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by
   simp only [select,selectTokens,Selected,Layout.bind_result,Staged.loop_iff]
 
-/-- The selected header includes all physical rows of a multiline loop.
+/-- The selected header includes every authored row through its closing delimiter.
     A condition or binding sees the same preceding codebooks as a loop. -/
 inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
     (env : Substitution.Bindings) (previous : Option Bool) : Option (Nat × FamilyDirective.Action) → Prop where
@@ -30,8 +43,9 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : E
       (family : Selected codes path ⟨Block.source lines (row.origin.number-1) stop,{number:=row.origin.number-1+1}⟩ env f) :
       Choice codes path lines row env previous (some (stop, .rows f none))
   | staged (key : (keyword? row).any (["let", "if", "else"].contains ·))
-      (use_ : Staged.Request path row.text row.origin.number env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
-      Choice codes path lines row env previous (some (row.origin.number, d))
+      (use_ : Staged.Request path (FamilyBody.group lines (row.origin.number-1)).2
+        (1+(row.origin.number-1)) env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
+      Choice codes path lines row env previous (some ((FamilyBody.group lines (row.origin.number-1)).1,d))
 
 private theorem choice (h : action codes path lines r env prev = .ok d) (live : r.origin.number-1 < lines.size) :
     Choice codes path lines r env prev d := by
@@ -71,7 +85,7 @@ theorem choice_iff (live : row.origin.number-1 < lines.size) :
       intro h
       rw [beq_iff_eq.mp h] at key
       contradiction
-    simp only [action,FamilyDirective.staged,if_neg outside,if_pos key,Staged.read_iff.mpr use_,
+    simp only [action,FamilyDirective.staged,if_neg outside,if_pos key,selectorInput,Staged.read_iff.mpr use_,
       bind,Except.bind,pure,Except.pure]
 
 attribute [local irreducible] Substitution.instantiate
@@ -81,44 +95,44 @@ def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
 
 mutual
   /-- Nesting extends the bindings only within the indented body. -/
-  inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) :
+  inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
       Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
-    | nil : Rows grouped codes path lines env prev margin [] []
+    | nil : Rows grouped codes path lines sites env prev margin [] []
     | row (align : indent r = margin) (plain : Choice codes path lines r env prev none)
         (single : ¬FamilyFragment.invokes (boundRow margin env r))
-        (rest : Rows grouped codes path lines env none margin tail out) :
-        Rows grouped codes path lines env prev margin (r::tail)
+        (rest : Rows grouped codes path lines sites env none margin tail out) :
+        Rows grouped codes path lines sites env prev margin (r::tail)
           ((members grouped (boundRow margin env r)).toList ++ out)
     | supplied (align : indent r = margin) (plain : Choice codes path lines r env prev none)
         (call : FamilyFragment.invokes (boundRow margin env r) = true)
         (cut : CoreSyntax.Cut (fun r => margin < indent r) tail body next_)
-        (rest : Rows grouped codes path lines env none margin next_ out) :
-        Rows grouped codes path lines env prev margin (r::tail)
+        (rest : Rows grouped codes path lines sites env none margin next_ out) :
+        Rows grouped codes path lines sites env prev margin (r::tail)
           ((r::body).map (boundRow margin env) ++ out)
     | binding (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .binding key_ value_)))
-        (rest : Rows grouped codes path lines (env.insert key_ value_) none margin tail out) :
-        Rows grouped codes path lines env prev margin (r::tail) out
+        (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
+        Rows grouped codes path lines sites env prev margin (r::tail) out
     | loop (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .rows f test)))
-        (cut : CoreSyntax.Cut (fun r => margin < indent r)
+        (cut : CoreSyntax.Cut (inside sites margin)
           (tail.dropWhile (·.origin.number ≤ stop)) (first::body) next_)
-        (each : Copies grouped codes path lines env f.names (indent first) (first::body) f.rows.toList expanded)
-        (rest : Rows grouped codes path lines env test margin next_ out) :
-        Rows grouped codes path lines env prev margin (r::tail) (expanded ++ out)
+        (each : Copies grouped codes path lines sites env f.names (indent first) (first::body) f.rows.toList expanded)
+        (rest : Rows grouped codes path lines sites env test margin next_ out) :
+        Rows grouped codes path lines sites env prev margin (r::tail) (expanded ++ out)
 
-  inductive Copies (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) :
+  inductive Copies (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
       Substitution.Bindings → Array String → Nat → List ExpandedRow →
         List (Array String) → List ExpandedRow → Prop where
-    | nil : Copies grouped codes path lines env names m body [] []
-    | cons (bound : Rows grouped codes path lines (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) none m body rows)
-        (rest : Copies grouped codes path lines env names m body tail out) :
-        Copies grouped codes path lines env names m body (values::tail) (rows ++ out)
+    | nil : Copies grouped codes path lines sites env names m body [] []
+    | cons (bound : Rows grouped codes path lines sites (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) none m body rows)
+        (rest : Copies grouped codes path lines sites env names m body tail out) :
+        Copies grouped codes path lines sites env names m body (values::tail) (rows ++ out)
 end
 
-private theorem copies (go : ∀ env acc out, emit grouped codes path lines env m body acc = .ok out →
-    ∃ ys, Rows grouped codes path lines env none m body ys ∧ out.toList = acc.toList ++ ys)
+private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
+    ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
     (h : List.foldlM (fun acc values =>
-      emit grouped codes path lines (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) m body acc) acc vs = .ok out) :
-    ∃ ys, Copies grouped codes path lines env names m body vs ys ∧ out.toList = acc.toList ++ ys := by
+      emit grouped codes path lines sites (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) m body acc) acc vs = .ok out) :
+    ∃ ys, Copies grouped codes path lines sites env names m body vs ys ∧ out.toList = acc.toList ++ ys := by
   induction vs generalizing acc with
   | nil => cases h; exact ⟨[],.nil,by simp⟩
   | cons v vs ih =>
@@ -128,9 +142,9 @@ private theorem copies (go : ∀ env acc out, emit grouped codes path lines env 
     obtain ⟨ys,rest,b⟩ := ih more
     exact ⟨xs ++ ys,.cons bound rest,by rw [b,a,List.append_assoc]⟩
 
-theorem emitted (h : emit grouped codes path lines env m rows acc prev = .ok out)
+theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .ok out)
     (live : ∀ r ∈ rows, r.origin.number-1 < lines.size) :
-    ∃ ys, Rows grouped codes path lines env prev m rows ys ∧ out.toList = acc.toList ++ ys := by
+    ∃ ys, Rows grouped codes path lines sites env prev m rows ys ∧ out.toList = acc.toList ++ ys := by
   cases rows with
   | nil =>
     rw [CodeProjection.emit] at h
@@ -162,11 +176,12 @@ theorem emitted (h : emit grouped codes path lines env m rows acc prev = .ok out
         obtain ⟨stop,op⟩ := pair
         cases op with
         | binding name value =>
-          obtain ⟨ys,rest,b⟩ := emitted h tail_
+          have shorter := (List.dropWhile_sublist (l:=tail) (fun r => r.origin.number ≤ stop)).length_le
+          obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (List.dropWhile_subset _ mem))
           exact ⟨ys,.binding (beq_iff_eq.mp aligned) step rest,b⟩
         | rows f test =>
           dsimp only at h
-          generalize eq : (tail.dropWhile (·.origin.number ≤ stop)).span (fun r => m < indent r) = pair at h
+          generalize eq : (tail.dropWhile (·.origin.number ≤ stop)).span (inside sites m) = pair at h
           obtain ⟨body,next⟩ := pair
           cases body with
           | nil => contradiction

@@ -64,6 +64,7 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
         obtain ⟨stop,op⟩ := pair
         cases op with
         | binding name value =>
+          have advance := chosen.progress live
           obtain ⟨_,tail,right⟩ := explain _ more
           exact ⟨_,.local_ live chosen tail,right⟩
         | rows f test =>

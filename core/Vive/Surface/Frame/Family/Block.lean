@@ -41,20 +41,23 @@ def after (line : String) (depth : Nat) :=
   else i
 termination_by lines.size - i
 
-private theorem seek_ge (lines : Array String) (p : String → Bool) (step : String → Nat → Nat)
-    (i d : Nat) : i ≤ seek lines p step i d := by
+theorem seek_bounds (lines : Array String) (p step) (i d : Nat) :
+    i ≤ seek lines p step i d ∧ (i ≤ lines.size → seek lines p step i d ≤ lines.size) := by
   rw [seek]
   split
-  · split
-    · exact Nat.le_refl _
-    · exact Nat.le_trans (by omega) (seek_ge lines p step (i+1) _)
-  · exact Nat.le_refl _
-termination_by lines.size - i
+  next live =>
+    split
+    · omega
+    · obtain ⟨lo,hi⟩ := seek_bounds lines p step (i+1) (step lines[i] d)
+      have := hi live
+      omega
+  · omega
+termination_by lines.size-i
 
 @[inline] def next (lines : Array String) (p : String → Bool) (i : Nat) :=
   seek lines p (fun _ _ => 0) i 0
 
-theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ next lines p i := seek_ge ..
+theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ next lines p i := (seek_bounds ..).1
 
 /-- Only the starting rows of logical groups are indentation boundaries. -/
 @[inline] def nextStart (lines : Array String) (p : String → Bool) (i : Nat) (depth := 0) :=
@@ -72,7 +75,7 @@ def limit (lines : Array String) (first : Nat) : Nat :=
   else stop
 termination_by lines.size - first
 decreasing_by
-  have bound : first ≤ nextStart lines margin first := seek_ge ..
+  have bound : first ≤ nextStart lines margin first := (seek_bounds ..).1
   have := next_ge lines content (nextStart lines margin first + 1)
   dsimp [stop] at _h
   omega

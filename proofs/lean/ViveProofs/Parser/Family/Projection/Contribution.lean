@@ -27,7 +27,8 @@ theorem physical_member (h : row ∈ bodyRows lines 1 sources) :
 
 def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : Vive.Surface.Frame.Expansion, ∃ ys : List ExpandedRow,
-    Rows grouped (fragmentScope codes src) path (physical src.source) {} none 2 (bodyRows (physical src.source) 1 src.sites) ys ∧
+    let rows := bodyRows (physical src.source) 1 src.sites
+    Rows grouped (fragmentScope codes src) path (physical src.source) (continuations rows) {} none 2 rows ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
 theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
@@ -39,6 +40,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
   | some src =>
     obtain ⟨raw,done,h⟩ := bind_ok h
     cases h
+    rw [headers_eq] at done
     obtain ⟨ys,rows,eq⟩ := emitted (of_mapError done) (by
       intro r hit
       obtain ⟨i,hi,_,rfl⟩ := physical_member hit

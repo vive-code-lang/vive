@@ -63,46 +63,79 @@ def members (grouped : Bool) (row : ExpandedRow) : Array ExpandedRow :=
     ((CodeColumns.groupedRow line).map fun child =>
       {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
 
-/-- Catalogs and declaration bodies share a selector. A loop header can
-    span multiple physical rows. -/
+/-- Catalogs and declaration bodies share a selector. Parentheses continue
+    a binding, guard or loop across physical rows. -/
 def keyword? (row : ExpandedRow) : Option String :=
   FamilyDirective.control? row.text.toSubstring.trimLeft
 
+abbrev Header := Nat × Except String (Array Token)
+
+structure Headers where
+  first : Nat
+  raw : Nat → Header
+  slots : Array (Option (Thunk Header))
+
+/-- Keep indices relative to this catalog and token sites relative to the file. -/
+def headers (path : String) (lines : Array String) (first stop : Nat) : Headers :=
+  let raw := selectorInput path 1 lines
+  let slots := selectorSlots (lines.extract first stop) fun i => Thunk.mk fun _ => raw (i+first)
+  ⟨first,raw,slots⟩
+
+def Headers.read (h : Headers) (i : Nat) :=
+  match (if i < h.first then none else h.slots[i-h.first]?) with
+  | some (some input) => input.get
+  | _ => h.raw i
+
 def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
-    (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) := do
+    (env : Substitution.Bindings) (previous : Option Bool) (read := selectorInput path 1 lines) :
+    Except String (Option (Nat × FamilyDirective.Action)) := do
   let key := keyword? row
   if key == some "for" then
     let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
   if FamilyDirective.staged key then
-    let d ← FamilyDirective.read path (lex path row.text row.origin.number) env (Thunk.pure (.ok codes)) previous codes.fragmentSites
-    return some (row.origin.number, d)
+    let header := read (row.origin.number-1)
+    let d ← FamilyDirective.read path header.2 env (Thunk.pure (.ok codes)) previous codes.fragmentSites
+    return some (header.1,d)
   return none
 
-def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
-    (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none) :
-    Except String (Array ExpandedRow) := do
+/-- All copies of a projection share the physical operand sites.
+    Only a new logical row can close the current selection. -/
+def continuations (rows : List ExpandedRow) : Std.HashSet Nat := Id.run do
+  let mut sites := {}
+  let mut depth := 0
+  for row in rows do
+    if depth != 0 then sites := sites.insert row.origin.number
+    depth := Source.Rows.nesting row.text.toSubstring depth
+  return sites
+
+def inside (sites : Std.HashSet Nat) (margin : Nat) (row : ExpandedRow) :=
+  margin < indent row || sites.contains row.origin.number
+
+def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
+    (env : Substitution.Bindings) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
+    (read := selectorInput path 1 lines) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
-  match ← action codes path lines row env previous with
+  match ← action codes path lines row env previous read with
   | none =>
     let bindRow := fun (r : ExpandedRow) => Substitution.instantiate r.origin r.text margin env "  "
     let bound := bindRow row
     if FamilyFragment.invokes bound then
       let (body,rest) := tail.span (fun r => margin < indent r)
-      emit grouped codes path lines env margin rest (out.push bound ++ (body.map bindRow).toArray)
-    else emit grouped codes path lines env margin tail (out ++ members grouped bound)
-  | some (_, .binding name value) =>
-    emit grouped codes path lines (env.insert name value) margin tail out
+      emit grouped codes path lines sites env margin rest (out.push bound ++ (body.map bindRow).toArray) none read
+    else emit grouped codes path lines sites env margin tail (out ++ members grouped bound) none read
+  | some (stop, .binding name value) =>
+    emit grouped codes path lines sites (env.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
   | some (stop, .rows f test) =>
     let rest := tail.dropWhile (·.origin.number ≤ stop)
-    let (body,next) := rest.span (fun r => margin < indent r)
+    let (body,next) := rest.span (inside sites margin)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let out ← f.rows.foldlM (fun acc values =>
-      emit grouped codes path lines (env.insertMany (Substitution.columns f.names values)) (indent first) body acc) out
-    emit grouped codes path lines env margin next out test
+      emit grouped codes path lines sites (env.insertMany (Substitution.columns f.names values)) (indent first) body acc none read) out
+    emit grouped codes path lines sites env margin next out test read
 partial_fixpoint
 
 def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := #[]) : List ExpandedRow :=
@@ -129,7 +162,9 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
   let prepared : FamilyPass.Prepared := ⟨families,false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared false | return #[row]
   let lines := Source.Rows.fields source.source
-  let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1 source.sites) #[]).mapError
+  let rows := bodyRows lines 1 source.sites
+  let read := (headers path lines 0 lines.size).read
+  let members_ ← (emit grouped (fragmentScope codes source) path lines (continuations rows) {} 2 rows #[] none read).mapError
     (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
@@ -213,7 +248,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let raw := rawHeader lines pos
   let layout := layoutOf raw
   let endAt := fun s : String => Source.Rows.topLevel s.toSubstring
-  let stop := FamilyBody.next lines endAt (pos+1)
+  let stop := FamilyBody.nextStart lines endAt (pos+1)
   if h : stop ≤ lines.size then
     let exported := Source.RowHead.begins lines[pos]!.toSubstring ["pub"]
     let header : ExpandedRow := ⟨String.intercalate " " (published raw exported),{number:=pos+1}⟩
@@ -227,7 +262,9 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let body := if attributes && layout.isNone then rest else rows
     let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
     let grouped := raw.head? != some "table"
-    let expanded ← emit grouped index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
+    let entries := if sorted then body.drop 1 else body
+    let read := (headers path lines (pos+1) stop).read
+    let expanded ← emit grouped index.codes path lines (continuations entries) {} (indent schema) entries #[] none read
     let expanded ← materialize grouped path families index.codes expanded
     let entries := if sorted then byName expanded else expanded
     let columns := if attributes then #[schema] else #[]
@@ -237,7 +274,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
       let lookup ← (CodeLookup.expand path (src.map (·.text)) 0).mapError ((Expansion.pack src).locateError (some path))
       pure (lookup.map fun text => {header with text})
       else pure #[header]
-    have := FamilyBody.next_ge lines endAt (pos+1)
+    have : pos+1 ≤ stop := (FamilyBody.seek_bounds ..).1
     have progress : pos < stop := by omega
     return ⟨stop,⟨progress,h⟩,intro_ ++ data,index⟩
   else failAt path site "S_SYNTAX" "expected a static declaration"

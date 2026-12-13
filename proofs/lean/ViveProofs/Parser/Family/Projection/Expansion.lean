@@ -118,7 +118,7 @@ def Intro (path : String) (words : List String) (exported : Bool) (number : Nat)
 
 def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes) (lines : Array String)
     (margin : Nat) (source expanded : List ExpandedRow) :=
-  ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines {} none margin source bound.toList ∧
+  ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines (continuations source) {} none margin source bound.toList ∧
     materialize grouped path fs codes bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
@@ -127,7 +127,7 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     let layout := layoutAt lines pos
     let attrs := attributes schema layout
     let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
-    Body.Until lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
+    Body.UntilStart lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
     Schema (content lines pos stop) schema rest ∧ (attrs → (fields schema layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
     Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded ∧
@@ -145,7 +145,7 @@ private theorem advanced {books : Prefix} (h : books.advance path previous = .ok
 theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .ok out) :
     Expansion path lines pos previous fs books out.books out.next out.rows.toList := by
   let layout := layoutAt lines pos
-  let stop := FamilyBody.next lines closing (pos+1)
+  let stop := FamilyBody.nextStart lines closing (pos+1)
   unfold CodeProjection.expand at h
   dsimp only at h
   change (if h : stop ≤ lines.size then _ else _) = (Except.ok out : Except String _) at h
@@ -169,6 +169,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
       r.origin.number-1 < lines.size := by
     obtain ⟨i,hi,rfl⟩ := member (collected.candidate h)
     simpa [original] using hi
+  rw [headers_eq] at made
   obtain ⟨ys,each,eq⟩ := emitted made inBounds
   have rows : bound.toList = ys := eq
   rw [← rows] at each
@@ -177,7 +178,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
   have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data i) :
       Expansion path lines pos previous fs books index stop (i ++ data).toList := by
     rw [header_eq] at title
-    refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_next ..,live,rfl,
+    refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_start ..,live,rfl,
       collected,?_,indexed,advanced indexed,⟨bound,raw,each,prepared,rfl⟩,?_,title,Array.toList_append⟩
     · simpa [attributes,fields,layoutAt,layout] using typed
     · change (if lexical selected then _ else _)

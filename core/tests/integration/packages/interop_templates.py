@@ -15,20 +15,24 @@ def filtered_catalog(tmp):
     (app / 'lib.vive').write_text("""import lanes (Operation, Lane, Route)
 static codes Parts
   static for member in Operation
-    static lane := Operation::{member}.lane
+    static lane := (
+Operation::{member}.lane)
     static if lane == Lane::Single
       member
     static else
-      static if lane == Lane::Pair
+      static if (lane ==
+Lane::Pair)
         static span := nameof(Lane, lane)
         (lo_{member}_{span} hi_{member}_{span})
 
 family PairEnd(name)
-  static position := Parts::hi_{name}_Pair
+  static position := (
+Parts::hi_{name}_Pair)
   fn end_{name}():word => position
 
 static for key in Operation
-  static if Operation::{key}.lane == Lane::Pair
+  static if (Operation::{key}.lane ==
+    Lane::Pair)
     instantiate PairEnd(key)
   static else
     fn end_{key}():word => 0

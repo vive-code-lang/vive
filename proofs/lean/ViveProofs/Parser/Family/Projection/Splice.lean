@@ -154,7 +154,7 @@ def Pieces (codes : Codes) (inside : Bool) : List String → List String → Pro
       (if inside then Part codes token part else part = token) ∧
       Pieces codes (token == "(" || (inside && token != ")")) rest more
 
-theorem pieces (h : splicePieces codes inside xs = .ok ys) : Pieces codes inside xs ys := by
+theorem pieces {inside : Bool} (h : splicePieces codes inside xs = .ok ys) : Pieces codes inside xs ys := by
   induction xs generalizing inside ys with
   | nil => cases h; rfl
   | cons x xs ih =>

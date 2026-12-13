@@ -155,8 +155,8 @@ mutual
       | none =>
         let next ← w.put head body env i out
         selectionRows w body lines env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
-    | some (_, .binding key value) =>
-      selectionRows w body lines (env.insert key value) (i+1) out none
+    | some (stop, .binding key value) =>
+      selectionRows w body lines (env.insert key value) stop out none
     | some (first, .rows f test) =>
       let sub ← nested w.path body lines first f
       w.check sub.body

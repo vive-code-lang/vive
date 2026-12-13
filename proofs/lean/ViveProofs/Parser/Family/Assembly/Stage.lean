@@ -6,29 +6,16 @@ import ViveProofs.Parser.Family.Assembly.Instruction
 /-! The selected stream consists of authored template rows. A local
     indentation and row binding only change the substitution at that site. -/
 namespace ViveProofs.Parser.Family.Staged
-open Vive.Surface.Frame (ExpandedRow)
+open Vive.Surface.Frame (ExpandedRow FamilyBody)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyAssembly (Pick render schedule leafEnd?)
-
-private theorem seek_bounds (lines : Array String) (p step) (i d : Nat) (lo : i ≤ lines.size) :
-    i ≤ Vive.Surface.Frame.FamilyBody.seek lines p step i d ∧
-      Vive.Surface.Frame.FamilyBody.seek lines p step i d ≤ lines.size := by
-  rw [Vive.Surface.Frame.FamilyBody.seek]
-  split
-  next live =>
-    split
-    · omega
-    · have := seek_bounds lines p step (i+1) (step lines[i] d) live
-      omega
-  · omega
-termination_by lines.size-i
 
 theorem leaf_span (live : i < lines.size) (picked : leafEnd? lines i head = some stop) : i < stop ∧ stop ≤ lines.size := by
   simp [leafEnd?,guard] at picked
   split at picked <;> try contradiction
   split at picked <;> try contradiction
   cases picked
-  exact seek_bounds lines _ _ (i+1) _ live
+  exact ⟨(FamilyBody.seek_bounds ..).1,(FamilyBody.seek_bounds lines _ _ (i+1) _).2 live⟩
 
 /-- The selected row is inside an authored block or supplies an
     unescaped machine row to its caller. Fragment calls take arguments. -/
