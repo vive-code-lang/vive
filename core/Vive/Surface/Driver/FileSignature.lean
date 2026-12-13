@@ -26,7 +26,9 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
   let types := fileTypeNames files scope
   let labels : SignatureNames :=
     {owner? := some (FrameRequest.moduleName files path), visible := scope.nominals.bindings,
-     qualified := Thunk.mk fun _ => files.hiddenTypeNames path}
+     qualified := Thunk.mk fun _ => files.hiddenTypeNames path
+     hasCase? := some fun result tag => result.type.any fun ty =>
+       (env.shapes.lookup? (Source.Targets.name (unanchored ty))).any fun shape => (shape.case? tag).isSome}
   let infos ← match only with
     | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types labels
     | some target => do

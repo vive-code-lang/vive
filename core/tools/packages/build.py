@@ -156,6 +156,26 @@ def hidden_type_names(packages, images, request):
                     yield key, h["file"] + "::" + d["sourceName"]
 
 
+def case_slots(packages, images, file, label):
+    """Use checked types so a transparent alias keeps its variant cases."""
+    slots = {}
+    for member in images.header(packages[-1])["members"]:
+        sig = member["signature"]
+        if (sig.get("issuedIn") or sig["origin"]) != file or sig["sourceName"].rsplit(".", 1)[-1] != label:
+            continue
+        for slot in sig["args"]:
+            ty = slot["ty"]
+            if isinstance(ty, dict) and "named" in ty:
+                slots.setdefault(ty["named"]["name"], []).append(slot["name"])
+    for pkg in reversed(packages):
+        if not slots:
+            break
+        for record in images.header(pkg)["records"]:
+            if names := slots.pop(record["name"], None):
+                if any(tag == label for tag, _ in record["cases"]):
+                    yield from names
+
+
 def declaration_query(packages, images, entry, *, contract):
     """Read each defining header once even if several exports select it."""
     root = packages[-1]
@@ -176,6 +196,7 @@ def declaration_query(packages, images, entry, *, contract):
         if entry and "#" in entry:
             path, _, label = entry.rpartition("#")
             file = root.identity + "/" + path
+            request["caseSlots"] = list(case_slots(packages, images, file, label))
             for h in images.header(root)["headers"]:
                 if h["file"] != file:
                     continue

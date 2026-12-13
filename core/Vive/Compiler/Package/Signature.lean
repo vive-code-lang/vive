@@ -30,6 +30,7 @@ structure SignatureRequest extends DeclarationRequest where
   templateBindings : Surface.Package.TemplateBindings
   hiddenTypes : Option (List (String × String)) := none
   issuer : Option String := none
+  caseSlots : Option (List String) := none
   deriving FromJson
 
 namespace SignatureRequest
@@ -107,6 +108,7 @@ def localReport (r : SignatureRequest) : Result Json := do
     let some (key,name,p) := r.worker? d | continue
     let (_,call) ← Surface.Frame.Callable.ofProcedure d.header p
     let info := Surface.Driver.frameSignatureInfo {} name call types
+      {hasCase? := r.caseSlots.map fun names slot _ => names.contains slot.name}
     let public_ := modules.any fun m => m.package == r.identity && m.core.values.contains (Source.Targets.name p.name)
     infos := infos.push {info with name := key, scope := "local",public_}
   Surface.Driver.signatureReport r.identity r.entry infos

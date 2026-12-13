@@ -106,10 +106,24 @@ private def exitText (paths : Paths) (owner token : String) : String :=
       let (name,ty) := display paths name (token.drop (name.length+1)) owner
       name ++ ":" ++ ty
 
+/-- Keep a worker call distinct from operations and contextual constructors.
+    Quote the selector before any explicit type arguments. -/
+def quotedWorker? (name : String) (empty conflict : Bool) : Option String := do
+  let generic := name.back == '>'
+  let stem := if generic then Source.Targets.name name else name
+  let member := Identifier.qualified stem
+  let builtin := if member.isSome then qualifiedIntrinsic name || name.endsWith ".from_bits"
+    else if generic then empty && (Source.LayoutQuery.fromCall? stem).isSome
+    else valueIntrinsic name
+  guard (conflict || builtin)
+  let key := match member with
+    | none => "`" ++ stem ++ "`"
+    | some (root,selector) => spellPlace root ++ ".`" ++ selector ++ "`"
+  return if generic then key ++ name.drop stem.length else key
+
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int)
-    (success : List Source.Formal) :
+    (success : List Source.Formal) (tag : Bool) :
     List (String × String) := Id.run do
-  let target := spellTarget target
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun target args => target ++ "(" ++ String.intercalate ", " args ++ ")"
@@ -119,14 +133,13 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   let operands := c.frameOperands (spellPlace ∘ destination)
-  let explicit := ("explicit", "invoke " ++ call name operands ++ " else refused")
+  let plain := spellTarget name
+  let explicit := ("explicit", "invoke " ++ call plain operands ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
   let outputs := success.map destination
-  -- A caller can use any module qualifier as a scalar type parameter.
-  let bits := name.endsWith ".from_bits" && !name.contains '`'
-  let escape := (outputs.isEmpty && Frame.primitiveName name) || qualifiedIntrinsic name || bits
-  let target := if escape then "`" ++ name ++ "`" else name
-  let expr := call target (arguments c paths defaults) ++ "?"
+  let args := arguments c paths defaults
+  let target := (quotedWorker? name args.isEmpty (tag || (outputs.isEmpty && Frame.primitiveName name))).getD plain
+  let expr := call target args ++ "?"
   if outputs.isEmpty then return [("statement",expr),explicit]
   -- A returned take may use the same role as its input. Bind a fresh
   -- local for := and keep its original place for assignment.
@@ -163,6 +176,7 @@ structure SignatureNames where
   owner? : Option String := none
   visible : TypeBindings := {}
   qualified : Thunk TypeBindings := .pure {}
+  hasCase? : Option (Source.Formal → String → Bool) := none
 
 /-- Keep the parameter bare when a selected nominal has the same spelling. -/
 def SignatureNames.distinct (labels : SignatureNames) (types : TypeNames) (owner : String)
@@ -184,6 +198,10 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
     let label := labels.owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
     label.getD "_source" ++ "."
+  let tag := labels.hasCase?.any fun hasCase =>
+    c.typeParams.isEmpty && !target.contains '.' && match c.successResults with
+      | [value] => hasCase value target
+      | _ => false
   let c := if types.isEmpty then c else
     let names := labels.distinct types owner c.typeParams
     {c with frame := names.signature c.frame}
@@ -209,7 +227,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := results.map visible
     failure := (c.results false (some typeOf)).map visible
-    callTemplates := templates target c paths defaults results
+    callTemplates := templates target c paths defaults results tag
     physical? := some (Thunk.mk fun _ =>
       let (ok,err) := c.frame.masks typeOf
       let render := exitText paths owner

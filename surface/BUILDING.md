@@ -402,6 +402,11 @@ call forms. Use `./vive signature` in a checkout.
 Use `api` for a module's public contract. Use `signature` in the caller's
 file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
+Keep the backticks in a call form. For example, `` item = `Value`(amount)? ``
+calls the inspected procedure even when the type of `item` has a `Value` case.
+Likewise, `` `sizeof`<u16>()? `` selects a procedure. The unquoted
+`sizeof<u16>()` queries the type's size.
+[Executable call forms](tests/component/test_package_signatures.py) ·
 [File query example](README.md#find-how-to-call-a-procedure)
 
 In the frame profile, `parse` and `api` both print the resolved

@@ -29,6 +29,27 @@ def hints(row):
 
 
 class PackageSignatures(PackageCase):
+    def test_local_call_forms_select_the_inspected_workers(self):
+        header = """variant Pick = Value n:word derive copy forget
+type Flag = Pick
+fn Value(amount:word) -> item:Flag => Pick.Value(amount +% 1)
+fn clz(amount:word) -> count:word => amount +% 2
+fn sizeof<T:integer>() -> width:word => 29
+pub fn step(amount:word):word
+"""
+        with workspace() as root:
+            app = package(root, "pick", header + "  return amount\n")
+            path = app / "unit.vive"
+            rows = json.loads(subprocess.check_output([ROOT / "vive", "signature", path]))["signatures"]
+            calls = {row["name"]: hints(row) for row in rows}
+            local, = self.invoke(root, "signature", app, "--entry", "unit.vive#Value")["signatures"]
+            self.assertEqual(hints(local)["assignment"], calls["Value"]["assignment"])
+            body = ["let item:Flag", calls["Value"]["assignment"], calls["clz"]["binding"],
+                    calls["sizeof"]["binding"].replace("<T>", "<u16>"), "match item",
+                    "  Value(x) => return x +% width +% count"]
+            path.write_text(header + "".join("  " + line + "\n" for line in body))
+            self.assertEqual(self.invoke(root, "run", app, "--entry", "step", "--inputs", "17")["result"], 66)
+
     def test_quoted_signature_examples_execute_in_an_importing_package(self):
         with workspace() as root:
             provider = package(root, "names", "pub fn `foo-id`(base:word=7, `my-id`:word) -> `true`:word => `my-id` + base\n")

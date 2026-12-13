@@ -96,17 +96,10 @@ private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInpu
     types := bindings
   return ⟨dst,types,indices,if forward then #[".."] else args⟩
 
-/-- A completion must name the worker whose effects were checked. -/
-private def Frame.spellCall (f : Frame) (name : String) : String := Id.run do
-  if let some (root,member) := Identifier.qualified name then
-    if Surface.qualifiedIntrinsic name || member == "from_bits" then
-      return Surface.spellPlace root ++ ".`" ++ member ++ "`"
-  else
-    let tag := f.destinations.any fun i => match f.slots[i]!.ty with
-      | .named ty _ => f.src.records.any fun r => r.name == ty && r.cases.any (·.1 == name)
-      | _ => false
-    if tag || Surface.valueIntrinsic name then return "`" ++ name ++ "`"
-  return Surface.spellTarget name
+private def Frame.expectedTag (f : Frame) (name : String) :=
+  f.destinations.any fun i => match f.slots[i]!.ty with
+    | .named ty _ => f.src.records.any fun r => r.name == ty && r.cases.any (·.1 == name)
+    | _ => false
 
 /-- Validate the selected call, its residual obligations and both exits. -/
 private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion := do
@@ -140,7 +133,9 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   unless obligations.isEmpty do
     let graph : Requirements.Graph := ⟨obligations,ctx.callers⟩
     guard (graph.facts ctx.requirements).isOk
-  let text := if peer.emptyValue then "..0" else f.spellCall peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+  let text := if peer.emptyValue then "..0" else
+    let name := Surface.Driver.quotedWorker? peer.spelling args.isEmpty (f.expectedTag peer.spelling)
+    name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings
