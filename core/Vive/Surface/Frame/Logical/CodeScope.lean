@@ -165,8 +165,8 @@ namespace Formula
 
 /-- Use only the families selected by this body. Its dependency record
     already includes these names even when a formula becomes a literal. -/
-def length? (groups : Families) (name : String) : Option Nat :=
-  (groups.find? (·.name == name)).map (·.group.members.size)
+def length? (groups : Families) (name : Token) : Option Nat :=
+  (groups.find? (·.name == name.text)).map (·.group.members.size)
 
 def opener (ts : Array Token) (i : Nat) :=
   ts[i]?.any (·.text == "{") && ts[i+1]?.any (·.text == "(") && Template.adjacent ts i

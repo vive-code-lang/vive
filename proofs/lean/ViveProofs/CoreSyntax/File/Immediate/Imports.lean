@@ -24,6 +24,7 @@ private theorem instructions_owner (hit : directive headers ps r cur = some (.in
   rfl
 
 private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) s.blocks)
+    (empty : ctx.sites = #[])
     (index : (all text)[i]? = some r) (noHeader : ctx.headers[r.number]? = none)
     (noInterface : ctx.interfaces[r.number]? = none)
     (step : Event text ctx r s t skip) : Inventory (Publication text ctx) t.blocks := by
@@ -35,7 +36,7 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
     obtain ⟨_,_,read_⟩ := Vive.Core.Result.bind_ok read_
     obtain ⟨_,physical,read_⟩ := Vive.Core.Result.bind_ok read_
     cases read_
-    exact h.next pos (fun _ pub => .literal index pub) physical
+    exact h.next pos (fun _ pub => .literal index pub) (File.Block.original physical empty)
   | some k =>
     rw [Event,route] at step
     cases k with
@@ -63,12 +64,13 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
       exact .group index read_ member rfl
 
 private theorem Inventory.walk (h : Inventory (Publication text ctx) s.blocks)
+    (empty : ctx.sites = #[])
     (noHeader : ∀ n : Nat, ctx.headers[n]? = none) (noInterface : ∀ n : Nat, ctx.interfaces[n]? = none)
     (steps : Walk (all text).toList (Event text ctx) i s t) :
     Inventory (Publication text ctx) t.blocks := by
   induction steps with
   | eof => exact h
-  | next hit see _ ih => exact ih (h.event (by simpa using hit) (noHeader _) (noInterface _) see)
+  | next hit see _ ih => exact ih (h.event empty (by simpa using hit) (noHeader _) (noInterface _) see)
 
 theorem publication (native : Vive.Source.needsFrameImports text = false) (cache : Original prepared)
     (run : Vive.Source.parseCore text file imports prepared = .ok m)
@@ -81,7 +83,8 @@ theorem publication (native : Vive.Source.needsFrameImports text = false) (cache
     cases hit
   obtain ⟨_,_,_,_,doc,steps,_,rfl⟩ := (coreBodies_iff aligned).mp run
   rw [←doc.all] at steps
-  exact (Inventory.walk .initial cache.2.1 cache.2.2 steps).result d member single
+  have empty : (scope file imports prepared).sites = #[] := by simp [scope,Vive.Source.bodyContext,cache.1]
+  exact (Inventory.walk .initial empty cache.2.1 cache.2.2 steps).result d member single
 
 /-- A source witness for the original header, before file linking
     substitutes any paths or procedure identities. -/

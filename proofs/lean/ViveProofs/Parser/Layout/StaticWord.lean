@@ -9,9 +9,9 @@ open Frame.Logical.CodeScope
 
 /-- Only literals, supplied lengths and exact arithmetic contribute digits.
     Neither a procedure nor a runtime place can supply a value. -/
-inductive Constant (length? : String → Option Nat) : Expr → Int → Prop
+inductive Constant (length? : Token → Option Nat) : Expr → Int → Prop
   | literal : Constant length? (.literal t n) n
-  | length (field : f.text = "len") (path : Frame.catalogName? base = some t) (assigned : length? t.text = some n) :
+  | length (field : f.text = "len") (path : Frame.catalogName? base = some t) (assigned : length? t = some n) :
       Constant length? (.field base f) n
   | binary (op : t.text ∈ ["+", "-", "*", "/", "%"]) (left : Constant length? a x)
       (right : Constant length? b y) (result : IntegerConstant.evaluate "" t x y false = .ok z) :

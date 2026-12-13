@@ -15,13 +15,14 @@ private def templateKey (files : Files) (file name : String) :=
 /-- Bind names once, then fill the original visibility index with the resolved
     inputs. Provider identity survives re-export along two public paths. -/
 def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
-    (templates : Surface.Frame.DeclarationFamilies) :
+    (templates : Surface.Frame.DeclarationFamilies) (issued : Std.HashMap String Issued) :
     Except String HeaderScopes := do
   let templates := templates.filter fun _ d => d.inputs?.isSome
   let archived := files.templateBindings
   let scopes := files.names
   let names : String → Surface.Frame.TypeNames := fun file =>
     ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
+  let base : HeaderScopes := fun file => {types := types file,providers := names,issued := issued.getD file {}}
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}
   for input in sources do
@@ -30,10 +31,10 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     let text := e.elim input.source (·.source)
     unless Rows.any text InputGroups.publicHead do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
-    let some p ← (InputGroups.provider? file text {types := types file,providers := names} e).mapError locate | continue
+    let some p ← (InputGroups.provider? file text (base file) e).mapError locate | continue
     providers := providers.push p
     available := available.insert file p.names
-  if providers.isEmpty && templates.isEmpty then return fun file => {types := types file, providers := names}
+  if providers.isEmpty && templates.isEmpty then return base
   let select := files.templateScopes available templates
   let key := templateKey files
   let mut plans : Array InputGroups.Plan := #[]
@@ -42,7 +43,7 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
   let rows : FamilyMap := available.map fun file defs =>
     defs.map fun name row => {row with inputs? := results[(file,key file name)]?}
   let imports := files.templateScopes rows templates
-  return fun file => {types := types file, providers := names, inputs? := some ⟨rows.getD file {},imports file⟩}
+  return fun file => {base file with inputs? := some ⟨rows.getD file {},imports file⟩}
 
 def Files.headerTypes (files : Files)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
@@ -75,7 +76,7 @@ def Files.planHeaders (files : Files) (callers : List String)
   let scopes := callers.map fun file => (file, importsFor edges file)
   let dimensions := expanded.dimensions
   let nominalTypes := files.headerTypes types dimensions
-  let bindings ← files.headerScopes sources nominalTypes templates
+  let bindings ← files.headerScopes sources nominalTypes templates expanded.issued
   return {files,templates := families,codes := expanded.codes,sources,
           dimensions,scopes,bindings}
 
@@ -214,23 +215,6 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
   return {calls with associated,tables := {workers,privateOrigins}}
 
-/-- An instantiated family can name a sibling type or catalog. Other templates
-    from the same file continue to see the original declarations. -/
-def FrameSource.generatedBindings (input : FrameSource) (own : FileExports) (defs : ExportIndex) :
-    Std.HashMap Nat FileExports := Id.run do
-  let some e := input.expansion | return {}
-  let siblings : FileExports := {nominals := own.nominals, codes := own.codes, tables := own.tables, inherent := own.inherent}
-  let mut sites := input.scope.calls.tables.sites
-  for (name,id) in own.nominals do
-    if let some h := (input.scope.calls.typeOrigins.getD id []).head? then
-      sites := sites.insert name h.number
-  let mut result : Std.HashMap Nat FileExports := {}
-  for (name,line) in sites do
-    let some ⟨file,some at_,_⟩ := e.sites[line-1]?.bind (·.owner? 1) | continue
-    let some owner := result[at_]? <|> defs[file]? | continue
-    result := result.insert at_ (owner.select siblings name name)
-  return result
-
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
     (seed : Surface.Frame.Callables) (symbol : String → String → String) : Std.HashMap String FrameInterface :=
@@ -250,12 +234,13 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
     let calls := ns.calls (providers.calls.forFile file scope)
-    let instances := providers.preparedFrames[file]?.elim {} (·.generatedBindings ns.own calls.definitions)
+    let bindings := plan.bindings file
+    let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)
     let calls := {calls with instances,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
     imported.insert file {calls,shapes := layouts,templates := plan.templates file,
-                          inputs? := (plan.bindings file).inputs?, tables := ns.selectTables providers.tables,
+                          inputs? := bindings.inputs?, tables := ns.selectTables providers.tables,
                           codes := ns.catalog catalog true}
 
 /-- Publish declarations and prepare the bodies using the resolved

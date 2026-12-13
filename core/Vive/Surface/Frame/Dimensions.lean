@@ -41,38 +41,78 @@ def uses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.ru
     | _ => pure ()
   return uses
 
+private def family? (ts : Array Token) (i : Nat) : Option String := do
+  if let some ref := Codes.codeAt? ts[i]!.text ts i then return ref.family
+  guard (ts[i+1]?.any (·.text == "."))
+  let (path,_) ← (Pass.finish reference {path := "",tokens := ts,pos := i}).toOption
+  guard (path.text.endsWith ".len")
+  return path.text.dropRight 4
+
 def families (ts : Array Token) (names : Std.HashSet String) (resolve : String → String := id) : Std.HashSet String := Id.run do
   let mut names := names
-  for h : i in [:ts.size] do
-    let name := ts[i].text
-    if let some ref := Codes.codeAt? name ts i then
-      names := names.insert (resolve ref.family)
-    else if ts[i+1]?.any (·.text == ".") then
-      if let .ok (path,_) := Pass.finish reference {path := "",tokens := ts,pos := i} then
-        if path.text.endsWith ".len" then names := names.insert (resolve (path.text.dropRight 4))
+  for i in [:ts.size] do
+    if let some n := family? ts i then names := names.insert (resolve n)
   return names
 
-def fold (length? : String → Option Nat) : Expr → Option Int
+def fold (length? : Token → Option Nat) : Expr → Option Int
   | .literal _ n => some n
   | .field base f => do
     guard (f.text == "len")
-    return ← length? (← catalogName? base).text
+    return ← length? (← catalogName? base)
   | .binary op lhs rhs => do
     guard (["+", "-", "*", "/", "%"].contains op.text)
     (IntegerConstant.evaluate "" op (← fold length? lhs) (← fold length? rhs) false).toOption
   | _ => none
 
-/-- Keep the source spelling and its qualified-member expansion. Headers
-    use the former. Expression bodies can arrive with ordinals resolved. -/
-def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
+private def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
+  let expanded ← (codes.resolve "" ts).toOption
+  let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
+  let (e,_) ← (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
+  let n ← fold (fun t => (codes.groupAt? t).map (·.members.size)) e
+  return (expanded,toString n)
+
+private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
+
+/-- A spelling can be shared if every family selects the same declaration
+    in its template and in the client. A missing selection cannot inherit one. -/
+def bind (codes : Codes) (types : TypeNames) (ts : Array Token) (caller : Source.Symbols := {}) : TypeNames := Id.run do
+  for h : i in [:ts.size] do
+    let some scope := codes.definition? ts[i].toSite | continue
+    let some name := family? ts i | continue
+    if scope.codes[name]? == caller[name]? then continue
+    let value := (evaluate codes ts).map Prod.snd
+    return {types with counts := types.counts.insert (location ts) value}
   let name := key ts
   if types.bindings.contains name then return types
-  let .ok expanded := codes.resolve "" ts | return types
-  let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
-  let .ok (e,_) := Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}} | return types
-  let some n := fold (fun name => (codes.group? name).map (·.members.size)) e | return types
-  let literal := toString n
+  let some (expanded,literal) := evaluate codes ts | return types
   return (types.insert name literal).insert (key expanded) literal
+
+def bound? (env : TypeNames) (ts : Array Token) :=
+  match env.counts[location ts]? with
+  | some value => value
+  | none => env.bindings[key ts]?
+
+/-- Leave the closing bracket and the first count token's position intact. -/
+@[specialize] def substitute [Monad m] (ts : Array Token) (suffixEnd : Nat)
+    (read : Array Token → m (Option String)) : m (Array Token) := do
+  let mut out := #[]
+  let mut start := 0
+  for (i,stop) in uses ts suffixEnd do
+    let some value ← read (ts.extract i stop) | continue
+    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
+    start := stop
+  return if start == 0 then ts else out ++ ts.extract start ts.size
+
+def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
+  if env.isEmpty then {name?} else
+  {name?, counts := fun ts => do
+    unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
+    let result ← substitute ts.toArray ts.length fun count =>
+      match env.counts[location count]? with
+      | some none => throw count[0]!
+      | some value => pure value
+      | none => pure env.bindings[key count]?
+    return result.toList}
 
 /-- Braced nominal declarations can fold arithmetic on integer literals
     before the file's names have been published. -/

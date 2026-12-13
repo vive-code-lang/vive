@@ -2,6 +2,7 @@
 import Vive.Source.NumericTables
 import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
+import Vive.Source.Headers.Nominal
 import Vive.Source.FileNames
 import Vive.Surface.Export.Sharing
 import Vive.Surface.Frame.CodeColumns
@@ -91,27 +92,42 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       Surface.Frame.elaborateDeclaration calls state.blocks.shapes d
   return state.append ds
 
-/-- A raw instruction in a family has the same operand origins as an
-    indented body's tokens. Advance through the words already lexed,
-    including the label and opcode, to recover each operand's column. -/
+/-- Only typed operands use the nominal namespace. In particular, the
+    target of a generic call and its type arguments bind separately. -/
+private def bindType (route : Surface.TypeLookup) (path op : String) (targets : List Nat)
+    (i : Nat) (t : Surface.Token) : Except String Surface.Token := do
+  let w := t.text
+  if op == "field" && i == 3 then
+    let some (owner,field) := Identifier.qualified w | return t
+    let name ← Headers.memberType route path owner t.line t.column
+    return {t with text := name ++ "." ++ field}
+  let offset :=
+    if op == "locals" then (w.takeWhile (· != ':')).length + 1
+    else if i == 2 && (LayoutQuery.fromOp? op).isSome then 0
+    else if targets.contains i then (Targets.name w).length
+    else w.length
+  if offset >= w.length then return t
+  let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
+  return {t with text := w.take offset ++ ty}
+
 def Context.bindFields (ctx : Context) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
-  if ctx.sites.isEmpty || !current.any (·.procedure.isSome) then return line
-  let (label,op :: args) := statement line.words | return line
-  unless Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
+  if ctx.sites.isEmpty then return line
   let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
-  let mut rest := row.slice
-  let mut column := 1
-  let mut tokens := #[]
-  for word in line.words do
-    let next := rest.trimLeft
-    column := column + (next.startPos.byteIdx - rest.startPos.byteIdx)
-    tokens := tokens.push ((Surface.Site.atPosition row.number column).token word)
-    column := column + word.length
-    rest := next.drop word.length
+  let some decl := current | return ← Headers.physicalHeader calls.typeName? row line
+  let some p := decl.procedure | return line
+  let (label,op :: args) := statement line.words | return line
+  let targets := Targets.indices (op :: args)
+  let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
+  unless typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
+  let route := if typed then calls.typeName?.map (Headers.withParameters · p.name) else none
   let head := if label.isSome then 2 else 1
-  let words ← (tokens.toList.drop head).mapM fun t => do return {t with text := ← calls.extentAt t}
-  let args ← calls.fieldArgs op words
+  let tokens := Headers.wordTokens row line.words
+  let mut words := #[]
+  for t in tokens.toList.drop head, i in [1:args.length+1] do
+    let t ← route.elim (pure t) (bindType · ctx.path op targets i t)
+    words := words.push {t with text := ← calls.extentAt t}
+  let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do

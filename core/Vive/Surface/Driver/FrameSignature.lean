@@ -133,7 +133,7 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
 /-- Invert the caller's explicit type bindings. Prefer the shortest visible
     spelling, breaking ties by name when two aliases refer to the same type. -/
 def sourceTypeNames (scope : Callables) : TypeNames :=
-  ⟨Source.preferredNames scope.nominals.bindings⟩
+  Source.preferredNames scope.nominals.bindings
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     (types : TypeNames := {}) : SignatureInfo :=

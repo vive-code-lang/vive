@@ -9,18 +9,22 @@ abbrev TypeBindings := Std.HashMap String String
 
 structure TypeNames where
   bindings : TypeBindings := {}
+  /-- Counts in generated types can share a spelling but differ by token origin. -/
+  counts : Std.HashMap (Nat × Nat) (Option String) := {}
   deriving Inhabited
 
 instance : Coe TypeBindings TypeNames := ⟨fun bindings => {bindings}⟩
 
 namespace TypeNames
 
-def isEmpty (s : TypeNames) := s.bindings.isEmpty
+def isEmpty (s : TypeNames) := s.bindings.isEmpty && s.counts.isEmpty
 
 def insert (s : TypeNames) (name target : String) := {s with bindings := s.bindings.insert name target}
 
 def insertMany (s own : TypeNames) : TypeNames :=
-  {bindings := s.bindings.insertMany own.bindings}
+  if own.isEmpty then s else if s.isEmpty then own else
+  {bindings := s.bindings.union own.bindings,
+   counts := if own.counts.isEmpty then s.counts else own.counts}
 
 end TypeNames
 end Vive.Surface.Frame

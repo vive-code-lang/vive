@@ -2295,7 +2295,8 @@ identifies the template. Literal template calls, procedure calls and
 constructors use the defining file's bindings, including private helpers.
 Code members and static row selectors follow the same rule at declaration
 time and in procedure bodies. A procedure, type, code family or table from the same
-`instantiate` takes precedence over the defining file's binding.
+`instantiate` takes precedence within its namespace. A generated code family
+can share its name with a type from the template’s file.
 A stored closure, `impl Read for Cell` and `dynamic Port = Read` each select
 the whole interface this way, including a private one. The worker in
 `get = read` follows its own spelling's origin. A nested fragment from
@@ -2315,9 +2316,11 @@ a private `read` even if its client supplies a different `read` for
 `callback`. The first component of a generated name supplies its scope.
 For example, `{task}_native` uses the cell's scope and `native_{task}`
 uses the template's. In a generated record, variant, resource, alias,
-procedure header or body, each type name
-in an annotation or application uses the scope of the file that
-supplied it. This includes the type in `Unit.from_bits(x)`. A literal type
+procedure header or body, each type name uses the scope of the file
+that supplied it. This includes the type in `Unit.from_bits(x)` or
+`type.size n Unit` and each family in an array count. When the client
+passes `Lane` for `Arg` in `u8[Lane.len + Arg::First]`, the two terms
+can refer to different families. A literal type
 missing from the template’s scope cannot bind to a client declaration.
 Pass such a type as an argument. Shared interface inputs, member
 signatures, implementation receivers and associated types in `impl` or

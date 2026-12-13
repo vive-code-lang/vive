@@ -5,32 +5,34 @@ import Vive.Source.Bodies.Dispatch
 
 namespace Vive.Source
 
+abbrev Issuers := Std.HashMap String (String × Nat)
+
+/-- A type and a code family can have the same name and different issuers. -/
+structure Issued where
+  nominal : Issuers := {}
+  codes : Issuers := {}
+  tables : Issuers := {}
+  deriving Inhabited
+
 /-- Names and expansion sites available while reading file headers. -/
 structure HeaderBindings where
   types : Surface.Frame.TypeNames := {}
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
+  issued : Issued := {}
   providers : String → Surface.Frame.TypeNames := fun _ => {}
   typeName? : Option Surface.TypeLookup := none
   deriving Inhabited
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
 
-/-- A generated header can refer forward to a type in its own instance.
-    Only a possible collision with a client binding requires this index. -/
-private def issuedTypes (e : Surface.Frame.Expansion) : Std.HashMap String Nat :=
-  Rows.foldHeaders e.source (fun out row => Id.run do
-    let some i := (e.site? row.number).bind (·.instance?) | return out
-    let some n := LocalNames.nominal? ⟨row.number,lineTokens row.slice,none,1⟩ | return out
-    return out.insert n i) {}
-
+/-- A generated header can refer forward to a type in its own instance. -/
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
-  let issued := Thunk.mk fun _ => issuedTypes e
-  let resolve : Surface.TypeLookup := fun site name => do
+  let resolve := Surface.Frame.Dimension.lookup b.types fun site name => do
     let some owner := (e.site? site.sourceLine).bind (·.owner? site.sourceColumn) | return name
     if let some i := owner.instance? then
       if let some key := b.types.lookup? name then
-        if issued.get[name]? == some i then return key
+        if b.issued.nominal[name]? == some (owner.file,i) then return key
     (b.providers owner.file).literal? b.types name
   {b with sites := e.sites, typeName? := some resolve}
 

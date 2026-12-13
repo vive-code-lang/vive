@@ -59,15 +59,15 @@ theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok o
   dsimp only at ok
   split at ok
   · cases Except.ok.inj ok; exact .refl _
-  obtain ⟨⟨fs,cat,prepared⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨⟨fs,cat,_,prepared⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   refine forIn_inv run (fun x => Published start x.1) (.refl _) ?_
-  rintro _ _ ⟨prev,idx,known⟩ b kept step
+  rintro _ _ ⟨prev,idx,issued,known⟩ b kept step
   obtain ⟨⟨changes,_⟩,_,step⟩ := bind_ok step
   simp only [pure_bind] at step
   split at step
   · cases Except.ok.inj step; exact kept
-  obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
+  obtain ⟨⟨_,_,_⟩,_,step⟩ := bind_ok step
   obtain ⟨_,export_,step⟩ := bind_ok step
   cases Except.ok.inj step
   exact kept.trans (exported export_)

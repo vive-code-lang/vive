@@ -42,10 +42,10 @@ def declarations (src : String) : CodeRows := Id.run do
   return info
 
 /-- Symbolic counts can occur in any body or header in the final expansion. -/
-def dimensions (src : String) : Array (Array Token) :=
-  Rows.foldl src collect {} #[]
+def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
+  Rows.foldl src collect {} {}
 where
-  collect (counts : Array (Array Token)) (r : Row) := Id.run do
+  collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames := Id.run do
     let text := r.slice.dropWhile fun c => c != '<' && c != '['
     if text.isEmpty then return counts
     -- Skip rows without the delimiters in order before asking the lexer.
@@ -53,17 +53,12 @@ where
     let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
     unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do return counts
     let .ok ts := lex "" r.slice.toString r.number | return counts
-    return (Frame.Dimension.uses ts).foldl (fun acc (i,stop) => acc.push (ts.extract i stop)) counts
+    let uses := Frame.Dimension.uses ts
+    return uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) counts
 
-def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
-  let mut out := #[]
-  let mut start := 0
-  -- An index in an inline expression uses its lexical values.
+/-- An index in an inline expression uses its lexical values. -/
+def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token :=
   let headerEnd := (Frame.Logical.bodyMarker? ts).getD ts.size
-  for (i,stop) in Frame.Dimension.uses ts headerEnd do
-    let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
-    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
-    start := stop
-  return if start == 0 then ts else out ++ ts.extract start ts.size
+  Id.run (Frame.Dimension.substitute ts headerEnd (Frame.Dimension.bound? env))
 
 end Vive.Source.Headers

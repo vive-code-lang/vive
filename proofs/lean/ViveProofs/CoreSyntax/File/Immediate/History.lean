@@ -20,9 +20,9 @@ structure Inventory (known : Declaration → Prop) (s : State) : Prop where
 
 theorem Inventory.initial : Inventory known (File.initial file shapes) := ⟨by simp [File.initial],by simp [File.initial]⟩
 
-theorem Inventory.next (h : Inventory known s) (auth : Authored text r)
+theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s) (auth : Authored text r)
     (publishes : ∀ d, Published ctx.calls.nominals (headerAt ctx.file r) d → known d)
-    (next : File.Block ctx r s t) : Inventory known t := by
+    (next : s.read ctx.calls.nominals ctx.file r = .ok t) : Inventory known t := by
   obtain ⟨line,issued,next⟩ := bind_ok ((issueRow_iff _).mp next).2
   unfold State.add at next
   by_cases empty : line.words.isEmpty
@@ -33,7 +33,7 @@ theorem Inventory.next (h : Inventory known s) (auth : Authored text r)
   cases cur : s.current with
   | none =>
     rw [cur] at issued next
-    simp [Vive.Source.Bodies.Context.bindFields] at issued
+    change Except.ok _ = Except.ok _ at issued
     obtain ⟨ws,words,eq⟩ := (line_iff (current := none) (file := ctx.file) auth).mp (Except.ok.inj issued)
     rw [eq] at next
     rw [←words.start] at next
@@ -58,20 +58,21 @@ theorem Inventory.next (h : Inventory known s) (auth : Authored text r)
       cases Option.some.inj hit
       exact (h.owner active cur).extended
 
-private theorem Inventory.read (h : Inventory known s) (all : ∀ r ∈ rows, Authored text r ∧
+private theorem Inventory.read (h : Inventory known s) (empty : ctx.sites = #[]) (all : ∀ r ∈ rows, Authored text r ∧
     ∀ d, Published ctx.calls.nominals (headerAt ctx.file r) d → known d)
     (run : Read (File.Block ctx) rows s t) : Inventory known t := by
   induction run with
   | done => exact h
   | more step _ ih =>
     obtain ⟨⟨source,pub⟩,rest⟩ := List.forall_mem_cons.mp all
-    exact ih (h.next source pub step) rest
+    exact ih (h.next source pub (step.original empty)) rest
 
 theorem origin (physical : direct text) (cache : Original prepared) (doc : Document text rows stop)
     (read : Vive.Source.parseCore text file imports prepared = .ok m) (mem : d ∈ m.declarations.toList) (single : ¬Block d) :
     Origin (scope file imports prepared).calls.nominals file rows d := by
   obtain ⟨_,b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
-  refine (Inventory.read (text := text) (known := Origin _ _ rows) .initial ?_ steps).result d mem single
+  have empty : (scope file imports prepared).sites = #[] := by simp [scope,Vive.Source.bodyContext,cache.1]
+  refine (Inventory.read (text := text) (known := Origin _ _ rows) .initial empty ?_ steps).result d mem single
   intro r hit
   exact ⟨Stream.authored doc (Text.Suffix.start text) r hit,fun _ pub => ⟨r,hit,pub⟩⟩
 

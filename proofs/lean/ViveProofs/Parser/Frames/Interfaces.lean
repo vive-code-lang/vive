@@ -24,7 +24,7 @@ theorem Assignment.span (h : Assignment file s x t) : Span s t := by
 
 def TypeUse (params : List String) (stop : String) (contract : Bool) (s : Cursor) (ty : String) (t : Cursor) :=
   ∃ raw, TypeOperand [stop] s raw t ∧
-    boundWord {s with typeName? := s.typeName?.map (Logical.bindParameters params)} t.pos raw contract = .ok ty
+    boundWord {s with typeName? := s.typeName?.map (Vive.Surface.TypeLookup.shadow params)} t.pos raw contract = .ok ty
 
 theorem typeUse_iff : Reads (Interface.typeUse params stop contract) s ty t ↔ TypeUse params stop contract s ty t := by
   simp [Interface.typeUse,TypeUse,Operands.typeOperand_iff,and_assoc,exists_and_left]

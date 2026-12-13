@@ -76,6 +76,16 @@ structure ExpandedFiles where
   files : Files
   sources : List ExpandedSource
   catalog : Thunk Surface.Frame.Codes
+  issued : Std.HashMap String Issued
+
+/-- Index generated siblings while publishing the inventory of the expansion. -/
+private def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory) : Issued :=
+  let add := fun (out : Issuers) (n,_,line) =>
+    match (e.site? line).bind (·.owner? 1) with
+    | some ⟨file,some i,_⟩ => out.insert n (file,i)
+    | _ => out
+  {nominal := declared.nominal.foldl add {}, codes := declared.codes.foldl add {},
+   tables := declared.tables.foldl add {}}
 
 private def declarations (row : Substring) :=
   Bodies.isNamespace row || projectedCollection row ||
@@ -101,6 +111,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let mut index := literal
   let mut bound := files
   let mut prepared : Std.HashMap String ExpandedSource := {}
+  let mut issued := {}
   unless pending.isEmpty do
     for component in files.importOrder do
       let mut changes := #[]
@@ -114,7 +125,9 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       let mut own := bound.names.map fun _ names => names.own
       let mut published := bound.names.map fun _ names => names.published
       for (file,e) in changes do
-        let (local_,public_) := bound.dataExports symbol file e.source
+        let data := LocalNames.inventory e.source
+        issued := issued.insert file (issuedDeclarations e data)
+        let (local_,public_) := bound.dataExports symbol file data
         own := own.insert file local_
         published := published.insert file public_
       bound ← bound.bindExports own published
@@ -126,18 +139,36 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
     match prepared[file]? with
     | some input => input
     | none => expand file src (templates file) (bound.headerCatalog index file)
-  return ⟨bound,sources,index⟩
+  return ⟨bound,sources,index,issued⟩
 
 def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
   (expanded.files.names.getD file {}).catalog expanded.catalog
 
+/-- An instance may use its own sibling types and catalogs. A separate
+    template from the same provider still sees the provider's declarations. -/
+def generatedBindings (issued : Issued) (own : FileExports)
+    (declared? : String → Option FileExports) : Std.HashMap Nat FileExports :=
+  let add := fun (sites : Issuers) (siblings : FileExports) (initial : Std.HashMap Nat FileExports) =>
+    sites.fold (init := initial) fun out name (file,at_) =>
+      match out[at_]? <|> declared? file with
+      | none => out
+      | some owner => out.insert at_ (owner.select siblings name name)
+  let typed := add issued.nominal {nominals := own.nominals, inherent := own.inherent} {}
+  add issued.tables {tables := own.tables} (add issued.codes {codes := own.codes} typed)
+
 def ExpandedFiles.dimensions (expanded : ExpandedFiles) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut result := {}
   for input in expanded.sources do
-    let counts := Headers.dimensions (input.expansion?.elim input.source (·.source))
-    if counts.isEmpty then continue
-    let names := counts.foldl (Surface.Frame.Dimension.bind (expanded.codes input.file)) {}
-    result := result.insert input.file names
+    let ns := expanded.files.names.getD input.file {}
+    let catalog := Thunk.mk fun _ =>
+      let codes := expanded.codes input.file
+      input.expansion?.elim codes fun e =>
+        let declaration? := input.codes.declaration?
+        let issued := expanded.issued.getD input.file {}
+        let instances := generatedBindings {issued with nominal := {}} ns.own declaration?
+        Surface.Frame.CodeProjection.fragmentScope {codes with declaration?} e instances
+    let names := Headers.dimensions (input.expansion?.elim input.source (·.source)) catalog ns.codes
+    if !names.isEmpty then result := result.insert input.file names
   return result
 
 end Vive.Source

@@ -797,6 +797,12 @@ In an indented logical procedure, `Color::Blue` means the integer literal 2. It 
 
 Use `u32[Color.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
 
+In an imported template, each name in an array length keeps its scope.
+Suppose the template defines a three-member `Color` and the client
+passes its own two-member `Color` for `Tags`. The array
+`u8[Color.len + Tags.len]` then has five elements. To use the client’s
+family in both terms, write `Tags` in both places.
+
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
 <!-- vive:check -->

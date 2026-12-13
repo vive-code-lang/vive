@@ -72,14 +72,14 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
 
 theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
     (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
-  simp only [dimensionTokens,←Array.forIn_toList]
+  simp only [dimensionTokens,substitute,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)
   rintro ⟨j,n⟩ mem s keep
   dsimp only
-  split
-  · exact pushed keep hit (before _ _ (Array.mem_toList_iff.mp mem)) _ _
+  cases bound? env (ts.extract j n)
   · exact keep
+  · exact pushed keep hit (before _ _ (Array.mem_toList_iff.mp mem)) _ _
 
 theorem before_start {i : Nat} (hit : (ts : Array Token)[i]? = some t) (none_ : ∀ j < i, ts[j]!.text ∉ [",","["]) :
     (dimensionTokens env ts)[i]? = some t := by

@@ -118,11 +118,12 @@ def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := 
 
 /-- Raw directives in a projected fragment keep the same selector
     origins as statement fragments, including forwarded operands. -/
-def fragmentScope (codes : Codes) (source : Expansion) : Codes :=
+def fragmentScope (codes : Codes) (source : Expansion)
+    (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
   {codes with fragmentSites := source.sites, definition? := fun t => do
     let row ← source.sites[t.sourceLine-1]?
-    let owner ← row.module? t.sourceColumn
-    codes.declaration? owner}
+    let owner ← row.owner? t.sourceColumn
+    owner.instance?.bind (instances[·]?) <|> codes.declaration? owner.file}
 
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed

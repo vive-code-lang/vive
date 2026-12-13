@@ -28,7 +28,7 @@ structure Root where
 def Root.inFile (program : Checked) (files : Source.Files) (root : String) : Result Root := do
   let file := files.texts.head!.1
   let name ← Entries.inspectFile program files file root
-  return {program,name,spelling := root,types := ⟨(files.names.getD file {}).nominals⟩}
+  return {program,name,spelling := root,types := (files.names.getD file {}).nominals}
 
 def Root.typeLabel (entry : Root) (symbol : String) : Option String :=
   (Source.preferredNames entry.types.bindings)[symbol]?

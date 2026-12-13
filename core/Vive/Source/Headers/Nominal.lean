@@ -144,7 +144,25 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     return tag :: (← fieldGroup line payload defaultType codes)
   return "=" :: List.intercalate ["|"] arms
 
-private def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
+/-- The raw reader keeps nested type arguments and their whitespace in
+    one word. Recover each start column before binding its constituents. -/
+def wordTokens (row : Row) (words : List String) : Array Token := Id.run do
+  let mut rest := row.slice
+  let mut column := 1
+  let mut out := #[]
+  for word in words do
+    let next := rest.trimLeft
+    column := column + (next.startPos.byteIdx - rest.startPos.byteIdx)
+    out := out.push ((Site.atPosition row.number column).token word)
+    column := column + word.length
+    rest := next.drop word.length
+  return out
+
+def withParameters (route : TypeLookup) (name : String) :=
+  if !name.contains '<' then route else
+  route.shadow ((Core.declaredProc name).toOption.map (·.params) |>.getD [])
+
+def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
   let site := Site.atPosition line start
   let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@') then do
     let ts ← lex path ty line
@@ -160,24 +178,31 @@ private def memberType (route : TypeLookup) (path ty : String) (line start : Nat
 private def memberTypes (route? : Option TypeLookup) (path kind : String)
     (row : Row) (words : List String) (skip := 0) : Except String (List String) := do
   let some route := route? | return words
-  let mut suffix := row.slice
   let mut previous := ""
-  let mut column := 1
   let mut result := []
-  for w in words, i in [0:words.length] do
-    let gap := (suffix.takeWhile Char.isWhitespace).bsize
-    column := column + gap
-    suffix := suffix.drop (gap+w.length)
+  for t in wordTokens row words, i in [0:words.length] do
+    let w := t.text
     let rhs := (kind == "type" && previous == "=") || (previous == "anchored" && !w.contains ':')
     let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
     if i >= skip && offset < w.length && w.front != '@' then
       let ty := (w.drop offset).takeWhile (· != '=')
-      let bound ← memberType route path ty row.number (column + offset)
+      let bound ← if kind == "proc" && ty == "vacant" then pure ty else
+        memberType route path ty row.number (t.column + offset)
       result := (if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)) :: result
     else result := w :: result
-    column := column + w.length
     previous := w
   return result.reverse
+
+/-- Both physical passes see the same annotations before grouping formals. -/
+def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
+  let some route := route? | return line
+  let d : Declaration := {header := line}
+  unless d.words.head?.any (["proc","extern","method","asm"].contains ·) do return line
+  let raw := lineTokens r.slice
+  let before := raw.takeWhile fun w => w != "in" && w != "("
+  let name := (before.find? (·.contains '<')).getD ""
+  let words ← memberTypes (some (withParameters route name)) (line.file.getD "<source>") "proc" r raw before.length
+  return {line with content := .text (visibleHeader words)}
 
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
@@ -234,9 +259,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (words,route?) ← match route?,recordModifiers words with
     | _,(_,_, "packed" :: _) => pure (words,none)
     | some bind,(_,_,kind :: name :: tail) => do
-      let route := if !name.contains '<' then bind else
-        let params := (Core.declaredProc name).toOption.map (·.params)
-        fun site n => if params.any (·.contains n) then some n else bind site n
+      let route := withParameters bind name
       let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length)
       pure ((nominalHeader typed).2,some route)
     | _,_ => pure (words,none)

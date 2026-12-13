@@ -346,7 +346,6 @@ def withLocals (s declarations : Callables) :=
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
-                   tables.sites := declarations.tables.sites,
                    bindings := declarations.bindings, protocols,nominals,
                    methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
   {s with associated := s.indexImplementations s.firstMember? declarations.implementations s.associated}

@@ -28,6 +28,5 @@ def TableKind.mapOffsets (f : String → String) : TableKind → TableKind
 structure TableScope where
   workers : Tables := {}
   privateOrigins : Std.HashMap String String := {}
-  sites : Std.HashMap String Nat := {}
 
 end Vive.Surface.Frame

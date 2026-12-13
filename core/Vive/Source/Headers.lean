@@ -89,11 +89,7 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     return shapes
   return shapes.declare d
 
-private def Scope.catalogSite (s : Scope) (name : String) (line : Nat) :=
-  {s with calls.tables.sites := s.calls.tables.sites.insert name line}
-
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
-  let s := s.catalogSite d.header.words[1]! d.header.number
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let resolve := fun n => ctx.types.getD n n
   let d := {d with header := LocalNames.nameCodes resolve d.header,
@@ -129,7 +125,6 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first
     let source := d.header.words[2]!
-    let s := s.catalogSite source first
     let name := ctx.types.getD source source
     let d := {d with header := {d.header with content := .text ["static","table",name]}}
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
@@ -242,14 +237,6 @@ def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
   | _ => tables
 
-private def Scope.tableSite (s : Scope) (d : Declaration) : Scope :=
-  let sites := Id.run do
-    let "table" :: name :: tail := d.words | return s.calls.tables.sites
-    let sites := s.calls.tables.sites.insert name d.header.number
-    if let [_,"offsets",offsets,_] := tail then return sites.insert offsets d.header.number
-    return sites
-  {s with calls.tables.sites := sites}
-
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
   let starts := RowHead.begins slice
@@ -277,7 +264,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
   if starts ["pub","table"] || (starts ["table"] && !ctx.exportedOnly) then
     let d : Declaration := {header := ctx.line r}
-    let s := s.tableSite d
     return if d.isPrivate then {s with privateTables := addTable s.privateTables d.words}
            else {s with tables := addTable s.tables d.words}
   if isPlaceDeclaration slice then
@@ -303,7 +289,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
   if procHeads.any starts || [["extern"],["pub","extern"],
       ["method"],["pub","method"],["asm","proc"]].any starts then
-    let header := ctx.line r
+    let header ← physicalHeader ctx.typeName? r (ctx.line r)
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
     let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
@@ -331,7 +317,6 @@ def numericTableHead (row : Substring) : Bool :=
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let d := {d with body := s.columnTypes.annotate d.body}
-  let s := s.tableSite d
   let tables ← NumericTables.declare (if d.isPrivate then s.privateTables else s.tables) d
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])

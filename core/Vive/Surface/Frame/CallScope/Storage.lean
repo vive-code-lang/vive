@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
@@ -184,7 +185,7 @@ def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
   (scope.nominals : TypeNames).literal? s.nominals name
 
 def typeName? (s : Callables) : Option TypeLookup :=
-  if s.definitions.isEmpty then none else some s.typeAt?
+  if s.definitions.isEmpty then none else some (Dimension.lookup s.nominals s.typeAt?)
 
 end Callables
 

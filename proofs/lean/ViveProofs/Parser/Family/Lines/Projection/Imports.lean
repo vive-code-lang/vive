@@ -118,11 +118,11 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
   split at ok
   · cases Except.ok.inj ok
     exact ⟨literals,finish none_ literals _⟩
-  obtain ⟨⟨fs,cat,rows⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨⟨fs,cat,_,rows⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   have checked : Books cat.get ∧ Prepared files templates rows := by
-    refine forIn_inv run (fun x => Books x.2.1.get ∧ Prepared files templates x.2.2) ⟨literals,none_⟩ ?_
-    rintro group _ ⟨prev,idx,known⟩ next ⟨books,inputs⟩ step
+    refine forIn_inv run (fun x => Books x.2.1.get ∧ Prepared files templates x.2.2.2) ⟨literals,none_⟩ ?_
+    rintro group _ ⟨prev,idx,issued,known⟩ next ⟨books,inputs⟩ step
     obtain ⟨⟨changes,saved⟩,scan,step⟩ := bind_ok step
     have kept : Prepared files templates saved := by
       refine forIn_inv scan (fun x => Prepared files templates x.2) inputs ?_
@@ -138,7 +138,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
     simp only [pure_bind] at step
     split at step
     · cases Except.ok.inj step; exact ⟨books,kept⟩
-    obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
+    obtain ⟨⟨_,_,_⟩,_,step⟩ := bind_ok step
     obtain ⟨bound,_,step⟩ := bind_ok step
     cases Except.ok.inj step
     refine ⟨?_,kept⟩

@@ -7,8 +7,16 @@ import Vive.Source.LayoutQuery
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
 namespace Vive.Surface
 
-/-- Returning none means the token would capture another file's type. -/
-abbrev TypeLookup := Site → String → Option String
+/-- Resolve a type before joining tokens can erase their different
+    origins. A failed lookup rejects capture from another file. -/
+structure TypeLookup where
+  name? : Site → String → Option String
+  counts : List Token → Except Token (List Token) := Except.ok
+
+instance : CoeFun TypeLookup (fun _ => Site → String → Option String) := ⟨TypeLookup.name?⟩
+
+def TypeLookup.shadow (names : List String) (lookup : TypeLookup) : TypeLookup :=
+  {lookup with name? := fun site n => if names.contains n then some n else lookup site n}
 
 inductive EncodingPart where
   | bits | msb | low | high

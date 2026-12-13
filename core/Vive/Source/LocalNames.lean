@@ -39,7 +39,8 @@ def nameCodes (published : String → String) (header : Line) : Line :=
     if key == name then header else {header with content := .text ("codes" :: key :: tail)}
   | _ => header
 
-abbrev Members := Array (String × Bool)
+/-- Name, visibility and row of each declaration. -/
+abbrev Members := Array (String × Bool × Nat)
 
 structure Inventory where
   nominal : Members := #[]
@@ -55,17 +56,17 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
     let n := name.takeWhile fun c => c.isAlphanum || c == '_'
     return {found with inputs := found.inputs.push n}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
-    return {found with codes := found.codes.push (name,public_)}
+    return {found with codes := found.codes.push (name,public_,site.number)}
   | "table" :: name :: _ :: "offsets" :: offsets :: _ =>
-    return {found with tables := (found.tables.push (name,public_)).push (offsets,public_)}
+    return {found with tables := (found.tables.push (name,public_,site.number)).push (offsets,public_,site.number)}
   | "table" :: name :: _ | "static" :: "table" :: name :: _ =>
-    return {found with tables := found.tables.push (name,public_)}
+    return {found with tables := found.tables.push (name,public_,site.number)}
   | _ =>
     let some name := nominal? site | return found
-    let found := {found with nominal := found.nominal.push (name,public_)}
+    let found := {found with nominal := found.nominal.push (name,public_,site.number)}
     let (hidden,_,kind :: _) := recordModifiers (nominalHeader site.words).2 | return found
     if kind != "variant" then return found
-    return {found with codes := found.codes.push (name,public_ && !hidden)}
+    return {found with codes := found.codes.push (name,public_ && !hidden,site.number)}
 
 def inventory (src : String) :=
   Rows.foldHeaders src (fun (out : Inventory) row =>

@@ -223,6 +223,50 @@ pub fn run() -> result:word
     invoke(files, error="unknown signature")
 
 
+def generated_dimensions(work):
+    # Issued is a private element type and a generated code family.
+    source = """codes Lane = First=7 Last=8 Third=9
+type Issued = u8
+codes Issued = Shared Other
+pub family Grid(Name,Width)
+  codes Issued = Local
+  pub record Name
+    source:u8[Lane.len]
+    reply:u8[Width.len]
+  pub type RowSize = array<u8,Lane::First + Width::First>
+  pub fn extent():word => sizeof<u8[Lane.len + Width.len + Issued.len]>()
+  pub fn agree_fields(row:Name):word => shape(row.source,row.reply)?
+  proc shape in x:array<Issued,Lane.len> y:array<u8,Width.len> n?:word ok = n err =
+    type.size n array<u8,Lane.len + Width.len>
+    return ok
+  end
+  pub proc physical in n?:word ok = n err =
+    type.size n array<Issued,Lane.len + Width.len + Issued.len>
+    return ok
+  end
+"""
+    lib = package(work, "issuer", source)
+    app = package(work, "client", """import issuer (Grid)
+codes Lane = First=2 Last=3
+type Issued = u16
+type Local = u8[Lane.len]
+instantiate Grid(Row,Lane)
+pub fn size() -> row member total octets:word
+  return sizeof<Row>(), sizeof<RowSize>(), extent()?, physical()?
+""", lib.name)
+    assert invoke(app, "run", "--entry", "size")["result"] == [5, 9, 6, 6]
+    definition = lib / "lib.vive"
+    definition.write_text(source.split("\n", 1)[1])
+    invoke(app, error="template's defining scope")
+    definition.write_text(source.replace("First=7 Last=8 Third=9", "First=5"))
+    assert invoke(app, "run", "--entry", "size")["result"] == [3, 7, 4, 4]
+    invoke(lib, "pack", "--no-summaries", "-o", work / "issuer.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('issuer="../issuer"', 'issuer={artifact="../issuer.vpkg"}'))
+    shutil.rmtree(lib)
+    assert invoke(app, "run", "--entry", "size", cache="cold")["result"] == [3, 7, 4, 4]
+
+
 def first_publication(work):
     provider = package(work, "catalog", "signature Options(n:word=8)\n")
     api = package(work, "shelf", "", provider.name)
@@ -277,4 +321,4 @@ fn trim(i:word):word => spare(i)?
 
 if __name__ == "__main__":
     run(public_templates, fragment_lookups, archive_fragments, private_constructor_lookup, public_signatures,
-        first_publication, table_dependencies)
+        generated_dimensions, first_publication, table_dependencies)

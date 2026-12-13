@@ -255,7 +255,7 @@ def bindTypeNames (resolve : TypeLookup) (ts : List Token) : Except Token String
   let mut out := ""
   let mut word := none
   let mut lender := false
-  for token in ts do
+  for token in ← resolve.counts ts do
     let t := if lender then token.unquoted else token.callee.unquoted
     if !lender && (t.text.front.isAlphanum || t.text.front == '_' || t.text == ".") then
       word := some (word.elim t fun root => {root with text := root.text ++ t.text})

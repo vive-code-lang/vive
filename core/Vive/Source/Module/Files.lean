@@ -167,15 +167,14 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
 /-- Nominal identities are required before reading any procedure signature.
     Revisit generated declarations after expanding the source templates. -/
 def Files.dataExports (files : Files) (symbol : String → String → String)
-    (file src : String) : FileExports × FileExports := Id.run do
-  let declared := LocalNames.inventory src
+    (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports := Id.run do
   let key := files.symbolFor symbol file
   let localKey := if !files.owners.contains file then key else
     let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
     let label := "@" ++ relativeImport file root ++ "#"
     fun n => key (label ++ n)
   let select := fun (members : LocalNames.Members) =>
-    members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible) =>
+    members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible,_) =>
       if visible then (own.insert n (key n),pub.insert n (key n)) else (own.insert n (localKey n),pub)
   let (ns,publicNames) := select declared.nominal
   let (cs,publicCodes) := select declared.codes
@@ -205,7 +204,7 @@ def Files.bindFileNames (files : Files)
   let mut declarations : ExportIndex := {}
   let mut published : ExportIndex := {}
   for (file,src) in files.texts do
-    let (own,public_) := files.dataExports symbol file src
+    let (own,public_) := files.dataExports symbol file (LocalNames.inventory src)
     declarations := declarations.insert file own
     published := published.insert file public_
   files.bindExports declarations published

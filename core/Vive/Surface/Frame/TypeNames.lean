@@ -77,7 +77,7 @@ def declared? (d : Source.Declaration) : Option String := do
   return if kind == "domain" then name.takeWhile (· != '=') else Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
-  {bindings := s.bindings.erase name}
+  {s with bindings := s.bindings.erase name}
 
 def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   if env.isEmpty || !name.contains '<' then return env
