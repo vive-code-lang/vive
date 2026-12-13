@@ -83,7 +83,7 @@ private theorem marked (valid : Schema g) (src : Input s) (h : Declared.Formal k
     split at tag
     next fallback =>
       obtain ⟨_,read,_⟩ := tag
-      exact ((Syntax.literal fallback).seq (textual valid (src.span n.span.1).advance read)).right.present
+      exact ((Syntax.literal fallback).seq (textual valid read)).right.present
     next =>
       split at tag
       next capture =>

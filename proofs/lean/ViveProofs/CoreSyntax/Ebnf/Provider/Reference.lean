@@ -13,11 +13,11 @@ def providerRules (r : Reference md) : Provider.Rules r.rules := ⟨r.providers,
 def readProvider (r : Reference md) (line : Vive.Source.Line) :
     Result {b : ForeignBinding // Provider.Declaration r.rules line.words b} :=
   if head : Provider.starts line.words then
-    match parsed : (File.header line).foreignBinding with
+    match parsed : (Provider.declared line).foreignBinding with
     | .error reason => .error reason
     | .ok b =>
       if roles : Provider.valid b then
-        .ok ⟨b,(r.providerRules.declaration_iff (d := File.header line) rfl).mp ⟨head,parsed,roles⟩⟩
+        .ok ⟨b,(r.providerRules.declaration_iff line).mp ⟨head,parsed,roles⟩⟩
       else .error "expected a declaration name, native target and well-formed provider annotations"
   else .error "expected a trusted foreign declaration"
 

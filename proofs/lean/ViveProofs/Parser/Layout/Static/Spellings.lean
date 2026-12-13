@@ -96,11 +96,11 @@ theorem namedMember (g : Frame.CodeGroup) (fit : Fits n)
 inductive BindingValue (books : Frame.DeclarationFamily.BookSource) (path : String)
     (ts : Array Token) (site : Site) : Int → String → Prop
   | word (plain : nameOf? ts = none) (read : NamedValue books path ts site n) :
-      BindingValue books path ts site n (toString n)
+      BindingValue books path ts site n.number n.spelling
   | name (form : NameOf ts family start) (tag : NamedValue books path (ts.extract start (ts.size-1)) site n)
       (loaded : books.get = .ok codes) (scope : codes.group? family.text = some g)
-      (lookup : g.spelling? (toString n) = some text) :
-      BindingValue books path ts site n text
+      (lookup : g.spelling? (toString n.number) = some text) :
+      BindingValue books path ts site n.number text
 
 theorem BindingValue.fits (h : BindingValue books path ts site n text) : Fits n := by
   cases h with
@@ -142,7 +142,7 @@ theorem computed_iff :
     initializer supplies an unsigned word or the member named by that word. -/
 def Initializer (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token)
     (site : Site) (text : String) :=
-  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+  if ts.size == 1 && Vive.Core.ByteLiterals.quoted ts[0]!.text then
     text = ts[0]!.text ∧ ∃ bytes, Grammar.ByteLiterals.Literal text bytes
   else ∃ n, Fits n ∧ BindingValue books path ts site n text
 

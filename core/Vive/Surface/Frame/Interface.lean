@@ -20,6 +20,7 @@ def indented (file : Option String) (source : String) (first : Nat) (scope : Hea
         tokens := tokens.push (prior.toSite.token (if prior.line == first then "{" else ";"))
     tokens := tokens.push t
   if tokens.back?.any (·.line == first) then tokens := tokens.push (ts.back!.toSite.token "{")
+  else tokens := tokens.push (ts.back!.toSite.token ";")
   tokens := (tokens.push (ts.back!.toSite.token "}")).push ts.back!
   let run := do parse file (← Surface.accept "private") scope <* Surface.expect "<eof>"
   return (← Pass.finish run {path,tokens}).1
@@ -133,7 +134,7 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
     rows := rows.push (member :: fields)
     let worker := "_indirect_" ++ Identifier.component receiver ++ "_" ++ member
     let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]
-    let header := ["private","foreign","trusted","nounwind","noescape","proc",worker,"vtable",member] ++ proc.frameWords
+    let header := ["private","extern","vtable","noescape","proc",worker,"=",member] ++ proc.frameWords
     methods := methods.push {proc with header := {proc.header with content := .text header}}
     methods := methods.push (binding d.header (name ++ "_" ++ member) types worker)
   let vis := if d.isPrivate then ["private"] else []
@@ -142,7 +143,7 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
 
 def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do
   match d.words with
-  | "foreign" :: _ =>
+  | "extern" :: _ =>
     let decl ← d.mapCallback fun target => do
       let target := calls.nominals.shadow d.procedure.get!.name |>.call target
       let resolved := (calls.memberTarget? target).getD target

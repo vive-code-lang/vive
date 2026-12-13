@@ -22,14 +22,12 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
-/-- A result can acquire a fresh name. A live input needs a visible
-    place or a default supplied by its declaration. -/
+/-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def forwardRole (site : Token) (key : String) (live : Bool)
-    (place : String → α) (fallback? : String → Option α) (label : String → String := id) : Compile α :=
+    (place : String → α) (label : String → String := id) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
   else do
-    if live && !(← get).cursor.hasPlace key then
-      (fallback? key).elim (problem site (ForwardError.message (label key) .missing)) pure
+    if live && !(← get).cursor.hasPlace key then problem site (missingPlace (label key))
     else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
@@ -39,7 +37,7 @@ def forwardActuals (site : Token) (args : List String) (fields : List β)
   expandRangeM site args fields (· == "..") fun _ omitted => do
     let physical := (← get).logical.isNone
     omitted.mapM fun field =>
-      forwardRole site (key field) (physical || live field) id (fun _ => none)
+      forwardRole site (key field) (physical || live field) id
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

@@ -258,6 +258,14 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     return windowResult "span.open" .span
   | t => sequenceWindow? t target edit writable
 
+/-- Separate a checked grant from an invocation that handles refusal
+    locally or changes the incoming frame on that exit. -/
+def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option (String × String) := do
+  let target := f.type.bind s.storageType?
+  let edit := (target <|> s.storageType? src).any Core.Ty.isExclusiveView
+  let (op,ty) ← s.window? src edit f.type
+  return (op,(target.filter Core.Ty.isWindow).elim ty (·.spelling))
+
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
@@ -325,10 +333,9 @@ end Callables
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
-    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {}) : Option ValueNames :=
   let find := fun root =>
-    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+    shapes.placeType? types (bindings.getD root root) <|>
       shapes.indexedAliasType? aliases root
   let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
     if let .field name := access then guard (shapes.selectedNames.contains name)

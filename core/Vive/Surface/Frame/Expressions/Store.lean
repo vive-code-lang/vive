@@ -60,7 +60,7 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
       let used ← match action with
         | .read root op => do
           let field ← name
-          let n ← bindLocal field format.valueType
+          let n ← outputPlace field format.valueType
           if cursor == some n then problem field "the cursor and field destination must be distinct"
           discard <| packedRead field.toSite format.precision (some n) fun bits =>
             emit field.toSite [op,bits,root,index,format.raw,"?"]
@@ -257,7 +257,7 @@ def store : Compile Unit := do
   let t ← peek
   let target ← syntaxP (valueExpression 12)
   if target.indexedMethodCall then
-    invokeExpression target
+    discard <| expressionValue target
     expect ";"
     return
   let lhs := match target with | .propagate _ p => p | _ => target
@@ -268,10 +268,8 @@ def store : Compile Unit := do
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs
   let lhs := (← fixedPacket? lhs).getD lhs
   let .index parent site index := lhs | do
-    let n ← placeToken t lhs
-    let value := Surface.Parser.updated op lhs rhs
-    let dst ← if op.isSome then assignmentPlace n value else writablePlace n
-    expressionTo dst value
+    let dst ← writablePlace (← placeToken t lhs)
+    expressionTo dst (Surface.Parser.updated op lhs rhs)
   let cell ← packedIndex? parent index
   let endian := cell.bind (·.order?)
   let index := cell.elim index (·.pos)

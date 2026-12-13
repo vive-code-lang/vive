@@ -67,7 +67,7 @@ fill:
   mul rank i 17
   add rank rank 3
   call make_item rank data else bad_make_item
-  call set_insert<owner> table data inserted else bad_insert
+  call set_insert_if_absent<owner> table data inserted else bad_insert
   drop inserted
   add i i 1
   jump fill

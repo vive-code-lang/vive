@@ -138,9 +138,7 @@ private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : S
     header := withoutPosition d.header
     body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
-    missingCalls? := none
-    missingTypes? := none
-    memberLookups? := none }
+    missingCalls? := none}
 
 /-- An opening may add names to completion at a label. Preserve every
     previously visible name and physical place at that label. -/
@@ -206,7 +204,7 @@ private abbrev HeaderReader := Source.Rows.Row → Except String Header
     earlier procedure maps in the closure would copy them on each insertion. -/
 private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : HeaderReader :=
   let names : Source.Headers.Scope := {defaults := s.defaults, signatures := s.signatures, qualifier := s.qualifier,
-                                        privateTypes := s.privateTypes, codeNames := s.codeNames, receiver? := s.receiver?}
+                                        privateTypes := s.privateTypes, codeNames := s.codeNames}
   fun row => do
     let (_, .logical h) ← ctx.logical names row | throw "Expected a logical function header."
     return h
@@ -337,7 +335,7 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
   let parsers ← readers ctx inputs prepared inputText plans
-  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.initialShapes imports prepared}}
+  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.shapes}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := match prepared.headers[row.number]? with

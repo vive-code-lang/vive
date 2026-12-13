@@ -28,7 +28,7 @@ class NumericPredicates(PackageCase):
                                  ([1,256], {'status': 'trap'})]:
             self.assertEqual(request('run', **program.fields, entry='run', inputs=inputs)['observation'], expected)
         with workspace() as root:
-            (root/'vive.toml').write_text('[package]\nname="test"\nversion="1"\n'
+            (root/'vive.toml').write_text('[package]\nlanguage="1"\nname="test"\nversion="1"\n'
                 '[[module]]\nname="widths"\nsurface=["widths.vive"]\n')
             for scheme in (source, source.replace('pub less', 'less')):
                 (root/'widths.vive').write_text(scheme)
@@ -64,7 +64,7 @@ class NumericPredicates(PackageCase):
             program = load(root/'app.vive')
             self.assertEqual(request('run', **program.fields, entry='run', inputs=[7])['observation']['value'], 12)
             self.assertEqual(request('run', **program.fields, entry='run', inputs=[256])['observation']['status'], 'trap')
-            (root/'vive.toml').write_text('[package]\nname="test"\nversion="1"\n'
+            (root/'vive.toml').write_text('[package]\nlanguage="1"\nname="test"\nversion="1"\n'
                 '[[module]]\nname="app"\nsurface=["app.vive"]\n'
                 '[[module]]\nname="conv"\nsurface=["conv.vive"]\n')
             self.assertEqual(self.invoke(root, 'run', root, '--entry', 'app.run', '--inputs', '7')['result'], 12)

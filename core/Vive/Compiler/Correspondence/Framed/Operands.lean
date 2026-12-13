@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.Framed.Selections
 import Vive.Source.Float
 import Vive.Surface.Bounds
 import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Projection
 import Vive.Surface.Host.Path
@@ -146,8 +147,13 @@ where
     | a :: args => ((Surface.Frame.decimalAtom? a).isSome || contextualFloat ctx a) && all args
 
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
-  if (Surface.comparison? op.text).isSome then return "word"
-  return (← read).source.environment.shapes.operandType a b (← lhs) (← rhs) (Surface.Frame.commonArithmetic op.text)
+  if Surface.Frame.predicateSyntax (.binary op a b) then return "bool"
+  if (Surface.IntegerOp.shift? op.text).isSome then return ← lhs
+  let left ← lhs
+  let right ← rhs
+  let shapes := (← read).source.environment.shapes
+  if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
+  return shapes.operandType a b left right (Surface.Frame.commonArithmetic op.text)
 
 def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)) := do
   unless Windows.entire first count do return none
@@ -157,6 +163,7 @@ def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)
   return some (p,elem)
 
 def typeFor : Expr → Read String
+  | .boolean .. => pure "bool"
   | .propagate _ e => typeFor e
   | e@(.window x _ i n) | e@(.unary { text := "edit", .. } (.window x _ i n)) => do
     if let some (_,elem) ← arrayField? x i n then
@@ -167,6 +174,7 @@ def typeFor : Expr → Read String
       | throw "expected a contiguous sequence"
     return ty
   | e@(.unary op arg) => do
+    if op.text == "!" then return "bool"
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
@@ -198,11 +206,12 @@ def typeFor : Expr → Read String
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
+    if Surface.Frame.predicateSyntax e then return "bool"
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let [_,a,b] := args | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
-      return (shapes.selectionType? true a b (← typeFor a) (← typeFor b)).getD "word"
+      return shapes.choiceType a b (← typeFor a) (← typeFor b)
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if (floatIntrinsic? (← read) target).isSome then return ← floatFor args
@@ -486,14 +495,6 @@ def projection (e : Expr) (target : Option String) : Read String := do
 
 abbrev mayWrite := Surface.Frame.mayEdit
 
-private def aliasesPlace : Expr → Bool
-  | .name t => !t.isDecimal
-  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
-  | .field .. => true
-  | .propagate _ a => aliasesPlace a
-  | .call n _ => Surface.Frame.wordConstructor n.text
-  | _ => false
-
 def Context.isScalar (c : Context) (ty : String) : Bool :=
   c.source.environment.shapes.isScalar ty (c.source.body.logical.bind (·.floatParam))
 
@@ -535,10 +536,11 @@ def resultSlot (site : Site) (ty : String) (scratch := false) : Read String := d
     validator checks stability over the entire intervening expression. -/
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
   let start := (← get).program.commands.size
-  if needed && aliasesPlace e then
+  let ctx ← read
+  if needed && Id.run (ctx.source.environment.shapes.namesScalar (pure ∘ resolveTarget ctx) e) then
     if let some ty ← scalarType? src then
       let saved ← temporary ty
-      effect e.site (if (← read).source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
+      effect e.site (if ctx.source.environment.shapes.isWord ty then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
 
@@ -581,7 +583,7 @@ def readInteger (site : Site) (dst src : String) (r : Surface.Frame.IntegerRead)
 
 def castInto (site : Site) (dst src : String) : Read Unit := do
   let ctx ← read
-  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst)
+  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst) true
   readInteger site dst src r
 
 end Vive.Compiler.Correspondence.Framed

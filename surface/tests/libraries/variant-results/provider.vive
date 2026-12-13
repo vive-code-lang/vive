@@ -1,15 +1,23 @@
 import ../../../../core/std/btree_set.vive
 
-# Real collection result, including a displaced key when both inputs compare equal.
+# Materialize either exit for the caller to inspect after another operation.
+sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
 proc replace_key in resident:word candidate:word choice?:BTreeSetReplace<word> ok = choice err =
   locals set:BTreeSet<word> first:word next:word
   call btree_set_init<word> set 4 ?
   set first resident
   call btree_set_try_insert<word> set first else failed
   set next candidate
-  call btree_set_replace<word> set next choice else failed
+  match call btree_set_replace<word> set next else refused with None -> inserted | Some next -> displaced
+inserted:
   drop set
-  return ok
+  return choice Inserted
+displaced:
+  drop set
+  return choice Displaced next
+refused:
+  drop set
+  return choice Refused next
 failed:
   drop set
   return err

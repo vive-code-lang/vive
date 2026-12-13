@@ -83,8 +83,8 @@ private def mixedProvider : IO Unit := do
   unless result.word == some 4 do throw (IO.userError "ignored selected UTF-8 provider")
   let texts := src.texts.map fun (path,text) =>
     (path, if path.endsWith "/refuse.vive" then text.replace "valid = 0" "valid = 1" else text)
-  let raw : Source.Files := {texts,lexicalTexts := src.lexicalTexts,dependencies := src.dependencies}
-  let changed ← IO.ofExcept (raw.restore src.surfaceCaptures.toArray)
+  let raw : Source.Files := {texts,dependencies := src.dependencies}
+  let changed ← IO.ofExcept (raw.bindFrameImports)
   discard <| IO.ofExcept (Compiler.fromFiles changed)
   for name in ["valid","present"] do
     let (graph,named) ← IO.ofExcept (p.prepareRoots name)
@@ -190,9 +190,9 @@ private def specialized : IO Unit := do
         throw (IO.userError "accepted reversed field offsets")
 
 private def providerJoin := "module arms;
-extern c threadsafe noescape zero(edit dst:mutbytes) = ff_zero;
+extern c threadsafe noescape fn zero(edit dst:mutbytes) = ff_zero;
 pub fn joined(edit left:mutbytes,edit right:mutbytes) {
-  if try parallel zero(left) | zero(right) {} else { fail; }
+  if try invoke parallel zero(left) | zero(right) {} else { fail; }
 }"
 
 /-- Toggling total dispatch changes which workers start when admission

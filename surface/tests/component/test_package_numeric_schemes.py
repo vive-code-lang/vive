@@ -102,7 +102,7 @@ class PackageNumericSchemes(PackageCase):
     def test_zero_argument_scheme_uses_the_explicit_caller_contract(self):
         row = json.loads((PACKET / 'ZERO.json').read_text())
         with workspace() as root:
-            (root / 'vive.toml').write_text('[package]\nname="zero_scheme"\nversion="1"\n'
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="zero_scheme"\nversion="1"\n'
                 '[[module]]\nname="zero_scheme"\nsurface=["source.vive"]\n'
                 '[exports]\n"zero_scheme.run"="vive_zero_scheme"\n')
             for treatment in ('control', 'candidate'):
@@ -173,12 +173,12 @@ class PackageNumericSchemes(PackageCase):
         with workspace() as root:
             lib = root / 'library'
             lib.mkdir()
-            (lib / 'vive.toml').write_text('[package]\nname="orders"\nversion="1"\n'
+            (lib / 'vive.toml').write_text('[package]\nlanguage="1"\nname="orders"\nversion="1"\n'
                 '[[module]]\nname="std.order"\nsurface=["order.vive"]\n')
             shutil.copyfile(ROOT / 'surface/std/order.vive', lib / 'order.vive')
             self.invoke(root, 'pack', lib, '--no-summaries', '-o', root / 'order.vpkg')
             shutil.rmtree(lib)
-            (root / 'vive.toml').write_text('[package]\nname="users"\nversion="1"\n'
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="users"\nversion="1"\n'
                 '[dependencies]\norders={artifact="order.vpkg"}\n'
                 '[[module]]\nname="order_client"\nsurface=["client.vive"]\n')
             shutil.copyfile(ROOT / 'surface/tests/stdlib/order/client.vive', root / 'client.vive')

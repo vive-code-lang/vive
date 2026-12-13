@@ -7,12 +7,26 @@ def declaration_name(spelling):
     return spelling.partition("<")[0]
 
 
+def caller_signature(signature, frames):
+    s = dict(signature)
+    frame = frames.get(s["name"], {})
+    if logical := frame.get("logical"):
+        s["logicalCall"] = logical
+    if frame and s["linkageOrigin"] is not None:
+        # Module workers number their physical slots. Named arguments and
+        # forwarding still bind against the published source entry.
+        s["sourceEntry"] = frame["entry"]
+    for field in ("body", "labels", "locals", "location", "cold"):
+        s.pop(field, None)
+    s["args"] = [dict(a, location=None) for a in s["args"]]
+    return s
+
+
 def contract_index(image):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
     frames = {}
-    providers = {}
     selected_fields = {}
     field_defaults = {}
     vocabulary = []
@@ -27,8 +41,6 @@ def contract_index(image):
                 if words[0] != "private":
                     name = declaration_name(proc["name"])
                     frames[name] = proc["frame"]
-                    if method := proc["frame"].get("providerMethod"):
-                        providers.setdefault(method, set()).add("proc/" + name)
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
@@ -42,15 +54,9 @@ def contract_index(image):
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
         if "clobbersFP" not in m["abi"]:
             raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
-        s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
+        s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
-        frame = frames.get(s["name"], {})
-        if logical := frame.get("logical"):
-            s["logicalCall"] = logical
-        for field in ("body", "labels", "locals", "location", "cold"):
-            s.pop(field, None)
-        s["args"] = [dict(a, location=None) for a in s["args"]]
         obligations = [[u["goal"], u.get("selectedBody")] for u in m["requirements"]]
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
@@ -65,12 +71,9 @@ def contract_index(image):
         if name in field_defaults:
             r = dict(r, fieldDefaults=field_defaults[name])
         index["type/" + name] = r
-    for method, candidates in providers.items():
-        if public := sorted(candidates & index.keys()):
-            index["provider/" + method] = public
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
-    index["vocabulary"] = vocabulary + image["slices"]
+    index["vocabulary"] = vocabulary + [dict(s, source=caller_signature(s["source"], frames)) for s in image["slices"]]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
         index["module/" + name] = module
@@ -124,7 +127,7 @@ def archive_revisions(image, revision):
 def declaration_versions(index, old, revision):
     """Track what expansion, native layout and source diagnostics can each observe."""
     def declarations(api):
-        return {k for k in api if not k.startswith(("proc/", "impl/", "provider/"))}
+        return {k for k in api if not k.startswith(("proc/", "impl/"))}
 
     def fields(record):
         if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):

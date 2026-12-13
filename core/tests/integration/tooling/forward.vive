@@ -17,7 +17,7 @@ fn relay(first:&word, second:word) -> result:word
 struct Row count:u8
 fn length(row:Row, terminated:word) -> size:word
   if terminated
-    n = word(row.count)
+    n := word(row.count)
     n += 1
     return n
   size = word(row.count)
@@ -34,7 +34,7 @@ fn count_next(row:Row, narrow:word) -> size:word
     count := ..row
     count += 1
     return word(count)
-  count = word(row.count)
+  count := word(row.count)
   count += 1
   return count
 

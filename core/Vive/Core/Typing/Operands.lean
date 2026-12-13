@@ -279,6 +279,12 @@ def Shape (g : Env) : Op → Prop
   | .hashRef d a => g.ty d = .word ∧ (g.ty a matches .ref _)
   | .equal a b => g.ty a = g.ty b
   | .compareKeys d a b => g.ty d = .word ∧ g.ty a = g.ty b
+  | .openInteger d fn args literals =>
+    let source := g.ty (args.head?.getD d)
+    ((g.ty d matches .var _) ∨ (source matches .var _)) ∧
+    (if fn.compares then g.ty d = .boolean else (g.ty d).admitsInteger) ∧
+    source.admitsInteger ∧ (fn.compares ∨ fn == .cast ∨ fn == .bits ∨ source = g.ty d) ∧
+    args.length + literals.length = (if fn.unary then 1 else 2) ∧ ∀ i ∈ args, g.ty i = source
   | .call name ts args ws => Found (g.callee name) (fun q => Application g q ts args ws)
 
 instance : Decidable (Shape g op) := by unfold Shape; split <;> infer_instance

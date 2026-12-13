@@ -6,8 +6,10 @@ import Vive.Surface.Frame.Codes
 namespace Vive.Surface.Frame
 
 def variantHead (slice : Substring) : Bool :=
-  [["variant"],["private","variant"],["sealed","variant"],
-    ["mobile","variant"],["private","mobile","variant"]].any (Source.RowHead.begins slice)
+  let slice := (Source.RowHead.after? slice "pub").getD slice
+  let slice := (["opaque","sealed","private"].findSome? (Source.RowHead.after? slice)).getD slice
+  let slice := (Source.RowHead.after? slice "mobile").getD slice
+  Source.RowHead.begins slice ["variant"]
 
 /-- Case ordinals are a dense code family. All three header readers use the
     same arm order as Core's match. An explicit family retains its values. -/

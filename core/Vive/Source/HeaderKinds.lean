@@ -14,21 +14,41 @@ def fileGroupDirective (row : Substring) : Bool :=
   startsWord row "imports" || startsWord row "providers" || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
-  RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
+  RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
 def Bodies.isSignatureDeclaration (s : Substring) :=
   RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
 
-def Bodies.assemblyWords := ["private","asm","fn"]
+def Bodies.assemblyWords := ["asm","fn"]
+
+/-- Source visibility is explicit. Internal declarations carry a marker
+    on private members so generated and authored workers link alike. -/
+def visibilityWords : List String → List String
+  | "pub" :: rest => rest
+  | words => "private" :: words
+
+def usesPublicMarker (words : List String) :=
+  words.head?.any (["proc","method","extern","asm","ambient","table"].contains ·) ||
+    words.take 2 == ["policy","proc"]
+
+def visibleHeader (words : List String) :=
+  let bare := if words.head?.any (["pub","private"].contains ·) then words.tail else words
+  if usesPublicMarker bare then visibilityWords words else words
+
+def sourceHeader (words : List String) :=
+  if words.head? == some "private" && usesPublicMarker words.tail then words.tail
+  else if usesPublicMarker words then "pub" :: words else words
+
+def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
 
 namespace Headers
 
-def physicalHeads :=
+def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-   ["frame"],["method"],["private","method"],["import","proc"]]
+   ["asm","proc"],["ambient","fn"],["table"],["private","table"],
+   ["frame"],["method"],["pub","method"],["import","proc"]]
 
-def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","struct"]
+def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
 
 /-- At the start of a field row, write these names with explicit types
     so an indented declaration cannot become a group of bare names. -/
@@ -52,31 +72,20 @@ end Vive.Surface.Frame.Interface
 
 namespace Vive.Surface.Frame
 
-def placeKeywords := ["fn","signature","extern","host","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
+def placeKeywords := ["fn","signature","extern","host","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
 
 end Vive.Surface.Frame
 
 namespace Vive.Source.Bodies
 
-def ambientWords := ["private","ambient"]
-
-/-- A declaration introducer keeps its existing meaning after `private`.
-    An ordinary function name can follow the visibility modifier directly. -/
-private def introducers := Std.HashSet.ofList (Headers.physicalHeads.flatten ++ Headers.fieldWords ++
-  Surface.Frame.placeKeywords ++ assemblyWords ++ ambientWords)
-
-def implicitName (name : String) := Identifier.valid name && !introducers.contains name
+def ambientWords := ["ambient","fn"]
 
 def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 
-def shortHead (s : Substring) :=
-  (RowHead.after? s "private").any fun rest => implicitName (rest.takeWhile namePart).toString
-
-def privateHead (s : Substring) := RowHead.begins s ["private","fn"] || shortHead s
+def privateHead (s : Substring) := RowHead.begins s ["fn"]
 
 def functionHead (s : Substring) :=
-  RowHead.begins s ["fn"] || privateHead s ||
-    RowHead.begins s ["pub","fn"] || RowHead.begins s ["policy","fn"]
+  privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
 
 def logicalHead (s : Substring) :=
   functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)

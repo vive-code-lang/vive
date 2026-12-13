@@ -55,13 +55,28 @@ def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Tok
 def namedBody (tail : Array Token) : Array Token :=
   tail.modify 0 fun t => if t.text == "=>" then { t with text := "=" } else t
 
+/-- A qualified signature occupies one group. Keep the root's location
+    and count the suffix tokens so the caller retains its own body. -/
+def signaturePath (root : Token) (tail : List Token) (used := 0) : Token × Nat :=
+  match tail with
+  | dot :: field :: rest =>
+    if dot.text == "." then
+      signaturePath {root with text := root.text ++ "." ++ field.text} rest (used+2)
+    else (root,used)
+  | _ => (root,used)
+
+def signatureAt (tokens : Array Token) (i : Nat) :=
+  if tokens[i+1]?.any (·.text == ".") then
+    signaturePath tokens[i]! (tokens.extract (i+1) tokens.size).toList
+  else (tokens[i]!,0)
+
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
-  let site := tokens[i+1]!
+  let (site,suffix) := signatureAt tokens (i+1)
   let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
   if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
     failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
-  return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2) tokens.size)
+  return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2+suffix) tokens.size)
 
 namespace InputGroup
 
@@ -75,7 +90,7 @@ def contents (sig : Array Token) : List Token :=
 
 def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
   ts[1]?.any (·.text == ":") ||
-    ts.head?.any fun name => defaults.named.contains name.text && !(groupTokens? table defaults name).isSome
+    ts.head?.any fun name => defaults.named.contains name.text && !(groupTokens? table defaults (signaturePath name ts.tail).1).isSome
 
 def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
   unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
@@ -94,13 +109,16 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
     if depth == 0 && t.text == ")" then return t :: ts
     if start && t.text == ".." then
       if let root :: sep :: name :: rest := ts then
-        if sep.text == ":" && (groupTokens? table defaults name).isSome then
-          let sig ← item path table defaults name rest
-          return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false rest)
+        if sep.text == ":" then
+          let (site,n) := signaturePath name rest
+          if (groupTokens? table defaults site).isSome then
+            let sig ← item path table defaults site (rest.drop n)
+            return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false (rest.drop n))
       unless opening table defaults ts do
         let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-        let sig ← item path table defaults name rest
-        return contents sig ++ (← scan path table defaults 0 false rest)
+        let (site,n) := signaturePath name rest
+        let sig ← item path table defaults site (rest.drop n)
+        return contents sig ++ (← scan path table defaults 0 false (rest.drop n))
     return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
 termination_by xs => xs.length
 
@@ -189,9 +207,9 @@ def decorate (prepared : Prepared) (h : Header) : Header :=
   {h with declaration := {h.declaration with header,peer? := prepared.peer?,wordArithmetic := prepared.mode,arithmeticColumn := prepared.column}}
 
 def asForeign (provider : Provider) (h : Header) : Header :=
-  let vis := if provider.exported then [] else ["private"]
-  let words := vis ++ ["foreign","trusted"] ++ provider.contract ++
-    ["proc",h.declaration.procedure.get!.name] ++ provider.target ++ h.declaration.header.words.drop 2
+  let vis := if h.declaration.isPrivate then ["private"] else []
+  let words := vis ++ ["extern"] ++ provider.contract ++
+    ["proc",h.declaration.procedure.get!.name,"="] ++ provider.target ++ h.declaration.words.drop 2
   {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do
@@ -205,7 +223,7 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     (shared : Array Token := #[]) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults (input[0]?.any (·.text == "pub"))) {path,tokens}).1
   completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
 
 /-- The lexical type pass has already run for published inputs. -/
@@ -237,7 +255,7 @@ def Header.hides (h : Header) (outer : Source.InputGroups) (name : String) : Boo
 def localHeader (path : String) (file : Option String) (scope : HeaderScope)
     (fn : Token) (worker : String) (params : Array Token) :=
   let t := fn.toSite.token
-  parseTokens path file (#[t "private", fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
+  parseTokens path file (#[fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do

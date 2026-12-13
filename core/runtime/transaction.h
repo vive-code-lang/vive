@@ -12,12 +12,12 @@ static unsigned vive_txn_applied;
 static const char *vive_txn_receipt;
 
 static bool vive_txn_poll(void) {
-    return !vive_cancel;
+    return !vv_rt_cancel;
 }
 
 static bool vive_txn_submit(void) {
-    if (vive_delivered) ++vive_txn_applied;
-    return vive_delivered && vive_ack;
+    if (vv_rt_delivered) ++vive_txn_applied;
+    return vv_rt_delivered && vv_rt_ack;
 }
 
 static bool vive_txn_reconcile(void) {

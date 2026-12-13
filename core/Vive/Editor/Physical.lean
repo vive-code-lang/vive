@@ -277,16 +277,13 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
 def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
   let row := doc.row call.origin.number
   let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
-  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else Surface.Frame.Logical.explicitHeader row
+  let row := if row[0]?.any (fun t => t.text == "asm" || t.text == "ambient") then row.eraseIdx! 0 else row
   if row[0]?.any (·.text == "extern") then
     let words := Surface.Frame.rowTemplate row
-    -- Provider modifiers are optional. Their reader expects a concrete
-    -- identifier immediately after the last modifier.
-    let modes := words.map fun t => if t.text.contains '{' then {t with text := target} else t
-    let i := if words[1]?.any (·.text == "c") then (Surface.Frame.Logical.providerMode modes).1 else 2
-    if let some t := words[i]? then return t.text
+    if let some i := Surface.Frame.Logical.providerHead? words then
+      if let some t := words[i+1]? then return t.text
   let i := Surface.Frame.Logical.nameIndex row
-  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "ambient") && row[i]?.any (·.column ≥ call.origin.column) then
+  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "proc") && row[i]?.any (·.column ≥ call.origin.column) then
     let (stop,t) := Surface.Frame.Template.entry row i
     unless row[stop]?.any (·.text == ".") do return t.text
   return (call.frame.member.map (·.name)).getD target
@@ -360,12 +357,6 @@ private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
   let file := idx.doc.fileScope
   let calls := idx.calls
-  -- A wildcard supplies an unambiguous name absent from the current scope.
-  for group in calls.localTargets.prefixes do
-    for (key,s) in idx.family group do
-      if idx.globals.contains s.name then continue
-      let .ok (selected,_) := calls.prefixTarget {} default s.name | continue
-      if selected == key then aliases := aliases.push ⟨s,file⟩
   let mut stop := file.end
   for (line,qualifier) in idx.doc.namespaces.reverse do
     let start : Position := ⟨line-1,0⟩
@@ -442,19 +433,18 @@ def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
   return idx.importSites imports
 
 def physical (doc : Document) (files : Std.HashMap String String)
-    (graph : Option Surface.ModuleGraph := none) (library? : Option _root_.System.FilePath := none) : IO Index := do
+    (library? : Option _root_.System.FilePath := none) : IO Index := do
   let providers ← Surface.ModuleGraph.providerPaths library?.toList files
-  let (input,values) ← Source.loadEntry doc.path files.toList graph providers
+  let input ← Source.loadEntry doc.path files.toList providers
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
-  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
-    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
+  let locals := if !names.imports.isEmpty then
+    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) false else #[]
   let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
+  let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries
-  let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
     | .ok modules => pure modules

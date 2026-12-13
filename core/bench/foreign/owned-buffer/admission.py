@@ -28,7 +28,7 @@ def check(core,work,source,run):
                       ('bytes','foreign byte views require noescape'),
                       ('buffer<buffer<word>>','words or owned word buffers')]:
         path=work/('bad-type-'+str(len(rejected))+'.vive')
-        path.write_text('private foreign trusted nounwind proc raw c vive_bad in x:'+ty+' ok = err =\n')
+        path.write_text('extern c proc raw = vive_bad in x:'+ty+' ok = err =\n')
         refuse(ty,[vive,'check',path],reason)
     cross="""
 proc crossed in a:slice<word> b:slice<word> q:Pending<Submitted>@a event:Receipt<Target>@b data?:buffer<word> n?:word er?:word done?:Settled@a ok a b data n er done err a b q
@@ -43,7 +43,7 @@ end
     bad=work/'other-route.vive';bad.write_text(body+cross)
     refuse('other-route',[vive,'check',bad],'scoped record belongs to a different view')
     source_word=work/'word-provider.vive'
-    source_word.write_text('''private foreign trusted nounwind proc other c vive_provider_publish in x:word gen:word handle?:word ok gen handle err x gen
+    source_word.write_text('''extern c proc other = vive_provider_publish in x:word gen:word handle?:word ok gen handle err x gen
 proc choose in x:word gen:word result?:word ok gen result err x gen
   call other x gen result ?
   return ok

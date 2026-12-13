@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Expressions
 import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Statements.Bindings
 import Vive.Surface.Frame.Statements.Match
+import Vive.Surface.Frame.Statements.Tasks
 
 /-! Elaborate procedure bodies. A lexical block joins structured control,
     typed place bindings, calls, match arms and refusal handlers. -/
@@ -136,22 +136,11 @@ private def withBlock (contents block : Compile Unit) : Compile Unit := do
     return
   openPlace contents
 
-private def procedureStatement? (head : Token) : Compile Bool := do
-  let s ← get
-  let last? := if s.logical.any (·.success == [anonymousResult]) then Logical.Terminal.outerStop? s.cursor.tokens else none
-  let direct := fun name => do
-    let target ← callTarget name
-    if ← hasCall target then return some (s.calls.get! target)
-    return none
-  let member := fun t => do return (← receiverCall? t #[]).map (·.callee)
-  let some role ← callRole? s.cursor s.shapes s.calls last? direct member | return false
-  if role matches .result then
-    let some exits := s.logical | return false
-    logicalExit (head.toSite.token "return") exits
-  else if ← role.physical then operation
-  else
-    invokeExpression (← syntaxP valueExpression)
-    expect ";"
+private def procedureStatement? : Compile Bool := do
+  let some call ← logicalCall? | return false
+  unless ← accept ";" do
+    problem (← peek) "use 'invoke' with an explicit call continuation"
+  discard <| Expressions.evaluator.callResults call none
   return true
 
 /-- Resolve implicit scalar modes after imported aliases and local formals
@@ -205,6 +194,9 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
       mark start st.failureLabel
       for n in l.clearFailure do emit start ["clear",n]
       emit start ["return","err"]
+    for (site,label) in (← get).faults do
+      mark site label
+      emit site ["fault"]
   return ⟨returned,returned && continues⟩
 
 /-- A dotted path may name a field, a collection or a byte selector.
@@ -250,12 +242,11 @@ mutual
     else if logical.isSome && (← assignOpened?) then pure ()
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if (next == "." && (← dottedStore logical.isSome)) || next == "[" &&
-        (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
+        (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
       store
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
-    else if logical.isSome && Logical.Terminal.exitHead t.text then
-      let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
-      logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!
+    else if logical.isSome && Logical.Layout.Line.exitWord t.text then
+      logicalExit (← take) logical.get!
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
@@ -270,22 +261,18 @@ mutual
       readMatch t (contents true) block
     else if logical.isSome && t.text == "case" && next != "(" then
       readCase t block
+    else if logical.isSome && t.text == "await" && placeName next then Tasks.await t
+    else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
     else if logical.isSome && t.text == "retry" then retryBlock t block
     else if logical.isSome && t.text == "with" then withBlock contents block
-    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
+    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else if t.text == "{" then block
     else if t.text == ";" then
       -- Indented layout stamps the inserted delimiter at the start of its line.
       let prev := cursor.tokens[cursor.pos-1]!
       let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
       problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
-    else if !(← structured? block itemBody) then
-      if let some l := logical then
-        let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
-        if !hyphenated && (next == ";" || (IntegerOp.parse? next).isSome || (comparison? next).isSome) then
-          logicalExit (t.toSite.token "return") l
-        else operation
-      else operation
+    else if !(← structured? block itemBody) then operation
 
   private partial def contents (armList := false) : Compile Unit := do
     expect "{"
@@ -332,7 +319,6 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)
-    missingTypes := members.queries
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   s.checkMembers
@@ -356,18 +342,17 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : ArithmeticMode := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {})
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (tables : Tables := {}) (codes : Codes := {})
     (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
-  let logical ← h.exits arithmetic qualifier
+  let logical ← h.exits
   let codes := CodeScope.forHeader codes calls.nominals h
   let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals defaults tables codes body.members
+  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
 
 end Logical
 
@@ -391,7 +376,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
         | d.header.problem "derive zero needs a variant case"
       let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
       let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
+      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} := ..0"
       let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
       pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"

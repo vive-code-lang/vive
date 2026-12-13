@@ -313,7 +313,7 @@ accepts `callback` by position or name and `argument` only by name.
 ```vive
 codes ApplyArgs = callback argument
 fn apply edit box, self args kw =>
-  PyArguments args kw ApplyArgs 1 1
+  expand PyArguments args kw ApplyArgs 1 1
   using replacement := py_call(callback, if argument then argument else self)?
   edit box[0] as item?
     swap(edit item replacement)?
@@ -397,7 +397,7 @@ call Python again with the pending exception.
 ```vive
 using gil := py_ensure_gil()?
   on fail
-    PyReportError error
+    expand PyReportError error
       using reply := py_call(report error)?
   using reply := py_call(visit item)?
 ```
@@ -508,10 +508,10 @@ The [first-column example](../../../python/examples/cpython/lib.vive) builds
 a dictionary of lists. It checks `py_is_dict(source)?` before traversal.
 
 ```vive
-  PyEntries key rows source
-    Hold values py_list()?
-    PyIter entry rows
-      Hold item py_at(entry 0)?
+  expand PyEntries key rows source
+    expand Hold values py_list()?
+    expand PyIter entry rows
+      expand Hold item py_at(entry 0)?
       py_append(values item)?
     py_dict_set(out.handle key values)?
 ```
@@ -602,7 +602,7 @@ private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length 
   guard shape.len == 1, strides.len == 1
   using step := py_box(strides[0])?
   using reply := py_call(v.callback step.handle)?
-extern c noescape visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
+extern c noescape fn visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
 ```
 
 The provider requests `PyBUF_STRIDES` and, if `format` is nonzero,

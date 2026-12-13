@@ -1791,7 +1791,8 @@ In a wrapping loop, consecutive fields can contribute directly to their
 positions in a 64-bit word.
 
 ```vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 fn load src:bytes =>
   bits = 0

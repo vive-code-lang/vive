@@ -18,25 +18,18 @@ structure ItemBinder where
   mode : ItemMode := .fresh
 
 def itemBinder : Parse ItemBinder := do
-  if let some (item,fields) ← openingBefore? none then return {item,fields}
-  if (← Surface.peekAt 1).text != "in" then
-    if ← Surface.accept "set" then return {item := ← parseName, mode := .assign}
-    if ← Surface.accept "place" then
-      if let some (item,fields) ← openingBefore? none then return {item,fields,mode := .place}
-      return {item := ← parseName, mode := .place}
-  return {item := ← parseName}
+  let next := (← Surface.peekAt 1).text
+  let mode ← if next == "in" || next == "(" then pure ItemMode.fresh
+    else if ← Surface.accept "set" then pure .assign
+    else if ← Surface.accept "place" then pure .place
+    else pure .fresh
+  if let some (item,fields) ← openingBefore? none then return {item,fields,mode}
+  return {item := ← parseName, mode}
 
-/-- An item mode introduces a group, like a mode in a parameter list. -/
+/-- Each mode belongs to the item that follows it. -/
 def traversalItems : Parse (ItemBinder × Array ItemBinder) := do
   let first ← itemBinder
-  if (← Surface.peek).text == "in" then return (first,#[])
-  let items ← manyWhile (·.text != "in") itemBinder
-  let mut mode := first.mode
-  let mut rest := #[]
-  for item in items do
-    if item.mode != .fresh then mode := item.mode
-    rest := rest.push {item with mode}
-  return (first,rest)
+  return (first,← manyWhile (·.text != "in") itemBinder)
 
 private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
   let marker ← Surface.peek
@@ -46,6 +39,8 @@ private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
     Surface.syntaxError root "traversal needs distinct item and collection names"
   let source := (← directFields).foldl Expr.field (.name root)
   return if loan then .unary marker source else source
+
+private def rangeMark (t : Token) := t.text == ".." || t.text == "..="
 
 /-- A plural traversal pairs its item names with named collection paths
     in order. Each item's name is distinct from every collection root. -/
@@ -60,17 +55,21 @@ def traversalSources (first : ItemBinder) (rest : Array ItemBinder) :
   for item in rest do
     more := more.push (item,← collectionOperand names)
   let end_ ← Surface.peek
-  if end_.text == ".." then Surface.syntaxError end_ "numeric range needs a single binder"
+  if rangeMark end_ then Surface.syntaxError end_ "numeric range needs a single binder"
   return (source,more)
 
 inductive TraversalExtent where
   | whole
-  | interval (stop : Expr) -- the source is the lower endpoint
-  | over (first stop : Expr)
+  | interval (stop : Expr) (inclusive : Bool) -- the source is the lower endpoint
+  | over (first stop : Expr) (inclusive : Bool)
 
 def TraversalExtent.bounds? : TraversalExtent → Option (Expr × Expr)
-  | .over first stop => some (first,stop)
+  | .over first stop _ => some (first,stop)
   | _ => none
+
+def TraversalExtent.inclusive : TraversalExtent → Bool
+  | .whole => false
+  | .interval _ yes | .over _ _ yes => yes
 
 structure TraversalHead where
   ordinal : Option Token
@@ -87,7 +86,7 @@ def TraversalHead.binders (h : TraversalHead) :=
 def TraversalHead.fields (h : TraversalHead) := h.binders.flatMap (·.fields)
 
 private def lower (site : Site) : Parse Expr := do
-  if (← Surface.peek).text == ".." then return .literalAt site 0
+  if rangeMark (← Surface.peek) then return .literalAt site 0
   valueExpression
 
 def traversalHead (logical : Bool) : Parse TraversalHead := do
@@ -101,15 +100,15 @@ def traversalHead (logical : Bool) : Parse TraversalHead := do
   Surface.expect "in"
   let (source,companions) ← if rest.isEmpty then do pure (← lower (← Surface.peek).toSite,#[])
     else traversalSources first rest
-  let extent ← if ← Surface.accept "over" then do
-      let start ← lower source.site
-      Surface.expect ".."
-      pure (TraversalExtent.over start (← valueExpression))
-    else do
-      if ← Surface.accept ".." then
-        if ordinal.isSome then Surface.syntaxError first.item "numeric range needs a single binder"
-        pure (TraversalExtent.interval (← valueExpression))
-      else pure TraversalExtent.whole
+  let over ← Surface.accept "over"
+  let extent ← if over || rangeMark (← Surface.peek) then do
+      if !over && ordinal.isSome then Surface.syntaxError first.item "numeric range needs a single binder"
+      let start ← if over then lower source.site else pure source
+      let inclusive ← Surface.accept "..="
+      unless inclusive do Surface.expect ".."
+      let stop ← valueExpression
+      pure (if over then TraversalExtent.over start stop inclusive else .interval stop inclusive)
+    else pure TraversalExtent.whole
   return {ordinal,first,source,companions,extent}
 
 /-- Locate the tested operation after expanding template names. The word

@@ -29,16 +29,9 @@ def traversal : Parse (Array String) := do
   return ordinal.toList.toArray ++ ((#[first] ++ rest).filterMap fun b =>
     if b.mode == .assign then none else some b.item.text)
 
-/-- A fragment has the ordinary lexical groups, but its initializers can
-    still contain unsubstituted operators. Skip them as template arguments.
-    A local function owns the rest of its signature and result list. -/
 private def letGroup : Parse (List String) := do
   let (first,rest) ← localNames Surface.take
   discard localAnnotation
-  if ← Surface.accept "=" then
-    let c ← get
-    unless Logical.Layout.Line.functionBody c.tokens c.pos (bodyFollows := true) do
-      DeclarationFamily.valueSpan false
   return (first :: rest).map Token.text
 
 private def letNames (c : Cursor) : Array String := Id.run do
@@ -51,8 +44,7 @@ private def letNames (c : Cursor) : Array String := Id.run do
   let .ok (groups,_) := Pass.finish parser {c with tokens} | return #[]
   return groups.flatMap List.toArray
 
-/-- Parentheses keep an initializer open across physical rows. A closing
-    row can introduce more groups in the same declaration. -/
+/-- Parentheses keep an initializer open across physical rows. -/
 def logicalRows (body : Array String) : Array (Array Token) := Id.run do
   let mut rows := #[]
   let mut pending := #[]
@@ -129,7 +121,6 @@ structure State where
   pos : Nat := 0
   arithmetic : Source.ArithmeticMode := .checked
   families : DeclarationFamilies := {}
-  modeUse? : Option (Nat × String) := none
 
 def misplaced (line : String) :=
   let row := line.toSubstring
@@ -154,16 +145,17 @@ def validate (path : String) (body : FamilyBody) : Except String Unit := do
 
 def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
   let first := s.pos+1
-  let asm := FamilyDirective.assembly lines[s.pos]!.toSubstring
-  let defn := DeclarationFamily.definition statements
-  let (n,args,locals) ← DeclarationFamily.readLine (if asm then Surface.expect "asm" *> defn else defn) path lines[s.pos]! first
+  let row := lines[s.pos]!
+  let asm := FamilyDirective.assembly row.toSubstring
+  let exported := FamilyDirective.starts row.toSubstring "pub"
+  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.reader statements asm exported) path row first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve args body.rows locals
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,s.modeUse?,none,none⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,none,none,exported⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
@@ -177,20 +169,12 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
     publish path lines (FamilyDirective.statement row) s
   else
     let mode := arithmeticMode? row
-    let modeUse? :=
-      if FamilyDirective.pair row "defaults" ".." then some (s.pos+1,lines[s.pos]!)
-      else if mode.isSome then none else s.modeUse?
-    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic, modeUse?}
+    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic}
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :
     Except String DeclarationFamilies := do
   if s.pos < lines.size then run path lines hidden (← visit path lines hidden s) else return s.families
 partial_fixpoint
-
-/-- Resolve the policy in the defining file before publishing its package-relative name. -/
-def captureModes (origin : String) (local_ : DeclarationFamilies) (imports : TemplateScope) : DeclarationFamilies :=
-  let known := imports.extend local_
-  local_.map fun _ f => {f with file := origin, arithmetic := f.initialMode known, modeUse? := none}
 
 /-- Local definitions shadow the importing environment. -/
 def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : TemplateScope) :

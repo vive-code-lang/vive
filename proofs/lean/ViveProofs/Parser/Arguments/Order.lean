@@ -55,12 +55,13 @@ private theorem middle {named : α → Option (Token × α)}
   rw [values,names] at done
   exact ((expandRangeM_iff site _ fields _ _ seg).mp done).2
 
-def supplied (s : State) (sources : String → Option OperandRange) (gap : Expr) (key : String)
+def supplied (s : State) (target : Option Vive.Source.LogicalCall) (gap : Expr) (key : String)
     (mode : Expr → String) (byValue := true) : Option Expr := do
   let label := gap.site.token key
-  let value ← (suppliedOperand s label (sources key)).toOption
+  let source := operandSources gap s.sourceFields target key
+  let value ← suppliedOperand s label source
   let requested := mode value
-  let mode := operandMode (operandRange? gap) requested
+  let mode := operandMode source requested
   let value := filledValue value byValue requested
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
@@ -87,7 +88,6 @@ def grouped (s : State) (target : Option Vive.Source.LogicalCall) (args : List E
     (key : β → String) (mode : β → Expr → String) : Except String (List Expr) :=
   groupArguments (scope s) target args fields id (fun _ e => e)
     (fun e m => if m.isEmpty then e else .unary (e.site.token m) e) key mode
-    (fun label => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none)
 
 private theorem resolve {go : List Expr → Compile (List Expr)}
     (ok : Reads (if (scope s).widths.isEmpty then pure given >>= go else
@@ -108,10 +108,8 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
     (ok : Reads (expandArguments site given fields key mode byValue target) s out t) :
     ∃ args, grouped s target given fields key mode = .ok args ∧
     ∀ {pre gap post}, (positional args).span (!rangeArgument ·) = (pre,gap::post) →
-    t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
-      out = pre ++ ys ++ post ∧
-      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s sources gap (key f) (mode f) (byValue f))
+    t = s ∧ out.length = fields.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
+      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s target gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   unfold expandArguments at ok
@@ -121,23 +119,16 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
   refine ⟨args,exp,?_⟩
   intro pre gap post seg
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
-  obtain ⟨_,_,get_,fill⟩ := (reads_bind ..).mp fill
-  obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-  split at fill <;> try exact (refused fill).elim
-  rename_i sources find
-  let selected := fun (q : State) f => supplied q sources gap (key f) (mode f) (byValue f)
+  let selected := fun (_ : State) f => supplied s target gap (key f) (mode f) (byValue f)
   obtain ⟨rfl,order⟩ := aligned (pick := selected) fill (by
     intro f u x v h
-    dsimp only at h
     unfold selected supplied
-    obtain ⟨_,_,get_,h⟩ := (reads_bind ..).mp h
-    obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-    dsimp only
-    generalize suppliedOperand u (gap.site.token (key f)) (sources (key f)) = choice at h ⊢
+    dsimp only at h ⊢
+    generalize suppliedOperand s (gap.site.token (key f)) (operandSources gap s.sourceFields target (key f)) = choice at h ⊢
     cases choice with
-    | error _ => exact (refused h).elim
-    | ok _ => cases h; exact ⟨rfl,rfl⟩)
-  refine ⟨rfl,?_,sources,_,find,eq,order⟩
+    | none => exact (refused h).elim
+    | some _ => cases h; exact ⟨rfl,rfl⟩)
+  refine ⟨rfl,?_,_,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]
   omega
@@ -147,10 +138,8 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
     {s : State} (empty : (scope s).widths.isEmpty)
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
     (ok : Reads (expandArguments site args fields key mode byValue target) s out t) :
-    t = s ∧ out.length = fields.length ∧ ∃ sources ys,
-      operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
-      out = pre ++ ys ++ post ∧
-      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s sources gap (key f) (mode f) (byValue f))
+    t = s ∧ out.length = fields.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
+      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s target gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   obtain ⟨_,resolved,order⟩ := ordered_after_groups site args fields key mode ok
@@ -159,13 +148,12 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   exact order seg
 
 def framePlace (site : Token) (c : Callable) (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
-  if f.name == Vive.Surface.Frame.anonymousResult then none
-  else if f.live && !s.cursor.hasPlace f.name then
-    ((frameDefaults c)[f.name]?).map (FrameActual.defaultInput site.toSite)
-  else some (.place f.name)
+  match (inputDefaults c.frame.logical)[f.name]? with
+  | some n => some (FrameActual.defaultInput site.toSite n)
+  | none => if f.name == anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
 
-/-- Overrides keep their modes and selectors. An absent live input needs
-    a declared default. A vacant place can take its name from the frame. -/
+/-- Overrides keep their modes and selectors. Optional inputs use their
+    declared defaults. A vacant place can take its name from the frame. -/
 theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
     (ok : Reads (forwardFrame site args c) s out t) :
@@ -179,15 +167,14 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
   split at fill <;> try exact (refused fill).elim
   obtain ⟨rfl,order⟩ := aligned (pick := framePlace site c) fill (by
     intro f u x v h
-    unfold forwardRole at h
-    split at h <;> try exact (refused h).elim
-    obtain ⟨_,_,snapshot,h⟩ := (reads_bind ..).mp h
-    obtain ⟨rfl,rfl⟩ := reads_get.mp snapshot
-    split at h
-    · cases found : (frameDefaults c)[f.name]? with
-      | none => simp [found] at h; exact (refused h).elim
-      | some n => simp [found] at h; rcases h with ⟨rfl,rfl⟩; simp [framePlace, *]
-    · cases h; simp [framePlace, *])
+    unfold framePlace
+    generalize (inputDefaults c.frame.logical)[f.name]? = value at h ⊢
+    cases value with
+    | some n => cases h; exact ⟨rfl,rfl⟩
+    | none =>
+      simp [forwardRole,reads_ite,refused,reads_bind,reads_get,reads_pure] at h
+      obtain ⟨named,_,_,⟨rfl,rfl⟩,live,rfl,rfl⟩ := h
+      simpa [named] using live)
   refine ⟨rfl,?_,ys,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

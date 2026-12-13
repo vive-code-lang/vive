@@ -88,7 +88,6 @@ structure Context where
   calls : Surface.Frame.Callables
   clearSuccess : List String
   clearFailure : List String
-  shared : Thunk (Std.HashSet String)
   privateStem : {stem : String // stem = privatePrefix (spellings source)}
   localCalls : Std.HashMap String Surface.Frame.LocalCall
 
@@ -105,12 +104,9 @@ structure Scope where
 
 structure Environment where
   scope : Scope := {}
-  vacantOutputs? : Option Surface.Frame.VacantOutputs := none
   newlyDeclared : List String := []
   pastLabel : Bool := false
-  implicitPlaces : Std.HashSet String := {}
   types : Std.HashMap String String := {}
-  conditionSlot : Option String := none
   labelCount : Nat := 0
   propagated : Bool := false
   lastClose : Nat := 0
@@ -137,10 +133,11 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
-  let scope : Scope := {ambient := source.body.logical.any (·.arithmetic.ambient)}
-  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, ⟨_,rfl⟩, {}⟩,
-          {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)
-           implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+  let scope : Scope := {
+    ambient := source.body.logical.any (·.arithmetic.ambient)
+    declared := Std.HashSet.ofList (declared.map (·.name))}
+  return (⟨source, origin, calls, clearSuccess, clearFailure, ⟨_,rfl⟩, {}⟩,
+          {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)})
 
 def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String)
     (moduleKey? : Option String := none) : Surface.Frame.WorkerName :=
@@ -177,7 +174,7 @@ def name (place : String) : Read String := do
   return n
 
 def Environment.hasPlace (s : Environment) (key : String) : Bool :=
-  s.scope.declared.contains key || s.implicitPlaces.contains key
+  s.scope.declared.contains key
 
 /-- A physical root may have a different type from a local shadow.
     Only source spellings need lexical resolution. -/
@@ -228,12 +225,16 @@ def introduce (key ty : String) : Read String := do
   nameLocal key place false
   return place
 
-def ensure (key ty : String) : Read String := do
+def writablePlace (key : String) : Read String := do
   let dst ← name key
-  request dst .edit
-  if dst.contains '.' || (← get).types.contains dst then return dst
-  modify fun st => {st with newlyDeclared := dst :: st.newlyDeclared, implicitPlaces := st.implicitPlaces.insert key}
-  slot dst ty
+  let root := dst.takeWhile (· != '.')
+  unless (← get).hasPlace key || (← get).types.contains root do throw s!"unknown place '{key}'"
+  request root .edit
+  return dst
+
+def outputPlace (key ty : String) : Read String := do
+  if (← get).hasPlace key || key.contains '.' then writablePlace key
+  else introduce key ty
 
 def label : Read String := do
   let n := (← get).labelCount
@@ -396,16 +397,14 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
   let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
-  let .ok target := ctx.calls.resolveTarget ctx.source.environment.shapes ctx.source.signature qualifier spelling
-    | return ctx.calls.nominals.call spelling
-  return target.name
+  return (ctx.calls.resolveTarget qualifier spelling).1
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
   let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
-  return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
+  return ⟨values,c.origin, c.source.body.logical.isSome, s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     c.source.environment.codes.isTable c.source.environment.tables,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,

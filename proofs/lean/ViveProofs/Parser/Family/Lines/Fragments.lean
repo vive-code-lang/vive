@@ -64,8 +64,8 @@ private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single n
   | some ty =>
     have valid : Vive.Identifier.valid ty.val := (Bool.and_eq_true_iff.mp ty.property).1
     have written := name ((Grammar.Lexical.name_iff ty.val).mp valid)
-    apply Single.append _ (by decide : Single " = ")
-    apply Single.append (((by decide : Single "let ").append n).append (by decide : Single ":"))
+    apply Single.append _ (by decide : Single " := ")
+    apply Single.append (n.append (by decide : Single ":"))
     split
     · exact binding env written
     · exact written

@@ -6,6 +6,17 @@ import Vive.Surface.Frame.Operands.Paths
 
 namespace Vive.Surface.Frame
 
+/-- These expressions can return the original scalar place, including a
+    conversion through a transparent alias of word. -/
+def RecordShapes.namesScalar {m} [Monad m] (shapes : RecordShapes)
+    (resolve : String → m String) : Expr → m Bool
+  | .name t => pure (!t.isDecimal)
+  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64)
+  | .field .. => pure true
+  | .propagate _ e => shapes.namesScalar resolve e
+  | .call n _ => do return shapes.isWord (← resolve n.text)
+  | _ => pure false
+
 /-- Numeric conversions and IEEE intrinsics can only edit through their
     operands. A visible procedure of the same name keeps its own effects. -/
 private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
@@ -187,6 +198,11 @@ def collect {m} [Monad m] (path : String → String) (call : Token → Array Exp
       | _ => arg
     edits ← visit path call i edits e
   return edits
+
+/-- Editing a member also changes the value of its enclosing product. -/
+def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
+  edits.toList.any fun (target,j) => i < j && target.any fun n =>
+    n == place || n.startsWith (place ++ ".") || place.startsWith (n ++ ".")
 
 end InputEdits
 end Vive.Surface.Frame

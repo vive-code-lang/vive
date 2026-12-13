@@ -230,7 +230,7 @@ pub driven(n:Word)->Result[Word,SpawnError] !{spawn} {
 "
 
 private def serviceText (entry : String) (name := "raw") (symbol := "task_probe") := s!"
-private foreign trusted threadsafe nounwind proc {name} c {symbol} in n:word out?:word ok n out err n out
+extern c threadsafe proc {name} = {symbol} in n:word out?:word ok n out err n out
 
 {entry} in n:word out?:word ok n out err n out
   call {name} n out -> yes no

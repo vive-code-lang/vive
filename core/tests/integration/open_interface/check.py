@@ -27,6 +27,7 @@ def package_host(work):
     view = provider / "decoder.vive"
     source = VIEW.read_text()
     (provider / "vive.toml").write_text("""[package]
+language = "1"
 name = "contract"
 version = "1"
 [[module]]
@@ -41,6 +42,7 @@ surface = ["decoder.vive"]
     src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
     (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
     (consumer / "vive.toml").write_text("""[package]
+language = "1"
 name = "host"
 version = "1"
 [dependencies]
@@ -75,7 +77,7 @@ def main(work):
     (work / "decoder.vive").write_bytes(VIEW.read_bytes())
     source = work / "provider.vive"
     for name in ("vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
-        raw = f"private foreign trusted nounwind proc raw c {name} in x:word y?:word ok x y err x"
+        raw = f"extern c proc raw = {name} in x:word y?:word ok x y err x"
         source.write_text(PLUGIN.read_text().replace("private fn multiply", raw + "\nprivate fn multiply")
                           .replace("= s.factor * n", "= raw(n)?"))
         reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",

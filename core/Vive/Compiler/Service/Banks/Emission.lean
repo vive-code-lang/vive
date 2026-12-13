@@ -64,7 +64,7 @@ theorem moved {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.desc
     (caller : a.frame.proc = e.proc) (ins : e.proc.code[a.frame.pc]? = some (.step (.move src dst) y n))
     (typed : e.typeAt src = .ok ty) (live : liveAt a.frame.slots src = .ok value)
     (hs : src < a.banks.size) (hd : dst < a.banks.size) :
-    let code := s!"vive_swap_banks({e.bank src}, {e.bank dst}); " ++ e.layout.transfer ty (e.place dst) (e.place src)
+    let code := s!"vv_rt_swap_banks({e.bank src}, {e.bank dst}); " ++ e.layout.transfer ty (e.place dst) (e.place src)
     Instructions.emitOp e plans a.frame.pc (.move src dst) y n mode gate narrow = .ok (code ++ " " ++ C.go y) ∧
       ∃ next, Scheduler.active e.graph cfg policy a w = .ok (.active next,w) ∧ next.frame.pc = y ∧
         C.Service.Banks.swap (table a.banks) src dst = .ok (table next.banks) := by

@@ -58,7 +58,7 @@ private def Emitter.callbackBody (e : Emitter) (target stem : String) (context :
     let n := d.args.length-width
     if n > 0 then
       setup := setup.push (s!"  struct vive_row rows[{n}] = " ++ "{0};")
-      setup := setup.push s!"  vive_init_private(rows, {n});"
+      setup := setup.push s!"  vv_rt_init_private(rows, {n});"
       after := (e.frames.dispose target "rows" width n).toArray ++ after
     let rows := bound.toList ++ (List.range n).map fun i => s!"&rows[{i}]"
     setup := setup.push ("  struct vive_row *banks[] = {" ++ String.intercalate ", " rows ++ "};")

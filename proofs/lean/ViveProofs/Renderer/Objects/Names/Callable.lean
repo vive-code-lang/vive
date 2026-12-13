@@ -9,7 +9,7 @@ open Vive.Core Native
 
 theorem callable (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok c) :
     c.lowering.layout.namePrefix = scope (if nested then some sym else none) ∧
-    Native.checkForeignSymbols c.lowering sym c.runtime = .ok c.providers := by
+    Native.checkForeignSymbols c.lowering sym = .ok c.providers := by
   have eq : (if nested then embeddedPrefix sym else "vv_") = scope (if nested then some sym else none) := by
     cases nested <;> rfl
   unfold Native.prepareCallable at ok
@@ -19,11 +19,14 @@ theorem callable (ok : Native.prepareCallable g proc sym nested value policy opt
   all_goals
     obtain ⟨l,ran,ok⟩ := Result.bind_ok ok
     have prefix_ := (Packages.Records.lowered_layout ran).2.1.trans eq
-    repeat' first
-      | (cases Except.ok.inj ok; exact ⟨prefix_,by assumption⟩)
-      | (change Except.error _ = .ok c at ok; cases ok)
-      | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-      | split at ok
+    split at ok
+    case' isTrue => split at ok <;> try contradiction
+  all_goals
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+    obtain ⟨_,providers,ok⟩ := Result.bind_ok ok
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+    cases Except.ok.inj ok
+    exact ⟨prefix_,providers⟩
 
 theorem distinct (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok c)
     (x : Declared t) (y : Declared u) (one : t ∈ c.lowering.layout.types) (two : u ∈ c.lowering.layout.types) :

@@ -110,8 +110,6 @@ def resultOperand : Parse Expr := do
   let e ← scopedValue (Surface.Parser.argument true)
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
-  if operandRange? e matches some (.fields _ true) then
-    Surface.syntaxError (e.site.token "..") "a lexical fallback requires a call or constructor"
   return e
 
 /-- A sole return of literals can use a total result lookup when

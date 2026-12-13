@@ -9,7 +9,6 @@ import Vive.Core.IR.CCall
 namespace Vive.Surface.Frame.Logical
 
 structure Provider where
-  exported : Bool
   contract : List String
   target : List String
 
@@ -138,41 +137,7 @@ def providerTarget : Parse (List String) := do
       unless Identifier.valid head.text do Surface.syntaxError head "expected a C symbol or function address"
       pure head.text
   let abi ← cABI address
-  return ["c", target] ++ (← callback) ++ (← effect) ++ abi
-
-def scopedMode (tokens : Array Token) (n : Nat) (words : List String) : Nat × List String :=
-  let mark := (tokens[n]?.map (·.text)).getD ""
-  if (mark == "ambient" || mark == "default_fp" || mark == "saved_fp") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
-    (n+1, words ++ [mark]) else (n, words)
-
-def providerMode (tokens : Array Token) : Nat × List String :=
-  let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""
-  match mode with
-  | "noescape" => scopedMode tokens 3 ["nounwind",mode]
-  | "threadsafe" =>
-    if tokens[3]!.text == "noescape" && tokens[4]?.any (fun t => Identifier.valid t.text) then
-      scopedMode tokens 4 [mode,"nounwind","noescape"]
-    else (3,[mode,"nounwind"])
-  | "transfer" => (3,[mode,"nounwind"])
-  | _ => (2,["nounwind"])
-
-def assignment? (tokens : Array Token) := (bodyMarker? tokens).filter fun i => tokens[i]!.text == "="
-
-def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
-  let i ← assignment? tokens
-  let name ← tokens[i+1]?
-  if Identifier.valid name.text then return (i,name)
-  none
-
-def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
-  let site := tokens[0]!
-  unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c or extern region"
-  let some binding := assignment? tokens |
-    failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol or function address"
-  let (target,_) ← Pass.finish providerTarget {path,tokens,pos := binding+1}
-  let (start,contract) := providerMode tokens
-  return (#[site.toSite.token "fn"] ++ tokens.extract start binding ++ #[tokens.back!],
-          {exported,contract,target})
+  return [target] ++ (← callback) ++ (← effect) ++ abi
 
 /-- Singletons have a fixed extent. Initialization has no owner fields. -/
 def singleExtent (address : String) : String :=
@@ -180,22 +145,38 @@ def singleExtent (address : String) : String :=
 
 def adapterName (op : String) := if op == "initialize" then "construct" else op
 
-def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
-  let site := tokens[0]!
-  let expected := "expected = followed by an address field, address and extent fields, initialize, location, layout, or initialize/edit via a worker"
-  let some (binding,address) := cBinding? tokens | failAt path site.toSite "S_SIGNATURE" expected
-  if address.text ∈ ["edit","initialize"] && binding+4 < tokens.size then
-    let (route,_) ← Pass.finish callback {path,tokens,pos := binding+2}
-    let ["via",worker] := route | failAt path site.toSite "S_SIGNATURE" expected
-    return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
-            {exported, contract := ["nounwind","noescape"], target := ["region",adapterName address.text,"-","via",worker]})
-  let extent ← if binding+3 == tokens.size then pure (singleExtent address.text) else do
-    let some field := tokens[binding+2]? | failAt path site.toSite "S_SIGNATURE" expected
-    unless Identifier.valid field.text && binding+4 == tokens.size do
-      failAt path field.toSite "S_SIGNATURE" expected
-    pure field.text
-  return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
-          {exported, contract := ["nounwind","noescape"], target := ["region",address.text,extent]})
+def regionTarget : Parse (List String) := do
+  let address ← Surface.take
+  unless Identifier.valid address.text do
+    Surface.syntaxError address "expected an address field, initialize, edit, location or layout"
+  if address.text ∈ ["edit","initialize"] && (← Surface.peek).text == "via" then
+    let ["via",worker] ← callback | Surface.syntaxError address "expected via WORKER"
+    Surface.expect "<eof>"
+    return [adapterName address.text,"-","via",worker]
+  if ← Surface.accept "<eof>" then return [address.text,singleExtent address.text]
+  let extent ← Surface.take
+  unless Identifier.valid extent.text do Surface.syntaxError extent "expected an extent field"
+  Surface.expect "<eof>"
+  return [address.text,extent.text]
+
+def providerHead? (ts : Array Token) := ts.findIdx? (fun t => t.text == "fn" || t.text == "proc")
+
+def assignment? (ts : Array Token) := (bodyMarker? ts).filter fun i => ts[i]!.text == "="
+
+/-- The callable introducer delimits the provider mode. All names and defaults after it
+    belong to the ordinary callable header. -/
+def readProvider (path : String) (tokens : Array Token) : Except String (Array Token × Provider) := do
+  let site := tokens[0]!.toSite
+  let kind := tokens[1]!.text
+  unless ["c","region"].contains kind do failAt path site "S_SIGNATURE" "expected extern c or extern region"
+  let some start := providerHead? tokens | failAt path site "S_SIGNATURE" "expected fn or proc after the provider mode"
+  let contract := (tokens.extract 1 start).toList.map (·.text)
+  let ts := tokens.extract start tokens.size
+  let some binding := assignment? ts |
+    failAt path site "S_SIGNATURE" "expected = followed by a provider target"
+  let read := if kind == "region" then regionTarget else providerTarget
+  let (target,_) ← Pass.finish read {path,tokens := ts,pos := binding+1}
+  return (#[site.token ts[0]!.text] ++ ts.extract 1 binding ++ #[ts.back!], {contract,target})
 
 structure Prepared where
   peer? : Option String := none
@@ -205,31 +186,20 @@ structure Prepared where
   mode : Option ArithmeticMode := none
   column : Nat := 0
 
-def implicitHeader (tokens : Array Token) (pos : Nat := 0) :=
-  tokens[pos]?.any (·.text == "private") && tokens[pos+1]?.any (fun t => Source.Bodies.implicitName t.text)
-
-/-- Use the authored modifier's site for the implicit marker. The
-    caller's name, grouped arguments and expression keep their sites. -/
-def explicitHeader (tokens : Array Token) :=
-  if implicitHeader tokens then
-    #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
-  else tokens
-
-def readPeer (path : String) (tokens : Array Token) : Except String (Array Token × Option String) := do
+def readPeer (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Option String) := do
   let i := argumentStart tokens
   let some (file,stop) := siblingAt? tokens i | return (tokens,none)
-  unless tokens[0]!.text == "private" do
+  if exported then
     failAt path tokens[i]!.toSite "S_SIGNATURE" "only a private procedure can name a sibling"
   return (removeMarker tokens i (stop-i),some file)
 
 def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do
   let exported := input[0]?.any (·.text == "pub")
-  let tokens := if exported then input.extract 1 input.size else explicitHeader input
+  let tokens := if exported then input.extract 1 input.size else input
   if tokens[0]?.any (·.text == "extern") then
-    let read := if tokens[1]?.any (·.text == "region") then readRegion else readProvider
-    let (ts,provider) ← read path tokens exported
+    let (ts,provider) ← readProvider path tokens
     return {tokens := ts,provider := some provider}
-  let (tokens,peer?) ← readPeer path tokens
+  let (tokens,peer?) ← readPeer path tokens exported
   let progress := progressAt tokens (argumentStart tokens)
   let (ts,mode,column) ← arithmeticHeader path tokens
   return {tokens := ts,mode,column,progress,peer?}

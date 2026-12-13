@@ -12,8 +12,8 @@ open Vive.Core (tableWidth)
 local infixr:60 " ⋅ " => Rule.seq
 
 def modeRule :=
-  Rule.alt (Rule.optional (literal "threadsafe") ⋅ literal "nounwind" ⋅ Rule.optional (literal "noescape" ⋅ Rule.optional (Rule.alt (literal "ambient") (Rule.alt (literal "default_fp") (literal "saved_fp")))))
-    (literal "transfer" ⋅ literal "nounwind")
+  Rule.alt (Rule.optional (literal "threadsafe") ⋅ Rule.optional (literal "noescape" ⋅ Rule.optional (Rule.alt (literal "ambient") (Rule.alt (literal "default_fp") (literal "saved_fp")))))
+    (literal "transfer")
 
 def widthRule := Rule.alt (literal "u8") (Rule.alt (literal "u16")
   (Rule.alt (literal "u32") (Rule.alt (literal "u64") (literal "word"))))
@@ -31,7 +31,7 @@ theorem provider_mode_iff (linked : Storage g) :
   rw [reference linked.mode,modeRule,choice,sequence]
   simp only [keyword,optional,choice,literal_iff]
   constructor
-  · rintro (⟨_,_,rfl,mode,_,rfl,no⟩ | ⟨_,rfl,rfl⟩)
+  · rintro (⟨_,_,rfl,mode,no⟩ | rfl)
     · rcases mode with rfl | rfl <;> rcases no with rfl | ⟨_,rfl,rfl | rfl | rfl | rfl⟩
       · exact ⟨.localCall,rfl⟩
       · exact ⟨.noescape,rfl⟩
@@ -46,23 +46,23 @@ theorem provider_mode_iff (linked : Storage g) :
     · exact ⟨.transport,rfl⟩
   · rintro ⟨m,rfl⟩
     cases m with
-    | localCall => exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inl rfl⟩
-    | threadSafe => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inl rfl⟩
+    | localCall => exact .inl ⟨[],_,rfl,.inl rfl,.inl rfl⟩
+    | threadSafe => exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,.inl rfl⟩
     | noescape threadsafe ambient =>
       cases threadsafe <;> cases ambient
-      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
-      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inr (.inl rfl)⟩⟩
-      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
-      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inr (.inl rfl)⟩⟩
+      · exact .inl ⟨[],_,rfl,.inl rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
+      · exact .inl ⟨[],_,rfl,.inl rfl,.inr ⟨_,rfl,.inr (.inl rfl)⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,.inr ⟨_,rfl,.inl rfl⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,.inr ⟨_,rfl,.inr (.inl rfl)⟩⟩
     | defaultFP threadsafe =>
       cases threadsafe
-      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inr (.inr (.inl rfl))⟩⟩
-      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inr (.inr (.inl rfl))⟩⟩
+      · exact .inl ⟨[],_,rfl,.inl rfl,.inr ⟨_,rfl,.inr (.inr (.inl rfl))⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,.inr ⟨_,rfl,.inr (.inr (.inl rfl))⟩⟩
     | savedFP threadsafe =>
       cases threadsafe
-      · exact .inl ⟨[],_,rfl,.inl rfl,_,rfl,.inr ⟨_,rfl,.inr (.inr (.inr rfl))⟩⟩
-      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,_,rfl,.inr ⟨_,rfl,.inr (.inr (.inr rfl))⟩⟩
-    | transport => exact .inr ⟨_,rfl,rfl⟩
+      · exact .inl ⟨[],_,rfl,.inl rfl,.inr ⟨_,rfl,.inr (.inr (.inr rfl))⟩⟩
+      · exact .inl ⟨["threadsafe"],_,rfl,.inr rfl,.inr ⟨_,rfl,.inr (.inr (.inr rfl))⟩⟩
+    | transport => exact .inr rfl
 
 theorem table_width_iff (linked : Storage g) :
     Accepts g (ref "table-width") ws ↔ ∃ name w, ws = [name] ∧ tableWidth name = .ok w := by

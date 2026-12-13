@@ -6,7 +6,7 @@ Logical procedures and ambient formulas accept decimal literals such as `9.6`, `
 
 ```text
 fn scale x:f32 -> y:f32 = x * 0.98
-private ambient adjust f64.native_expr x0 * 2 + 9.6
+ambient fn adjust = f64.native_expr x0 * 2 + 9.6
 ```
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.

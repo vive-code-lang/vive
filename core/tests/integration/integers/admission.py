@@ -3,11 +3,16 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from check import SOURCE, VIVE
+from check import HERE, SOURCE, VIVE
 
 
 def invalid_inputs(root):
     example = root / 'invalid.vive'
+    # The carrier can add 2, but the restricted destination cannot store 2.
+    text = (HERE / 'generic.vive').read_text().replace('int.add next x 2 ?', 'int.set next 2')
+    example.write_text(text)
+    check = subprocess.run([VIVE, 'check', example], capture_output=True)
+    assert check.returncode == 1 and b"'2' is outside" in check.stderr
     # The sign must have a magnitude in both source and command-line input.
     argument = subprocess.run([VIVE, 'run', SOURCE, 'difference', '-', '1'], capture_output=True)
     assert argument.returncode == 1 and b'expected a decimal' in argument.stderr
@@ -24,6 +29,8 @@ def invalid_inputs(root):
                  'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
                  'fn bad(a:u8, b:i8) -> result:bool = a < b',
                  'fn bad(a:u8, b:i8) -> result:i16 = a + b',
+                 'pub fn bad(a:u8, b:i16):i16 => a + b',
+                 'pub fn bad(a:word, b:u64):word => a +% b',
                  'fn bad(a:u8, b:f32) -> result:word = a << b',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
                  'fn bad(row:Row, col:Col) -> result:bool = row == col',

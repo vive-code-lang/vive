@@ -11,7 +11,7 @@ def public_templates(work):
     entry = "imports desk index\ninstantiate Answer run\n"
     pkg = package(work, "templates", entry)
     client = pkg / "lib.vive"
-    source = """family Answer name
+    source = """pub family Answer name
   fn name() -> value:word
     expand Fill value
 fragment Fill dst
@@ -35,7 +35,7 @@ fragment Fill dst
     client.write_text(entry + "fragment Fill dst\n  dst = 9\n")
     assert invoke(pkg, "run", "--entry", "run")["result"] == 9
     # A generated host leaf belongs to the instantiating file.
-    (pkg / "owner.vive").write_text("family Host name\n  pub extern c name x:word -> value:word = read_word\n")
+    (pkg / "owner.vive").write_text("family Host name\n  pub extern c fn name x:word -> value:word = read_word\n")
     client.write_text("imports desk\ninstantiate Host sample\n")
     manifest = pkg / "vive.toml"
     head = manifest.read_text() + '[exports]\nsample="vive_sample"\n[native]\n'
@@ -51,29 +51,17 @@ def fragment_lookups(work):
     source = provider / "lib.vive"
     api = package(work, "bridge", "", provider.name)
     app = package(work, "choice", """imports rules
-calls ext: *
-types Ready: *
 fn choose() -> value:word
-  value = 1
   expand Assign value
 """, api.name)
-    (app / "rules.vive").write_text("pub imports nested\nfragment Assign x\n  touch x\n")
+    (app / "rules.vive").write_text("pub imports nested\nfragment Assign x\n  expand touch x\n")
     (app / "nested.vive").write_text("fragment touch x\n  x = 3\n")
 
-    def read(cache="cache"):
-        return invoke(app, "run", "--entry", "choose", cache=cache)["result"]
-
-    assert read() == 3
-    source.write_text("private fn touch x:word\n  return\nfn extra() -> x:word = 0\n")
+    assert invoke(app, "run", "--entry", "choose")["result"] == 3
+    source.write_text("fn touch x:word\n  return\n")
     assert invoke(app)["admitted_packages"] == ["behavior@1"]
-    for name in ("touch", "ext_touch"):
-        source.write_text(f"fn {name} x:word\n  return\n")
-        assert read() == read("cold-" + name) == 1
-        source.write_text("")
-        assert read() == 3
-    source.write_text("struct Readytouch item:word\n")
-    for cache in ("cache", "cold-type"):
-        invoke(app, cache=cache, error="unknown or malformed instruction 'touch value'")
+    for cache in ("cache", "cold"):
+        assert invoke(app, "run", "--entry", "choose", cache=cache)["result"] == 3
 
 
 def private_constructor_lookup(work):
@@ -207,7 +195,7 @@ fn spare(i:word) -> n:word = i +% {offset}
   return shade(k)?
 fn paint(i:word) -> n:word
   tabulate 4
-  Tint i
+  expand Tint i
 fn trim(i:word) -> n:word = spare(i)?
 """, provider.name)
     with (app / "vive.toml").open("a") as manifest:

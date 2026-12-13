@@ -4,7 +4,6 @@ import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
 import Vive.Compiler.Correspondence.Framed.Owners
-import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -82,13 +81,11 @@ private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read
 
 private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
-  let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
+  let ty := x.ty?.map ctx.calls.nominals.annotation
   match x.initial with
-  | none => discard <| introduce x.token.text (ty.getD "word")
+  | none => discard <| introduce x.token.text ((ty <|> ctx.source.defaults.lookup x.token.text).getD "word")
   | some input =>
     let e ← resultOperand input
-    if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
-      if ← applyCall? e (some [.binding x.token.text true]) then return
     initialValue x.token (← ty.elim (valueType e) pure) e
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
@@ -207,16 +204,15 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src false
     return
-  if let [n] := names then
-    discard <| valueInto es.head! (← ensure n.text "word")
+  let places ← names.mapM (fun n => writablePlace n.text)
+  if let [dst] := places then
+    discard <| valueInto es.head! dst
     return
-  let places ← names.mapM (fun n => name n.text)
   let staged ← Tuple.prepare places es id fun n e _ ready => do
     if let some src := ready then return src
     let ty := (← typeOf n).getD "word"
     valueInto e (← temporary ty)
-  for (n, src) in names.zip staged.val do
-    let dst ← ensure n.text "word"
+  for n in names, dst in places, src in staged.val do
     let ty := (← typeOf dst).getD "word"
     if ty == "word" then effect n.toSite "set" [dst, src]
     else
@@ -225,9 +221,8 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let names := names.reverse
-  let existing ← names.findSomeM? fun n => nameType n.text
-  let ty ← existing.elim (valueType v) pure
-  let slots ← names.mapM fun n => ensure n.text ty
+  let slots ← names.mapM fun n => writablePlace n.text
+  let ty := (← typeOf slots.head!).getD "word"
   let simple := v matches .name _ | .literal .. | .boolean ..
   let rhs ← if ty == "word" && simple then word v else do valueInto v (← temporary ty)
   for (n, dst) in names.zip slots do effect n.toSite (if ty == "word" then "set" else "dup") [dst, rhs]
@@ -237,10 +232,8 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
   let e ← resultOperand e
   if (← read).source.body.logical.isSome then
     if ← applyCall? e (some [.binding token.text fresh]) then return
-  let declared ← if fresh then pure none else nameType token.text
-  let ty ← match declared with | some t => pure t | none => valueType e
-  if fresh then initialValue token ty e
-  else discard <| valueInto e (← ensure token.text ty)
+  if fresh then initialValue token (← valueType e) e
+  else discard <| valueInto e (← writablePlace token.text)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
@@ -287,62 +280,19 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     closeTo keep
     Framed.goto site (if quit then stop else next)
 
-/-- The reader labels a propagated refusal when it builds the exit block. -/
-private def sourceInstruction (row : Site × Command) : Source.Instruction :=
-  match row.2 with
-  | .effect "call" args (.otherwise "(ordinary refusal)") => (Command.effect "call" args .propagate).instruction
-  | cmd => cmd.instruction
-
-private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (suffix : Suffix) :
-    Read (Option Expr) := do
-  let c ← read
-  if !ctx.logical || !(op.policy matches .infer) then return none
-  unless suffix matches .edge .next | .edge .propagate do return none
-  if op.target.contains '[' then
-    if let .ok e := words.read ctx Surface.Frame.valueExpression then
-      if e.indexedMethodCall then return some e
-  let target := resolveTarget c op.target
-  let some sig := c.calls.find? (Source.Targets.name target) | do
-    let first :: dot :: _ := words | return none
-    unless dot.val.text == "." do return none
-    let i := 2 * ((Source.Targets.name op.target).splitOn ".").length - 1
-    unless Surface.Frame.writtenReceiverArguments words.tokens.toArray i do return none
-    unless (← callee? (first.val.toSite.token op.target)).isSome do return none
-    return some (← liftM (words.read ctx Surface.Frame.valueExpression))
-  match Surface.Frame.argumentRole (words.cursor ctx) sig false with
-  | .frame => return none
-  | .tuple names =>
-    let st ← get
-    let (direct, vacantOutputs?) := Surface.Frame.directTuple st.singleVisit st.types (names.map st.scope.names.place)
-      st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature
-        st.program.locals (fun (name, ty) => if ty.contains '=' then none else some name)
-        st.program.commands sourceInstruction
-    modify fun s => {s with vacantOutputs?}
-    if direct then return none
-  | .expression | .result => pure ()
-  return some (← liftM (words.read ctx Surface.Frame.valueExpression))
-
-def atom (words : Phrase) (last := false) : Read Unit := do
+def atom (words : Phrase) : Read Unit := do
   let ctx ← syntaxContext
   let some first := words.head? | throw "empty statement"
-  if last && ctx.exits?.any (·.success == [Surface.Frame.anonymousResult]) then
-    let c ← read
-    let direct := fun name => pure (c.calls.find? (Source.Targets.name (resolveTarget c name)))
-    let member := fun t => do return (← callee? t).map (·.signature)
-    let role ← Surface.Frame.callRole? (words.cursor ctx) c.source.environment.shapes c.calls
-      (some words.length) direct member
-    if role matches some .result then
-      let e ← liftM (words.read ctx Surface.Frame.resultOperand)
-      return ← logicalExit first.val.toSite true [e]
   match h : Statement.parse ctx words with
   | .error e => throw e
   | .ok stmt =>
     if ← handleReturn ctx words first.val.toSite stmt h then return
     if let .operation op suffix := stmt then
       if let .edge route := suffix then
-        if ← localWindowCall? first.val.toSite words op route then return
-      if let some e ← valueCall? ctx words op suffix then
-        if ← applyCall? e none then return
+        if ← localWindowCall? first.val.toSite op route then return
+      if ctx.logical && !op.invokes then
+        if let .ok e := words.read ctx Surface.Frame.valueExpression then
+          if ← applyCall? e none then return
     stmt.act first.val.toSite ctx words h
 
 end Vive.Compiler.Correspondence.Framed

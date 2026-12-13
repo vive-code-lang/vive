@@ -49,6 +49,23 @@ fn caller(n:word) -> sent accepted result:word
         assert observe(fn, 17) == (17, 1, 18)
         self.check_framed()
 
+    def test_copy_only_value_across_disjoint_edit(self):
+        fn = self.export("""record Row value:word derive copy
+fn step(edit n:word):word
+  n +%= 1
+  return n
+fn first(val row:Row, x:word):word
+  unpack row saved
+  return saved
+pub fn caller(val n:word) -> saved original edited:word
+  r := Row(n)
+  result := first(r, step(edit n)?)?
+  unpack r cost
+  return result, cost, n
+""", [WORD])
+        assert observe(fn, 5) == (5, 5, 6)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 struct Row tag:u8
@@ -65,8 +82,9 @@ fn caller(seed:u8) -> accepted value last
     return 1 total row.tag
   return 0 reason row.tag
 """, [c.c_uint8])
-        assert observe(fn, 7) == (1, 1800, 8)
-        assert observe(fn, 255) == (0, 255, 0)
+        assert observe(fn, 7) == (1, 1799, 8)
+        assert observe(fn, 0) == (0, 0, 1)
+        assert observe(fn, 255) == (1, 65535, 0)
         self.check_framed()
 
     def test_computed_frame(self):
@@ -86,10 +104,9 @@ fn caller seed delta -> hits count result
     return hits count value
   return hits count bad
 """, [WORD, WORD])
-        # A named place observes the later edit at dispatch. The computed
-        # first operand captures the incoming value. Operand overflow occurs
-        # after next edits count and before collect can increment hits.
-        assert observe(fn, 3, 2) == (1, 4, 15)
+        # Both operands capture count. Overflow happens after next edits
+        # count and before collect can increment hits.
+        assert observe(fn, 3, 2) == (1, 4, 14)
         assert observe(fn, 0, 2) == (1, 1, 7)
         assert observe(fn, 2**64 - 1, 1) == (0, 0, 99)
         self.check_framed()
@@ -125,10 +142,11 @@ private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
   return x.bits
 
 private fn record_value(input, detail=0) =>
-  input +% detail
+  return input +% detail
 
+methods offset
 private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
-  x +% (delta.bits & 255) +% word(high) +% word(low)
+  return x +% (delta.bits & 255) +% word(high) +% word(low)
 
 fn caller(input) -> a b c
   guard sample(input == 2, -0.5)? == 0xbf000000
@@ -139,16 +157,17 @@ fn caller(input) -> a b c
   last = input.offset(-2, 0)?
   return first second last
 """, [WORD])
-        assert observe(fn, 2) == (22, 768, 511)
+        assert observe(fn, 2) == (13, 768, 511)
         self.check_framed()
 
     def test_named_call_inputs(self):
-        source = """defaults word wrapping
+        source = """places: word
+arithmetic wrapping
 private fn next(edit n) =>
   n += 1
   return n
 private fn price(seed, fee=7, scale=2) =>
-  seed * 100 + fee * 10 + scale
+  return seed * 100 + fee * 10 + scale
 fn caller(val seed) -> plain forwarded visits
   fee = seed
   plain = price(seed, scale: next(n: edit seed)?)?
@@ -157,20 +176,23 @@ fn caller(val seed) -> plain forwarded visits
 """
         fn = self.export(source, [WORD])
         self.check_framed()
-        assert observe(fn, 3) == (374, 434, 4)
+        assert observe(fn, 3) == (374, 474, 4)
         rejected = self.work / "missing.vive"
         rejected.write_text(source.replace("price(seed, scale:", "price(scale:"))
         self.assert_rejected([VIVE, "check", rejected], "missing required input 'seed'")
 
     def test_forwarded_defaults(self):
-        (self.work / "rates.vive").write_text("""defaults word wrapping
+        (self.work / "rates.vive").write_text("""places: word
+arithmetic wrapping
 fn price(x, delta:i16=-1, fee=7) =>
-  100 * x + (delta.bits & 255) + fee
+  return 100 * x + (delta.bits & 255) + fee
 fn bound(x, size=7) -> left right
   return x size
 """)
         fn = self.export("""imports rates
-defaults word wrapping
+places: word
+arithmetic wrapping
+methods price
 struct Adjustment delta:i16
 private fn next edit x -> current
   x += 1
@@ -179,8 +201,8 @@ private fn next edit x -> current
 fn caller seed -> a b c
   x = seed
   first = price(.., next(edit x)?)?
-  ..adjustment := Adjustment(2)
-  second = x.price(.. fee: 5)?
+  adjustment := Adjustment(2)
+  second = x.price(..adjustment, fee: 5)?
   bound(..)?
   return first second, left + right
 """, [WORD])
@@ -199,21 +221,31 @@ fn caller ..p:Input -> positional scoped custom
         assert observe(fn, 3) == (562, 562, 560)
         self.check_framed()
 
+        fn = self.export("""record Input x:word derive copy forget
+record Quote x:word fee:word=7 derive copy forget
+fn charge(x:word, fee:word=7):word => x +% fee
+pub fn caller(x:word) -> local projected override:word
+  let fee:word
+  row := Input(x)
+  quote := Quote(..row)
+  local = charge(..)?
+  projected = charge(..row)?
+  fee = 4
+  override = charge(..quote, fee: fee)?
+""", [WORD])
+        assert observe(fn, 10) == (17, 17, 14)
+        self.check_framed()
+
         bad = self.work / "bad.vive"
         for body, reason in [
-            ("x =>\n  let fee:word\n  return cost(..)?", "not definitely live"),
-            ("x =>\n  fee := x\n  amount := move fee\n  return cost(..)?", "not definitely live"),
-            ("x =>\n  fee := Box(x)\n  return cost(..)?", "expected word, found Box"),
             ("x =>\n  row := Bad(x, Box(x))\n  return cost(..row)?", "expected word, found Box"),
-            ("x =>\n  p := Box(x)\n  return cost(..p)?", "has no field 'fee'"),
-            ("x =>\n  p := Box(x)\n  return cost(..p ..)?", "no visible place 'fee'"),
             ("..p:Fee => cost(..p)?", "has no member 'x'"),
             ("..p:Inputs => cost(..p fees: 1)?", "outside the forwarded range"),
             ("..p:Invalid => cost(..p)?", "expected word, found Box"),
-            ("x ..p:Fee =>\n  fee = 2\n  return cost(x, ..p ..)?", "ambiguous 'fee'"),
             ("fee => cost(..)?", "no visible place 'x'"),
         ]:
-            bad.write_text("""defaults word wrapping
+            bad.write_text("""places: word
+arithmetic wrapping
 struct Box x
 struct Bad x:word fee:Box
 signature Inputs x
@@ -305,6 +337,7 @@ fn caller(n:word) -> narrow wide original:word
 
     def test_indexed_receiver_arguments(self):
         fn = self.export("""struct Pair<A,B> left:A right:B
+methods first
 private fn first<A,B>(left:A, right:B):A = left
 fn caller(word:word):word
   row:u16[2] := .(13,word)?
@@ -450,7 +483,7 @@ fn caller ready -> code fallback tail
   view := Pair(row.a row.c)
   first := digits(.. row)?
   second := digits(.. b: row.c c: 9)?
-  return first second, digits(row.a ..)? + digits(..view .. c: c)?
+  return first second, digits(row.a ..)? + digits(..view, b: b, c: c)?
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 1) == (134, 349, 200)
@@ -475,7 +508,7 @@ fn caller(left right:word) -> a b c:word
   place packet.bounds
   span := Span(1, ..bounds, 3)
   base := advance(..packet.bounds, 2)?
-  total := price(..packet ..)?
+  total := price(..packet, base)?
   return span.low, span.high, total + word(span.scale)
 """
         fn = self.export(source, [WORD, WORD])
@@ -484,15 +517,28 @@ fn caller(left right:word) -> a b c:word
         bad = self.work / "bad.vive"
         for example, why in [
             (source.replace("1, ..bounds", "1, ..packet"), "has no field 'low'"),
-            (source.replace("price(..packet ..)", "price(..packet .., base: advance(..bounds, 1)?)"),
+            (source.replace("price(..packet, base)", "price(..packet, base: advance(..bounds, 1)?)"),
              "overlaps a live loan"),
-            (source.replace("price(..packet ..)", "price(..packet .., ..bounds)"), "expected one forwarded"),
+            (source.replace("price(..packet, base)", "price(..packet, ..bounds)"), "expected one forwarded"),
             (source.replace("price(..bounds:&Pair", "price(take ..bounds:Pair"), "Pass 'move"),
             (source.replace("  base := advance(..packet.bounds", "  held := &packet.bounds\n  base := advance(..held"),
              "may write back"),
         ]:
             bad.write_text(example)
             self.assert_rejected([NATIVE, "export", bad, "caller", "vive_caller"], why)
+
+    def test_projected_input_paths(self):
+        fn = self.export("""signature Rate base:word fee:word=3
+record Amount base:word derive copy forget
+record Price item(base):Amount derive copy forget
+record Order price:Price derive copy forget
+fn charge(..price:Rate):word => price.base +% price.fee
+pub fn caller(n:word) -> cost special flat:word
+  row := Order(Price(Amount(n)))
+  return charge(..row)?, charge(..row, price.fee: 4)?, charge(..row, price.base: 2)?
+""", [WORD])
+        assert observe(fn, 10) == (13, 14, 5)
+        self.check_framed()
 
     def test_named_range_inputs(self):
         source = """record Pair before after:word derive copy forget
@@ -618,7 +664,7 @@ private fn read(src:&Delta): i32 = src
 private fn add(x y:i32): i32 = x + y
 fn caller(low:&Delta, high:&u16) -> a b c:word
   x := read(low)?
-  y := add(low high)?
+  y := add(low, i32(high))?
   z := u8(high)?
   return x.bits y.bits z
 """

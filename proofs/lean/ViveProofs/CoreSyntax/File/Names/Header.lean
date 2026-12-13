@@ -18,14 +18,14 @@ private theorem carries (ws : List String) (kw : headOf ws = some k) :
   unfold headOf at kw
   split at kw <;> obtain ⟨tail,eq⟩ := List.head?_eq_some_iff.mp kw <;> exact ⟨tail,by simp_all⟩
 
-private theorem lead (kw : headOf ws = some k) (ok : k ∈ ["proc","method","foreign","asm"]) :
+private theorem lead (kw : headOf ws = some k) (ok : k ∈ ["proc","method","extern","asm"]) :
     headOf (rename f ws) = some k := by
   obtain ⟨tail,here⟩ := carries ws kw
   simp only [List.mem_cons,List.not_mem_nil,or_false] at ok
   rcases here with rfl | rfl | rfl <;> rcases ok with rfl | rfl | rfl | rfl <;> simp [rename,headOf]
 
 theorem signatureTag (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? = some k)
-    (ok : k ∈ ["proc","method","foreign","asm"]) : (env.declaration d).words.head? = some k := by
+    (ok : k ∈ ["proc","method","extern","asm"]) : (env.declaration d).words.head? = some k := by
   unfold TypeNames.declaration
   simp only [Id.run,sig,span_eq,pure_bind]
   split
@@ -33,7 +33,7 @@ theorem signatureTag (env : TypeNames) (sig : d.procedure = some p) (kw : d.word
   · exact lead kw ok
 
 theorem kind (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? = some k)
-    (ok : k ∈ ["proc","method","foreign"]) : (env.declaration d).words.head? = some k :=
+    (ok : k ∈ ["proc","method","extern"]) : (env.declaration d).words.head? = some k :=
   signatureTag env sig kw (List.mem_append_left ["asm"] ok)
 
 theorem append_rows (env : TypeNames) (sig : d.procedure = some p) (rows : Array Line) :

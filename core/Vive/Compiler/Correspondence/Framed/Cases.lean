@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Bitmap
+import Vive.Compiler.Correspondence.Framed.Joins
 import Vive.Compiler.Correspondence.Framed.Values
 
 /-! A match first captures its subject. Word arms are tested in source
@@ -181,6 +182,64 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   mark site done_
 
+private def matchFrame (e : Expr) : Read (Callee × Arguments × CallFrame) := do
+  let .call t args := e | throw "expected a call in an exit match"
+  let some c ← callee? t args[0]? | throw "missing matched signature"
+  return (c, ← c.matchFrame (args.toList.map fun a => (term a).toInput))
+
+private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : List String) : Read Unit := do
+  let fields := if tag == "ok" then frame.signature.successResults else frame.signature.failureResults
+  let names ← liftM (forwarded keys (fields.map (·.name)) id)
+  unless names.length == fields.length do throw "wrong exit payload length"
+  for (key,field) in names.zip fields do
+    let slot := frame.slot field
+    if key == "_" then effect site "drop" [slot] else nameLocal key slot false
+
+private def exitTags : Parse (List (String × List String)) := do
+  let left ← payload
+  if ← Surface.accept "," then return [left, ← payload]
+  return [left]
+
+/-- Find the authored arm for each Core continuation independently of
+    the order in which the arms appear in the source. -/
+private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parallel : Bool) : Read Unit := do
+  let ctx ← syntaxContext
+  let bindings ← arms.mapM fun a => do
+    let tags ← liftM (a.pattern.read ctx exitTags)
+    return (tags, ← label)
+  let exits := if parallel then [["ok","ok"],["ok","err"],["err","ok"],["err","err"],["unstarted"]] else [["ok"],["err"]]
+  unless bindings.length == exits.length do throw "incorrect number of exit arms"
+  let targets ← exits.mapM fun key => do
+    let some (_,target) := bindings.find? (fun (tags,_) => tags.map Prod.fst == key)
+      | throw "missing exit arm"
+    pure target
+  let selector ← liftM (subject.read ctx Surface.Frame.valueExpression)
+  let (frames,unstarted) ← if parallel then do
+      let .binary op lhs rhs := selector | throw "expected two workers"
+      unless op.text == "|" do throw "expected worker separator"
+      let (a,first,l) ← matchFrame lhs
+      let left ← workerSlots a.target.toSite a.target.text l.signature l.row
+      let (b,second,r) ← first.preparing (matchFrame rhs)
+      let right ← workerSlots b.target.toSite b.target.text r.signature r.row
+      effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
+      pure ([l,r],second.untilEntry ++ first.untilEntry)
+    else do
+      let (c,args,f) ← matchFrame selector
+      let inputs := args.inputs.map fun v => (v.formal,v.bounds?.getD v.actual)
+      effect c.target.toSite "call" (c.target.text :: {f with inputs}.row) (.branch targets[0]! targets[1]!)
+      pure ([f],[])
+  let done_ ← label
+  for (arm,(tags,target)) in arms.zip bindings do
+    mark site target
+    nested do
+      if tags == [("unstarted",[])] then
+        for step in unstarted do effect step.site step.words.head! step.words.tail
+      else
+        for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names
+      scopedBody arm.body
+      if ← fallsThrough then goto site done_
+  mark site done_
+
 private def matchSubject : Parse (Expr × Option String) := do
   let expr ← Surface.Frame.valueExpression
   if ← Surface.accept "as" then return (expr,some (← Surface.take).text)
@@ -188,8 +247,11 @@ private def matchSubject : Parse (Expr × Option String) := do
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   if arms.isEmpty then throw "expected a match arm"
+  if let marker :: rest@(next :: _) := subject then
+    if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
+      return ← exitCases site rest arms (marker.val.text == "parallel")
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
-  let ty ← valueType expr
+  let ty := Surface.Frame.unanchored (← (term expr).toInput.typeHint true)
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms
