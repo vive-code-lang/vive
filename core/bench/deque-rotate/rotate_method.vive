@@ -1,13 +1,7 @@
 import std.owned_deque (Deque, deque_rotate_left, deque_rotate_right)
 
-pub proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
-  eq reverse 0 -> left right
-left:
-  call deque_rotate_left<T> q count -> done refused
-right:
-  call deque_rotate_right<T> q count -> done refused
-done:
-  return ok
-refused:
-  return err
-end
+pub fn rotate_method<T> edit q:Deque<T>, count reverse:word
+  if reverse == 0
+    deque_rotate_left(edit q, count)?
+  else
+    deque_rotate_right(edit q, count)?

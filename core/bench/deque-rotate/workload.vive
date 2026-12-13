@@ -1,41 +1,27 @@
-import rotate_method (rotate_method)
-import std.deque_storage (Deque, deque_init, deque_push_back, deque_push_front)
+import std.deque_storage (deque_init, deque_pop_front, deque_push_back, deque_push_front)
 
-pub proc rotate_init<T> in q?:Deque<T> n:word mode:word ok = q err =
-  locals cap:word
-  lt mode 2 -> full spare
-full:
-  set cap n
-  jump init
-spare:
-  add cap n n
-init:
-  call deque_init<T> q cap else refused
-  return ok
-refused:
-  return err
-end
-
-pub proc rotate_push<T> in q:Deque<T> item:T i:word n:word ok q i n err =
-  locals half:word
-  shr half n 1
-  lt i half -> front back
-front:
-  call deque_push_front<T> q item -> done refused
-back:
-  call deque_push_back<T> q item -> done refused
-done:
-  return ok
-refused:
-  return err
-end
-
-pub proc rotate_run<T> in q:Deque<T> n:word mode:word ok = err =
-  locals count:word reverse:word
-  shr count n 2
-  and reverse mode 1
-  call rotate_method<T> q count reverse else refused
-  return ok
-refused:
-  return err
-end
+# Place half the inputs at the front, rotate a quarter turn, then drain.
+pub family Rotation name Item owns rotate
+  arithmetic wrapping
+  pub fn name(n mode:word):word
+    cap := n
+    if mode >= 2 then cap += n
+    using q := deque_init<Item>(cap)?
+    for i in ..n
+      static if owns
+        using on fail item := owner.from(i, i ^ 90)?
+      static else
+        item := i
+      if i < n >> 1
+        deque_push_front(edit q, move item)?
+      else
+        deque_push_back(edit q, move item)?
+    rotate(edit q, n >> 2, mode & 1)?
+    h := 0
+    while try invoke deque_pop_front(edit q, item)
+      using item
+      static if owns
+        h = (h * 33 + item[0]) * 33 + item[1]
+      static else
+        h = h * 33 + item
+    return h
