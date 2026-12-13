@@ -18,12 +18,11 @@ WORD = ctypes.c_uint64
 def build(work, tasks):
     work.mkdir()
     (work / "tasks.vive").write_text(tasks.read_text())
-    (work / "sync.vive").write_text((CORE / "std/sync.vive").read_text())
     source = work / "group.vive"
-    source.write_text((HERE / source.name).read_text().replace("../../../std/tasks.vive", "tasks.vive"))
+    source.write_text((HERE / source.name).read_text().replace("import std.tasks ", 'import "tasks.vive" '))
     with (work / "group.c").open("w") as out:
         subprocess.run([CORE / ".lake/build/bin/nativeC", "export", source, "group", "vive_group",
-                        "--trust-foreign-module", work / "sync.vive"], stdout=out, check=True)
+                        "--trust-foreign-module", CORE / "std/sync.vive"], stdout=out, check=True)
     binary = work / "group.so"
     subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O3", "-fPIC", "-shared", "-pthread",
                     "-I", CORE / "runtime", CORE / "runtime/sync.c", work / "group.c", "-o", binary], check=True)
