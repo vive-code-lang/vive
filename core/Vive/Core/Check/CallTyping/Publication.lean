@@ -77,12 +77,22 @@ theorem emitted_target {o : Admission.Origin} (made : o.Produces input mode excl
   exact ⟨q,read,(emitted_header agree).symm⟩
 
 theorem ordinary_target {o : Admission.Origin} (made : o.Produces input mode excluded p)
-    (found : o.calls.resolve origin n = .ok f) (ordinary : f.floatFamily = false) :
+    (found : o.calls.resolveAt site issuer n = .ok f) (ordinary : f.floatFamily = false) :
     ∃ q, p.findProc? f.name = some q ∧ header f = header q.decl := by
   obtain ⟨unit,hit,source,scope,_⟩ := made.bound
   rw [←scope] at found
   obtain ⟨t⟩ := scope_trace hit
-  obtain ⟨d,mem,same⟩ := t.published f (local_target t found) (.inl ordinary)
+  have selected : f ∈ t.localScope.procs := by
+    cases issuer with
+    | none =>
+      obtain ⟨_,read⟩ := resolveCall_origin found
+      exact local_target t read
+    | some file =>
+      rcases (resolveAt_private found).2.2 with read | ⟨mem,_⟩
+      · exact local_target t read
+      · rw [t.calls, ←Except.ok.inj t.attach] at mem
+        exact mem
+  obtain ⟨d,mem,same⟩ := t.published f selected (.inl ordinary)
   have eq := preserved_header same
   have name : d.name = f.name := by have h := congrArg Proc.name same; exact h
   have known : Check.findProc o.source f.name = .ok d := by

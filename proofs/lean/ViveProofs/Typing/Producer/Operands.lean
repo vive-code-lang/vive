@@ -143,7 +143,8 @@ private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame 
   obtain ⟨_,_,_,eq⟩ := issue
   cases eq
   refine ⟨.inl (prepared_call ok s made result),?_⟩
-  obtain ⟨_,_,_,_,_,_,_,_,_,rfl,_⟩ := (prepared_origin (plan:=plan) ok s made result).signature
+  obtain ⟨issuer,token,req,rs,worker,ts,args,ws,_,_,rfl,_⟩ :=
+    (prepared_origin (plan:=plan) ok s made result).signature
   exact True.intro
 
 theorem frame_body (made : o.Frame q s.candidate) : body q := by
