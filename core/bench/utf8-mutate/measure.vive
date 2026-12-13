@@ -1,8 +1,11 @@
-import ../../std/utf8_view.vive
+import std.byte_vector (ByteVector, byte_vector_write)
+import std.utf8 (Utf8String, utf8_string_capacity, utf8_string_from_bytes, utf8_string_into_bytes, utf8_string_len, utf8_string_push, utf8_string_reserve, utf8_string_with_capacity)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_get, utf8_string_push_str)
 
-private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+extern c proc meter = text_meter in active:word sample:word ok = err =
 
-private proc fill in text:Utf8String val count:word ok = err =
+proc fill in text:Utf8String val count:word ok = err =
   locals scalar:Utf8Scalar i:word
   call utf8_scalar_from_word 65 scalar ?
   set i 0
@@ -19,7 +22,7 @@ refused:
   return err
 end
 
-private proc append_region in text:Utf8String src:ref<Utf8String> part:Utf8Str@src scalar:Utf8Scalar val op:word val arg:word sample?:word ok = sample err =
+proc append_region in text:Utf8String src:ref<Utf8String> part:Utf8Str@src scalar:Utf8Scalar val op:word val arg:word sample?:word ok = sample err =
   locals view:ref<Utf8String> cap:word size:word
   call meter 1 0 ?
   eq op 0 -> append scalar_or_reserve
@@ -52,7 +55,7 @@ refused:
   return err
 end
 
-proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
+pub proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
   locals text:Utf8String origin:Utf8String src:ref<Utf8String> whole:Utf8Str@src part:Utf8Str@src scalar:Utf8Scalar bytes:ByteVector held:ref<ByteVector> sample:word
   call utf8_string_with_capacity cap text ?
   call fill text prefix else text_failed

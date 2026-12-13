@@ -1,6 +1,8 @@
-import ../../std/utf8_matches.vive
+import std.utf8 (Utf8String)
+import std.utf8_matches (Utf8Matches, utf8_matches_next)
+import std.utf8_view (Utf8Str)
 
-proc wrong in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Matches@text&pat item?:Utf8Str@pat ok = item err =
+pub proc wrong in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Matches@text&pat item?:Utf8Str@pat ok = item err =
   call utf8_matches_next pat text iter item ?
   return ok
 end

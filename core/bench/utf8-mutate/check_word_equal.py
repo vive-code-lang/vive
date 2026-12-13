@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 
-from check import HERE, MAX, run
+from check import HERE, MAX, run, run_lean
 
 
 def cases():
@@ -48,7 +48,7 @@ def qualify(issuer, out):
             if i % 149 == 0 or row[-1] != MAX and i % 17 == 0:
                 print(*row, result, file=ref)
                 ref_rows += 1
-    ref = run(['lean', '--run', HERE/'WordEqual.lean', src, out/'reference.tsv']).stdout.strip()
+    ref = run_lean(issuer, HERE/'WordEqual.lean', src, out/'reference.tsv')
     assert ref == f'{ref_rows} checked word comparisons', ref
     bad = {}
     for name, entry, diagnostic in [

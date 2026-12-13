@@ -94,6 +94,19 @@ def check_history(issuer, source, out, samples, *, filename="reference.tsv"):
     return len(check_calls(source.resolve(), calls, issuer))
 
 
+def string_sample(row, ok, attempts, frame):
+    """Replay a string_history result with its 64-byte header and untouched suffix."""
+    from core.tests.integration.reference_cases import Call
+
+    prep, mode, cut, deny, src = row
+    size = len(src) + 64
+    args = ("hex:" + src.hex(), "hex:" + "a5" * size, prep, mode, cut)
+    result = int.from_bytes(frame[:8], "little") if ok else None
+    call = Call("string_history", args, result, after=frame.ljust(size, b"\xa5"),
+                fuel=3_000_000, deny=-1 if deny == 2**64-1 else deny, attempts=attempts)
+    return (*row[:4], ok, attempts, len(src), *src, *frame), call
+
+
 def packed_words(words):
     return struct.pack(f"<{len(words)}Q", *words)
 

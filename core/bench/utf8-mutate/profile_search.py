@@ -55,8 +55,10 @@ def profile(issuer,out,subject_core=None,two_byte_only=False,iterators_only=Fals
     cc=os.environ['CC'];cpp=os.environ.get('CXX','clang++-18');rust=os.environ['RUSTC']
     subject=subject_core/'bench/utf8-mutate' if subject_core else HERE
     source=subject/'search_region.vive';unit=out/'unit.c'
-    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',source,'search_region','vive_search',
-                         '--trust-foreign-module',source]).stdout)
+    with unit.open('w') as emitted:
+        subprocess.run([issuer/'.lake/build/bin/nativeC', 'export', source, 'search_region', 'vive_search',
+                        '--trust-foreign-module', source], stdout=emitted, check=True,
+                       env={**os.environ, 'VIVE_LIBRARY_ROOT': str(subject.resolve().parents[2])})
     for name,file in [('unit',unit),('meter',HERE.parent/'utf8-owned-bytes/meter.c')]:
         run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',issuer/'runtime','-c',file,'-o',out/(name+'.o')])
     run([cpp,'-std=c++20','-stdlib=libstdc++','-O3','-march=x86-64-v3','-c',HERE/'search_cpp.cc','-o',out/'cpp.o'])

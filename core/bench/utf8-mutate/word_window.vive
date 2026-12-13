@@ -1,7 +1,7 @@
-import ../../std/word_byte_window.vive
-import window_fixture.vive
+import "window_fixture.vive" (initialized_words)
+import std.word_byte_window (WordByteWindow, word_byte_window, word_byte_window_get, word_byte_window_prefix, word_byte_window_read_be64, word_byte_window_sub)
 
-private proc read_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val index:word val width:word out?:word ok = out err =
+proc read_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val index:word val width:word out?:word ok = out err =
   locals parent:WordByteWindow@words view:WordByteWindow@words value:word
   call word_byte_window words logical first size parent ?
   call word_byte_window_sub words parent child child_size view else held_parent
@@ -28,7 +28,7 @@ held_view:
   return err
 end
 
-proc projected in raw:bytes logical:word first:word size:word child:word child_size:word index:word width:word out?:word ok = out err =
+pub proc projected in raw:bytes logical:word first:word size:word child:word child_size:word index:word width:word out?:word ok = out err =
   locals data:buffer<word> words:slice<word> n:word
   call initialized_words raw data n ?
   slice.open words data 0 n else held_data

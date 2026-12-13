@@ -7,8 +7,8 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from host_oracle import run_lean
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.bench.host_oracle import run_lean
 
 HERE=Path(__file__).resolve().parent
 MAX=2**64-1
@@ -93,13 +93,12 @@ def qualify(issuer,out):
     histories=normal+denied;tape=wire(histories);(out/'histories.txt').write_text(tape)
     expected=run([out/'stock'],tape).stdout;(out/'rust.txt').write_text(expected)
     snapshots={}
-    hook='private proc checkpoint in val phase:word val tag:word ok = err =\n  return ok\nend'
+    hook='proc checkpoint in val phase:word val tag:word ok = err =\n  return ok\nend'
     for label,observed,flags in [('release',False,['-O3']),('observed',True,['-O3']),('fatal',True,['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:
         loc=out/label;loc.mkdir();src=source;extra=[]
         if observed:
             src=loc/'workload.vive'
-            rel=os.path.relpath(HERE/'../../std/utf8_view.vive',loc)
-            src.write_text(source.read_text().replace('../../std/utf8_view.vive',rel).replace(hook,'extern c proc checkpoint = mutation_checkpoint in phase:word tag:word ok = err ='))
+            src.write_text(source.read_text().replace(hook,'extern c proc checkpoint = mutation_checkpoint in phase:word tag:word ok = err ='))
             extra=['--trust-foreign-module',src]
         (loc/'history-unit.c').write_text(run([bins/'nativeC','export',src,'mutate','vive_mutate',*extra]).stdout)
         exe=loc/'run'

@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String)
+import std.utf8_view (Utf8Lines, Utf8Str, utf8_lines_next, utf8_str_lines)
 
-proc wrong in root:ref<Utf8String> other:ref<Utf8String> view:Utf8Str@root ok = err =
+pub proc wrong in root:ref<Utf8String> other:ref<Utf8String> view:Utf8Str@root ok = err =
   locals iter:Utf8Lines@root part:Utf8Str@other
   call utf8_str_lines root view iter ?
   call utf8_lines_next other iter part else held

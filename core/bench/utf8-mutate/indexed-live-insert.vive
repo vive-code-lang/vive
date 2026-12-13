@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_insert)
+import std.utf8_scalar (Utf8Scalar)
 
-proc bad in text:Utf8String scalar:Utf8Scalar ok = err =
+pub proc bad in text:Utf8String scalar:Utf8Scalar ok = err =
   locals view:ref<Utf8String>
   ref.local view text
   call utf8_string_insert text 0 scalar else refused

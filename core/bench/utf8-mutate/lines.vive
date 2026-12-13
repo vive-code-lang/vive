@@ -1,8 +1,10 @@
-import view_fixture.vive
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_view (Utf8Lines, Utf8Str, utf8_lines_clone, utf8_lines_next, utf8_lines_next_back, utf8_str_lines, utf8_str_lines_any)
 
 # Consume up to a total count, saving the chosen line's bytes. The call may
 # end earlier if the iterator is already exhausted.
-private proc read_lines in text:ref<Utf8String> iter:Utf8Lines@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
+proc read_lines in text:ref<Utf8String> iter:Utf8Lines@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
   locals bit:word item:Utf8Str@text size:word
 next:
   lt count limit else done
@@ -32,7 +34,7 @@ done:
   return ok
 end
 
-private proc sample_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val kind:word val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
+proc sample_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val kind:word val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
   locals iter:Utf8Lines@text copy:Utf8Lines@text other:word
   eq kind 0 -> normal legacy
 normal:
@@ -66,7 +68,7 @@ failed:
   return err
 end
 
-private proc measure_lines in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+proc measure_lines in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals view:Utf8Str@text lo:word hi:word kind:word directions:word rank:word fork:word count:word tag:word n:word
   and lo packed 65535
   shr hi packed 16
@@ -96,7 +98,7 @@ held:
   return err
 end
 
-proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+pub proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
   locals size:word string:Utf8String text:ref<Utf8String>
   bytes.len size raw
   le split size else invalid

@@ -25,7 +25,7 @@ theorem word_comparison_frame
 
 def main (args : List String) : IO Unit := do
   let [source, tape] := args | throw (IO.userError "expected word comparison source and tape")
-  let program ← Vive.Compiler.load source
+  let worker ← IO.ofExcept (prepareHostEntry (← Vive.Compiler.load source) "word_equal")
   let mut count := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let [mode, a, n, b, m, denied, ok, attempts, wanted] ←
@@ -33,7 +33,7 @@ def main (args : List String) : IO Unit := do
       | throw (IO.userError "incomplete comparison")
     let policy : RunPolicy := {denyAttempt := if denied == 18446744073709551615 then none else some denied}
     let inputs := [mode, a, n, b, m].map (HostInput.word ∘ Nat.toUInt64)
-    let (result, _) ← IO.ofExcept (runHostObserved program "word_equal" inputs 10000 policy)
+    let (result, _) ← IO.ofExcept (worker.runObserved inputs 10000 policy)
     unless result.fault.isNone && result.ok == (ok == 1) &&
         result.word == (if ok == 1 then some wanted.toUInt64 else none) &&
         result.allocationsAttempted == attempts && result.elementsHeld == 0 &&

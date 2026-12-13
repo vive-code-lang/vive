@@ -1,7 +1,9 @@
-import view_fixture.vive
-import ../../std/utf8_matches.vive
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String)
+import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_matches_next, utf8_str_match_indices, utf8_str_matches, utf8_str_rmatch_indices, utf8_str_rmatches)
+import std.utf8_view (Utf8Str)
 
-proc measure_matches in text:ref<Utf8String> pat:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+pub proc measure_matches in text:ref<Utf8String> pat:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals lo:word hi:word view:Utf8Str@text needle:Utf8Str@pat iter:Utf8Matches@text&pat reverse:word indexed:word target:word count:word at:word selected:word item:Utf8Str@text size:word tag:word
   and lo packed 65535
   shr hi packed 16

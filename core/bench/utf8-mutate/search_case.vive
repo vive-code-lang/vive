@@ -1,7 +1,9 @@
-import view_fixture.vive
-import ../../std/utf8_search.vive
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String)
+import std.utf8_search (utf8_str_contains, utf8_str_find, utf8_str_rfind, utf8_str_rsplit_once, utf8_str_split_once)
+import std.utf8_view (Utf8Str)
 
-proc measure_search in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+pub proc measure_search in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern left:Utf8Str@text right:Utf8Str@text f:word r:word has:word side:word tag:word n:word m:word used:word room:word
   and first packed 65535
   shr stop packed 16

@@ -1,6 +1,6 @@
-import ../../std/utf8.vive
+import std.utf8 (Utf8String, utf8_string_byte, utf8_string_capacity, utf8_string_extend_from_within, utf8_string_from_bytes, utf8_string_len, utf8_string_reserve_exact, utf8_string_shrink_to, utf8_string_shrink_to_fit, utf8_string_write)
 
-proc text_storage in src:bytes output:mutbytes extra:word action:word first:word stop:word floor:word accepted?:word size?:word capacity?:word ok = accepted size capacity err =
+pub proc text_storage in src:bytes output:mutbytes extra:word action:word first:word stop:word floor:word accepted?:word size?:word capacity?:word ok = accepted size capacity err =
   locals text:Utf8String view:ref<Utf8String> offset:word
   call utf8_string_from_bytes src text ?
   call utf8_string_reserve_exact text extra else no_setup
@@ -38,7 +38,7 @@ short_output:
   fault
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals text:Utf8String source:ref<Utf8String> size:word capacity:word last:word final:word
   call utf8_string_from_bytes "a😀é" text else no_text
   call utf8_string_reserve_exact text 41 else refused

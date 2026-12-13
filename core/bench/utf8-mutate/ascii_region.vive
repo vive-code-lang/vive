@@ -1,8 +1,10 @@
-import view_fixture.vive
+import "view_fixture.vive" (edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_view (Utf8AsciiWords, Utf8Lines, Utf8Str, Utf8Whitespace, utf8_ascii_words_next, utf8_ascii_words_next_back, utf8_lines_next, utf8_lines_next_back, utf8_str_byte, utf8_str_len, utf8_str_lines, utf8_str_split_ascii_whitespace, utf8_str_split_whitespace, utf8_str_trim, utf8_str_trim_ascii, utf8_str_trim_ascii_end, utf8_str_trim_ascii_start, utf8_str_trim_end, utf8_str_trim_start, utf8_whitespace_next, utf8_whitespace_next_back)
 
-private foreign trusted nounwind proc ascii_meter c text_meter in active:word sample:word ok = err =
+extern c proc ascii_meter = text_meter in active:word sample:word ok = err =
 
-private proc write_ascii_item in text:ref<Utf8String> item:Utf8Str@text out:mutbytes pos:word val n:word ok = err =
+proc write_ascii_item in text:ref<Utf8String> item:Utf8Str@text out:mutbytes pos:word val n:word ok = err =
   locals i:word value:word
   bytes.write out pos u64le n ?
   add pos pos 8
@@ -20,7 +22,7 @@ done:
   return ok
 end
 
-private proc visit_ascii in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+proc visit_ascii in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
   locals iter:Utf8AsciiWords@text item:Utf8Str@text pos:word n:word count:word total:word backwards:word
   set pos 0
   set total 0
@@ -83,7 +85,7 @@ held_single:
   return err
 end
 
-private proc visit_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+proc visit_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
   locals iter:Utf8Lines@text item:Utf8Str@text pos:word n:word seen:word total:word back:word
   call utf8_str_lines text view iter ?
   set pos 0
@@ -122,7 +124,7 @@ done:
   return ok
 end
 
-private proc visit_unicode in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+proc visit_unicode in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
   locals iter:Utf8Whitespace@text item:Utf8Str@text pos:word n:word count:word total:word backwards:word
   set pos 0
   set total 0
@@ -185,7 +187,7 @@ held_single:
   return err
 end
 
-private proc visit_text in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
+proc visit_text in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val op:word val emit:word sample?:word ok = sample err =
   locals method:word
   lt op 6 -> ascii extended
 ascii:
@@ -202,7 +204,7 @@ unicode:
   return ok
 end
 
-proc ascii_region in raw:bytes out:mutbytes lo:word hi:word op:word sample?:word ok = sample err =
+pub proc ascii_region in raw:bytes out:mutbytes lo:word hi:word op:word sample?:word ok = sample err =
   locals owner:Utf8String text:ref<Utf8String> view:Utf8Str@text replay:word
   call utf8_string_from_bytes raw owner ?
   ref.local text owner

@@ -1,6 +1,6 @@
-import ../../std/word_byte_window.vive
+import std.word_byte_window (WordByteWindow, word_byte_window)
 
-proc early_drop in data:buffer<word> ok = err =
+pub proc early_drop in data:buffer<word> ok = err =
   locals words:slice<word> view:WordByteWindow@words
   slice.open words data 0 0 ?
   call word_byte_window words 0 0 0 view else held

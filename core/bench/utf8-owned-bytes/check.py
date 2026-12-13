@@ -10,8 +10,7 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
-from core.bench.host_oracle import check_history
-from core.tests.integration.reference_cases import Call
+from core.bench.host_oracle import check_history, string_sample
 
 MAX=2**64-1
 
@@ -106,18 +105,13 @@ def qualify(issuer,out):
     tags=Counter();growth=0;reached=0
     refs = []
     for i,(case,line) in enumerate(zip(cases,expected,strict=True)):
-        p,m,cut,deny,src=case
         fields=line.split();ok,attempts=map(int,fields[:2])
         frame=bytes.fromhex(fields[2]) if ok else b''
         if ok:
             reached+=1;tags[int.from_bytes(frame[:8],'little')]+=1
             growth+=int.from_bytes(frame[56:64],'little')
         if i%149==0 or (i>=len(normal) and i%37==0):
-            size = len(src) + 64
-            args = ("hex:" + src.hex(), "hex:" + "a5" * size, p, m, cut)
-            call = Call("string_history", args, frame[0] if ok else None, after=frame.ljust(size, b"\xa5"),
-                        fuel=3_000_000, deny=-1 if deny == MAX else deny, attempts=attempts)
-            refs.append(((p, m, cut, deny, ok, attempts, len(src), *src, *frame), call))
+            refs.append(string_sample(case, ok, attempts, frame))
     count = check_history(issuer, source, out, refs)
     reference = f"{count} complete owned text frames"
     bad=HERE/'borrowed.vive';rejections={}

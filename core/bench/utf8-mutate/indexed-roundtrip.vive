@@ -1,6 +1,8 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_from_bytes, utf8_string_insert, utf8_string_write)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_value)
+import std.utf8_view (utf8_string_remove)
 
-proc scalar_roundtrip in raw:bytes out:mutbytes val code:word result?:word ok = result err =
+pub proc scalar_roundtrip in raw:bytes out:mutbytes val code:word result?:word ok = result err =
   locals text:Utf8String inserted:Utf8Scalar removed:Utf8Scalar held:ref<Utf8String>
   call utf8_scalar_from_word code inserted ?
   call utf8_string_from_bytes raw text else no_text

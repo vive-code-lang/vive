@@ -21,7 +21,7 @@ def histories():
     return rows
 
 def qualify(issuer,out):
-    hook='private proc split_checkpoint in val phase:word val tail:word ok = err =\n  return ok\nend'
+    hook='proc split_checkpoint in val phase:word val tail:word ok = err =\n  return ok\nend'
     foreign='extern c proc split_checkpoint = split_checkpoint in phase:word tail:word ok = err ='
     q,frames=compare(issuer,out,'split',histories(),(hook,foreign,HERE/'split_observer.c'))
     q.update(accepted=sum(f[0]==0 for f in frames),rejected=sum(f[0]!=0 for f in frames),

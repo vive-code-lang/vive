@@ -1,6 +1,9 @@
-import view_fixture.vive
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_is_whitespace)
+import std.utf8_view (Utf8Str, Utf8Whitespace, utf8_str_as_bytes, utf8_str_split_whitespace, utf8_str_trim, utf8_str_trim_end, utf8_str_trim_left, utf8_str_trim_right, utf8_str_trim_start, utf8_whitespace_clone, utf8_whitespace_next, utf8_whitespace_next_back)
 
-private proc read_words in text:ref<Utf8String> iter:Utf8Whitespace@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
+proc read_words in text:ref<Utf8String> iter:Utf8Whitespace@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
   locals bit:word item:Utf8Str@text size:word
 next:
   lt count limit else done
@@ -30,7 +33,7 @@ done:
   return ok
 end
 
-private proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
+proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
   locals iter:Utf8Whitespace@text copy:Utf8Whitespace@text other:word
   call utf8_str_split_whitespace text view iter ?
   set count 0
@@ -58,7 +61,7 @@ failed:
   return err
 end
 
-private proc choose_trim in text:ref<Utf8String> view:Utf8Str@text val method:word part?:Utf8Str@text ok = part err =
+proc choose_trim in text:ref<Utf8String> view:Utf8Str@text val method:word part?:Utf8Str@text ok = part err =
   eq method 1 -> left other
 left:
   call utf8_str_trim_start text view part ?
@@ -83,7 +86,7 @@ legacy_right:
   return ok
 end
 
-private proc measure_whitespace in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+proc measure_whitespace in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word fork:word rank:word count:word tag:word n:word
   and lo packed 65535
   shr hi packed 16
@@ -132,7 +135,7 @@ held:
   return err
 end
 
-proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+pub proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
   locals size:word string:Utf8String text:ref<Utf8String>
   bytes.len size raw
   le split size else invalid
@@ -150,7 +153,7 @@ invalid:
   return err
 end
 
-proc trim_span in raw:bytes val lo:word val hi:word val method:word n?:word ok = n err =
+pub proc trim_span in raw:bytes val lo:word val hi:word val method:word n?:word ok = n err =
   locals string:Utf8String text:ref<Utf8String> view:Utf8Str@text part:Utf8Str@text bytes:slice<u8>
   call utf8_string_from_bytes raw string ?
   ref.local text string
@@ -174,7 +177,7 @@ held:
   return err
 end
 
-proc white_scalar in val code:word yes?:word ok = yes err =
+pub proc white_scalar in val code:word yes?:word ok = yes err =
   locals scalar:Utf8Scalar
   call utf8_scalar_from_word code scalar ?
   call utf8_scalar_is_whitespace scalar yes else held

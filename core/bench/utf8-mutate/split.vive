@@ -1,12 +1,12 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_capacity, utf8_string_from_bytes, utf8_string_len, utf8_string_new, utf8_string_reserve_exact, utf8_string_split_off, utf8_string_write)
 
-private proc split_checkpoint in val phase:word val tail:word ok = err =
+proc split_checkpoint in val phase:word val tail:word ok = err =
   return ok
 end
 
 # The frame contains both lengths and capacities, followed by both strings.
 # Its shape also fits the existing complete-output Reference receiver.
-proc string_history in src:bytes out:mutbytes extra:word mode:word cut:word result?:word ok = result err =
+pub proc string_history in src:bytes out:mutbytes extra:word mode:word cut:word result?:word ok = result err =
   locals text:Utf8String suffix:Utf8String left:ref<Utf8String> right:ref<Utf8String> n:word a:word b:word ac:word bc:word offset:word tag:word
   call utf8_string_from_bytes src text ?
   call utf8_string_reserve_exact text extra else drop_text

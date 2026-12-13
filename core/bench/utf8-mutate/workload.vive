@@ -1,11 +1,14 @@
-import ../../std/utf8_view.vive
+import std.byte_vector (ByteVector, byte_vector_capacity, byte_vector_len, byte_vector_write)
+import std.utf8 (Utf8String, utf8_string_delete_range, utf8_string_from_bytes, utf8_string_insert, utf8_string_into_bytes, utf8_string_new, utf8_string_push, utf8_string_reserve, utf8_string_reserve_exact, utf8_string_truncate, utf8_string_with_capacity)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_value)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_get, utf8_str_len, utf8_string_push_str, utf8_string_remove)
 
-private proc checkpoint in val phase:word val tag:word ok = err =
+proc checkpoint in val phase:word val tag:word ok = err =
   return ok
 end
 
 # Emit one scalar through the public construction and append operations.
-proc scalar_case in out:mutbytes scalar_word:word width?:word ok = width err =
+pub proc scalar_case in out:mutbytes scalar_word:word width?:word ok = width err =
   locals scalar:Utf8Scalar text:Utf8String bytes:ByteVector span:ref<ByteVector>
   call utf8_scalar_from_word scalar_word scalar else invalid
   call utf8_string_new text else held_scalar
@@ -33,7 +36,7 @@ failed:
   return err
 end
 
-private proc fill_prefix in text:Utf8String val n:word ok = err =
+proc fill_prefix in text:Utf8String val n:word ok = err =
   locals i:word code:word scalar:Utf8Scalar letter:word
   set i 0
 next:
@@ -53,7 +56,7 @@ done:
   return ok
 end
 
-private proc append_range in text:Utf8String raw:bytes val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
+proc append_range in text:Utf8String raw:bytes val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
   locals source:Utf8String hold:ref<Utf8String> whole:Utf8Str@hold part:Utf8Str@hold
   call utf8_string_from_bytes raw source else source_failed
   ref.local hold source
@@ -94,7 +97,7 @@ source_failed:
 end
 
 # These cases retain both the typed scalar result and the complete edited owner.
-private proc indexed_edit in text:Utf8String val action:word val arg:word val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
+proc indexed_edit in text:Utf8String val action:word val arg:word val lo:word val hi:word tag?:word returned?:word ok = tag returned err =
   locals scalar:Utf8Scalar
   eq action 5 -> insert other
 insert:
@@ -133,7 +136,7 @@ release:
   return err
 end
 
-proc mutate in raw:bytes out:mutbytes capacity:word fill:word action:word arg:word lo:word hi:word result?:word ok = result err =
+pub proc mutate in raw:bytes out:mutbytes capacity:word fill:word action:word arg:word lo:word hi:word result?:word ok = result err =
   locals text:Utf8String scalar:Utf8Scalar bytes:ByteVector held:ref<ByteVector> tag:word returned:word size:word cap:word
   le action 4 -> original indexed
 indexed:

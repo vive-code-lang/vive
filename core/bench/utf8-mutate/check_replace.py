@@ -56,8 +56,8 @@ def build(issuer, out, mode, flags):
     source = HERE / "replace.vive"
     options = []
     if mode != "release":
-        hook = "private proc checkpoint in val phase:word val tag:word ok = err =\n  return ok\nend"
-        observed = source.read_text().replace("../../std/utf8_view.vive",os.path.relpath(HERE / "../../std/utf8_view.vive",target))
+        hook = "proc checkpoint in val phase:word val tag:word ok = err =\n  return ok\nend"
+        observed = source.read_text()
         assert hook in observed
         source = target / "replace.vive"
         source.write_text(observed.replace(hook,"extern c proc checkpoint = replacement_checkpoint in phase:word tag:word ok = err ="))

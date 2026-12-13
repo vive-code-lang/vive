@@ -1,10 +1,13 @@
-import search_case.vive
-import ../../std/utf8_matches.vive
-import split_iter_case.vive
+import "split_iter_case.vive" (visit_segments)
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_str_match_indices, utf8_str_rmatch_indices)
+import std.utf8_search (utf8_str_contains, utf8_str_find, utf8_str_rfind, utf8_str_rsplit_once, utf8_str_split_once)
+import std.utf8_view (Utf8Str, utf8_str_len)
 
-private foreign trusted nounwind proc search_meter c text_meter in active:word sample:word ok = err =
+extern c proc search_meter = text_meter in active:word sample:word ok = err =
 
-private proc marked_segments in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+proc marked_segments in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
   locals replay:word
   call search_meter 1 0 ?
   call visit_segments text view pattern needle out op 0 sample ?
@@ -18,7 +21,7 @@ end
 
 # A second pass outside the marker writes every index and length so the
 # caller can compare the complete sequence and its untouched output tail.
-private proc visit_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val reverse:word val emit:word sample?:word ok = sample err =
+proc visit_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val reverse:word val emit:word sample?:word ok = sample err =
   locals iter:Utf8Matches@text&pattern item:Utf8Str@text pos:word n:word index:word total:word
   eq reverse 0 -> forward backward
 forward:
@@ -59,7 +62,7 @@ held:
   return err
 end
 
-private proc marked_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+proc marked_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
   locals reverse:word replay:word
   sub reverse op 5
   call search_meter 1 0 ?
@@ -72,7 +75,7 @@ failed:
   return err
 end
 
-private proc marked_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
+proc marked_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern out:mutbytes val op:word sample?:word ok = sample err =
   locals at:word left:Utf8Str@text right:Utf8Str@text n:word size:word room:word
   call search_meter 1 0 ?
   eq op 0 -> forward other
@@ -125,7 +128,7 @@ failed:
   return err
 end
 
-proc search_region in raw:bytes other:bytes out:mutbytes first:word stop:word from:word last:word op:word result?:word ok = result err =
+pub proc search_region in raw:bytes other:bytes out:mutbytes first:word stop:word from:word last:word op:word result?:word ok = result err =
   locals text:Utf8String pattern:Utf8String a:ref<Utf8String> b:ref<Utf8String> view:Utf8Str@a needle:Utf8Str@b
   call utf8_string_from_bytes raw text ?
   call utf8_string_from_bytes other pattern else held_text

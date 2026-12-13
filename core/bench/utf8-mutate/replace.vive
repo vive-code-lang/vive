@@ -1,10 +1,11 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_capacity, utf8_string_from_bytes, utf8_string_len, utf8_string_reserve_exact, utf8_string_write)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_byte, utf8_str_get, utf8_str_len, utf8_string_insert_str, utf8_string_replace_range)
 
-private proc checkpoint in val phase:word val tag:word ok = err =
+proc checkpoint in val phase:word val tag:word ok = err =
   return ok
 end
 
-private proc emit_views in dest:ref<Utf8String> source:ref<Utf8String> part:Utf8Str@source out:mutbytes val tag:word ok = err =
+proc emit_views in dest:ref<Utf8String> source:ref<Utf8String> part:Utf8Str@source out:mutbytes val tag:word ok = err =
   locals n:word cap:word m:word width:word offset:word i:word pos:word byte:word
   call utf8_string_len dest n ?
   call utf8_string_capacity dest cap ?
@@ -32,7 +33,7 @@ done:
   return ok
 end
 
-proc replace_history in raw:bytes donor:bytes out:mutbytes val extra:word val first:word val stop:word val from:word val limit:word val insert:word result?:word ok = result err =
+pub proc replace_history in raw:bytes donor:bytes out:mutbytes val extra:word val first:word val stop:word val from:word val limit:word val insert:word result?:word ok = result err =
   locals dest:Utf8String source:Utf8String held:ref<Utf8String> read:ref<Utf8String> whole:Utf8Str@held part:Utf8Str@held tag:word zero:word other_zero:word
   call utf8_string_from_bytes raw dest ?
   call utf8_string_reserve_exact dest extra else no_source

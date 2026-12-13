@@ -1,6 +1,6 @@
-import ../../std/slice_match.vive
+import std.slice_match (slice_equal_words)
 
-private proc seed in val count:word val change:word values?:buffer<word> ok = values err =
+proc seed in val count:word val change:word values?:buffer<word> ok = values err =
   locals capacity:word idx:word item:word odd:word
   select.eq capacity count 0 0 14
   buffer.init values capacity ?
@@ -23,7 +23,7 @@ failed:
   return err
 end
 
-private proc compare_parts in a:slice<word> b:slice<word> val first:word val n:word val other:word val m:word equal?:word ok = equal err =
+proc compare_parts in a:slice<word> b:slice<word> val first:word val n:word val other:word val m:word equal?:word ok = equal err =
   locals left:slice<word> right:slice<word>
   slice.open left a first n ?
   slice.open right b other m else held
@@ -39,7 +39,7 @@ held:
   return err
 end
 
-proc word_equal in mode:word first:word n:word other:word m:word equal?:word ok = equal err =
+pub proc word_equal in mode:word first:word n:word other:word m:word equal?:word ok = equal err =
   locals a:buffer<word> b:buffer<word> left:slice<word> right:slice<word> size:word change:word
   select.eq size mode 3 0 9
   call seed size 0 a ?
@@ -77,7 +77,7 @@ release_a:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals same:word different:word
   call word_equal 0 0 3 2 3 same ?
   call word_equal 2 1 6 1 6 different ?

@@ -97,7 +97,7 @@ theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Na
 
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
-  let program ← Vive.Compiler.load source
+  let worker ← IO.ofExcept (prepareHostEntry (← Vive.Compiler.load source) entry)
   let mut count := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let parse := fun s : String => IO.ofExcept (s.toNat?.elim (.error s!"invalid {s}") Except.ok)
@@ -105,7 +105,7 @@ def main (args : List String) : IO Unit := do
       | throw (IO.userError "incomplete byte window")
     let raw := ByteArray.mk (bytes.map Nat.toUInt8).toArray
     let params := [logical,first,size,child,childSize,index,width].map (HostInput.word ∘ Nat.toUInt64)
-    let (result,_) ← IO.ofExcept (runHostObserved program entry (.bytes raw :: params) 40000 {})
+    let (result,_) ← IO.ofExcept (worker.runObserved (.bytes raw :: params) 40000 {})
     unless result.fault.isNone && result.ok == (ok == 1) &&
         result.word == (if ok == 1 then some word.toUInt64 else none) &&
         result.allocationsAttempted == 1 && result.elementsHeld == 0 &&

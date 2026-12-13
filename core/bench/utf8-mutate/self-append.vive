@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_string_push_str)
 
-proc self_append in text:Utf8String ok text err text
+pub proc self_append in text:Utf8String ok text err text
   locals source:ref<Utf8String> view:Utf8Str@source
   ref.local source text
   call utf8_as_str source view else held

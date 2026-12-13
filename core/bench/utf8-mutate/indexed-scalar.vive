@@ -1,6 +1,8 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_byte, utf8_string_insert, utf8_string_new, utf8_string_push)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_value)
+import std.utf8_view (utf8_string_remove)
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals text:Utf8String scalar:Utf8Scalar view:ref<Utf8String> value:word byte:word index:word
   call utf8_string_new text ?
   call utf8_scalar_from_word 65 scalar else closed

@@ -1,6 +1,7 @@
 """Run complete typed string histories against Rust, native code and Reference."""
 import os
 from check import HERE,run
+from core.bench.host_oracle import check_history, string_sample
 
 def wire(rows):
     return ''.join(' '.join(map(str,row[:4]))+' '+(row[4].hex() or '-')+'\n' for row in rows)
@@ -29,8 +30,7 @@ def compare(issuer,out,subject,normal,observer=None,source_name=None):
         dst=out/label;dst.mkdir();target=src;extra=[]
         if observe:
             target=dst/src.name
-            source=src.read_text().replace('../../std/utf8_view.vive',os.path.relpath(HERE/'../../std/utf8_view.vive',dst))
-            target.write_text(source.replace(observer[0],observer[1]))
+            target.write_text(src.read_text().replace(observer[0],observer[1]))
             extra=['--trust-foreign-module',target]
         (dst/'unit.c').write_text(run([bins/'nativeC','export',target,'string_history','vive_text_history',*extra]).stdout)
         exe=dst/'run'
@@ -38,16 +38,15 @@ def compare(issuer,out,subject,normal,observer=None,source_name=None):
         result=run([exe],tape).stdout;(dst/'frames.txt').write_text(result)
         for i,(want,got) in enumerate(zip(gold.splitlines(),result.splitlines(),strict=True)):
             assert want==got,(label,i,rows[i],want[:180],got[:180])
-    emitted=[];ref_count=0
-    with (out/'reference.tsv').open('w') as f:
-        for i,(row,line) in enumerate(zip(rows,gold.splitlines(),strict=True)):
-            cols=line.split();ok,attempts=map(int,cols[:2])
-            frame=bytes.fromhex(cols[2]) if ok else b''
-            if ok:emitted.append(frame)
-            if i%189==0 or (i>=len(normal) and i%103==0):
-                print(*row[:4],ok,attempts,len(row[4]),*row[4],*frame,file=f);ref_count+=1
-    ref=run(['lean','--run',HERE.parent/'utf8-owned-bytes/Reference.lean',src,out/'reference.tsv']).stdout.strip()
-    assert ref==f'{ref_count} complete owned text frames'
+    emitted, samples = [], []
+    for i,(row,line) in enumerate(zip(rows,gold.splitlines(),strict=True)):
+        cols=line.split();ok,attempts=map(int,cols[:2])
+        frame=bytes.fromhex(cols[2]) if ok else b''
+        if ok:emitted.append(frame)
+        if i%189==0 or (i>=len(normal) and i%103==0):
+            samples.append(string_sample(row, ok, attempts, frame))
+    count = check_history(issuer, src, out, samples)
+    ref = f'{count} complete owned text frames'
     q=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).stdout.strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).stdout.strip(),
            checked=check,rust=version,ordinary=len(normal),physical_denials=len(denied),
            setup_refusals=len(rows)-len(emitted),reference=ref)

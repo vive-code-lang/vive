@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String)
+import std.utf8_view (Utf8Str, utf8_str_len, utf8_str_strip_prefix)
 
-proc wrong_owner in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern n?:word ok = n err =
+pub proc wrong_owner in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern n?:word ok = n err =
   locals rest:Utf8Str@text
   call utf8_str_strip_prefix text view pattern needle rest ?
   call utf8_str_len pattern rest n -> found absent

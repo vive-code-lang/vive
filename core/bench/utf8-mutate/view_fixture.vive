@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_byte, utf8_str_get, utf8_str_len)
 
-proc edge_subview in text:ref<Utf8String> val first:word val stop:word part?:Utf8Str@text ok = part err =
+pub proc edge_subview in text:ref<Utf8String> val first:word val stop:word part?:Utf8Str@text ok = part err =
   locals whole:Utf8Str@text
   call utf8_as_str text whole ?
   call utf8_str_get text whole first stop part -> found absent
@@ -12,7 +13,7 @@ absent:
   return err
 end
 
-proc edge_emit_view in text:ref<Utf8String> view:Utf8Str@text out:mutbytes n?:word ok = n err =
+pub proc edge_emit_view in text:ref<Utf8String> view:Utf8Str@text out:mutbytes n?:word ok = n err =
   locals i:word pos:word octet:word
   call utf8_str_len text view n ?
   set i 0

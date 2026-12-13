@@ -1,8 +1,11 @@
-import search_case.vive
-import matches_case.vive
-import split_iter_case.vive
+import "matches_case.vive" (measure_matches)
+import "search_case.vive" (measure_search)
+import "split_iter_case.vive" (measure_split_iter)
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_view (Utf8Str, utf8_str_ends_with, utf8_str_starts_with, utf8_str_strip_prefix, utf8_str_strip_suffix)
 
-private proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+proc measure_edges in text:ref<Utf8String> pattern:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals first:word stop:word view:Utf8Str@text needle:Utf8Str@pattern rest:Utf8Str@text prefix:word suffix:word side:word tag:word used:word
   lt mode 0x8000000000000000 -> original split_iter
 split_iter:
@@ -65,7 +68,7 @@ held_view:
   return err
 end
 
-proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+pub proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
   locals n:word rest:word text:Utf8String pattern:Utf8String left:ref<Utf8String> right:ref<Utf8String>
   bytes.len n raw
   le split n else invalid

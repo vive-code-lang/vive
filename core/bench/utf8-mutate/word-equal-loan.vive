@@ -1,4 +1,4 @@
-proc mutate_after_comparison in data:buffer<word> ok = err =
+pub proc mutate_after_comparison in data:buffer<word> ok = err =
   locals view:slice<word> same:word
   slice.open view data 0 0 ?
   slice.eq_words same view view

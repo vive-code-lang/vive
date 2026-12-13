@@ -1,8 +1,10 @@
-import view_fixture.vive
+import "view_fixture.vive" (edge_emit_view, edge_subview)
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_view (Utf8AsciiWords, Utf8Str, utf8_ascii_words_next, utf8_ascii_words_next_back, utf8_str_split_ascii_whitespace, utf8_str_trim_ascii, utf8_str_trim_ascii_end, utf8_str_trim_ascii_start)
 
 # The low eight direction bits repeat. Select one item, but traverse the
 # entire cursor and check its fused end from both directions.
-private proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val directions:word val rank:word tag?:word count?:word n?:word ok = tag count n err =
+proc sample_words in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val directions:word val rank:word tag?:word count?:word n?:word ok = tag count n err =
   locals iter:Utf8AsciiWords@text item:Utf8Str@text bit:word
   call utf8_str_split_ascii_whitespace text view iter ?
   set tag 1
@@ -44,7 +46,7 @@ write_failed:
   return err
 end
 
-private proc measure_ascii in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
+proc measure_ascii in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word rank:word tag:word count:word n:word
   and lo packed 65535
   shr hi packed 16
@@ -102,7 +104,7 @@ held:
   return err
 end
 
-proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
+pub proc string_history in raw:bytes out:mutbytes split:word packed:word mode:word result?:word ok = result err =
   locals size:word string:Utf8String text:ref<Utf8String>
   bytes.len size raw
   le split size else invalid

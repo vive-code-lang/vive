@@ -1,7 +1,6 @@
 """Check that a substring loan excludes editing its source through either range API."""
 from pathlib import Path
 import json
-import os
 import sys
 
 from check import HERE, run
@@ -14,7 +13,8 @@ def qualify(issuer,out):
     reports = {}
     for name,call in (("insert","utf8_string_insert_str text 0 source view"),("replace","utf8_string_replace_range text 0 0 source view")):
         source=out/("borrowed-"+name+".vive")
-        source.write_text(base.replace("../../std/utf8_view.vive",os.path.relpath(HERE/"../../std/utf8_view.vive",out)).replace("utf8_string_push_str text source view",call))
+        source.write_text(base.replace("utf8_string_push_str text source view", call)
+                              .replace("utf8_string_push_str", call.split()[0]))
         bins=issuer/".lake/build/bin"
         row={}
         for entry,argv in (("check",[bins/"vive","check",source]),("reference",[bins/"nativeC","reference",source,"self_append"]),("export",[bins/"nativeC","export",source,"self_append","bad"])):

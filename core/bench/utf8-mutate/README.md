@@ -6,16 +6,16 @@ This fixture covers owned string edits and searches over borrowed text. The [tex
 
 ## Indexed edits and storage
 
-Insertion and removal take a byte position at a scalar boundary. Range replacement validates both endpoints before editing the destination. An overlapping live loan prevents mutation. From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The first command below creates the histories consumed by the indexed replay. Each check writes to a fresh child directory.
+Insertion and removal take a byte position at a scalar boundary. Range replacement validates both endpoints before editing the destination. An overlapping live loan prevents mutation. From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The first command below creates the histories consumed by the indexed replay. Each Lean replay uses the selected Core build and its SDK. Each check writes to a fresh child directory.
 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/utf8-mutate/check.py "$PWD" "$out/histories"
-lake env python3 bench/utf8-mutate/check_indexed_roundtrip.py "$PWD" "$out/histories" "$out/indexed"
+python3 bench/utf8-mutate/check.py "$PWD" "$out/histories"
+python3 bench/utf8-mutate/check_indexed_roundtrip.py "$PWD" "$out/histories" "$out/indexed"
 python3 bench/utf8-mutate/check_capacity.py "$PWD" "$out/capacity"
 python3 bench/utf8-mutate/check_replace.py "$PWD" "$out/replace"
-lake env python3 bench/utf8-mutate/check_replace_loan.py "$PWD" "$out/loans"
+python3 bench/utf8-mutate/check_replace_loan.py "$PWD" "$out/loans"
 ```
 
 The [history replay](check.py) compares encoded bytes against Rust and observes the backing allocation on refusal. The [indexed replay](check_indexed_roundtrip.py) checks insertions and removals of every Unicode scalar. Add `--full-reference` to replay each saved history through the interpreter. [Capacity](check_capacity.py), [replacement](check_replace.py) and [loan rejection](check_replace_loan.py) run independently. Capacity and replacement save their samples and use the [compiled Reference reader](../../tests/integration/ReferenceCases.lean) to check results, bytes, allocation attempts and release of owners.

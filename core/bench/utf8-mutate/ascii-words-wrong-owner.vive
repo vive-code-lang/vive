@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String)
+import std.utf8_view (Utf8AsciiWords, Utf8Str, utf8_ascii_words_next, utf8_str_len)
 
-proc wrong in text:ref<Utf8String> other:ref<Utf8String> iter:Utf8AsciiWords@text n?:word ok = n err =
+pub proc wrong in text:ref<Utf8String> other:ref<Utf8String> iter:Utf8AsciiWords@text n?:word ok = n err =
   locals item:Utf8Str@text
   call utf8_ascii_words_next text iter item ?
   call utf8_str_len other item n -> done held
