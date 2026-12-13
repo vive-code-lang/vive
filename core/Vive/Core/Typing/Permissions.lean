@@ -31,12 +31,16 @@ def captures (g : Env) (q : CheckedProc) (pc : Nat) : List Permit := Id.run do
     let formals := (g.callee arm.name).map (·.args)
     (arm.slots.zip (formals.getD [])).filterMap fun (i,s) => captureDuty g i s
 
+def dutyOf : TypeBound → Duty
+  | .key => .key
+  | .order => .order
+  | .integer => .integer
+
 def usedBy (g : Env) : Op → List Permit
   | .scalar a (.copy _) | .scalar a (.project ..) | .object (.fill _ a _) => [(.copy,g.ty a)]
   | .call name ts .. =>
     (g.callee name).toList.flatMap fun q =>
-      let t := fun n => (Ty.var n).subst (q.params.zip ts)
-      q.keyParams.map (fun n => (.key,t n)) ++ q.orderParams.map (fun n => (.order,t n))
+      q.bounds.map fun (k,n) => (dutyOf k,(Ty.var n).subst (q.params.zip ts))
   | .clear a => [(.forget,g.ty a)]
   | .drop a => [(.dispose,g.ty a)]
   | .hash _ a | .equal a _ | .compareKeys _ a _ => [(.key,g.ty a)]

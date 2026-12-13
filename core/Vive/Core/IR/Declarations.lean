@@ -7,6 +7,7 @@ import Vive.Core.IR.NativeLeaf
 import Vive.Core.IR.CCall
 import Vive.Core.IR.Grants
 import Vive.Core.IR.Interface
+import Vive.Core.IR.TypeBound
 import Vive.Std.Manifest
 
 /-! Source declarations before instruction resolution. -/
@@ -95,8 +96,7 @@ structure Proc where
   /-- Resolved file that wrote this declaration, kept across body relabeling. -/
   issuedIn : Option String := none
   isPrivate : Bool := false
-  keyParams : List String := []
-  orderParams : List String := []
+  bounds : List (TypeBound × String) := []
   tabulate : Option TableSpec := none
   byteMap : Option MapSpec := none
   /-- Live words whose source bindings hold private copies. -/
@@ -136,6 +136,8 @@ structure Proc where
   deriving Repr, Inhabited
 
 def Proc.layoutSite (p : Proc) : LayoutSite := ⟨p.origin,p.issuedIn⟩
+
+def Proc.boundNames (p : Proc) := p.bounds.map Prod.snd
 
 def Proc.grants (p : Proc) (site : LayoutSite) :=
   p.isPrivate && p.layoutSite.grants p.peer? site

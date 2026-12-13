@@ -35,7 +35,7 @@ def build (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (n :
    issuedIn := ln.issuedIn, emptyValue? := ln.emptyValue?}
 
 def NameForm (raw n : String) (ps : List String) :=
-  Types.Declaration raw ⟨n,ps,[],[],false⟩ ∧ TypeName n
+  Types.Declaration raw ⟨n,ps,[],false⟩ ∧ TypeName n
 
 def Shape (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (tail : List String) (out : RecordSource) :=
   ∃ raw fs n ps, tail = raw :: fs ∧ NameForm raw n ps ∧ (k = .owned → ps = [] ∧ fs = []) ∧

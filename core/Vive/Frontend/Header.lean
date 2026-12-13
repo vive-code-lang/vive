@@ -162,7 +162,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
   let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
+           origin, isPrivate, bounds := declaration.bounds,
            floatFamily := declaration.floatFamily, valueInputs,
            takenInputs? := signature.logical.map (·.consumed),
            requiredReadOnly := signature.requiredReadOnly, spawn? := signature.spawnBound isPrivate }

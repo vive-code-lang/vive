@@ -521,6 +521,13 @@ can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
 type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
 
+Use `T:integer` for arithmetic on an integer type parameter.
+For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
+caller’s range and signedness. If `x` is an `i8` equal to 126,
+`advance(x)?` propagates refusal. A predicate like
+`fn earlier<T:integer>(x y:T):bool => x < y` returns a fixed
+`bool` for every integer type. See the [integer examples](../core/tests/integration/integers/generic.vive).
+
 An inferred arithmetic local keeps the chosen width. With `item:u16`
 and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
 binds a `u16`. Write `v:word := second(9, item)? +% 1` to widen the
