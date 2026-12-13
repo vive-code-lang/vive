@@ -74,7 +74,7 @@ pub fragment IndexedQuick syntax child syntax heap syntax insertion syntax parti
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-pub fragment IndexedEqualPrefix syntax child syntax compare place n place i place prior place order syntax policy
+pub fragment IndexedEqualPrefix syntax child syntax compare place n place i place prior place order syntax policy syntax ordered
   i = 1
   prefix:
   guard i < n else ordered
@@ -85,7 +85,7 @@ pub fragment IndexedEqualPrefix syntax child syntax compare place n place i plac
     drop(order)
     goto prefix
 
-pub fragment IndexedRun syntax child syntax compare syntax again syntax opposite syntax finish place n place i place prior place order syntax policy
+pub fragment IndexedRun syntax child syntax compare syntax again syntax opposite syntax finish place n place i place prior place order syntax policy syntax mixed
   {again}:
   drop(order)
   guard i < n else finish
@@ -94,7 +94,7 @@ pub fragment IndexedRun syntax child syntax compare syntax again syntax opposite
   i += 1
   guard order == opposite -> mixed, again
 
-pub fragment IndexedDirection syntax child syntax compare place n place direction syntax policy
+pub fragment IndexedDirection syntax child syntax compare place n place direction syntax policy local up down
   let i prior order:word
   expand IndexedEqualPrefix ..
   guard order == 0 else down
@@ -113,7 +113,7 @@ pub fragment IndexedDepth place n place width place limit
     width >>= 1
     limit +%= 2
 
-pub fragment IndexedFinish syntax insert_range syntax sort_range syntax child place zero place n place complete syntax policy
+pub fragment IndexedFinish syntax insert_range syntax sort_range syntax child place zero place n place complete syntax policy syntax done
   let width limit:word
   invoke insert_range child .. zero n 1 complete ?
   guard complete != 1 else done

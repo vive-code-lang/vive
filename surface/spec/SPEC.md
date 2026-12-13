@@ -2344,6 +2344,14 @@ those bindings. If the caller supplies a range or an expression
 containing one as syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
 
+A label declared by the fragment belongs to that invocation, including
+each copy in a static loop. Jumps, refusal handlers and explicit call
+edges to it use the same label.
+To share a label across an expansion boundary, supply its name as a
+`syntax` input. For example, [`ScanUtf8`](../../core/std/utf8.vive)
+uses `{truncated}:` to define the supplied label so a failure in the
+caller's block can jump to it. The fragment owns `scan` and `invalid`.
+
 For example, [`expand IndexedQuick child ..`](../../core/std/slice_unstable_by.vive)
 passes the child, the sorting procedures, the bounds and the policy to
 [`IndexedQuick`](../../core/std/indexed_sort.vive). Inside the fragment

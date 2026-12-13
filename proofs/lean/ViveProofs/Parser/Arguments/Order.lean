@@ -57,7 +57,7 @@ private theorem middle {named : α → Option (Token × α)}
 
 def supplied (s : State) (target : Option Vive.Source.LogicalCall) (gap : Expr) (key : String)
     (mode : Expr → String) (byValue := true) : Option Expr := do
-  let label := gap.site.token (inputLabel (inputLabels target) key)
+  let label := rangeLabel gap (inputLabel (inputLabels target) key)
   let source := s.operandSources gap s.inputViews.fields target key
   let value ← suppliedOperand s label source
   let requested := mode value
@@ -124,7 +124,7 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
     intro f u x v h
     unfold selected supplied
     dsimp only at h ⊢
-    generalize suppliedOperand s (gap.site.token (inputLabel (inputLabels target) (key f)))
+    generalize suppliedOperand s (rangeLabel gap (inputLabel (inputLabels target) (key f)))
       (s.operandSources gap s.inputViews.fields target (key f)) = choice at h ⊢
     cases choice with
     | none => exact (refused h).elim
@@ -154,7 +154,7 @@ def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callab
   match frameSources site gap c views s f with
   | some input => some input
   | none =>
-    match s.role? ((gap.operand site.toSite).site.token name) with
+    match s.role? (rangeLabel (gap.operand site.toSite) name) with
     | none => none
     | some t => if name == anonymousResult || (f.live && !s.cursor.hasPlace t.text) then none else some (.atName t)
 
@@ -180,11 +180,9 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>
-      have changeName (here : Site) (name : String) :
-          (here.token "..").toSite.token name = here.token name := rfl
-      simp only [State.forwardRole,reads_ite,refused,changeName] at h
-      generalize s.role? ((gap.operand site.toSite).site.token
-        (inputLabel (inputLabels c.frame.logical) f.name)) = role at h ⊢
+      simp only [State.forwardRole,reads_ite,refused,rangeLabel] at h ⊢
+      generalize s.role? {rangeToken (gap.operand site.toSite) with
+        text := inputLabel (inputLabels c.frame.logical) f.name} = role at h ⊢
       cases role with
       | none => simp [refused] at h
       | some t =>

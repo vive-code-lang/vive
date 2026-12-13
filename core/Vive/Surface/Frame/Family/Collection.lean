@@ -69,6 +69,8 @@ def targets (tokens : Array Token) : Array String := Id.run do
   let head := word start
   let second := word (start+1)
   let c : Cursor := { path := "", tokens := ts, pos := start+1 }
+  if second == ":" && word (start+2) == "<eof>" then
+    return #[head.takeWhile (· != '{')]
   if head == "for" then
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
   if head == "static" then

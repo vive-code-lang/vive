@@ -76,12 +76,15 @@ def copyName (outer : PrivateRoots) (stamp key : String) : String :=
   if !privateName key || (outer.get.getLE? key).any (fun root => key.startsWith root) then key
   else Identifier.privatePrefix ++ stamp ++ key.drop Identifier.privatePrefix.length
 
-def copyToken (outer : PrivateRoots) (stamp : String) (t : Token) : Token :=
-  {t with text := copyName outer stamp t.text}
+def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) : Token :=
+  if t.text == ".." then
+    let earlier := match t.role with | .copiedRange copies => copies | _ => []
+    {t with role := .copiedRange ((line,stamp)::earlier)}
+  else {t with text := copyName outer stamp t.text}
 
 def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token) :=
   if n == 0 || outer.isNone then body
-  else body.map (copyToken (outer.getD (.pure {})) s!"s{line}_{n}_")
+  else body.map (copyToken (outer.getD (.pure {})) line s!"s{line}_{n}_")
 
 /-- A splice ends a logical line, even when the next copy of a single
     statement has the same source line number. Only `for` opens a scope. -/
@@ -127,9 +130,8 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       walk tables path tokens pos (level :: active) out
     | .family selection =>
       let source := tokens.extract first body.stop
-      -- A loop block already has a new lexical scope on each row.
       let splice := tokens[i+1]!.text != "for"
-      let outer := if splice then copyScope tables anchor.line source else none
+      let outer := copyScope tables anchor.line source
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template (selection.origins n) tables.sites

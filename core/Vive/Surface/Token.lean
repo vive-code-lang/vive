@@ -42,6 +42,8 @@ inductive TokenRole where
   | composed (holes : List (Nat × Nat))
   /-- The actual place for an explicitly forwarded template input. -/
   | forwarded
+  /-- Static copies enclosing a bare role range, outermost first. -/
+  | copiedRange (copies : List (Nat × String))
   | spelling (name : String)
   | column (name : ColumnName)
   /-- A resolved numeric type, including a specialized lexical binder. -/

@@ -58,7 +58,7 @@ structure Callables where
   tables : TableScope := {}
   definitions : Source.ExportIndex := {}
   instances : Std.HashMap Nat Source.FileExports := {}
-  owner? : Site → Option ModuleSite := fun _ => none
+  bodySites : Array RowOrigin := #[]
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : String → String → Option String := fun _ _ => none
@@ -153,6 +153,9 @@ def issued (s : Callables) (name : String) (owner : ModuleSite) :=
     A receiver and its method can therefore use different scopes. -/
 def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
   owner.instance?.bind (s.instances[·]?) <|> s.definitions[owner.file]?
+
+def owner? (s : Callables) (t : Site) :=
+  s.bodySites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
 
 def scopeAt? (s : Callables) (site : Site) := (s.owner? site).bind s.scopeOf?
 

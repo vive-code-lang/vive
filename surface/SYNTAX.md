@@ -3298,6 +3298,28 @@ fn count(n:word):word
 can also pass `next(..)?` to a `syntax` parameter. In that case
 the range selects the caller's `n` each time the expression runs.
 
+Each expansion has its own labels, including each copy in a static loop.
+Pass a label as a `syntax` input to share it with the caller. To define
+the shared label inside the fragment, write `{target}:` for the input
+`syntax target`. Give a private label a distinct name, such as `again:`.
+
+```vive
+fragment Drain(place n, syntax empty)
+  if n == 0 goto empty
+  again:
+  n -= 1
+  if n != 0 goto again
+
+fn drain(val n:word):bool
+  expand Drain(n, none_left)
+  return true
+  none_left:
+  return false
+```
+
+`drain(2)` returns `true` and `drain(0)` returns `false`. The caller can use
+`again` for another label. A second expansion gets a distinct loop.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)

@@ -105,16 +105,20 @@ def numeral (t : Token) (n : Nat) : Term :=
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
-    (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
+    (views : Surface.Frame.Callables.InputViews) (given : List Input)
     (site : Surface.Site) (target : Option Source.LogicalCall := none) :
     String → (Expr → String) → Bool → Input :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target groups (some ∘ cursor.placeExpr))
+  let lookup := fun (t : Token) =>
+    let scope := (views.calls.owner? t.toSite).bind (·.inputs?)
+    let actual := scope.bind fun i => views.calls.inputRole? i t
+    cursor.placeExpr (actual.getD t)
+  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term views.fields target groups (some ∘ lookup))
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
-  let labels := if named.isEmpty then {} else Surface.Frame.inputLabels target
+  let labels := Surface.Frame.inputLabels target
   let named := Std.HashMap.ofList named
   fun key mode byValue => Id.run do
     if let some value := named[Surface.Frame.inputLabel labels key]? then return value
@@ -127,7 +131,7 @@ def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
         let value := Surface.Frame.filledValue value byValue (mode value)
         if let .literal t n := value then return (numeral t n).toInput
         return {gap with term := value}
-      | _ => pure ()
+      | .scope => return place (lookup (Surface.Frame.rangeLabel gap.term (Surface.Frame.inputLabel labels key)))
     return place (cursor.placeExpr (site.token key))
 
 def Input.constructorOperands (site : Surface.Site) (defaults : List (String × Int))
@@ -154,7 +158,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   return given
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.inputGroups c.views.fields grouped c.target.toSite c.signature.frame.logical
+  let field := Input.inferred c.fieldNames c.inputGroups c.views grouped c.target.toSite c.signature.frame.logical
   c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=

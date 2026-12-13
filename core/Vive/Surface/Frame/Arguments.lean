@@ -10,6 +10,12 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
+/-- Keep the copy identity on a bare range when selecting its roles. -/
+def rangeToken (gap : Expr) : Token :=
+  match gap with | .name t => t | _ => gap.site.token ".."
+
+def rangeLabel (gap : Expr) (key : String) : Token := {rangeToken gap with text := key}
+
 /-- Resolve the published path of each role before evaluating any operand.
     A qualified input occupies one slot but can name several nested fields. -/
 def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
@@ -41,7 +47,7 @@ where
   lexical (root : String) (rest : List String) : OperandRange := Id.run do
     if let name :: tail := rest then
       if groups.widths.contains root then return lexical (root ++ "." ++ name) tail
-    let some src := place (gap.site.token (groups.members.getD root root)) | return .scope
+    let some src := place (rangeLabel gap (groups.members.getD root root)) | return .scope
     return if rest.isEmpty then .fields src else project src (fields src) none rest
 
 private def State.roleExpr? (s : State) (label : Token) : Option Expr := do
@@ -113,7 +119,7 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views 
       match select field with
       | some input => pure input
       | none =>
-        let at_ := (gap.operand site.toSite).site.token ".."
+        let at_ := rangeToken (gap.operand site.toSite)
         s.forwardRole at_ (inputLabel names field.name) field.live FrameActual.atName
 
 /-- A label fixes a frame position. Only a declared input default can
@@ -242,7 +248,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     let select := s.operandSources gap s.inputViews.fields target
     let names := inputLabels target
     placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
-      let label := gap.site.token (inputLabel names (key field))
+      let label := rangeLabel gap (inputLabel names (key field))
       let source := select (key field)
       let some value := suppliedOperand s label source
         | problem label (missingPlace label.text)

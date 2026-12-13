@@ -166,7 +166,7 @@ namespace
 
 # The caller supplies the next byte window. On refusal, valid is the byte
 # offset and error is the invalid sequence length, or zero for truncation.
-pub fragment ScanUtf8 place n place valid place room place window place used place error
+pub fragment ScanUtf8 place n place valid place room place window place used place error syntax truncated
   scan:
   if valid != n
     room = n - valid
@@ -178,7 +178,7 @@ pub fragment ScanUtf8 place n place valid place room place window place used pla
     invalid:
     valid += used
     fail
-    truncated:
+    {truncated}:
     error = 0
     fail
 

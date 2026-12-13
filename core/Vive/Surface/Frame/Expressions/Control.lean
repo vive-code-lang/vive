@@ -93,13 +93,13 @@ def guardEdges : Compile Unit := do
   let mut conditions := #[first]
   while ← accept "," do conditions := conditions.push (← syntaxP valueExpression)
   if ← accept "->" then
-    let yes ← name
+    let yes ← readLabel
     expect ","
-    let no ← name
+    let no ← readLabel
     expect ";"
     for e in conditions.pop do guardPredicate e ["else",no.text]
     return ← evaluator.branch conditions.back! yes.text no.text
-  let refusal ← if ← accept "else" then pure ["else",(← name).text] else do
+  let refusal ← if ← accept "else" then pure ["else",(← readLabel).text] else do
     let st ← get
     if let some target := st.recoveryLabel then
       pure ["else",← recoveryTarget target]

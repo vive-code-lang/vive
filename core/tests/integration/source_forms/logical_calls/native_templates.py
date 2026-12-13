@@ -22,10 +22,56 @@ pub fn caller(val n:word) -> changed original result:word
 """
         fn = self.export(source, [WORD])
         self.assertEqual(observe(fn, 14), (1, 15, 1))
+        self.check_framed("sourceProgram")
         for body in ("dst = n", "n += 1"):
             self.source.write_text(source.replace("dst = run", body))
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "needs an input for 'n'")
+
+    def test_fragment_private_labels(self):
+        source = """fragment Count(place n, syntax target)
+  again:
+  n +%= 1
+  guard n < 8 else target
+  if n < 3 goto again
+pub fn caller(base:word) -> a b c:word
+  a = base
+  b = 0
+  expand Count(a, done)
+  again:
+  expand Count(b, done)
+  done:
+  return a, b, base
+"""
+        fn = self.export(source, [WORD])
+        self.assertEqual(observe(fn, 1), (3, 3, 1))
+        self.assertEqual(observe(fn, 9), (10, 0, 9))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("else target", "else done"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "caller label 'done'")
+
+    def test_fragment_role_in_static_copies(self):
+        source = """fn step(edit n:word):word
+  n +%= 1
+  return n
+fragment Visit(place n, place dst)
+  static for phase in [0]
+    again_{phase}:
+    dst = step(..)?
+    if n < 2 goto again_{phase}
+pub fn caller(x:word) -> a b last:word
+  a = x
+  b = 11
+  static expand item in [a b]
+    expand Visit(item, last)
+  return a, b, last
+"""
+        for text in (source, source.replace("static expand item", "static for item")):
+            fn = self.export(text, [WORD])
+            self.assertEqual(observe(fn, 0), (2, 12, 12))
+            self.assertEqual(observe(fn, 7), (8, 12, 12))
+            self.check_framed("sourceProgram")
 
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1
@@ -37,6 +83,7 @@ pub fn caller(x:word) -> a b c:word
   return a, x, a +% x
 """, [WORD])
         self.assertEqual(observe(fn, 50), (8, 50, 58))
+        self.check_framed("sourceProgram")
 
     def test_fragment_call_keeps_its_binding(self):
         source = """fn worker(n:word):word => n +% 17
@@ -89,6 +136,8 @@ pub fn caller(val n:word) -> changed original result:word
   return changed, n, result
 """, [WORD])
         self.assertEqual(observe(fn, 14), (5, 14, 5))
+        self.check_framed("sourceProgram")
+
     def test_literal_and_interpolated_members(self):
         fn = self.export("""record Pair key other:word derive copy forget
 codes Signal = key=11 other=20

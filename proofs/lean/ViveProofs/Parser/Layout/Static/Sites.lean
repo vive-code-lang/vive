@@ -57,7 +57,10 @@ private theorem copiedBody_sites (body : Array Token) :
   · intro t mem
     rw [Array.toList_map, ←List.map_dropLast] at mem
     obtain ⟨src,h,rfl⟩ := List.mem_map.mp mem
-    exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inl rfl⟩
+    unfold Frame.Logical.Static.copyToken
+    split
+    · exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    · exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inl rfl⟩
 
 private theorem enclosed (h : Pattern.Binds p row made)
     (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :

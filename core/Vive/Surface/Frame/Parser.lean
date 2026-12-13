@@ -56,6 +56,21 @@ def resolveOperand (t : Token) (required := true) : Compile String := do
     syntaxP <| Surface.parseError t "S_NAME" why
   readName required t.text
 
+/-- Allocate a Core label at the first definition or jump. Place
+    aliases have their own namespace and scope. -/
+def controlLabel (t : Token) : Compile Token := do
+  let s ← get
+  if privateName t.text then
+    if let some key := s.privateLabels[t.text]? then return {t with text := key}
+    let key ← freshLabel
+    modify fun st => {st with privateLabels := st.privateLabels.insert t.text key}
+    return {t with text := key}
+  if (s.fragment? t.toSite).isSome then
+    syntaxP <| Surface.parseError t "S_NAME" s!"pass the caller label '{t.text}' as a syntax input"
+  return t
+
+def readLabel : Compile Token := do controlLabel (← syntaxP parseName)
+
 def declarationSite (d : Source.Line) : Compile String := do
   let path := d.file.getD (← get).cursor.path
   return s!"{path}:{d.number}:{d.column}"

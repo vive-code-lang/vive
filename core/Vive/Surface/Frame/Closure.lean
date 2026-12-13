@@ -179,7 +179,7 @@ def read (run : Compile Unit) : Compile Token := do
     let words ← resolveOperands args
     for cap in captures do
       captureAs cap.actual cap.mode (compiled.editor?.any fun e => !e.localMoves.contains cap.name)
-    let exit := sel.failure?.elim ["?"] (fun name => ["else",name])
+    let exit := (← sel.fallback?.mapM controlLabel).elim ["?"] (fun key => ["else",key.text])
     let words := words ++ captures.map (·.actual)
     emit t.toSite (words ++ exit)
     if let some r := result? then dispatch t.toSite names.getLast! r

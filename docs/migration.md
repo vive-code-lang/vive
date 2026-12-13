@@ -91,6 +91,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | [A fragment accessed a caller place by name](../tests/migration/captures.vive491) | The patch passes each observed place through the nested expansions that need it. A `place` input keeps reads and edits on the original storage. If `..` in the body selected a caller place that now shares a name with a different fragment input, rename that input and pass the place separately. |
 | [A fragment called a caller’s local function](../tests/migration/workers.vive491) | The patch adds a `syntax` input and forwards the name through each expansion. Each call keeps its original scope, even when one selects a built-in and another selects a local function. |
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |
+| A jump crosses a fragment boundary | Add a `syntax` input for the target and supply the label at each expansion. If the fragment defines the shared label, write `{target}:`. Keep labels used entirely inside the fragment private. |
 | An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. Two aliases of one draft value module still name the same declarations. Unpublished types stay private. |
 
 ## Replace draft SDK value wrappers

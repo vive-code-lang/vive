@@ -49,7 +49,9 @@ def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
 structure Selection where
   source : Token
   index : Expr
-  failure? : Option String
+  fallback? : Option Token
+
+def Selection.failure? (sel : Selection) := sel.fallback?.map Token.text
 
 def Selection.store (sel : Selection) := sel.source.text
 
@@ -91,7 +93,7 @@ def binding : Parse Binding := do
       | [first] => pure first
       | [] => Surface.syntaxError site "expected the name of the selected resident"
     let outputs ← parameters ["?","else"]
-    let failure? ← if ← Surface.accept "else" then pure (some (← parseName).text)
+    let failure? ← if ← Surface.accept "else" then pure (some (← parseName))
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]

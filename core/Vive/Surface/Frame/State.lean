@@ -118,6 +118,7 @@ structure State where
   bindings : Std.HashMap String String := {}
   scopeNames : List Source.ScopedPlace := []
   scopedPlaces : List Source.ScopedPlace := []
+  privateLabels : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
   labelCleanup : List (String × Source.LabelCleanup) := []
   types : Std.HashMap String String := {}

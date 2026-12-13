@@ -29,18 +29,28 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
+/-- A private input selected by name follows the same sequence of
+    static copies as a written operand. -/
+def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
+  let (text,marks) ← inputs.find? label.text
+  let t := Logical.markedName {label with text,role:=.forwarded} marks
+  let .copiedRange copies := label.role | return t
+  let scope : Family.Scope := {sites := calls.bodySites}
+  let name := copies.foldr (fun (line,stamp) key =>
+    Logical.Static.copyName (scope.privateRoots line) stamp key) t.text
+  return {t with text := name}
+
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/
 def State.role? (s : State) (label : Token) : Option Token := do
   let some inputs := s.fragment? label.toSite | return label
   if s.workerInput inputs label.text then return label
-  let (text,marks) ← inputs.find? label.text
-  return Logical.markedName {label with text,role:=.forwarded} marks
+  s.calls.inputRole? inputs label
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : Token → α) : Compile α := do
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  let some t := s.role? (site.toSite.token key) | problem site (missingPlace key)
+  let some t := s.role? {site with text:=key} | problem site (missingPlace key)
   if live && !s.cursor.hasPlace t.text then problem site (missingPlace key)
   return place t
 

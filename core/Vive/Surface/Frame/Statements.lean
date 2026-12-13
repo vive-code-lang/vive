@@ -21,10 +21,10 @@ private def continuation (op : Operation) : Compile (List String) := do
     expect "retry"
     let some target := (← get).retryLabel | problem site "retry target outside a retry block"
     return ["else",← recoveryTarget target]
-  if ← accept "else" then return ["else",← op.refusal (← name).text]
+  if ← accept "else" then return ["else",← op.refusal (← readLabel).text]
   if ← accept "->" then
-    let mut labels := #[(← name).text]
-    while ← accept "," do labels := labels.push (← name).text
+    let mut labels := #[(← readLabel).text]
+    while ← accept "," do labels := labels.push (← readLabel).text
     return "->" :: labels.toList
   return []
 
@@ -97,7 +97,7 @@ private def usingPlace (t : Token) (closure : Compile Token) : Compile Unit := d
 private def readHandler (t : Token) (statement : Compile Unit) : Compile Unit := do
   discard take; discard take
   if ← accept "goto" then
-    let label ← name
+    let label ← readLabel
     expect ";"
     installRecovery label.text
   else recoveryHandler t.toSite (scopedBody statement)
@@ -215,7 +215,7 @@ mutual
     else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
     else if next == ":" then
-      let n ← name; expect ":"
+      let n ← readLabel; expect ":"
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := (n.text,aliases) :: s.labelPlaces
@@ -241,7 +241,7 @@ mutual
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
-      discard take; let n ← name; expect ";"; jump t.toSite n.text
+      discard take; let n ← readLabel; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges
     else if t.text == "static" && next == "bytes" then bindStaticBytes t
     else if t.text == "edit" && placeName next then discard closure
@@ -332,8 +332,7 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
   {codes, fields? := fun name => shapes.product? (names.getD name name)}
 
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
-  if sites.isEmpty then calls else
-    {calls with owner? := fun t => sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)}
+  if sites.isEmpty then calls else {calls with bodySites := sites}
 
 def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) (h : Header) :=
   let codes := CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
