@@ -361,6 +361,19 @@ fn observe(x:word) -> y:word => x.read()?
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(19, 3), values[14]
 
+    # Annotations and checked conversions refer to the same numeric declaration.
+    manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
+    convert = "fn read(n:word):Rank => Rank(n)"
+    (project / "rank.vive").write_text("pub domain Rank = 0..9\n" + convert + "\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("rank"),
+        ask(2, "definition", "rank", 1, convert.index("Rank")),
+        ask(3, "hover", "rank", 1, convert.rindex("Rank")),
+        message("shutdown", id=4), message("exit"),
+    ]):
+        assert values[2]["range"]["start"] == at(0, 11), values[2]
+        assert "domain Rank = 0 ..= 8" in values[3]["contents"]["value"], values[3]
+
     # Header discovery for a manifest root must see its unsaved imports.
     manifest.write_text('[package]\nlanguage="1"\nname="buffers"\nversion="1"\n'
                         '[[module]]\nname="app"\ncore=["caller.vive"]\n')
