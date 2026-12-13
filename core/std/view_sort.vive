@@ -10,7 +10,7 @@ places: word
 places child:mutview<T>
 
 pub family ViewHeapSort ties=HeapTies::KeepEqual
-  fn compare_at<T:ord>(child:view<T>, val a b) -> order
+  fn compare_at<T:ord>(child:view<T>, a b) -> order
     let left right:T
     view.read left child a ?
     view.read right child b ?
@@ -20,10 +20,10 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
     static if ties == HeapTies::MoveEqual
       order = order == 2
 
-  fn sift<T:ord> edit child val base start stop
+  fn sift<T:ord> edit child, base start stop
     expand IndexedSift child compare_at view_swap_at ..
 
-  fn heap<T:ord> child val base end
+  fn heap<T:ord> child, base end
     expand IndexedHeap view_swap_at sift ..
 
 namespace view_equal
@@ -77,17 +77,17 @@ namespace view
   pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
     expand IndexedPivot view_compare_at ..
 
-  fn partition<T:ord> child val base end -> low high
+  fn partition<T:ord> child, base end -> low high
     let pivot
     last := end - 1
     mid := base + ((end - base) >> 1)
     invoke median_index child base .. ?
     expand Partition child view_compare_at view_swap_at ..
 
-  fn quick<T:ord> edit child val base end limit
+  fn quick<T:ord> edit child, base end limit
     expand IndexedQuick child ..
 
-  fn direction<T:ord> child val n -> direction
+  fn direction<T:ord> child, n -> direction
     expand IndexedDirection child view_compare_at ..
 
   pub fn sort_unstable<T:ord> child

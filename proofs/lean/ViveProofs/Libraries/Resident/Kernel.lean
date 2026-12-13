@@ -25,41 +25,7 @@ def pivotBody (cmp : String) : List Instr :=
    .ret true,
    .ret false]
 
-def partitionAtBody (exchange cmp : String) : List Instr :=
-  [.step (.bin .sub 9 (.reg 5) (.lit 1)) 1 1,
-   .step (.call exchange [] [0, 1, 2, 6, 9] []) 2 33,
-   .step (.set 10 (.reg 4)) 3 3,
-   .step (.set 11 (.reg 4)) 4 4,
-   .step (.cmp .lt (.reg 11) (.reg 9)) 5 28,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 6 33,
-   .step (.cmp .eq (.reg 12) (.lit 1)) 13 7,
-   .step (.call exchange [] [0, 1, 2, 10, 11] []) 8 33,
-   .step (.select .eq 13 (.reg 12) (.lit 0) (.lit 1) (.lit 0)) 9 9,
-   .step (.drop 12) 10 10,
-   .step (.bin .add 10 (.reg 10) (.reg 13)) 11 11,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 12 12,
-   .jump 4,
-   .step (.drop 12) 14 14,
-   .step (.call exchange [] [0, 1, 2, 10, 11] []) 15 33,
-   .step (.bin .add 14 (.reg 10) (.lit 1)) 16 16,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 17 17,
-   .step (.cmp .lt (.reg 11) (.reg 9)) 18 29,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 19 33,
-   .step (.cmp .eq (.reg 12) (.lit 2)) 25 20,
-   .step (.call exchange [] [0, 1, 2, 14, 11] []) 21 33,
-   .step (.cmp .eq (.reg 12) (.lit 1)) 24 22,
-   .step (.call exchange [] [0, 1, 2, 10, 14] []) 23 33,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 24 24,
-   .step (.bin .add 14 (.reg 14) (.lit 1)) 25 25,
-   .step (.drop 12) 26 26,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 27 27,
-   .jump 17,
-   .step (.set 14 (.reg 10)) 29 29,
-   .step (.call exchange [] [0, 1, 2, 14, 9] []) 30 33,
-   .step (.set 7 (.reg 10)) 31 31,
-   .step (.bin .add 8 (.reg 14) (.lit 1)) 32 32,
-   .ret true,
-   .ret false]
+abbrev partitionAtBody := IndexedSort.partitionTail [0,1,2,3] [0,1,2] (pivot := 6) (low := 7) (pc := 0)
 
 def partitionBody (pivot partitionAt : String) : List Instr :=
   [.step (.bin .sub 9 (.reg 5) (.lit 1)) 1 1,

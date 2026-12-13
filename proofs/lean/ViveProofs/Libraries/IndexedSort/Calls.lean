@@ -89,7 +89,7 @@ def View.writePair (v : View α) (h : Helpers p) (m : Memory) (i j : Nat) (x y :
 /-- The element-level obligations for the decoded view. The sort can
     compare two retained keys and complete their exchange in storage. -/
 structure Access (p : Checked) (pol : RunPolicy) (h : Helpers p) (v : View α) : Prop where
-  cmpBody : Body h.cmp.proc (cmpCode h.shape h.reference.name) 6
+  cmpBody : Body h.cmp.proc (cmpCode h.shape h.reference.name) 4
   swapBody : Body h.swapAt.proc (swapCode h.shape) 4
   external : (v.window h).view.external
   sized : (v.window h).n < UInt64.size
@@ -119,27 +119,25 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
     obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,post⟩ := proof
     exact ⟨fuel,r,ran,post⟩
   let w := v.window h
-  refine Produces.start a.cmpBody (s := bank v i j) (n := 10) ?_ rfl
-  refine At.set (a.cmpBody.site 0) (v.pos i).toUInt64 rfl ?_
-  refine At.set (a.cmpBody.site 1) (v.pos j).toUInt64 rfl ?_
-  refine At.load w (a.cmpBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
+  refine Produces.start a.cmpBody (s := bank v i j) (n := 8) ?_ rfl
+  refine At.load w (a.cmpBody.site 0) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
   rotate_left
   · intro bad
-    exact At.finish (a.cmpBody.site 9) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid left bad⟩
+    exact At.finish (a.cmpBody.site 7) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid left bad⟩
   intro x hx
-  refine At.load w (a.cmpBody.site 3) rfl rfl (fun _ => rfl) (a.index right) a.sized ?_ ?_
+  refine At.load w (a.cmpBody.site 1) rfl rfl (fun _ => rfl) (a.index right) a.sized ?_ ?_
   rotate_left
   · intro bad
-    exact At.finish (a.cmpBody.site 9) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid right bad⟩
+    exact At.finish (a.cmpBody.site 7) (v.cmpArgs i j none) rfl ⟨none,rfl,rfl,rfl,a.refuse valid right bad⟩
   intro y hy
-  refine At.borrow (a.cmpBody.site 4) x rfl ?_
-  refine At.borrow (a.cmpBody.site 5) y rfl ?_
-  refine At.set (a.cmpBody.site 6) 1 rfl ?_
+  refine At.borrow (a.cmpBody.site 2) x rfl ?_
+  refine At.borrow (a.cmpBody.site 3) y rfl ?_
+  refine At.set (a.cmpBody.site 4) 1 rfl ?_
   obtain ⟨fuel,r,ran,ordered⟩ := a.compareKeys (i := i) (j := j) hx hy
-  refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl
+  refine At.call h.reference (a.cmpBody.site 5) (·.put 3 r) ran rfl
     (restore_set rfl) ?_
-  refine At.endLoans (a.cmpBody.site 10) rfl ?_
-  refine At.finish (a.cmpBody.site 8) (v.cmpArgs i j (some r)) rfl ⟨some r,rfl,rfl,rfl,?_⟩
+  refine At.endLoans (a.cmpBody.site 8) rfl ?_
+  refine At.finish (a.cmpBody.site 6) (v.cmpArgs i j (some r)) rfl ⟨some r,rfl,rfl,rfl,?_⟩
   exact ordered
 
 theorem Access.swapAt (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i < v.n) (right : j < v.n) :
