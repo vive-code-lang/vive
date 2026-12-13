@@ -177,7 +177,7 @@ def forward_inputs():
 
 def qualified_inputs(root):
     path = root / "bounds.vive"
-    path.write_text("""signature Ends(low high:word)
+    path.write_text("""signature Ends(val low:word, high:word)
 record Window low high:word derive copy forget
 record Request bounds:Window derive copy forget
 fn width(..bounds:Ends) -> result:word => bounds.high - bounds.low
@@ -193,12 +193,15 @@ pub fn stored(n:word):word
     assert query("run", path, "stored", "7")["result"] == 12
     proof = query("coverage", path, "stored")["exports"][0]["proofs"]["sourceFramed"]
     assert proof["status"] == "proved", proof["firstUnsupported"]
+    names = ["bounds.low", "bounds.high"]
     for entry, line, text in [("scoped", 5, ".."), ("stored", 8, "..3"),
                               ("stored", 10, "..row"), ("stored", 12, "..row")]:
         edit = query("inspect", path, entry, f"line:{line}", "--shorten")["shorter"]
         assert edit["text"] == text and edit["trial"]["sameBody"]
+        call, = edit["trial"]["calls"]
+        assert [slot["formal"] for slot in call["bindings"][:2]] == names
     slots = query("inspect", path, "width", "0")["sites"][0]["slots"]
-    assert [slot["sourceName"] for slot in slots[:2]] == ["bounds.low", "bounds.high"]
+    assert [slot["sourceName"] for slot in slots[:2]] == names
 
 
 def compact_bindings(root):

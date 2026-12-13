@@ -295,7 +295,8 @@ state **before** that instruction.
 - `heldGrants` reports the protocol state. It is null on synthetic dispatch
   steps without a separate grant state. `obligations` lists requirements at
   the operation. `unwindOnFault` excludes actuals transferred to the callee.
-- `call` maps formals to actuals, exit occupancy and origins. A failed
+- Each binding in `call` maps the callee's public `formal` label to the
+  caller's physical `actual` slot, with its exit occupancy and origin. A failed
   window preflight keeps the input frame. `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based
@@ -329,7 +330,8 @@ In a logical function, `choose(mode, bits)` can become
 Consecutive fields from one record, such as `row.mode, row.bits`,
 can become `..row`. Operands from other sources stay outside the range.
 For qualified inputs, the inspector shows the published path in each
-slot's `sourceName`. Given `fn width(..bounds:Ends)`, it can shorten
+slot's `sourceName`. A `val` input and its private copy share this label.
+Their physical slot names differ. Given `fn width(..bounds:Ends)`, it can shorten
 `width(row.bounds.low, row.bounds.high)?` to `width(..row)?`.
 In a physical call it can shorten `invoke width(3, 3, result: end)?`
 to `invoke width(..3, result: end)?`, keeping the named destination.
