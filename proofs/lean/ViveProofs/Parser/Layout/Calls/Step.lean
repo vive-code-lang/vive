@@ -89,13 +89,12 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
       cases eq : inspect ts i j with
       | none => rfl
       | some ins => exact (plain ins ((inspect_iff (by omega) (by omega)).mp eq)).elim
-    rw [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent]
-    simp only [no]
+    simp only [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent,no]
   | call raw extent here =>
     have lo := extent.start live
     have hi := extent.bound
-    rw [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent]
-    simp only [(inspect_iff (by omega) (by omega)).mpr here]
+    simp only [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent,
+      (inspect_iff (by omega) (by omega)).mpr here]
 
 /-- The named family spelling leaves the body at the next row ready
     for call normalization, including when it contains a subscript. -/
@@ -107,7 +106,7 @@ theorem named_source (word : ts[i]!.text = "static")
   refine .plain (fun t => name t.source) (.ordinary row (by simp [raw])) ?_
   intro ins call
   have first := call.first
-  simp [statement,segmentStart?,raw,inlineStart,word] at first
+  simp [statement,raw,inlineStart,word] at first
   generalize ins.toGroup = g at first
   cases first with
   | names names =>

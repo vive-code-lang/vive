@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Emission.Inline
     while the authored operand spacing is intact. -/
 namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Calls (statement inlineStart segmentStart?)
+open Vive.Surface.Frame.Logical.Calls (statement inlineStart sameLine tested?)
 open Vive.Surface.Frame.Logical.Layout (inlineStatement?)
 
 def Child (ts : Array Token) (i limit k : Nat) :=
@@ -27,35 +27,16 @@ theorem InlineStart.bounds (h : InlineStart ts limit i j) : i ≤ j ∧ j ≤ ma
     omega
 
 def SegmentHead (ts : Array Token) (limit i k : Nat) :=
-  segmentStart? ts i = some k ∧ i < k ∧ k < limit
+  (if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then k = i+1 else tested? ts i = some k) ∧
+    i < k ∧ k < limit
 
 def Start (ts : Array Token) (limit i j : Nat) :=
   SegmentHead ts limit i j ∨ ((∀ k, ¬SegmentHead ts limit i k) ∧ InlineStart ts limit i j)
 
 theorem statement_iff : statement ts i limit = j ↔ Start ts limit i j := by
-  cases h : segmentStart? ts i with
-  | none => simp [statement,Start,SegmentHead,h,inlineStart_iff]
-  | some k =>
-    by_cases valid : i < k ∧ k < limit
-    · have head : SegmentHead ts limit i k := ⟨h,valid⟩
-      have found : statement ts i limit = k := by simp [statement,h,valid.1,valid.2]
-      constructor
-      · intro hit
-        rw [found] at hit
-        exact .inl (hit ▸ head)
-      · rintro (⟨at_,_⟩ | ⟨no,_⟩)
-        · exact found.trans (Option.some.inj (h.symm.trans at_))
-        · exact (no k head).elim
-    · have no : ∀ a, ¬SegmentHead ts limit i a := by
-        rintro a ⟨at_,v⟩
-        exact valid ((Option.some.inj (at_.symm.trans h)) ▸ v)
-      have raw : statement ts i limit = inlineStart ts i limit := by simp [statement,h,valid]
-      rw [raw,inlineStart_iff]
-      constructor
-      · intro ok; exact .inr ⟨no,ok⟩
-      · rintro (bad | ⟨_,ok⟩)
-        · exact (no j bad).elim
-        · exact ok
+  simp only [statement,Start,SegmentHead,←inlineStart_iff,Bool.and_eq_true,decide_eq_true_eq]
+  cases tested? ts i <;> simp only [Option.getD]
+  all_goals split <;> split <;> simp_all <;> omega
 
 theorem Start.bounds (h : Start ts limit i j) : i ≤ j ∧ j ≤ max i limit := by
   rcases h with ⟨_,lo,hi⟩ | ⟨_,h⟩

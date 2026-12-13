@@ -164,9 +164,9 @@ def destinationEnd? (ts : Array Token) (start limit : Nat) : Option Nat := do
   guard (start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text)
   return stop
 
-def group? (ts : Array Token) (start limit : Nat) : Option Group := do
-  if let some stop := destinationEnd? ts start limit then return ⟨start,stop,false⟩
-  return ⟨← first? ts start limit,limit,true⟩
+def group? (ts : Array Token) (start limit : Nat) : Option Group :=
+  if let some stop := destinationEnd? ts start limit then some ⟨start,stop,false⟩
+  else (first? ts start limit).map fun first => ⟨first,limit,true⟩
 
 structure Insert extends Group where
   stop : Nat
@@ -194,9 +194,9 @@ def tested? (ts : Array Token) (i : Nat) : Option Nat := do
 def beforeTransfer (ts : Array Token) (j : Nat) :=
   !("then" :: Layout.Line.transfers).contains ts[j]!.text || attached ts j
 
-def segmentEnd (ts : Array Token) (i : Nat) :=
+def segmentEnd (ts : Array Token) (i : Nat) (test := tested? ts i) :=
   let last := Rows.stop ts i
-  if (tested? ts i).isSome then through last (beforeTransfer ts) (i+1)
+  if test.isSome then through last (beforeTransfer ts) (i+1)
   else last
 
 theorem segment_progress (live : i+1 < ts.size) : i < segmentEnd ts i := by
@@ -205,10 +205,6 @@ theorem segment_progress (live : i+1 < ts.size) : i < segmentEnd ts i := by
   split
   · exact forward _ _ _
   · exact Rows.advance (by omega) (by omega)
-
-def segmentStart? (ts : Array Token) (i : Nat) :=
-  if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then some (i+1)
-  else tested? ts i
 
 /-- Find an inline operation before static substitution so its operands
     retain their authored spacing and sites. -/
@@ -219,13 +215,12 @@ def inlineStart (ts : Array Token) (i limit : Nat) : Nat :=
     | none => i
   else i
 
-def statement (ts : Array Token) (i limit : Nat) : Nat :=
-  if let some k := segmentStart? ts i then
-    if i < k && k < limit then k else inlineStart ts i limit
-  else inlineStart ts i limit
+def statement (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Nat :=
+  let k := if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then i+1 else test.getD i
+  if i < k && k < limit then k else inlineStart ts i limit
 
-def inspect (ts : Array Token) (i limit : Nat) : Option Insert := do
-  let group ← group? ts (statement ts i limit) limit
+def inspect (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Option Insert := do
+  let group ← group? ts (statement ts i limit test) limit
   let (stop,args) ← arguments ts group.limit group.first #[] group.call
   return ⟨group,stop,args⟩
 
@@ -242,8 +237,9 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
     if literal ts i then
       walk ts (Template.bracketEnd ts i 0) copied out
     else
-      let j := segmentEnd ts i
-      let next := match inspect ts i j with
+      let test := tested? ts i
+      let j := segmentEnd ts i test
+      let next := match inspect ts i j test with
         | none => (copied,out)
         | some ins => (ins.stop,ins.write ts copied out)
       walk ts j next.1 next.2
