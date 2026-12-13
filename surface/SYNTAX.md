@@ -1924,6 +1924,10 @@ uses an `order` group followed by a separate field.
 
 ### Test several inputs
 
+Write `lo < x && x < hi` to test both bounds. Use parentheses to compare
+a test result with another Boolean, as in `(x in lo..hi) == selected`.
+All comparisons share [one precedence level](spec/SPEC.md#s-expr-001).
+
 Use `all` when every input must pass the same test and `any`
 when one is enough. Here all three peers must be ready and none
 can be waiting.

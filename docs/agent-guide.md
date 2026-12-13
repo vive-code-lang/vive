@@ -157,7 +157,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate at least two, left to right. `pick := if early then a else b` infers a shared signed or floating type. `delta := -2` defaults to i64. Annotate narrower endpoints, e.g. `lo:i16 := i16.min`.
 
-By default `+ - *`, unary minus and shifts check their results. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Remainder succeeds with zero. Parenthesize masks and comparisons. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
+`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 
 `arithmetic wrapping` or `arithmetic checked` applies to subsequent logical bodies in this file. `defaults word checked` sets both defaults. Override with `fn name [wrapping] ...` or `[checked]`. Wrapping still checks bounds and divisors. Keep sizes checked.
 

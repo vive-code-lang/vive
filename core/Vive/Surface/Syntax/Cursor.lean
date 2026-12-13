@@ -140,7 +140,7 @@ def Parser.power (s : String) : Nat :=
   match s.front with
   | '|' => if s == "||" then 1 else 6
   | '&' => if s == "&&" then 2 else 8
-  | '=' | '!' => if s == "==" || s == "!=" then 3 else 0
+  | '=' | '!' => if s == "==" || s == "!=" then 4 else 0
   | '<' | '>' => if s == "<<" || s == ">>" then 9 else 4
   | '^' => 7
   | '+' | '-' => if s == "->" then 0 else 10
