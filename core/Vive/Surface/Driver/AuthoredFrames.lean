@@ -5,10 +5,11 @@ import Vive.Surface.Driver.FrameSignature
 namespace Vive.Surface.Driver
 open Frame
 
-/-- A lexical alias takes precedence over a published or hidden name. -/
+/-- Prefer lexical names. A type without a declared source module
+    keeps its published package spelling when available. -/
 def fileTypeNames (files : Source.Files) (scope : Callables) (published : TypeNames := {}) : TypeNames :=
-  let hidden : TypeNames := files.hiddenTypeNames ((files.texts.head?.map Prod.fst).getD "")
-  hidden.insertMany (published.insertMany (sourceTypeNames scope))
+  let bindings := files.hiddenTypeNames ((files.texts.head?.map Prod.fst).getD "") published.bindings
+  { published with bindings }.insertMany (sourceTypeNames scope)
 
 /-- A module can export one procedure under several source qualifiers.
     Its linker symbol is not an additional authored spelling. -/

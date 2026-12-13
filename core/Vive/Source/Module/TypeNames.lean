@@ -3,25 +3,37 @@ import Vive.Source.Module.Files
 
 namespace Vive.Source
 
-/-- Display names for constituents that have no spelling in the entry scope.
-    A manifest unit keeps its module identity. For standalone files, visit
-    each import once by its shortest qualifier chain, breaking ties lexically.
-    Relative file paths and repeated file stems never identify these types. -/
-def Files.hiddenTypeNames (files : Files) (origin : String) : Symbols := Id.run do
+/-- Display an unambiguous declared module name or the shortest import
+    qualifier chain. Visit each file once, breaking ties lexically. -/
+def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols := {}) : Symbols := Id.run do
   let scopes := files.importPlan.scopes
+  let declared := fun file => (files.preambles[file]?.bind (·.owner?)).map (· ++ ".")
+  -- A module name can coincide with another file's declaration or
+  -- import qualifier. Mark it ambiguous only for distinct identities.
+  let claim (stems : Std.HashMap String (Option String)) (name file : String) :=
+    let owner := some file
+    stems.insert name (if stems.getD name owner == owner then owner else none)
+  let mut stems := {}
   let mut paths := ({} : Symbols).insert origin ""
   let mut queue := #[origin]
   for i in [:scopes.size] do
     let some file := queue[i]? | break
+    if let some name := declared file then stems := claim stems name file
     let qualifiers := (scopes.getD file {}).qualifiers
     for (alias,dep) in qualifiers.toArray.qsort (fun a b => a.1 < b.1) do
+      let path := paths[file]! ++ alias ++ "."
+      stems := claim stems path dep
       if paths.contains dep then continue
-      paths := paths.insert dep (paths[file]! ++ alias ++ ".")
+      paths := paths.insert dep path
       if scopes.contains dep then queue := queue.push dep
-  let mut names : Symbols := {}
+  let mut names := published
   for (file,scope) in files.names do
-    let some stem := (files.owners[file]?.map (· ++ ".")) <|> paths[file]? | continue
+    let header := declared file
+    let owner := header.filter (fun name => stems.getD name none == some file)
+    let moduleName := files.owners[file]?.map (fun n => if n.isEmpty then "" else n ++ ".")
+    let some stem := moduleName <|> owner <|> paths[file]? | continue
     for (name,id) in scope.own.nominals do
+      if header.isNone && published.contains id then continue
       names := names.insert id (stem ++ name)
   return names
 

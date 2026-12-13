@@ -123,6 +123,10 @@ pub fn copy(x:word) -> y:word => x
         rows = request('signature', path='root.vive', files=files, source=source)['signatures']
         self.assertEqual({row['name']: row['success'][0]['type'] for row in rows},
                          {'a.make': 'a.model.Item', 'b.make': 'b.model.Item'})
+        files['a/types.vive'] = files['a/types.vive'].replace('module types', 'module z')
+        source = 'import a\nimport "b/types.vive" as aa\nimport "b/types.vive" as z'
+        row, = request('signature', path='root.vive', files=files, source=source, entry='a.make')['signatures']
+        self.assertEqual(row['success'][0]['type'], 'a.model.Item')
 
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:

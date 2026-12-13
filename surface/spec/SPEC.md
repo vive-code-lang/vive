@@ -3098,6 +3098,12 @@ Select the public entry whose inputs and exits match the caller. Its helpers can
 | Build an executable with inputs fixed at build time | [Standalone builds](#s-build-001) |
 | Call the procedure with runtime inputs from another program | [Core source export](#s-export-001), [shared library](#s-build-002) or [native package](../../core/design/packages.md) |
 
+The standalone [`signature` query](../BUILDING.md#inspect-a-call)
+prefers the caller's visible type names. For a type outside that scope,
+it shows the declared module name and local type name. If the module
+name is absent or ambiguous, it uses the shortest chain of import
+qualifiers, breaking ties lexically. The chain adds no source bindings.
+
 ### Interpret a standalone outcome
 
 For an ordinary word result, a successful Reference call reports `status: ok` and the result. On refusal, inspect `status: err`. When there is no refusal payload, `result` is `null`. The process exits with status 0 when it reports either ordinary outcome. Editable byte inputs appear in `mutableBytes` in argument order. [Success and partial writes](#a-complete-source-example)
@@ -6703,12 +6709,6 @@ Use one `--inputs` token per input or a single JSON array of inputs. Bare decima
 An out-of-domain integer input reports its inclusive bounds and the nominal name visible at the call site, when available. This also applies to fields inside products and variants.
 
 The [integer codec](../../proofs/lean/ViveProofs/Wire/Integer.lean) characterizes exact input and output and the [binary64 theorem](../../proofs/lean/ViveProofs/Wire/Binary64.lean) covers recovery by a binary64 reader. The [scalar call theorem](../../proofs/lean/ViveProofs/Wire.lean) relates the [typed caller’s](../../core/Vive/Compiler/HostCall/Typed.lean) input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A [standalone executable](#s-build-001) and the [native ABI](../../core/spec/SPEC.md#vc-013) expose their physical carriers. The [positional CLI](../../core/spec/SPEC.md#reference-execution-options) reports scalar slots numerically and aggregates in the same typed JSON as `--inputs`.
-
-In a standalone file, [`signature`](../BUILDING.md#inspect-a-call)
-prefers the caller's visible type names. A constituent without a
-visible name displays its shortest chain of import qualifiers followed
-by its local name. Equal-length chains use lexical order. Displaying
-that path grants no additional source visibility.
 
 #### Inspect a package's public callables
 

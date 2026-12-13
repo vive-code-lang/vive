@@ -399,7 +399,8 @@ lowering the body, so it works while you are writing the caller.
 [File query example](README.md#find-how-to-call-a-procedure)
 
 If an imported function returns a type your file cannot name, the
-signature shows the chain of import qualifiers leading to it. For
+signature shows its declaring module. When that name is missing or
+ambiguous, it shows the chain of import qualifiers leading to it. For
 example, `a.model.Item` and `b.model.Item` can come from different
 files both named `types.vive`. To name either type in a declaration,
 import it explicitly.
