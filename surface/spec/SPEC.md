@@ -1521,8 +1521,9 @@ have a default. `T()` and contextual
 With `T(..)`, a visible place takes precedence over the declared default.
 An uninitialized, moved or ill-typed visible place is still an error.
 `T(..row)` takes its values from `row`, and `T(..0)` supplies explicit
-zeros. An imported source header carries the defaults, so the caller
-supplies the chosen values when constructing the ordinary record.
+zeros. An imported declaration preserves its defaults, including when the
+provider was emitted as Core text. Constructor defaults and explicit
+`derive zero` initializers remain independent.
 
 In a `record` or `resource`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or

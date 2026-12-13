@@ -1243,7 +1243,9 @@ A record or resource header with no fields or permissions may introduce an inden
 `repr C` fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write
 `pub record Point repr C x y:word derive copy forget`.
-The checker verifies each requested permission on every field.
+The checker verifies each requested permission on every field. Emitted
+Core text restores the published type name, the field defaults and any
+`derive zero` initializers. Reading the text regenerates the empty constructor.
 
 In a line-oriented storage product, consecutive field names may share the type on the last name. For example, `record Cursor repr C start count:word tag:u8 derive copy forget` declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from `places: T` and expands a group such as `..Channels:u8` in collection order. All names must be distinct across the product.
 
