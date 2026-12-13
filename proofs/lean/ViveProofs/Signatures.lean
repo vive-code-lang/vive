@@ -29,7 +29,7 @@ private theorem reports (forms : List TemplateInfo) :
     simp only [List.mapM_cons,List.forall_mem_cons,←ih]
     cases x.report <;> cases xs.mapM TemplateInfo.report <;> simp [bind,Except.bind,pure,Except.pure,Except.isOk,Except.toBool]
 
-private theorem projected (data : Json) (forms : List TemplateInfo) :
+theorem templates_iff (data : Json) (forms : List TemplateInfo) :
     (withTemplates data forms).isOk ↔ ∀ f ∈ forms, f.report.isOk := by
   unfold withTemplates
   split
@@ -73,7 +73,7 @@ private theorem accepted (ok : r.report = .ok result) :
   obtain ⟨forms,templates,more⟩ := bind_ok more
   obtain ⟨data,reply,projection⟩ := bind_ok more
   exact ⟨ms,rows,forms,⟨modules_iff.mp read,frames,templates⟩,by simpa [selection] using exists_name reply,
-    (projected data forms).mp (by rw [projection]; rfl)⟩
+    (templates_iff data forms).mp (by rw [projection]; rfl)⟩
 
 /-- A matching request also needs a report for every selected template. -/
 theorem query_iff : r.report.isOk ↔
@@ -87,7 +87,7 @@ theorem query_iff : r.report.isOk ↔
   · rintro ⟨ms,infos,forms,h,matched,display⟩
     obtain ⟨_,_,_,reply⟩ := (report_iff r.identity (selection r forms) infos.toArray).mpr (by simpa using matched)
     rw [h.reply,reply]
-    exact (projected _ forms).mpr display
+    exact (templates_iff _ forms).mpr display
 
 /-- Each row is the display of exactly a selected public alias and its
     defining header. Sorting retains the inventory's multiplicities. -/
