@@ -2,7 +2,8 @@
 static for width in [16 24 32 48 64]
   pub type LE{width} = bytes<u{width}le>
   pub type BE{width} = bytes<u{width}be>
-  layouts U{width}Order l:u{width}le b:u{width}be
+  pub static table U{width}Order
+    l u{width}le, b u{width}be
 
 static for width in [32 64]
   pub type LEF{width} = bytes<f{width}le>

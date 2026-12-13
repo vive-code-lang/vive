@@ -47,7 +47,8 @@ def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ n
 
 private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok out) :
     Unlinked (some out.target) ∧ (out.callback ≠ none → ProviderTarget (some out.target)) := by
-  obtain ⟨⟨_,_⟩,_,read⟩ := bind_ok read
+  unfold Vive.Source.Declaration.foreignBinding at read
+  split at read <;> try cases read
   dsimp only at read
   split at read <;> try cases read
   split at read
@@ -83,12 +84,18 @@ private theorem ambient (read : RawProc.ambient h name ty ee = .ok out) : RawHea
 private theorem worker (read : Inputs.worker path d = .ok out) : RawHeader out := by
   simp only [Inputs.worker,pure_bind] at read
   split at read <;> try contradiction
-  all_goals try {cases read; simp [RawHeader,Unlinked,RawProc.pendingMap]}
+  case h_1 | h_2 =>
+    have made := of_mapError read
+    unfold RawProc.mapping at made
+    repeat' obtain ⟨_,_,made⟩ := bind_ok made
+    cases made
+    simp [RawHeader,Unlinked]
+  all_goals try {cases read; simp [RawHeader,Unlinked]}
   all_goals try exact ambient (of_mapError read)
   all_goals obtain ⟨_,made,read⟩ := bind_ok read; cases read
   all_goals first | exact foreign made | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
 
-private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : RawHeader raw := by
+theorem raw_header (read : Inputs.classify path d = .ok (.proc raw)) : RawHeader raw := by
   simp only [Inputs.classify,pure_bind] at read
   split at read
   · split at read <;> try contradiction
@@ -101,23 +108,6 @@ private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : Raw
   obtain ⟨_,made,read⟩ := bind_ok read
   cases read
   exact worker made
-
-theorem raw_header (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
-    RawHeader raw := by
-  obtain ⟨_,made,mem⟩ := origin
-  unfold Vocabulary.expand at made
-  split at made
-  · obtain ⟨_,_,made⟩ := bind_ok (of_mapError made)
-    obtain ⟨_,_,made⟩ := bind_ok made
-    cases made
-    obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp mem
-    simp [MapHeader.worker,RawHeader,Unlinked]
-  cases made
-  rw [List.mem_singleton.mp mem]
-  exact classify read
-
-theorem unlinked (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
-    Unlinked raw.nativeLeaf := (raw_header read origin).1
 
 private theorem argument (read : Header.argument resolve params loc sig formal = .ok arg) : arg.derivedForget = none := by
   obtain ⟨_,_,read⟩ := bind_ok read

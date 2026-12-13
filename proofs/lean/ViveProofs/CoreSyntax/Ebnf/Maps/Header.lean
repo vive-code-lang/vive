@@ -1,20 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.Maps.Operand
+import ViveProofs.CoreSyntax.Ebnf.Maps.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Framed
 import ViveProofs.CoreSyntax.Physical.Maps.Decision
 
-/-! A successful layout expansion supplies a lexical derivation
-    of the unexpanded map header, with the original word groups. -/
+/-! Recover a concrete map header under the paired Core grammar. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Maps
-open Physical.Maps (ValidTemplate Operand HeaderForm Start Shape start reversal options)
+open Physical.Maps (Resolved Start Shape start reversal options)
 open Grammar.Rule (ref)
 open Vive.Core (MapCapture)
 
-private theorem template (h : ValidTemplate n) : Written g tpl [n] :=
-  Written.one (.token (decide_eq_true h))
-
-private theorem pair_ (r : Rules g) (a : Operand x) (b : Operand y) : Written g pair [x,y] := by
-  exact ((Written.whole (r.operand_iff.mpr a)).seq (Written.whole (r.operand_iff.mpr b))).left
+private theorem pair_ (r : Rules g) (resolved : Resolved h v s) : Written g pair [h.src,h.dst] := by
+  obtain ⟨dst,src,output,input,_⟩ := resolved
+  have y := Written.ofWords (r.bytes.layout_iff.mpr ⟨_,dst,rfl,output⟩)
+  by_cases ip : h.src = "inplace"
+  · rw [ip]
+    exact ((Written.lit "inplace").seq y).right
+  · rw [if_neg ip] at input
+    exact ((Written.ofWords (r.bytes.layout_iff.mpr ⟨_,src,rfl,input⟩)).seq y).left
 
 private theorem context (cap : Option MapCapture) : Written g capture (options cap) := by
   cases cap with
@@ -24,25 +26,18 @@ private theorem context (cap : Option MapCapture) : Written g capture (options c
     | word => exact ((Written.lit "with").seq (Written.lit "word").left).present
     | bytes => exact ((Written.lit "with").seq (Written.lit "bytes").right).present
 
-private theorem grant (a : Option Bool) : Written g MethodRules.authority (Header.authorityWords a) := by
-  cases a with
-  | none => exact Written.absent
-  | some b =>
-    cases b
-    · exact (Written.lit "!{}").right.present
-    · exact (Written.lit "!{spawn}").left.present
-
 private theorem direction (rev : Bool) : Written g reverse_ (reversal rev) := by
   cases rev
   · exact Written.absent
   · exact (Written.lit "reverse").present
 
-private theorem body (r : Rules g) (spec : Shape args) : Written g request (args ++ ["\n"]) := by
-  obtain ⟨h,⟨rfl,_,name⟩,valid,src,dst⟩ := spec
-  have last := (Written.name (g := g) name).seq ((context h.capture).seq ((grant h.spawn?).seq Written.nl))
-  have args := (pair_ r src dst).seq last
+private theorem body (r : Rules g) (spec : Shape hidden args) : Written g request (args ++ ["\n"]) := by
+  obtain ⟨h,_,⟨rfl,_,name,qualified⟩,resolved⟩ := spec
+  have mapper : Written g (.token "MODULE") [h.mapper] := Written.one (.token qualified)
+  have last := mapper.seq ((context h.capture).seq ((Written.authority h.spawn?).seq Written.nl))
+  have args := (pair_ r resolved).seq last
   simpa [Physical.Maps.words,Physical.Maps.tail,List.append_assoc] using
-    (template valid).seq ((direction h.reverseInput).seq args)
+    (Written.name name).seq ((direction h.reverseInput).seq args)
 
 theorem Rules.map (r : Rules g) (spec : Start ws) : Written g (ref "storage-map") (ws ++ ["\n"]) := by
   obtain ⟨hidden,args,rfl,form⟩ := spec

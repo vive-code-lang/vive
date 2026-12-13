@@ -85,12 +85,6 @@ def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables :=
       return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
     if let ["import","proc",name] := d.words then
       return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
-    if let "map" :: name :: layouts := d.words then
-      let i := d.header.words.idxOf "map" + 1
-      let mapper := i + 3 + (layouts.head? == some "reverse").toNat
-      let words := d.header.words.set i (names.declarationSymbol name)
-      if let some n := words[mapper]? then
-        return {d with header := {d.header with content := .text (words.set mapper (← resolve d.header n))}}
     if let "table" :: name :: _ := d.words then
       let key := names.own.tables.getD name name
       let words := d.header.words.set (d.header.words.idxOf "table" + 1) key

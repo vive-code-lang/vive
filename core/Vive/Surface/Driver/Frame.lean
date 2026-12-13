@@ -189,6 +189,7 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
       result := result.push {d with header := {d.header with content := .text words}}
     else
       let d := types.coreBody (types.declaration d)
+      let d := Id.run (d.mapCallback (pure ∘ target))
       result := result.push {d with header := rewrite d.header, body := d.body.map rewrite}
   return result
 

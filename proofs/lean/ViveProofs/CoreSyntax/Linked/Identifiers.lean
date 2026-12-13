@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Linked.Classification
-import ViveProofs.CoreSyntax.Physical.Maps.Instances
+import ViveProofs.CoreSyntax.Physical.Maps.Header
 import ViveProofs.CoreSyntax.Physical.Tables.Source
 
 /-! Every procedure in the linked declaration inventory has a Core
@@ -56,8 +56,8 @@ private theorem worker (ok : Inputs.worker file d = .ok r) :
     rename_i h
     refine ⟨by simp [WorkerTag,Declaration.words,h],?_⟩
   case h_1 | h_2 =>
-    cases ok
-    exact ⟨rfl,by simp [RawProc.pendingMap,Declaration.isPrivate,h],by simp [RawProc.pendingMap]⟩
+    obtain ⟨hd,_,form,_,rfl⟩ := Physical.Maps.mapping_iff.mp (problem_iff.mp ok)
+    exact ⟨rfl,rfl,fun _ => form.2.2.1⟩
   case h_3 | h_4 =>
     obtain ⟨_,h,ok⟩ := Result.bind_ok ok
     obtain ⟨_,_,_,_,_,valid,rfl⟩ := Physical.Tables.raw_iff.mp (problem_iff.mp h)
@@ -96,23 +96,6 @@ private theorem classified_name (ok : Inputs.classify file d = .ok (.proc r)) :
     | (obtain ⟨_,h,ok⟩ := Result.bind_ok ok; cases ok; exact worker h)
     | (unfold Inputs.importItem at ok; split at ok <;> first | cases ok | split at ok <;> cases ok)
 
-private theorem expanded_name (src : Pending ln hide r) (made : Expands v r raw) : Pending ln hide raw := by
-  obtain ⟨items,done,mem⟩ := made
-  cases args : r.mapArgs
-  · simp only [Vocabulary.expand,args] at done
-    cases done
-    cases List.mem_singleton.mp mem
-    exact src
-  · simp only [Vocabulary.expand,args,problem_iff] at done
-    unfold RawProc.expandMap at done
-    obtain ⟨_,_,more⟩ := Result.bind_ok done
-    obtain ⟨_,used,done⟩ := Result.bind_ok more
-    cases done
-    obtain ⟨u,m,rfl⟩ := List.mem_map.mp mem
-    obtain ⟨_,_,each⟩ := Physical.Maps.instances_iff.mp used
-    obtain ⟨_,_,_,valid,_⟩ := each.right m
-    exact ⟨src.header,src.privacy,fun _ => valid⟩
-
 private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d.header) d.isPrivate raw)
     (run : read v f raw = .ok p) : WorkerHeader f.path d p := by
   have loc := congrArg Line.location src.header
@@ -149,9 +132,9 @@ private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d
     cases run; exact ⟨tag,valid,file,line,privacy⟩
 
 theorem Emits.workerHeader (h : Emits v f d p) : WorkerHeader f.path d p := by
-  obtain ⟨_,_,raw,exp,ok⟩ := h
+  obtain ⟨_,raw,ok⟩ := h
   obtain ⟨tag,head⟩ := classified_name raw
-  exact checked tag (expanded_name head exp) ok
+  exact checked tag head ok
 
 theorem Plan.identifier (h : Plan modules files v out) (mem : q ∈ out.program.procs) : Name q.name := by
   obtain ⟨_,_,_,_,_,_,e⟩ := h.members.mp mem

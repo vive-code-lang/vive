@@ -46,7 +46,6 @@ structure Inventory where
   codes : Members := #[]
   tables : Members := #[]
   inputs : Array String := #[]
-  maps : Members := #[]
 
 def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory := Id.run do
   let words := if site.words.head? == some "pub" then site.words.tail else site.words
@@ -55,7 +54,6 @@ def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory
     if !public_ then return found
     let n := name.takeWhile fun c => c.isAlphanum || c == '_'
     return {found with inputs := found.inputs.push n}
-  | "map" :: name :: _ => return {found with maps := found.maps.push (name,public_)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
     return {found with codes := found.codes.push (name,public_)}
   | "table" :: name :: _ :: "offsets" :: offsets :: _ =>

@@ -1,5 +1,4 @@
-import Vive.Source.Signature.Modes
-import Vive.Core.LayoutFamilies
+import Vive.Core.Syntax.Map
 import Vive.Core.LiteralTable
 import Vive.Source.Ambient
 import Vive.Core.Syntax.Assembly
@@ -26,7 +25,6 @@ structure RawProc where
   isPrivate : Bool
   body : Array Line := #[]
   byteMap : Option MapSpec := none
-  mapArgs : Option (List String) := none
   tableWidth : Option WordWidth := none
   nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
@@ -36,47 +34,9 @@ structure RawProc where
   abi : Option String := none
   deriving Inhabited
 
-/-- The source and destination still contain lexical layout operands here.
-    Domain resolution happens after gathering the module's layout sets. -/
-structure MapHeader where
-  name : String
-  src : String
-  dst : String
-  mapper : String
-  capture : Option MapCapture
-  reverseInput : Bool
-  spawn? : Option Bool
-
-def MapHeader.readCapture : List String → Result (Option MapCapture)
-  | [] => pure none
-  | ["with", "word"] => pure (some .word)
-  | ["with", "bytes"] => pure (some .bytes)
-  | _ => throw "expected map option 'with word' or 'with bytes'"
-
-def MapHeader.parse (args : List String) : Result MapHeader := do
-  let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
-  let name :: layouts := args | throw message
-  let reverseInput := layouts.head? == some "reverse"
-  let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
-  let (spawn?,opts) := Source.splitSpawn opts
-  let capture ← readCapture opts
-  let mapper ← identifier mapper
-  return {name, src, dst, mapper, capture, reverseInput, spawn?}
-
-def MapHeader.worker (h : MapHeader) (ln : Line) (isPrivate : Bool)
-    (variant : String × ByteLayout × Option ByteLayout) : RawProc :=
-  let (name, input, separateOutput) := variant
-  let spec : MapSpec := {
-    input, separateOutput, mapper := h.mapper, capture := h.capture
-    reverseInput := h.reverseInput, spawn? := Source.spawnPermission isPrivate h.spawn?}
-  { header := ln, name, sig := [], isPrivate, byteMap := some spec }
-
-def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+def RawProc.mapping (header : Line) (isPrivate : Bool) (sourceName? : Option String) (args : List String) : Result RawProc := do
   let h ← MapHeader.parse args
-  return (← layoutInstances sets h.name h.src h.dst).map (h.worker ln isPrivate)
-
-def RawProc.pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : RawProc :=
-  { header := ln, name := "", sig := [], isPrivate, mapArgs := some args }
+  return {header, name := h.name, sourceName?, sig := [], isPrivate, byteMap := some (← h.spec isPrivate)}
 
 def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"

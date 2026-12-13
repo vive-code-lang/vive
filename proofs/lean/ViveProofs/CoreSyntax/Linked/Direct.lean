@@ -42,7 +42,10 @@ theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Di
   have has := fault.nonempty
   unfold read procedure Vocabulary.scoped at run
   cases m : raw.byteMap <;> simp only [m,pure_bind] at run
-  case some s => cases run; exact (has (bare s)).elim
+  case some s =>
+    cases run
+    change (s.declaration raw.name f.path raw.header.location raw.isPrivate).body ≠ #[] at has
+    exact (has (bare s)).elim
   cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run
   case some w => exact (table run fault).elim
   obtain ⟨sig,_,run⟩ := Result.bind_ok run
@@ -57,27 +60,6 @@ theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Di
     repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run
     exact (has empty).elim
-
-private theorem map_instance (h : RawProc.expandMap sets header private_ args = .ok group) (mem : r ∈ group) :
-    r.byteMap.isSome := by
-  unfold RawProc.expandMap at h
-  obtain ⟨header,_,rest⟩ := Result.bind_ok h
-  obtain ⟨variants,_,made⟩ := Result.bind_ok rest
-  cases made
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-  rfl
-
-theorem Expands.direct (h : Expands v root raw) (direct : Direct raw) :
-    root.mapArgs = none ∧ root = raw := by
-  obtain ⟨rs,ex,mem⟩ := h
-  cases sel : root.mapArgs
-  · simp only [Vocabulary.expand,sel] at ex
-    cases ex
-    exact ⟨rfl,(List.mem_singleton.mp mem).symm⟩
-  · simp only [Vocabulary.expand,sel,problem_iff] at ex
-    have some_ := map_instance ex mem
-    rw [direct.map] at some_
-    cases some_
 
 end ViveProofs.CoreSyntax.Linked
 

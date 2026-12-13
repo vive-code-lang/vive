@@ -21,9 +21,7 @@ theorem emitted (h : Plan ms files scope out) (unit : m ∈ ms) (mem : d ∈ m.d
   obtain ⟨item,hit⟩ := Linked.classified read mem
   rw [(Linked.inventory read).1] at hit
   obtain ⟨name,wd,form,rfl⟩ := (classify_iff tag).mp hit
-  obtain ⟨g,group,src,expand,all⟩ := h.each unit mem hit
-  have onlyOne : group = [pending path d name wd] := (Except.ok.inj expand).symm
-  obtain ⟨p,there,syntax_⟩ := all _ (onlyOne.symm ▸ List.mem_singleton_self _)
+  obtain ⟨g,src,p,there,syntax_⟩ := h.each unit mem hit
   refine ⟨p,there,name,wd,form,(procedure_iff _).mp ?_⟩
   simpa [Linked.read,Vive.Frontend.procedure,pending,raw,(Linked.inventory src).1,path] using syntax_
 

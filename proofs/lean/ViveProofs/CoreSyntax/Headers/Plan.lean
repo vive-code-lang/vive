@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.Headers.Prefix.Interface
     declaration records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Declaration)
-open Vive.Source.Headers (Context Scope Entry numericTableHead)
+open Vive.Source.Headers (Context Scope Entry numericTableHead mapHead)
 open Vive.Source.Rows (Row Cursor endIndented indentStep)
 open Vive.Source.Bodies (logicalHead)
 open File (CursorAt)
@@ -70,6 +70,7 @@ def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
   else if ignored ctx r then t = s ∧ entry = .skip
+  else if mapHead r.slice then ∃ ds, ctx.mapping s r = .ok (t,ds) ∧ entry = .group r.after ds
   else if numericTableHead r.slice then ∃ stop ds, NumericGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if Vive.Source.Headers.indentedHead r.slice then
@@ -86,6 +87,11 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   split
   · simp only [pure_bind]; simp [pure,Except.pure,eq_comm]
   simp only [pure_bind]
+  split
+  · simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+    constructor
+    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨ds,decl,rfl⟩
+    · rintro ⟨ds,decl,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
   · simp only [row.source,NumericGroup,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
@@ -107,7 +113,8 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     simp [←and_assoc,exists_and_right,eq_comm]
 
 theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
-    ¬ignored ctx r ∧ ((numericTableHead r.slice ∧ NumericGroup text ctx r s t stop ds) ∨
+    ¬ignored ctx r ∧ ((mapHead r.slice ∧ stop = r.after ∧ ctx.mapping s r = .ok (t,ds)) ∨
+      (numericTableHead r.slice ∧ NumericGroup text ctx r s t stop ds) ∨
       (codeHead r ∧ CodeGroup text ctx r s t stop ds) ∨
       (Vive.Source.Headers.indentedHead r.slice ∧ IndentedGroup text ctx r s t stop ds)) := by
   unfold Plan at h
@@ -116,6 +123,9 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   split at h
   · cases h.2
   refine ⟨by assumption,?_⟩
+  split at h
+  · obtain ⟨_,g,e⟩ := h; cases e; exact .inl ⟨by assumption,rfl,g⟩
+  right
   split at h
   · obtain ⟨_,_,g,e⟩ := h; cases e; exact .inl ⟨by assumption,g⟩
   split at h
@@ -127,7 +137,8 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   · cases h.2
 
 theorem Plan.resume (h : Plan text ctx r s t (.group stop ds)) (cur : CursorAt text r.after) : CursorAt text stop := by
-  rcases h.group.2 with ⟨_,eq,_⟩ | ⟨_,d,rows,_⟩ | ⟨_,eq,_⟩
+  rcases h.group.2 with ⟨_,rfl,_⟩ | ⟨_,eq,_⟩ | ⟨_,d,rows,_⟩ | ⟨_,eq,_⟩
+  · exact cur
   · rw [eq]; exact cur.seekBy _ _
   · exact rows.resume cur
   · rw [eq,boundary_eq cur]; exact cur.seekBy _ _
@@ -140,6 +151,8 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   split at h
   · cases h.2
   refine ⟨by assumption,?_⟩
+  split at h
+  · obtain ⟨_,_,e⟩ := h; cases e
   split at h
   · obtain ⟨_,_,_,e⟩ := h; cases e
   split at h

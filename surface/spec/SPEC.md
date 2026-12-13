@@ -6419,7 +6419,7 @@ The broader [Core Plan API](../../core/spec/SPEC.md#vc-014) specifies visitation
 
 Core separately supports serial packed-byte maps with optional reverse source-element visitation and forward destination writes. Each element retains its declared byte order, and reverse maps require separate disjoint views. This Core form adds no Surface syntax or parallel traversal connector.
 
-Core libraries can name a finite set of byte layouts and generate a concrete map for each selected combination. [Core layout-family example](../../core/spec/examples/storage-layout-family.vive)
+Use a `static table` of layout names and `static for` to generate a concrete map for each selected combination. [Core layout-family example](../../core/spec/examples/storage-layout-family.vive)
 
 ## Elaboration and admission
 

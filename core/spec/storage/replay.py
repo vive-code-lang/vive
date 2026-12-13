@@ -32,7 +32,8 @@ division_line = next(line for line, instruction in enumerate(invalid.read_text()
 expected = f"{invalid}:{division_line}: 'n' has a live read span or reference"
 assert rejected.returncode == 1 and expected in rejected.stderr, rejected
 print(rejected.stderr.strip(), flush=True)
-run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map, family])
+run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map, family],
+    env={**os.environ, 'VIVE_LIBRARY_ROOT': str(root)})
 
 with tempfile.TemporaryDirectory(prefix='vive-spec-packet-') as temp:
     build = Path(temp)

@@ -11,6 +11,8 @@ pub map invert_samples u8 u16le invert
 
 `invert_samples` is an ordinary public procedure with `src:bytes`, `dst:mutbytes`, and a vacant word result. It reads each unsigned source element, calls `invert`, and writes the transformed value in the destination layout. Use `u8` or a 16-, 24-, 32- or 64-bit width with an `le` or `be` suffix. `u24be` and `u24le` access exactly three bytes even when an element ends at the end of a page.
 
+Name the mapper as you would at a call site. After `import lookup as cache`, `cache.invert` selects the imported procedure even when this file defines its own `invert`. Use `./vive signature FILE --entry invert_samples` to inspect the generated procedure. For several layout combinations, [select the layouts from a static table](../../spec/SPEC.md#expanding-a-family-of-layouts).
+
 Omit `pub` to keep the generated procedure private. If the mapper requires spawn authority, append `!{spawn}` after the options on a public map. A private map infers the requirement unless you write an explicit bound.
 
 `map scale inplace u16le multiply with word` gives `scale` one exclusive `plane:mutbytes`, a `context:word` and a vacant `out?:word`. The mapper receives the sample and a fresh copy of `context` on every call. The mapper can update its local copy. `with word` also works with separate source and destination views, and an in-place map may use a one-argument mapper.

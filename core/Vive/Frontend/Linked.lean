@@ -13,7 +13,6 @@ import Vive.Core.ByteMap
 import Vive.Core.DeferredIndex
 import Vive.Core.Foreign.Parameters
 import Vive.Core.IR.StoredTypes
-import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Core.SourceScope
 import Vive.Core.Syntax.RawProc
@@ -59,7 +58,8 @@ def decorate (raw : RawProc) (p : Proc) : Proc :=
 def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
-  if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
+  if let some spec := raw.byteMap then
+    return {(spec.declaration raw.name file loc raw.isPrivate) with sourceName := raw.sourceName?.getD raw.name}
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
@@ -92,7 +92,6 @@ def parseInputs (modules : List Vive.Source.Module) : Result (List Inputs) := do
 structure Vocabulary where
   types : TypeScope
   records : List Record
-  sets : List LayoutSet
   fields : List ByteFields
   peers : Std.HashSet (String × String) := {}
 
@@ -141,21 +140,12 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
     parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
   let records := parsedRecords.toList
   checkSelectedFields rawRecords records
-  let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
-    problemAt ln.location (LayoutSet.parse ln.words)
-  Identifier.distinct "layout set" (sets.map (·.name))
   let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
   let peers ← callablePeers files
-  return {types,records,sets,fields,peers}
+  return {types,records,fields,peers}
 
-def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
-  match d.mapArgs with
-  | some args => problemAt d.header.location (RawProc.expandMap v.sets d.header d.isPrivate args)
-  | none => .ok [d]
-
-def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := do
-  let raw ← f.procs.toList.flatMapM v.expand
-  raw.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
+def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) :=
+  f.procs.toList.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
 
 /-- Check a default against the resolved type, including aliases, before
     publishing a source header. The checked record carries only its layout. -/

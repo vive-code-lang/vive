@@ -1690,12 +1690,9 @@ byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
 packed-layout = byte-layout | "f32le" | "f32be" | "f64le" | "f64be" ;
 storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
-layout-entry = NAME, ":", byte-layout ;
-storage-layouts = "layouts", NAME, layout-entry, { layout-entry }, NL ;
-layout-use = byte-layout | NAME | NAME, ":", NAME ;
-storage-map = [ "pub" ], "map", LAYOUT-NAME, [ "reverse" ],
-              ( layout-use, layout-use | "inplace", layout-use ),
-              NAME, [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
+storage-map = [ "pub" ], "map", NAME, [ "reverse" ],
+              ( byte-layout, byte-layout | "inplace", byte-layout ),
+              MODULE, [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -4421,7 +4418,8 @@ unless the declaration ends in `!{}` or `!{spawn}`.
 
 Add `with word` or `with bytes`
 after the mapper name to place a live context argument immediately before
-the result. The mapper must be nongeneric and retain the element word and
+the result. Use a local or imported mapper name. A qualified mapper uses
+the same dotted spelling as a module. The mapper must be nongeneric and retain the element word and
 any context on both ordinary exits. It can allocate, refuse or fault.
 
 With `word`, each element receives a fresh copy of the caller's original context. With `bytes`, each element borrows the same read-only view. The mapper may read it or pass a checked subwindow to another procedure. Its borrow ends with the call. The caller may lend a mutable actual read-only. A read-only source and context may overlap. A writable destination and context may use disjoint ranges of one allocation. At the native boundary the provider must keep every supplied extent valid during the call. Overlap of a nonempty writable range with a nonempty context refuses before processing, including for an in-place plane.
@@ -4450,9 +4448,28 @@ Without `reverse`, source elements are visited in increasing order. With `revers
 
 #### Expanding a family of layouts
 
-`layouts Name tag:layout ...` declares a nonempty finite set of concrete byte layouts. Tags are unique within a set. Set names are unique across the linked modules. A map binds a layout parameter with `I:Name` and can use `I` again for the same choice. Independent parameters expand over every combination in binding order, with the last parameter varying fastest. `LAYOUT-NAME` uses identifier characters and balanced `{…}` groups. The first position of the name and of each group requires an identifier initial or another group. A group counts as one position in its containing name. Expansion substitutes the selected tags for `{I}` and other bound parameters from last to first. Each expanded name must pass ordinary identifier, scope and uniqueness checks.
+Use an ordinary static table of tags and byte layouts to generate maps.
+The standard library exports `U16Order`, `U24Order`, `U32Order`, `U48Order` and
+`U64Order`, each with a little-endian row followed by a big-endian row.
+Selecting two rows independently produces every combination.
 
-For example, `map reorder_{I}_{O} I:U16Order O:U16Order increment` imports the two 16-bit byte orders from `std/byte_layouts.vive`. It declares four ordinary procedures. Each has concrete byte layouts and uses the same checked mapper and map ABI as an individually declared map. The reference and native examples exercise all four with an increment that distinguishes the input order, output order and carry. [Layout-family example](examples/storage-layout-family.vive)
+```vive
+import std.byte_layouts (U16Order)
+
+proc increment in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+static for I input in U16Order
+  static for O output in U16Order
+    pub map reorder_{I}_{O} input output increment
+```
+
+This declares `reorder_l_l`, `reorder_l_b`, `reorder_b_l` and `reorder_b_b` in order.
+To keep the same byte order on input and output, select one row and use
+its layout twice. Each generated name must be unique.
+[Layout-family example](examples/storage-layout-family.vive)
 
 #### Inspecting a native plan
 

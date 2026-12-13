@@ -1,34 +1,40 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/bit_reverse.vive
-import ../../../std/byte_layouts.vive
+import std.bit_reverse (bits_reverse16)
+import std.byte_layouts (U16Order, U32Order)
 
 places: word
 
 # FFmpeg uses native U8, S16, S32 and S64 frame lanes. The wire sign bit
 # toggles only when the packet and frame use different signedness.
-private fn bits(edit sample, bias)
+fn bits(edit sample, bias)
   sample ^= bias
 
-map pcm_u8 u8 u8 bits with word
+pub map pcm_u8 u8 u8 bits with word
 
 # The two letters give input and output byte order. Float32/64 use the
 # same word maps with zero bias, preserving NaNs and signed zero exactly.
-map pcm_16_{I}{O} I:U16Order O:U16Order bits with word
-map pcm_32_{I}{O} I:U32Order O:U32Order bits with word
+static for I input in U16Order
+  static for O output in U16Order
+    pub map pcm_16_{I}{O} input output bits with word
+static for I input in U32Order
+  static for O output in U32Order
+    pub map pcm_32_{I}{O} input output bits with word
 
 # D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
-private fn daud_encode(edit sample)
-  invoke bits_reverse16 sample ?
+fn daud_encode(edit sample)
+  bits_reverse16(edit sample)?
   sample <<%= 4
 
-private fn daud_decode(edit sample)
+fn daud_decode(edit sample)
   sample >>= 4
-  invoke bits_reverse16 sample ?
+  bits_reverse16(edit sample)?
 
-map daud_encode_{I} I:U16Order u24be daud_encode
-map daud_decode_{O} u24be O:U16Order daud_decode
+static for I input in U16Order
+  pub map daud_encode_{I} input u24be daud_encode
+static for O output in U16Order
+  pub map daud_decode_{O} u24be output daud_decode
 
-proc pcm_packet in src:bytes dst:mutbytes mode:word written?:word ok = written err =
+pub proc pcm_packet in src:bytes dst:mutbytes mode:word written?:word ok = written err =
   eq mode 0 -> byte s16
 s16: eq mode 1 -> copy swap
 swap: eq mode 2 -> signed16 bias16
