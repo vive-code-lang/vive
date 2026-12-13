@@ -147,7 +147,7 @@ class NativeBuild:
         units.render(session, self.tools, self.exports, jobs, key, previous)
         if args.emit_dir:
             emit_remarks(store, args.emit_dir, rendered)
-        self.require_target(linked)
+        self.require_target(link, linked)
         if pack:
             return stats, self.archive(rendered, linked)
         if self.exports.signatures:
@@ -162,10 +162,14 @@ class NativeBuild:
         store.save_if_changed("selection", output_key, encode([base, reads.versions, *inputs]))
         return stats, output_key
 
-    def require_target(self, linked):
+    def require_target(self, link, linked):
         target = self.tools.target
         for name, worker in linked.items():
             if self.args.action == "emit":
+                source = link["nodes"].get(name, {}).get("source")
+                if source in self.declarations:
+                    _, origin, procedure = self.declarations[source]
+                    name = f"{origin}#{procedure}"
                 raise ValueError(f"{worker.archive}: cannot emit C for prebuilt worker {name}")
             if worker.target != target:
                 raise ValueError(f"{worker.archive} provides {worker.target} objects, requested {target}")
@@ -189,6 +193,11 @@ class NativeBuild:
     def catalogs(self):
         return [(p.identity, self.project.images.native_catalog(p)) for p in self.project.packages]
 
+    @cached_property
+    def declarations(self):
+        return {name: (package, origin, procedure)
+                for package, catalog in self.catalogs for name, origin, procedure in catalog["origins"]}
+
     def headers(self, rendered, origin_of=None):
         codes = (d for _, catalog in self.catalogs for d in catalog["codes"])
         entries = (u.header for u in rendered if u.spec["host"])
@@ -207,8 +216,7 @@ class NativeBuild:
             inputs.add(str(self.root.path.with_name("vive.lock")))
         # Generic worker symbols can exceed the filename limit. Name each unit
         # by its linkage identity so edits and plan reorderings keep its path.
-        declarations = {name: (package, origin, procedure)
-                        for package, catalog in self.catalogs for name, origin, procedure in catalog["origins"]}
+        declarations = self.declarations
 
         def origin_of(symbol):
             source = link["nodes"][link["units"][symbol]["root"]]["source"]

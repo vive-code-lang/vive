@@ -418,24 +418,27 @@ def emit_selected_supplier(work):
     provider.mkdir()
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="supplier"\nversion="1"\n')
-    (provider/"lib.vive").write_text("fn outside() -> out:word = 21\n")
+    (provider/"lib.vive").write_text("pub fn outside() -> out:word => 21\n")
     invoke(provider, cache, "pack", "--no-summaries", "-o", work/"supplier.vpkg")
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="choice"\nversion="1"\n'
                                 '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n'
                                 '[exports]\nobserved="vive_observed"\n[native]\nlocal=["lib.vive#supplied"]\n')
-    source = """method choose<T> in out?:word ok = out err =
-private fn local_value() -> out:word = 7
-private fn supplied() -> out:word = outside()?
+    source = """import supplier (outside)
+method choose<T> in out?:word ok = out err =
+fn local_value() -> out:word => 7
+fn supplied() -> out:word => outside()?
 bind choose<i32> local_value
 bind choose<word> supplied
-private fn through<P>() -> out:word = choose<P>()?
-fn observed() -> out:word = through<{ty}>()?
+fn through<P>() -> out:word => choose<P>()?
+pub fn observed() -> out:word => through<{ty}>()?
 """
     (app/"lib.vive").write_text(source.format(ty="i32"))
     invoke(app, cache, "emit", "-o", work/"selected")
     (app/"lib.vive").write_text(source.format(ty="word"))
     error = invoke(app, cache, "emit", "-o", work/"selected", error="cannot emit C for prebuilt worker")
-    assert "outside" in error, error
+    assert "supplier@1/lib.vive#outside" in error, error
+    invoke(provider, cache, "pack", "--body", "outside", "-o", work/"supplier.vpkg")
+    invoke(app, cache, "emit", "-o", work/"selected")
 
 
 if __name__ == "__main__":

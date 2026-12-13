@@ -1223,9 +1223,12 @@ required runtime files in `runtime` and input dependencies in `sources`.
 For a relocatable CMake source bundle, see [Python staging](../../python/README.md).
 
 Vive traces calls from the exports and groups workers that share a
-disposer. Each reachable worker needs a source body. An unselected
+disposer. Each reachable worker needs a checked body. An unselected
 specialization may depend on a prebuilt worker. If an export needs
-that worker, use `package build` to link its object.
+that worker, `emit` reports its archive and, when available, its source
+declaration. For a public root such as `supplier@1/lib.vive#outside`,
+repack the supplier with `--body outside` and rerun `emit`.
+Use `package build` to link the prebuilt object directly.
 
 On repeated runs, `emit` keeps unchanged files and removes obsolete
 units and headers marked as generated. Older, unmarked units may
