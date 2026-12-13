@@ -125,6 +125,13 @@ class Module:
             return f"range<0,1>({value}) != 0"
         return f"{spelling(destination)}({value})"
 
+    def alternatives(self, ty):
+        if isinstance(ty, str) and ty.startswith("Result["):
+            ty = {"Result": ty[7:-1].split(",")}
+        if isinstance(ty, dict):
+            return {tag: [t] for tag, t in zip(("Ok", "Err"), ty.get("Result", ()))}
+        return self.tags.get(self.lexical(ty), {})
+
     def owns(self, ty):
         if isinstance(ty, dict):
             return any(map(self.owns, ty.get("Result", ())))
@@ -133,7 +140,7 @@ class Module:
             return True
         if name in self.products:
             return any(self.owns(t) for _, t in self.products[name])
-        return any(self.owns(t) for fields in self.tags.get(name, {}).values() for t in fields)
+        return any(self.owns(t) for fields in self.alternatives(ty).values() for t in fields)
 
     def declaration(self, d, spawn, policy):
         name = d["name"]["text"]
@@ -216,6 +223,18 @@ class Function:
         arg = self.expr(e)
         return f"word({arg})" if e["kind"] != "literal" and self.expr_type(e) in self.module.domains else arg
 
+    def modes(self, e):
+        m = self.module
+        key = m.target(e["name"]["text"])
+        raw = self.expressions.get(site(e))
+        if key in m.products:
+            fields = [ty for _, ty in m.products[key]]
+        elif raw and key in (arms := m.alternatives(raw)):
+            fields = arms[key]
+        else:
+            return list(m.modes.get(key, {}).values())
+        return ["take" if m.owns(ty) else None for ty in fields]
+
     def call(self, e):
         m = self.module
         name = e["name"]["text"]
@@ -255,9 +274,6 @@ class Function:
             call = f"{name}({', '.join(args)})?"
             return f"{result}({call})" if result in m.domains else call
         elif key in m.modes:
-            for pos, mode in enumerate(m.modes[key].values()):
-                if mode in ("edit", "take"):
-                    args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
             suffix = "?"
         elif key in m.domains or name in self.binders or name == "Word":
             name = self.ty(name, checked=False)
@@ -265,6 +281,9 @@ class Function:
             pass
         elif name not in {"word", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"}:
             raise Review(f"identify the checked target of {name}")
+        for pos, mode in enumerate(self.modes(e)):
+            if mode in ("edit", "take"):
+                args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
         if self.worker and key in self.worker.callees:
             name, _ = self.worker.callees[key]
         return f"{name}({', '.join(args)}){suffix}"
@@ -365,8 +384,7 @@ class Function:
     def match_subject(self, depth, expr):
         subject = self.expr(expr)
         raw = self.expressions.get(site(expr))
-        payload = raw.get("Result", ()) if isinstance(raw, dict) else ()
-        if expr["kind"] == "name" and all(self.ty(t) not in self.module.resources for t in payload):
+        if expr["kind"] == "name" and raw and not self.module.owns(raw):
             # The draft left a copyable subject available to later reads.
             saved = self.fresh("stored")
             self.emit(depth, f"{saved} := {subject}")
@@ -425,7 +443,10 @@ class Function:
               e["name"]["text"] == "Err"):
             self.duties.error(depth, self.expr(self.extract(depth, e["args"][0])))
         else:
-            text = self.expr(self.extract(depth, e))
+            value = self.extract(depth, e)
+            text = self.expr(value)
+            if value["kind"] == "name" and self.module.owns(self.expressions.get(site(value), "")):
+                text = "move " + text
             if byte and self.expr_type(e) in self.module.domains:
                 text = f"word({text})"
             self.emit(depth, prefix + text)
@@ -534,6 +555,12 @@ class Function:
                     if self.pattern_bind(depth, s, body[position + 1:]):
                         break
                 case "unpack":
+                    if self.module.owns(self.expressions[site(value)]):
+                        if value["kind"] != "name":
+                            value = self.save(depth, value)
+                        outputs = [n["text"] if n["text"] != "_" else self.fresh("field") for n in s["names"]]
+                        self.emit(depth, f"unpack {self.expr(value)} " + " ".join(outputs))
+                        continue
                     subject = self.fresh("parts")
                     fields = self.module.products[self.expr_type(value)]
                     self.value(depth, subject + " := ", value)

@@ -20,9 +20,9 @@
 +      let owners := front.map fun p => Json.mkObj <| p.ownership.toList.map fun (name,plan) =>
 +        let entries := plan.entries.toList.map fun (site,ds) =>
 +          let held := ds.reverse.filterMap fun (d : Ownership.Duty) => do
-+            guard (!d.retained)
-+            let finish ← p.checked.types.finalizer? d.ty
-+            return (d.source.text,finish,d.policy.map Ownership.FailurePolicy.spelling)
++            let env := p.checked.types
++            guard (!d.retained && env.isLinear d.ty && !env.isPending d.ty)
++            return (d.source.text,d.ty.spelling,d.policy.map Ownership.FailurePolicy.spelling)
 +          let key := (graph.modules[0]!.parsed.statementHeads[site]?.map (fun (t : Surface.Token) => (t.line,t.column))).getD site
 +          (key,held)
 +        (name,toJson entries)

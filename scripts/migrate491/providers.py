@@ -54,7 +54,7 @@ def payload(fn, plan, args, tag, fields):
                 owner = fn.fresh("owner")
                 fn.emit(2, f"{owner} := {ty}(move {value})")
                 value = owner
-            live.append((value, fn.module.resources[ty], None))
+            live.append((value, ty, None))
             value = "move " + value
         elif ty != plan["formals"][i]["type"]:
             value = fn.module.slot_value(value, plan["formals"][i]["type"], ty)
@@ -73,11 +73,7 @@ def payload(fn, plan, args, tag, fields):
 
 def wrapper(fn, plan):
     """Project each exit by its checked slot index, including returned inputs."""
-    result = fn.checked["result"]
-    if isinstance(result, dict) and "Result" in result:
-        arms = {"Ok": [result["Result"][0]], "Err": [result["Result"][1]]}
-    else:
-        arms = fn.module.tags.get(fn.ty(result), {})
+    arms = fn.module.alternatives(fn.checked["result"])
     if (arms.keys() != {"Ok", "Err"} or plan["stored"] or
             plan.get("wordViews") or plan.get("resident")):
         raise Review(f"adapt the stored or borrowed results of {fn.name}")
@@ -114,7 +110,7 @@ class Duties:
     def __init__(self, fn):
         self.fn = fn
         self.live = []
-        self.entries = {tuple(site): [(n, fn.module.lexical(end), policy) for n, (end, policy) in held]
+        self.entries = {tuple(site): [(n, ty, policy) for n, (ty, policy) in held]
                         for site, held in fn.module.owners.get(fn.name, ())}
 
     def track(self, depth, live):
@@ -123,9 +119,7 @@ class Duties:
             self.recovery(depth, live)
 
     def arguments(self, expr):
-        target = self.fn.module.target(expr["name"]["text"])
-        modes = self.fn.module.modes.get(target, {})
-        return list(zip(expr["args"], modes.values()))
+        return list(zip(expr["args"], self.fn.modes(expr)))
 
     def transfers(self, arg, mode, owners):
         if arg["kind"] == "name":
@@ -166,24 +160,55 @@ class Duties:
             f.emit(depth, "on fail fail")
             return
         f.emit(depth, "on fail")
-        for owner, finish, _ in reversed(live):
-            # A trap ignores every terminal output, even an invalid payload.
-            plan = f.module.plans[finish]
-            ty = f.module.functions[finish]["parameters"][0][1]
-            if f.ty(ty) in f.module.backing or "qualified" not in plan:
-                # Unpacking belongs to the defining module. Look for the
-                # same checked terminal under a public name in its caller.
-                if "." in finish and finish not in f.module.visible:
-                    visible = [n for n, p in f.module.plans.items()
-                               if n in f.module.visible and p == plan and f.module.functions[n]["parameters"][0][1] == ty]
-                    if not visible:
-                        raise Review(f"expose a consuming helper for {ty} that calls {plan['callee']}")
-                    finish = min(visible)
-                f.emit(depth + 1, f"invoke {finish}(move {owner}, {f.fresh('status')}) either")
-                continue
-            actual = [owner if p["entry"] else f.fresh(p["name"]) for p in plan["formals"]]
-            f.emit(depth + 1, f"invoke {target(plan)}({', '.join(actual)}) either")
+        for owner, ty, _ in reversed(live):
+            self.clean(depth + 1, owner, ty)
         f.emit(depth + 1, "fail")
+
+    def clean(self, depth, owner, raw):
+        """Open the held alternative and settle owning fields in reverse order."""
+        f = self.fn
+        ty = f.ty(raw)
+        if ty in f.module.products:
+            fields = [(f.fresh(name), t) for name, t in f.module.products[ty]]
+            f.emit(depth, "unpack " + owner + " " + " ".join(name for name, _ in fields))
+            for name, t in reversed(fields):
+                if f.module.owns(t):
+                    self.clean(depth, name, t)
+            return
+        if arms := f.module.alternatives(raw):
+            f.emit(depth, "match " + owner)
+            after = None
+            for tag, types in arms.items():
+                fields = [(f.fresh("held") if f.module.owns(t) else "_", t) for t in types]
+                pattern = tag + ("(" + ", ".join(name for name, _ in fields) + ")" if fields else "")
+                owned = [(name, t) for name, t in fields if name != "_"]
+                if not owned:
+                    after = after or f.fresh("settled")
+                    f.emit(depth + 1, pattern + " => goto " + after)
+                    continue
+                f.emit(depth + 1, pattern + " =>")
+                for name, t in reversed(owned):
+                    self.clean(depth + 2, name, t)
+            if after:
+                f.emit(depth, after + ":")
+            return
+        finish = f.module.resources[ty]
+        # A trap ignores every terminal output, even an invalid payload.
+        plan = f.module.plans[finish]
+        ty = f.module.functions[finish]["parameters"][0][1]
+        if f.ty(ty) in f.module.backing or "qualified" not in plan:
+            # Unpacking belongs to the defining module. Look for the
+            # same checked terminal under a public name in its caller.
+            if "." in finish and finish not in f.module.visible:
+                visible = [n for n, p in f.module.plans.items()
+                           if n in f.module.visible and p == plan and f.module.functions[n]["parameters"][0][1] == ty]
+                if not visible:
+                    raise Review(f"expose a consuming helper for {ty} that calls {plan['callee']}")
+                finish = min(visible)
+            f.emit(depth, f"invoke {finish}(move {owner}, {f.fresh('status')}) either")
+            return
+        actual = [owner if p["entry"] else f.fresh(p["name"]) for p in plan["formals"]]
+        f.emit(depth, f"invoke {target(plan)}({', '.join(actual)}) either")
 
     def error(self, depth, value):
         f = self.fn
@@ -192,7 +217,10 @@ class Duties:
             carry = f.fresh("cause")
             f.emit(depth, f"{carry}:{ty} := {value}")
             for i in reversed(range(len(self.live))):
-                owner, finish, policy = self.live[i]
+                owner, raw, policy = self.live[i]
+                finish = f.module.resources.get(f.ty(raw))
+                if not finish:
+                    raise Review(f"settle the fields of {owner} on this error exit")
                 self.recovery(depth, self.live[:i])
                 call = f"{finish}(move {owner})?"
                 if policy == "keep":
@@ -219,7 +247,7 @@ class Duties:
         f.emit(depth, f"let {name}:{ty}")
         f.emit(depth, "match " + f.match_subject(depth, expr))
         f.emit(depth + 1, f"Ok({value}) =>")
-        mode = "move " if ty in f.module.resources else ""
+        mode = "move " if f.module.owns(raw["Result"][0]) else ""
         f.emit(depth + 2, f"{name} = {mode}{value}")
         f.emit(depth + 1, f"Err({code}) =>")
         self.error(depth + 2, code)
@@ -227,5 +255,5 @@ class Duties:
             finish = f.module.resources.get(ty)
             if finish not in f.module.plans:
                 raise Review(f"bind the finalizer of {ty} to its provider")
-            self.live = [*self.live, (name, finish, policy)]
+            self.live = [*self.live, (name, raw["Result"][0], policy)]
             self.recovery(depth, self.live)
