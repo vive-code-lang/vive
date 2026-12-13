@@ -123,6 +123,26 @@ class NamedExports(unittest.TestCase):
         with self.assertRaisesRegex(Diagnostic, 'adjust'):
             request('check', path=self.output, source=peer.read_text())
 
+    def test_peer_grant_keeps_the_scoped_owners_nominal_identity(self):
+        (self.base / 'dense.vive').write_text("""pub opaque record Store<K> value:K
+pub opaque record Cursor<K> open in peer.vive align 8 anchored Store<K> left:word
+pub fn new(n:word):Store<word> => Store<word>(n)
+pub fn start(s:&Store<word>) -> it:Cursor<word>@s => Cursor<word>(s.value)
+""")
+        peer = self.base / 'peer.vive'
+        peer.write_text("""import dense as d
+pub fn size<K>(s:&d.Store<K>, it:d.Cursor<K>@s):word => it.left
+pub fn run(n:word):word
+  using store := d.new(n)?
+  using parent := &store
+  using it := d.start(parent)?
+  return size(parent, it)?
+""")
+        unit = request('emit-core-export', path=peer, entry='run', exportName='visit', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 19)['result'], 19)
+        with self.assertRaisesRegex(Diagnostic, 'private'):
+            request('check', path=self.output, source=peer.read_text())
+
     def test_selected_provider_survives_relocation(self):
         (self.base / 'step.vive').write_text('pub fn next(n:word):word\n  return n + 1\n')
         provider = self.base / 'worker "A".vive'

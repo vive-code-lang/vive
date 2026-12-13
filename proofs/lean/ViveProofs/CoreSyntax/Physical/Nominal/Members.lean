@@ -14,7 +14,7 @@ def Members (source : List String) (m : RecordMembers) :=
     Cut (· != "derive") body m.fields m.derives
 
 theorem members (source : List String) : Members source (recordMembers source) := by
-  unfold recordMembers
+  unfold recordMembers Vive.Source.recordOptions
   generalize hp : RecordMembers.peerFile source = r
   obtain ⟨peer,fields⟩ := r
   dsimp only
@@ -41,7 +41,7 @@ theorem members_iff : recordMembers source = m ↔ Members source m := by
   constructor
   · rintro rfl; exact members _
   · rintro ⟨fields,a,b,c,d,body,peer,r,n,l,drop,o,cut⟩
-    simp only [recordMembers,peer_iff.mpr peer,repr_iff.mpr r,align_iff.mpr n,allocate_iff.mpr l,dispose_iff.mpr drop,origins_iff.mpr o,cut.read]
+    simp only [recordMembers,Vive.Source.recordOptions,peer_iff.mpr peer,repr_iff.mpr r,align_iff.mpr n,allocate_iff.mpr l,dispose_iff.mpr drop,origins_iff.mpr o,cut.read]
 
 namespace Members
 

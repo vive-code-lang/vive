@@ -151,14 +151,19 @@ def productFields (m : RecordMembers) : List String :=
 
 end RecordMembers
 
-def recordMembers (source : List String) : RecordMembers :=
+/-- Parse the layout options that precede a loan origin or a list of fields. -/
+@[inline] def recordOptions (source : List String) : RecordMembers × List String :=
   let (peer, source) := RecordMembers.peerFile source
   let (reprC, source) := RecordMembers.representation source
   let (alignment, source) := RecordMembers.align source
   let (allocator, source) := RecordMembers.allocate source
   let (disposer, source) := RecordMembers.dispose source
+  ({peer, reprC, alignment, allocator, disposer, fields := []}, source)
+
+def recordMembers (source : List String) : RecordMembers :=
+  let (options, source) := recordOptions source
   let (anchor, viaField, paired, body) := RecordMembers.origins source
   let (fields, derives) := body.span (· != "derive")
-  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator, disposer, peer⟩
+  {options with anchor, viaField, paired, fields, derives}
 
 end Vive.Source

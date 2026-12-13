@@ -1765,6 +1765,12 @@ The grant loads neither file. `pub import` selects and re-exports
 rename the type with `Row as Item`. Built-in type names such as `owner`
 stay reserved. Only the owner and its named sibling can open `Row` or
 call `adjust`.
+
+Put a cursor's parent type after its layout options. For example,
+`pub opaque record Cursor<K> open in peer.vive align 8 anchored Store<K> left:word`
+keeps the declaring module's `Store<K>` as its parent even if the peer
+imports that module under another name. The grant lets the peer read
+`left`. Each cursor still belongs to the particular store it borrowed.
 This client returns 42.
 
 ```vive

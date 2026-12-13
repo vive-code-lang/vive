@@ -216,8 +216,12 @@ private def dataTypes (ty call : String → String) (kind : String) (tail : List
   | "type","packed" :: _ | "bytefields",_ => tail
   | "type",["=",rhs] => ["=",ty rhs]
   | "record",["dynamic",spec] => ["dynamic",call spec]
-  | _,"anchored" :: root :: fields => "anchored" :: ty root :: fields.map (mapSlot ty)
-  | _,fields => fields.map (mapSlot ty)
+  | _,fields =>
+    let rest := (Source.recordOptions fields).2
+    match rest with
+    | "anchored" :: root :: slots =>
+      fields.take (fields.length - rest.length) ++ "anchored" :: ty root :: slots.map (mapSlot ty)
+    | _ => fields.map (mapSlot ty)
 
 /-- Read types in a Surface data declaration before collecting its nominal names. -/
 def dataNotation (words : List String) : List String := Id.run do
