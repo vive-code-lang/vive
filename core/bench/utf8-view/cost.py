@@ -11,6 +11,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "bench/owned-vector"))
 from scoped_ir import read
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import outline_worker, worker_symbol
 
 FLAGS = ["-O3", "-march=x86-64-v3"]
 ROLES = ("rust", "vive", "icu")
@@ -37,13 +39,8 @@ def build(issuer, out, *, fixture=HERE, borrowed=None):
     bins = issuer / ".lake/build/bin"
     checked = run([bins / "vive", "check", source]).strip()
     unit = run([bins / "nativeC", "export", source, "ranges", "vive_ranges"])
-    worker = fixture.parents[1] / "bench/slice-match/query-only/Worker.lean"
-    symbol = run([os.environ.get("LAKE", "lake"), "env", "lean", "--run", worker, source,
-                  "ranges", "range_loop"], cwd=issuer).strip()
-    declaration = "static inline bool " + symbol + "("
-    if unit.count(declaration) != 2:
-        raise ValueError(f"cannot bind the checked range loop {symbol}")
-    unit = unit.replace(declaration, "__attribute__((noinline)) bool range_loop(").replace(symbol + "(", "range_loop(")
+    symbol = worker_symbol(issuer, source, "ranges", "range_loop")
+    unit = outline_worker(unit, symbol, "range_loop")
     (out / "unit.c").write_text(unit)
     main = out / "main.o"
     run([cc, *FLAGS, "-std=c11", "-c", fixture / "ranges.c", "-o", main])

@@ -4,7 +4,6 @@ from pathlib import Path
 import csv
 import json
 import os
-import re
 import subprocess as sp
 import sys
 from model import model, maximum
@@ -13,6 +12,8 @@ HERE=Path(__file__).resolve().parent;CORE=HERE.parents[1]
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 sys.path.insert(0,str(CORE/'bench/owned-vector'))
 from scoped_ir import read
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import outline_worker, worker_symbols
 bins=issuer/'.lake/build/bin'
 cc,cxx='/usr/bin/clang-18','/usr/bin/clang++-18'
 rustc=os.environ.get('RUSTC','rustc')
@@ -61,12 +62,9 @@ for word in (True,False):
     d=out/name;d.mkdir();source=HERE/(name+'.vive')
     unit=run([bins/'nativeC','export',source,root,'vive_fill']);(d/'unit.c').write_text(unit)
     methods=[('slice_fill_words','xatu_fill_words')] if word else [('generated','xatu_fill_with'),('cloned','xatu_fill_clone')]
-    for callee,symbol in methods:
-        before=run(['lean','--run',CORE/'bench/slice-match/query-only/Worker.lean',source,root,callee]).strip()
-        signature=r'static inline (bool|int) '+before+r'\('
-        unit,number=re.subn(signature,lambda m:'__attribute__((noinline)) '+m[1]+' '+symbol+'(',unit)
-        assert number==2
-        unit=unit.replace(before+'(',symbol+'(')
+    workers = worker_symbols(issuer, source, root, [callee for callee, _ in methods])
+    for callee, symbol in methods:
+        unit = outline_worker(unit, workers[callee], symbol)
     (d/'outlined.c').write_text(unit)
     common=['-DWORDS'] if word else []
     run([cc,*flags,'-std=c11',*common,'-c',driver,'-o',d/'driver.o'])

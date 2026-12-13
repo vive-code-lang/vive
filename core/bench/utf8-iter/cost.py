@@ -15,6 +15,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "bench/owned-vector"))
 from scoped_ir import read
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import outline_worker, worker_symbols
 
 ROLES = ("vive", "rust", "icu")
 SHAPES = ("ascii", "mixed")
@@ -74,17 +76,9 @@ def build(issuer, out, *, fixture=HERE):
         raise ValueError(f"the original iterator control uses Rust 1.88.0, found {version}")
     source = fixture / "client.vive"
     unit = run([issuer / ".lake/build/bin/nativeC", "export", source, "iterate", "vive_iterate"])
-    worker = fixture.parents[1] / "bench/slice-match/query-only/Worker.lean"
-    bindings = {}
-    for name in ("char_stream", "byte_stream"):
-        symbol = run([os.environ.get("LAKE", "lake"), "env", "lean", "--run", worker,
-                      source, "iterate", name], cwd=issuer).strip()
-        declaration = "static inline bool " + symbol + "("
-        if unit.count(declaration) != 2:
-            raise ValueError(f"cannot bind checked {name} worker {symbol}")
-        unit = unit.replace(declaration, "__attribute__((noinline)) bool " + name + "(")
-        unit = unit.replace(symbol + "(", name + "(")
-        bindings[name] = symbol
+    bindings = worker_symbols(issuer, source, "iterate", ["char_stream", "byte_stream"])
+    for name, symbol in bindings.items():
+        unit = outline_worker(unit, symbol, name)
     (out / "unit.c").write_text(unit)
     main = out / "main.o"
     run([cc, *FLAGS, "-std=c11", "-c", fixture / "cost.c", "-o", main])
