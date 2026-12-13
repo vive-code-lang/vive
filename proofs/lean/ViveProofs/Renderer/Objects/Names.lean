@@ -15,15 +15,6 @@ private theorem nat_inj {m n : Nat} (eq : toString m = toString n) : m = n := by
   rw [(Wire.Numeral.rendered m).parse,(Wire.Numeral.rendered n).parse] at same
   exact Option.some.inj same
 
-private theorem initials (d : Text.Digit c) : ¬ (c.isAlpha || c == '_') := by
-  intro h
-  rcases Bool.or_eq_true_iff.mp h with a|e
-  · simp only [Char.isAlpha,Char.isUpper,Char.isLower,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq] at a
-    change 48 ≤ c.toNat ∧ c.toNat ≤ 57 at d
-    change (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) at a
-    omega
-  · rw [eq_of_beq e] at d; unfold Text.Digit at d; contradiction
-
 private theorem blocked (s : String) : ¬ valid (component s) := by
   let n := (Wire.Component.payload s.toList).length
   have label := CoreSyntax.Types.Rendering.natural_rendered n
@@ -37,11 +28,15 @@ private theorem blocked (s : String) : ¬ valid (component s) := by
       rw [show component s = String.mk _ from congrArg String.mk eq]
       rfl
     intro v
-    unfold valid at v
-    dsimp only at v
-    have h := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp v).1).2
+    have h := ((Grammar.Lexical.name_iff _).mp v).initial
     rw [first] at h
-    exact initials d h
+    change 48 ≤ c.toNat ∧ c.toNat ≤ 57 at d
+    rcases h with upper | lower | rfl
+    · change 65 ≤ c.toNat ∧ c.toNat ≤ 90 at upper
+      omega
+    · change 97 ≤ c.toNat ∧ c.toNat ≤ 122 at lower
+      omega
+    · contradiction
 
 private theorem unmarked (h : Naming.linkedLabel s) : Vive.SourceSlots.marked s = false := by
   have first := beq_iff_eq.mp (Bool.and_eq_true_iff.mp h).1
