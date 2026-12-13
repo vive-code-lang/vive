@@ -121,10 +121,6 @@ def Admission.prepareBindings (p : Program) (rechecking : Bool)
     (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
   (← Admission.bindBodies p rechecking imports memo).check imports memo excludedFaults
 
-/-- Defaults and nominal implementations can introduce obligations at the selected type instance. -/
-def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
-  methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty || !b.families.isEmpty
-
 def Admission.checkBindings (p : Program) (rechecking : Bool)
     (finish : Admission.Prepared → Option Checked → Requirements.Table → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)

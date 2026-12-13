@@ -281,7 +281,11 @@ stacks its instructions or ordinary callees may change. The selected
 method must leave shared stacks unchanged.
 
 A repeated scalar argument or a word literal needs a verified
-read-only position. A `readOnly` duty with `ifReadOnly` gives the
+read-only position. For example, `invoke keep<word>(x, x)?` can
+call `fn keep<T>(edit a b:T)` when Core verifies that both positions
+preserve the word. It checks concrete types and selected method bodies
+when the abstract declaration cannot establish that permission.
+A `readOnly` duty with `ifReadOnly` gives the
 caller input and the selected method's `position` in source slots.
 When the caller needs that input preserved, the method must preserve
 that position. `bodyScalarWrites` lists inputs whose scalar value the

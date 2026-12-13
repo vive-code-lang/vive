@@ -174,6 +174,29 @@ end
         self.assertEqual(before, request('api', path='model.vive', source=model.replace('Ticket', 'Receipt')))
         self.assertNotEqual(before['bindings'], request('api', path='model.vive', source=flipped)['bindings'])
 
+    def test_concrete_scalar_reads_through_open_inputs(self):
+        caller = """import model (keep)
+pub fn answer(x:word):word
+  invoke keep<word>(x,x)?
+  invoke keep<word>(x,37)?
+  return x
+"""
+        generic = "pub fn keep<T>(edit a b:T)\n  return\n"
+        method = """fn selected(edit a b:word)
+  return
+method apply<T>(a b:word) ok = err =
+bind apply<word> selected
+pub fn keep<T>(edit a b:word)
+  invoke apply<T>(a,b)?
+"""
+        fields = dict(path='main.vive', source=caller, entry='answer')
+        for model, ty in ((generic, 'T'), (method, 'word')):
+            result = request('run', files={'model.vive': model}, inputs=[91], **fields)
+            self.assertEqual(result['observation']['result'], 91)
+            swap = model.replace('  return\n', f'  let t:{ty}\n  move a t\n  move b a\n  move t b\n')
+            with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
+                request('check', files={'model.vive': swap}, **fields)
+
     def test_method_effects_and_grants_count_one_public_slot_per_slice(self):
         model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 pub record Pair

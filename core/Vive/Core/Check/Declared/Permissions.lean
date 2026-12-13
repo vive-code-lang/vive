@@ -163,7 +163,7 @@ theorem Checked.abstract_read_only {p : Checked} (ok : p.needsLogicalInstances =
     (mem : q ∈ p.procs) (generic : q.decl.params ≠ []) (requested : i ∈ q.decl.requiredReadOnly)
     (hit : q.decl.args[i]? = some s) (ty : s.ty = .var n) : ScalarInputs.preserves p q i (.indexed p) := by
   unfold Checked.needsLogicalInstances at ok
-  have no := List.any_eq_false.mp ok q mem
+  have no := List.any_eq_false.mp (Bool.or_eq_false_iff.mp ok).1 q mem
   have generic : q.decl.params.isEmpty = false := by simp [generic]
   simp only [generic,Bool.not_false,Bool.true_and,Bool.or_eq_true,not_or] at no
   cases held : ScalarInputs.preserves p q i (.indexed p)
@@ -172,9 +172,8 @@ theorem Checked.abstract_read_only {p : Checked} (ok : p.needsLogicalInstances =
 
 theorem Checked.no_logical_instances {p : Checked} (mono : ∀ q ∈ p.procs, q.decl.params = []) :
     p.needsLogicalInstances = false := by
-  simp only [Checked.needsLogicalInstances, List.any_eq_false]
-  intro q mem
-  simp [mono q mem]
+  simp only [Checked.needsLogicalInstances, Bool.or_eq_false_iff, List.any_eq_false]
+  constructor <;> intro q mem <;> simp [mono q mem]
 
 end Vive.Core
 
