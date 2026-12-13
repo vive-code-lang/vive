@@ -1,0 +1,15 @@
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -296,7 +296,11 @@
+   -- In f(n < cells[0], n > (1)), the two comparisons span a
+   -- balanced angle pair. Only an indexed value competes with a type
+   -- dimension. An empty () cannot be a comparison's right operand.
+-  if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
++  let indexed := !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos
++  let opener := c.tokens[c.pos]!
++  let site := Lean.toJson (c.path,opener.line,opener.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "applications",site,.bool (!indexed)]).compress)
++  if indexed then return root
+   Parser.checkNumerals c.tokens c.pos pos
+   let words := args.map (·.callee.text)
+   set {c with pos}

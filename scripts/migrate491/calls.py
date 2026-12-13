@@ -1,4 +1,5 @@
-"""Preserve physical calls and implicit tuple writes chosen by the draft reader."""
+"""Preserve the draft reader's choice of calls, comparisons and tuple writes."""
+from itertools import pairwise
 import re
 
 
@@ -35,7 +36,29 @@ def _empty_frames(src):
         src.replace(cut, cut, operands)
 
 
+def _applications(src):
+    """An indexed place could turn balanced angles into two comparisons."""
+    decisions = {}
+    for pos, call in src.trace("applications"):
+        if decisions.setdefault(pos, call) != call:
+            src.review(pos, "one expansion uses < for type arguments and another for comparison")
+    if not decisions:
+        return
+    for left, right in pairwise(src.tokens):
+        pos = right.start
+        if right.text != "<" or pos not in decisions:
+            continue
+        if decisions[pos] and left.end < pos:
+            if src.text[left.end:pos].strip():
+                src.review(pos, "move the type arguments next to the callee")
+            else:
+                src.replace(left.end, pos, "")
+        elif not decisions[pos] and left.end == pos:
+            src.replace(pos, right.end, " <" if src.text[right.end:right.end+1].isspace() else " < ")
+
+
 def rewrite(src):
+    _applications(src)
     _empty_frames(src)
     actions = {}
     for offset, binding in src.trace("calls"):

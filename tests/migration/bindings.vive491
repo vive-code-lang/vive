@@ -13,7 +13,14 @@ fn probe(n:word):word
   count += wide - 255
   return count + extra
 
+fn choose<A,T>(rows:A, p:T, q:bool) -> value:T
+  guard q
+  return p
+
 fn main():word
+  cells:u16[2] := [5,7]
+  n := 2
+  guard choose <u16[2],bool>(cells, n<cells[0], n>(1))?
   let edit:Pair
   first second := probe(0)?, probe(5)?
   pack edit first second

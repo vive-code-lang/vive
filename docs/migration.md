@@ -51,6 +51,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
+| An indexed name distinguished a pair of comparisons from a generic call | Attach type arguments to the callee, as in `pick<u16[2],word>(rows,n)`. Put a space before `<` in `both(n < rows[0], n > (1))`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
 | An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |
 | A frame read an input after an argument edited it | The required reads and edits are ordered explicitly. Check the caller's storage on refusal as well as success. |
