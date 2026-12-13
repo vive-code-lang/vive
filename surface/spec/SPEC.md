@@ -1170,17 +1170,16 @@ The same groups work in explicit returns on either exit, as in
 If the first destination is a statement keyword, use commas throughout
 its list, as in `read, write = flags(x)?`.
 
-For one local in a logical or physical procedure, `x:T := expression` supplies
-the same type and lexical scope as `let x:T = expression`. The
+For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon
 before a fresh binding. On one line, `label: x := value` binds a
 local named `label` with type `x`.
 
-For several locals, `a b:T := expression` and `let a b:T = expression`
-evaluate one initializer in the enclosing scope and bind `a` to its
+For several locals, `a b:T := expression` evaluates one initializer
+in the enclosing scope and binds `a` to its
 value. Each remaining name receives a copy of `a`. The initializer
-must supply one value, and its type must permit copying. An explicit
-`let` can declare additional groups after a comma.
+must supply one value, and its type must permit copying. For vacant
+places, `let a b:T, c:U` declares both groups at once.
 
 An integer input or call result can widen to a [containing integer
 type](#fixed-integers-and-ranges) of the same signedness. To narrow a `word` to a `u32`, use
@@ -1744,9 +1743,8 @@ a field of an unopened record requires it to be the sole field.
 
 In a logical `fn`, `using name := expression` binds a local and
 registers its disposal after initialization succeeds. Use
-`using name:Type := expression` or `using name:Type = expression`
-to supply the local's type. `using name = expression` assigns to a
-place before registering it. `using name` registers an initialized
+`using name:Type := expression` to supply the type.
+`using name = expression` assigns to an existing place before registering it. `using name` registers an initialized
 place. An indented body gives any of these forms its own scope.
 Without a body, the enclosing block sets the lifetime.
 On leaving the scope, Vive runs the registered drops in reverse order.
@@ -1892,7 +1890,7 @@ family name. Each scope selects which families to open. The same
 lookup applies to each literal alternative in a match arm such as
 `Red | Blue | 9`. An explicit `as Color` selects that family first.
 A place binding
-such as `let Red:word = x` supplies the value of `Red` from that
+such as `Red:word := x` supplies the value of `Red` from that
 declaration onward. A bare import that also names physical storage in
 the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
@@ -2256,7 +2254,7 @@ the four operands of a positional constructor. A fixed array can use
 `[static for i in ..4 => base + i]`. A value call can use
 `target(static for field in Names => read(field)?)?` to supply one
 positional argument per row. A local byte table can
-use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
+use `rows:bytes[] := [static for n in ..4 => data[n,1]]`.
 The selection, expression and closing delimiter occupy one physical
 line. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
@@ -2325,7 +2323,7 @@ A fragment parameter with an annotation receives one value in a private place.
 Use `:expr` for an inferred `:=` initializer. For `:T`, an unmarked
 parameter named `T` supplies the type. Otherwise `T` names a type in
 scope, even if a captured value has that name. Bind the value as
-an ordinary `let name:T = argument`. A named alias can denote a compound
+an ordinary `name:T := argument`. A named alias can denote a compound
 type. Initialize all marked parameters in argument order before the first
 statement or `..body`. Each use of the parameter in the fragment
 refers to that place. A refusal during initialization takes the
@@ -4866,7 +4864,7 @@ exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
 When a local declaration resolves to `bytes[]`, a list initializes its
-immutable row descriptors. For `let parts:bytes[] = [head tail[..n]]`,
+immutable row descriptors. For `parts:bytes[] := [head tail[..n]]`,
 each element is evaluated once in source order as `bytes`. A failing
 window acquisition takes its refusal edge before later elements run.
 Empty lists and repeated sources are valid. The table has a private
@@ -5130,7 +5128,7 @@ Use `&items[i]` to borrow a live element of an array, buffer or slice as
 once in order. An invalid index refuses before evaluating the next one.
 The reference can be passed directly, bound to a local, or returned with
 its declared origin. With `places: word`, write `row = &rows[i]` for a new
-inferred place or `let row:ref<T> = &rows[i]` for a scoped local. Byte views,
+inferred place or `row:ref<T> := &rows[i]` for a scoped local. Byte views,
 typed object views and `slice<bytes>` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
 
 A cell can be neither copied nor forgotten. A live loan prevents taking or dropping it. Disposal and worker transfer require the corresponding permission on `T`. A box wraps a cell, so moving the box descriptor preserves the address of its value. [Box operations](../../core/std/box.vive)
@@ -5754,13 +5752,13 @@ An indented declaration can start with `dynamic Name = Interface<Type>` and opti
 
 #### Capturing places in a function
 
-A local `f := fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. `let f = fn ...` gives the same binding. An indented body or an expression body such as `f := fn => count` works too. Without a body, `x := fn`, `x:word := fn` and `let x = fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
+A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
-A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
+A stored `f:Transform<word> := fn` with an indented body constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 
-In a logical procedure, `using task:Read := fn { … };` declares a stored
+In a logical procedure, `using task:Read := fn` declares a stored
 function and registers `using task` after construction. The variant
-`using on fail task:Read := fn { … };` registers cleanup only on refusal.
+`using on fail task:Read := fn` registers cleanup only on refusal.
 The callable and its captures must permit disposal and remain live
 on every exit that runs the cleanup.
 Both forms allow `=` in place of `:=`. An indented function body belongs
@@ -5983,7 +5981,7 @@ optional `view` marker requires a host record or a host slice. A
 declaration reads its initializer at that point in the procedure.
 If `view` names the first of two destinations, write a comma as in
 `view, size := pair()?`. To initialize both names from one typed value,
-write `let view x:T = value`.
+bind `view:T := value` followed by `x := view`.
 
 Binding `rows := group.rows` and then `saved := rows` copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the

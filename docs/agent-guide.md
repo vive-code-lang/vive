@@ -927,7 +927,7 @@ imports std/owned_vector std/owned_hash_set
 
 fn distinct(input:word[]) -> values:Vector<word>
   using seen:HashSet<word> := set_init(0)?
-  using on fail out:Vector<word> = vector_init(0)?
+  using on fail out:Vector<word> := vector_init(0)?
   for x in input
     inserted := set_insert_if_absent(edit seen, word(x))?
     if inserted then vector_push(edit out, move x)?

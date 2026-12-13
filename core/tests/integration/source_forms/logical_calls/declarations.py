@@ -420,7 +420,7 @@ fn caller(val n:word) -> a b c:word
 
         path = self.work / "invalid.vive"
         for text, diagnostic in [
-            ("resource Key serial:word\nfn caller()\n  let one two:Key = Key(1)\n  drop one,two\n",
+            ("resource Key serial:word\nfn caller()\n  one two:Key := Key(1)\n  drop one,two\n",
              "does not permit copying"),
             ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
         ]:
