@@ -21,10 +21,11 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : Strin
     if Surface.Frame.ColumnTypes.starts r.slice then
       let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
       return (state.1,types)
-    let (_,_,kind :: raw :: _) := recordModifiers words | return state
+    let head := (nominalHeader words).2
+    let (_,_,kind :: raw :: _) := recordModifiers head | return state
     let name := r.qualify (raw.splitOn "<").head!
     unless needed name do return state
-    if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩ r.qualify,state.2)
+    if kind == "variant" then return (state.1.includeVariant ⟨r.number,head,file,1⟩ r.qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩ | return state
     let header : Line := ⟨r.number,["codes",name],file,1⟩

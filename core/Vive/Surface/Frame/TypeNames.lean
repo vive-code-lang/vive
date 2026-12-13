@@ -66,7 +66,7 @@ def expandNotation (ty : String) : String := Id.run do
   return explicitType value.length value ++ ty.drop value.length
 
 /-- Nominal declarations after lowering struct and packed headers. -/
-abbrev dataKinds := ["type","record","variant","resource","host"]
+abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque"]
 
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
