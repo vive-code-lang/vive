@@ -55,21 +55,28 @@ theorem arguments_iff (ended : Ended (input s)) :
 theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t ∧ s.pos < t.pos :=
   ((operands_iff id _).mp h).progress (fun _ _ _ h => (progress h).1)
 
-/-- The first index and each component of the preceding path retain
+/-- The first subscript and each component of the preceding path retain
     the site of the first token of the operand. -/
-def residentBase (scope : Cursor) (site : Site) (root : String) (i : Expr) : Expr :=
+def residentBase (scope : Cursor) (site : Site) (root : String) (part : Subscript) : Expr :=
   let parts := root.splitOn "."
   let path := parts.tail.foldl (fun e n => Expr.field e (site.token n)) (scope.placeExpr (site.token parts.head!))
-  .index path site i
+  match part with
+  | .index i => .index path site i
+  | .window i len => .window path site i len
 
 /-- Physical windows and resident reads use the same subscripts as expressions. -/
 inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Place name expr s (.place n) u
   | window (root : name s n u) (left : (token u).text = "[")
-      (part : Bracket expr (advance u) (.window i len) v) : Place name expr s (.window n i len) v
+      (part : Bracket expr (advance u) (.window i len) v) (last : (token v).text ∉ [".","["]) :
+      Place name expr s (.window n i len) v
+  | projected (root : name s n u) (left : (token u).text = "[")
+      (part : Bracket expr (advance u) (.window i len) v) (more : (token v).text ∈ [".","["])
+      (suffix : Suffix expr (residentBase v (token s).toSite n (.window i len)) v arg t) :
+      Place name expr s (.resident arg) t
   | resident (root : name s n u) (left : (token u).text = "[")
       (part : Bracket expr (advance u) (.index i) v)
-      (suffix : Suffix expr (residentBase v (token s).toSite n i) v arg t) :
+      (suffix : Suffix expr (residentBase v (token s).toSite n (.index i)) v arg t) :
       Place name expr s (.resident arg) t
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
@@ -101,7 +108,11 @@ private theorem place_using (root : ReadsRoot read rule) :
   · rintro ⟨_,_,name,⟨plain,rfl,rfl⟩ | ⟨left,sub,_,part,rest⟩⟩
     · exact .place name plain
     cases sub with
-    | window => obtain ⟨rfl,rfl⟩ := (reads_pure _).mp rest; exact .window name left part
+    | window i len =>
+      simp [reads_ite,and_assoc,exists_and_left,postfix_iff] at rest
+      rcases rest with ⟨more,_,tail,rfl⟩ | ⟨dot,index,rfl,rfl⟩
+      · exact .projected name left part (by simpa using more) tail
+      · exact .window name left part (by simp [dot,index])
     | index i =>
       simp [and_assoc,exists_and_left,postfix_iff] at rest
       obtain ⟨_,tail,rfl⟩ := rest
@@ -109,10 +120,17 @@ private theorem place_using (root : ReadsRoot read rule) :
   · intro h
     cases h with
     | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | window name left part => exact ⟨_,_,name,.inr ⟨left,_,_,part,rfl⟩⟩
+    | window name left part last =>
+      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at last
+      simp [last,and_assoc,exists_and_left]
+    | projected name left part more tail =>
+      refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at more
+      simpa [more,and_assoc,exists_and_left,postfix_iff,residentBase,Subscript.select] using tail
     | resident name left part tail =>
       refine ⟨_,_,name,.inr ⟨left,_,_,part,?_⟩⟩
-      simpa [and_assoc,exists_and_left,postfix_iff,residentBase] using tail
+      simpa [and_assoc,exists_and_left,postfix_iff,residentBase,Subscript.select] using tail
 
 private theorem computed_iff :
     Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
