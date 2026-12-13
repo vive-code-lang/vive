@@ -1224,9 +1224,9 @@ pub fn total(mode n:word):word
   return twice(&plan, n, 1)?
 ```
 
-Each receiver fixes one associated-type tuple. A bodyless `impl` delegates to the active case’s sole payload. To use `Price.cost` in another file, declare `pub interface Weight<Item>` and write `import weight (Weight as Price)`.
+A concrete receiver fixes associated types. Supply missing types with `Weight.cost<P,word>(policy,a)?`. A bodyless `impl` delegates to the active case’s sole payload. Use `pub interface Weight<Item>` and `import weight (Weight as Price)` for `Price.cost`.
 
-An open host table uses `dynamic`. Exporting `pub dynamic Port = Weight<word>` exposes its receiver methods even with a private `Weight`. Here `source` defaults to `&Self`. `labels` lends `bytes[]@source`.
+`pub dynamic Port = Weight<word>` exposes an open host table’s methods even for private `Weight`. Here `source` defaults to `&Self`. `labels` lends `bytes[]@source`.
 
 `catalog.vive`
 

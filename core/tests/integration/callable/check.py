@@ -98,6 +98,25 @@ impl Decode<u8> for Count
   get = narrow
 pub fn decode(x:Count):word => word(Decode.get(x)?)
 """)
+    shadow = work / "shadow.vive"
+    shadow.write_text("""methods Read.get
+interface Read<V>
+  fn get(self:&Self):V
+record T n:u16 derive copy forget
+record Row point:T derive copy forget
+fn T_value(p:&T):u16 => p.n
+fn point(r:&Row):T => r.point
+impl Read<u16> for T
+  get = T_value
+impl Read<T> for Row
+  get = point
+fn next<T>(p:&T):word => word(Read.get<T,u16>(p)? +% 1)
+fn score<T:integer>(row:Row, n:T):word
+  p := row.get()?
+  return word(p.value()?) + next(&p)? + word(p.get()? +% 1) + word(n)
+pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)?
+""")
+    reject(work, shadow.read_text().replace("Read.get<T,u16>(p)", "Read.get(p)"), "cannot infer the result type")
     private = HERE / "private.vive"
     closure = HERE / "closure.vive"
     implement = HERE / "implement.vive"
@@ -112,6 +131,7 @@ pub fn decode(x:Count):word => word(Decode.get(x)?)
         Probe("borrowed", [WORD], WORD, [(17, 17)], closure),
         Probe("add", [WORD], WORD, [(3, 14)], defaults),
         Probe("decode", [WORD], WORD, [(255, 255), (256, None)], defaults),
+        Probe("select_point", [WORD], WORD, [(7, 65542)], shadow),
         Probe("via_choice", [WORD], WORD, [(41, 42)], HERE / "generic.vive"),
         Probe("exercise", [WORD], WORD, [(0, 0), (42, 42)], HERE / "generic.vive"),
         Probe("read_twice", [WORD], WORD, [(21, 42)], implement),

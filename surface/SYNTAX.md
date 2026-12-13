@@ -1744,7 +1744,9 @@ implementation with the complete parameter list.
 
 Each method starts with `fn` and receives `Self` or `&Self` first.
 Declare associated types with `pub interface Read<Item>`. Bind each
-method to a procedure under `impl Read<word> for Counter`. For a
+method to a procedure under `impl Read<word> for Counter`.
+For a generic receiver `P`, use `Read.get<P,word>(item)?` if the
+arguments and destination leave `Item` open. For a
 variant whose cases each hold one receiver, omit the bindings to
 delegate through the active case. [Worked examples](../core/std/accumulate.md)
 

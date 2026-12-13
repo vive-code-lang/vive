@@ -116,6 +116,25 @@ theorem qualification (groups more : Source.Protocols)
   · rintro ⟨g,m,ts,ms,parse,h,rest⟩
     exact ⟨g,m,ts,ms,parse,(same _ _ _ parse).trans h,rest⟩
 
+open Surface.Frame (Associations) in
+/-- A type parameter cannot select an implementation for a nominal
+    receiver with the same spelling. -/
+theorem distinct_receiver (ordinary : Core.TypeExpr.nominalName? n = none) :
+    Associations.receiverKey (.var n) ≠ Associations.receiverKey (.named n []) := by
+  intro same
+  have lengths := congrArg String.length same
+  simp [Associations.receiverKey,Associations.nominalKey,Core.Ty.spell,ordinary] at lengths
+  exact (by decide : Core.TypeExpr.parameterPrefix.length ≠ 0) lengths
+
+/-- Protected and ordinary names of a receiver select the same method. -/
+theorem fixed_receiver {s : Callables}
+    (left : s.storageType? a = some first) (right : s.storageType? b = some second)
+    (fixed : first.referent = .named key args) (known : second.referent = .named owner args')
+    (protected_ : Core.TypeExpr.nominalName? key = some owner)
+    (ordinary : Core.TypeExpr.nominalName? owner = none) :
+    s.methodTarget? site a spelling = s.methodTarget? site b spelling := by
+  simp [Callables.methodTarget?,Surface.Frame.Associations.nominalKey,left,right,fixed,known,protected_,ordinary]
+
 /-- Type arguments are the only part of the application still to resolve. -/
 def application (types : TypeNames) (spelling target : String) :=
   let stem := name spelling

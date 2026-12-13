@@ -1802,6 +1802,10 @@ bind compare_by<Ascending,word> rank
 
 Here `left` and `right` share the type `ref<T>`. The `order` slot starts vacant and holds an `Ordering` on success.
 
+When inferring a method call, a type parameter cannot select the
+implementation of a nominal receiver with the same name. A known
+nominal keeps its implementation inside a generic worker.
+
 A nominal receiver can also supply one implementation for all remaining type arguments. For example, `bind compare_by<Ascending,_> rank_by_value` forwards the element type to `rank_by_value<T>`. The first argument must be a fully specified nominal type. Every following position is `_`, and the implementation declares one parameter for each in order. An exact tuple takes precedence regardless of declaration order. A second receiver binding for the same nominal type is an error.
 
 At a reached call, the forwarded types must satisfy the selected implementation’s declared bounds and its inferred requirements. This includes the duty to settle a live local when returning. An exact implementation can settle a resource that the receiver’s generic implementation would implicitly discard. Calls through generic helpers and separately compiled packages follow the same rule. Recursive calls must have finitely many instances. Matching the complete receiver fixes its parameters for that edge. A parameter that can still grow around a cycle is rejected. [Resource settlement](../bench/static-methods/receiver.vive) · [Finite receiver](../bench/static-methods/finite-receiver.vive) · [Unbounded free argument](../bench/static-methods/unbounded-receiver.vive)

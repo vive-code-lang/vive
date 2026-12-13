@@ -3,6 +3,7 @@ import Vive.Core.Aliases
 import Vive.Core.TypeBindings
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypeAnnotation
+import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Token
 
 namespace Vive.Surface.Frame
@@ -59,6 +60,13 @@ structure Associations where
   entries : Std.HashMap AssociationKey AssociatedTypes := {}
   bound : Std.HashMap (String × String) String := {}
   deriving Inhabited
+
+def Associations.nominalKey (n : String) := (Core.TypeExpr.nominalName? n).getD n
+
+/-- Only concrete types can match an exact implementation. A generic
+    receiver with known constructor can still match that constructor. -/
+def Associations.receiverKey (receiver : Core.Ty) :=
+  receiver.spell {nominal := Associations.nominalKey,parameter := (Core.TypeExpr.parameterPrefix ++ ·)}
 
 def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes)
     (methods : List (String × String) := []) : Associations :=
@@ -177,23 +185,26 @@ def specialize (c : Callable) (args : List String)
 def memberKey (c : Callable) (receiver : String) : AssociationKey :=
   ⟨c.modulePath,c.frame.member.get!.protocol,receiver⟩
 
-private def associated? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
+private def associated? (c : Callable) (associations : Associations) (captured : TypeNames) (receiver : Core.Ty) :
     Except String (Option (List String)) := do
   let find := fun t => associations.entries[c.memberKey t]?
+  let key := Associations.receiverKey receiver
   let (name,args) := match receiver with
-    | .named n args => (n,args)
-    | ty => (ty.spelling,[])
-  let some impl := find receiver.spelling <|> find name | return none
-  let sub := impl.params.zip (args.map Core.Ty.spelling)
-  return some (receiver.spelling :: (← impl.args.mapM (specializeType sub)))
+    | .named n args => (Associations.nominalKey n,args)
+    | _ => (key,[])
+  let some impl := find key <|> find name | return none
+  let sub := impl.params.zip (args.map captured.spelling)
+  let fixed := captured.under impl.params
+  let types ← impl.args.mapM fun arg => specializeType sub (fixed.resolve arg)
+  return some (captured.spelling receiver :: types)
 
 /-- Bind the written prefix in the caller's scope. Distinguish the
     remaining parameters from names inside the supplied types. -/
 def specializePrefix (c : Callable) (name : String) (args : List String)
-    (associations : Associations) (resolve : String → Option Core.Ty) : Except String Callable := do
+    (associations : Associations) (captured : TypeNames) (resolve : String → Option Core.Ty) : Except String Callable := do
   if c.frame.member.isSome then
     if let some receiver := args.head?.bind resolve then
-      if let some types ← c.associated? associations receiver then
+      if let some types ← c.associated? associations captured receiver then
         return ← c.specialize (args ++ types.drop args.length) name
   let rest := (c.typeParams.drop args.length).map ("#`type_" ++ ·)
   let resolved ← c.specialize (args ++ rest) name
@@ -203,7 +214,7 @@ def specializePrefix (c : Callable) (name : String) (args : List String)
     calls. Nominal aliases can hide their constructors in source; Core checks
     consistency after resolving aliases and the complete set of actuals. -/
 def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
-    (associations : Associations) (scope : Core.TypeScope := {}) (params : List String := [])
+    (associations : Associations) (captured : TypeNames) (scope : Core.TypeScope := {}) (params : List String := [])
     (unresolved : Option (Thunk (Except String Core.TypeScope)) := none) :
     Except String Callable := do
   if c.typeParams.isEmpty then return c
@@ -223,7 +234,7 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
       if c.typeParams.all (fun n => (bs.lookup n).isSome) then break
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
-      if let some types ← c.associated? associations receiver then return ← c.specialize types
+      if let some types ← c.associated? associations captured receiver then return ← c.specialize types
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n Core.Ty.spelling
   let resolved ← c.specialize types
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}

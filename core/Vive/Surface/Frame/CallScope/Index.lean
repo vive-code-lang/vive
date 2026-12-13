@@ -319,8 +319,7 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
-def spelling (s : Callables) (ty : Core.Ty) :=
-  if s.captured.isEmpty then ty.spelling else ty.spell {nominal := fun n => s.captured.getD n n}
+abbrev spelling (s : Callables) := s.captured.spelling
 
 /-- A callee binds its own parameters. Only a local worker can bind
     a parameter from the enclosing procedure. -/
@@ -335,7 +334,7 @@ def lookup (s : Callables) (target : String) : Except String (Option Callable) :
   if target.back != '>' then return s.scoped? target
   let (name,args) ← qualifiedApplication target
   (s.scoped? name).mapM fun c =>
-    if args.length < c.typeParams.length then c.specializePrefix name args s.associated s.storageType?
+    if args.length < c.typeParams.length then c.specializePrefix name args s.associated s.captured s.storageType?
     else c.specialize args name
 
 def insert (s : Callables) (name : String) (c : Callable) :=

@@ -133,13 +133,13 @@ namespace Callables
 
 def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
     Except String Callable := do
-  let some scope := s.aliasScope | return ← c.inferStorage evidence s.associated
+  let some scope := s.aliasScope | return ← c.inferStorage evidence s.associated s.captured (params := s.parameters)
   -- An interface receiver fixes the associated types before the
   -- surrounding expression supplies a result context.
   if c.frame.member.isNone then
-    let matched ← c.inferStorage evidence s.associated (unresolved := some scope)
+    let matched ← c.inferStorage evidence s.associated s.captured (unresolved := some scope)
     if matched.typeParams.isEmpty then return matched
-  c.inferStorage evidence s.associated (← scope.get) s.parameters
+  c.inferStorage evidence s.associated s.captured (← scope.get) s.parameters
 
 def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
     (expected : Option String) : Except String Callable := do
@@ -153,7 +153,8 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
     for f in resolved.frame.formals do
       let ty := (f.type <|> resolved.frame.resultType f.name).getD "word"
       if !f.live && needsTypeArgument resolved.typeParams (unanchored ty) then
-        throw s!"cannot infer the type of '{f.name}'. Declare the result type or supply type arguments"
+        let role := if f.name == anonymousResult then "the result type" else s!"the type of '{f.name}'"
+        throw s!"cannot infer {role}. Use a typed destination or supply type arguments"
   return resolved
 
 /-- Only equal storage can receive a result without conversion. Compare

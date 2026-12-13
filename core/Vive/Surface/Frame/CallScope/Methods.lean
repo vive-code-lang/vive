@@ -62,12 +62,13 @@ def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option St
     | some target => some target
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
+      let name := Associations.nominalKey name
       s.associated.bound[(name,stem)]? <|> s.inherentTarget? scope name stem
   return if stem == method then target else s.nominals.call (target ++ method.drop stem.length)
 
 /-- Only failed calls need to enumerate suggestions. Never use them for selection. -/
 private def missingMethod (s : Callables) (ty stem : String) : String := Id.run do
-  let reason := s!"no method '{stem}' selected for {ty}."
+  let reason := s!"no method '{stem}' selected for {TypeNames.storageName [] ty}."
   let choices := s.protocols.keys.filterMap fun owner => do
     let name := owner ++ "." ++ stem
     let target ← s.memberTarget? name

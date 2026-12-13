@@ -96,6 +96,9 @@ def erase (s : TypeNames) (name : String) : TypeNames :=
 def captures (params : List String) (known : String → Bool) : TypeNames :=
   params.foldl (fun s n => if known n then s.insert n (Core.TypeExpr.nominalPrefix ++ n) else s) {}
 
+def spelling (s : TypeNames) (ty : Core.Ty) :=
+  if s.isEmpty then ty.spelling else ty.spell {nominal := fun n => s.getD n n}
+
 /-- The parameters of a stored declaration are local to that declaration. -/
 def under (s : TypeNames) (params : List String) :=
   if s.isEmpty then s else params.foldl erase s
