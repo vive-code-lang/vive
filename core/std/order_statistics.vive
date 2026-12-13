@@ -1,4 +1,9 @@
-imports vector_sort indexed_select indexed_sort three_way_partition
+import std.vector_sort (VectorPartition)
+import std.indexed_select (IndexedGroupMedians, IndexedSelect)
+import std.indexed_sort
+import std.three_way_partition
+import std.owned_vector (Vector, vector_compare_at)
+import std.order_policy (order_repair_credit, order_small_partition)
 
 places: word
 signature edit: vec:Vector<T>
@@ -6,20 +11,20 @@ signature edit: vec:Vector<T>
 arithmetic wrapping
 
 namespace rank
+  instantiate VectorPartition
 
-instantiate VectorPartition
+  fn group_medians<T>(vec, base end) -> prefix_end
+    let middle pos prefix stop width:word
+    expand IndexedGroupMedians vec buffer.swap
 
-private fn group_medians<T>(vec, base end) -> prefix_end
-  expand IndexedGroupMedians vec buffer.swap
-
-private fn select_range<T>(vec, base end rank credit)
-  expand IndexedSelect
+  fn select_range<T>(vec, base end rank credit)
+    let budget hi lo middle width zero:word
+    expand IndexedSelect
 
 namespace vector
-
-fn select_nth<T>(vec, nth)
-  n = vec.len
-  guard nth < n
-  budget = n <<% 3
-  if n > (word.max >> 3) then budget = word.max
-  invoke rank_select_range vec 0 n nth budget ?
+  pub fn select_nth<T>(vec, nth)
+    n := vec.len
+    guard nth < n
+    budget := n <<% 3
+    if n > (word.max >> 3) then budget = word.max
+    invoke rank_select_range vec 0 n nth budget ?

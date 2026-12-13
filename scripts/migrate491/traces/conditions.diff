@@ -1,53 +1,40 @@
---- a/core/Vive/Surface/Frame/Conditions.lean
-+++ b/core/Vive/Surface/Frame/Conditions.lean
-@@ -1,2 +1,3 @@
- -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-+import Lean.Data.Json
- import Vive.Surface.Bounds
-@@ -16,2 +17,22 @@
-   | _ => false
-+
-+private partial def migrationSites (e : Expr) : List (Nat × Nat) :=
-+  (e.site.line,e.site.column) :: match e with
-+  | .unary _ x | .propagate _ x | .field x _ => migrationSites x
-+  | .binary _ x y | .index x _ y => migrationSites x ++ migrationSites y
-+  | .window x _ y z => migrationSites x ++ migrationSites y ++ migrationSites z
-+  | .call _ xs => xs.toList.flatMap migrationSites
-+  | _ => []
-+
-+def migrationCondition (path kind : String) (e : Expr) : Expr :=
-+  let site := Lean.toJson (path,e.site.line,e.site.column)
-+  let data := Lean.Json.arr #[.str kind,.str path,Lean.toJson (migrationSites e)]
-+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "conditions",site,data]).compress)
-+  e
-+
-+def migrationGrouped (path : String) (e : Expr) : Expr :=
-+  match e with
-+  | .binary t .. => if (comparison? t.text).isSome then migrationCondition path "group" e else e
-+  | .call t _ => if membership t.text then migrationCondition path "group" e else e
-+  | _ => e
- 
 --- a/core/Vive/Surface/Frame/Expressions/Evaluator.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Evaluator.lean
-@@ -35,2 +35,8 @@
+@@ -35,2 +35,6 @@
    return dst
 +
-+def migrationTest (e : Expr) : Compile Expr := do
-+  if predicateSyntax e || (e matches .boolean ..) then return e
-+  let s ← get
-+  if s.shapes.boolean (← bindingHint true e) then return e
-+  return migrationCondition s.cursor.path "test" e
++def migrationTest (e : Expr) (parent : Option Site := none) : Compile Expr := do
++  if ← migrationBoolean e true then return e
++  return Predicates.report (← get).cursor "test" e parent
  
-@@ -75,2 +81,5 @@
+@@ -75,2 +79,5 @@
      (mixed := false) : Compile (String × String) := Observe.group do
-+  let path := (← get).cursor.path
-+  let lhs := if compared then migrationGrouped path lhs else lhs
-+  let rhs := if compared then migrationGrouped path rhs else rhs
++  let c := (← get).cursor
++  let lhs := if compared then Predicates.grouped c lhs else lhs
++  let rhs := if compared then Predicates.grouped c rhs else rhs
    -- Comparisons take their integer domain from an operand. A typed
-@@ -165,3 +174,4 @@
+@@ -119,3 +126,3 @@
+ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
+-    (parent : Option (BooleanContext String) := none) : Compile Unit := do
++    (parent : Option (BooleanContext String) := none) (origin : Option Site := none) : Compile Unit := do
+   let route := (← get).observed.map fun _ => parent.getD (.result yes no)
+@@ -149,3 +156,3 @@
+   | .unary t arg =>
+-    if t.text == "!" then return ← eval.branch arg no yes (route.map .negate)
++    if t.text == "!" then return ← eval.branch arg no yes (route.map .negate) (some t.toSite)
+   | .binary t lhs rhs =>
+@@ -155,5 +162,5 @@
+         if t.text == "&&" then BooleanContext.both right outer else .either right outer
+-      if t.text == "&&" then eval.branch lhs right no initial else eval.branch lhs yes right initial
++      if t.text == "&&" then eval.branch lhs right no initial (some t.toSite) else eval.branch lhs yes right initial (some t.toSite)
+       mark t.toSite right
+-      return ← eval.branch rhs yes no route
++      return ← eval.branch rhs yes no route (some t.toSite)
+     if let some cmp := comparison? t.text then
+@@ -165,3 +172,4 @@
    | _ => pure ()
 -  let x ← if e matches .binary .. then eval.value e (test := true) else eval.wordInput e
-+  let input ← migrationTest e
++  let input ← migrationTest e origin
 +  let x ← if e matches .binary .. then eval.value input (test := true) else eval.wordInput input
    let (l,r) ← zeroOperands e.site x
 --- a/core/Vive/Surface/Frame/Expressions/Control.lean
@@ -62,10 +49,216 @@
 @@ -100,3 +100,3 @@
      return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
 -  let x ← if op.text == "!" then eval.wordInput arg
-+  let x ← if op.text == "!" then eval.wordInput (← migrationTest arg)
++  let x ← if op.text == "!" then eval.wordInput (← migrationTest arg (some op.toSite))
      else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
 @@ -142,3 +142,3 @@
          let truth := fun _ => do
 -          let x ← eval.wordInput test
-+          let x ← eval.wordInput (← migrationTest test)
++          let x ← eval.wordInput (← migrationTest test (some t.toSite))
            Observe.choice "!=" x "0" result first second
+@@ -158,3 +158,3 @@
+         return result
+-    choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
++    choose t.toSite (fun a b => eval.branch test a b (origin := some t.toSite)) (eval.value yes (some result)) (eval.value no (some result))
+     return result
+--- a/core/Vive/Surface/Frame/Family/StaticWord.lean
++++ b/core/Vive/Surface/Frame/Family/StaticWord.lean
+@@ -3,2 +3,3 @@
+ import Vive.Surface.Frame.CodeNames.Mask
++import Predicates
+ import Vive.Surface.Frame.Family.Directive
+@@ -145,7 +146,7 @@
+ /-- Read the same expression grammar used for a logical procedure. -/
+-def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
++def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (test := false) (raw : Option Nat := none) : Except String Int := do
+   let eof := (tokens.back?.map Token.toSite).getD site
+-  let (e,_) ← Pass.finish (expression <* expect "<eof>")
++  let (e,c) ← Pass.finish (expression <* expect "<eof>")
+     {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
+-  eval books path e
++  eval books path (Predicates.constant c raw (if test then "test" else "") e)
+ 
+@@ -168,9 +169,9 @@
+     Qualified reads and selected family lengths use the enclosing vocabulary. -/
+-def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
++def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (test := false) (raw : Option Nat := none) :
+     Except String Int := do
+   let ts ← prepare path (selectOperands ts) site
+-  unless ts.any (·.text.contains ':') do return ← value books path ts site
++  unless ts.any (·.text.contains ':') do return ← value books path ts site test raw
+   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+   let words ← codes.resolveWith path ts (some (column codes))
+-  value books path words site
++  value books path words site test raw
+ 
+@@ -183,5 +184,5 @@
+ 
+-def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
++def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) (test := false) (raw : Option Nat := none) : Except String (Int × Nat) := do
+   let stop := lineEnd tokens site.line start
+-  return (← named books path (tokens.extract start stop) site,stop)
++  return (← named books path (tokens.extract start stop) site test raw,stop)
+ 
+@@ -196,6 +197,6 @@
+ 
+-def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
++def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (raw : Option Nat := none) :
+     Except String String := do
+-  let some (family,start) := nameOf? ts | return toString (← named books path ts site)
+-  let n ← named books path (ts.extract start (ts.size-1)) site
++  let some (family,start) := nameOf? ts | return toString (← named books path ts site false raw)
++  let n ← named books path (ts.extract start (ts.size-1)) site false raw
+   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+@@ -208,3 +209,3 @@
+     use. An unused binding still checks the literal. -/
+-def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
++def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (raw : Option Nat := none) :
+     Except String String :=
+@@ -214,3 +215,3 @@
+     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg
+-  else computed books path ts site
++  else computed books path ts site raw
+ 
+--- a/core/Vive/Surface/Frame/Family/Control.lean
++++ b/core/Vive/Surface/Frame/Family/Control.lean
+@@ -35,3 +35,3 @@
+ def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
+-    (env : Substitution.Bindings) : Except String Family := do
++    (env : Substitution.Bindings) (offset := 0) : Except String Family := do
+   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
+@@ -39,3 +39,3 @@
+   let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
+-  let (rows,_) ← Pass.finish (Family.selection (some scope) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
++  let (rows,_) ← Pass.finish (Family.selection (some {scope with migrationOrigin? := some offset}) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
+   return b.family rows
+@@ -49,3 +49,3 @@
+ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
+-    (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Action := do
++    (books : DeclarationFamily.BookSource) (previous : Option Bool) (offset := 0) : Except String Action := do
+   let tokens := rowTemplate (← lexFrame path line number)
+@@ -54,6 +54,6 @@
+     let (key,c) ← StaticWord.binder path tokens 0
+-    let value ← StaticWord.initializer books path (operands env tokens c.pos) tokens[0]!.toSite
++    let value ← StaticWord.initializer books path (operands env tokens c.pos) tokens[0]!.toSite (some offset)
+     return .binding key value
+   | "if" =>
+-    let n ← StaticWord.named books path (operands env tokens 2) tokens[0]!.toSite
++    let n ← StaticWord.named books path (operands env tokens 2) tokens[0]!.toSite true (some offset)
+     return .rows (whenEnabled (n != 0)) (some (n != 0))
+@@ -63,3 +63,3 @@
+     return .rows (whenEnabled enabled) none
+-  | "for" => return .rows (← loop books path tokens env) none
++  | "for" => return .rows (← loop books path tokens env offset) none
+   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
+--- a/core/Vive/Surface/Frame/Logical/Static.lean
++++ b/core/Vive/Surface/Frame/Logical/Static.lean
+@@ -21,2 +21,5 @@
+ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
++  if tables.shift > 0 then
++    let site := tokens[i]!.line
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "indent",.str path,Lean.toJson [(site,tables.shift)]]).compress)
+   if FamilyDirective.operation tokens i == "let" then
+@@ -25,3 +28,3 @@
+   if tokens[i+1]!.text == "if" then
+-    let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2)
++    let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2) true
+     return (.condition (some (n != 0)),first)
+--- a/core/Vive/Surface/Frame/Family/Projection.lean
++++ b/core/Vive/Surface/Frame/Family/Projection.lean
+@@ -115,3 +115,3 @@
+   if FamilyDirective.staged key then
+-    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
++    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous offset
+     return some (row.origin.number, d)
+--- a/core/Vive/Surface/Frame/Family/Header.lean
++++ b/core/Vive/Surface/Frame/Family/Header.lean
+@@ -18,2 +18,3 @@
+ structure Scope where
++  migrationOrigin? : Option Nat := none
+   codes : Codes := {}
+@@ -158,3 +159,3 @@
+     if let some extra := Range.extra? s.tokens s.pos then
+-      let n ← liftM (Range.value env.codes s (extra+1))
++      let n ← liftM (Range.value env.codes s (extra+1) env.migrationOrigin?)
+       set {s with pos := s.pos + (extra+1)}
+--- a/core/Vive/Surface/Frame/Family/Range.lean
++++ b/core/Vive/Surface/Frame/Family/Range.lean
+@@ -51,6 +51,6 @@
+ 
+-def value (codes : Codes) (s : Cursor) (size : Nat) : Except String Nat := do
++def value (codes : Codes) (s : Cursor) (size : Nat) (raw : Option Nat := none) : Except String Nat := do
+   let site := s.tokens[s.pos]!.toSite
+   let ts := s.tokens.extract s.pos (s.pos + size)
+-  let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0
++  let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0 false raw
+   return n.toNat
+--- a/core/Vive/Surface/Frame/Expressions/Binding.lean
++++ b/core/Vive/Surface/Frame/Expressions/Binding.lean
+@@ -2,2 +2,3 @@
+ import Vive.Surface.Frame.CallScope.Arguments
++import Predicates
+ import Vive.Surface.Frame.CallScope.Methods
+@@ -271,2 +272,10 @@
+ 
++def migrationBoolean (e : Expr) (includeLeaf : Bool) : Compile Bool :=
++  Predicates.boolean (fun x => do return (← get).shapes.boolean (← bindingHint true x)) e includeLeaf
++
++def migrationWord (e : Expr) : Compile Expr := do
++  unless ← migrationBoolean e false do return e
++  let shadow ← hasCall (← callTarget "word")
++  return Predicates.report (← get).cursor (if shadow then "indicator" else "word") e
++
+ /-- An implicit assignment can give a slot its type even when an earlier
+@@ -275,3 +284,3 @@
+   let s ← get
+-  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
++  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType (← migrationWord e))
+   else writablePlace n
+--- a/core/Vive/Surface/Frame/Statements/Bindings.lean
++++ b/core/Vive/Surface/Frame/Statements/Bindings.lean
+@@ -51,3 +51,3 @@
+     if ← bindCall? #[n] e true then return
+-  let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
++  let ty ← if annotation.isNone && s.logical.isSome then bindingType (← migrationWord e) else pure (annotation.getD "")
+   initialValue n ty e
+@@ -288,3 +288,3 @@
+   if declaration then
+-    initialValue first (← bindingType e) e
++    initialValue first (← bindingType (← migrationWord e)) e
+     expect ";"
+--- a/core/Vive/Surface/Frame/Expressions/Lower.lean
++++ b/core/Vive/Surface/Frame/Expressions/Lower.lean
+@@ -49,3 +49,3 @@
+       return slot
+-    let slot ← freshSlot (← bindingType e)
++    let slot ← freshSlot (← bindingType (← migrationWord e))
+     discard <| evaluator.word e (some slot)
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -203,2 +203,3 @@
+     return ← resolve (".".intercalate (n.text :: fields))
++  let a ← if hint.isNone then migrationWord a else pure a
+   eval.input a (some ((← get).shapes.inputType a f hint)) hint
+--- a/core/Vive/Surface/Frame/Logical/ColumnTest.lean
++++ b/core/Vive/Surface/Frame/Logical/ColumnTest.lean
+@@ -41,10 +41,10 @@
+ 
+-def Selection.term (s : Selection) (test cell : List Token) :=
+-  if s.inverted then s.at_.token "!" :: s.at_.token "(" :: cell ++ test ++ [s.at_.token ")"]
++def Selection.term (s : Selection) (stop : Site) (test cell : List Token) :=
++  if s.inverted then s.at_.token "!" :: cell.head!.toSite.token "(" :: cell ++ test ++ [stop.token ")"]
+   else cell ++ test
+ 
+-def Selection.emit (s : Selection) (test : Array Token) :=
+-  let terms := s.column.cells.toList.map fun cell => s.term test.toList cell.toList
++def Selection.emit (s : Selection) (stop : Site) (test : Array Token) :=
++  let terms := s.column.cells.toList.map fun cell => s.term stop test.toList cell.toList
+   let op := s.at_.token (if s.every then "&&" else "||")
+-  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [s.at_.token ")"]).toArray
++  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [stop.token ")"]).toArray
+ 
+@@ -54,3 +54,3 @@
+       let (stop,_) ← suffix.finish {path,tokens := ts,pos := e.column.stop}
+-      let more := out ++ ts.extract copied i ++ e.emit (ts.extract e.column.stop stop)
++      let more := out ++ ts.extract copied i ++ e.emit ts[stop-1]!.toSite (ts.extract e.column.stop stop)
+       scan path ts (max (i+1) stop) stop more

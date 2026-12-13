@@ -27,18 +27,26 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 3. Review the patch and diagnostics. If the command exits successfully, repeat it with `--write` to update the same sources. An unresolved rewrite or a failed check prevents the write. For changes that need human judgment, use the proposed patch as a starting point on a copy of the program.
 4. Run `./vive check FILE` or `./vive test PROJECT`. Exercise both ordinary exits, any trap path and any host calls. Rebuild native bindings and repack compiled dependencies from migrated source.
 
-A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
+A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Migration selects previously implicit dependency calls and types by name. For the standard library, it chooses a selected module that exports each name. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
+
+If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
+
+For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.
 
 ## What to look for in the patch
 
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
+| Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |
+| [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
+| An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |
 | A frame read an input after an argument edited it | The required reads and edits are ordered explicitly. Check the caller's storage on refusal as well as success. |
+| A tested call handled a missing item or invalid window locally | The caller checks bounds or occupancy before entering the test. [This example](../tests/migration/residents.vive491) checks a dense array and a sparse slot. When the tool requests review, preserve earlier argument edits and settle any offers the callee never received. |
 | A local filled a defaulted argument through `..` | An explicit override preserves the old argument. Omitting an optional argument uses the callee's default. |
 | A literal, shift or generic expression took its width from another operand | Explicit conversions preserve the draft's calculation width. Check the largest and smallest values that occur in your program. |
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |

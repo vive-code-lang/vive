@@ -1,57 +1,59 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-namespace state
 signature edit: entries:slots<T>
 
-# Transfer a resident into a vacant slot, returning the item on refusal.
-fn put<T>(entries, index:word, take item:T) ! item
-  slots.put entries index item ?
+namespace state
+  # Transfer a resident into a vacant slot, returning the item on refusal.
+  pub fn put<T>(entries, index:word, take item:T) ! item
+    slots.put entries index item ?
 
-# Keep a new item in an already reserved, vacant slot. Refusal drops
-# the incoming item and leaves the store unchanged.
-fn insert<T>(entries, index:word, take item:T)
-  using on fail item
-  slots.put entries index item ?
+  # Keep a new item in an already reserved, vacant slot. Refusal drops
+  # the incoming item and leaves the store unchanged.
+  pub fn insert<T>(entries, index:word, take item:T)
+    using on fail item
+    slots.put entries index item ?
 
 # Keep the original slot vacant during the body. Put the edited item back
 # on fall-through and on propagated refusal.
-fragment WithSlot table index:word item
+pub fragment WithSlot syntax table index:word syntax item
   using index
     slots.take table index item ?
     on fail state_insert(edit table, index, move item)?
     ..body
     slots.put table index item ?
 
-# Install once at slot zero. Refusal consumes the new item and keeps any resident.
-fn install<T>(edit handle:slots<T>, take item:T)
-  if try slots.reserve(handle, 1)
-    if try slots.put(handle, 0, item) return
-  drop(item)
-  fail
+namespace state
+  # Install once at slot zero. Refusal consumes the new item and keeps any resident.
+  pub fn install<T>(edit handle:slots<T>, take item:T)
+    if try slots.reserve(handle, 1)
+      if try slots.put(handle, 0, item) return
+    drop(item)
+    fail
 
 # Construct the first resident only when the handle is empty.
-fragment EnsureState handle value
+pub fragment EnsureState syntax handle syntax value
   if !handle.len then state_install(edit handle, value)?
 
-fragment GrowState entries index cap local size capacity
+pub fragment GrowState syntax entries syntax index syntax cap local size capacity
   size := index + 1
   capacity := max(size, cap +% cap)
   slots.reserve entries capacity ?
 
-# Make an index addressable without changing any resident. Reserve before
-# acquiring a resource when allocation must succeed first.
-fn reserve_index<T>(entries, index:word)
-  cap := entries.capacity
-  if index >= cap
-    expand GrowState ..
+namespace state
+  # Make an index addressable without changing any resident. Reserve before
+  # acquiring a resource when allocation must succeed first.
+  pub fn reserve_index<T>(entries, index:word)
+    cap := entries.capacity
+    if index >= cap
+      expand GrowState ..
 
-# A vacant index needs no read. Grow geometrically for adjacent keys; a
-# distant key sets the required capacity. Refusal returns the incoming item.
-fn store<T>(entries, index:word, take item:T) ! item
-  if try slots.put(entries, index, item) return
-  cap := entries.capacity
-  if index >= cap
-    expand GrowState ..
-  else
-    slots.take entries index previous ?
-    drop previous
-  slots.put entries index item ?
+  # A vacant index needs no read. Grow geometrically for adjacent keys; a
+  # distant key sets the required capacity. Refusal returns the incoming item.
+  pub fn store<T>(entries, index:word, take item:T) ! item
+    if try slots.put(entries, index, item) return
+    cap := entries.capacity
+    if index >= cap
+      expand GrowState ..
+    else
+      slots.take entries index previous ?
+      drop previous
+    slots.put entries index item ?

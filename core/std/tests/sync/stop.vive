@@ -1,32 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../sync.vive
+import std.sync (AtomicWord, Cancellation, atomic_clone, atomic_compare_exchange, atomic_fetch_add, atomic_load, atomic_new, atomic_release, cancel_check, cancel_clone, cancel_new, cancel_release, cancel_request)
 
 places: word
 places token:Cancellation, count:AtomicWord
 
-private fn cancel_after_start(edit token, edit count)
+fn cancel_after_start(edit token, edit count)
   while atomic_compare_exchange(edit count, 1, 7) != 1
     continue
-  cancel_request token either
+  invoke cancel_request token either
 
-private fn work(edit token, edit count)
-  atomic_clone count local either
+fn work(edit token, edit count)
+  invoke atomic_clone count local either
   on fail
-    atomic_fetch_add local 1 old either
-    atomic_release local either
-  atomic_fetch_add local 1 _ either
+    invoke atomic_fetch_add local 1 old either
+    invoke atomic_release local either
+  invoke atomic_fetch_add local 1 _ either
   poll:
   cancel_check(edit token)?
   goto poll
 
-fn cancel_join [deadlock_free]() -> n
-  cancel_new token ?
-  if try atomic_new(0, count)
-    cancel_clone token child either
-    atomic_clone count other either
+pub fn cancel_join [deadlock_free]() -> n !{spawn}
+  invoke cancel_new token ?
+  if try invoke atomic_new(0, count)
+    invoke cancel_clone token child either
+    invoke atomic_clone count other either
     invoke parallel cancel_after_start(token, count) | work(child, other) -> unexpected, stopped, unexpected, unexpected, refused
     stopped:
-    atomic_load count result either
+    invoke atomic_load count result either
     goto cleanup
     refused:
     result = 0
@@ -34,10 +34,10 @@ fn cancel_join [deadlock_free]() -> n
     unexpected:
     result = 1
     cleanup:
-    atomic_release count either
-    atomic_release other either
-    cancel_release child either
-    cancel_release token either
+    invoke atomic_release count either
+    invoke atomic_release other either
+    invoke cancel_release child either
+    invoke cancel_release token either
     return result
-  cancel_release token either
+  invoke cancel_release token either
   fail

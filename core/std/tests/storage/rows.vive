@@ -1,35 +1,37 @@
-pub import ../../strided_range.vive
-import ../../strided_layout.vive
-import ../../byte_plane.vive
-import ../../../bench/bit-reader/cursor.vive
+pub import std.strided_range (AxisReach, IndexedRowRuns, LayoutAxis, MeasureAxis, MeasureLayout, PackedCells, PackedLines, PackedTraversal, SplitWordPairs, affine_slot_count, byte_layout_envelope, byte_row_offset, byte_rows_envelope, byte_rows_within, offset_progression, wrapping_last_offset)
+import std.strided_layout (byte_layout_axes, layout_relation)
+import std.byte_plane (byte_plane, byte_plane_mut_padded, byte_plane_padded, byte_plane_readable, byte_plane_row_mut)
+import "../../../bench/bit-reader/cursor.vive" (check_cursor)
 
 places: word
 
 static for T in [word i64]
-  fn last_{T} count stride:T -> :T = wrapping_last_offset(count stride)?
+  pub fn last_{T}(count stride:T):T => wrapping_last_offset(count stride)?
 
-fn layout_sample(width, shape strides:i64[]) -> first span relation
-  let axes:LayoutAxis[17] = ..0
-  n before extent = byte_layout_axes(edit axes[..shape.len], width shape strides)?
-  verdict = layout_relation(axes[..n], width)?
+pub fn layout_sample(width, shape strides:i64[]) -> first span relation
+  axes:LayoutAxis[17] := ..0
+  n before extent := byte_layout_axes(edit axes[..shape.len], width shape strides)?
+  verdict := layout_relation(axes[..n], width)?
   return before extent verdict
 
 # Copy the physical row's final byte through a logical writable projection.
-fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
+pub fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
   using input := byte_plane_padded(edit src, ..)?
   using output := byte_plane_mut_padded(edit dst, ..)?
   invoke byte_plane_readable src input y source ?
   invoke byte_plane_row_mut dst output y target ?
   if width > 0
-    value = source[readable - 1]
+    value := source[readable - 1]
     for x in 0..target.len
       target[x] = value
 
 # Expand byte offsets into absolute positions.
-fn positions src:bytes edit dst:mutbytes first:word
+pub fn positions src:bytes edit dst:mutbytes first:word
+  let at count offset step:word
   count step offset = src.len 1 0
+  let bits:word
   expand PackedCells u32le 1
     bits = first + word(src[at])
 
-fn cursors data:mutbytes
+pub fn cursors data:mutbytes
   invoke check_cursor data ?

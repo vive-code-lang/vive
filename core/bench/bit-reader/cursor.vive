@@ -1,9 +1,9 @@
-import ../../std/cursor.vive
+import std.cursor (Cursor, Octets, bit_cursor_open_be, bit_cursor_open_le, bit_cursor_peek_back, bit_cursor_read, bit_cursor_read_back, byte_cursor_open, byte_cursor_read_back, cursor_commit, cursor_consume, cursor_fork, cursor_len)
 
 places: word
 
 # The driver supplies 81 a5 ef 42. Both fields span byte boundaries.
-private fn check_fields<Unit> data:bytes take cursor:Cursor<Unit>@data, low high
+fn check_fields<Unit> data:bytes take cursor:Cursor<Unit>@data, low high
   on fail drop(cursor)
   guard bit_cursor_peek_back(.., 13)? == high
   invoke bit_cursor_read data cursor 25 unused else refused
@@ -16,11 +16,11 @@ private fn check_fields<Unit> data:bytes take cursor:Cursor<Unit>@data, low high
   guard bit_cursor_read_back(.., 0)? == 0
   drop(cursor)
 
-private fn check_trial data:bytes edit cursor:Cursor<Octets>@data
+fn check_trial data:bytes edit cursor:Cursor<Octets>@data
   invoke cursor_fork<Octets> data cursor trial ?
   on fail drop(trial)
   invoke byte_cursor_read_back data trial 2 suffix ?
-  guard suffix.u16be[0] == 0xef42
+  guard suffix.u16be[@0] == 0xef42
   drop(suffix)
   # The parent advances independently. Its trial must catch up before commit.
   cursor_consume(.., 1)?
@@ -31,7 +31,7 @@ private fn check_trial data:bytes edit cursor:Cursor<Octets>@data
   invoke cursor_consume data trial 1 ?
   invoke cursor_commit data cursor trial ?
 
-fn check_cursor data:bytes
+pub fn check_cursor data:bytes
   invoke bit_cursor_open_be data 3 27 msb ?
   invoke check_fields data msb 0x69 0xf7a ?
   invoke bit_cursor_open_le data 3 27 lsb ?

@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports byte_layouts strided_range float_int
+import std.byte_layouts (LECells)
+import std.strided_range (PackedCells, PackedLines, PackedTraversal)
+import std.float_int (EncodeIntegerF32, IntegerRounding, OutwardDirection, SaturatingInteger)
+import std.signed_arithmetic (i64_magnitude, word_sign_extend)
 places: word
 places dst:mutbytes src:bytes
 
 # Each pair selects unsigned or signed on the variable-width integer side.
 # Loads read that side. Stores read a dword and round or clamp it.
-codes Int32Rules columns load:u8=0 precision:u8=0 clamp_signed:u8=0
+pub codes Int32Rules columns load:u8=0 precision:u8=0 clamp_signed:u8=0
   (unsigned_to_u32 signed_to_i32) load: 1
   (unsigned_to_f32 signed_to_f32) load: 1 precision: 32
   (saturate_f32_to_unsigned saturate_f32_to_signed) precision: 32
@@ -13,62 +16,67 @@ codes Int32Rules columns load:u8=0 precision:u8=0 clamp_signed:u8=0
   (clamp_i32_to_unsigned clamp_i32_to_signed) clamp_signed: 1
   (f32_via_f64_to_unsigned f32_via_f64_to_signed) precision: 64
 
-static codes Int32Map =
+pub static codes Int32Map =
   static for key in Int32Rules
     key
 
-codes Int32Rounding = Ambient=4
+pub codes Int32Rounding = Ambient=4
 
 # Round a signed or unsigned integer with the selected IntegerRounding mode.
-fn integer_to_f32_bits raw signed direction =>
-  negative = raw.msb & signed
-  value = if negative then 0 -% raw else raw
+pub fn integer_to_f32_bits(raw signed direction):word
+  let away midpoint rest shift significand:word
+  negative := raw.msb & signed
+  let value:word
+  value = if negative != 0 then 0 -% raw else raw
+  let carry:word
   expand EncodeIntegerF32 ..
     expand OutwardDirection negative
     if direction == IntegerRounding::NearestEven
-      carry = rest > midpoint || (rest == midpoint && significand.bits[0])
+      carry = word(rest > midpoint || (rest == midpoint && significand.bits[0] != 0))
     else
       carry = rest != 0 && direction == away
-    exponent = (189 -% shift) <<% 23
+    exponent := (189 -% shift) <<% 23
 
 instantiate SaturatingInteger integer_from_f32_bits f32 word false true
 
 # Narrow an integer supplied as a full unsigned or sign-extended word.
-fn clamp_integer_bits raw source_signed width signed =>
-  guard width && width <= 64
-  mask = word.max >> (64 -% width)
-  if !source_signed || !raw.msb return min(raw, mask >> signed)
-  if !signed return 0
-  lower = 0 -% (1 << (width -% 1))
+pub fn clamp_integer_bits(raw source_signed width signed):word
+  guard width != 0 && width <= 64
+  mask := word.max >> (64 -% width)
+  if source_signed == 0 || raw.msb == 0 return min(raw, mask >> signed)
+  if signed == 0 return 0
+  lower := 0 -% (1 << (width -% 1))
   return max(raw, lower) & mask
 
-fragment Int32Load
+pub fragment Int32Load
   load = 0
   static for key, _ read _ _ in Int32Rules
-    if read && policy == key then load = 1
+    if read != 0 && policy == key then load = 1
 
-family Int32Layout name ambient Kernels
+pub family Int32Layout name ambient Kernels
   static for key, _ read fp clamp in Int32Rules
-    private fn int32_{name}_{key} edit dst, src size count offset step direction
-      signed = key & 1
+    fn int32_{name}_{key} edit dst, src size count offset step direction
+      let at:word
+      signed := key & 1
+      let width raw bits result:word
       static for cell n mask in LECells
         if size == n
           width = 8 * n
-          static if read
+          static if read != 0
             expand PackedCells u32le n
-              raw = src.cell[at]
-              if signed then raw = word_sign_extend(raw, width)?
-              static if fp
+              raw = src.{cell}[@at]
+              if signed != 0 then raw = word_sign_extend(raw, width)?
+              static if fp != 0
                 static if !ambient
                   raw = integer_to_f32_bits(..)?
                 static else
-                  if signed then raw = (wide_signed(raw)?).bits
+                  if signed != 0 then raw = (wide_signed(raw)?).bits
                   else raw = (wide_unsigned(raw)?).bits
               bits = raw.low
           static else
             expand PackedCells cell 4
-              raw = if src.len then src.u32le[at] else dst.u32le[at]
-              static if fp
+              raw = if src.len != 0 then src.u32le[@at] else dst.u32le[@at]
+              static if fp != 0
                 static if !ambient
                   result = integer_from_f32_bits(raw, ..)?
                 static else
@@ -78,67 +86,74 @@ family Int32Layout name ambient Kernels
                   static else
                     result = ambient_integer_from_f32_bits(raw, ..)?
               static else
-                if clamp then raw = word_sign_extend(raw 32)?
+                if clamp != 0 then raw = word_sign_extend(raw 32)?
                 result = clamp_integer_bits(raw clamp, ..)?
               bits = result & mask
       fail
 
-  private fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
-    if !rows || !count return
+  fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
+    let advance columns first length load needed offset origin span total:word
+    if rows == 0 || count == 0 return
     guard width in [8 16 32 64]
-    size = width >> 3
+    size := width >> 3
     expand Int32Load
-    unit = if load then size else 4
-    output = if load then 4 else size
-    available = if inplace then dst.len else src.len
+    let unit:word
+    unit = if load != 0 then size else 4
+    let output:word
+    output = if load != 0 then 4 else size
+    let available:word
+    available = if inplace != 0 then dst.len else src.len
     expand PackedTraversal unit output
+    let early mask delta:word
     static for key, _ read fp _ in Int32Rules
       if policy == key
         static for provider in Kernels
-          static if !read && fp == 32
+          static if read == 0 && fp == 32
             if size == 4 && advance == 4 && columns == total
-              if try {provider}_{key}_words_native dst src total accepted
-                if accepted return
-          if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || !advance || available >= 4)
-            early = fp == 32 && !read && size == 8 && step != 4
+              if try invoke {provider}_{key}_words_native dst src total accepted
+                if accepted != 0 return
+          if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || advance == 0 || available >= 4)
+            early = word(fp == 32 && read == 0 && size == 8 && step != 4)
             mask = 0
-            if early then mask = 0x80
+            if early != 0 then mask = 0x80
             else if fp == 64 then mask = 0x180
-            else if fp && read && size == 8 then mask = 0x1000
-            if !mask || int32_masked(mask)?
+            else if fp != 0 && read != 0 && size == 8 then mask = 0x1000
+            if mask == 0 || int32_masked(mask)? != 0
               static for n lanes _ nearby _ _ _ in Int32Shapes
                 if size == n && early == nearby
                   delta = advance *% lanes
-                  if try {provider}_{key}_{n}_{nearby}_native(.., count: columns) return
-        if inplace
-          guard !read
+                  if try invoke {provider}_{key}_{n}_{nearby}_native(.., count: columns) return
+        if inplace != 0
+          guard read == 0
           return int32_{name}_{key}(..)?
         expand PackedLines int32_{name}_{key}
         return
     fail
 
-fragment Int32Pack
+pub fragment Int32Pack
   expand Int32Load
-  guard width in [8 16 32], !load, !(dst.len & 3)
+  guard width in [8 16 32], load == 0, (dst.len & 3) == 0
   count = dst.len >> 2
 
-fragment Int32Select want_load input_signed
-  precision = if floating then 32 else 0
-  signed_input = !floating && input_signed
+pub fragment Int32Select syntax want_load syntax input_signed
+  precision = if floating != 0 then 32 else 0
+  signed_input = word(floating == 0 && input_signed != 0)
   static for key, _ read fp clamp in Int32Rules
     if read == want_load && fp == precision && clamp == signed_input
       return key | (signed != 0)
   fail
 
-family Int32Rows Providers
-  fn int32_read_map signed floating =>
+pub family Int32Rows Providers
+  pub fn int32_read_map(signed floating):word
+    let precision signed_input:word
     expand Int32Select 1 0
 
-  fn int32_write_map floating input_signed signed =>
+  pub fn int32_write_map(floating input_signed signed):word
+    let precision signed_input:word
     expand Int32Select 0 input_signed
 
-  private fn int32_convert edit dst, src rows count pitch step width policy direction inplace
-    if !rows || !count return
+  fn int32_convert edit dst, src rows count pitch step width policy direction inplace
+    if rows == 0 || count == 0 return
     static for provider in Providers
       if direction == Int32Rounding::Ambient
         int32_{provider}_integer_layout(.., direction: 0)?
@@ -147,10 +162,11 @@ family Int32Rows Providers
     int32_integer_layout(..)?
 
   # The source begins at its lowest byte, with signed row and cell strides.
-  fn convert_int32_rows edit dst, src rows count pitch step width policy direction
+  pub fn convert_int32_rows edit dst, src rows count pitch step width policy direction
     int32_convert(.., 0)?
 
   # The input has one dword per cell. Narrowing writes the packed prefix.
-  fn convert_int32_inplace edit dst, width policy direction
+  pub fn convert_int32_inplace edit dst, width policy direction
+    let count load:word
     expand Int32Pack
     int32_convert(edit dst, "", 1 count 0 4, .., 1)?

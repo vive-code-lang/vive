@@ -1,15 +1,16 @@
-imports owned_deque into_sequence
+import std.owned_deque (Deque, deque_len, deque_pop_back, deque_pop_front, deque_release_empty)
+import std.into_sequence (IntoSequence)
 
-# The remaining interval is already a deque. Its original ring descriptor
-# holds the head, count, capacity and occupied slots across every step.
 namespace deque
-instantiate IntoSequence DequeIntoIter Deque deq
+  # The remaining interval is already a deque. Its original ring descriptor
+  # holds the head, count, capacity and occupied slots across every step.
+  instantiate IntoSequence DequeIntoIter Deque deq
 
-# A caller with mandatory elements explicitly settles each remaining original
-# before release. This convenience form uses the element's disposer.
-fn into_discard<T> take iter:DequeIntoIter<T>
-  let item:T
-  round:
-  while try deque_into_next(..)
-    drop item
-  into_release_empty .. else round
+  # A caller with mandatory elements explicitly settles each remaining original
+  # before release. This convenience form uses the element's disposer.
+  pub fn into_discard<T> take iter:DequeIntoIter<T>
+    let item:T
+    round:
+    while try invoke deque_into_next(..)
+      drop item
+    invoke into_release_empty .. else round

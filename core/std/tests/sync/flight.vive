@@ -1,25 +1,23 @@
-import ../../in_flight.vive
-import ../../reservation.vive
+import std.in_flight (Fence, InFlight, flight_hold, flight_retire)
+import std.reservation (Reservation, pool_items, pool_reserve, pool_settle)
 
-resource Ticket id:word
-resource Page id:word
+pub resource Ticket id:word
+pub resource Page id:word
 places: word
 
-private fn poll(take job:Ticket, budget:word) -> outcome:word ! job, reason:word
+fn poll(take job:Ticket, budget:word) -> outcome:word ! job, reason:word
   if budget == 0
     reason = 9
     fail
   unpack job outcome
 
-impl Fence for Ticket
-  type Outcome = word
-  type Reason = word
+impl Fence<word, word> for Ticket
   retire = poll
 
-private fn digits(take data:buffer<Page>, start) -> total
+fn digits(take data:buffer<Page>, start) -> total
   let page:Page
   total = start
-  while data.len
+  while data.len != 0
     retry
       buffer.take data page or retry
     unpack page digit
@@ -28,7 +26,7 @@ private fn digits(take data:buffer<Page>, start) -> total
   retry
     buffer.release_empty data or retry
 
-fn run(keep) -> result
+pub fn run(keep) -> result
   let job:Ticket, batch:Reservation<Page>, pending:InFlight<Ticket,Reservation<Page>>
   let pool spare:buffer<Page>
   let outcome reason:word
@@ -44,14 +42,15 @@ fn run(keep) -> result
   retry
     invoke pool_reserve(pool, spare, 3, batch) or retry
   let see:slice<Page>
-  owner = &batch
+  owner := &batch
   retry
     invoke pool_items(owner, see) or retry
-  token = see.len +% 4
+  token := see.len +% 4
   drop(see)
   drop(owner)
   pack job token
-  flight_hold job batch pending either
+  invoke flight_hold job batch pending either
+  let marker:word
   if try invoke flight_retire(pending, 0, batch, outcome, reason)
     marker = 0
   else
@@ -65,7 +64,7 @@ fn run(keep) -> result
   retry
     invoke pool_settle(pool, batch, 0, spare) or retry
   read:
-  start = marker *% 10 +% outcome
-  digits pool start left either
-  sep = left *% 10
-  digits spare sep result either
+  start := marker *% 10 +% outcome
+  invoke digits pool start left either
+  sep := left *% 10
+  invoke digits spare sep result either

@@ -1,6 +1,8 @@
 """Keep draft frame operands and their nested edits while changing block layout."""
 import re
 
+from . import interfaces
+
 
 def declarations(tokens):
     """Split at the outer terminator. Effect rows are part of a header."""
@@ -79,8 +81,6 @@ def _layout(render, ts, header, vacant, interface):
             text = part.strip()
             if not text:
                 continue
-            if interface and depth == 1 and re.match(r"\w+[<(]", text):
-                text = "fn " + text
             text = re.sub(r"^let\s+([^=]+?)\s*=(?![=>])\s*", r"\1 := ", text, count=1)
             emit(text)
             if not text.startswith(("//", "/*", "#")):
@@ -158,7 +158,9 @@ def rewrite(src, ts, frames):
     spawn = exported and f"{src.path}:{ts[0].line}" in src.spawn
     marker = next((i for i, t in enumerate(ts) if t.text in ("{", ";")), len(ts))
     head = ts[:marker]
-    if op == "dynamic" and ts[marker].text == "{":
+    decl = head[int(modifier in ("pub", "private")):]
+    named = op == "dynamic" and len(decl) > 2 and decl[2].text == "="
+    if named and ts[marker].text == "{":
         eq = next(i for i, t in enumerate(head) if t.text == "=")
         name = head[eq - 1].text
         protocol = "".join(t.text for t in head[eq+1:])
@@ -168,6 +170,8 @@ def rewrite(src, ts, frames):
         src.replace(start, end, comments(src, ts) + f"{visibility}variant {name} = " +
                     " | ".join(arms) + f"\nimpl {protocol} for {name}")
         return
+    if op in {"interface", "impl"} or op == "dynamic" and not named:
+        interfaces.braced(src, ts)
     if op == "fn":
         arrow = next((i for i, t in enumerate(head) if t.text == "->"), None)
         if arrow and sig and len(sig["success"]) == 1 and not sig["success"][0]["name"]:

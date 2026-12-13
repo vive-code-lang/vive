@@ -46,20 +46,31 @@
          if trailing.any (fun arg => (named arg).isSome) then
 --- a/core/Vive/Surface/Frame/Arguments.lean
 +++ b/core/Vive/Surface/Frame/Arguments.lean
-@@ -71,6 +71,12 @@
+@@ -44,6 +44,9 @@
+ 
+ def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
+ 
++def State.sourceRole (s : State) (slot : String) :=
++  ((s.logical.bind (·.inputGroups.paths[slot]?)).map (".".intercalate ·)).getD slot
++
+ /-- A constructor field, value parameter or fresh transfer supplies a
+     destination for typed zero. Other inputs keep the scalar literal. -/
+ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
+@@ -71,6 +74,13 @@
      let defaults := frameDefaults c
      let names := inputLabels c.frame.logical
      let fallback := fun key => defaults[key]?.map (FrameActual.defaultInput site.toSite)
-+    unless defaults.isEmpty do
-+      let cursor := (← get).cursor
++    let st ← get
++    unless defaults.isEmpty && names.isEmpty && !st.logical.any (fun h => !h.inputGroups.paths.isEmpty) do
 +      let captured := fun (f : Source.Formal) name =>
-+        if defaults.contains f.name && cursor.hasPlace f.name then some name else none
-+      dbg_trace (forwardingEvent cursor.path site.toSite "frame" omitted overrides
++        let role := st.sourceRole f.name
++        if st.cursor.hasPlace f.name && (defaults.contains f.name || role != name) then some role else none
++      dbg_trace (forwardingEvent st.cursor.path site.toSite "frame" omitted overrides
 +        (fun f => inputLabel names f.name) captured)
      placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
        forwardRole site field.name field.live FrameActual.place fallback (inputLabel names)
  
-@@ -171,7 +177,7 @@
+@@ -171,7 +181,7 @@
      | _ => ⟨none,.resident e,none⟩
    let lookup := fun t => if st.cursor.hasPlace t.text then some (st.cursor.placeExpr t) else none
    match groupArguments scope c.frame.logical args c.frame.formals (FrameActual.groupTerm site.toSite)
@@ -68,7 +79,7 @@
    | .ok expanded => return expanded
    | .error reason => problem site reason
  
-@@ -201,7 +207,7 @@
+@@ -201,7 +211,7 @@
    let args ← if scope.widths.isEmpty then pure args else do
      let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
      let lookup := fun label => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
@@ -77,7 +88,7 @@
      | .error reason => problem site reason
      | .ok xs => pure xs
    namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-@@ -210,6 +216,22 @@
+@@ -210,6 +220,23 @@
      let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
        | problem site "a lexical fallback needs a known record source"
      let names := inputLabels target
@@ -92,9 +103,10 @@
 +        let value ← (suppliedOperand current (gap.site.token (key f)) source).toOption
 +        let marker := operandMode range (mode f value)
 +        if source matches some .scope then
-+          guard (kind == "mixed" || defaults.contains (key f) || marker == "move")
-+          return explicitInput marker name
-+        guard (marker == "move")
++          let role := current.sourceRole (key f)
++          guard (kind == "mixed" || defaults.contains (key f) || marker == "move" || role != name)
++          return explicitInput marker role
++        guard (marker == "move" || key f != name)
 +        return explicitInput marker (← operandPath? value)
 +      dbg_trace (forwardingEvent current.cursor.path gap.site kind omitted overrides (inputLabel names ∘ key) changed)
      placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do

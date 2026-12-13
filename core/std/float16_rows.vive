@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports strided_range float16_rows_api
+import std.strided_range
+import std.float16_rows_api (Float16Map, Float16Rows)
+import std.bfloat16_bits (bf16_bits_to_canonical_f32_bits, bf16_bits_to_f32_bits, f32_bits_to_bf16_bits, f32_bits_to_signed_nan_bf16_bits)
+import std.binary16 (f16_bits_to_canonical_f32_bits, f16_bits_to_f32_bits, f16_bits_to_quiet_f32_bits, f32_bits_to_f16_bits, f32_bits_to_raw_f16_bits)
+import std.signed_arithmetic (i64_magnitude)
 places: word
 places dst:mutbytes, src:bytes
 

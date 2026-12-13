@@ -2,168 +2,165 @@
 
 # Every handle owns a count, including while the mutex is locked. Only
 # the root can recover the last value, even for T with no disposer.
-mobile resource SharedRoot<T> id:word
-mobile resource Shared<T> id:word
-resource SharedGuard<T> id:word cell:buffer<T>
+pub mobile resource SharedRoot<T> id:word
+pub mobile resource Shared<T> id:word
+pub resource SharedGuard<T> id:word cell:buffer<T>
 
 places: word
 places value:T, cell:buffer<T>, root:SharedRoot<T>, share:Shared<T>, held:SharedGuard<T>
 
 namespace shared
+  extern c transfer fn new_raw<T> take cell -> id ! cell = vv_shared_new effect lock.new@id
+  extern c threadsafe fn acquire_raw id = vv_shared_acquire nowait shared.acquire@id
+  extern c threadsafe fn release_raw id = vv_shared_release nowait shared.release@id
+  extern c transfer fn lock_raw<T> id wait -> cell = vv_shared_lock effect lock.acquire@id:wait
+  extern c transfer fn unlock_raw<T> id take cell ! cell = vv_shared_unlock effect lock.release@id
+  extern c transfer fn close_raw<T> id -> cell = vv_shared_close nowait shared.close@id
 
-extern c transfer new_raw<T> take cell -> id ! cell = vv_shared_new effect lock.new@id
-extern c threadsafe acquire_raw id = vv_shared_acquire nowait shared.acquire@id
-extern c threadsafe release_raw id = vv_shared_release nowait shared.release@id
-extern c transfer lock_raw<T> id wait -> cell = vv_shared_lock effect lock.acquire@id:wait
-extern c transfer unlock_raw<T> id take cell ! cell = vv_shared_unlock effect lock.release@id
-extern c transfer close_raw<T> id -> cell = vv_shared_close nowait shared.close@id
+  # The provider transports whole, one-element buffers. A guard alone
+  # holds the empty buffer, so neither locking nor unlocking allocates.
+  fn recover<T>(take cell) -> value
+    retry
+      buffer.take cell value or retry
+    retry
+      buffer.release_empty cell or retry
 
-# The provider transports whole, one-element buffers. A guard alone
-# holds the empty buffer, so neither locking nor unlocking allocates.
-private fn recover<T>(take cell) -> value
-  retry
-    buffer.take cell value or retry
-  retry
-    buffer.release_empty cell or retry
+  pub fn new<T>(take value) -> root, share ! value
+    let cell
+    buffer.init cell 1 ?
+    retry
+      buffer.put cell value or retry
+    if try invoke new_raw(cell, id)
+      other := id
+      pack root id
+      pack share other
+      return
+    invoke recover cell value either
+    fail
 
-fn new<T>(take value) -> root, share ! value
-  let cell
-  buffer.init cell 1 ?
-  retry
-    buffer.put cell value or retry
-  if try new_raw(cell, id)
-    other = id
-    pack root id
-    pack share other
-    return
-  recover cell value either
-  fail
+  static for (operation, Owner) in [(acquire, SharedRoot), (clone, Shared)]
+    pub fn operation<T>(edit source:Owner<T>) -> other:Shared<T>
+      with edit source
+        invoke acquire_raw source.id either
+        id := source.id
+        pack other id
 
-static for (operation, Owner) in [(acquire, SharedRoot), (clone, Shared)]
-  fn operation<T>(edit source:Owner<T>) -> other:Shared<T>
-    with edit source
-      acquire_raw source.id either
-      id = source.id
-      pack other id
+  pub fn release<T>(take share)
+    unpack share id
+    invoke release_raw id either
 
-fn release<T>(take share)
-  unpack share id
-  release_raw id either
+  pub fn try_lock<T>(take share) -> held, value ! share
+    let cell
+    with move share as id
+      invoke lock_raw id 0 cell ?
+      retry
+        buffer.take cell value or retry
+      pack held ..
 
-fn try_lock<T>(take share) -> held, value ! share
-  let cell
-  with move share as id
-    lock_raw id 0 cell ?
+  pub fn lock<T>(take share) -> held, value
+    let cell
+    unpack share id
+    retry
+      invoke lock_raw id 1 cell or retry
     retry
       buffer.take cell value or retry
     pack held ..
 
-fn lock<T>(take share) -> held, value
-  let cell
-  unpack share id
-  retry
-    invoke lock_raw id 1 cell or retry
-  retry
-    buffer.take cell value or retry
-  pack held ..
+  pub fn unlock<T>(take held, take value) -> share
+    unpack held id cell
+    retry
+      buffer.put cell value or retry
+    retry
+      invoke unlock_raw id cell or retry
+    pack share id
 
-fn unlock<T>(take held, take value) -> share
-  unpack held id cell
-  retry
-    buffer.put cell value or retry
-  retry
-    invoke unlock_raw id cell or retry
-  pack share id
+  pub fn close<T>(take root) -> value ! root
+    with move root as id
+      invoke close_raw id cell ?
+      invoke recover cell value either
 
-fn close<T>(take root) -> value ! root
-  with move root as id
-    close_raw id cell ?
-    recover cell value either
-
-mobile resource AtomicWord id:word
+pub mobile resource AtomicWord id:word
 places atom:AtomicWord
+
 namespace atomic
+  extern c threadsafe fn new_raw initial -> id = vv_atomic_new nowait atomic.new@id
+  extern c threadsafe fn clone_raw id = vv_atomic_clone nowait atomic.clone@id
+  extern c threadsafe fn release_raw id = vv_atomic_release nowait atomic.release@id
+  extern c threadsafe fn load_raw id -> old ! old = vv_atomic_load nowait atomic.load@id
+  extern c threadsafe fn store_raw id next = vv_atomic_store nowait atomic.store@id
+  extern c threadsafe fn compare_raw id expected desired -> old ! old = vv_atomic_compare_exchange nowait atomic.compare_exchange@id
 
-extern c threadsafe new_raw initial -> id = vv_atomic_new nowait atomic.new@id
-extern c threadsafe clone_raw id = vv_atomic_clone nowait atomic.clone@id
-extern c threadsafe release_raw id = vv_atomic_release nowait atomic.release@id
-extern c threadsafe load_raw id -> old ! old = vv_atomic_load nowait atomic.load@id
-extern c threadsafe store_raw id next = vv_atomic_store nowait atomic.store@id
-extern c threadsafe compare_raw id expected desired -> old ! old = vv_atomic_compare_exchange nowait atomic.compare_exchange@id
+  pub fn new initial -> atom
+    invoke new_raw .. ?
+    pack atom id
 
-fn new initial -> atom
-  new_raw .. ?
-  pack atom id
-
-fn clone(edit atom) -> other:AtomicWord
-  with edit atom
-    clone_raw atom.id either
-    id = atom.id
-    pack other id
-
-fn release(take atom)
-  unpack atom id
-  release_raw id either
-
-fn load(edit atom) -> old
-  with edit atom
-    load_raw atom.id old either
-
-fn store edit atom, next
-  with edit atom
-    store_raw atom.id next either
-
-static for operation in [exchange, fetch_add, fetch_sub, fetch_and, fetch_or, fetch_xor]
-  extern c threadsafe {operation}_raw id operand -> old ! old = vv_atomic_{operation} nowait atomic.{operation}@id
-
-  fn operation edit atom, operand -> old
+  pub fn clone(edit atom) -> other:AtomicWord
     with edit atom
-      {operation}_raw atom.id operand old either
+      invoke clone_raw atom.id either
+      id := atom.id
+      pack other id
 
-# Compare-and-exchange is strong. old == expected iff the update took place.
-fn compare_exchange edit atom, expected desired -> old
-  with edit atom
-    compare_raw atom.id expected desired old either
+  pub fn release(take atom)
+    unpack atom id
+    invoke release_raw id either
+
+  pub fn load(edit atom) -> old
+    with edit atom
+      invoke load_raw atom.id old either
+
+  pub fn store edit atom, next
+    with edit atom
+      invoke store_raw atom.id next either
+
+  static for operation in [exchange, fetch_add, fetch_sub, fetch_and, fetch_or, fetch_xor]
+    extern c threadsafe fn {operation}_raw id operand -> old ! old = vv_atomic_{operation} nowait atomic.{operation}@id
+
+    pub fn operation edit atom, operand -> old
+      with edit atom
+        invoke {operation}_raw atom.id operand old either
+
+  # Compare-and-exchange is strong. old == expected iff the update took place.
+  pub fn compare_exchange edit atom, expected desired -> old
+    with edit atom
+      invoke compare_raw atom.id expected desired old either
 
 # Cancellation is monotonic. A check reports an ordinary failure so the
 # worker can finish its cleanup before the scope rejoins.
-mobile resource Cancellation atom:AtomicWord
+pub mobile resource Cancellation atom:AtomicWord
 places cancel:Cancellation
+
 namespace cancel
+  pub fn new() -> cancel
+    invoke atomic_new 0 atom ?
+    pack cancel atom
 
-fn new() -> cancel
-  atomic_new 0 atom ?
-  pack cancel atom
+  pub fn clone(edit cancel) -> other:Cancellation
+    with edit cancel
+      invoke atomic_clone cancel.atom atom either
+      pack other atom
 
-fn clone(edit cancel) -> other:Cancellation
-  with edit cancel
-    atomic_clone cancel.atom atom either
-    pack other atom
+  pub fn request(edit cancel)
+    with edit cancel
+      invoke atomic_store cancel.atom 1 either
 
-fn request(edit cancel)
-  with edit cancel
-    atomic_store cancel.atom 1 either
+  pub fn requested(edit cancel) -> stopped
+    with edit cancel
+      invoke atomic_load cancel.atom stopped either
 
-fn requested(edit cancel) -> stopped
-  with edit cancel
-    atomic_load cancel.atom stopped either
+  pub fn check(edit cancel)
+    invoke requested cancel stopped either
+    guard stopped == 0
 
-fn check(edit cancel)
-  requested cancel stopped either
-  guard stopped == 0
+  pub fn release(take cancel)
+    unpack cancel atom
+    invoke atomic_release atom either
 
-fn release(take cancel)
-  unpack cancel atom
-  atomic_release atom either
-
-namespace
-interface SharedEdit
-  type Value
+pub interface SharedEdit<Value>
   fn apply(edit context:Self, edit value:Value)
 
 # An ordinary refusal retains edits and unlocks before returning to the caller.
-fn shared_with<C,T>(edit share:Shared<T>, edit context:C)
-  shared_lock share held value either
-  on fail shared_unlock(held, value, share) either
-  isolated SharedEdit.apply(context, value)?
-  shared_unlock held value share either
+pub fn shared_with<C,T>(edit share:Shared<T>, edit context:C)
+  invoke shared_lock share held value either
+  on fail invoke shared_unlock(held, value, share) either
+  isolated invoke SharedEdit.apply(context, value)?
+  invoke shared_unlock held value share either

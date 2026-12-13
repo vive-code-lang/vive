@@ -1,0 +1,40 @@
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -140,4 +140,27 @@
+     return Source.Declaration.worker site name.declaration (frame.signature callee) body
+   return worker.target
++
++private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
++    (tested : Bool) : Compile Unit := do
++  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
++  let state ← get
++  let mut checks := #[]
++  let mut simple := c.retainsOnRefusal && inputs.windows.suffixes.isEmpty
++  for row in inputs.rows do
++    let i := row.coordinate.getD ""
++    if row.parent?.isSome || (i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word) then
++      simple := false
++    let ty := state.calls.storageType? row.ty
++    let kind := match ty with
++      | some (.array n _) => if i.toNat?.any (· < n) then "valid" else "dense"
++      | some (.cell _) => if i == "0" then "valid" else "cell"
++      | some (.slots _) => "sparse"
++      | some (.buf _) => "dense"
++      | _ => "view"
++    checks := checks.push #[kind,row.store,i]
++  if inputs.windows.suffixes.isEmpty && checks.all (·[0]! == "valid") then return
++  let site := (state.cursor.path,t.line,t.column)
++  let event := Lean.Json.arr #[Lean.toJson "resident_order",Lean.toJson site,Lean.toJson (simple,checks)]
++  dbg_trace ("VIVE491 " ++ event.compress)
+
+ private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
+@@ -359,4 +382,5 @@
+   let enclosing := (← get).closing
+   let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
++  residents.reportSelection t callee test?.isSome
+   let mut names := places
+   let callee ← inferResultStorage residents t callee names dests expected
+@@ -541,2 +565,3 @@
+   let bound ← places.mapM resolveArgument
++  residents.reportSelection target c ((← peek).text != "?")
+   return .editor (← residents.operation target c bound)

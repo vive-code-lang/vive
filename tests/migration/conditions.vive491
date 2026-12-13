@@ -1,0 +1,17 @@
+fragment Credit total enabled
+  if enabled then total += 10
+
+fn probe(n:word):word
+  static length := 3
+  static fee := if length & 1 then 2 else 0
+  static suffix := length > 2
+  total := fee
+  expand Credit total (if n then n < 4 else false)
+  ready:bool := true
+  extra := if n > 1 then ready else false
+  select.eq extra n 0 9 extra
+  empty1 := !any [n 0]
+  if n < 2 == true && empty{suffix} then total += 3
+  return total + extra
+
+fn main():word => probe(0)? + probe(2)? + probe(4)?

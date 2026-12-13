@@ -1,32 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Remove each set bit before the indented body sees its index.
-fragment DrainBits index pending
+pub fragment DrainBits syntax index syntax pending
   while pending != 0
     ctz index pending
     pending &= pending -% 1
 
 # Visit indices from a snapshot. The body may edit the original mask.
-fragment EachBit index pending:word
+pub fragment EachBit syntax index pending:word
   expand DrainBits ..
     ..body
 
 # The current bit stays set throughout the body. Advancing consumes it.
-fragment ScanBits index pending
+pub fragment ScanBits syntax index syntax pending
   while pending
     ctz index pending
     ..body
     pending &= pending -% 1
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # A wrapping bit position selects one of the 64 bits. Keep all lower bits.
-fn wrapping_low_mask bit => (1 << bit) - 1
+pub fn wrapping_low_mask bit => (1 << bit) - 1
 
 # A count can cover the whole word.
-fn low_mask count => if count >= 64 then word.max else wrapping_low_mask(count)
+pub fn low_mask count => if count >= 64 then word.max else wrapping_low_mask(count)
 
 # Split off the lowest set bit. Each part is zero for an empty mask.
-fn low_bit mask => mask & -mask
-fn clear_low_bit mask => mask & (mask - 1)
-fn has_single_bit mask => mask && !clear_low_bit(mask)
+pub fn low_bit mask => mask & -mask
+pub fn clear_low_bit mask => mask & (mask - 1)
+pub fn has_single_bit mask => mask != 0 && clear_low_bit(mask) == 0

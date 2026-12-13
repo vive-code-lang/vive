@@ -1,0 +1,12 @@
+--- a/core/Vive/Surface/Concurrency/Admission.lean
++++ b/core/Vive/Surface/Concurrency/Admission.lean
+@@ -104,6 +104,9 @@
+     (group : Token) (statements : Array Stmt) : Except String Bool := do
+   let parsed ← scope fn.path group statements
+   for worker in parsed.workers do discard <| sourceTarget fn worker.call
++  if let some w := parsed.foreground then
++    let event := Lean.Json.arr #[Lean.toJson "foreground",Lean.toJson fn.path,Lean.toJson (w.name.line,w.name.column)]
++    dbg_trace ("VIVE491 " ++ event.compress)
+   if let some p := partition? parsed then
+     partition types fn (body.extract 0 before) p
+     for worker in parsed.workers do partitionCaptures types fn worker.call

@@ -1,34 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_copy.vive
+import std.byte_copy (byte_copy, byte_copy_into)
 arithmetic wrapping
 
 # A stream retains chaining words, a big-endian byte count, and a pending
 # block. The compression worker can use the block as schedule scratch.
 # A bulk worker may accept a run of complete blocks at an aligned boundary.
-family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
-  fn {prefix}_update(edit context:mutbytes, input:bytes)
+pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
+  pub fn {prefix}_update(edit context:mutbytes, input:bytes)
     guard blockAt + blockSize <= context.len
-    size = input.len
-    count = context.u64be[countAt]
+    size := input.len
+    count := context.u64be[@countAt]
     static if limited
       guard count <= 0x1fffffffffffffff
       guard size <= 0x1fffffffffffffff - count
-    pos = (count & (blockSize - 1)) + blockAt
-    end_at = blockAt + blockSize
-    context.u64be[countAt] = count + size
-    at = 0
+    pos := (count & (blockSize - 1)) + blockAt
+    end_at := blockAt + blockSize
+    context.u64be[@countAt] = count + size
+    at := 0
     next:
     guard at < size else done
-    available = size - at
+    available := size - at
     static if bulk
       guard pos == blockAt else fragment
-      body = available & (0 - blockSize)
-      guard body else fragment
-      {prefix}_try_blocks context input[at,body] else fragment
+      body := available & (0 - blockSize)
+      guard body != 0 else fragment
+      guard at <= input.len && body <= input.len - at else fragment
+      invoke {prefix}_try_blocks context input[at,body] else fragment
       at += body
       goto next
     fragment:
-    n = min(available,end_at - pos)
+    n := min(available,end_at - pos)
     invoke byte_copy_into input[at,n] context[pos,n] ?
     at += n
     pos += n
@@ -39,13 +40,13 @@ family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
     done:
 
   # Pad the last block, leaving its compression to the caller.
-  fn {prefix}_pad(edit context:mutbytes)
-    end_at = blockAt + blockSize
+  pub fn {prefix}_pad(edit context:mutbytes)
+    end_at := blockAt + blockSize
     guard end_at <= context.len
-    count = context.u64be[countAt]
+    count := context.u64be[@countAt]
     static if limited
       guard count <= 0x1fffffffffffffff
-    pos = (count & (blockSize - 1)) + blockAt
+    pos := (count & (blockSize - 1)) + blockAt
     write context[edit pos] u8(0x80)
     if pos > end_at - (blockSize >> 3)
       for i in pos..end_at
@@ -54,4 +55,4 @@ family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
       pos = blockAt
     for i in pos..(end_at - 8)
       context[i] = 0
-    context.u64be[end_at - 8] = count << 3
+    context.u64be[@end_at - 8] = count << 3

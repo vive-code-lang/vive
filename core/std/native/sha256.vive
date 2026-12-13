@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # SHA-256, FIPS 180-4. An empty source selects the pending context block.
 # Otherwise consume full disjoint blocks, retaining the final schedule.
-fragment RoundConstants()
+pub fragment RoundConstants()
   | .long 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5
   | .long 0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5
   | .long 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3
@@ -21,7 +21,7 @@ fragment RoundConstants()
 
 places context:mutbytes
 
-private asm fn sha256_rounds_isa(edit context, data:bytes)
+asm fn sha256_rounds_isa(edit context, data:bytes)
   target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA2.sha2 __AARCH64EL__
   clobber x[9..12] v[0..8] v16 v17
   | mov x9, %[data]
@@ -175,22 +175,21 @@ end
 
 # A caller built with AVX may have live upper vector lanes. Finish wide
 # vector work before entering the legacy-encoded SHA instructions.
-private asm fn finish_wide_vectors()
+asm fn finish_wide_vectors()
   target x86_64 __AVX__
   clobber xmm[0..16]
   | vzeroupper
 end
 
 namespace sha256
+  fn instruction_blocks(edit context, data:bytes)
+    invoke finish_wide_vectors() either
+    invoke sha256_rounds_isa context data ?
 
-private fn instruction_blocks(edit context, data:bytes)
-  invoke finish_wide_vectors() either
-  invoke sha256_rounds_isa context data ?
+  pub fn resident(edit context)
+    invoke instruction_blocks(context[0,104], context[104,0]) ?
 
-fn resident(edit context)
-  invoke instruction_blocks(context[0,104], context[104,0]) ?
-
-fn blocks(edit context, data:bytes)
-  n = data.len
-  guard 0 < n, (n & 63) == 0
-  invoke instruction_blocks context[0,104] data ?
+  pub fn blocks(edit context, data:bytes)
+    n := data.len
+    guard 0 < n, (n & 63) == 0
+    invoke instruction_blocks context[0,104] data ?

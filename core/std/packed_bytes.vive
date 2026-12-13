@@ -1,35 +1,38 @@
-imports structural_keys byte_words splitmix64
+import std.structural_keys (Fnv64, FoldWord)
+import std.byte_words (ByteSuffix)
+import std.splitmix64 (SplitMix64)
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;
 # size distinguishes prefixes whose stored words otherwise compare equal.
-private mobile record PackedBytes data:owner size:word
+pub opaque mobile record PackedBytes data:owner size:word
 
 places: word
 places src:bytes key:&PackedBytes
 arithmetic wrapping
 
-fragment PackedExtent size words
+pub fragment PackedExtent syntax size syntax words
   words = (size >> 3) + ((size & 7) != 0)
 
 # Visit the words of the canonical encoding without allocating a key.
-fragment PackedWords src consume context
+pub fragment PackedWords syntax src syntax consume syntax context
   full = src.len >> 3
   for i, value in src.u64be over ..full
     expand consume context i value
-  if src.len & 7
+  if src.len & 7 != 0
     expand ByteSuffix(src, src.len & 7, value)
     expand consume context full value
 
-fragment StorePackedWord data i value
+pub fragment StorePackedWord syntax data syntax i syntax value
   data[i] = value
 
-fragment FoldPackedWord state i value
+pub fragment FoldPackedWord syntax state syntax i syntax value
   expand FoldWord state value
 
-fragment MatchPackedWord store i value
+pub fragment MatchPackedWord syntax store syntax i syntax value
   if store[i] != value return 0
 
-fn packed_from edit src, offset count -> out:PackedBytes
+pub fn packed_from edit src, offset count -> out:PackedBytes
+  let full high last value words:word
   part := src[offset,count]
   expand PackedExtent count words
   let data:owner
@@ -38,191 +41,198 @@ fn packed_from edit src, offset count -> out:PackedBytes
   expand PackedWords part StorePackedWord data
   return .(move data, count)
 
-fn packed_len edit key -> size = key.size
+pub fn packed_len edit key -> size => key.size
 
-fn packed_get edit key, index -> byte
+pub fn packed_get edit key, index -> byte
   store := &key.data
   guard index < key.size
-  shift = (7 - (index & 7)) * 8
+  shift := (7 - (index & 7)) * 8
   return (store[index >> 3] >> shift) & 255
 
 # Check the destination before the first store. Only the leading bytes
 # of the partial final word belong to the requested prefix.
 signature packed_prefix_signature edit key edit out:mutbytes offset size
-fragment WritePackedPrefix key out offset size
+pub fragment WritePackedPrefix syntax key syntax out syntax offset syntax size
   store := &key.data
   dest := edit out[offset,size]
   full = size >> 3
   for i in ..full
-    dest.u64be[8 * i] = store[i]
+    dest.u64be[@8 * i] = store[i]
   tail = size & 7
-  if tail
+  if tail != 0
     value = store[full]
     pos = 8 * full
     static for width format in [4 u32be, 2 u16be]
-      if tail & width
-        dest.format[pos] = value >> (8 * (8 - width))
+      if tail & width != 0
+        dest.{format}[@pos] = value >> (8 * (8 - width))
         value <<= 8 * width
         pos += width
-    if tail & 1 then dest[pos] = value >> 56
+    if tail & 1 != 0 then dest[pos] = value >> 56
 
-fn packed_write edit key edit out:mutbytes offset
-  size = key.size
+pub fn packed_write edit key edit out:mutbytes offset
+  let full pos tail value:word
+  size := key.size
   expand WritePackedPrefix key out offset size
 
 namespace packed
+  pub fn write_prefix: packed_prefix_signature
+    let full pos tail value:word
+    guard size <= key.size
+    expand WritePackedPrefix key out offset size
 
-fn write_prefix: packed_prefix_signature
-  guard size <= key.size
-  expand WritePackedPrefix key out offset size
+  pub fn zeroed val size -> key:PackedBytes
+    let words:word
+    let data:owner
+    expand PackedExtent size words
+    owner.new data words ?
+    return .(move data, size)
 
-fn zeroed val size -> key:PackedBytes
-  let data:owner
-  expand PackedExtent size words
-  owner.new data words ?
-  return .(move data, size)
-
-# The partial final word is already padded. Growing the owner zeroes
-# the rest of the new capacity.
-fn grow edit key:PackedBytes size
-  with edit key as data old
-    if old < size
-      expand PackedExtent size words
-      owner.grow data words ?
-      old = size
-
-namespace
+  # The partial final word is already padded. Growing the owner zeroes
+  # the rest of the new capacity.
+  pub fn grow edit key:PackedBytes size
+    let words:word
+    with edit key as data old
+      if old < size
+        expand PackedExtent size words
+        owner.grow data words ?
+        old = size
 
 # The caller splits each store at word boundaries.
-fragment ReplaceOctets data slot:expr offset:expr count:expr wire
+pub fragment ReplaceOctets syntax data slot offset count syntax wire
   shift = 8 * offset
   mask = (word.max << (8 * (8 - count))) >> shift
   bits = (wire >> shift) & mask
   data[slot] = (data[slot] & ~mask) | bits
 
-fn packed_store_prefix edit key:PackedBytes val index wire count
+pub fn packed_store_prefix edit key:PackedBytes val index wire count
+  let bits mask shift offset slot:word
   with edit key as ..
     guard index <= size, count <= size - index, count <= 8
-    if count
+    if count != 0
       slot offset = index >> 3, index & 7
-      first = min(count, 8 - offset)
+      first := min(count, 8 - offset)
       expand ReplaceOctets data slot offset first wire
       if first < count
-        tail = wire << (first * 8)
+        tail := wire << (first * 8)
         expand ReplaceOctets(data, slot + 1, 0, count - first, tail)
 
-fn packed_set edit key:PackedBytes index byte
+pub fn packed_set edit key:PackedBytes index byte
   guard byte <= 255
   packed_store_prefix(.., byte << 56, 1)?
 
 # Align count bytes from one or two packed words. The caller masks
 # any trailing bits when consuming fewer than a full word.
-fragment PackedWindow store index:expr count:expr value
+pub fragment PackedWindow syntax store index count syntax value
   slot skip = index >> 3, index & 7
   shift = 8 * skip
   value = store[slot] << shift
-  if skip && count > 8 - skip
+  if skip != 0 && count > 8 - skip
     value |= store[slot + 1] >> (64 - shift)
 
 namespace packed
+  # Return up to eight bytes before limit, left-aligned and zero-padded.
+  pub fn prefix_word edit key, index limit -> window
+    let shift skip slot value:word
+    store := &key.data
+    guard index < limit, limit <= key.size
+    room := limit - index
+    expand PackedWindow store index room value
+    if room < 8
+      shift = (8 - room) * 8
+      value = (value >> shift) << shift
+    return value
 
-# Return up to eight bytes before limit, left-aligned and zero-padded.
-fn prefix_word edit key, index limit -> window
-  store := &key.data
-  guard index < limit, limit <= key.size
-  room = limit - index
-  expand PackedWindow store index room value
-  if room < 8
-    shift = (8 - room) * 8
-    value = (value >> shift) << shift
-  return value
+  # Each end fragment occupies one destination word. For shifted whole
+  # words the carry supplies the left side of the next word.
+  pub fn copy_range edit dest:PackedBytes edit source:&PackedBytes val at start count
+    let bits mask shift skip slot wire:word
+    input := &source.data
+    guard start <= source.size, count <= source.size - start
+    let from left to width read_slot write_slot carry next:word
+    with edit dest as data capacity
+      guard at <= capacity, count <= capacity - at
+      limit := start + count
+      from to left = start at count
+      offset := to & 7
+      if offset != 0 && left != 0
+        width = min(left, 8 - offset)
+        expand PackedWindow input from width wire
+        expand ReplaceOctets(data, to >> 3, offset, width, wire)
+        from += width
+        to += width
+        left -= width
+      words := left >> 3
+      left &= 7
+      # Both partial last words have zero padding. Copy that entire
+      # word when the two ranges end at their aligned storage limits.
+      if left != 0 && (from & 7) == 0 && limit == source.size && at + count == capacity
+        words++
+        left = 0
+      read_slot write_slot = from >> 3, to >> 3
+      shift = (from & 7) * 8
+      if shift != 0 && words != 0
+        carry = input[read_slot]
+        for i in ..words
+          next = input[read_slot + i + 1]
+          data[write_slot + i] = (carry << shift) | (next >> (64 - shift))
+          carry = next
+      else
+        for i in ..words
+          data[write_slot + i] = input[read_slot + i]
+      if left != 0
+        expand PackedWindow(input, limit - left, left, wire)
+        expand ReplaceOctets(data, write_slot + words, 0, left, wire)
 
-# Each end fragment occupies one destination word. For shifted whole
-# words the carry supplies the left side of the next word.
-fn copy_range edit dest:PackedBytes edit source:&PackedBytes val at start count
-  input := &source.data
-  guard start <= source.size, count <= source.size - start
-  with edit dest as data capacity
-    guard at <= capacity, count <= capacity - at
-    limit = start + count
-    from to left = start at count
-    offset = to & 7
-    if offset && left
-      width = min(left, 8 - offset)
-      expand PackedWindow input from width wire
-      expand ReplaceOctets(data, to >> 3, offset, width, wire)
-      from += width
-      to += width
-      left -= width
-    words = left >> 3
-    left &= 7
-    # Both partial last words have zero padding. Copy that entire
-    # word when the two ranges end at their aligned storage limits.
-    if left && !(from & 7) && limit == source.size && at + count == capacity
-      words++
-      left = 0
-    read_slot write_slot = from >> 3, to >> 3
-    shift = (from & 7) * 8
-    if shift && words
-      carry = input[read_slot]
-      for i in ..words
-        next = input[read_slot + i + 1]
-        data[write_slot + i] = (carry << shift) | (next >> (64 - shift))
-        carry = next
-    else
-      for i in ..words
-        data[write_slot + i] = input[read_slot + i]
-    if left
-      expand PackedWindow(input, limit - left, left, wire)
-      expand ReplaceOctets(data, write_slot + words, 0, left, wire)
+  # Skip four aligned ASCII words together, then count only bytes before limit.
+  pub fn ascii_end edit key, start limit -> next
+    let end_pos:word
+    store := &key.data
+    guard start <= limit, limit <= key.size
+    high := 0x8080808080808080
+    mask := high >> ((start & 7) * 8)
+    expand PackedExtent limit end_pos
+    slot := start >> 3
+    while slot < end_pos
+      bits := store[slot] & mask
+      mask = high
+      if end_pos - slot >= 4
+        lanes := bits | store[slot + 1] | store[slot + 2] | store[slot + 3]
+        if (lanes & high) == 0
+          slot += 4
+          continue
+      if bits != 0
+        clz position bits
+        return min(limit, 8 * slot + (position >> 3))
+      slot++
+    return limit
 
-# Skip four aligned ASCII words together, then count only bytes before limit.
-fn ascii_end edit key, start limit -> next
-  store := &key.data
-  guard start <= limit, limit <= key.size
-  high = 0x8080808080808080
-  mask = high >> ((start & 7) * 8)
-  expand PackedExtent limit end_pos
-  slot = start >> 3
-  while slot < end_pos
-    bits = store[slot] & mask
-    mask = high
-    if end_pos - slot >= 4
-      lanes = bits | store[slot + 1] | store[slot + 2] | store[slot + 3]
-      if !(lanes & high)
-        slot += 4
-        continue
-    if bits
-      clz position bits
-      return min(limit, 8 * slot + (position >> 3))
-    slot++
-  return limit
+  pub fn starts_with(edit key prefix:&PackedBytes) -> found
+    other := &prefix.data
+    store := &key.data
+    n := prefix.size
+    if n > key.size return 0
+    full := n >> 3
+    for i in ..full
+      if store[i] != other[i] return 0
+    if n & 7 != 0
+      shift := (8 - (n & 7)) * 8
+      return ((store[full] ^ other[full]) >> shift) == 0
+    return 1
 
-fn starts_with(edit key prefix:&PackedBytes) -> found
-  other := &prefix.data
-  store := &key.data
-  n = prefix.size
-  if n > key.size return 0
-  full = n >> 3
-  for i in ..full
-    if store[i] != other[i] return 0
-  if n & 7
-    shift = (8 - (n & 7)) * 8
-    return ((store[full] ^ other[full]) >> shift) == 0
-  return 1
+  # Match the structural hash: owner length, packed words, byte length.
+  pub fn bytes_hash src -> hash
+    let full high last shifted value words:word
+    n := src.len
+    expand PackedExtent n words
+    state := Fnv64::Offset
+    expand FoldWord state words
+    expand PackedWords src FoldPackedWord state
+    expand FoldWord state n
+    expand SplitMix64 state hash shifted
 
-# Match the structural hash: owner length, packed words, byte length.
-fn bytes_hash src -> hash
-  n = src.len
-  expand PackedExtent n words
-  state = Fnv64::Offset
-  expand FoldWord state words
-  expand PackedWords src FoldPackedWord state
-  expand FoldWord state n
-  expand SplitMix64 state hash shifted
-
-fn eq_bytes edit key src -> equal
-  store := &key.data
-  if key.size != src.len return 0
-  expand PackedWords src MatchPackedWord store
-  return 1
+  pub fn eq_bytes edit key src -> equal
+    let full high last value:word
+    store := &key.data
+    if key.size != src.len return 0
+    expand PackedWords src MatchPackedWord store
+    return 1

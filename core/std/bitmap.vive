@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub imports block_steps
+pub import std.block_steps (ClipBlock)
 places: word
 
-fragment BitmapEdges first:word stop:word left right head tail
+pub fragment BitmapEdges first:word stop:word syntax left syntax right syntax head syntax tail
   left right = first / 64, (stop -% 1) / 64
   head tail = word.max <<% (first & 63), word.max >> ((0 -% stop) & 63)
 
 # Visit each intersected word of [first, stop) in increasing order.
-fragment BitmapWords first:word stop:word index mask local left right head tail
+pub fragment BitmapWords first:word stop:word syntax index syntax mask local left right head tail
   if first < stop
     expand BitmapEdges ..
     for index in left..(right + 1)
@@ -20,7 +20,7 @@ fragment BitmapWords first:word stop:word index mask local left right head tail
 # A zero stride visits first once when count is positive. Advancing past
 # word.max refuses after the body has seen all earlier masks. An early exit
 # ends the unsigned progression at the current word.
-fragment BitmapStridedWords first:word count:word stride:word index mask local ..
+pub fragment BitmapStridedWords first:word count:word stride:word syntax index syntax mask local ..
   at remaining gap = first count stride
   if !gap
     remaining = min(1 remaining)
@@ -48,7 +48,7 @@ fragment BitmapStridedWords first:word count:word stride:word index mask local .
     ..body
 
 # Fill [first, stop) in increasing word order. Only the ends need a read.
-fragment BitmapAssign cells first:word stop:word value:word local left right head tail fill k
+pub fragment BitmapAssign syntax cells first:word stop:word value:word local left right head tail fill k
   if first < stop
     expand BitmapEdges ..
     if left == right then head &= tail
@@ -62,7 +62,7 @@ fragment BitmapAssign cells first:word stop:word value:word local left right hea
 # Search [first, stop) for a set bit if value is nonzero, or a clear bit
 # otherwise. Read the first and last words before the interior. A missing
 # boundary word can therefore refuse before a match in the interior.
-fragment BitmapHas cells first:word stop:word value:word found local left right head tail reject i
+pub fragment BitmapHas syntax cells first:word stop:word value:word syntax found local left right head tail reject i
   found = 0
   if first < stop
     expand BitmapEdges ..
@@ -78,7 +78,8 @@ fragment BitmapHas cells first:word stop:word value:word found local left right 
 
 # At the loop head, done + size copies are covered, starting with the original.
 # Each shift adds at most that many and stops at count.
-fragment CoverShifts count:word step:word shift local done size
+pub fragment CoverShifts count:word step:word syntax shift local done size
+  let done size:word
   done size = 0, 1
   while done + size < count
     done += size
@@ -87,7 +88,7 @@ fragment CoverShifts count:word step:word shift local done size
     ..body
 
 # Observe the old bit, then mark it only when the body falls through.
-fragment BitmapMark cells bit:word present local width slot mask
+pub fragment BitmapMark syntax cells bit:word syntax present local width slot mask
   width = cells.stride * 8
   slot mask = bit / width, 1 << (bit % width)
   present = (cells[slot] & mask) != 0
@@ -95,26 +96,27 @@ fragment BitmapMark cells bit:word present local width slot mask
   cells[slot] |= mask
 
 # Set the indexed bit, discarding its previous value.
-fragment BitmapSet cells index
+pub fragment BitmapSet syntax cells syntax index
   _ = cells.bitmap_exchange(index, 1)?
 
 # A fixed set shares its word representation with the bitmap operations.
-family WordBitmap Shape count test intersect
-  type Shape = word[count]
+pub family WordBitmap Shape count test intersect
+  pub type Shape = word[count]
 
-  fn test bits:&Shape index:word -> value:word = bitmap_contains(bits, index)?
+  pub fn test bits:&Shape index:word -> value:word => bitmap_contains(bits, index)?
 
-  fn intersect left:&Shape right:Shape
-    for a b in left right
+  pub fn intersect left:&Shape right:Shape
+    for a b in left right over ..left.len
       if a & b return
     fail
 
 namespace bitmap
-fn contains words:view<word> bit:word base:word=0 =>
-  words[base + bit / 64].bits[bit & 63]
+  pub fn contains(words:view<word>, bit:word, base:word=0):word
+    return words[base + bit / 64].bits[bit & 63]
 
-fn exchange edit words:mutview<word> bit value:word base:word=0 =>
-  i = base + bit / 64
-  old mask = words[i], 1 << (bit & 63)
-  words[i] = if value then old | mask else old & ~mask
-  (old & mask) != 0
+  pub fn exchange(edit words:mutview<word>, bit value:word, base:word=0):word
+    i := base + bit / 64
+    let mask old:word
+    old mask = words[i], 1 << (bit & 63)
+    words[i] = if value != 0 then old | mask else old & ~mask
+    return (old & mask) != 0

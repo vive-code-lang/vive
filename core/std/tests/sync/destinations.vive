@@ -2,11 +2,11 @@
 places: word
 
 # A refusing consumer transfers the same reservation and item back.
-private fn submit<T>(out:ref<destinations<T>>, take dst:destination<T>@out, take item:T, ready:word) ! dst, item
-  guard ready
+fn submit<T>(out:ref<destinations<T>>, take dst:destination<T>@out, take item:T, ready:word) ! dst, item
+  guard ready != 0
   slots.fill out dst item
 
-fn reserve(capacity) -> count
+pub fn reserve(capacity) -> count
   let pool:destinations<word>, cells:slots<word>, out:ref<destinations<word>>
   let value
   let dst other:destination<word>@out
@@ -17,8 +17,8 @@ fn reserve(capacity) -> count
     if try slots.claim(other,out,0)
       slots.cancel out other
       count = 100
-    item = 42
-    if try permit[slots.fill@out] submit(out,dst,item,0)
+    item := 42
+    if try permit[slots.fill@out] invoke submit(out,dst,item,0)
       count = 200
     else
       slots.cancel out dst
@@ -33,24 +33,24 @@ fn reserve(capacity) -> count
     count +%= value
   drop(cells)
 
-private fn race(out:ref<destinations<word>>, id) -> win
+fn race(out:ref<destinations<word>>, id) -> win
   let dst:destination<word>@out
   if try slots.claim(dst,out,0)
-    item = id
+    item := id
     slots.fill out dst item
     return id
   return 0
 
-private fn launch(a b:ref<destinations<word>>) -> one two
+fn launch(a b:ref<destinations<word>>) -> one two
   invoke parallel race(a,1,one) | race(b,2,two) ?
 
-fn contest [deadlock_free]() -> valid
+pub fn contest [deadlock_free]() -> valid !{spawn}
   let item
   let pool:destinations<word>, cells:slots<word>
   slots.prepare pool 1 ?
-  a = &pool
-  b = &pool
-  if try launch(a,b,one,two)
+  a := &pool
+  b := &pool
+  if try invoke launch(a,b,one,two)
     slots.finish cells pool
     valid = 0
     if try slots.take(cells,0,item)
@@ -61,18 +61,18 @@ fn contest [deadlock_free]() -> valid
     valid = 2 -% cells.len
   drop(cells)
 
-private fn write(out:ref<destinations<word>>, take dst:destination<word>@out, value)
-  item = value
+fn write(out:ref<destinations<word>>, take dst:destination<word>@out, value)
+  item := value
   slots.fill out dst item
 
 # Distinct reservations can move into workers. Refused launch preserves both.
-fn scatter() -> sum
+pub fn scatter() -> sum !{spawn}
   let pool:destinations<word>, cells:slots<word>, left right
   let a b:ref<destinations<word>>, l:destination<word>@a, r:destination<word>@b
   slots.prepare pool 2 ?
   a = &pool
   b = &pool
-  i = 0
+  i := 0
   if try slots.claim(l,a,i)
     i = 1
     if try slots.claim(r,b,i)

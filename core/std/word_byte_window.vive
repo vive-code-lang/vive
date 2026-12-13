@@ -1,28 +1,30 @@
 # Bytes are numbered from the most significant byte of each initialized word.
 # This descriptor is bound to the exact input slice, including an empty view.
-private record WordByteWindow anchored slice<word> first count:word
+pub opaque record WordByteWindow anchored slice<word> first count:word
 
 places: word
 
 places view:WordByteWindow@words words:slice<word>
 
-fn word_byte_window edit words val logical first count -> view
-  initialized = words.len
-  needed = logical >> 3
-  tail = logical & 7
+pub fn word_byte_window edit words val logical first count -> view
+  initialized := words.len
+  needed := logical >> 3
+  tail := logical & 7
   select.eq extra tail 0 0 1
   needed +%= extra
   guard needed <= initialized, first <= logical, count <= (logical -% first)
+  let size start:word
   start, size = first, count
   pack view start size
 
-fn word_byte_window_len words edit view -> size
+pub fn word_byte_window_len words edit view -> size
   with edit view as ..
     size = count
 
 # The child remains anchored to the original slice after the parent is dropped.
-fn word_byte_window_sub words edit view val first count -> child:WordByteWindow@words
+pub fn word_byte_window_sub words edit view val first count -> child:WordByteWindow@words
   unpack view base length
+  let size start:word
   start, size = base, length
   pack view base length
   guard first <= size, count <= (size -% first)
@@ -30,52 +32,54 @@ fn word_byte_window_sub words edit view val first count -> child:WordByteWindow@
   length = count
   pack child base length
 
-private fn window_word edit words val slot -> value
+fn window_word edit words val slot -> value
   let cell:ref<word>
   slice.get cell words slot ?
   ref.word value cell
   drop(cell)
 
-# Return up to eight bytes left-aligned in a word. A short read masks the
-# trailing bits, even when the backing buffer retains more initialized data.
 namespace word_byte_window
+  # Return up to eight bytes left-aligned in a word. A short read masks the
+  # trailing bits, even when the backing buffer retains more initialized data.
 
-fn prefix edit words view val index width -> value
-  unpack view first length
-  start, size = first, length
-  pack view first length
-  guard width <= 8, index <= size, width <= (size -% index)
-  if width == 0 return 0
-  start +%= index
-  slot = start >> 3
-  skip = start & 7
-  shift = skip <<% 3
-  first_word = window_word(..)?
-  first_word <<%= shift
-  if width > (8 -% skip)
-    slot +%= 1
-    next = window_word(..)?
-    first_word |= next >>% 64 -% shift
-  pad = 8 -% width <<% 3
-  value = first_word >>% pad <<% pad
+  pub fn prefix edit words view val index width -> value
+    unpack view first length
+    let size start:word
+    start, size = first, length
+    pack view first length
+    guard width <= 8, index <= size, width <= (size -% index)
+    if width == 0 return 0
+    start +%= index
+    slot := start >> 3
+    skip := start & 7
+    shift := skip <<% 3
+    first_word := window_word(..)?
+    first_word <<%= shift
+    if width > (8 -% skip)
+      slot +%= 1
+      next := window_word(..)?
+      first_word |= next >>% 64 -% shift
+    pad := 8 -% width <<% 3
+    value = first_word >>% pad <<% pad
 
-fn get edit words view val index -> byte
-  prefix = prefix(.., 1)?
-  byte = prefix >> 56
+  pub fn get edit words view val index -> byte
+    prefix := prefix(.., 1)?
+    byte = prefix >> 56
 
-fn read_be64 edit words view val index -> value = prefix(edit words, edit view, index, 8)?
+  pub fn read_be64 edit words view val index -> value => prefix(edit words, edit view, index, 8)?
 
-# The middle contains only whole words inside the logical window. The two
-# counts locate the edge bytes that remain accessible through the window.
-fn words edit words view -> head, middle:slice<word>, tail
-  unpack view ..
-  base, size = first, count
-  pack view ..
-  lead = 8 -% (base & 7) & 7
-  lead = min(size, lead)
-  rest = size -% lead
-  n = rest >> 3
-  base = base +% lead >> 3
-  slice.open middle words base n ?
-  head = lead
-  tail = rest & 7
+  # The middle contains only whole words inside the logical window. The two
+  # counts locate the edge bytes that remain accessible through the window.
+  pub fn words edit words view -> head, middle:slice<word>, tail
+    unpack view ..
+    let base size:word
+    base, size = first, count
+    pack view ..
+    lead := 8 -% (base & 7) & 7
+    lead = min(size, lead)
+    rest := size -% lead
+    n := rest >> 3
+    base = base +% lead >> 3
+    slice.open middle words base n ?
+    head = lead
+    tail = rest & 7

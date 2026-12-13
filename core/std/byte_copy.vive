@@ -1,28 +1,28 @@
-imports byte_words
+import std.byte_words (word_identity)
 signature edit: dst:mutbytes
 
-map byte_copy_bulk u8 u8 word_identity
+pub map byte_copy_bulk u8 u8 word_identity
 
 # Handle unaligned scalar copies with one checked read and one checked write.
-fragment CopyScalarWindow source target read write size
+pub fragment CopyScalarWindow syntax source syntax target syntax read syntax write syntax size
   static for width cell in [8 u64le, 4 u32le]
     if size == width
-      target.cell[write] = source.cell[read]
+      target.{cell}[@write] = source.{cell}[@read]
       ..body
 
 # Copy into the destination prefix. A short destination keeps every byte.
-fn byte_copy src:bytes dst -> count:word
-  size = src.len
+pub fn byte_copy src:bytes dst -> count:word
+  size := src.len
   expand CopyScalarWindow src dst 0 0 size
     return size
   invoke byte_copy_bulk src dst count ?
 
 # Copy the same prefix when the caller only needs success or refusal.
-fn byte_copy_into src:bytes dst
-  copied = byte_copy(..)?
+pub fn byte_copy_into src:bytes dst
+  copied := byte_copy(..)?
 
 # Copy equal-size windows. Check both ranges before changing the destination.
-fn byte_copy_range src:bytes dst, read write count:word
+pub fn byte_copy_range src:bytes dst, read write count:word
   expand CopyScalarWindow src dst read write count
     return
-  copied = byte_copy_bulk(src[read,count], edit dst[write,count])?
+  copied := byte_copy_bulk(src[read,count], edit dst[write,count])?

@@ -1,4 +1,4 @@
-fragment PublishCut()
+pub fragment PublishCut()
   select.nz start back cut first
   select.nz stop back end cut
   len = stop - start

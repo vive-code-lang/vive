@@ -1,38 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports std/owned_map_core std/btree std/owned_hash_set std/btree_set
+import std.owned_map_core (map_init, map_release_empty, map_remove, map_try_insert)
+import std.btree (btree_contains, btree_copy, btree_get_key_value, btree_init, btree_insert_if_absent, btree_len, btree_put)
+import std.owned_hash_set (set_init, set_len, set_try_insert)
+import std.btree_set (btree_set_contains, btree_set_get, btree_set_init, btree_set_insert_if_absent)
 
-resource Ticket number:word
+pub resource Ticket number:word
 
-fn tickets()
+pub fn tickets()
   table := map_init<word,Ticket>(1)?
-  recovered := false
+  recovered := word(false)
   for i in 1..3
     offer := Ticket(i)
     key := word(8)
-    if !try map_try_insert(edit table, move key, move offer)
+    if !try invoke map_try_insert(edit table, move key, move offer)
       unpack offer number
       recovered = key == 8 && number == 2
   resident := word(0)
   query := word(8)
   empty:
-  if try map_remove table query item
+  if try invoke map_remove table query item
     unpack item number
     resident = number
   invoke map_release_empty table else empty
-  guard resident == 1, recovered
+  guard resident == 1, recovered != 0
 
-record Priority order rank:word serial:word derive copy forget
-record Amount n:word derive copy forget
+pub record Priority order rank:word serial:word derive copy forget
+pub record Amount n:word derive copy forget
 
-fn members()
+pub fn members()
   using members := set_init<owner>(1)?
   let key duplicate:owner
   owner.from key 42 ?
-  if !try set_try_insert(edit members, move key)
+  if !try invoke set_try_insert(edit members, move key)
     drop key
     fail
   owner.from duplicate 42 ?
-  if try set_try_insert(edit members, move duplicate)
+  if try invoke set_try_insert(edit members, move duplicate)
     fail
   using duplicate
   guard duplicate[0] == 42, set_len(&members)? == 1
@@ -45,7 +48,7 @@ fn members()
   guard btree_set_contains(&queue, &query)? == 1
   guard item.serial == 1
 
-fn main()
+pub fn main()
   tickets()?
   members()?
   using tree := btree_init<Priority,Amount>(16)?

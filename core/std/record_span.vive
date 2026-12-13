@@ -1,6 +1,6 @@
 # A fixed-stride mutable record table borrows caller storage. The position
 # carries only checked coordinates and exists only with this exact descriptor.
-private record RecordSpanMut anchored mutbytes base count width:word
+pub opaque record RecordSpanMut anchored mutbytes base count width:word
 
 places: word
 
@@ -10,228 +10,235 @@ places span:RecordSpanMut@data data:mutbytes
 arithmetic wrapping
 
 namespace record
+  pub fn span_mut data val first count width -> span
+    n := data.len
+    guard first <= n, width != 0
+    limit := (n - first) / width
+    guard count <= limit
+    let base size stride:word
+    base, size, stride = first, count, width
+    pack span base size stride
 
-fn span_mut data val first count width -> span
-  n = data.len
-  guard first <= n, width != 0
-  limit = (n - first) / width
-  guard count <= limit
-  base, size, stride = first, count, width
-  pack span base size stride
+  pub fn span_close data take span ! span
+    unpack span ..
 
-fn span_close data take span ! span
-  unpack span ..
+  # The two records are either identical or disjoint. Both indices are validated
+  # before the first write and every byte, including native padding, is exchanged.
+  fn swap_bytes data edit a b left
+    let x y:word
+    while 8 <= left
+      x = data.u64le[@a]
+      y = data.u64le[@b]
+      data.u64le[@a] = y
+      data.u64le[@b] = x
+      left -= 8
+      a += 8
+      b += 8
+    tail:
+    if left != 0
+      x = data[a]
+      y = data[b]
+      data[a] = y
+      data[b] = x
+      left--
+      a++
+      b++
+      goto tail
 
-# The two records are either identical or disjoint. Both indices are validated
-# before the first write and every byte, including native padding, is exchanged.
-private fn swap_bytes data edit a b left
-  while 8 <= left
-    x = data.u64le[a]
-    y = data.u64le[b]
-    data.u64le[a] = y
-    data.u64le[b] = x
-    left -= 8
-    a += 8
-    b += 8
-  tail:
-  if left != 0
-    x = data[a]
-    y = data[b]
-    data[a] = y
-    data[b] = x
-    left--
-    a++
-    b++
-    goto tail
+  fn exchange edit data val base width i j
+    a := i * width + base
+    b := j * width + base
+    left := width
+    swap_bytes(..)?
 
-private fn exchange edit data val base width i j
-  a = i * width + base
-  b = j * width + base
-  left = width
-  swap_bytes(..)?
+  pub fn span_swap edit data span val i j
+    with edit span as ..
+      guard i < count, j < count
+      if i != j
+        exchange .. ?
 
-fn span_swap edit data span val i j
-  with edit span as ..
-    guard i < count, j < count
-    if i != j
-      exchange .. ?
+  # Row construction checks a whole window. Its byte offsets are relative to the
+  # row, and its lifetime is tied to the caller's original descriptor.
+  pub fn span_row edit data span val i -> row:bytes
+    lt i span.count ?
+    set width span.width
+    at := i * width
+    add at at span.base
+    bytes.window row data at width ?
 
-# Row construction checks a whole window. Its byte offsets are relative to the
-# row, and its lifetime is tied to the caller's original descriptor.
-fn span_row edit data span val i -> row:bytes
-  lt i span.count ?
-  set width span.width
-  at = i * width
-  add at at span.base
-  bytes.window row data at width ?
-
-fn span_u32le edit data span val i field -> value
-  let row:bytes
-  span_row .. ?
-  value = row.u32le[field]
+  pub fn span_u32le edit data span val i field -> value
+    let row:bytes
+    invoke span_row .. ?
+    value = row.u32le[@field]
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
 # On its first inversion use adjacent insertion for short tables, otherwise a heap.
 # Heap phases 1–3 build or sift. Phase 4 is complete and 0 is insertion.
-private record RecordProgress limit next root best step:word
-private record RecordOrder anchored mutbytes base count width:word progress:RecordProgress
-private record RecordCompare anchored mutbytes base count width:word progress:RecordProgress left right:word
+pub opaque record RecordProgress limit next root best step:word
+pub opaque record RecordOrder anchored mutbytes base count width:word progress:RecordProgress
+pub opaque record RecordCompare anchored mutbytes base count width:word progress:RecordProgress left right:word
 
-# Reverse only a strictly descending prefix. Equal rows never change order here.
-private fn reverse edit data val base width count
-  lo, hi = 0, count
-  next:
-  guard lo < hi else done
-  hi--
-  guard lo < hi else done
-  exchange(.., lo, hi)?
-  lo++
-  goto next
-  done:
+namespace record
+  # Reverse only a strictly descending prefix. Equal rows never change order here.
+  fn reverse edit data val base width count
+    let hi lo:word
+    lo, hi = 0, count
+    next:
+    guard lo < hi else done
+    hi--
+    guard lo < hi else done
+    exchange(.., lo, hi)?
+    lo++
+    goto next
+    done:
 
-fn sort_begin data take span -> order ! span
-  let progress:RecordProgress
-  unpack span ..
-  limit, best, next, root, step = count, 0, 1, 0, 5
-  pack progress ..
-  pack order ..
+  pub fn sort_begin data take span -> order ! span
+    let progress:RecordProgress
+    unpack span ..
+    let best limit next root step:word
+    limit, best, next, root, step = count, 0, 1, 0, 5
+    pack progress ..
+    pack order ..
 
-arithmetic checked
+namespace record
+  arithmetic checked
+  pub fn sort_probe edit data take order -> compare ! order
+    let left right:word
+    with move order as ..
+      unpack progress ..
+      if 5 <= step
+        if next < count
+          left = next -% 1
+          right = next
+          goto request
+        guard step == 7 else complete
+        invoke reverse .. else pending
+        goto complete
+      guard step == 0 else large
+      insertion:
+      guard next < count else complete
+      if root == 0
+        next +%= 1
+        root = next
+        goto insertion
+      left = root -% 1
+      right = root
+      goto request
+      large:
+      guard step == 1 else sift
+      new_root:
+      if next != 0
+        next -%= 1
+        root, step = next, 2
+        goto children
+      guard limit > 1 else complete
+      boundary := limit -% 1
+      invoke exchange .. 0 boundary else pending
+      limit, root, step = boundary, 0, 2
+      goto children
+      sift:
+      guard step != 2 else children
+      guard step == 3 -> parent, complete
+      children:
+      if root >= (limit >> 1)
+        step = 1
+        goto new_root
+      left = root <<% 1
+      left +%= 1
+      right = left +% 1
+      guard right >= limit else request
+      best, step = left, 3
+      parent:
+      left, right = root, best
+      request:
+      pack progress ..
+      pack compare ..
+      return
+      complete:
+      step = 4
+      pending:
+      pack progress ..
+      fail
 
-fn sort_probe edit data take order -> compare ! order
-  with move order as ..
+  # The caller can lend these exact windows to a noescape byte comparator.
+  pub fn compare_windows data edit compare -> a b size
+    with edit compare as ..
+      a = left *% width +% base
+      b = right *% width +% base
+      size = width
+
+  pub fn sort_answer edit data take compare val relation -> order ! compare
+    guard relation <= 2 else invalid
+    unpack compare ..
     unpack progress ..
     if 5 <= step
-      if next < count
-        left = next -% 1
-        right = next
-        goto request
-      guard step == 7 else complete
-      reverse .. else pending
-      goto complete
-    guard step == 0 else large
-    insertion:
-    guard next < count else complete
-    if root == 0
+      if step == 5
+        select.eq step relation 2 7 6
+        goto extend_run
+      if step == 6
+        guard relation > 1 else extend_run
+        guard count <= 16 else start_heap
+        step = 0
+        goto swap_neighbor
+      guard relation != 2 else extend_run
+      guard count <= 16 else start_heap
+      invoke reverse .. next else refused
+      root, step = next, 0
+      goto ready
+      extend_run:
+      next +%= 1
+      goto ready
+      start_heap:
+      next = count >> 1
+      step = 1
+      goto ready
+    if step == 0
+      guard relation <= 1 else swap_neighbor
       next +%= 1
       root = next
-      goto insertion
-    left = root -% 1
-    right = root
-    goto request
-    large:
-    guard step == 1 else sift
-    new_root:
-    if next != 0
-      next -%= 1
-      root, step = next, 2
-      goto children
-    guard limit > 1 else complete
-    boundary = limit -% 1
-    exchange .. 0 boundary else pending
-    limit, root, step = boundary, 0, 2
-    goto children
-    sift:
-    guard step != 2 else children
-    guard step == 3 -> parent, complete
-    children:
-    if root >= (limit >> 1)
+      goto ready
+      swap_neighbor:
+      invoke exchange .. left right else refused
+      root = left
+      goto ready
+    if step == 2
+      select.eq best relation 0 right left
+      step = 3
+      goto ready
+    if relation != 0
       step = 1
-      goto new_root
-    left = root <<% 1
-    left +%= 1
-    right = left +% 1
-    guard right >= limit else request
-    best, step = left, 3
-    parent:
-    left, right = root, best
-    request:
+      goto ready
+    invoke exchange .. left right else refused
+    root, step = right, 2
+    ready:
+    pack progress ..
+    pack order ..
+    return
+    refused:
     pack progress ..
     pack compare ..
-    return
-    complete:
-    step = 4
-    pending:
-    pack progress ..
+    invalid:
     fail
-
-# The caller can lend these exact windows to a noescape byte comparator.
-fn compare_windows data edit compare -> a b size
-  with edit compare as ..
-    a = left *% width +% base
-    b = right *% width +% base
-    size = width
-
-fn sort_answer edit data take compare val relation -> order ! compare
-  guard relation <= 2 else invalid
-  unpack compare ..
-  unpack progress ..
-  if 5 <= step
-    if step == 5
-      select.eq step relation 2 7 6
-      goto extend_run
-    if step == 6
-      guard relation > 1 else extend_run
-      guard count <= 16 else start_heap
-      step = 0
-      goto swap_neighbor
-    guard relation != 2 else extend_run
-    guard count <= 16 else start_heap
-    reverse .. next else refused
-    root, step = next, 0
-    goto ready
-    extend_run:
-    next +%= 1
-    goto ready
-    start_heap:
-    next = count >> 1
-    step = 1
-    goto ready
-  if step == 0
-    guard relation <= 1 else swap_neighbor
-    next +%= 1
-    root = next
-    goto ready
-    swap_neighbor:
-    exchange .. left right else refused
-    root = left
-    goto ready
-  if step == 2
-    select.eq best relation 0 right left
-    step = 3
-    goto ready
-  if relation != 0
-    step = 1
-    goto ready
-  exchange .. left right else refused
-  root, step = right, 2
-  ready:
-  pack progress ..
-  pack order ..
-  return
-  refused:
-  pack progress ..
-  pack compare ..
-  invalid:
-  fail
 
 signature sort_signature data take order -> span ! order
-fn sort_finish: sort_signature
-  let limit next root best step
-  with move order as ..
-    unpack progress ..
-    if step == 4
-      pack span ..
-      return
-    pack progress ..
-    fail
+namespace record
+  arithmetic checked
+  pub fn sort_finish: sort_signature
+    let limit next root best step
+    with move order as ..
+      unpack progress ..
+      if step == 4
+        pack span ..
+        return
+      pack progress ..
+      fail
 
-fn sort_cancel: sort_signature
-  unpack order ..
-  drop(progress)
-  pack span ..
+  pub fn sort_cancel: sort_signature
+    unpack order ..
+    drop(progress)
+    pack span ..
 
-fn sort_cancel_compare data take compare -> span ! compare
-  unpack compare ..
-  drop(progress)
-  pack span ..
+  pub fn sort_cancel_compare data take compare -> span ! compare
+    unpack compare ..
+    drop(progress)
+    pack span ..

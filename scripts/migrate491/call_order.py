@@ -1,4 +1,4 @@
-"""Preserve draft late reads and locally handled window failures."""
+"""Preserve draft late reads and locally handled selection failures."""
 from collections import defaultdict
 import re
 from textwrap import indent
@@ -44,11 +44,6 @@ def _rewrite(src, offset, event, tokens, names):
     if computed and len(args) != len(fields):
         raise ValueError("bind the computed arguments of this expanded call explicitly")
     steps, checks, moves = [], [], []
-    line, _ = src.position(offset)
-    start = src.offset(line)
-    prefix = src.text[start:offset].strip()
-    margin = re.match(r"[ \t]*", src.text[start:]).group()
-
     bounds = {}
 
     def hold(ts, ty="word", required=False):
@@ -118,17 +113,53 @@ def _rewrite(src, offset, event, tokens, names):
         raise ValueError("locate the expanded windows before testing this call")
     if not event["late"] and not checks:
         return
+    valid = [" && ".join(dict.fromkeys(checks))] if checks else []
+    _stage(src, offset, suffix, steps, moves, valid)
+
+
+def _residents(src, offset, event, tokens, _names):
+    simple, rows = event
+    if not simple:
+        raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
+    args, suffix = _arguments(tokens)
+    operands = ",".join("".join(t.text for t in arg) for arg in args)
+    checks = []
+    for kind, store, index in rows:
+        selection = f"{store}[{index}]"
+        if selection not in operands:
+            raise ValueError("locate the resident and its captured index before testing this call")
+        operands = operands.replace(selection, "_")
+        if kind == "sparse":
+            checks.append(f"try slots.has({store}, {index})")
+        elif kind == "dense":
+            checks.append(f"{index} < {store}.len")
+        elif kind == "cell":
+            checks.append(f"{index} == 0")
+        elif kind != "valid":
+            raise ValueError("check the selected view element before testing this call")
+    if not re.fullmatch(r"[\w.,:]+", operands):
+        raise ValueError("evaluate the arguments before checking the selected resident")
+    _stage(src, offset, suffix, [], [], checks)
+
+
+def _stage(src, offset, suffix, steps, moves, checks):
+    line, _ = src.position(offset)
+    start = src.offset(line)
+    prefix = src.text[start:offset].strip()
+    margin = re.match(r"[ \t]*", src.text[start:]).group()
+
     stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
-    wrap = checks and prefix in ("if try", "if try invoke")
+    either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
+    wrap = checks and (prefix in ("if try", "if try invoke") or either)
     if wrap:
         for row in src.text[stop:].splitlines(keepends=True):
             if row.strip() and not row.startswith(margin + " "):
                 if row.startswith(margin + "else"):
-                    raise ValueError("send a failed window check to this test's else arm")
+                    raise ValueError("send a failed selection to this test's else arm")
                 break
             stop += len(row)
     elif checks and not (prefix in ("", "invoke") and len(suffix) >= 2 and suffix[0].text == "else"):
-        raise ValueError("preserve the draft window's local refusal continuation")
+        raise ValueError("preserve the local refusal continuation for a failed selection")
     elif not checks and prefix not in ("", "invoke", "return", "if try", "if !try"):
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
@@ -140,20 +171,21 @@ def _rewrite(src, offset, event, tokens, names):
             chunks.extend((render(at, a), value))
             at = b
         body = "".join(chunks) + render(at, stop)
-        if checks:
-            valid = " && ".join(dict.fromkeys(checks))
-            if wrap:
-                before.append(margin + "if " + valid)
-                body = indent(body, "  ")
-            else:
-                before.append(margin + f"guard {valid} else {suffix[1].text}")
+        if wrap:
+            for condition in reversed(checks):
+                body = margin + "if " + condition + "\n" + indent(body, "  ")
+        else:
+            for condition in checks:
+                guard = condition[4:] if condition.startswith("try ") else "guard " + condition
+                before.append(margin + guard + " else " + suffix[1].text)
         return "\n".join([*before, body])
 
     src.replace(start, stop, replacement)
 
 
 def rewrite(src):
-    events = src.trace("call_order")
+    events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
+    events.extend((at, _residents, e) for at, e in src.trace("resident_order"))
     if not events:
         return
     rows = defaultdict(list)
@@ -162,7 +194,7 @@ def rewrite(src):
         rows[token.line].append(token)
         names.add(token.text)
     seen = {}
-    for at, event in sorted(events, key=lambda e: e[0]):
+    for at, stage, event in sorted(events, key=lambda e: e[0]):
         if at in seen:
             if seen[at] != event:
                 src.review(at, "expanded calls need different argument snapshots")
@@ -170,7 +202,7 @@ def rewrite(src):
         seen[at] = event
         tokens = [t for t in rows[src.position(at)[0]] if t.start >= at]
         try:
-            _rewrite(src, at, event, tokens, names)
+            stage(src, at, event, tokens, names)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:

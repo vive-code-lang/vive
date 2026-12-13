@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-private asm fn warm_line input:bytes
+asm fn warm_line input:bytes
   target aarch64
   instructions
     prfm pldl2keep, [%[input]]
@@ -8,6 +8,6 @@ private asm fn warm_line input:bytes
     prefetcht1 (%[input])
 end
 
-fn prefetch_read input:bytes
-  if !input.len return
-  if try warm_line(input) return
+pub fn prefetch_read input:bytes
+  if input.len == 0 return
+  if try invoke warm_line(input) return

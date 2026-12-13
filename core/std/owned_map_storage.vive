@@ -1,24 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-types Hm: Bucket
-imports hash_buckets sparse_clear buffer_growth
-pub imports empty_value
+
+import std.hash_buckets (AllocateBuckets, ByteQuery, HashBuckets, ScanBuckets, ScanQuery)
+import std.sparse_clear (sparse_clear)
+import std.buffer_growth (BufferRoom)
+pub import std.empty_value (EmptyValue, Zero)
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # A nonempty backing is a power of two, with at most three quarters of its buckets live.
-private mobile record HmBucket<K,V> open in owned_map_core.vive hash:word key:K value:V
-private mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Bucket<K,V>> mask:word derive zero(mask: word.max)
-private record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
+pub opaque mobile record HmBucket<K,V> open in owned_map_core.vive hash:word key:K value:V
+pub opaque mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<HmBucket<K,V>> mask:word derive zero(mask: word.max)
+pub opaque record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
 
 places: word
 pub signature ReadMap edit map:&HashMap<K,V>
 signature KeyQuery ..ReadMap edit query:&K
 
-instantiate HashBuckets hm Bucket
+instantiate HashBuckets hm HmBucket
 
-namespace
 
-fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
-  let cells:slots<Bucket<K,V>>
+pub proc map_init<K,V>(?map:HashMap<K,V>, reserve) -> map
+  let cap mask:word
+  let cells:slots<HmBucket<K,V>>
   expand AllocateBuckets hm_buckets
   pack map ..
 
@@ -27,197 +29,193 @@ signature: value:V
 places query:ref<K>
 
 namespace map
+  pub fn len<K,V> map:&HashMap<K,V> -> size => map.cells.len
 
-fn len<K,V> map:&HashMap<K,V> -> size = map.cells.len
+  # The map grows before inserting a new key into a three-quarters-full table.
+  pub fn capacity<K,V> map:&HashMap<K,V> -> count => hm_live_capacity(map.cells.capacity)?
 
-# The map grows before inserting a new key into a three-quarters-full table.
-fn capacity<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
-
-fn clear<K,V> edit map
-  with edit map
-    sparse_clear map.cells either
-
-namespace
+  pub fn clear<K,V> edit map
+    with edit map
+      invoke sparse_clear map.cells either
 
 # Only the table needs a placement hash. Structural hashes remain observable
 # through value.hash and ref.hash, and packed-byte queries use the same fold.
-private hm_digest<K:key> edit query:&K -> hash ! hash
+fn hm_digest<K:key> edit query:&K -> hash ! hash
   ref.hash hash query
 
 bind hm_digest<word> hm_word_digest
 
-private hm_equal<K:key> edit held key:&K -> same
+fn hm_equal<K:key> edit held key:&K -> same
   ref.eq same held key
 
 # The placement hash multiplies words by an odd constant, so equal hashes
 # already identify the same word. Other keys still need structural equality.
-private hm_equal_word edit held key:&word -> same = 1
+fn hm_equal_word edit held key:&word -> same => 1
 
 bind hm_equal<word> hm_equal_word
 
 namespace hm
+  instantiate BufferRoom buffer
 
-instantiate BufferRoom buffer
-
-private probe<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K,V>>, mask edit key:&K -> hash pos, bucket:&Bucket<K,V>@cells ! hash pos
-  invoke hm_digest<K> key hash either
-  expand ScanBuckets
-    invoke hm_equal held key same either
-  fail
+  fn probe<K,V> open in owned_map_core.vive edit cells:&slots<HmBucket<K,V>>, mask edit key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
+    let held:ref<K>
+    invoke hm_digest<K> key hash either
+    expand ScanBuckets
+      invoke hm_equal held key same either
+    fail
 
 namespace map
-
-fn reserve<K,V> edit map, additional
-  with edit map as ..
-    need = cells.len + additional
-    cap = mask +% 1
-    hm_buckets .. ?
-    hm_rehash .. cap ?
-
-fn shrink_to<K,V> edit map, minimum
-  with edit map as ..
-    cap = mask +% 1
-    if hm_live_capacity(cap)? > minimum
-      live = cells.len
-      need = max(live, minimum)
-      cap = 0
+  pub fn reserve<K,V> edit map, additional
+    with edit map as ..
+      need := cells.len + additional
+      cap := mask +% 1
       hm_buckets .. ?
       hm_rehash .. cap ?
 
-fn shrink_to_fit<K,V> edit map
-  invoke shrink_to map 0 ?
+  pub fn shrink_to<K,V> edit map, minimum
+    with edit map as ..
+      cap := mask +% 1
+      if hm_live_capacity(cap)? > minimum
+        live := cells.len
+        need := max(live, minimum)
+        cap = 0
+        hm_buckets .. ?
+        hm_rehash .. cap ?
 
-# The entry owns the map between probing and insertion, so pos stays vacant.
-# A grow relocates the table but retains the key hash and both incoming owners.
+  pub fn shrink_to_fit<K,V> edit map
+    invoke shrink_to map 0 ?
+
 namespace hm
+  # The entry owns the map between probing and insertion, so pos stays vacant.
+  # A grow relocates the table but retains the key hash and both incoming owners.
 
-private insert_at<K,V> open in owned_map_core.vive edit cells mask pos take hash key value ! hash key value
-  hm_reserve_at .. ?
-  let bucket:Bucket<K,V>
-  pack bucket ..
-  if try slots.put(cells, pos, bucket) return
-  unpack bucket ..
-  fail
-
-namespace
+  fn insert_at<K,V> open in owned_map_core.vive edit cells mask pos take hash key value ! hash key value
+    hm_reserve_at .. ?
+    let bucket:HmBucket<K,V>
+    pack bucket ..
+    if try slots.put(cells, pos, bucket) return
+    unpack bucket ..
+    fail
 
 # On an occupied key the policy borrows the resident value and edits the
 # proposal. Refusal returns the key and current proposal without changing
 # the map. A missing key inserts the proposal directly.
-method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
+pub method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
 
-fn map_merge<P,K,V> edit map take key value ! key value
+pub fn map_merge<P,K,V> edit map take key value ! key value
+  let old:ref<V>
   with edit map as ..
-    if try hm_probe(..)
+    if try invoke hm_probe(..)
       old = &bucket.value
       map_merge_values<P,V> old value ?
       drop old, bucket
       slots.exchange_field cells pos value value ?
       drop value, key
       return
-    hm_insert_at .. ?
+    invoke hm_insert_at .. ?
 
-private record ReplaceValue
+pub opaque record ReplaceValue
 
-private replace_value<V> resident:&V, edit proposal:V
+fn replace_value<V> resident:&V, edit proposal:V
 
 bind map_merge_values<ReplaceValue,_> replace_value
 
 namespace map
+  pub fn put<K,V> edit map take key value ! key value
+    invoke map_merge<ReplaceValue,K,V> .. ?
 
-fn put<K,V> edit map take key value ! key value
-  map_merge<ReplaceValue,K,V> .. ?
+  pub fn try_insert<K,V> edit map take key value ! key value
+    with edit map as ..
+      if try invoke hm_probe(..) fail
+      invoke hm_insert_at .. ?
 
-fn try_insert<K,V> edit map take key value ! key value
-  with edit map as ..
-    if try hm_probe(..) fail
-    hm_insert_at .. ?
-
-fn insert_if_absent<K,V> edit map take key value -> inserted ! key value
-  with edit map as ..
-    if try hm_probe(..)
-      drop value, key
-      return 0
-    hm_insert_at .. ?
-    return 1
+  pub fn insert_if_absent<K,V> edit map take key value -> inserted ! key value
+    with edit map as ..
+      if try invoke hm_probe(..)
+        drop value, key
+        return 0
+      invoke hm_insert_at .. ?
+      return 1
 
 # On refusal the map retains the edited resident and discards a fresh value.
-fragment UpdateMapValue table key initial update local ..
+pub fragment UpdateMapValue syntax table syntax key syntax initial syntax update local ..
   query := key
-  if try map_open table query entry item
+  if try invoke map_open table query entry item
     drop(query)
-    accepted = 1
-    if !try update(edit item, ..) then accepted = 0
-    if !try map_close entry item table then fault()
-    guard accepted
+    accepted := 1
+    if !try invoke update(edit item, ..) then accepted = 0
+    if !try invoke map_close entry item table then fault()
+    guard accepted != 0
   else
     using on fail query
     using on fail fresh := initial
     update(edit fresh, ..)?
-    map_insert_if_absent table query fresh inserted ?
+    invoke map_insert_if_absent table query fresh inserted ?
 
-fragment ProbeBucket offered
+pub fragment ProbeBucket syntax offered
   with edit map as ..
-    if try hm_probe(..)
+    if try invoke hm_probe(..)
       selected = bucket.value
       static for item in offered
         drop item
       return
     ..body
 
-# A hit returns the resident value. A miss reuses the probe for insertion.
-fn copy_or_insert<K,V> edit map take key val value -> selected:V ! key
-  expand ProbeBucket [key value]
-    using on fail selected = value
-    using on fail value
-    hm_insert_at .. ?
+namespace map
+  # A hit returns the resident value. A miss reuses the probe for insertion.
+  pub fn copy_or_insert<K,V> edit map take key val value -> selected:V ! key
+    expand ProbeBucket [key value]
+      using on fail selected = value
+      using on fail value
+      invoke hm_insert_at .. ?
 
-# Starting with an empty map, interning alone assigns dense, stable IDs.
-fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
-  value = map.cells.len
-  map_copy_or_insert .. ?
+  # Starting with an empty map, interning alone assigns dense, stable IDs.
+  pub fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
+    value := map.cells.len
+    invoke map_copy_or_insert .. ?
 
-fragment ClaimRow offered
+pub fragment ClaimRow syntax offered
   expand ProbeBucket offered
     position = value = cells.len
     # A prefilled row already has its storage.
     if position == rows.len then hm_room(edit rows)?
     ..body
 
-# The append-only map numbers its keys from zero and each ID indexes rows.
-# A hit consumes key and initial. A new ID stores its key and keeps a
-# prefilled row (dropping initial) or appends initial. Refusal returns both.
-fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
-  expand ClaimRow [key initial]
-    hm_insert_at .. ?
-  if position == rows.len
-    if !try buffer.put rows initial then fault()
-  else drop initial
-  return position
-
-# Reserve both slots before constructing the row or publishing its key.
-fn intern_empty_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> -> selected ! key
-  expand ClaimRow [key]
-    hm_reserve_at .. ?
+namespace map
+  # The append-only map numbers its keys from zero and each ID indexes rows.
+  # A hit consumes key and initial. A new ID stores its key and keeps a
+  # prefilled row (dropping initial) or appends initial. Refusal returns both.
+  pub fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
+    let position value:word
+    expand ClaimRow [key initial]
+      invoke hm_insert_at .. ?
     if position == rows.len
-      initial := EmptyValue<T>()?
       if !try buffer.put rows initial then fault()
-    let fresh:Bucket<K,word>
-    pack fresh ..
-    if !try slots.put cells pos fresh then fault()
-  return position
+    else drop initial
+    return position
 
-namespace
+  # Reserve both slots before constructing the row or publishing its key.
+  pub fn intern_empty_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> -> selected ! key
+    let position value:word
+    expand ClaimRow [key]
+      hm_reserve_at .. ?
+      if position == rows.len
+        initial := EmptyValue<T>()?
+        if !try buffer.put rows initial then fault()
+      let fresh:HmBucket<K,word>
+      pack fresh ..
+      if !try slots.put cells pos fresh then fault()
+    return position
 
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
-private hm_close<K,V> open in owned_map_core.vive edit cells, mask edit hole
-  let bucket:&Bucket<K,V>
-  pos = hole
+fn hm_close<K,V> open in owned_map_core.vive edit cells, mask edit hole
+  let bucket:&HmBucket<K,V>
+  pos := hole
   next:
   pos = pos +% 1 & mask
   slots.borrow bucket cells pos else done
-  home = hm_home<K>(mask bucket.hash)?
+  home := hm_home<K>(mask bucket.hash)?
   guard (hole -% home & mask) < (pos -% home & mask) else next
   slots.move cells pos cells hole else next
   hole = pos
@@ -226,121 +224,117 @@ private hm_close<K,V> open in owned_map_core.vive edit cells, mask edit hole
 
 # Lookup has finished before the exclusive take. Both query forms therefore
 # remove the same resident bucket and close its probe chain exactly once.
-private hm_take_at<K,V> edit map pos -> stored value
+fn hm_take_at<K,V> edit map pos -> stored value
   with edit map as ..
     slots.take cells pos bucket ?
     unpack bucket tag stored value
-    hm_close .. pos either
+    invoke hm_close .. pos either
 
 namespace map_remove
+  pub fn entry<K,V> edit map query -> stored value
+    view := &map
+    invoke hm_lookup view .. ?
+    invoke hm_take_at .. ?
 
-fn entry<K,V> edit map query -> stored value
-  view = &map
-  hm_lookup view .. ?
-  hm_take_at .. ?
-
-fn ref<K,V> edit map query -> value
-  entry .. ?
-  drop(stored)
+  pub fn ref<K,V> edit map query -> value
+    invoke entry .. ?
+    drop(stored)
 
 namespace map
+  pub fn take_entry<K,V> edit map key -> stored, out:V
+    query := &key
+    invoke remove_entry .. out ?
 
-fn take_entry<K,V> edit map key -> stored, out:V
-  query = &key
-  remove_entry .. out ?
-
-fn remove<K,V> edit map key -> out:V
-  query = &key
-  remove_ref .. out ?
+  pub fn remove<K,V> edit map key -> out:V
+    query := &key
+    invoke remove_ref .. out ?
 
 # The ticket keeps the map, its temporary hole, and the original key and hash.
 # The caller exclusively owns the value until close; abandoning the ticket
 # drops the resident key and the rest of the map.
-namespace
 
-private hm_open<K,V> open in owned_map_core.vive take map edit query:K -> entry value ! map, hash pos:word
-  let b:Bucket<K,V>
+fn hm_open<K,V> open in owned_map_core.vive take map edit query:K -> entry value ! map, hash pos:word
+  let b:HmBucket<K,V>
   with edit map as ..
-    hm_probe cells mask query hash pos resident_bucket ?
+    invoke hm_probe cells mask query hash pos resident_bucket ?
     slots.take cells pos b ?
   unpack b tag resident value
   drop(hash)
   pack entry .. tag resident
 
-fn map_open<K,V> take map edit query:K -> entry value ! map
-  hm_open .. ?
+pub fn map_open<K,V> take map edit query:K -> entry value ! map
+  invoke hm_open .. ?
 
-# A hit returns the original value and occupied ticket. A miss keeps the
-# candidate and first vacancy together, without growing or allocating.
 namespace map
+  # A hit returns the original value and occupied ticket. A miss keeps the
+  # candidate and first vacancy together, without growing or allocating.
 
-# The occupied value is already with the caller. Remove the resident key and
-# close the hole in its probe chain before returning the map.
-fn occupied_remove<K,V> take entry -> map key ! entry
-  unpack entry ..
-  with edit map as ..
-    hm_close .. pos either
-
-# The ticket identifies the vacant bucket, so close needs no hash or allocation.
-fn close<K,V> take entry value -> map ! entry value
-  let b:Bucket<K,V>
-  with move entry as .. tag resident
+  # The occupied value is already with the caller. Remove the resident key and
+  # close the hole in its probe chain before returning the map.
+  pub fn occupied_remove<K,V> take entry -> map key ! entry
+    unpack entry ..
     with edit map as ..
-      pack b tag resident value
-      if try slots.put(cells, pos, b) return
-      unpack b tag resident value
-      fail
+      invoke hm_close .. pos either
+
+  # The ticket identifies the vacant bucket, so close needs no hash or allocation.
+  pub fn close<K,V> take entry value -> map ! entry value
+    let b:HmBucket<K,V>
+    with move entry as .. tag resident
+      with edit map as ..
+        pack b tag resident value
+        if try slots.put(cells, pos, b) return
+        unpack b tag resident value
+        fail
 
 namespace hm
+  fn lookup<K,V> open in owned_map_core.vive ..KeyQuery -> pos, bucket:&HmBucket<K,V>@map
+    if try invoke probe(map.cells, map.mask, query, ..) return
+    drop(pos)
+    fail
 
-private lookup<K,V> open in owned_map_core.vive ..KeyQuery -> pos, bucket:&Bucket<K,V>@map
-  if try probe(map.cells, map.mask, query, ..) return
-  drop(pos)
-  fail
+  # Keep ownership here so a fault obligation names the query policy.
+  fn position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
+    let held:ref<K>
+    cells := &map.cells
+    mask := map.mask
+    expand ScanQuery
+    fail
 
-# Keep ownership here so a fault obligation names the query policy.
-private position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
-  cells = &map.cells
-  mask = map.mask
-  expand ScanQuery
-  fail
-
-# Returned references borrow the collection. An independent query may end here.
 namespace map
+  # Returned references borrow the collection. An independent query may end here.
 
-fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
-  hm_lookup .. ?
-  key = &bucket.key
-  value = &bucket.value
+  pub fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
+    invoke hm_lookup .. ?
+    key = &bucket.key
+    value = &bucket.value
 
-fn get<K,V> ..KeyQuery -> value:&V@map
-  get_key_value .. ?
+  pub fn get<K,V> ..KeyQuery -> value:&V@map
+    invoke get_key_value .. ?
 
-# Copy the selected value without retaining a loan on the map.
-fn copy<K,V> ..KeyQuery -> value:V
-  hm_lookup .. ?
-  value = bucket.value
+  # Copy the selected value without retaining a loan on the map.
+  pub fn copy<K,V> ..KeyQuery -> value:V
+    invoke hm_lookup .. ?
+    value = bucket.value
 
-# Querying an ordinary map requires the same digest as its resident key.
-fn get_key_value_by<P,K,V> ..ReadMap ..ByteSearch -> key:&K@map, value:&V@map
-  hash = ByteQuery.digest<P,K>(..)?
-  hm_probe_by map.cells map.mask .. ?
-  key = &bucket.key
-  value = &bucket.value
+  # Querying an ordinary map requires the same digest as its resident key.
+  pub fn get_key_value_by<P,K,V> ..ReadMap ..ByteSearch -> key:&K@map, value:&V@map
+    hash := ByteQuery.digest<P,K>(..)?
+    invoke hm_probe_by map.cells map.mask .. ?
+    key = &bucket.key
+    value = &bucket.value
 
-fn remove_entry_by<P,K,V> edit map ..ByteSearch -> stored value
-  hash = ByteQuery.digest<P,K>(..)?
-  hm_position_by .. ?
-  hm_take_at .. ?
+  pub fn remove_entry_by<P,K,V> edit map ..ByteSearch -> stored value
+    hash := ByteQuery.digest<P,K>(..)?
+    invoke hm_position_by .. ?
+    invoke hm_take_at .. ?
 
-namespace
 # A miss succeeds with found = 0. On either callback outcome all three
 # arguments keep their edits. Only the value is lent out of the bucket.
-method map_edit_value<A,S,V>(item:V state:S args:A) ok = err =
+pub method map_edit_value<A,S,V>(item:V state:S args:A) ok = err =
 
-fn map_edit<K,V,S,A> edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A -> found:word
+pub fn map_edit<K,V,S,A> edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A -> found:word
   with edit map as ..
-    if try hm_probe(..)
+    if try invoke hm_probe(..)
       edit cells[pos] as bucket?
         invoke map_edit_value bucket.value state args ?
       return 1

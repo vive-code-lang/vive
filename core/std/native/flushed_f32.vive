@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../flushed_f32.vive
+import std.flushed_f32 (f32_add_flushed_inputs, f32_bits_mul_then_add_flush)
+import std.ambient_f32 (ambient_f32_add, ambient_f32_mul)
+import std.ieee_bits (f32_bits_canonical)
 
-interface F32RowWorker
+pub interface F32RowWorker
   fn visit(edit worker:Self, edit output:mutbytes, left:bytes, right:bytes)
 
 # Admission runs the worker once and returns its outcome in worked.
-pub extern c noescape ambient flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
+pub extern c noescape ambient fn flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
 
 # Resume in software only when the provider declines to enter the worker.
-fragment TryFlushed driver
+pub fragment TryFlushed syntax driver
   let worked
   if try driver(..)
     drop(worker)
@@ -18,7 +20,7 @@ fragment TryFlushed driver
 
 # Kernel reads and writes the three views, using its supplied update
 # for all floating arithmetic. The software update defines both exits.
-family FlushedProductRows(name, Kernel)
+pub family FlushedProductRows(name, Kernel)
   private {name}_product prior left right =>
     a b := f32.from_bits(each [left right])?
     product := ambient_f32_mul(a b)?
@@ -30,27 +32,27 @@ family FlushedProductRows(name, Kernel)
     result := ambient_f32_mul(sum unit)?
     return f32_bits_canonical(result.bits)
 
-  private fn {name}_native edit dst:mutbytes x y:bytes
+  fn {name}_native edit dst:mutbytes x y:bytes
     expand Kernel dst x y {name}_product
 
-  fn name edit dst:mutbytes x y:bytes
+  pub fn name edit dst:mutbytes x y:bytes
     worker:F32RowWorker := fn
       return {name}_native(edit output, left right)?
     expand TryFlushed flushed_input_rows
     expand Kernel dst x y f32_bits_mul_then_add_flush
 
-interface F32InputWorker
+pub interface F32InputWorker
   fn visit(edit worker:Self, edit output:mutbytes, input:bytes)
 
-pub extern c noescape ambient flushed_input_row<W>(edit worker:W, edit dst:mutbytes, src:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32InputWorker.visit<W>(worker, dst, src)
+pub extern c noescape ambient fn flushed_input_row<W>(edit worker:W, edit dst:mutbytes, src:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32InputWorker.visit<W>(worker, dst, src)
 
 # Kernel takes the shape, an editable result, a source view and a typed
 # addition. Each addition flushes subnormal operands before rounding.
-family FlushedAddRows(name, Kernel, Shape)
-  private fn {name}_native edit dst:mutbytes src:bytes
+pub family FlushedAddRows(name, Kernel, Shape)
+  fn {name}_native edit dst:mutbytes src:bytes
     expand Kernel Shape dst src ambient_f32_add
 
-  fn name edit dst:mutbytes src:bytes
+  pub fn name edit dst:mutbytes src:bytes
     worker:F32InputWorker := fn
       return {name}_native(edit output, input)?
     expand TryFlushed flushed_input_row

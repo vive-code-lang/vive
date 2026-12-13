@@ -1,0 +1,108 @@
+"""Keep draft associated types in the order fixed by their interface."""
+from itertools import groupby
+
+from . import signatures
+
+
+def _arguments(src, protocol, body, implementing):
+    fields = [row for row in body if row[0].text == "type"]
+    if not fields:
+        return
+    args = {row[1].text: "".join(t.text for t in row[3:]) if implementing else row[1].text
+            for row in fields}
+    names = list(args)
+    if implementing and len(set(args.values())) > 1:
+        # An impl can bind the fields in any order. The imported signatures
+        # already carry the defining interface's ordered parameter list.
+        workers = {protocol.text + "_" + row[0].text for row in body if row[0].text != "type"}
+        orders = {tuple(s["type_params"][1:]) for s in src.signatures
+                  if s["name"].rsplit(".", 1)[-1] in workers and s["type_params"][:1] == ["Self"]
+                  and set(s["type_params"][1:]) == args.keys()}
+        if len(orders) != 1:
+            src.review(protocol.start, "order these types as declared by the interface")
+            return
+        names = orders.pop()
+    suffix = "<" + ", ".join(args[n] for n in names) + ">"
+    start, end = protocol.start, protocol.end
+    src.replace(start, end, lambda render: render(start, end) + suffix)
+    for row in fields:
+        left, right = row[0].start, row[-1].end
+        if not src.braced and src.text[right:right + 1] == "\n":
+            left, right = src.offset(row[0].line), right + 1
+        src.replace(left, right, "")
+
+
+def _members(src, head, body):
+    implementing = head[0].text == "impl"
+    name = (next(i for i, t in enumerate(head) if t.text == "for") - 1) if implementing else 1
+    _arguments(src, head[name], body, implementing)
+    if implementing:
+        return
+    choices = signatures._selections(src) if src.braced else {}
+    for row in body:
+        if row[0].text == "type":
+            continue
+        explicit = row[0].text == "fn"
+        if not explicit:
+            src.replace(row[0].start, row[0].start, "fn ")
+        if src.braced:
+            spelling = row[int(explicit)]
+            selected = choices.get(spelling.start, set())
+            signatures._result(src, signatures.Header("method", spelling.text, False, False,
+                                                       row, [], selected))
+
+
+def braced(src, tokens):
+    first = int(tokens[0].text in ("private", "pub"))
+    start = next(i for i, t in enumerate(tokens) if t.text == "{")
+    end = -2 if tokens[-1].text == ";" else -1
+    body = [list(group) for member, group in groupby(tokens[start + 1:end], key=lambda t: t.text != ";")
+            if member]
+    _members(src, tokens[first:start], body)
+
+
+def _closed(src, head, body, indent):
+    kind, name, _, *contract = head
+    for row in body:
+        depth = 0
+        for i, token in enumerate(row):
+            depth += token.text.count("<") - token.text.count(">")
+            if depth == 0 and token.text == ":":
+                src.replace(token.start, token.start, " value")
+            elif depth == 0 and token.text in (",", ";"):
+                src.replace(token.start, token.end, " | " if i + 1 < len(row) else "")
+    end = src.text.find("\n", body[-1][-1].end)
+    if end < 0:
+        end = len(src.text)
+
+    def variant(render):
+        target = render(name.start, name.end)
+        spec = render(contract[0].start, contract[-1].end)
+        cases = render(contract[-1].end, end)
+        return f"variant {target}{cases}\n{indent}impl {spec} for {target}"
+
+    src.replace(kind.start, end, variant)
+
+
+def rewrite(src):
+    rows = [list(group) for _, group in groupby(src.tokens, key=lambda t: t.line)]
+    i = 0
+    while i < len(rows):
+        first = rows[i][0]
+        head = rows[i][int(first.text in ("pub", "private")):]
+        i += 1
+        if len(head) < 2 or head[0].text not in ("interface", "dynamic", "impl") or head[1].text == ":":
+            continue
+        start = i
+        while i < len(rows) and rows[i][0].column > first.column:
+            i += 1
+        body = rows[start:i]
+        if first.text == "private":
+            src.replace(first.start, head[0].start, "")
+        elif first.text != "pub" and head[0].text != "impl":
+            src.replace(first.start, first.start, "pub ")
+        if head[0].text == "dynamic" and len(head) > 2 and head[2].text == "=":
+            if body:
+                _closed(src, head, body, src.text[src.offset(first.line):first.start])
+        else:
+            _members(src, head, body)

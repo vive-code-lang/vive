@@ -1,39 +1,44 @@
 # A bounded split has no reverse-next operation. These markers carry no data.
-private record SplitBothEnds
-private record SplitAtMost
-private record SplitBounds first end left reverse capped:word
-private record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
-private record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position back matched:word
-private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index back:word
+pub opaque record SplitBothEnds
+pub opaque record SplitAtMost
+pub opaque record SplitBounds first end left reverse capped:word
+pub opaque record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
+pub opaque record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position back matched:word
+pub opaque record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index back:word
 
 places: word
 
 places it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
 places needle:ref<T> data:slice<T> part:slice<T>@data
 
-private fn split_open<T,D> edit data, limit rev cap -> it
+fn split_open<T,D> edit data, limit rev cap -> it
   let bounds:SplitBounds
-  first = 0
-  end = data.len
+  first := 0
+  end := data.len
+  let capped left reverse:word
   left, reverse, capped = limit, rev, cap
   pack bounds ..
   pack it bounds
 
 static for (kind, value) in [(split, 0), (rsplit, 1)]
-  fn slice_{kind}<T> edit data -> it:SliceSplit<T,SplitBothEnds>@data
+  pub fn slice_{kind}<T> edit data -> it:SliceSplit<T,SplitBothEnds>@data
+    let capped live reverse:word
     live, reverse, capped = 1, value, 0
-    split_open data live reverse capped it?
+    invoke split_open data live reverse capped it?
 
-fn slice_splitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
+pub fn slice_splitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
+  let no yes:word
   yes, no = 1, 0
-  split_open .. no yes it ?
+  invoke split_open .. no yes it ?
 
-fn slice_rsplitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
+pub fn slice_rsplitn<T> edit data, limit -> it:SliceSplit<T,SplitAtMost>@data
+  let capped reverse:word
   capped = reverse = 1
-  split_open .. reverse capped it ?
+  invoke split_open .. reverse capped it ?
 
-private fn split_scan<T,D> data take it, other -> scan ! it
+fn split_scan<T,D> data take it, other -> scan ! it
   let first end left reverse capped
+  let back pos matched:word
   with move it as ..
     unpack bounds ..
     if left != 0
@@ -47,123 +52,124 @@ private fn split_scan<T,D> data take it, other -> scan ! it
     fail
 
 namespace slice_split
+  pub fn next<T,D> edit data take it -> scan ! it
+    invoke split_scan .. 0 scan ?
 
-fn next<T,D> edit data take it -> scan ! it
-  split_scan .. 0 scan ?
+  pub fn next_back<T> edit data take it:SliceSplit<T,SplitBothEnds>@data -> scan:SplitScan<T,SplitBothEnds>@data ! it
+    invoke split_scan .. 1 scan ?
 
-fn next_back<T> edit data take it:SliceSplit<T,SplitBothEnds>@data -> scan:SplitScan<T,SplitBothEnds>@data ! it
-  split_scan .. 1 scan ?
-
-arithmetic wrapping
-
-# A predicate can only answer a probe obtained for the same slice. At the
-# last bounded output or the end of the search, finish returns the remainder.
-fn probe<T,D> edit data take scan -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
-  let first end left reverse capped
-  with move scan as bounds pos ..
-    unpack bounds ..
-    on fail goto ready
-    guard matched != 1
-    select.eq last left 1 capped 0
-    guard last != 1
-    select.nz limit back first end
-    guard pos != limit
-    previous = pos - 1
-    select.nz i back previous pos
-    slice.get item data i ?
-    pack bounds ..
-    pack probe bounds i back
-    return
-    ready:
-    pack bounds ..
-    fail
-
-fn answer<T,D> data take probe:SplitProbe<T,D>@data yes -> scan ! probe
-  unpack probe bounds i back
-  after = i + 1
-  select.nz pos back i after
-  select.nz matched yes 1 0
-  select.eq pos matched 1 i pos
-  pack scan bounds pos ..
-
-fn finish<T,D> edit data take scan -> it, part ! scan
-  let first end left reverse capped
-  with move scan as bounds pos ..
-    unpack bounds ..
-    if matched != 1
+namespace slice_split
+  arithmetic wrapping
+  # A predicate can only answer a probe obtained for the same slice. At the
+  # last bounded output or the end of the search, finish returns the remainder.
+  pub fn probe<T,D> edit data take scan -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
+    let first end left reverse capped
+    with move scan as bounds pos ..
+      unpack bounds ..
+      on fail goto ready
+      guard matched != 1
       select.eq last left 1 capped 0
-      if last != 1
-        select.nz limit back first end
-        guard pos == limit else pending
-      start, stop, next_first, next_end, next_left = first, end, end, end, 0
-      goto open
-    after = pos + 1
-    select.nz start back after first
-    select.nz stop back end pos
-    select.nz next_first back first after
-    select.nz next_end back pos end
-    next_left = left - capped
-    open:
-    len = stop - start
-    slice.open part data start len else pending
-    pack bounds next_first next_end next_left ..
-    pack it bounds
-    return
-    pending:
-    pack bounds ..
-    fail
+      guard last != 1
+      select.nz limit back first end
+      guard pos != limit
+      previous := pos - 1
+      select.nz i back previous pos
+      slice.get item data i ?
+      pack bounds ..
+      pack probe bounds i back
+      return
+      ready:
+      pack bounds ..
+      fail
 
-# A fixed borrowed key can be compared directly through the inner loop. The
-# common finish operation still creates the borrowed subslice and updates bounds.
+  pub fn answer<T,D> data take probe:SplitProbe<T,D>@data yes -> scan ! probe
+    unpack probe bounds i back
+    after := i + 1
+    select.nz pos back i after
+    select.nz matched yes 1 0
+    select.eq pos matched 1 i pos
+    pack scan bounds pos ..
+
+  pub fn finish<T,D> edit data take scan -> it, part ! scan
+    let first end left reverse capped
+    let last limit next_end next_first next_left start stop:word
+    with move scan as bounds pos ..
+      unpack bounds ..
+      if matched != 1
+        select.eq last left 1 capped 0
+        if last != 1
+          select.nz limit back first end
+          guard pos == limit else pending
+        start, stop, next_first, next_end, next_left = first, end, end, end, 0
+        goto open
+      after := pos + 1
+      select.nz start back after first
+      select.nz stop back end pos
+      select.nz next_first back first after
+      select.nz next_end back pos end
+      next_left = left - capped
+      open:
+      len := stop - start
+      slice.open part data start len else pending
+      pack bounds next_first next_end next_left ..
+      pack it bounds
+      return
+      pending:
+      pack bounds ..
+      fail
+
 namespace
+  arithmetic wrapping
+  # A fixed borrowed key can be compared directly through the inner loop. The
+  # common finish operation still creates the borrowed subslice and updates bounds.
 
-private fn split_equal_part<T,D> edit data it needle, other -> part
-  let scan, resident:ref<T>, window:slice<T>
-  unpack it bounds
-  unpack bounds ..
-  guard left != 0 else refused
-  back = reverse ^ other
-  select.nz pos back end first
-  select.eq last left 1 capped 0
-  matched = 0
-  guard last != 1 else finish
-  guard back == 0 else tail
-  slice.open window data 0 end else refused
-  front:
-  slice.get resident window pos else leave_window
-  ref.eq matched resident needle
-  drop(resident)
-  guard matched == 0 else leave_window
-  pos++
-  goto front
-  leave_window:
-  drop(window)
-  goto finish
-  tail:
-  guard first < pos else finish
-  pos--
-  slice.get resident data pos else refused
-  ref.eq matched resident needle
-  drop(resident)
-  guard matched != 0 else tail
-  finish:
-  pack bounds ..
-  pack scan bounds pos ..
-  slice_split_finish .. else restore
-  return
-  restore:
-  unpack scan bounds pos ..
-  pack it bounds
-  fail
-  refused:
-  pack bounds ..
-  pack it bounds
-  fail
+  fn split_equal_part<T,D> edit data it needle, other -> part
+    let scan, resident:ref<T>, window:slice<T>
+    unpack it bounds
+    unpack bounds ..
+    guard left != 0 else refused
+    back := reverse ^ other
+    select.nz pos back end first
+    select.eq last left 1 capped 0
+    matched := 0
+    guard last != 1 else finish
+    guard back == 0 else tail
+    slice.open window data 0 end else refused
+    front:
+    slice.get resident window pos else leave_window
+    ref.eq matched resident needle
+    drop(resident)
+    guard matched == 0 else leave_window
+    pos++
+    goto front
+    leave_window:
+    drop(window)
+    goto finish
+    tail:
+    guard first < pos else finish
+    pos--
+    slice.get resident data pos else refused
+    ref.eq matched resident needle
+    drop(resident)
+    guard matched != 0 else tail
+    finish:
+    pack bounds ..
+    pack scan bounds pos ..
+    invoke slice_split_finish .. else restore
+    return
+    restore:
+    unpack scan bounds pos ..
+    pack it bounds
+    fail
+    refused:
+    pack bounds ..
+    pack it bounds
+    fail
 
 namespace slice_split_next
+  arithmetic wrapping
+  pub fn equal<T,D> edit data it needle -> part
+    invoke split_equal_part .. 0 part ?
 
-fn equal<T,D> edit data it needle -> part
-  split_equal_part .. 0 part ?
-
-fn back_equal<T> edit data edit it:SliceSplit<T,SplitBothEnds>@data edit needle -> part
-  split_equal_part .. 1 part ?
+  pub fn back_equal<T> edit data edit it:SliceSplit<T,SplitBothEnds>@data edit needle -> part
+    invoke split_equal_part .. 1 part ?

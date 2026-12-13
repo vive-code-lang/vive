@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Five chaining words and the last sixteen schedule words are observable.
-private asm fn sha1_resident edit block:mutbytes
+asm fn sha1_resident edit block:mutbytes
   target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA1.sha2 __AARCH64EL__
   clobber x9 x10 v[0..8] v[16..19]
   | ldr q0, [%[block]]
@@ -137,5 +137,5 @@ private asm fn sha1_resident edit block:mutbytes
   | 9:
 end
 
-fn sha1_try_resident(edit context:mutbytes)
+pub fn sha1_try_resident(edit context:mutbytes)
   invoke sha1_resident context[0,92] ?

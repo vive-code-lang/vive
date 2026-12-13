@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_layouts.vive
+import std.byte_layouts (LECells)
 
-fragment LookupCells src table dst cell n local i key
+pub fragment LookupCells syntax src syntax table syntax dst syntax cell syntax n local i key
   for i, key in src
-    dst.cell[i * n] = table.cell[key * n]
+    dst.{cell}[@i * n] = table.{cell}[@key * n]
 
-family ByteLookups Packed
+pub family ByteLookups Packed
   # Apply one row without retrying the grid provider.
-  private fn lookup_row src table:bytes width:word edit dst:mutbytes
+  fn lookup_row src table:bytes width:word edit dst:mutbytes
     if width == 1
       byte_translate(..)?
       return
@@ -20,23 +20,24 @@ family ByteLookups Packed
 
   # Select one little-endian cell per input byte. A short table or
   # output preserves the prefix up to the first unavailable cell.
-  fn byte_lookup(src table:bytes, width:word, edit dst:mutbytes)
+  pub fn byte_lookup(src table:bytes, width:word, edit dst:mutbytes)
+    let count:word
     static if Packed
       if width != 1
         count = src.len
-        if try translate_row_blocks(.., rows: 1, pitch: 0) return
+        if try invoke translate_row_blocks(.., rows: 1, pitch: 0) return
     lookup_row(..)?
 
   # Source rows have count byte indices and a byte pitch. Output rows
   # of count cells are packed consecutively.
-  fn byte_lookup_rows(src table:bytes, width rows count pitch:word, edit dst:mutbytes)
-    if !rows || !count return
-    if try translate_row_blocks(..) return
-    size = count * width
+  pub fn byte_lookup_rows(src table:bytes, width rows count pitch:word, edit dst:mutbytes)
+    if rows == 0 || count == 0 return
+    if try invoke translate_row_blocks(..) return
+    size := count * width
     if rows == 1 || (pitch == count && rows <= dst.len / size)
       lookup_row(src[0,rows * count], table, width, edit dst[0,rows * size])?
       return
-    offset = 0
+    offset := 0
     for row in ..rows
       let lane:bytes
       bytes.window lane src 0 count pitch rows row ?

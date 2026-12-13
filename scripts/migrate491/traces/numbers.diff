@@ -66,7 +66,13 @@
 +  return (l,r)
  
  def Evaluator.operands (eval : Evaluator) (args : Array Expr)
-@@ -226,4 +228,6 @@
+@@ -136,4 +138,5 @@
+       let types ← args.mapM (bindingHint true)
+       let peer? := types.find? (← get).shapes.canBeNegative
++      if peer?.isNone then Numbers.interval args types
+       let capture := fun (i : Nat) => do
+         let dst ← freshSlot (intervalType peer? args[i]! types[i]!)
+@@ -226,4 +229,6 @@
    unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
    if let .call {text := "if word", ..} #[test, yes, no] := e then
 +    Numbers.checkedArm yes (← bindingHint true yes) target

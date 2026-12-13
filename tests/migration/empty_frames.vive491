@@ -1,0 +1,10 @@
+fn check(n:word)
+  guard n == 9
+fn idle()
+  return
+fn add(x:word) -> y:word => x + 8
+fn via(n:word) -> out:word
+  parallel check() | idle()?
+  invoke add()?
+fn main():word
+  return via(9)?

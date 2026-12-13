@@ -1,10 +1,13 @@
-import utf8_view.vive
+import std.utf8_view
+import std.utf16_unit (Utf16Unit, utf16_unit_read)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word)
+import std.utf8 (Utf8String, utf8_string_push, utf8_string_with_capacity)
 
 places: word
 
 places text:Utf8String data:slice<Utf16Unit>
 
-private fn read_utf16_unit edit data val index -> value
+fn read_utf16_unit edit data val index -> value
   let unit:ref<Utf16Unit>
   if try slice.get(unit, data, index)
     if try invoke utf16_unit_read(unit, value)
@@ -15,20 +18,20 @@ private fn read_utf16_unit edit data val index -> value
 
 arithmetic wrapping
 
-private fn decode_utf16 edit data val lossy -> text
+fn decode_utf16 edit data val lossy -> text
   let first, scalar:Utf8Scalar
-  n = data.len
-  utf8_string_with_capacity n text ?
-  i = 0
+  n := data.len
+  invoke utf8_string_with_capacity n text ?
+  i := 0
   while i < n
-    read_utf16_unit data i first else failed
+    invoke read_utf16_unit data i first else failed
     i++
     guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
-    read_utf16_unit data i second else malformed
+    invoke read_utf16_unit data i second else malformed
     guard second >= 56320, 57343 >= second else unpaired
     i++
-    value = first - 55296 << 10
+    value := first - 55296 << 10
     second -= 56320
     value = value + second + 65536
     drop(second)
@@ -43,8 +46,8 @@ private fn decode_utf16 edit data val lossy -> text
     value = first
     emit:
     drop(first)
-    utf8_scalar_from_word .. else failed
-    utf8_string_push .. else drop_scalar
+    invoke utf8_scalar_from_word .. else failed
+    invoke utf8_string_push .. else drop_scalar
     drop(scalar)
   return
   drop_scalar:
@@ -54,6 +57,6 @@ private fn decode_utf16 edit data val lossy -> text
   fail
 
 static for (operation, value) in [(utf8_string_from_utf16, 0), (utf8_string_from_utf16_lossy, 1)]
-  fn operation edit data -> text
-    lossy = value
-    decode_utf16 .. ?
+  pub fn operation edit data -> text
+    lossy := value
+    invoke decode_utf16 .. ?

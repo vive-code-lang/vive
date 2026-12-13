@@ -1,65 +1,71 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports bfloat16_bits byte_layouts strided_range
+import std.bfloat16_bits (bf16_bits_to_f32_flush_bits, f32_bits_to_bf16_flush_bits)
+import std.byte_layouts (LE32)
+import std.strided_range (SplitWordPairs)
 
 # A word provider consumes a positive multiple of its group size in
 # bytes. Both entry points take a prepared fill or shift in 'control'.
-fragment BfloatGroup Providers mode
+pub fragment BfloatGroup syntax Providers syntax mode
   static for leaf group in Providers
-    if dst.len && dst.len % group == 0
-      if try {leaf}_{mode}(..) return
+    if dst.len != 0 && dst.len % group == 0
+      if try invoke {leaf}_{mode}(..) return
 
-fragment BoxBfloat source Providers mode
-  guard !(dst.len & 3), upper <= 65535
+pub fragment BoxBfloat syntax source syntax Providers syntax mode
+  guard (dst.len & 3) == 0, upper <= 65535
   control = upper << 16
   expand BfloatGroup ..
   for i in ..(dst.len >> 2)
     bits = f32_bits_to_bf16_flush_bits(source.LE32[i])?
     dst.LE32[i] = (bits | control) & u32.max
 
-fragment SelectBfloat source Providers mode
-  guard !(dst.len & 3), half <= 1
+pub fragment SelectBfloat syntax source syntax Providers syntax mode
+  guard (dst.len & 3) == 0, half <= 1
   right = half << 4
   control = 16 - right
   expand BfloatGroup ..
   for i, x in source.LE32
     dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)?
 
-family BfloatLayouts Boxes Selectors Joins Splits
+pub family BfloatLayouts Boxes Selectors Joins Splits
   static for op arg kernel providers in [f32_to_bf16_flush_words upper BoxBfloat Boxes, bf16_to_f32_flush_words half SelectBfloat Selectors]
-    fn op edit dst:mutbytes src:bytes arg:word
+    pub fn op edit dst:mutbytes src:bytes {arg}:word
+      let bits control right:word
       guard dst.len == src.len
       expand kernel src providers read
 
-    fn {op}_inplace edit dst:mutbytes arg:word
+    pub fn {op}_inplace edit dst:mutbytes {arg}:word
+      let bits control right:word
       expand kernel dst providers edit
 
-  private join_row edit dst:mutbytes low high:bytes
+  fn join_row edit dst:mutbytes low high:bytes
     for i, x in low.LE32
-      a = f32_bits_to_bf16_flush_bits(x)?
-      b = f32_bits_to_bf16_flush_bits(high.LE32[i])?
+      a := f32_bits_to_bf16_flush_bits(x)?
+      b := f32_bits_to_bf16_flush_bits(high.LE32[i])?
       dst.LE32[i] = a | (b <<% 16)
 
   # Each packed row reads 'columns' inputs from each of two planes.
   # Their row starts advance by 'pitch' bytes, including overlapping rows.
-  fn f32_to_bf16_flush_pairs edit dst:mutbytes low high:bytes columns pitch:word
-    line = columns * 4
-    guard line && dst.len % line == 0
-    if !dst.len return
-    rows = dst.len / line
-    total = (rows - 1) * pitch + line
+  pub fn f32_to_bf16_flush_pairs edit dst:mutbytes low high:bytes columns pitch:word
+    line := columns * 4
+    guard line != 0 && dst.len % line == 0
+    if dst.len == 0 return
+    rows := dst.len / line
+    total := (rows - 1) * pitch + line
     guard low.len >= total, high.len >= total
+    let skip:word
     static for leaf group in Joins
       if line % group == 0
         skip = pitch -% line
-        if try leaf(..) return
+        if try invoke leaf(..) return
     for row in ..rows
-      at = row *% pitch
-      out = row *% line
+      at := row *% pitch
+      out := row *% line
       invoke join_row dst[out,line] low[at,line] high[at,line] ?
 
   # Each row of pairs expands to adjacent rows of low and high values.
-  fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
+  pub fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
+    let at line out:word
     expand SplitWordPairs Splits line at out
-      next = out +% line
+      next := out +% line
       invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?
       invoke bf16_to_f32_flush_words dst[next,line] src[at,line] 1 ?

@@ -13,7 +13,7 @@ places: word
 signature ConvertBits bits -> result
 signature X87Part low high -> part
 
-private asm fn machine_f32_trunc_i32:ConvertBits
+asm fn machine_f32_trunc_i32:ConvertBits
   target aarch64
   clobber v16
   | fmov s16, %w[bits]
@@ -30,7 +30,7 @@ private asm fn machine_f32_trunc_i32:ConvertBits
   | fcvt.w.s %[result], ft0, rtz
 end
 
-private asm fn machine_f32_trunc_i64:ConvertBits
+asm fn machine_f32_trunc_i64:ConvertBits
   target aarch64
   clobber v16
   | fmov s16, %w[bits]
@@ -41,7 +41,7 @@ private asm fn machine_f32_trunc_i64:ConvertBits
   | cvttss2si %%xmm0, %[result]
 end
 
-private asm fn machine_f32_rint_i64:ConvertBits
+asm fn machine_f32_rint_i64:ConvertBits
   target aarch64
   clobber v16
   | fmov s16, %w[bits]
@@ -53,7 +53,7 @@ private asm fn machine_f32_rint_i64:ConvertBits
   | cvtss2si %%xmm0, %[result]
 end
 
-private asm fn machine_f64_trunc_i32:ConvertBits
+asm fn machine_f64_trunc_i32:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -66,7 +66,7 @@ private asm fn machine_f64_trunc_i32:ConvertBits
   | movslq %k[result], %[result]
 end
 
-private asm fn machine_f64_trunc_i64:ConvertBits
+asm fn machine_f64_trunc_i64:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -80,7 +80,7 @@ end
 # The baseline SSE2 conversion of two adjacent unsigned words executes
 # both signed conversions around 2^31. Its exceptional result and flags
 # can differ from truncating two scalar 64-bit results to a word.
-private asm fn machine_f64_trunc_u32:ConvertBits
+asm fn machine_f64_trunc_u32:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -131,7 +131,7 @@ private asm fn machine_f64_trunc_u32:ConvertBits
   | 2:
   | .set pop
 end
-private asm fn narrow_f64_trunc_u32 low high -> result
+asm fn narrow_f64_trunc_u32 low high -> result
   target __riscv __ILP32__ __riscv_d
   clobber ft0
   | addi sp, sp, -16
@@ -159,7 +159,7 @@ private asm fn narrow_f64_trunc_u32 low high -> result
   | pxor %%xmm1, %%xmm0
   | movd %%xmm0, %k[result]
 end
-private asm fn packed_f64x2_trunc_u32 a b -> pair
+asm fn packed_f64x2_trunc_u32 a b -> pair
   target x86_64 __AVX512F__
   clobber xmm0 xmm1
   | vmovq %[a], %%xmm0
@@ -191,7 +191,7 @@ end
 # Unsigned conversion follows FCVTZU on AArch64. Baseline x86 performs
 # both signed conversions around 2^63, including their sticky flags. A
 # translation unit targeting AVX-512F has a single unsigned instruction.
-private asm fn machine_f64_trunc_u64:ConvertBits
+asm fn machine_f64_trunc_u64:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -264,7 +264,7 @@ end
 
 # i386 converts through the x87 control word. The two word outputs use
 # separate register pairs on this 32-bit ABI.
-fragment I386Unsigned()
+pub fragment I386Unsigned()
   | subl $24, %%esp
   | movl %k[low], (%%esp)
   | movl %k[high], 4(%%esp)
@@ -288,7 +288,7 @@ fragment I386Unsigned()
   | movl 20(%%esp), %k[part]
   | xorl %k[part], 4(%%esp)
 
-private asm fn unsigned_x87_low:X87Part
+asm fn unsigned_x87_low:X87Part
   target __i386__ __SSE2__
   clobber st xmm0
   expand I386Unsigned()
@@ -296,7 +296,7 @@ private asm fn unsigned_x87_low:X87Part
   | addl $24, %%esp
 end
 
-private asm fn unsigned_x87_high:X87Part
+asm fn unsigned_x87_high:X87Part
   target __i386__ __SSE2__
   clobber st xmm0
   expand I386Unsigned()
@@ -306,7 +306,7 @@ end
 
 # The Arm soft-float ABI maps NaN to zero. RV32 compiler-rt saturates
 # positive NaNs to the maximum and negative NaNs to zero.
-private asm fn software_unsigned_nan() -> upper
+asm fn software_unsigned_nan() -> upper
   target __arm__ __ARM_EABI__
   | mov %Q[upper], #0
   | mov %R[upper], #0
@@ -314,7 +314,7 @@ private asm fn software_unsigned_nan() -> upper
   | li %[upper], 1
 end
 
-private asm fn machine_f64_rint_i64:ConvertBits
+asm fn machine_f64_rint_i64:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -340,14 +340,14 @@ private asm fn machine_f64_rint_i64:ConvertBits
   | dmfc1 %[result], $f0
 end
 
-fragment X87Rint()
+pub fragment X87Rint()
   | subl $8, %%esp
   | movl %k[low], (%%esp)
   | movl %k[high], 4(%%esp)
   | fldl (%%esp)
   | fistpll (%%esp)
 
-private asm fn rint_x87_low:X87Part
+asm fn rint_x87_low:X87Part
   target __i386__ __SSE2__
   clobber st
   expand X87Rint()
@@ -355,7 +355,7 @@ private asm fn rint_x87_low:X87Part
   | addl $8, %%esp
 end
 
-private asm fn rint_x87_high:X87Part
+asm fn rint_x87_high:X87Part
   target __i386__ __SSE2__
   clobber st
   expand X87Rint()
@@ -365,7 +365,7 @@ end
 
 # The hard- and soft-float Arm ABIs raise invalid when llrint overflows.
 # The RV32 soft integer conversion saturates without changing floating flags.
-private asm fn software_round_flags() -> invalid
+asm fn software_round_flags() -> invalid
   target __arm__ __ARM_FP __ARM_EABI__
   | mov %Q[invalid], #1
   | mov %R[invalid], #0
@@ -373,14 +373,14 @@ private asm fn software_round_flags() -> invalid
   | li %[invalid], 0
 end
 
-private asm fn arm_signal_invalid zero
+asm fn arm_signal_invalid zero
   target __arm__ __ARM_FP __ARM_EABI__
   clobber s0
   | vmov s0, %Q[zero]
   | vdiv.f32 s0, s0, s0
 end
 
-private asm fn machine_f64_floor_i64:ConvertBits
+asm fn machine_f64_floor_i64:ConvertBits
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -393,70 +393,72 @@ private asm fn machine_f64_floor_i64:ConvertBits
 end
 
 static for F in [f32, f64]
-  private ambient checked_{F}_i32 F.trunc_i32
-  private ambient checked_{F}_i64 F.trunc_i64
-  private ambient rounded_{F} F.rint
+  ambient fn checked_{F}_i32 = F.trunc_i32
+  ambient fn checked_{F}_i64 = F.trunc_i64
+  ambient fn rounded_{F} = F.rint
 
   # Decode the integer part of a finite nonnegative IEEE magnitude known to fit.
-  private fn integral_magnitude_{F} mag -> whole
+  fn integral_magnitude_{F} mag -> whole
     static unit := 1 << F.fraction_bits
     static integral := F.exponent_bias + F.fraction_bits
-    exponent = mag >> F.fraction_bits
+    exponent := mag >> F.fraction_bits
     if exponent < F.exponent_bias return 0
-    significand = (mag & (unit - 1)) | unit
+    significand := (mag & (unit - 1)) | unit
     if exponent < integral return significand >> (integral - exponent)
     return significand << (exponent - integral)
 
   # Round in the original precision. The remaining significand is an exact
   # integer, so reconstruct it directly without a second floating conversion.
-  private fn software_rint_{F} value:F bits invalid -> result
+  fn software_rint_{F} value:F bits invalid -> result
     static mask := F.msb_mask - 1
-    sign = bits >> (F.bit_width - 1)
-    mag = bits & mask
-    limit = (F.exponent_bias + 63) << F.fraction_bits
+    sign := bits >> (F.bit_width - 1)
+    mag := bits & mask
+    limit := (F.exponent_bias + 63) << F.fraction_bits
     if mag >= limit
-      if mag == limit && sign return i64.min.bits
-      if invalid & 1
+      if mag == limit && sign != 0 return i64.min.bits
+      if invalid & 1 != 0
         invoke arm_signal_invalid 0 ?
-      if sign return i64.min.bits
+      if sign != 0 return i64.min.bits
       return i64.max
     if mag < ((F.exponent_bias + F.fraction_bits) << F.fraction_bits)
       let rounded:F
       invoke rounded_{F} value rounded ?
       mag = rounded.bits & mask
-    whole = integral_magnitude_{F}(mag)?
-    if sign return 0 -% whole
+    whole := integral_magnitude_{F}(mag)?
+    if sign != 0 return 0 -% whole
     return whole
 
-private ambient widen_rint f64.from_f32
-private ambient checked_f64_u32 f64.trunc_u32
-private ambient checked_f64_u64 f64.trunc_u64
-private ambient from_integer f64.from_i64
-private ambient below_integer f64.lt
+ambient fn widen_rint = f64.from_f32
+ambient fn checked_f64_u32 = f64.trunc_u32
+ambient fn checked_f64_u64 = f64.trunc_u64
+ambient fn from_integer = f64.from_i64
+ambient fn below_integer = f64.lt
 
 # Targets without a machine variant can still convert representable values.
 static for precision width in [f32 i32, f32 i64, f64 i32, f64 i64]
-  fn native_{precision}_trunc_{width} value:precision -> result
-    bits = value.bits
+  pub fn native_{precision}_trunc_{width} value:precision -> result
+    bits := value.bits
     invoke machine_{precision}_trunc_{width} bits result else portable
     return
     portable:
     invoke checked_{precision}_{width} value result ?
 
-fn native_f64_trunc_u32 value:f64 -> result
-  bits = value.bits
+pub fn native_f64_trunc_u32 value:f64 -> result
+  bits := value.bits
   let raw:word
   invoke machine_f64_trunc_u32 bits raw else narrow
   return raw.low
   narrow:
+  let high low:word
   low high = ..bits
   invoke narrow_f64_trunc_u32 low high raw else portable
   return raw.low
   portable:
   invoke checked_f64_u32 value result ?
 
-fn native_f64x2_trunc_u32 a b:f64 -> x y
+pub fn native_f64x2_trunc_u32 a b:f64 -> x y
   let pair first:word
+  let aa bb:word
   aa, bb = a.bits, b.bits
   invoke packed_f64x2_trunc_u32 aa bb pair else scalar
   return pair.low, pair.high
@@ -466,12 +468,13 @@ fn native_f64x2_trunc_u32 a b:f64 -> x y
   x = first
 
 
-fn native_f64_trunc_u64 value:f64 -> result
-  raw = value.bits
+pub fn native_f64_trunc_u64 value:f64 -> result
+  raw := value.bits
   invoke machine_f64_trunc_u64 raw result else narrow
   return
   narrow:
   let lo hi nan_upper:word
+  let high low:word
   low high = ..raw
   invoke unsigned_x87_low low high lo else software
   invoke unsigned_x87_high low high hi ?
@@ -479,21 +482,23 @@ fn native_f64_trunc_u64 value:f64 -> result
   software:
   # These soft conversions truncate the encoded magnitude without touching FP state.
   invoke software_unsigned_nan nan_upper else portable
-  if raw.msb return 0
+  if raw.msb != 0 return 0
+  let exponent fraction:word
   exponent, fraction = raw.bits[f64.fraction_bits,f64.exponent_bits], raw.bits[..f64.fraction_bits]
   if exponent < f64.exponent_bias return 0
-  if exponent == 2047 && fraction != 0 && !(nan_upper & 1) return 0
+  if exponent == 2047 && fraction != 0 && (nan_upper & 1) == 0 return 0
   if exponent >= 1087 return word.max
   return integral_magnitude_f64(raw)?
   portable:
   invoke checked_f64_u64 value result ?
 
-fn native_f64_rint_i64 value:f64 -> result
-  bits = value.bits
+pub fn native_f64_rint_i64 value:f64 -> result
+  bits := value.bits
   invoke machine_f64_rint_i64 bits result else narrow
   return
   narrow:
   let lo hi invalid:word
+  let high low:word
   low high = ..bits
   invoke rint_x87_low low high lo else software
   invoke rint_x87_high low high hi ?
@@ -506,8 +511,8 @@ fn native_f64_rint_i64 value:f64 -> result
   invoke rounded_f64 value whole ?
   invoke checked_f64_i64 whole result ?
 
-fn native_f32_rint_i64 value:f32 -> result
-  bits = value.bits
+pub fn native_f32_rint_i64 value:f32 -> result
+  bits := value.bits
   invoke machine_f32_rint_i64 bits result else software
   return
   software:
@@ -519,8 +524,8 @@ fn native_f32_rint_i64 value:f32 -> result
   invoke widen_rint value complete ?
   invoke native_f64_rint_i64 complete result ?
 
-fn native_f64_floor_i64 value:f64 -> result
-  bits = value.bits
+pub fn native_f64_floor_i64 value:f64 -> result
+  bits := value.bits
   invoke machine_f64_floor_i64 bits result else portable
   return
   portable:

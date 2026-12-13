@@ -1,44 +1,44 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import owned_channel.vive
+import std.owned_channel (WireEnd, WireReceiver, WireSender, WireStep, wire_abort_receiver, wire_abort_sender, wire_open, wire_receive, wire_send)
 
-type SessionEnd = WireEnd
-type SessionNext<Tag,Element,Tail> = WireStep<Tag,Element,Tail>
-type SessionSender<P> = WireSender<P>
-type SessionReceiver<P> = WireReceiver<P>
-mobile resource SessionMessage<Tag,Element> data:buffer<Element>
+pub type SessionEnd = WireEnd
+pub type SessionNext<Tag,Element,Tail> = WireStep<Tag,Element,Tail>
+pub type SessionSender<P> = WireSender<P>
+pub type SessionReceiver<P> = WireReceiver<P>
+pub mobile resource SessionMessage<Tag,Element> data:buffer<Element>
 
 namespace session
-
-fn open<P>() -> tx:SessionSender<P>, rx:SessionReceiver<P>
-  wire_open .. ?
+  pub fn open<P>() -> tx:SessionSender<P>, rx:SessionReceiver<P>
+    invoke wire_open .. ?
 
 places message:SessionMessage<Tag,Element>
 
-fn message<Tag,Element>(take data:buffer<Element>) -> message ! data
-  pack message data
+namespace session
+  pub fn message<Tag,Element>(take data:buffer<Element>) -> message ! data
+    pack message data
 
-fn payload<Tag,Element> take message -> data:buffer<Element> ! message
-  unpack message data
+  pub fn payload<Tag,Element> take message -> data:buffer<Element> ! message
+    unpack message data
 
-fn send<Tag,Element,Tail> take tx:SessionSender<SessionNext<Tag,Element,Tail>> take message, wait:word -> next:SessionSender<Tail> ! tx message
-  let data:buffer<Element>
-  with move message as ..
-    if try wire_send(..) return
-    fail
+  pub fn send<Tag,Element,Tail> take tx:SessionSender<SessionNext<Tag,Element,Tail>> take message, wait:word -> next:SessionSender<Tail> ! tx message
+    let data:buffer<Element>
+    with move message as ..
+      if try invoke wire_send(..) return
+      fail
 
-fn receive<Tag,Element,Tail> take rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word -> next:SessionReceiver<Tail>, message ! rx
-  let data:buffer<Element>
-  wire_receive .. ?
-  pack message data
+  pub fn receive<Tag,Element,Tail> take rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word -> next:SessionReceiver<Tail>, message ! rx
+    let data:buffer<Element>
+    invoke wire_receive .. ?
+    pack message data
 
-fn abort_sender<P>(take tx:SessionSender<P>) ! tx
-  invoke wire_abort_sender tx ?
+  pub fn abort_sender<P>(take tx:SessionSender<P>) ! tx
+    invoke wire_abort_sender tx ?
 
-fn abort_receiver<P>(take rx:SessionReceiver<P>) ! rx
-  invoke wire_abort_receiver rx ?
+  pub fn abort_receiver<P>(take rx:SessionReceiver<P>) ! rx
+    invoke wire_abort_receiver rx ?
 
-fn finish_sender take tx:SessionSender<SessionEnd> ! tx
-  invoke wire_abort_sender tx ?
+  pub fn finish_sender take tx:SessionSender<SessionEnd> ! tx
+    invoke wire_abort_sender tx ?
 
-fn finish_receiver take rx:SessionReceiver<SessionEnd> ! rx
-  invoke wire_abort_receiver rx ?
+  pub fn finish_receiver take rx:SessionReceiver<SessionEnd> ! rx
+    invoke wire_abort_receiver rx ?

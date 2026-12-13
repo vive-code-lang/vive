@@ -2,7 +2,7 @@
 # Bind x to zmm0, offsets to zmm1 and index to zmm5 in the group.
 # Avx512Read sets up the row loop. The convert macro uses Avx512Cell to read
 # 16 dwords or 8 qwords. Avx512Transfer selects a stride for all rows.
-asm fragment Avx512Read lanes
+pub asm fragment Avx512Read lanes
   clobber rax rcx rdx rsi rdi zmm[0..7] k[1..4]
   instructions .. index:%zmm5
     jmp 8f
@@ -66,7 +66,7 @@ asm fragment Avx512Read lanes
 
 # Step -1 broadcasts one cell. Step 0 gathers at signed offsets.
 # Read only the prefix through the last cell, even for narrow inputs.
-asm fragment Avx512Cell unit signed
+pub asm fragment Avx512Cell unit signed
   static if unit < 4
     static for n load lane in [1 movzbl b, 2 movzwl w]
       static if n == unit
@@ -74,7 +74,7 @@ asm fragment Avx512Cell unit signed
         {load} (%rsi), %edx
         vpbroadcastd %edx, x
         .elseif \step == {n}
-        static if signed
+        static if signed != 0
           vpmovsx{lane}d (%rsi), %zmm0\read
         static else
           vpmovzx{lane}d (%rsi), %zmm0\read
@@ -114,7 +114,7 @@ asm fragment Avx512Cell unit signed
     13:
   .endif
 
-asm fragment Avx512Transfer lanes unit
+pub asm fragment Avx512Transfer lanes unit
   static if unit <= 4
     cmp $(4*{lanes}), %[delta]
     jne 4f
@@ -139,7 +139,7 @@ asm fragment Avx512Transfer lanes unit
   vpmulld 0b(%rip), offsets, offsets
   rows 0
 
-asm fragment Avx512Done
+pub asm fragment Avx512Done
   instructions
     9:
     .purgem convert

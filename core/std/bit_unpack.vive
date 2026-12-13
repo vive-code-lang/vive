@@ -2,35 +2,37 @@
 places: word
 
 # Spread an MSB-first bitmap octet across eight byte lanes in memory order.
-fn bits_expand_msb8 value -> lanes
+pub fn bits_expand_msb8 value -> lanes
   lanes = (value & 255) *% 0x8040201008040201 >> 7 & 0x0101010101010101
 
 # Gather the first kept fields per stride, or spread them with zero-filled
 # gaps. Round width up to a power of two and clip it to the group.
 # See packed-words.md for positions and the stride and count domains.
-fragment StrideFields value width:word stride:word packing:word carrier=word kept=1 local ..
+pub fragment StrideFields syntax value width:word stride:word packing:word syntax carrier=word syntax kept=1 local ..
+  let retained:word
   retained = kept
-  if packing && width == 1 && stride == 4 && retained == 1
+  let nibbles halves slots count trim low span group used period mask left gap from into:word
+  if packing != 0 && width == 1 && stride == 4 && retained == 1
     # Shifts 12, 9, 6, 3 bring four flags to the top nibble of each
     # halfword. Shifts 36, 24, 12, 0 gather those nibbles into the high
     # halfword. The shifts occupy distinct positions modulo 4 and then
     # modulo 16, so copies add without carries.
     nibbles = ((value & (carrier.max / 15)) *% 0x1248) & 0xf000f000f000f000
     value = (nibbles *% 0x1001001001) >> 48
-  else if !packing && width == 1 && stride == 8 && retained == 1
+  else if packing == 0 && width == 1 && stride == 8 && retained == 1
     # Put one nibble in each 32-bit half, then spread its four flags.
     halves = if carrier.bit_width <= 32 then value & 15 else ((value & 255) *% 0x10000001) & 0xf0000000f
     value = (halves *% 0x204081) & (carrier.max / 255)
   else
     slots = carrier.bit_width / stride
     count = slots * retained
-    trim = retained == 1 || slots < 2 || width > slots / 2
-    low = if trim && count < 64 then (1 <<% count) -% 1 else word.max
-    if !packing then value &= low
+    trim = word(retained == 1 || slots < 2 || width > slots / 2)
+    low = if trim != 0 && count < 64 then (1 <<% count) -% 1 else word.max
+    if packing == 0 then value &= low
     static for up down in [2 32, 4 16, 8 8, 16 4, 32 2]
-      span = if packing then up else down
+      span = if packing != 0 then up else down
       group = slots * span / carrier.bit_width
-      if group && group >= width && span < carrier.bit_width
+      if group != 0 && group >= width && span < carrier.bit_width
         used = retained * group
         # One field can overlap its neighbor's gap. For multiple fields
         # isolate one half at a time.
@@ -39,13 +41,13 @@ fragment StrideFields value width:word stride:word packing:word carrier=word kep
         left = value & mask
         if retained == 1
           gap = span - used
-          if packing then value = left | (left >> gap)
+          if packing != 0 then value = left | (left >> gap)
           else value = (value | (value <<% gap)) & mask
         else
-          from = if packing then span else used
-          into = if packing then used else span
+          from = if packing != 0 then span else used
+          into = if packing != 0 then used else span
           value = left | (((value >> from) & mask) << into)
-    if packing then value &= low
+    if packing != 0 then value &= low
 
 # Gather the low width bits of each byte into consecutive fields,
 # least significant lane first. Spread puts the fields back.
@@ -56,13 +58,13 @@ static for suffix carrier scale shift in [
   lanes32 u32 0x204081 28
 ]
   static for op packing in [gather true, spread false]
-    fn bits_{op}_{suffix} input width -> result
+    pub fn bits_{op}_{suffix} input width -> result
       guard width <= 8
       if packing && width == 1
         # The multiplier gathers high byte bits at seven-bit intervals.
-        high = (input <<% 7) & ((carrier.max / 255) << 7)
+        high := (input <<% 7) & ((carrier.max / 255) << 7)
         return ((high *% scale) & carrier.max) >> shift
-      value = input & carrier.max
+      value := input & carrier.max
       # Each byte holds 8 / bits fields.
       static for bits in [1 2 4]
         if width == bits

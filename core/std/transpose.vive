@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import transpose_api.vive
+import std.transpose_api (ColumnPanelLayout, CopyPanel, MatrixTranspose, TransposedPanels)
+import std.byte_layouts (LECells)
 
 instantiate MatrixTranspose(transpose_matrix, [1, 2, 4, 8], [])
 instantiate TransposedPanels(CopyPanel)

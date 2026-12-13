@@ -61,7 +61,8 @@ def _plan(tokens, index, projected, offset, kind, roles):
         while tokens[i].text == ".":
             i += 2
     if kind == "scope" and all(value and value.startswith("move ") for _, value in roles):
-        return ((offset, tokens[i - 1].end, "move " + " ".join(name for name, _ in roles)),)
+        places = " ".join(value.removeprefix("move ") for _, value in roles)
+        return ((offset, tokens[i - 1].end, "move " + places),)
     edits = []
     if kind == "mixed":
         if tokens[i].text != "..":

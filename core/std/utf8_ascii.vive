@@ -1,29 +1,32 @@
-import utf8_view.vive
+import std.utf8_view (Utf8Str, utf8_str_as_bytes)
+import std.utf8 (Utf8String)
+import std.byte_vector (byte_slice_ascii_prefix)
 
 places: word
 
-fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
+pub fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
   using data := utf8_str_as_bytes(..)?
   return data.len == byte_slice_ascii_prefix(edit data)?
 
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
-private fn fold_ascii_word val raw -> folded
-  seven = raw & 0x7f7f7f7f7f7f7f7f
-  flags = ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
+fn fold_ascii_word val raw -> folded
+  seven := raw & 0x7f7f7f7f7f7f7f7f
+  flags := ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
   return raw | ((flags & ~raw) >> 2)
 
-private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
+fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   let a b first second
-  n = left.len
+  n := left.len
   guard n == right.len else different
-  i = 0
+  i := 0
   next:
-  rest = n -% i
+  rest := n -% i
+  let width:word
   if rest != 0
     if rest >= 8
-      a = left.u64le[i]
-      b = right.u64le[i]
+      a = left.u64le[@i]
+      b = right.u64le[@i]
       width = 8
       goto compare
     a = left.u8[i]
@@ -31,8 +34,8 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
     width = 1
     compare:
     if a != b
-      fold_ascii_word a first?
-      fold_ascii_word b second?
+      invoke fold_ascii_word a first?
+      invoke fold_ascii_word b second?
       guard first == second else different
       drop first, second
     drop a, b
@@ -43,8 +46,7 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   equal = 0
 
 namespace utf8_str
-
-fn eq_ignore_ascii_case edit left:ref<Utf8String> edit a:Utf8Str@left edit right:ref<Utf8String> edit b:Utf8Str@right -> equal
-  using x := as_bytes(edit left a)?
-  using y := as_bytes(edit right b)?
-  equal_ascii_bytes x y equal?
+  pub fn eq_ignore_ascii_case edit left:ref<Utf8String> edit a:Utf8Str@left edit right:ref<Utf8String> edit b:Utf8Str@right -> equal
+    using x := as_bytes(edit left a)?
+    using y := as_bytes(edit right b)?
+    invoke equal_ascii_bytes x y equal?

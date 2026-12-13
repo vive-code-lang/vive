@@ -2,6 +2,6 @@
 
 # Interpret all 64 bits as a two's-complement integer and round to binary64,
 # nearest with ties to even. Integer zero produces positive zero.
-fn i64_to_f64 value:word -> result:f64
+pub fn i64_to_f64 value:word -> result:f64
   if value < i64.msb_mask return f64(value)
   return -f64(0 -% value)

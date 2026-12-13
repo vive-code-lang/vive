@@ -1,73 +1,73 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports hash_buckets
+import std.hash_buckets (AllocateBuckets, ByteQuery, HashBuckets)
 places: word
 
 # Lookup caches a digest and a stable ordinal in each occupied cell.
-private mobile record ByteSlot<K,P> hash:word key:K
+pub opaque mobile record ByteSlot<K,P> hash:word key:K
 instantiate HashBuckets byte_index ByteSlot
 
-namespace
 
 # Pair an empty index with an empty backing store. Each successful append
 # adds the next ordinal. A refusal preserves the initializer and the rows.
-interface ByteBuilder
-  type Initial
+pub interface ByteBuilder<Initial>
   fn append(edit policy:Self, edit query:bytes, val hash:word, take initial:Initial) ! initial
 
 # A caller still owns its initializer when lookup finds a resident.
-sealed variant ByteInput<A> = Published | Retained initial:A
+pub sealed variant ByteInput<A> = Published | Retained initial:A
 
-private mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word derive zero(mask: word.max)
+pub opaque mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word derive zero(mask: word.max)
 
 signature BuildByte edit index:ByteIndex<P> edit policy:P edit query:bytes
 
 namespace byte_index
+  pub fn init<P> reserve -> index:ByteIndex<P>
+    let cap mask:word
+    let cells:slots<ByteSlot<word,P>>
+    expand AllocateBuckets buckets
+    pack index ..
 
-fn init<P> reserve -> index:ByteIndex<P>
-  let cells:slots<ByteSlot<word,P>>
-  expand AllocateBuckets buckets
-  pack index ..
-
-fragment ReadOrdinal
+pub fragment ReadOrdinal
   invoke word_digest hash placed either
-  probe_by index.cells index.mask placed .. ?
+  invoke probe_by index.cells index.mask placed .. ?
   selected = bucket.key
 
 signature ReadByte edit index:&ByteIndex<P> ..ByteSearch
 
-fn get<P> ..ReadByte -> selected:word
-  hash = ByteQuery.digest<P,word>(..)?
-  expand ReadOrdinal
+namespace byte_index
+  pub fn get<P> ..ReadByte -> selected:word
+    hash := ByteQuery.digest<P,word>(..)?
+    expand ReadOrdinal
 
-fn get_hashed<P> ..ReadByte val hash -> selected:word
-  expand ReadOrdinal
+  pub fn get_hashed<P> ..ReadByte val hash -> selected:word
+    expand ReadOrdinal
 
-fn intern<P,A> ..BuildByte take initial:A -> selected:word unused:ByteInput<A> ! initial
-  hash = ByteQuery.digest<P,word>(..)?
-  intern_hashed .. ?
+  pub fn intern<P,A> ..BuildByte take initial:A -> selected:word unused:ByteInput<A> ! initial
+    hash := ByteQuery.digest<P,word>(..)?
+    invoke intern_hashed .. ?
 
-# Reuse the raw ByteQuery.digest with the same policy and spelling. The
-# index mixes it for placement and passes the raw digest to the builder.
-# Install the fresh key before calling append, which can fail to reserve
-# its backing. On refusal the just-inserted position is still ours.
-fn intern_hashed<P,A> ..BuildByte val hash take initial:A -> selected:word unused:ByteInput<A> ! initial
-  word_digest hash placed either
-  with edit index as ..
-    if try probe_by(cells mask placed ..)
-      selected = bucket.key
-      unused = Retained(move initial)
-      return
-    guard vacant
-    key = cells.len
-    reserve_at .. placed ?
-    next = ByteSlot<word,P>(placed key)
-    if !try slots.put(cells pos next)
-      drop(next)
+  # Reuse the raw ByteQuery.digest with the same policy and spelling. The
+  # index mixes it for placement and passes the raw digest to the builder.
+  # Install the fresh key before calling append, which can fail to reserve
+  # its backing. On refusal the just-inserted position is still ours.
+  pub fn intern_hashed<P,A> ..BuildByte val hash take initial:A -> selected:word unused:ByteInput<A> ! initial
+    invoke word_digest hash placed either
+    let key:word
+    with edit index as ..
+      if try invoke probe_by(cells mask placed ..)
+        selected = bucket.key
+        unused = Retained(move initial)
+        return
+      guard vacant != 0
+      key = cells.len
+      reserve_at .. placed ?
+      next := ByteSlot<word,P>(placed key)
+      if !try slots.put(cells pos next)
+        drop(next)
+        fail
+      if try invoke ByteBuilder.append(policy query hash initial)
+        selected = key
+        unused = Published()
+        return
+      slots.take cells pos retired ?
+      drop(retired)
       fail
-    if try ByteBuilder.append(policy query hash initial)
-      selected = key
-      unused = Published()
-      return
-    slots.take cells pos retired ?
-    drop(retired)
-    fail

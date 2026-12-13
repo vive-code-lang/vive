@@ -3,34 +3,36 @@
 places: word
 
 # Read the least significant bit of each octet first. Refusals preserve pos.
-fn bits_read_le src:bytes edit pos, width -> value
+pub fn bits_read_le src:bytes edit pos, width -> value
   guard width <= 64
-  n = src.len
+  n := src.len
   guard n <= 0x1fffffffffffffff
-  limit = n <<% 3
+  limit := n <<% 3
   guard pos <= limit
   guard width <= limit -% pos
-  end = pos +% width
+  end := pos +% width
   if width == 0 return 0
-  at = pos >> 3
-  skip = pos & 7
+  at := pos >> 3
+  skip := pos & 7
+  let window:word
   if width <= 8 -% skip
     window = src[at]
     goto extract
   guard 8 <= n -% at else scan
   guard width <= 64 -% skip else scan
-  window = src.u64le[at]
+  window = src.u64le[@at]
   extract:
-  acc = window >>% skip
+  acc := window >>% skip
   guard width != 64 else done
   acc &= (1 <<% width) -% 1
   goto done
   scan:
+  let left used:word
   acc, used, left = 0, 0, width
   octet:
-  byte = src[at]
+  byte := src[at]
   byte >>%= skip
-  take = 8 -% skip
+  take := 8 -% skip
   take = min(left, take)
   byte &= (1 <<% take) -% 1
   byte <<%= used
@@ -46,16 +48,17 @@ fn bits_read_le src:bytes edit pos, width -> value
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.
-fn bits_ones_le src:bytes edit pos, maximum -> value
-  n = src.len
+pub fn bits_ones_le src:bytes edit pos, maximum -> value
+  n := src.len
   guard n <= 0x1fffffffffffffff
-  at = pos >> 3
-  skip = pos & 7
-  cur = pos
+  at := pos >> 3
+  skip := pos & 7
+  cur := pos
   scan:
   guard at < n
+  let bits width:word
   if 8 <= (n -% at)
-    bits = src.u64le[at]
+    bits = src.u64le[@at]
     width = 64
     goto count_run
   bits = src[at]
@@ -71,7 +74,7 @@ fn bits_ones_le src:bytes edit pos, maximum -> value
     skip = 0
     goto scan
   cur +%= count
-  delta = cur -% pos
+  delta := cur -% pos
   guard delta <= maximum
   pos = cur +% 1
   value = delta

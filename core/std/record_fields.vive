@@ -1,38 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Visit fields in order. Each call keeps its own refusal edge.
-fragment VisitFields visit source fields
+pub fragment VisitFields syntax visit syntax source syntax fields
   static for {field} in fields
     visit(nameof(source.{field}), source.{field})?
 
 # Use this form when external labels differ from the stored names.
-fragment VisitLabels visit source pairs
+pub fragment VisitLabels syntax visit syntax source syntax pairs
   static for ({label}, {field}) in pairs
     visit({label}, source.{field})?
 
-fragment CopyFields target source fields
+pub fragment CopyFields syntax target syntax source syntax fields
   static for {field} in fields
     target.{field} = source.{field}
 
 # Assign the seed once per field in the given order.
-fragment FillFields target seed fields
+pub fragment FillFields syntax target syntax seed syntax fields
   static for {field} in fields
     target.{field} = seed
 
 # Write the listed fields from locals with matching names.
-fragment SaveFields target fields
+pub fragment SaveFields syntax target syntax fields
   static for {field} in fields
     target.{field} = {field}
 
 # Compare the selected fields in order. Never read a product's padding.
-family EqualFields name Row fields
-  fn name(left right:&Row) -> same:word
+pub family EqualFields name Row fields
+  pub fn name(left right:&Row) -> same:word
     static for {field} in fields
       if left.{field} != right.{field} return 0
     return 1
 
 # Lend the payload of one alternative stored in an indexed row.
-family BorrowCase name Store field tag T
-  fn name(entries:&Store, i:word) -> result:&T@entries
+pub family BorrowCase name Store field tag T
+  pub fn name(entries:&Store, i:word) -> result:&T@entries
     selected := &entries[i].field
     case(selected, tag, result)?

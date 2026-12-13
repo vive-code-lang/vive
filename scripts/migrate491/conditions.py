@@ -18,7 +18,7 @@ def _groups(tokens):
 
 
 def _extent(tokens, pairs, first, last):
-    """The checked expression retains operators and operands, but drops grouping marks."""
+    """Recover grouping and selectors collapsed by row substitution or code lookup."""
     for i in range(first, last + 1):
         j = pairs.get(i, i)
         first, last = min(first, j), max(last, j)
@@ -26,18 +26,14 @@ def _extent(tokens, pairs, first, last):
         mark = tokens[last + 1].text
         if mark in ("(", "[") and last + 1 in pairs:
             last = pairs[last + 1]
-        elif mark == "<":
-            # Only the call name survives for f<T>() with no operands.
-            close = last + 1
-            depth = 1
-            while depth > 0 and close + 1 < len(tokens) and tokens[close + 1].line == tokens[last].line:
-                close += 1
-                depth += {"<": 1, ">": -1, ">>": -2}.get(tokens[close].text, 0)
-            if depth or close + 1 not in pairs or tokens[close + 1].text != "(":
-                break
-            last = pairs[close + 1]
+        elif mark == "{" and pairs.get(last + 1) == last + 3:
+            last += 3
+        elif tokens[last].text == "}" and (mark.isidentifier() or mark.isdigit()):
+            last += 1
         elif mark in (".", "::"):
             last += 2
+        elif mark == ":" and tokens[last + 2].text == ":":
+            last += 3
         elif mark == "?":
             last += 1
         else:
@@ -49,6 +45,13 @@ def _extent(tokens, pairs, first, last):
 
 def _rewrite(src, tokens, pairs, first, last, kind):
     start, stop = tokens[first].start, tokens[last].end
+    if kind == "word":
+        src.replace(start, stop, lambda render: "word(" + render(start, stop) + ")", order=-1)
+        return
+    if kind == "indicator":
+        # Keep an untyped constant, or avoid a shadowed word conversion.
+        src.replace(start, stop, lambda render: f"(if {render(start, stop)} then 1 else 0)", order=-1)
+        return
     if kind == "group":
         if not (tokens[first].text == "(" and pairs.get(first) == last):
             src.replace(start, stop, lambda render: "(" + render(start, stop) + ")")
@@ -63,6 +66,8 @@ def _rewrite(src, tokens, pairs, first, last, kind):
 
     def replacement(render):
         old = render(start, stop)
+        if old in ("0", "1"):
+            return "true" if (old == "1") != bool(negated) else "false"
         if tokens[first].text == "if":
             old = "(" + old + ")"
         result = old + (" == 0" if negated else " != 0")
@@ -71,22 +76,30 @@ def _rewrite(src, tokens, pairs, first, last, kind):
     src.replace(tokens[begin].start, stop, replacement)
 
 
+def _locations(src):
+    # Assembly and declaration selectors run before row expansion.
+    for kind, _, sites, _ in src.trace("conditions_raw"):
+        yield kind, [src.offset(row, col) for row, col in sites]
+    for offset, (kind, file, sites, parent) in src.trace("conditions"):
+        argument = parent and src.authored(file, *parent) != src.authored(file, *parent, argument=True)
+        places = [src.authored(file, row, col, argument=argument) for row, col in sites]
+        if any(path != src.path for path, _, _ in places):
+            src.review(offset, "The operands of this predicate come from different source files")
+            continue
+        yield kind, [src.offset(row, col) for _, row, col in places]
+
+
 def rewrite(src):
-    events = src.trace("conditions")
-    if not events:
+    if not src.trace("conditions") and not src.trace("conditions_raw"):
         return
     tokens = src.tokens
     starts = [t.start for t in tokens]
     pairs, columns = _groups(tokens)
     edits = set()
-    for offset, (kind, file, sites) in events:
-        places = [src.authored(file, line, col) for line, col in sites]
-        if any(path != src.path for path, _, _ in places):
-            src.review(offset, "The operands of this predicate come from different source files")
-            continue
-        positions = [bisect_right(starts, src.offset(row, col)) - 1 for _, row, col in places]
+    for kind, sites in _locations(src):
+        positions = [bisect_right(starts, offset) - 1 for offset in sites]
         first, last = min(positions), max(positions)
-        if first in columns:
+        if first in columns and kind == "test":
             first = columns[first]
             last = max(last, pairs[first + 1])
             kind = "column"

@@ -3,22 +3,22 @@
 places: word
 
 namespace word
+  pub fn gcd a b -> result
+    # A zero operand makes y zero immediately, leaving x as the answer.
+    let x y:word
+    x y = max(a b), min(a b)
+    while y != 0
+      # With a power-of-two divisor, the lowest set bit of x | y
+      # gives their largest common power of two.
+      if (y & (y -% 1)) == 0
+        both := x | y
+        return both & (0 -% both)
+      x y = y, x % y
+    return x
 
-fn gcd a b -> result
-  # A zero operand makes y zero immediately, leaving x as the answer.
-  x y = max(a b), min(a b)
-  while y
-    # With a power-of-two divisor, the lowest set bit of x | y
-    # gives their largest common power of two.
-    if !(y & (y -% 1))
-      both = x | y
-      return both & (0 -% both)
-    x y = y, x % y
-  return x
-
-fn fraction num den -> n d
-  guard 0 < den
-  gcd num den divisor?
-  quotient = num / divisor
-  d = den / divisor
-  n = quotient
+  pub fn fraction num den -> n d
+    guard 0 < den
+    invoke gcd num den divisor?
+    quotient := num / divisor
+    d = den / divisor
+    n = quotient

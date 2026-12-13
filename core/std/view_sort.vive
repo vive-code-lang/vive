@@ -1,106 +1,114 @@
-imports indexed_heap three_way_partition order_policy indexed_sort
+import std.indexed_heap (IndexedHeap, IndexedSift)
+import std.three_way_partition (Partition)
+import std.order_policy (order_repair_credit, order_small_partition)
+import std.indexed_sort (IndexedDirection, IndexedFinish, IndexedPivot, IndexedQuick)
 
 # MoveEqual chooses the right sibling on a tie and advances past equal parents.
-codes HeapTies = KeepEqual MoveEqual
+pub codes HeapTies = KeepEqual MoveEqual
 
-family ViewHeapSort ties=HeapTies::KeepEqual
-  private fn compare_at<T:ord>(child:view<T>, val a b) -> order
+pub family ViewHeapSort ties=HeapTies::KeepEqual
+  fn compare_at<T:ord>(child:view<T>, val a b) -> order
     let left right:T
     view.read left child a ?
     view.read right child b ?
-    x = &left
-    y = &right
+    x := &left
+    y := &right
     ref.cmp order x y
     static if ties == HeapTies::MoveEqual
       order = order == 2
 
-  private fn sift<T:ord> edit child val base start stop
+  fn sift<T:ord> edit child val base start stop
     expand IndexedSift child compare_at view_swap_at
 
-  private fn heap<T:ord> edit child val base end
+  fn heap<T:ord> edit child val base end
     expand IndexedHeap view_swap_at
 
 places: word
 places child:mutview<T>
 
 namespace view_equal
-
-instantiate ViewHeapSort HeapTies::MoveEqual
+  instantiate ViewHeapSort HeapTies::MoveEqual
 
 namespace view
+  instantiate ViewHeapSort
 
-instantiate ViewHeapSort
+  pub fn heap_move_equal<T:ord> edit child
+    view_equal_heap(edit child, 0, child.len)?
 
-fn heap_move_equal<T:ord> edit child
-  view_equal_heap(edit child, 0, child.len)?
+  # Read and validate both complete records before writing either.
+  pub fn swap_at<T>(child, val a b)
+    let left right:T
+    view.read left child a ?
+    view.read right child b ?
+    view.write child a right ?
+    view.write child b left ?
 
-# Read and validate both complete records before writing either.
-fn swap_at<T>(child, val a b)
-  let left right:T
-  view.read left child a ?
-  view.read right child b ?
-  view.write child a right ?
-  view.write child b left ?
+namespace view
+  arithmetic wrapping
+  # Keep the incoming key through its entire insertion. Complete each exchange
+  # before reading the next predecessor, including on a partially valid view.
+  fn insertion<T:ord> edit child, base end probing:word -> complete
+    moved := 0
+    i := base + 1
+    let budget:word
+    while i < end
+      key := child[i]
+      # A plain layout can repair one misplaced resident in a linear pass.
+      progress := i - base
+      budget = if all_bits_valid<T>() != 0 then progress + 1 else order_repair_credit(progress)?
+      j := i
+      while base < j
+        before := j - 1
+        prior := child[before]
+        a := &key
+        b := &prior
+        let order
+        ref.cmp order a b
+        if order != 0 break
+        if probing != 0 && moved >= budget return 0
+        moved += probing
+        view.write child j prior ?
+        view.write child before key ?
+        j = before
+      i++
+    return 1
 
-arithmetic wrapping
+  # Select the middle of three keys. Ties follow the given position order.
+  pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
+    let larger smaller:word
+    expand IndexedPivot view_compare_at
 
-# Keep the incoming key through its entire insertion. Complete each exchange
-# before reading the next predecessor, including on a partially valid view.
-private fn insertion<T:ord> edit child, base end probing:word -> complete
-  moved = 0
-  i = base + 1
-  while i < end
-    key := child[i]
-    # A plain layout can repair one misplaced resident in a linear pass.
-    progress = i - base
-    budget = if all_bits_valid<T>() then progress + 1 else order_repair_credit(progress)?
-    j = i
-    while base < j
-      before = j - 1
-      prior := child[before]
-      a = &key
-      b = &prior
-      let order
-      ref.cmp order a b
-      if order break
-      if probing && moved >= budget return 0
-      moved += probing
-      view.write child j prior ?
-      view.write child before key ?
-      j = before
-    i++
-  return 1
+  fn partition<T:ord> edit child val base end -> low high
+    let equal i left step:word
+    let pivot
+    last := end - 1
+    mid := base + ((end - base) >> 1)
+    invoke median_index child base .. ?
+    expand Partition child view_compare_at view_swap_at
 
-# Select the middle of three keys. Ties follow the given position order.
-fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
-  expand IndexedPivot view_compare_at
+  fn quick<T:ord> edit child val base end limit
+    let depth hi lo nleft nright width:word
+    expand IndexedQuick heap
 
-private fn partition<T:ord> edit child val base end -> low high
-  let pivot
-  last = end - 1
-  mid = base + ((end - base) >> 1)
-  median_index child base .. ?
-  expand Partition child view_compare_at view_swap_at
+  fn direction<T:ord> edit child val n -> direction
+    let i prior:word
+    expand IndexedDirection view_compare_at
 
-private fn quick<T:ord> edit child val base end limit
-  expand IndexedQuick heap
-
-private fn direction<T:ord> edit child val n -> direction
-  expand IndexedDirection view_compare_at
-
-fn sort_unstable<T:ord> edit child
-  n = child.len
-  zero = 0
-  if try order_small_partition(n)
-    insertion .. zero n 0 complete ?
-    return
-  direction .. n way ?
-  if way == 0 return
-  if way == 1
-    last = n - 1
-    for i in 0..n >> 1
-      j = last - i
-      swap_at child i j ?
-    return
-  expand IndexedFinish view_insertion view_quick
-  done:
+  pub fn sort_unstable<T:ord> edit child
+    let limit width:word
+    n := child.len
+    zero := 0
+    if try invoke order_small_partition(n)
+      invoke insertion .. zero n 0 complete ?
+      return
+    invoke direction .. n way ?
+    if way == 0 return
+    let last j:word
+    if way == 1
+      last = n - 1
+      for i in 0..n >> 1
+        j = last - i
+        swap_at child i j ?
+      return
+    expand IndexedFinish view_insertion view_quick
+    done:

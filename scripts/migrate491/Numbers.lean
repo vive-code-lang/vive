@@ -46,6 +46,12 @@ def operands (a b : Expr) (x y : String) : Compile Unit := do
   if (← get).shapes.integerFit u v matches .wider _ then promotion a.site u v
   else promotion b.site v u
 
+/-- With nonnegative bounds a literal expression used the word width. -/
+def interval (args : Array Expr) (types : Array String) : Compile Unit := do
+  if types.any (← get).shapes.fixedInteger then
+    for e in args do
+      if !integerAtom e && contextual e then preserve e.site "word"
+
 /-- A bare shift inherited the count's type, even in a word destination. -/
 def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
   if (IntegerOp.shift? op).isSome && integerAtom a then
