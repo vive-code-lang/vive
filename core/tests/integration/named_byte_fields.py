@@ -71,6 +71,7 @@ def main():
             ("bytefields Packet 18446744073709551615 first:u16be@18446744073709551614", "extends beyond byte"),
             ("bytefields Packet 18446744073709551616 first:u8@0", "word literal '18446744073709551616' is out of range"),
             (DECL + "\n" + DECL, "duplicate byte layout"),
+            ("type Packet = word\n" + DECL, "byte layout 'Packet' shares its name with a type"),
             (DECL + "\nbytefields Unused 2 outside:u24be@0", "extends beyond byte 2"),
         ]
         source.write_text(named)

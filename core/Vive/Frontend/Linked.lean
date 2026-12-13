@@ -141,7 +141,11 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
     parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
   let records := parsedRecords.toList
   checkSelectedFields rawRecords records
-  let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
+  let rows := files.flatMap (·.byteFields.toList)
+  let fields ← ByteFields.collect rows
+  for layout in fields, row in rows do
+    if declared.contains layout.name || (types.alias? layout.name).isSome then
+      throw s!"{row.location}: byte layout '{layout.name}' shares its name with a type"
   let peers ← callablePeers files
   return {types,records,fields,peers}
 
