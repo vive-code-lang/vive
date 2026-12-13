@@ -86,6 +86,7 @@ theorem written (done : Request.produce r prev = .ok product) :
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
     change (do let b ← bindBodies prog false env (some (packageMemo r.identity {})); return Job.mk r.identity prog env b r.memoRecords) = _
+    change bindBodies prog false env (some (packageMemo r.identity (j.saved prev))) = .ok b at bound
     rw [binds] at bound
     rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done
