@@ -35,7 +35,7 @@ theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts ch
   have direct : Captured.native first.texts key := by
     intro t seen
     rw [Unique.same unique seen member]
-    exact (Bool.and_eq_true_iff.mp raw).2
+    exact raw
   exact Captured.binding_preserves direct (by simp [meta,CoreSyntax.File.Original.none]) raw bind_
 
 end Capture
