@@ -12,14 +12,12 @@ open Vive.Core Vive.Compiler.Correspondence
 structure Documents where
   texts : Vive.Source.Texts
   dependencies : Std.HashMap String (List String)
-  lexicalTexts : Std.HashMap String String
-  imports : Std.HashMap String Vive.Surface.ModuleCapture
 
 def Documents.capture (f : Vive.Source.Files) : Documents :=
-  ⟨f.texts,f.dependencies,f.lexicalTexts,f.surfaceCaptures⟩
+  ⟨f.texts,f.dependencies⟩
 
 def Documents.files (d : Documents) : Result Vive.Source.Files :=
-  let src : Vive.Source.Files := {texts := d.texts, dependencies := d.dependencies, lexicalTexts := d.lexicalTexts}
+  let src : Vive.Source.Files := {texts := d.texts, dependencies := d.dependencies}
   src.bindFrameImports
 
 def Documents.declarations (d : Documents) : Result Program := do
@@ -28,12 +26,6 @@ def Documents.declarations (d : Documents) : Result Program := do
 
 def Documents.graph (d : Documents) : Result Vive.Surface.ModuleGraph := do
   let some (path,text) := d.texts.head? | throw "missing root document"
-  if let some paths := d.imports[path]? then
-    return ← Vive.Surface.ModuleGraph.restore paths (d.lexicalTexts.insertMany d.texts)
-  if Vive.Surface.Frame.isModule text then
-    let ⟨values,places⟩ ← Vive.Surface.readModuleParts path text (some path)
-    let graph := Vive.Surface.ModuleGraph.single path text values
-    return {graph with frames := graph.frames.insert graph.root places}
   return Vive.Surface.ModuleGraph.single path text (← Vive.Surface.parseModule path text)
 
 namespace Clients
@@ -65,11 +57,8 @@ def Text.read (d : Text) : Result Sources := do
 def sources (s : Supplied.Snapshot) := (Text.capture s).read
 
 def standalone (d : Documents) : Result Sources := do
-  let g ← d.graph
-  let (graph,direct) := if g.frames.isEmpty then (g,{}) else Vive.Source.valueCalls g
-  let client ← Vive.Surface.Frontend.admit graph
-  let lib ← if direct.isEmpty then pure default else d.declarations
-  return {client,library := ← service lib,direct}
+  let client ← Vive.Surface.Frontend.admit (← d.graph)
+  return {client,library := default}
 
 end Clients
 end ViveProofs.Expressions

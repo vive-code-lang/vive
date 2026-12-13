@@ -69,13 +69,13 @@ abbrev Frames := Std.HashMap String Vive.Surface.Frame.Pending
 
 structure Metadata (frames : Frames) (out : Files) : Prop where
   prepared : out.preparedFrames = ∅
-  mapped : ∀ key, slots out key = (frames[key]?,none)
+  mapped : ∀ key, slots out key = frames[key]?
 
 private theorem original {frames : Frames} (h : Extends {frames} s) :
     Metadata frames {s.toFiles with texts := s.texts.reverse} := by
   refine ⟨h.prepared,?_⟩
   intro key
-  change slots s.toFiles key = (frames[key]?,none)
+  change slots s.toFiles key = frames[key]?
   simpa [slots] using h.module_ key
 
 /-- Every requested root is present with the selected canonical or

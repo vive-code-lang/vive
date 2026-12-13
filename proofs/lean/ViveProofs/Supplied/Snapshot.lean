@@ -41,7 +41,7 @@ def restore (s : Snapshot .surface) : Result Vive.Source.Files := do
   let entry := s.client.entry
   let path := (← reader.resolve entry site entry).path
   let text ← reader.read entry site entry path
-  let files : Vive.Source.Files := {texts := [(path,text.text)],lexicalTexts := s.documents}
+  let files : Vive.Source.Files := {texts := [(path,text.text)]}
   files.bindFrameImports
 
 def compile : {o : Origin} → Snapshot o → Result FileInput
