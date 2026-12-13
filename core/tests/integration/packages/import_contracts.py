@@ -8,6 +8,24 @@ from scoped_imports import invoke, package
 METHODS = HERE.parents[2] / "bench/static-methods"
 
 
+def integer_bounds(work):
+    source = """pub fn step<T:integer>(x:T):T => x + 1
+pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
+"""
+    lib = package(work, "integers", source)
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = lib / "lib.vive"
+    # Every carrier holds 2. Every interval containing 3 and 9 holds 5.
+    body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5"))
+    invoke(lib)
+    for before, after, entry in (("+ 1", "+ 128", "step"), ("+ 1", "+% 1", "step"),
+                                 ("3 else 9", "2 else 9", "select")):
+        body.write_text(source.replace(before, after))
+        invoke(lib, error=f"{entry}.requires now needs")
+
+
 def dependency_language(work):
     manifest = package(work, "codec", "") / "vive.toml"
     package(work, "adapter", "", "codec")
@@ -362,6 +380,6 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate,
+    run(integer_bounds, dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate,
         physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity, policy_diamond, open_receiver,
         private_fault, export_promises, review_shapes)

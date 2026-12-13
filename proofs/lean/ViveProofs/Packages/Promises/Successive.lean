@@ -21,6 +21,7 @@ theorem Preserves.trans (first : Preserves k old mid) (second : Preserves k mid 
   · exact first.trans second
   · exact first.trans second
   · exact first.trans second
+  · exact first.trans second
   · exact second.trans first
 
 theorem Entry.trans (a : Entry old mid) (b : Entry mid cur) (obj : Wire.Object.Valid mid) : Entry old cur := by
