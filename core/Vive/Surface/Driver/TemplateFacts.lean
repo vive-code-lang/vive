@@ -45,6 +45,7 @@ private structure Reads where
   scopes : Scopes := {}
   headers : Array Heading := #[]
   data : Array Source.Declaration := #[]
+  patterns : Array (Nat × String) := #[]
   types : List String := []
   expansions : Array Json := #[]
 
@@ -149,6 +150,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     let cells := (g.rows?.getD #[]).toList.flatMap (·.toList)
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
   for d in r.data do out := fields (d.header.number-1) (dataTypes d).2 true ++ out
+  for (site,text) in r.patterns do out := collect ((r.scopes.at? site).elim [] (·.loops)) text ++ out
   for (site,_,_,h) in r.headers do
     out := fields site (h.declaration.procedure.get!.frame.formals.filterMap (·.type)) false ++ out
   return out
@@ -270,12 +272,12 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   let issued := Thunk.mk fun _ => if f.statements then #[] else
     (Source.LocalNames.inventory source.get).nominal.map (·.1)
   if products then
-    let ds := dataHeaders source.get f.file roles (b.books f.file)
+    let (ds,patterns) := dataHeaders source.get f.file roles (b.books f.file)
     let types := if !needed then [] else ds.toList.flatMap fun d =>
       let (name,ts) := dataTypes d
       annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
         name issued (selected.at? (d.header.number-1))
-    modify fun r => {r with data := ds,types := types ++ r.types}
+    modify fun r => {r with data := ds,patterns := patterns.filterMap (pattern f.body),types := types ++ r.types}
   let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
     fun _ name => do
       let a ← fixedName f.definitionId local_ name.text
@@ -337,6 +339,8 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
             let annotations := p.frame.formals.filterMap (·.type)
             let args := annotationTypes f owner passed b.providers annotations p.name issued (selected.at? j)
             modify fun r => {r with types := args ++ r.types}
+        else if emitted then
+          if let some text := pattern f.body j then modify fun r => {r with patterns := r.patterns.push text}
       if !f.statements && head.text == "signature" then
         if let .ok next := Frame.Logical.signatureScope env f.file ts then env := next
       unless groups do continue
@@ -347,6 +351,12 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       for t in headerGroups f.file ts issuer do
         if let some d := find? t.text then modify fun r => {r with signatures := r.signatures.push d}
       if head.text == "signature" then local_ := local_.insert tail[0]!.text none
+  if needed && !f.statements then
+    for (site,text) in (← get).patterns do
+      let group := selected.at? site
+      let (name,types) := patternTypes text (group.elim identity.get (·.bindings))
+      let args := annotationTypes f (b.providers f.file) passed b.providers types name issued group
+      modify fun r => {r with types := args ++ r.types}
 termination_by available.get.size
 decreasing_by
   change (available.get.erase g.definitionId).size < available.get.size
@@ -397,7 +407,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      row := reads.scopes.report row f.body (display?.getD {}) reads.headers reads.data
+      row := reads.scopes.report row f.body (display?.getD {}) reads.headers reads.data reads.patterns
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
       let constants := templateConstants f bindings (decls? := some reads)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)

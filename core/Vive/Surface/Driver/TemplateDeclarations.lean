@@ -40,15 +40,19 @@ private def codePairs (ts : Array Token) : List (Nat × Nat × String) := Id.run
     out := (a.column-1,b.endColumn-1,a.text ++ "::" ++ b.text) :: out
   return out
 
+private def declarationRows (rows : Array String) (site : Nat) (nominal : Bool) :=
+  let margin := Frame.FamilyBody.padding rows[site]!
+  let end_ := if nominal then Frame.FamilyBody.nextStart rows
+      (fun s => Frame.FamilyBody.content s && Frame.FamilyBody.padding s ≤ margin) (site+1)
+    else Frame.FamilyBody.groupEnd rows site
+  rows.extract site end_
+
 /-- A role can contain both a literal `Book::label` and an interpolated
     `Book::{label}`. Recover their spelling before selecting a row. -/
 def Scope.codeTypes (g : Scope) (f : Frame.DeclarationFamily) (site : Nat)
     (types : List String) (nominal : Bool) : List String := Id.run do
   unless types.any (·.contains ':') do return types
-  let end_ := if nominal then Frame.FamilyBody.nextStart f.body
-      (fun s => Frame.FamilyBody.content s && Frame.FamilyBody.padding s ≤ g.indent) (site+1)
-    else Frame.FamilyBody.groupEnd f.body site
-  let raw := "\n".intercalate (f.body.extract site end_).toList
+  let raw := "\n".intercalate (declarationRows f.body site nominal).toList
   if !raw.contains '{' then return types
   let .ok ts := lex f.file raw (site+1) | return types
   let head := ts.extract 0 ((Frame.Logical.bodyMarker? ts).getD ts.size)
@@ -148,16 +152,19 @@ def dataHead (row : Substring) :=
 /-- Use the same reader as admission for a family whose field groups,
     defaults and code labels are available before instantiation. -/
 def dataHeaders (source file : String) (roles : Frame.PlaceTypes) (books : Frame.Codes) :
-    Array Source.Declaration := Id.run do
+    Array Source.Declaration × Array Nat := Id.run do
   let ctx : Source.Headers.Context := {file := some file, exportedOnly := false, locate := id, imported := books}
   let mut env : Source.Headers.Scope := {defaults := roles}
   let mut result := #[]
+  let mut patterns := #[]
   for row in Source.Rows.all source do
     unless Source.Rows.topLevel row.slice && dataHead row.slice do continue
-    let .ok (next,.group _ ds) := ctx.plan env row | continue
+    let .ok (next,.group _ ds) := ctx.plan env row | do
+      patterns := patterns.push (row.number-1)
+      continue
     result := result ++ ds
     env := next
-  return result
+  return (result,patterns)
 
 def dataTypes (d : Source.Declaration) : String × List String :=
   match (Source.recordModifiers d.header.words).2.2 with
@@ -170,14 +177,16 @@ def dataTypes (d : Source.Declaration) : String × List String :=
     (name,members.anchor.toList ++ types)
   | _ => ("",[])
 
+private def declarationKey (row : String) :=
+  let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
+  let words := (Source.recordModifiers raw).2.2
+  words[if words.head?.any (["asm","static"].contains ·) then 2 else 1]?.getD ""
+
 /-- Preserve the boundary in a composed name such as `{op}_bytes`.
     A literal `op_bytes` would publish a different name. -/
 private def spelling (row name : String) := Id.run do
   unless row.contains '{' do return name
-  let raw := (Source.nominalHeader (Source.nominalTokens row.toSubstring)).2
-  let words := (Source.recordModifiers raw).2.2
-  let key := words[if words.head?.any (["asm","static"].contains ·) then 2 else 1]?.getD ""
-  let key := key.takeWhile fun c => c != '<' && c != ':' && c != '('
+  let key := (declarationKey row).takeWhile fun c => c != '<' && c != ':' && c != '('
   let root := name.takeWhile (· != '<')
   return if key.contains '{' && key != "{" ++ root ++ "}" then key ++ name.drop root.length else name
 
@@ -209,9 +218,35 @@ private def dataText (source : String) (d : Source.Declaration) : String := Id.r
 
 abbrev Heading := Nat × String × Bool × Frame.Logical.Header
 
+/-- Keep the declaration when its defaults, bounds or input splice need
+    caller syntax. Exclude inline expressions and private Core bindings. -/
+def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
+  let nominal := dataHead source[site]!.toSubstring.trimLeft
+  let rows := declarationRows source site nominal
+  if nominal then
+    let words := rows.toList.filter Frame.FamilyBody.content |>.map fun s =>
+      " ".intercalate (Source.nominalTokens s.toSubstring)
+    return (site,"\n  ".intercalate words)
+  let tokens ← (lex "" ("\n".intercalate rows.toList) 1).toOption
+  let stop := (Source.Headers.coreBody? tokens).map (·.first) <|> Frame.Logical.bodyMarker? tokens
+  return (site,Frame.DeclarationFamily.tokenText {path := "",tokens} (stop.getD (tokens.size-1)))
+
+/-- An explicit annotation can still name a private type when a different
+    part of the heading needs caller syntax. -/
+def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
+  let text := Frame.Substitution.text text bindings
+  let .ok tokens := lex "" text 1 | return ("",[])
+  let mut out := []
+  let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)
+  for i in [:tokens.size] do
+    unless tokens[i]!.text == ":" do continue
+    if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
+  return (declarationKey text,out)
+
 private structure Declarations where
   headers : Array Json := #[]
   data : Array String := #[]
+  patterns : Array String := #[]
   selections : List Json := []
   deriving Inhabited
 
@@ -220,15 +255,19 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
   unless defs.isEmpty do out := out.setObjVal! "bindings" (toJson defs)
   unless d.headers.isEmpty do out := out.setObjVal! "headers" (.arr d.headers)
   unless d.data.isEmpty do out := out.setObjVal! "data" (toJson d.data)
+  unless d.patterns.isEmpty do out := out.setObjVal! "patterns" (toJson d.patterns)
   unless d.selections.isEmpty do out := out.setObjVal! "selections" (toJson d.selections)
   return out
 
 def Scopes.report (g : Scopes) (row : Json) (source : Array String) (spell : Frame.TypeNames) (headers : Array Heading)
-    (data : Array Source.Declaration) : Json := Id.run do
-  if headers.isEmpty && data.isEmpty then return row
+    (data : Array Source.Declaration) (patterns : Array (Nat × String)) : Json := Id.run do
+  if headers.isEmpty && data.isEmpty && patterns.isEmpty then return row
   let mut output : Array Declarations := Array.replicate (max 1 g.groups.size) {}
+  let mut patterns := patterns
   for (site,form,visible,h) in headers do
-    let .ok (name,fields) := headerFields h spell | continue
+    let .ok (name,fields) := headerFields h spell | do
+      if let some row := pattern source site then patterns := patterns.push row
+      continue
     let name := spelling source[site]! name
     let json := Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++ fields
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with headers := d.headers.push json}
@@ -236,6 +275,8 @@ def Scopes.report (g : Scopes) (row : Json) (source : Array String) (spell : Fra
     let site := decl.header.number-1
     let group := g.sites[site]?.getD 0
     output := output.modify group fun d => {d with data := d.data.push (dataText source[site]! decl)}
+  for (site,text) in patterns.qsort (fun a b => a.1 < b.1) do
+    output := output.modify (g.sites[site]?.getD 0) fun d => {d with patterns := d.patterns.push text}
   for j in [1:g.groups.size] do
     let i := g.groups.size - j
     let scope := g.groups[i]!

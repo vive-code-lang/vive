@@ -569,6 +569,10 @@ pub family Make name count=Cells
     old = capture(field)["templates"]
     assert capture(field.replace("count=5", "count=4"))["templates"] == old
     assert capture(field.replace("Cells=1", "Cells=2"))["templates"] != old
+    dynamic = """pub family Limits name maximum
+  pub domain {name} = 0..=maximum
+"""
+    assert capture(dynamic)["templates"] != capture(dynamic.replace("0..", "1.."))["templates"]
     leaves = """pub family Build name
   asm fn {name}Native n:word -> y:word
     target x86_64

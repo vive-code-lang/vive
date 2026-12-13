@@ -817,6 +817,25 @@ pub family Build name
         with self.assertRaises(Diagnostic):
             request('run', **call)
 
+    def test_caller_syntax_preserves_the_rest_of_a_generated_heading(self):
+        source = """type Width = word
+pub family Build name initial
+  pub fn {name}(x:Width=initial, y:word=1):word => word(x) + y
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc 300\n'
+                    'pub fn answer():word => calc()?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 301)
+        args['files']['data.vive'] = source.replace('word(x) + y', 'y + word(x)')
+        self.assertEqual(before, request('api', **query)['fingerprint'])
+        for edit in (source.replace('=1', ''), source.replace('= word', '= u8')):
+            args['files']['data.vive'] = edit
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)

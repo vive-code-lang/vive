@@ -371,8 +371,11 @@ and resolves names supplied by defaults in their original scope.
 For a role signature with an `= core` body, the heading retains the
 caller's result labels. A name given to an anonymous result inside
 that body stays local.
-If a heading needs additional syntax to resolve, query the instantiated
-worker for its contract.
+If the reader cannot resolve a heading or data declaration, `patterns`
+retains its written syntax in declaration order. For example, a caller
+can supply an input splice or the number in `n:word=initial`. Patterns
+omit inline worker bodies and private Core result bindings. Query the
+instantiated worker for its typed contract.
 `data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
 including visibility, member defaults and any code rows. Plain code

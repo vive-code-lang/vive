@@ -4185,6 +4185,9 @@ Writing `word[Book::label]` instead selects the literal member `label`.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.
+A declaration that still needs caller syntax appears in `patterns`.
+For example, a caller-supplied `x:word=initial` leaves the adjacent
+`y:word=1` visible for review. The pattern has no checked frame.
 For a call to a known fragment, look under `expansions`. Each entry
 lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,

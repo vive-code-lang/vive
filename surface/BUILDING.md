@@ -452,6 +452,9 @@ The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
+If a caller supplies the default in `x:word=initial`, look under
+`patterns` for the declaration. After instantiation, query the worker
+to see the value and frame.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
