@@ -897,7 +897,7 @@ fn sample(low high:word) -> row:Sample<word>
 fn empty_sample(tag:word) -> row:Sample<word>
   return Sample(tag, ..0, 2)
 
-fn capped(src:ref<Sample<word>>, limit:word) -> row:Sample<word>
+fn capped(src:&Sample<word>, limit:word) -> row:Sample<word>
   return Sample(17, ..src, high: limit, 2)
 ```
 
@@ -969,7 +969,7 @@ nested numeric records and fixed arrays. For example, if
 `record Batch<T> start:word rows:T[4] count:word derive copy forget`,
 then `batch:Batch<Sample<word>> := Batch(2, ..0, 4)` initializes
 all four rows. When the destination already has a type, write
-`rows:array<Sample<word>,4> := ..0` or assign `rows = ..0`.
+`rows:Sample<word>[4] := ..0` or assign `rows = ..0`.
 For a buffer or slot store, the same fill creates a fresh empty store.
 This works through visible record fields. Each nested buffer or slot
 store starts empty. A custom allocator needs an explicit constructor. A private
@@ -1031,7 +1031,7 @@ A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.
 `jobs[i].payload.tag` reads the active case without copying the job.
-`array<word,Bin.len*Payload.len>` reserves one counter per bin and case.
+`word[Bin.len*Payload.len]` reserves one counter per bin and case.
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
@@ -1589,7 +1589,7 @@ once above the interfaces. With `places: word`, the method
 Use a comma before a group with an explicit type, as in
 `fn visit self, value:u32`.
 
-Use `signature: row:&Row items:slice<Row>` when just the
+Use `signature: row:&Row items:Row[]` when just the
 headers share those types. In `places` and `signature:`, each type
 ends a group of names. A comma between groups is optional. Words
 such as `edit` and `take` name places in these declarations. For instance, `fn count(items) -> n:word`
@@ -2676,8 +2676,8 @@ If a private owner holds native storage, declare an
 [`extern region`](../core/design/packages.md#borrow-a-native-allocation)
 in its module. Callers borrow `mutbytes` from the owner and can use
 `byte_view_mut<T>` to edit the rows in place. For read-only storage,
-borrow `slice<T>` through a reference to the owner. Its extent counts
-rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
+borrow `T[]` through a reference to the owner. Its extent counts
+rows, so `u8[]` reads bytes and `bytes[]` reads byte descriptors.
 
 To construct directly in vacant storage, declare
 `extern region fn fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
@@ -3270,7 +3270,7 @@ Pass `edit total` directly. The callee borrows the address of `total`
 with a length of one. No array or record copy is needed. Window
 syntax like `total[0,1]` requires an indexed parent.
 
-The same worker accepts an `array<Tally,4>`, a `buffer<Tally>` or
+The same worker accepts a `Tally[4]`, a `buffer<Tally>` or
 a `mutview<Tally>`. Arrays lend all rows and buffers lend the
 initialized rows. The worker edits them in place. If a
 `slots<buffer<Tally>>` holds the buffer, write
@@ -3291,7 +3291,7 @@ window's refusal happens first.
 
 For a generic `view<T>` or `mutview<T>` parameter, an array supplies
 its elements by default. To work on the entire four-row array as
-one object, pass `array<Tally,4>` as the type argument. The
+one object, pass `Tally[4]` as the type argument. The
 [typed-view guide](../core/tests/integration/object_views/README.md)
 shows how to project an element or field from that object.
 
@@ -3358,7 +3358,7 @@ In [this cursor example](../core/tests/integration/objects/storage.vive),
 `..` brings `pair` and `hits` into scope under their declared names.
 
 ```vive
-private fn visit(edit cursor:Cursor, query:ref<Pair>)
+fn visit(edit cursor:Cursor, query:&Pair)
   with edit cursor as ..
     pair.payload = step(edit pair.tag, 7, query.payload)?
     tally(&pair, edit hits, query.tag)?
@@ -3476,7 +3476,7 @@ In a logical procedure, `sourceFramed` traces the descriptor and element
 bounds of a clipped slice or typed view. It also follows calls that name
 their output place, as in `invoke width pair[0,part] used ?`.
 [Window example](../core/tests/integration/source_forms/logical_calls/windows.py)
-A `slice<T>` can also supply a shared `view<T>` input when `T` is a
+A `T[]` can also supply a shared `view<T>` input when `T` is a
 scalar that admits every bit pattern.
 Native calls reuse the backing storage. The loan ends on success or
 refusal and cannot grant write access or back a returned view.
@@ -3535,7 +3535,7 @@ Earlier edits to its other fields survive. See
 
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
-Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+Use `pair:&WordPair` to lend a record for reading. For a generic type, borrow the whole value with `&PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
 To copy a shared scalar, give the destination its value type.
 For `src:&i16`, write `value:i16 := src` or return the value directly
@@ -3627,7 +3627,7 @@ fn patch(edit frame:Frame, at:word, value:u8)
   with edit frame.body as Data(items)?
     items[at] = value
 
-fn length(frame:ref<Frame>) -> n:word
+fn length(frame:&Frame) -> n:word
   match &frame.body
     Empty => return 0
     Data(items) => return items.len

@@ -394,7 +394,7 @@ pub fn second(x y:word): word
   return right_of(&p)?
 ```
 
-`&T` means `ref<T>`. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `second` reads the returned integer into a word. `dup value r` requires copyable T.
+`&T` lends a T for reading. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `second` reads the returned integer into a word. `dup value r` requires copyable T.
 
 Keep parents live. End loans by scope or `drop` before moving, dropping, reallocating or editing the backing. Readers may overlap. Write disjoint fields or windows. `edit r:&T` edits the descriptor only.
 
@@ -621,8 +621,8 @@ pub fn check_quote(src expected:bytes): word
 
 | Type in a logical signature | Storage and operations |
 | --- | --- |
-| `T[N]` = `array<T,N>` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
-| `T[]` = `slice<T>` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. `&T[]` references the descriptor. |
+| `T[N]` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
+| `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` is elements, `.stride` bytes per element. |
 | `span` | Borrowed sequence of words. |
 | `owner` | Owned word allocation. `a[i]` reads a word. |
@@ -1641,7 +1641,7 @@ pub fn length(src:bytes):word
 
 Only this module can construct or unpack `Body`. `@src` ties its descriptor to the same input storage. Another view containing equal bytes cannot stand in for that input. End the loan before editing or freeing the backing storage.
 
-`ref<T>@a|b` lists possible lenders. Keep both live. For two required roots, use `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. With `x:Side@a` and `y:Side@b`, `pack pos x y` produces `pos:Pair@a&b`. Pass both roots in order. `anchored Store via file` selects storage within one store.
+`&T@a|b` lists possible lenders. Keep both live. For two required roots, use `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. With `x:Side@a` and `y:Side@b`, `pack pos x y` produces `pos:Pair@a&b`. Pass both roots in order. `anchored Store via file` selects storage within one store.
 
 **Primitives take slots or literals.** Stage computed arguments first.
 

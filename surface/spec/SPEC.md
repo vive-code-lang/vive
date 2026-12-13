@@ -383,7 +383,7 @@ success group needs one. Use the same rule in a shared signature.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.
-Use `signature: row:ref<Row> left right:word` for named types
+Use `signature: row:&Row left right:word` for named types
 that apply only to later procedure headers and named signatures in
 the file. A local named `row` in another body keeps its own type.
 Instruction labels such as `signature:` and `columns:` inside a function
@@ -403,7 +403,7 @@ if the header had spelled out `edit`. [Default declarations](../../proofs/lean/V
 
 In an input list, `&name` borrows the value type declared for `name`
 by a named `places` or `signature` declaration. The parameter has
-type `ref<T>` for the declared type `T`, and inherits its field
+type `&T` for the declared type `T`, and inherits its field
 selection. It lends those fields for reading. The marker consumes
 one name, so in `&left right` the input `right` follows its own
 declaration. A missing named type is diagnosed at `name`. The
@@ -629,7 +629,7 @@ example `nullable(const void*)`. Status modes use C `int`.
 The [native call example](../../core/design/packages.md#call-a-c-function-supplied-at-runtime)
 explains the declaring-module grant, signature and lifetime obligations.
 
-With `noescape`, `ref<T>` and `edit item:T` can pass the address of
+With `noescape`, `&T` and `edit item:T` can pass the address of
 a native object. Shared references require a const pointer cast.
 For a named or addressed function, `data:char*` passes a byte view
 without its length. Use `data:const char*` for read-only bytes.
@@ -739,24 +739,23 @@ To name a refusal-only output or select both continuations explicitly,
 use `invoke` with every frame operand.
 [Output ordering, returned borrows and refusal](../../core/tests/integration/source_forms/logical_calls.vive)
 
-A Surface type can spell `ref<T>` as `&T`. The prefix covers the entire
-type, so `&Pair<word,word>` denotes `ref<Pair<word,word>>`. In a result,
-`&T@source` denotes `ref<T>@source`. Surface declarations use
-this spelling in signatures, locals, aliases and fields. The checker and
-published interface use the same type, access mode and origin for both
-spellings. In an expression, `&place` borrows the place and `a & b`
-computes bitwise AND.
+Write `&T` to borrow a T for reading. The prefix covers the entire
+type. For example, `&Pair<word,word>` borrows the pair and `&u8[4]`
+borrows the array. A result `&T@source` borrows from the named input.
+In an expression, `&place` borrows the place and `a & b` computes
+bitwise AND.
 
-In a Surface type annotation, `T[n]` is a fixed array `array<T,n>` and
-`T[]` is a shared slice `slice<T>`. A trailing dimension wraps the type
-to its left, so `u8[4][2]` is two arrays of four octets. The prefix in
-`&u8[4]` borrows the whole array. Nested loans follow their ordinary
-storage rules. For example, `&T[]` expands to `ref<slice<T>>`, and
-`ref<T>[]` expands to `slice<ref<T>>`. A result
-`T[]@source` carries the same loan origin as `slice<T>@source`.
-These forms work in aliases, signatures, locals, fields and explicit
-type arguments on frame calls. For example, `sizeof<u8[4]>()` and
-`sizeof<array<u8,4>>()` both return 4. A count in a call can use
+A fixed array `T[n]` holds n elements. Each dimension wraps the type
+to its left, so `u8[4][2]` is two arrays of four octets. A shared
+slice `T[]` lends a sequence of elements. A result `T[]@source`
+retains its origin. A shared reference or typed slice cannot itself
+be the element of an array, reference or typed slice. An anchored
+record can hold borrowed fields.
+
+Use these annotations in aliases, signatures, locals, fields and
+explicit type arguments. Core calls the three types `ref<T>`,
+`array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
+A count in a call can use
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
 call. Spaces around operators and parentheses are optional. Each
@@ -774,7 +773,7 @@ a type even if a place has the same name as the element type. A space
 before `<` always selects comparison. For example,
 `choose(n < cells[0], n > (1))` passes two predicates.
 
-A live input of type `ref<T>` can receive a place holding `T`. Elaboration
+A live input of type `&T` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
 that reference. The checker tracks the resulting loan and its lifetime on
 both exits. This lets a collection and an existing read borrow both use the
@@ -1026,8 +1025,8 @@ rows, and include each allocation separately when accounting for owned
 storage. A foreign owner can carry a disposer or other fields outside
 the Vive value.
 
-For `rows:slice<bytes>`, `sizeof<bytes>()` gives the inline size of one
-row descriptor and `sizeof<slice<bytes>>()` gives the size of `rows`
+For `rows:bytes[]`, `sizeof<bytes>()` gives the inline size of one
+row descriptor and `sizeof<bytes[]>()` gives the size of `rows`
 itself. Neither query counts payload bytes or grants a loan.
 
 The query `all_bits_valid<T>()` follows the same name resolution and
@@ -1462,11 +1461,11 @@ In a record, resource or variant case, `..Fields:u8` declares a group of byte fi
 
 A typed child in a place record may name projections of its direct fields. In `record Page repr C bounds(start limit):Span tag:u8 derive copy forget`, `page.limit` and `page.bounds.limit` identify the same storage. Write `bounds(*):Span` to select every field stored directly in `Span`. Adding a field to `Span` then adds a selected name to `Page` and can conflict with another name there. Use an explicit list when the parent should expose a fixed set of names. The named child must resolve to a product that declares each listed field. The selected names must be unique across the parent's stored fields and selections, including unused selections. Reads, edits and escaping loans use the full path, including through an indexed parent. Constructing or enumerating a `Page` uses the stored fields `bounds` and `tag` in declaration order. When a call or constructor takes `..page` as its source, a target input named `limit` selects `page.bounds.limit`. A package that imports a public parent sees its selected fields. Changing the selection can require checking the caller again even if the native layout is unchanged. [Package case](../../core/tests/integration/packages/import_types.py) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/members.py)
 
-A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
+A borrow can be bound or returned as a value. In `needle := &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag := bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:&Packet` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
 When a destination has scalar type `T` and the source has type
-`ref<T>`, an assignment copies the value of the referent and retains
-the reference. For example, `fn read(src:&i16): i16 = src` returns
+`&T`, an assignment copies the value of the referent and retains
+the reference. For example, `fn read(src:&i16):i16 => src` returns
 a signed integer. An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.
 An explicit conversion such as `u8(src)?` checks the copied value.
@@ -1482,7 +1481,7 @@ For a call returning `&i16`, `r := get(&box)?` binds the reference.
 to a record field uses the field's declared type.
 [Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-If `key` is already a shared `ref<T>`, `&key` reborrows the same
+If `key` is already a shared `&T`, `&key` reborrows the same
 `T`. The new reference retains `key` as its immediate parent.
 It neither copies `T` nor takes ownership of the original reference.
 A branch can assign `&left` or `&right` to a common reference
@@ -1823,8 +1822,8 @@ Pass a constructor or single-result call directly to a `take` parameter
 when the caller has no use for a returned owner.
 
 ```vive
-fn vector_push_slice<T>(edit rows:Vector<Vector<T>>, src:slice<T>)
-  vector_push(edit rows, vector_from_slice(src)?)?
+pub fn push_slice<T>(edit rows:Vector<Vector<T>>, src:T[])
+  push(edit rows, from_slice(src)?)?
 ```
 
 In this [library function](../../core/std/owned_vector.vive), the new row
@@ -2011,9 +2010,9 @@ family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
 A single count accepts the same integer spellings as an expression.
-For example, `u8[0x10]` and `array<u8,1_6>` each hold 16 octets.
-For example, `array<u32,Color.len*Answer.len>` has six elements and
-`array<u32,Color::Blue>` has two. Keep the expression together in a
+For example, `u8[0x10]` and `u8[1_6]` each hold 16 octets.
+`u32[Color.len*Answer.len]` has six elements and
+`u32[Color::Blue]` has two. Keep the expression together in a
 single-line record declaration. In a type, `Color.len` always denotes the
 family size. `Color::count` requires a member named `count`.
 
@@ -2496,8 +2495,8 @@ codes Label lookup label_id
   low high
 end
 
-fn labels<T>(limits:ref<Limits<T>>) -> result:word
-  n = 0
+fn labels<T>(limits:&Limits<T>) -> result:word
+  n := 0
   static for field in [high, low]
     n = n * 10 + label_id(nameof(limits.field))?
   return n
@@ -4477,7 +4476,7 @@ An ordinary logical `fn` MAY omit the origin of a fresh reference, slice or wind
 | Byte window, including a packed layout | Any byte or typed window, with exclusive access if the result is writable |
 | Typed window | The exact same typed window, or a byte window with exclusive access if the result is writable |
 
-For a plain read-only `bytes` result, a shared reference or `slice<u8>` may also lend initialized octets. Inference considers these inputs only when no window qualifies. Explicit origins may name both kinds of input. The checker verifies the projection at each return.
+For a plain read-only `bytes` result, a shared reference or `u8[]` may also lend initialized octets. Inference considers these inputs only when no window qualifies. Explicit origins may name both kinds of input. The checker verifies the projection at each return.
 
 A local `bytes` place can name several shared lenders, for example `let part:bytes@src|rows`. Each lender MUST be a retained read-only input or a shared local reference initialized before it lends. Each assignment MUST project a window from one of them. A conditional initializer can infer these names when at least one branch selects stored octets. Intermediate field and slot borrows can end after the projection. Every named lender MUST stay live until the last use of `part`. Naming a local reference in this way does not allow returning a loan into local storage.
 
@@ -4494,11 +4493,11 @@ A window MUST name its origin when a retained `edit` input has an unanchored nom
 
 All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.
 
-- `ref<T>@a|b` means the reference may come from either input. When two branches join with a live shared reference or typed slice, Core retains the possible parents from both paths. Every possible parent must be covered by a declared origin before the procedure can return the loan. Keep both inputs live while using the result. [Core loan joins](../../core/spec/SPEC.md#vc-005)
+- `&T@a|b` means the reference may come from either input. When two branches join with a live shared reference or typed slice, Core retains the possible parents from both paths. Every possible parent must be covered by a declared origin before the procedure can return the loan. Keep both inputs live while using the result. [Core loan joins](../../core/spec/SPEC.md#vc-005)
 - `Pair@a&b` means the position depends on both exact views in that order. A reference yielded by the position may outlive it while its possible origins remain live.
 - `anchored Root via field` requires the enclosed position to derive from the named field of that particular root.
 
-A record or variant with one anchor may hold immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin for each field must derive from the exact shared view named in the aggregate's slot. The anchor itself occupies zero storage. The parent view MUST stay live after construction moves the payloads. To store a loan of the parent's entire byte range, open a second window covering that range and move the window into the aggregate. Unpacking the record or matching the variant returns the original descriptors. An extracted field can outlive the aggregate as long as its backing stays live. Unanchored stored loans and borrowed generic arguments in heap collections are outside this rule. Paired positions are restricted to scopes that retain both views, excluding heap collection elements and freestanding owning-host transport. [Borrowed map fields](../../core/std/map.md) · [Positions in bytes](../../core/spec/SPEC.md#positions-in-immutable-bytes) · [Two-input iterators](../../core/std/borrowed-iteration.md)
+A record or variant with one anchor may hold immutable `bytes`, `&T` and `T[]` fields. Every possible origin for each field must derive from the exact shared view named in the aggregate's slot. The anchor itself occupies zero storage. The parent view MUST stay live after construction moves the payloads. To store a loan of the parent's entire byte range, open a second window covering that range and move the window into the aggregate. Unpacking the record or matching the variant returns the original descriptors. An extracted field can outlive the aggregate as long as its backing stays live. Unanchored stored loans and borrowed generic arguments in heap collections are outside this rule. Paired positions are restricted to scopes that retain both views, excluding heap collection elements and freestanding owning-host transport. [Borrowed map fields](../../core/std/map.md) · [Positions in bytes](../../core/spec/SPEC.md#positions-in-immutable-bytes) · [Two-input iterators](../../core/std/borrowed-iteration.md)
 
 Taking the address of an owned field in a local anchored record ties that reference to the local storage. Its lifetime ends with the record. A result declared `@base` can follow a chain of borrowed descriptors to `base`. To recover an existing loan carried in a record or variant, unpack or match the payload and return the loan. [Owned positions and projection](../../core/spec/SPEC.md#positions-tied-to-one-or-two-views)
 
@@ -4515,7 +4514,7 @@ A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
 The view covers initialized elements and keeps the buffer borrowed
 until its last use.
 
-A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input borrows the live elements of a `buffer<T>` place. In a typed Surface call, `p.rows` or `&p.rows` supplies `p.rows[..]`, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use `p.rows[first,count]` to supply a shorter interval.
+A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `T[]` input borrows the live elements of a `buffer<T>` place. In a typed Surface call, `p.rows` or `&p.rows` supplies `p.rows[..]`, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use `p.rows[first,count]` to supply a shorter interval.
 
 An indented logical call can use `scan(data[at,count])?` for a shared
 byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
@@ -4540,7 +4539,7 @@ windows back to the original owner or a nested owning field.
 Holding the result prevents the caller from moving or releasing
 the owner. [Example and native interface](../../core/design/packages.md#return-views-of-an-owned-region)
 
-With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
+With `T[]` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.
 The caller evaluates the bounds in argument order, opens each range
@@ -4676,7 +4675,7 @@ coordinate from checking the complete set of windows before entry.
 In an indented logical procedure, `part := data[first,count]` binds a
 shared region in place. The parent determines its type. Byte views yield
 `bytes`, owners and spans yield `span`, typed views yield `view<T>` and
-parents accepted by `slice.open` yield `slice<T>`. Use
+parents accepted by `slice.open` yield `T[]`. Use
 `part := edit data[first,count]` or an explicit `mutbytes` or
 `mutview<T>` destination for exclusive access.
 `view<T>` and `mutview<T>` can borrow the same initialized elements
@@ -4705,20 +4704,20 @@ This rule grants no exclusive access. An explicit `invoke` still
 requires distinct typed view slots.
 [Example with a returned row](../../core/tests/integration/object_views/access.vive)
 
-A reader that takes `view<T>` can also accept a whole `slice<T>` when
+A reader that takes `view<T>` can also accept a whole `T[]` when
 the scalar `T` admits every bit pattern. The call infers `T` from the
 slice and lends its current range or the named subrange. The temporary view cannot supply `mutview<T>` or anchor a
 result on either exit.
 [Read a slice through a generic view](../../core/tests/integration/object_views/access.vive)
 
-A synchronous call can borrow `array<T,N>` as a `slice<T>`. For
+A synchronous call can borrow `T[N]` as a `T[]`. For
 `view<T>` or `mutview<T>`, a C product lends one element, an array
 lends its elements and a buffer lends its initialized elements. Every
 scalar leaf must admit every bit pattern. A generic view of an array
 infers the immediate element type, including through a type alias.
-Specify `array<T,N>` as the element type to lend the whole array as
+Specify `T[N]` as the element type to lend the whole array as
 one object. A field reached through a shared reference remains read-only.
-For `array<u8,N>`, byte formals can take the array or a checked
+For `u8[N]`, byte formals can take the array or a checked
 window. In `mark(edit packet.data, edit packet.tags, i)?` the two edits
 borrow distinct fields of one record. Refusal preserves any completed
 writes. A borrowed result cannot outlive this temporary view.
@@ -4757,7 +4756,7 @@ In [owned_hash_map](../../core/std/owned_hash_map.vive), `invoke map_edit table 
 
 For a typed mutable view, `edit.call(update_sample, rows, i, visits, mode)` passes a checked row snapshot and the caller’s state. Success and ordinary refusal write its updated fields back and preserve padding. A fault skips the row writeback. [Example](../../core/tests/integration/object_views/README.md)
 
-`edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
+`edit.call` can edit a resident of a fixed `T[N]` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
 With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../../core/tests/integration/objects/storage.vive)
 
@@ -4871,19 +4870,19 @@ An `interface` declares callable contracts. An `impl` supplies one coherent impl
 
 | Storage | Access and transfer |
 | --- | --- |
-| `array<T,N>` | Holds exactly `N` initialized elements inline, where `N` is a positive constant. Pack and unpack transfer elements in index order. Lend one element or a bounded slice, exchange an element with a live place, or fill the array with copies of one value. Copying, forgetting, disposal and transfer to a worker each require the corresponding permission on `T`. |
+| `T[N]` | Holds exactly `N` initialized elements inline, where `N` is a positive constant. Pack and unpack transfer elements in index order. Lend one element or a bounded slice, exchange an element with a live place, or fill the array with copies of one value. Copying, forgetting, disposal and transfer to a worker each require the corresponding permission on `T`. |
 | `cell<T>` | Owns one initialized value at a stable address. `cell.new dst item ?` moves the item into a fresh allocation on success. Allocation refusal leaves `item` live and `dst` vacant. `cell.borrow view src ?` lends a reference rooted in the cell or its incoming shared reference. `cell.take src dst` moves the value to `dst`, consumes the cell and frees its storage. |
 | `slots<T>` | `slots.exchange_field table index field item ?` exchanges one field of an occupied product with a separate live item of the same type. It requires exclusive access to the table and permission to open the product. If the slot is vacant, both operands keep their values. Success preserves occupancy, the backing address and every other field. |
 
 Indexing an array, buffer or slice reads a copy. Assignment such as `block.samples[index] = value;` requires exclusive access and permission to forget the displaced element. Use exchange to recover the old value. A live loan prevents relocation of its resident. A successful storage resize preserves retained residents, and refusal leaves the original storage available. Growth, movement, compaction and disposal each follow the selected operation's contract on both exits. [Core storage operations](../../core/spec/SPEC.md#vc-007)
 
 Use `&items[i]` to borrow a live element of an array, buffer or slice as
-`ref<T>`. A nested path such as `&rows[i].samples[j]` checks each index
+`&T`. A nested path such as `&rows[i].samples[j]` checks each index
 once in order. An invalid index refuses before evaluating the next one.
 The reference can be passed directly, bound to a local, or returned with
 its declared origin. With `places: word`, write `row = &rows[i]` for a new
-inferred place or `row:ref<T> := &rows[i]` for a scoped local. Byte views,
-typed object views and `slice<bytes>` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
+inferred place or `row:&T := &rows[i]` for a scoped local. Byte views,
+typed object views and `bytes[]` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
 
 A cell can be neither copied nor forgotten. A live loan prevents taking or dropping it. Disposal and worker transfer require the corresponding permission on `T`. A box wraps a cell, so moving the box descriptor preserves the address of its value. [Box operations](../../core/std/box.vive)
 
@@ -5073,7 +5072,7 @@ Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the ca
 
 If construction fails, the caller keeps the whole input. After successful construction the caller receives the unstarted prefix in the original buffer and a sparse result for each index in the claimed suffix. A failed thread creation can reduce the number of workers.
 
-A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:ref<destinations<T>>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. Pass that exact view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
+A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:&destinations<T>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. Pass that exact view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
 
 <a id="s-task-001"></a>
 #### S-TASK-001 - Scoped calls and observation
