@@ -359,6 +359,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     let .ok ts := lex f.file text (j+1) | continue
     stop := last
     if !f.statements && Source.Bodies.isPlaceDeclaration raw then
+      let values := Thunk.mk fun _ => (selected.at? j).elim identity.get (·.bindings)
+      if (memberPattern? f.body j false values).isSome then unread := j :: unread
       if let .ok (defaults,_) := Pass.finish (Frame.Logical.placeDefaults env.defaults) {path := f.file,tokens := ts} then
         regions := regions.set! k {region with env.defaults := defaults,settings := j :: region.settings}
       else unread := j :: unread

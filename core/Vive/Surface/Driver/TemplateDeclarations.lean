@@ -172,11 +172,10 @@ private def declarationKey (row : String) :=
 
 /-- Preserve the boundary in a composed name such as `{op}_bytes`.
     A literal `op_bytes` would publish a different name. -/
-private def spelling (bound : String → Bool) (row name : String) := Id.run do
-  unless row.contains '{' do return name
-  let key := (declarationKey row).takeWhile fun c => c != '<' && c != ':' && c != '('
+private def spelling (bound : String → Bool) (key name : String) := Id.run do
+  unless key.contains '{' do return name
   let root := name.takeWhile (· != '<')
-  return if key.contains '{' then namePattern bound key ++ name.drop root.length else name
+  return namePattern bound key ++ name.drop root.length
 
 private def expanded (d : Source.Declaration) : Source.Declaration := Id.run do
   let kind :: _ :: tail := (Source.recordModifiers d.header.words).2.2 | return d
@@ -226,6 +225,31 @@ def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
   let stop := (Source.Headers.coreBody? tokens).map (·.first) <|> Frame.Logical.bodyMarker? tokens
   return (site,Frame.DeclarationFamily.tokenText {path := "",tokens} (stop.getD (tokens.size-1)))
 
+/-- Placeholders can merge a generated member with a literal name.
+    Keep the spelling of those members alongside the resolved shape. -/
+def memberPattern? (src : Array String) (site : Nat) (nominal : Bool)
+    (env : Thunk Frame.Substitution.Bindings) (key := "") (label := false) : Option (Nat × String) := do
+  let rows := declarationRows src site nominal
+  let fields := fun (s : String) => if key.contains '{' then key.intercalate ((s.splitOn key).drop 1) else s
+  guard (label || (fields rows[0]!).contains '{' || (rows.extract 1 rows.size).any (·.contains '{'))
+  let written ← pattern src site
+  let text := fields written.2
+  -- In a group `role x:word`, role can bind a name. A bare `role:word` is literal.
+  if label then
+    if let .ok ts := lex "" text 1 then
+      for i in [1:ts.size] do
+        if ts[i]!.text == ":" && env.get.contains ts[i-1]!.text then return written
+  guard (text.contains '{')
+  let scan := fun text => Frame.Substitution.scan text env.get 0 0 ⟨"",{number := 0}⟩
+  let spans := fun (r : Frame.ExpandedRow) => r.origin.changes.map fun e => (e.start,e.inserted)
+  -- A normalized type may still refer to exactly the same parameter.
+  -- Only keep syntax when normalization loses a substitution boundary.
+  guard ((text.splitOn "\n").any fun s =>
+    let expanded := scan s
+    let normalized := if (s.splitOn "::").length > 1 then symbolicRow s env.get else expanded.text
+    normalized != s && spans expanded != spans (scan normalized))
+  return written
+
 /-- An explicit annotation can still name a private type when a different
     part of the heading needs caller syntax. -/
 def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
@@ -273,33 +297,42 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
 def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) : Json := Id.run do
   let ⟨g,headers,data,frames,patterns⟩ := issued
   if headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return row
-  let display := fun site =>
-    let bound := fun key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
-    spelling bound f.body[site]!
+  let bound := fun site key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
+  let identity := Thunk.mk fun _ => placeholders f
+  let names := fun site nominal label =>
+    let text := f.body[site]!
+    let key := if !text.contains '{' then "" else
+      (declarationKey text).takeWhile fun c => c != '<' && c != ':' && c != '('
+    let values := Thunk.mk fun _ => (g.at? site).elim identity.get (·.bindings)
+    (spelling (bound site) key,memberPattern? f.body site nominal values key label)
   let mut output : Array Declarations := Array.replicate (max 1 g.groups.size) {}
   let mut patterns := patterns
   for ⟨site,form,visible,inputs,mode,h⟩ in headers do
     let .ok (name,fields) := headerFields h spell | do
       if let some row := pattern f.body site then patterns := patterns.push row
       continue
-    let name := display site name
+    let label := h.declaration.procedure.get!.frame.formals.any fun p => bound site p.name
+    let (display,syntax?) := names site false label
+    if let some row := syntax? then patterns := patterns.push row
+    let name := display name
     let name := if inputs then Frame.Logical.publicKey name else name
     let json := Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++
       Json.opt "arithmetic" mode ++ fields
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with headers := d.headers.push json}
   for decl in data do
     let site := decl.header.number-1
+    let members := (Source.recordModifiers decl.header.words).2.2.drop 2
+    let label := members.any fun w => w.contains ':' && bound site (Source.memberName (w.takeWhile (· != ':')))
+    let (display,syntax?) := names site true label
+    if let some row := syntax? then patterns := patterns.push row
     let group := g.sites[site]?.getD 0
-    output := output.modify group fun d => {d with data := d.data.push (dataText (display site) decl)}
+    output := output.modify group fun d => {d with data := d.data.push (dataText display decl)}
   for (site,frame) in frames do
-    let rows := declarationRows f.body site true
-    let fields := (Source.nominalTokens rows[0]!.toSubstring).drop 2
-    if fields.any (·.contains '{') || (rows.extract 1 rows.size).any (·.contains '{') then
-      if let some row := pattern f.body site then patterns := patterns.push row
-      continue
+    let (display,syntax?) := names site true (frame.fields.any fun field => bound site field.name)
+    if let some row := syntax? then patterns := patterns.push row
     -- The instantiating file owns the layout and can name even unexposed fields.
     let names := toJson (frame.fields.map (·.name))
-    let item := (display site frame.name,(Compiler.frameLayout frame).setObjVal! "names" names)
+    let item := (display frame.name,(Compiler.frameLayout frame).setObjVal! "names" names)
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with frames := item :: d.frames}
   for (site,text) in patterns.qsort (fun a b => a.1 < b.1) do
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with patterns := d.patterns.push text}

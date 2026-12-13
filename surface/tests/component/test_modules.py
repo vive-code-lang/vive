@@ -841,6 +841,30 @@ fn value():word => 42
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_generated_field_and_input_names_retain_their_placeholders(self):
+        source = """pub family Build name tag
+  pub record {name} {tag}_size:word derive copy forget
+  pub fn read({tag}_size:word):word => {tag}_size
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source="""import data (Build)
+instantiate Build Cell row
+pub fn answer():word
+  item := Cell(42)
+  row_size := item.row_size
+  return read(..)?
+""")
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 42)
+        for kind in ('record', 'fn'):
+            args['files']['data.vive'] = ''.join(
+                row.replace('{tag}_size', 'tag_size') if kind in row else row
+                for row in source.splitlines(True))
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_family_exports_a_constructor_with_a_private_field_type(self):
         source = """type Width = word
 pub family Build name

@@ -383,7 +383,9 @@ worker's heading keeps the `policy` keyword. Each gives
 its `name`, `header` kind, visibility, input and exit roles, defaults
 and physical frame. The name of a spliceable input group starts with
 `..`. A complete signature keeps its declared name. Template
-parameters stand for themselves. The reader uses earlier signatures
+parameters stand for themselves. When a placeholder could hide how
+the family builds a name such as `{tag}_size`, `patterns` also
+retains the declaration as written. The reader uses earlier signatures
 and `places` in the declaration's scope. Names in syntax defaults
 resolve where the defaults were written. A heading's `arithmetic`
 appears when its policy differs from the family's.
@@ -401,8 +403,9 @@ private types. Query the instantiated worker for its typed contract.
 `data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
 including visibility, member defaults and any code rows. Plain code
-labels show their numbers. The reader expands shared field types and
-normalizes spacing in type arguments. Field types,
+labels show their numbers. A generated field or label can also appear
+in `patterns` with its interpolation intact. The reader expands shared
+field types and normalizes spacing in type arguments. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
 A family's `frames` lists the layouts it generates. Each layout

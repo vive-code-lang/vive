@@ -579,6 +579,9 @@ pub family Make name enabled=1
     old = capture(selected)["templates"]
     grouped = selected.replace("== 1", "==1").replace("m n:word", "m:word n:word")
     assert capture(grouped)["templates"] == old
+    # A bound name before its own colon is literal. Before another grouped field it substitutes.
+    names = "pub family Make name key\n  pub record {name} key value:word derive copy forget\n"
+    assert capture(names) != capture(names.replace("key value:", "key:word value:"))
     for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
         assert capture(selected.replace(*edit))["templates"] != old
     field = """codes Size = Cells=1 count=5

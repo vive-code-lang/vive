@@ -4186,7 +4186,10 @@ collection and the heading pattern, such as `{name}{suffix}`.
 Removing `A` from a private `Keys` changes these rows and can break
 an existing call to `calcA` after `instantiate Build calc`.
 The report expands shared member types and numbers code labels.
-Writing `x y:word` as `x:word y:word` leaves the declaration unchanged.
+For fixed field names, `x y:word` and `x:word y:word` are equivalent.
+If `x` is a template parameter, its own colon makes the label literal.
+Write `{x}:word` to substitute it. Check `patterns` alongside the
+resolved shape for generated labels such as `{x}_size`.
 For a row `Left First` bound to `Book label`, the size in
 `word[Book::{label}]` contributes `Left::First` to `constants`.
 Writing `word[Book::label]` instead selects the literal member `label`.
