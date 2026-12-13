@@ -119,7 +119,9 @@ private theorem ticket_affine (closed : Closed g.records notes.permissions)
         List.mem_flatMap.mpr ⟨g.slot i,member,by simp [hit,Env.ty]⟩
       have granted := valid.2.1 _ duty
       obtain ⟨children,found,_⟩ := closed _ (Std.HashSet.mem_toList.mpr granted)
-      simp [ty,Duty.children,Ty.isScalar,Ty.isHostBorrow] at found
+      change Duty.children g.records .forget (g.ty i) = some children at found
+      rw [ty] at found
+      cases found
   change (g.slot i).ty = .destination t at ty
   simp [forgettable,no,ty,Ty.isScalar]
 

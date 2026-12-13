@@ -29,6 +29,8 @@ record_codec IntRep
 instance : Roundtrip IntDomain := ⟨domain⟩
 variant_codec IntLiteral
 variant_codec IntFn
+variant_codec FloatFn
+variant_codec OpenFn
 record_codec IntOp
 variant_codec RefRelation
 record_codec PlacePath
