@@ -28,24 +28,24 @@ For 255 and a five-byte view, `start` is 3 and the final two bytes are `ff`. The
 
 ## Append numbers to a message
 
-Select `format_numbers` and `owned_vector` to build a message in an existing
-byte buffer. Declare how the buffer accepts bytes and instantiate
-[`FormatNumbers`](format_numbers.vive) in its namespace.
+This message owns a byte buffer. Define how it accepts bytes, then
+instantiate [`FormatNumbers`](format_numbers.vive) in the same namespace.
 
 <!-- vive:check -->
 ```vive
-imports std/format_numbers std/owned_vector
+import std.format_numbers (FormatNumbers)
+import std.owned_vector (vector_extend_bytes)
 
-type Message = buffer<u8>
+pub record Message data:buffer<u8>
 namespace Message
+  pub fn append(edit dst:Message, part:bytes)
+    vector_extend_bytes(edit dst.data, part)?
+  instantiate FormatNumbers Message
 
-fn append edit dst:Message part:bytes = dst.extend_bytes(part)?
-instantiate FormatNumbers Message
-
-fn reading edit dst:Message id:word value:i64
-  dst.hex(id)?
-  dst.append("=")?
-  dst.signed(value)?
+  pub fn reading(edit dst:Message, id:word, value:i64)
+    dst.hex(id)?
+    dst.append("=")?
+    dst.signed(value)?
 ```
 
 With ID 31 and value −9, `reading` appends `1f=-9`. Use `decimal` for an
