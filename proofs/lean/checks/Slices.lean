@@ -27,8 +27,8 @@ run_cmd
         if (inventory? library spec origin.toString).isSome then verified := library :: verified
       names := names ++ spec.inventory.map (·.decl.sourceName)
   let path ← IO.FS.realPath "../../core/bench/slices/trace.vive"
-  let upper := "import ../../std/slice_search.vive
-proc upper in data:slice<owner> needle:ref<owner> pos?:word ok = pos err =
+  let upper := "import std.slice_search (slice_upper_bound)
+pub proc upper in data:slice<owner> needle:ref<owner> pos?:word ok = pos err =
   call slice_upper_bound<owner> data needle pos ?
   return ok
 end"
