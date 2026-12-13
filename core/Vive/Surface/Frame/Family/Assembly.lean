@@ -57,7 +57,7 @@ def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes
 
 def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (previous : Option Bool) :=
   if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
-  else FamilyDirective.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
+  else FamilyDirective.read u.family.file (u.family.selector i) env u.books previous
 
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/

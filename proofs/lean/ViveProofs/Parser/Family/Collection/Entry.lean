@@ -59,9 +59,10 @@ structure Entry where
   roles : Vive.Surface.Frame.RoleDirectives
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,
-    resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,e.assembly,none,none,e.exported,
-    if e.statements then #[] else e.roles⟩
+  { parameters := e.params, body := e.body.rows, file := path, firstLine := e.index+2,
+    indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal,
+    locals := resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,
+    assembly := e.assembly, exported := e.exported, roles := if e.statements then #[] else e.roles }
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []

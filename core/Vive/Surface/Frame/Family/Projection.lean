@@ -80,7 +80,7 @@ def action (codes : Codes) (path : String) (lines : Array String) (row : Expande
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
   if FamilyDirective.staged key then
-    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous codes.fragmentSites
+    let d ← FamilyDirective.read path (lex path row.text row.origin.number) env (Thunk.pure (.ok codes)) previous codes.fragmentSites
     return some (row.origin.number, d)
   return none
 

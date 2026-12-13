@@ -19,11 +19,16 @@ private theorem fresh_iff {fs : DeclarationFamilies} : ¬fs.contains n ↔ fs[n]
 
 theorem Publishes.run (h : Publishes path lines statements s e) :
     publish path lines statements s = .ok (e.insert path s) := by
+  cases e
+  cases h.index
+  have marker := h.toDefinition.marker
+  dsimp only at marker
+  cases marker
   have source := Declared.definition_read.mpr h.header
   have region := (Body.read_iff (path:=path)).mpr h.body
   have clean := (validate_iff (path:=path)).mpr h.allowed
   have unique := fresh_iff.mpr h.fresh
-  simp only [publish,←h.index,←h.context,←h.toDefinition.marker,←h.toDefinition.visibility,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
+  simp only [publish,←h.context,←h.toDefinition.visibility,source,if_neg unique,region,clean,if_neg (h.context ▸ h.once),bind,Except.bind,pure,Except.pure]
   unfold Entry.insert Entry.family
   rw [h.mode,h.roles]
 

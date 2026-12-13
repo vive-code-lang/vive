@@ -3,6 +3,7 @@ import Vive.Source.AssemblyText
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Origins
+import Vive.Surface.Frame.Family.Directive
 
 /-! Template definitions, their providers and the bindings retained for an expansion. -/
 namespace Vive.Surface.Frame
@@ -26,6 +27,13 @@ structure TemplateFormal where
   default? : Option String := none
   deriving Inhabited
 
+/-- Repeated assembly expansions share selector tokens. A lexical error
+    is reported only when expansion selects the row. -/
+def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bool) :=
+  if asm then body.mapIdx fun i row =>
+    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (lex file row (first+i)) else none
+  else #[]
+
 structure DeclarationFamily where
   parameters : Array TemplateFormal
   body : Array String
@@ -43,6 +51,27 @@ structure DeclarationFamily where
   sourceSite? : Option (String × Nat) := none
   exported : Bool := false
   roles : RoleDirectives := #[]
+  selectors : {data // data = selectorInputs file firstLine body assembly} := ⟨_,rfl⟩
+
+def DeclarationFamily.selector (d : DeclarationFamily) (i : Nat) :=
+  match d.selectors.val[i]? with
+  | some (some result) => result
+  | _ => lex d.file d.body[i]! (d.firstLine+i)
+
+theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
+    d.selector i = lex d.file d.body[i]! (d.firstLine+i) := by
+  unfold selector
+  rw [d.selectors.property]
+  unfold selectorInputs
+  by_cases h : d.assembly
+  · rw [if_pos h,Array.getElem?_mapIdx]
+    cases e : d.body[i]? with
+    | none => rfl
+    | some row =>
+      obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp e
+      rw [getElem!_pos d.body i live]
+      by_cases ok : FamilyDirective.starts d.body[i].toSubstring.trimLeft "static" <;> simp [ok]
+  · simp [h]
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
   let (path,column) := d.sourceSite?.getD (d.file,1)

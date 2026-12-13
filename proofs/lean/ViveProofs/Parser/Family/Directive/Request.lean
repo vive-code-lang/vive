@@ -75,7 +75,7 @@ def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource)
   ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d sources
 
 theorem read_iff {d : Action} :
-    Frame.FamilyDirective.read path line n env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
+    Frame.FamilyDirective.read path (Vive.Surface.lex path line n) env books previous sources = .ok d ↔ Request path line n env books previous d sources := by
   unfold Frame.FamilyDirective.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]

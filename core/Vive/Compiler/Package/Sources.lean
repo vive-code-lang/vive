@@ -88,7 +88,7 @@ private def collectTemplates (files : Source.Files) (origin : String → String)
   let file := origin path
   let templates := (defs.union groups).fold (init := out.templates) fun rows name d =>
     let sourceSite? := d.sourceSite?.map fun (p,col) => (origin p,col)
-    (names.own.templates[name]!,{d with file,sourceSite?}) :: rows
+    (names.own.templates[name]!,{d with file,sourceSite?, selectors := ⟨_,rfl⟩}) :: rows
   if defs.isEmpty then return {out with templates}
   let scope := names.definition (files.preparedFrames.getD path {}).scope.calls.methods
   return {out with templates,templateBindings := (file,scope) :: out.templateBindings}

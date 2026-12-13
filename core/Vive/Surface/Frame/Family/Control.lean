@@ -57,9 +57,9 @@ inductive Action
 
 def whenEnabled (enabled : Bool) : Family := {names := #[], rows := if enabled then #[#[]] else #[]}
 
-def read (path line : String) (number : Nat) (env : Substitution.Bindings)
+def read (path : String) (input : Except String (Array Token)) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) (sources : Array RowOrigin := #[]) : Except String Action := do
-  let tokens := rowTemplate (← lex path line number)
+  let tokens := rowTemplate (← input)
   match operation tokens 0 with
   | "let" =>
     let (key,c) ← StaticWord.binder path tokens 0

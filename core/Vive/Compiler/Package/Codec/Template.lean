@@ -9,9 +9,9 @@ namespace Vive.Compiler.Package
 open Lean
 open scoped TreeCodec
 
-/-- The body determines which instruction rows are literal. -/
-private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩
-private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
+/-- Reconstruct derived fields from the authored rows and their locations. -/
+private instance {α : Type} {value : α} : ToJson {x : α // x = value} := ⟨fun _ => .null⟩
+private instance {α : Type} {value : α} : FromJson {x : α // x = value} := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
 private instance : ToJson {s : String // Surface.validName s} where
   toJson ty := .str ty.val

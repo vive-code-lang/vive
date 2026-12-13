@@ -97,7 +97,8 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
         unfold Vive.Surface.Frame.FamilyAssembly.request at hit
         split at hit
         · cases hit; exact conditional _ _
-        · exact directiveValues (Staged.read_iff.mp hit) valid available
+        · rw [Vive.Surface.Frame.DeclarationFamily.selector_eq] at hit
+          exact directiveValues (Staged.read_iff.mp hit) valid available
       cases d with
       | binding key value =>
         apply ih1 key value

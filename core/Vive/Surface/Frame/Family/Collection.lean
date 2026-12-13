@@ -160,8 +160,10 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,none,none,exported,
-    if statements then #[] else s.roles⟩
+  let family : DeclarationFamily :=
+    { parameters := args, body := body.rows, file := path, firstLine := first+1,
+      indent := body.indent, statements, arithmetic := s.arithmetic, literal := body.literal,
+      locals, assembly := asm, exported, roles := if statements then #[] else s.roles }
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
