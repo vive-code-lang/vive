@@ -89,7 +89,7 @@ def bare (x : String) (first : Bool) : Bool :=
 
 def isMarker (x : String) := x == "read" || x == "order"
 
-/-- Complete an untyped final group in a struct row. Markers can be
+/-- Complete an untyped final group in a product row. Markers can be
     names once a bare field starts a group. -/
 def defaultGroup (ty : String) (first : Bool) : List String → List String
   | [] => []
