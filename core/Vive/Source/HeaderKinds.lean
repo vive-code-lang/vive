@@ -14,11 +14,14 @@ def publicImport (row : Substring) : Bool :=
 def fileGroupDirective (row : Substring) : Bool :=
   (startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
 
-def Bodies.isPlaceDeclaration (s : Substring) :=
-  RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
+@[inline] private def roleHeader (s : Substring) (key : String) :=
+  (RowHead.dropPrefix? s key).any fun tail =>
+    !tail.isEmpty && (tail.front.isWhitespace || tail.front == ':')
+
+def Bodies.isPlaceDeclaration (s : Substring) := roleHeader s "places"
 
 def Bodies.isSignatureDeclaration (s : Substring) :=
-  RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
+  roleHeader s "signature" || RowHead.begins s ["pub","signature"]
 
 def Bodies.assemblyWords := ["asm","fn"]
 
@@ -82,7 +85,7 @@ def keywords := ["interface", "impl", "dynamic"]
 
 def starts (s : Substring) :=
   let row := (Source.RowHead.after? s "pub").getD s
-  (row.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => Source.RowHead.begins row [k]
+  (Source.RowHead.dropPrefix? row "impl<").isSome || keywords.any fun k => Source.RowHead.begins row [k]
 
 end Vive.Surface.Frame.Interface
 

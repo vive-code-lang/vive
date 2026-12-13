@@ -141,7 +141,7 @@ def misplacedAt? (body : FamilyBody) : Option Nat :=
     misplaced row || Source.fileGroupDirective row.toSubstring
 
 def bodyMarker (line : String) : Bool :=
-  if let some tail := line.toSubstring.trimLeft.dropPrefix? "..body".toSubstring then
+  if let some tail := Source.RowHead.dropPrefix? line.toSubstring.trimLeft "..body" then
     !FamilyBody.content tail.toString
   else false
 

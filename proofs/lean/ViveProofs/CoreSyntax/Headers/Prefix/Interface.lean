@@ -16,13 +16,10 @@ def Bare (xs : List Char) := (∃ tail, xs = "impl<".toList ++ tail) ∨
 def Interface (xs : List Char) :=
   (¬Phrase xs ["pub"] ∧ Bare xs) ∨ ∃ before body, Word "pub" xs before body ∧ Bare body
 
-private def check (s : Substring) := (s.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => begins s [k]
+private def check (s : Substring) := (Vive.Source.RowHead.dropPrefix? s "impl<").isSome || keywords.any fun k => begins s [k]
 
 private theorem bare_iff (h : Suffix src i (xs++rest)) : check (window src i xs) ↔ Bare xs := by
-  unfold check Bare keywords
-  simp only [Bool.or_eq_true,Option.isSome_iff_exists,List.any_eq_true,h.dropPrefix_window,begins_iff h]
-  apply or_congr_left
-  exact ⟨fun ⟨_,tail,eq,_⟩ => ⟨tail,eq⟩,fun ⟨tail,eq⟩ => ⟨_,tail,eq,rfl⟩⟩
+  simp only [check,Bare,keywords,Bool.or_eq_true,match_iff h,List.any_eq_true,begins_iff h]
 
 private theorem view (h : Suffix src i (xs++rest)) : starts (window src i xs) ↔ Interface xs := by
   let row := window src i xs

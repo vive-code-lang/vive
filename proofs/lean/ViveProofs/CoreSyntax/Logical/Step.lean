@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows.Indented
 import ViveProofs.CoreSyntax.File.Stream
-import ViveProofs.Text.StripPrefix
+import ViveProofs.CoreSyntax.Headers.Prefix.Word
 
 /-! Recognize top-level rows in the lexical input to a declaration. -/
 namespace ViveProofs.CoreSyntax.Logical
@@ -25,19 +25,9 @@ private theorem lead (h : Suffix text i (part ++ rest)) :
 def Prefix (pre : String) (xs : List Char) := ∃ tail, xs = pre.toList ++ tail
 
 private theorem absent (h : Suffix text i (part ++ rest)) (pre : String) :
-    ((window text i part).dropPrefix? pre.toSubstring).isNone ↔ ¬ Prefix pre part := by
-  cases eq : (window text i part).dropPrefix? pre.toSubstring with
-  | none =>
-    constructor
-    · rintro _ ⟨tail,spelling⟩
-      rw [(h.dropPrefix_window pre).mpr ⟨tail,spelling,rfl⟩] at eq
-      cases eq
-    · intro _; rfl
-  | some next =>
-    obtain ⟨tail,src,_⟩ := (h.dropPrefix_window pre).mp eq
-    constructor
-    · intro no; cases no
-    · exact fun h => (h ⟨tail,src⟩).elim
+    (Vive.Source.RowHead.dropPrefix? (window text i part) pre).isNone ↔ ¬Prefix pre part := by
+  rw [Prefix,←Headers.Prefix.match_iff h]
+  simp
 
 def Top (part : List Char) := Leading part ∧ ¬Prefix "/*" part ∧ ¬Prefix "//" part
 

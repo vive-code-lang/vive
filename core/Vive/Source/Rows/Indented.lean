@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
+import Vive.Source.RowHead
 import Vive.Surface.Frame.Logical.Rows
 
 namespace Vive.Source.Rows
 
 def topLevel (row : Substring) :=
   !row.isEmpty && !row.front.isWhitespace && row.front != '#' &&
-    (row.dropPrefix? "/*".toSubstring).isNone && (row.dropPrefix? "//".toSubstring).isNone
+    (RowHead.dropPrefix? row "/*").isNone && (RowHead.dropPrefix? row "//").isNone
 
 /-- The last physical row of a header, including parenthesized continuations. -/
 def Row.through (row : Row) : Nat → Row

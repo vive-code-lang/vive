@@ -84,6 +84,12 @@ theorem dropPrefix_eq (src : Suffix text i (raw++extra)) :
       obtain ⟨rest,eq,_⟩ := (src.dropPrefix_window key).mp hit
       exact (miss ⟨sameStart src eq,(bounded src).mpr ⟨rest,eq⟩⟩).elim
 
+theorem match_iff (src : Suffix text i (raw++extra)) :
+    (Vive.Source.RowHead.dropPrefix? (window text i raw) key).isSome ↔ ∃ tail, raw = key.toList ++ tail := by
+  simp only [dropPrefix_eq src,Option.isSome_iff_exists,src.dropPrefix_window]
+  rw [exists_comm]
+  simp
+
 theorem after_iff (src : Suffix text i (raw++extra)) :
     after? (window text i raw) key = some next_ ↔
       ∃ used tail, Word key raw used tail ∧ next_ = window text (i+width used) tail := by
