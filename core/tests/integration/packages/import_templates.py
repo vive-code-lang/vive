@@ -84,7 +84,8 @@ fragment Add(place dst, syntax operation)
   dst +%= operation()?
 pub fragment Pair(place dst, syntax callback)
   static for op in [read callback]
-    static for part in [0 1]
+    static for index in [0 1]
+      static part := u8(index)
       expand Add(dst, {op}_{part})
 pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
   static for label operation in jobs

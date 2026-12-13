@@ -2448,6 +2448,8 @@ such a name to another fragment preserves that boundary.
 A private static binder can also supply any part of a composed spelling.
 In `{op}_{part}`, nested loops may bind `op` and `part` separately.
 The first part determines the scope in which the completed name resolves.
+When `part` is a typed integer such as `u8(1)`, its contribution to
+the name is `1`. A separate occurrence in an expression retains its type.
 All parameters and locals must be distinct after removing braces.
 
 A statement fragment makes bare names it declares private on each

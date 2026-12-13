@@ -129,7 +129,7 @@ def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : List (Nat × Nat)) :=
   compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
-    (fun key => (env[key]?).elim (key,true) (fun value => (value,false)))
+    (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
 
 def firstKey (t : Token) :=
   match t.role with
