@@ -1,12 +1,18 @@
-# Static Words window-library aliases
+# Re-export checked windows
 
-Use existing static syntax for a public checked window wrapper:
+Clients can pass their own bounds to `read_window`. Calling `read_one` selects the first element of the two-word window starting at index 1. See [the client](forward.vive).
 
 ```vive
-module word_window_client;
-import word_window_library as lib;
-pub read_one = lib.read_window(first:1,last:3,index:0);
+pub import "../helpers/window.vive" (Read, read_window)
+
+pub fn read_one(xs:span):Read => read_window(xs, 1, 3, 0)?
 ```
+
+Run `python3 -m unittest surface.tests.component.test_word_span_window_forwarding` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 The selected API retains the exact unbound `view input:Words` root. Unbound
 `read_window` inherits the target's scalar order and canonical contracts.

@@ -1,13 +1,18 @@
-# Whole-root readonly Words aliases
+# Re-export a reader or bind an index
 
-Use the existing static syntax to bind scalar configuration while retaining the
-exact readonly root contract:
+The alias uses the original parameter order. The function supplies a fixed index and takes just the span. See [the client](forward.vive).
 
 ```vive
-module word_forward_client;
-import word_forward_library as lib;
-pub at_one = lib.read_helper(index:1);
+pub import "../reader.vive" as r (Read, read as at_index)
+
+pub fn at_one(xs:span):Read => r.read(xs, 1)?
 ```
+
+Run `python3 -m unittest surface.tests.component.test_word_span_forwarding` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 The selected API equals the explicit `at_one(view words:Words)->lib.Read`
 wrapper. Target order and canonical types stay intact, including scalar inputs

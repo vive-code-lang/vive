@@ -1,14 +1,18 @@
-# Reusable readonly Words window libraries
+# Call an imported reader
 
-Explicit public library wrappers now compose with checked word windows:
+The client borrows a half-open window and returns the original reader’s variant. A domain defined in another file keeps its own identity. See [the client](client.vive).
 
 ```vive
-module word_client;
-import word_library as lib;
-pub read_window(view input:Words,first:lib.Index,last:lib.Index,index:lib.Index)->lib.Read {
-  return lib.read_helper(input[first..last],index);
-}
+pub import "../reader.vive" as r (Read)
+
+pub fn read_window(xs:span, a b i:u32):Read => r.read(xs[a..b], i)?
 ```
+
+Run `python3 -m unittest surface.tests.component.test_word_span_modules` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 Exactly two normal modules participate: one client import edge and an import-free
 library. Both expose actual public defined Words/view APIs. Public contracts keep

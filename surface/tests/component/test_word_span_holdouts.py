@@ -1,47 +1,33 @@
-"""Later independent view-access and lexical-root refusal controls."""
-import json
+"""Client names cannot supply permissions missing from a lexical binding."""
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
-
-HERE = Path(__file__).resolve().parents[1]/'libraries/word-spans'
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class WordSpanHoldouts(unittest.TestCase):
-    def test_static_forwarding_retains_exact_defined_view_access(self):
-        case = next(c for c in json.loads((HERE/'holdouts.json').read_text())['cases']
-                    if c['id']=='static-import-forwarding-does-not-invent-view-access')
-        self.assertEqual(case['expected'], {'status': 'rejected', 'code': 'S_VIEW'})
-        # The frozen old refusal is explicitly superseded by S-MODULE-008.
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name, text in case['files'].items():
-                path = root/name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
-            checked = load(root/'source.vive')
-            self.assertEqual(checked.api('run')['functions']['run']['access'], {'words': 'view'})
-            provider = root/'lib/reader.vive'
-            provider.write_text(provider.read_text().replace('view words', 'words'))
-            with self.assertRaises(Diagnostic) as caught:
-                load(root/'source.vive')
-            self.assertEqual(caught.exception.code, 'S_VIEW')
+    def test_reexport_keeps_the_actual_target_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'source.vive'
+            path.write_text('pub import reader (keep as run)\n')
+            reader = root / 'reader.vive'
+            reader.write_text('pub fn keep(xs:span):bool => true\n')
+            args = dict(path=path, entry='run', inputs=['span:2'])
+            self.assertIs(request('run', **args)['observation']['result'], True)
+            reader.write_text('pub fn keep(xs:word):bool => true\n')
+            with self.assertRaises(Diagnostic) as error:
+                request('run', **args)
+            self.assertEqual(error.exception.code, 'S_INPUT')
 
-    def test_lexical_scalar_shadow_cannot_be_used_as_root(self):
-        self.check('block-local-scalar-cannot-substitute-for-root')
-
-    def check(self, id):
-        case = next(c for c in json.loads((HERE/'holdouts.json').read_text())['cases'] if c['id']==id)
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name, text in case['files'].items():
-                path = root/name; path.parent.mkdir(parents=True,exist_ok=True); path.write_text(text)
-            with self.assertRaises(Diagnostic) as caught:
-                load(root/'source.vive')
-            self.assertEqual(caught.exception.code, case['expected']['code'])
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_lexical_scalar_shadow_cannot_be_used_as_a_span(self):
+        source = '''fn inside(xs:span):word => xs[0]
+pub fn read(xs:span, pick:bool):word
+  if pick
+    xs:word := 1
+    return inside(xs)?
+  return 0
+'''
+        with self.assertRaisesRegex(Diagnostic, 'expected span'):
+            request('check', path='<source>', source=source)
