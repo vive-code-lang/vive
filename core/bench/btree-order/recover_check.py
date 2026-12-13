@@ -117,11 +117,13 @@ def main():
         assert rescued and rejected
         check_calls(SOURCE, refs, CORE)
         bad=tmp/'unsettled.vive'
-        bad.write_text(f'import {os.path.relpath(SOURCE,tmp)}\n'+
-            'proc bad in map:BTreeMap<Scheduled,word> key:Scheduled ok - err -\n'
-            '  locals occupied:BTreeOccupied<Scheduled,word> val:word vacant:BTreeVacant<Scheduled,word>\n'
-            '  call btree_entry_recover_key<Scheduled,word> map key occupied val vacant else missing\n'
-            '  drop key\n  fault\nmissing:\n  fault\nend\n')
+        bad.write_text(f'import "{os.path.relpath(SOURCE,tmp)}" (Scheduled)\n'
+            'import std.btree (BTreeMap, BTreeOccupied, BTreeVacant, btree_entry_recover_key)\n'
+            'proc bad(take tree:BTreeMap<Scheduled,word>, take candidate:Scheduled, '
+            'occupied?:BTreeOccupied<Scheduled,word>, value?:word, vacant?:BTreeVacant<Scheduled,word>) '
+            '-> occupied value ! vacant\n'
+            '  invoke btree_entry_recover_key .. ?\n'
+            '  drop candidate\n')
         res=sp.run([BIN/'vive','check',bad],capture_output=True,text=True)
         assert res.returncode and "no implicit disposer" in res.stdout+res.stderr and ":5:" in res.stdout+res.stderr,(res.stdout,res.stderr)
 
