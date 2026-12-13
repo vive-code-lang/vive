@@ -1,0 +1,43 @@
+--- a/core/Vive/Surface/Frame/Logical/Parameters.lean
++++ b/core/Vive/Surface/Frame/Logical/Parameters.lean
+@@ -191,12 +191,22 @@
+     if defaults.inlineOpen then {defaults with named := defaults.named.insertIfNew receiver "ref<Self>"} else defaults
+   | _, _ => defaults
+ 
++def draftSharedRoles (c : Cursor) (mode : String) (ps : List Parameter) : Parse Unit := do
++  let t := c.tokens[c.pos]!
++  let used := c.tokens[0]!.line != t.line
++  let roles := ps.map fun p => [p.name,p.ty,p.mode,p.opening?.elim "" fun b => b.path]
++  let payload := Lean.Json.arr #[.bool used,.str mode,Lean.toJson (ps.head?.bind (·.defaultValue?)),Lean.toJson roles]
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "shared_roles",Lean.toJson (c.path,t.line,t.column),payload]).compress)
++
+ def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
+   let stop := if part matches .inputs then "=" :: stop else stop
++  let c ← get
+   let names ← parameterNames stop part
+   let ty ← annotation stop
+   let defaults := receiverTypes part defaults names
+-  readDefault part (← names.mapM (parameter part defaults mode ty))
++  let ps ← readDefault part (← names.mapM (parameter part defaults mode ty))
++  if ty.isNone then draftSharedRoles c mode ps
++  return ps
+ 
+ /-- A loan names one typed input role. Its selection stays with the
+     owner, and the ordinary reference type supplies read permission. -/
+--- a/core/Vive/Surface/Frame/Logical/Ports.lean
++++ b/core/Vive/Surface/Frame/Logical/Ports.lean
+@@ -69,8 +69,14 @@
+     (n,if declared then none else ty)
+ 
+ def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
++  let c ← get
+   let names ← parameterNames headerEnd (.results types.known)
+   let ty ← annotation headerEnd
++  if ty.isNone then
++    let roles := names.map fun name =>
++      let existing := types.contains name || outputs.any (·.name == name)
++      ({name,ty := if existing then "" else (types.defaults.lookup name).getD ""} : Parameter)
++    draftSharedRoles c "" roles
+   discard <| Surface.accept ","
+   return failureFields types outputs names ty
+ 

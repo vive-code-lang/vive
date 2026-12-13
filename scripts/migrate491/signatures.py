@@ -273,31 +273,51 @@ def _result(src, h):
                 src.replace(marker.start, marker.end, "=>")
 
 
-def _inputs(src, tokens, groups):
-    # An annotation overrides inherited modes too. Separate an inferred run
-    # from a lexical one, repeating any default and group mode at the split.
+def _annotations(src, tokens, inferred, shared):
     for i, first in enumerate(tokens):
-        if first.start not in groups:
+        declared, used = shared.get(first.start, ((), ()))
+        if used and used != declared:
+            if len(used) != 1:
+                src.review(first.start, f"callers disagree on the role group starting at '{first.text}'. "
+                           "Give each layout its own signature")
+                continue
+            written, default, fields = next(iter(used))
+            names = tokens[i:i + len(fields)]
+            if [t.text for t in names] != [f[0] for f in fields] or any(f[3] for f in fields):
+                src.review(first.start, "write the selected fields and types explicitly in this signature")
+                continue
+            roles = [(ty, mode) for _, ty, mode, _ in fields]
+        elif first.start in inferred:
+            holes, (written, default) = inferred[first.start]
+            roles = [("word" if hole else "", written) for hole in holes]
+        else:
             continue
-        holes, (mode, default) = groups[first.start]
-        end = i + len(holes)
-        for inferred, run in groupby(holes):
-            i += len(list(run))
-            last = tokens[i - 1]
-            suffix = ":word" if inferred else ""
-            if i < end:
-                if default is not None:
-                    suffix += f"={default}"
-                suffix += ", " + mode if mode else ","
+
+        # An annotation overrides inherited modes. Repeat the permission
+        # and default when a type or permission changes inside a group.
+        j = i
+        for (ty, mode), run in groupby(roles):
+            if mode and mode != "out" and (j > i or not written):
+                src.replace(tokens[j].start, tokens[j].start, mode + " ")
+            j += len(list(run))
+            last = tokens[j - 1]
+            suffix = ":" + ty if ty else ""
+            if j < i + len(roles):
+                suffix += "," if default is None else f"={default},"
             if suffix:
-                src.replace(last.start, last.end, last.text + suffix)
+                src.replace(last.start, last.end, lambda render, t=last, s=suffix: render(t.start, t.end) + s,
+                            order=-1)
 
 
 def rewrite(src):
     groups = dict(src.trace("inferred_words"))
+    observed = defaultdict(lambda: (set(), set()))
+    for pos, (used, mode, default, roles) in src.trace("shared_roles"):
+        observed[pos][used].add((mode, default, tuple(map(tuple, roles))))
     for h in headers(src):
-        if groups:
-            _inputs(src, h.tokens, groups)
+        shared = observed if h.kind == "signature" else {}
+        if groups or shared:
+            _annotations(src, h.tokens, groups, shared)
         _visibility(src, h)
         if h.kind == "map":
             _map(src, h)

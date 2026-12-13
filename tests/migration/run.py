@@ -56,6 +56,7 @@ OUTCOMES = {
     "sequence_growth": 17,
     "sequence_reads": 114,
     "shared_exits": 42,
+    "shared_roles": 66050,
     "slice_order": 7123,
     "static_binders": 31,
     "structural_reads": 285,
@@ -355,6 +356,15 @@ def packed_family(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
 
+def conflicting_signatures(path, draft, vive):
+    source = (HERE / "shared_roles.vive491").read_text().replace(
+        "namespace wider", "private fn narrow:Offset => n\nnamespace wider")
+    path.write_text(source)
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 66050
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+    assert path.read_text() == source
+
+
 def implicit_result(path, draft, vive):
     family = "places: word\nfamily Bump op\n  fn op x =>\n    x + 1\n"
     args = ["--write", str(path)]
@@ -462,6 +472,7 @@ def check(draft, vive):
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
+        conflicting_signatures(path, draft, vive)
         implicit_result(path, draft, vive)
         case_call(path, draft, vive)
         fragment_range(path, draft, vive)

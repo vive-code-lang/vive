@@ -1,0 +1,22 @@
+places: u8
+signature Offset(?scratch, tally, n k=255) -> value ! code
+
+namespace wider
+places: word
+places k:u16
+signature edit: tally:word
+private fn calc:Offset
+  tally = tally +% 1
+  scratch = n +% 1
+  saved := word(scratch)
+  drop scratch
+  if n == 255 return saved +% word(k +% 1)
+  fail saved
+
+namespace
+fn main():word
+  count := 0
+  total := wider_calc(edit count)?
+  if try invoke wider_calc(temp, edit count, 65535, 255, out, code)
+    return 0
+  return total + code + count
