@@ -28,6 +28,14 @@ def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNa
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   {own with protocols := shared.protocols.insertMany own.protocols}
 
+/-- Only a visible interface qualifies its members. A procedure alias
+    containing an underscore cannot introduce a new interface. -/
+def interfaceTarget? (groups : Std.HashMap String (List String)) (name : String) : Option String := do
+  guard (!groups.isEmpty)
+  let (owner,member,args) ← qualifiedMember? name
+  guard ((groups[owner]?).any (·.contains member))
+  return owner ++ "_" ++ member ++ args
+
 structure FileScope where
   paths : Source.ImportPaths
   packageTypes : Std.HashMap String (List Source.Line)
@@ -185,11 +193,8 @@ def privateReason? (s : Callables) (name : String) : Option String := do
         s!"Use 'pub extern {kind}' to export the binding or expose a public wrapper in the declaring module.")
     else some (Source.privateMemberMessage "procedure" stem location)
 
-def memberTarget? (s : Callables) (name : String) : Option String := do
-  let (owner,member,args) ← qualifiedMember? name
-  let flat := owner ++ "_" ++ member
-  guard ((s.find? flat).any fun c => c.frame.member.any (·.name == member))
-  return flat ++ args
+def memberTarget? (s : Callables) (name : String) : Option String :=
+  interfaceTarget? s.members.protocols name
 
 /-- An explicit selection or interface member wins over the active namespace.
     Preserve the missing namespace candidate for incremental builds. -/

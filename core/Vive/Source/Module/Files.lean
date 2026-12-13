@@ -124,8 +124,8 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let own := declarations.getD file {}
     let shared := (base.getD owner {}).merge (internal.getD owner {})
     let scope := files.importPlan.scopes.getD file {}
-    if complete then scope.check units owner shared own
     let lexical := (scope.bind units (public_.merge shared)).merge own
+    if complete then scope.check units file owner shared own lexical
     let imports := (files.importsAt file src).foldl (fun (paths : Symbols) (row,dep) =>
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")

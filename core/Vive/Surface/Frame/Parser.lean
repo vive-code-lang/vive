@@ -97,10 +97,7 @@ def callAt (t : Token) : Compile String := do
   let member := (s.memberTarget? member).getD member
   if (s.own[member]?).any (·.origin.file == some file) then
     return s.nominals.call (member ++ t.text.drop name.length)
-  let member? := do
-    let (owner,member,_) ← qualifiedMember? name
-    guard ((scope.protocols[owner]?).any (·.contains member))
-    scope.procedures[owner ++ "_" ++ member]?
+  let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
   let target ← match scope.procedures[name]? <|> member? with
     | some key => pure (Source.Targets.bound key)
     | none =>

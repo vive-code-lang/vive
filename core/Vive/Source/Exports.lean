@@ -139,11 +139,27 @@ def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : File
   let qualified := scope.qualifiers.fold (fun acc alias dep => acc.qualify (units.getD dep {}) alias) initial
   scope.selected.foldl (fun acc d => acc.select (units.getD d.source {}) d.name d.local_) qualified
 
-def ImportScope.check (scope : ImportScope) (units : ExportIndex) (owner : String)
-    (shared own : FileExports) : Except String Unit := do
+/-- A group selects each worker under the new qualifier. Check its
+    identity after all selections and sibling re-exports are known. -/
+def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : String)
+    (shared own lexical : FileExports) : Except String Unit := do
   for d in scope.selected do
-    unless (units.getD d.source {}).contains d.name do throw s!"{d.site}: '{d.source}' does not export '{d.name}'"
-    if own.contains d.local_ || (shared.contains d.local_ && !d.sameMember owner) then
-      throw s!"{d.site}: import selection '{d.local_}' conflicts with a local declaration"
+    let src := units.getD d.source {}
+    unless src.contains d.name do throw s!"{d.site}: '{d.source}' does not export '{d.name}'"
+    for suffix in "" :: (src.protocols.getD d.name []).map ("_" ++ ·) do
+      let name := d.local_ ++ suffix
+      if own.contains name || (shared.contains name && !d.sameMember owner) then
+        throw s!"{d.site}: import selection '{name}' conflicts with a local declaration"
+      if let some target := src.procedures[d.name ++ suffix]? then
+        if lexical.procedures[name]? != some target then
+          throw s!"{d.site}: conflicting import selection '{name}'"
+  -- Siblings see their module's public groups without another import.
+  if file != owner then
+    let exported := units.getD owner {}
+    for (group,members) in exported.protocols do
+      for member in members do
+        let name := group ++ "_" ++ member
+        if lexical.procedures[name]? != exported.procedures[name]? then
+          throw s!"{file}: '{name}' conflicts with interface member '{group}.{member}'"
 
 end Vive.Source

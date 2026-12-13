@@ -30,7 +30,7 @@ def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.F
 /-- A template retains its provider's selections and its own private members. -/
 def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
   let methods := calls.methods.map fun _ (target,_) =>
-    ns.symbol ((calls.memberTarget? target).getD target)
+    ns.symbol ((Surface.Frame.interfaceTarget? ns.protocols target).getD target)
   let own := {ns.own with inherent := ns.inherent}.indexMethods
   {ns.toFileExports with methods,inherent := own.inherent}
 

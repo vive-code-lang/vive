@@ -1232,7 +1232,7 @@ pub fn total(mode n:word):word
   return twice(&plan, n, 1)?
 ```
 
-Each receiver fixes one associated-type tuple. A bodyless `impl` delegates to the active case’s sole payload.
+Each receiver fixes one associated-type tuple. A bodyless `impl` delegates to the active case’s sole payload. To use `Price.cost` in another file, declare `pub interface Weight<Item>` and write `import weight (Weight as Price)`.
 
 An open host table uses `dynamic`. Here `source` defaults to `&Self`. `labels` lends `bytes[]@source`.
 

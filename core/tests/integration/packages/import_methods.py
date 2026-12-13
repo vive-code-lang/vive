@@ -125,6 +125,24 @@ impl Adjust for Counter<word>
     for cache in ("cache", "cold"):
         check(8, cache)
     client = app / "lib.vive"
+    # Aliasing one worker leaves the receiver and the interface independent.
+    client.write_text("""import counts (Count, Adjust_step as row_step)
+methods counts.step
+pub fn run_stage(x:word):word
+  row := Count(x)
+  row.step()?
+  row_step(edit row)?
+  return row.value
+""")
+    check(10)
+    client.write_text("import counts (Adjust as Change, step as Change_step)\n")
+    invoke(app, error="conflicting import selection 'Change_step'")
+    group = package(work, "group", "pub import counts (Adjust as Change)\n", "counts")
+    with (group / "vive.toml").open("a") as f:
+        f.write('[[module]]\nname="shared"\nsources=["lib.vive","helper.vive"]\n')
+    (group / "helper.vive").write_text("fn Change_step(x:word):word => x\n")
+    invoke(group, error="conflicts with interface member 'Change.step'")
+
     client.write_text(imports + "methods counts.Adjust.step\n" + body)
     check(9)
     client.write_text(imports + body)
