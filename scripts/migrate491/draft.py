@@ -1,0 +1,89 @@
+"""Read source decisions from the draft compiler and locate them before expansion."""
+import json
+import os
+from pathlib import Path
+import subprocess
+from typing import NamedTuple
+
+from .edits import Source
+
+
+class Token(NamedTuple):
+    text: str
+    start: int
+    end: int
+    line: int
+    column: int
+
+
+def _run(draft, tool, *args, cwd=None, request=None):
+    exe = draft / "core/.lake/build/bin" / tool
+    result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
+                            input=request, env={**os.environ, "VIVE_LIBRARY_ROOT": str(draft)})
+    traces, errors = [], []
+    for line in result.stderr.splitlines():
+        if line.startswith("VIVE491 "):
+            traces.append(json.loads(line[8:]))
+        else:
+            errors.append(line)
+    if result.returncode:
+        raise ValueError("\n".join(errors) or result.stdout.strip() or
+                         f"{exe} exited with status {result.returncode}")
+    return json.loads(result.stdout), traces
+
+
+class Draft(Source):
+    def __init__(self, path: Path, draft: Path, report: dict):
+        super().__init__(path, path.read_bytes().decode())
+        self.draft = draft
+        self.braced = report["braced"]
+        self.imports = report["imports"]
+        self.origins = report["origins"]
+        self.signatures = report["signatures"]
+        self.procedures = report["procedures"]
+        self.sources = list(map(Path, report["sources"]))
+        self.tokens = []
+        for line, col, width in report["tokens"]:
+            start = self.offset(line, col)
+            end = start + width
+            self.tokens.append(Token(self.text[start:end], start, end, line, col))
+
+    def authored(self, filename, line, column):
+        """Follow the compiler's reverse substitution history for an expanded row."""
+        rows = self.origins.get(str(filename))
+        if rows:
+            file, line, changes, _, _ = rows[line - 1]
+            filename = file or filename
+            for start, removed, inserted in changes:
+                if column > start + inserted:
+                    column += removed - inserted
+                elif column > start:
+                    column = start + 1
+        return Path(filename), line, column
+
+    def request(self, obj):
+        request = json.dumps({"path": str(self.path), **obj})
+        data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
+                       request=request)
+        return data["result"]
+
+    def collect(self, events, sources):
+        for name, site, payload in events:
+            if isinstance(site, str):
+                src = sources.get(Path(site))
+            else:
+                filename, (line, column) = site
+                path, line, column = self.authored(filename, line, column)
+                src = sources.get(path)
+                if src:
+                    payload = src.offset(line, column), payload
+            if src:
+                src._traces.setdefault(name, []).append(payload)
+
+
+def observe(path: Path, draft: Path) -> Draft:
+    path, draft = path.resolve(), draft.resolve()
+    report, events = _run(draft, "observe491", path)
+    src = Draft(path, draft, report)
+    src.collect(events, {path: src})
+    return src
