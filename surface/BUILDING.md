@@ -318,7 +318,7 @@ This example exports both bounds of a sorted search. The second entry returns th
 <!-- vive:run -->
 ```sh
 d=$(mktemp -d)
-./vive emit-core-exports std.search --entry lower --entry upper --bundle \
+./vive emit-core-exports std.search --entry lower_bound --entry upper_bound --bundle \
   --output-dir "$d/search" > /dev/null
 ./vive run "$d/search/exports.vive" bundle_entry_1 span:1,3,3,6 3
 ```
@@ -384,17 +384,15 @@ To inspect a library directly, use the spelling from the import. A
 local `std/search.vive` in the working directory takes precedence.
 Use `./std/search.vive` to require that file. This also applies to
 `./dev signature`, mapped probes and their `--core-library` arguments.
-With the bundled libraries, these commands select the value function
-over `Words` and the Core procedure over a `span`, respectively.
+The bundled lower bound takes a sorted `span` and a key.
 
 <!-- vive:run -->
 ```sh
-./vive signature std.search --entry lower
-./vive signature std/search --entry lower_bound
+./vive signature std.search --entry lower_bound
 ```
 
 `check`, `core-api`, `run` and the export commands use the same lookup.
-For example, `./vive build-lib std.search --entry lower -o search-lib`
+For example, `./vive build-lib std.search --entry lower_bound -o search-lib`
 builds a Linux library. To emit a source group, use
 `./vive emit-core-exports std.words --entry total --entry count --bundle --output-dir word-exports`.
 Both commands require a new destination and recheck which source the name
@@ -531,7 +529,7 @@ printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry
 ```
 
 ```json
-{"result":{"observation":{"status":"ok","value":66}}}
+{"result":{"observation":{"status":"ok","result":66}}}
 ```
 
 For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
