@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Body.Position
     derive from that single source declaration. -/
 namespace ViveProofs.CoreSyntax.Linked
 open Vive.Source (Declaration Procedure)
-open Vive.Core (Proc ProcedureName problemAt)
+open Vive.Core (Proc ProcedureName)
 open Vive.Frontend (Vocabulary Inputs parseModule procedure locatedLine rawSignature decorate)
 open Vive.Frontend.Inputs (classify ordinary)
 open Header (bind_iff)
@@ -48,9 +48,6 @@ def BodyRead (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (
 
 def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   ∃ n h, Contract v f d src n h ∧ BodyRead v f d src h p
-
-@[simp] theorem problem_iff : problemAt loc run = .ok x ↔ run = .ok x := by
-  cases run <;> simp [problemAt,Except.mapError]
 
 theorem typed_iff (v : Vocabulary) (file : Inputs) : read v file (ordinary file.path d src) = .ok p ↔
     Typed v file d src p := by
