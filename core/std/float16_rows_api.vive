@@ -181,7 +181,6 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       dst.u32le[@width +% at] = high
 
   pub fn f16_pairs_to_canonical_f32_blocks edit dst, src columns
-    let at line out:word
     expand SplitWordPairs Splits line at out
       bytes := line *% 2
       invoke paired_values dst[out,bytes] src[at,line] ?
