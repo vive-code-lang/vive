@@ -51,8 +51,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
 
 private def localName (calls : Callables) (cursor : Cursor) (binding : Token) : Cursor :=
   let name := binding.text
-  -- The expression reader accepts a fragment's internal spelling only
-  -- after binding. A lexical function has a name but needs no slot.
+  -- A lexical function has a name but needs no slot.
   if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
   else if let some values := cursor.values? then
     if Callables.reservedValue name || (calls.scopeAt? binding.toSite).any (·.nominals.contains name) then

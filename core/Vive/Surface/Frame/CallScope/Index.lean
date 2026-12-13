@@ -231,17 +231,19 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
     Literal applications use only the definition's bindings. -/
 def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
     (localWorker := false) : Except String (Option String) := do
+  if localWorker && privateName t.text then return some t.text
   let some owner := s.owner? t.toSite | return none
   let some scope := s.scopeOf? owner | return none
   if Core.primitiveConversion t.text then return some t.text
-  if localWorker && privateName t.text then return some t.text
-  let name := Source.Targets.name t.text
+  -- Recover a declaration name without losing its explicit type arguments.
+  let stem := Source.Targets.name t.text
+  let name := if privateName stem then t.constructorName.getD stem else stem
   let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
-  return some (s.nominals.call (target ++ t.text.drop name.length))
+  return some (s.nominals.call (target ++ t.text.drop stem.length))
 
 def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=
   let n := protocol ++ "_" ++ member

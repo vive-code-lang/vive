@@ -2808,6 +2808,8 @@ function name forwards roles using the scope of the call.
 Type annotations in a local declaration, function or indexed edit
 have the same lexical scope as those on fragment inputs. In `x:Id<{T}>`,
 the fragment supplies `Id` and a `syntax {T}` input supplies its argument.
+A private place can share the name of a procedure or constructor.
+When calling that name, a local function in scope takes precedence.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, `try` conditions,
 and calls restricted by `isolated` or `permit`. Captured places

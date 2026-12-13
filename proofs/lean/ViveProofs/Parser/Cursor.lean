@@ -62,9 +62,9 @@ theorem accept_bind (f : Bool → Parse α) :
   simp
 
 /-- Logical fields and fresh places use the physical identifier alphabet.
-    A declared name may also carry a private expansion marker. -/
+    Expansion can mark a name before its declaration. -/
 def Named (s : Cursor) (n : String) : Prop :=
-  Vive.Identifier.valid n ∨ n.front = '`' ∨ s.hasPlace n
+  Vive.Identifier.valid n ∨ n.front = '`' ∨ s.hasPlace n ∨ Vive.Identifier.privateName n
 
 theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
   simp [Cursor.acceptsName,Named,or_assoc]
@@ -72,7 +72,8 @@ theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
 @[simp] theorem named_eof : Named s "<eof>" ↔ s.hasPlace "<eof>" := by
   have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
   have bare : "<eof>".front ≠ '`' := by decide +kernel
-  simp [Named,validName,invalid,bare]
+  have literal : Vive.Identifier.privateName "<eof>" = false := by decide +kernel
+  simp [Named,validName,invalid,bare,literal]
 
 @[simp] theorem reads_identifier : Reads identifier s n t ↔
     token s = n ∧ Named s n.text ∧ advance s = t := by

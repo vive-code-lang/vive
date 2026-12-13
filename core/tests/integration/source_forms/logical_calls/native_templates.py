@@ -195,6 +195,27 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
+    def test_fragment_private_places_preserve_literal_callees(self):
+        (self.work / "provider.vive").write_text("""type Lane<T> = T
+type Next = u16
+fn adjust(n:word):word => n +% 5
+pub fragment Compute(place x, place y, place z)
+  Lane:Lane<u8> := Lane<u8>(255)
+  Next := fn(n:word) => n +% 3
+  adjust:word := adjust(255)?
+  y = Next(255)?
+  x = word(Lane +% 1)
+  z = adjust
+""")
+        fn = self.export("""import provider (Compute)
+type Lane<T> = u16
+fn adjust(n:word):word => n
+pub fn caller() -> a b c:word
+  expand Compute(a,b,c)
+""", [])
+        self.assertEqual(observe(fn), (0, 258, 260))
+        self.check_framed("sourceProgram")
+
     def test_fragment_workers_return_loans_from_a_formal_and_a_capture(self):
         fn = self.export("""record Job value:word derive copy forget
 fragment Bind(place loan, syntax name, syntax f, syntax g)

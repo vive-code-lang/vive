@@ -34,10 +34,10 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 @[inline] def Token.unquoted (t : Token) : Token :=
   if t.text.front == '`' then {t with text := (t.text.drop 1).dropRight 1} else t
 
-/-- Field labels and vacant arguments can be place names before any
-    local of that name exists. -/
+/-- Field labels, vacant arguments and generated private names can
+    appear before the corresponding place is bound. -/
 @[inline] def Cursor.acceptsName (c : Cursor) (name : String) :=
-  Identifier.valid name || name.front == '`' || c.hasPlace name
+  Identifier.valid name || name.front == '`' || c.hasPlace name || Identifier.privateName name
 
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
