@@ -2,7 +2,7 @@
 import Vive.Editor.Project
 import ViveProofs.Text.Prefix
 
-/-! Raw manifest paths and package-qualified labels retain their own meanings even when they have the same spelling. -/
+/-! A captured package document recovers its on-disk path from its qualified diagnostic key. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -38,30 +38,16 @@ theorem relative_path (r : SourceRequest) (disk : String) (raw : ¬disk.startsWi
   unfold Project.onDisk
   rw [if_neg raw]
 
-private theorem longer {disk key : String} (prefix_ : disk.startsWith key) (tail : String) : (disk ++ tail).startsWith key := by
-  obtain ⟨xs,eq⟩ := (Text.startsWith_iff ..).mp prefix_
-  change disk.data = key.data ++ xs at eq
-  exact (Text.startsWith_iff ..).mpr ⟨xs ++ tail.toList,by simp [eq]⟩
-
-theorem standard_label (r : SourceRequest) (root : FilePath) (e : IO.Error) : r.logicalIssue root false e = e := by
-  cases e <;> rfl
-
-/-- A manifest spelling which begins with the package's own qualifier
-    is anchored at the real package root during the logical phase.
-    The identical spelling in a Core diagnostic resolves through
-    `qualified_path`. -/
-theorem lexical_path {r : SourceRequest} (member : disk ∈ r.logicalFiles) (relative : ¬(FilePath.mk disk).isAbsolute)
-    (prefix_ : disk.startsWith (r.identity ++ "/")) :
-    r.logicalIssue root true (.userError (render (some disk) line addr why)) =
-      .userError (render (some (root.toString ++ "/" ++ disk)) line addr why) := by
-  obtain ⟨tail,fmt⟩ := suffix line addr why
-  rw [fmt,fmt]
-  have owned := longer (longer prefix_ ":") tail
-  have claimed : r.logicalFiles.any (fun f => !(FilePath.mk f).isAbsolute && (disk ++ ":" ++ tail).startsWith (f ++ ":")) :=
-    List.any_eq_true.mpr ⟨disk,member,by simp [relative,starts]⟩
-  simp only [SourceRequest.logicalIssue,owned,claimed,Bool.and_true,↓reduceIte]
-  rw [String.append_assoc,String.append_assoc]
-  simp only [String.append_assoc]
+theorem document_key (r : SourceRequest) (file disk : String)
+    (path : (FilePath.mk r.directory / file).toString = r.directory ++ "/" ++ disk) :
+    Project.documentKey r file = r.identity ++ "/" ++ disk ∧
+    Project.onDisk r (Project.documentKey r file) = (FilePath.mk r.directory / disk).toString := by
+  have width : r.directory.length + 1 = (r.directory ++ "/").length := by rw [String.length_append]; rfl
+  have key : Project.documentKey r file = r.identity ++ "/" ++ disk := by
+    unfold Project.documentKey
+    rw [path,width,dropped]
+    rfl
+  exact ⟨key,by rw [key,qualified_path]⟩
 
 theorem local_claim {r : SourceRequest} (mem : disk ∈ r.logicalFiles) :
     disk ∈ Project.locations r active ∧ Project.documentKey r disk ∈ Project.locations r active ∧

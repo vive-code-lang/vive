@@ -4316,8 +4316,10 @@ If a callee cannot be resolved from these declarations, the driver
 can retry with more dependencies.
 The [source reader](../../proofs/lean/ViveProofs/Surface/Files.lean)
 can translate groups of files concurrently and collects them in declaration
-order. It reports the same first error as a sequential reader. Large frames
-can also be checked in parallel.
+order. It reports the same first error as a sequential reader. The
+[package loader proof](../../proofs/lean/ViveProofs/Packages/Loader/Checked.lean)
+traces each admitted module to the path and text that reader translated.
+Large frames can also be checked in parallel.
 
 In the saved inputs, a source line with no attributes needs only its words.
 A slot with no other attributes needs only its name, type and live bit.
