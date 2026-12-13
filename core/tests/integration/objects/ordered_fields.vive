@@ -1,32 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/byte_pool.vive
-import ../../../std/byte_buffer.vive
+import std.byte_pool (ByteTable, byte_key_digest, byte_pool_at, byte_pool_key, byte_pool_len, byte_table_finish, byte_table_get_hashed, byte_table_intern_hashed, byte_table_new, byte_table_put, byte_table_put_hashed)
+import std.byte_buffer (byte_buffer_copy)
 methods byte_pool_at as at, byte_table_get_hashed as get_hashed, byte_table_put_hashed as put_hashed
 places: word
 
-type Fields = ByteTable<buffer<u8>>
+pub type Fields = ByteTable<buffer<u8>>
 
-private read_first fields:&Fields digest
+fn read_first fields:&Fields digest
   value := fields.get_hashed("tag" digest)?
   guard value[..] == "blue"
 
-private collect() -> fields:Fields
+fn collect() -> fields:Fields
   fields = byte_table_new<buffer<u8>>()?
   using on fail fields
   byte_table_put(edit fields, "tag", byte_buffer_copy("blue")?)?
   byte_table_put(edit fields, "size", byte_buffer_copy("large")?)?
   # Intern disposes of "red" because "tag" already has a value.
-  digest = byte_key_digest("tag")?
-  id = byte_table_intern_hashed(edit fields, "tag" digest, byte_buffer_copy("red")?)?
+  digest := byte_key_digest("tag")?
+  id := byte_table_intern_hashed(edit fields, "tag" digest, byte_buffer_copy("red")?)?
   guard id == 0
   read_first(&fields, digest)?
   fields.put_hashed("tag" digest, byte_buffer_copy("green")?)?
 
-fn ordered_fields =>
+pub fn ordered_fields():word
   using rows := byte_table_finish(collect()?)?
   guard byte_pool_len(&rows)? == 2
   name value := rows.at(0)?
   guard name == "tag", value[..] == "green"
   second := byte_pool_key(&rows, 1)?
   guard second == "size"
-  1
+  return 1
