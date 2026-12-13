@@ -7,6 +7,23 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_physical_file_entries(self):
+        self.source.write_text("""pub proc answer in out?:word ok out err -
+  call hidden out ?
+  return ok
+end
+proc hidden in out?:word ok out err -
+  set out 11
+  return ok
+end
+""")
+        interface = self.work / "api.json"
+        subprocess.run([NATIVE, "export-many", "--interface", interface, self.source, self.work / "out",
+                        "--public-prefix", "vive_"], check=True)
+        assert [r["procedure"] for r in json.loads(interface.read_text())["exports"]] == ["answer"]
+        rows = json.loads(subprocess.check_output([VIVE, "coverage", self.source]))["exports"]
+        assert [r["sourceName"] for r in rows] == ["answer"]
+
     def test_standalone_reexport_aliases(self):
         (self.work / "leaf.vive").write_text("""pub fn step(x:word) -> a b c:word
   return x, x + 1, x + 2

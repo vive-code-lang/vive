@@ -28,12 +28,12 @@ def ExportSelection.parse : List String → Core.Result (ExportSelection × List
 
 /-- Keep public spellings in the manifest even when several names select one worker. -/
 private def ExportSelection.resolve (selection : ExportSelection) (root : String)
-    (members : Source.Symbols) (graph : Core.Checked) :
+    (input : Source.Files) (graph : Core.Checked) :
     Core.Result ExportPairs := do
   match selection with
   | .pairs entries => return entries
   | .publicRoots stem =>
-    let names := Entries.publicNames members
+    let names := Entries.publicNames input root
     let entries := graph.procs.flatMap fun q =>
       let d := q.decl
       if d.params.isEmpty && !d.isMethod && d.nativeLeaf.isNone then
@@ -71,7 +71,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let graph ← IO.ofExcept (fromFiles input)
   let file := input.texts.head!.1
   let members := Entries.published input file
-  let entries ← IO.ofExcept (selection.resolve file members graph)
+  let entries ← IO.ofExcept (selection.resolve file input graph)
   let symbols := entries.map Prod.snd
   options.validate symbols
   let names := (input.names.getD input.texts.head!.1 {}).nominals

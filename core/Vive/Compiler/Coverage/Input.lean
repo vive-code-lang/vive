@@ -26,7 +26,7 @@ def FileInput.admit (files : Source.Files) (configure : Program → Result Progr
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
   match evidence,origin? with
   | .standalone (some src),some root =>
-    let names := Entries.publicNames (Entries.published src.toFiles root)
+    let names := Entries.publicNames src.toFiles root
     fun q => !(names q).isEmpty
   | _,_ => fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin)
 
