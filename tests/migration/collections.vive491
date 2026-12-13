@@ -8,6 +8,13 @@ pub fn fetch(map:&table.Map<word,word>, table:&Query) -> result:word {
   return table.get(map, &table.get)?;
 }
 
+private fn counts(map:&table.Map<word,word>, edit set:&HashSet<word>) {
+  using pairs := table.iter(map)?;
+  using keys := set_iter(edit set)?;
+  guard table.iter_len(map, cursor: edit pairs)? == 1;
+  guard set_iter_len(set, iter: edit keys)? == 1;
+}
+
 pub fn main() -> result:word {
   let map:table.Map<word,word>;
   invoke table.init(0,map)?;
@@ -27,9 +34,13 @@ pub fn main() -> result:word {
   probe := word(2);
   guard btree_contains(edit tree, edit probe)? == 1;
   ordered := btree_get_word<word>(edit tree, edit probe)?;
-  using seen := set_init<word>(1)?;
+  using on fail seen := set_init<word>(1)?;
   guard set_insert(edit seen, word(5))? == 1;
+  set_view := &seen;
+  counts(&map, edit set_view)?;
+  drop set_view;
   guard set_contains(edit seen, edit ordered)? == 1;
   held := set_take(edit seen, edit ordered)?;
-  return saved + value + held;
+  using it := set_into_iter(move seen)?;
+  return saved +% value +% held +% set_into_len(edit it);
 }

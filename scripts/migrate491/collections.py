@@ -68,6 +68,10 @@ _EDITS = {
     **dict.fromkeys(("deque_binary_search_by_key", "deque_binary_search_by_key_with_settlement"), ("", None, "")),
     "deque_run_get": ("", "", ""),
     "list_contains": ("&", "&"),
+    **dict.fromkeys(("map_into_len", "set_into_len"), ("",)),
+    **dict.fromkeys(("iter_len", "map_projection_len", "map_projection_clone", "map_iter_len", "set_iter_len"),
+                    ("", "")),
+    **dict.fromkeys(("btree_iter_len", "btree_set_iter_len"), ("",)),
     **dict.fromkeys(("map_contains", "set_contains", "btree_contains", "btree_set_contains",
                      "btree_get_word"), ("&", "&")),
     **dict.fromkeys(("map_remove", "map_take_entry", "set_take", "set_erase", "btree_take",
@@ -79,7 +83,7 @@ _EDITS = {
                      "set_take_ref", "set_erase_ref", "set_take_bytes", "set_erase_bytes",
                      "btree_remove", "btree_remove_entry"), (None, "")),
     **{f"{prefix}_{op}": ("",) for prefix in ("map", "set", "btree", "btree_set")
-       for op in ("iter", "iter_len", "iter_next", "iter_next_back", "keys", "keys_next",
+       for op in ("iter", "iter_next", "iter_next_back", "keys", "keys_next",
                   "values", "values_next", "scan_next", "bound", "range", "range_next", "range_next_back")},
 }
 _LABELS = {
