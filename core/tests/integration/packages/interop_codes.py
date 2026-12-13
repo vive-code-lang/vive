@@ -78,17 +78,17 @@ pub static codes Tokens lookup token_key columns row:u16
   order by name
   static for member in Index
     (alias_{member} member) Index::{member}
-arithmetic wrapping
-static for (member,n) in Tokens
-  arithmetic checked
-  fn token_{member}() -> value:word => n
-pub fn next_token(tag:word) -> value:word
-  next := tag + 1
-  static for member in Tokens
-    if next == Tokens::{member}
-      return token_{member}()?
-  fail
-arithmetic checked
+namespace
+  arithmetic wrapping
+  static for (member,n) in Tokens
+    arithmetic checked
+    fn token_{member}() -> value:word => n
+  pub fn next_token(tag:word) -> value:word
+    next := tag + 1
+    static for member in Tokens
+      if next == Tokens::{member}
+        return token_{member}()?
+    fail
 pub record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy forget
 pub fn mark(edit slot:word)
   slot = 1
