@@ -4807,403 +4807,68 @@ Each live resource that cannot be copied has one owner. The owner has a duty to 
 
 At a branch join, all paths that continue must agree on which duties are live. A branch that returns must account for its own duties. An expression match that rejoins and a loop that starts another iteration must preserve the incoming duties. A loop body can acquire fresh owners if it settles or transfers them before the next iteration.
 
-| If you need to… | Start with |
-| --- | --- |
-| Designate cleanup for a resource supplied by Core | [Opaque owners and finalizers](#s-owner-001) |
-| Call a provider that returns an owner on either exit | [Provider transitions](#s-owner-002) and [argument modes](#s-owner-004) |
-| Choose which error to return when cleanup can fail | [Marked bindings](#s-owner-012) |
-| Use an element or iterator tied to its collection | [Lexical resident loans](#s-loan-001) |
-| Consume a pending duty tied to a caller's view | [Private units](#s-owner-007) |
-| Compose provider operations with different success and refusal frames | [Forwarding](#s-owner-008), [continuations](#s-owner-009), [nested calls](#s-owner-010) and [terminal handlers](#s-owner-011) |
-
 #### Following an owner through a call
 
-In this function, each successful `b.open` gives the caller a box. Each refusal leaves the caller responsible for any box it acquired earlier. [Complete client](../../surface/tests/modules/composition/entry.vive) · [Box operations](../tests/modules/composition/boxes.vive)
+The [ticket client](../../core/tests/integration/compatibility/1.0/ticket.vive) takes a ticket and returns it on either exit. Each branch of the caller consumes the returned ticket by unpacking it.
 
+<!-- vive:check -->
 ```vive
-pub consume(n:b.Value)->b.Value {
-  match b.open(-1) {
-    Err(_) => { return 0; }
-    Ok(first) => {
-      match b.open(-2) {
-        Err(_) => { done := b.close(first); return 0; }
-        Ok(second) => { return b.finish(first,second,n); }
-      }
-    }
-  }
-}
+resource Ticket number:word
+
+fn settle(take t:Ticket, paid:bool) -> t ! t
+  guard paid
+  return move t
+
+pub fn redeem_match(n:word):word
+  t := Ticket(n)
+  match try settle(move t, n > 1)
+    ok(accepted) =>
+      unpack accepted stamp
+      return stamp
+    err(refund) =>
+      unpack refund stamp
+      return stamp + 100
 ```
 
-On the first refusal, the function can return immediately. On the second refusal, it closes `first` before returning. On success, `b.finish` takes both boxes and becomes responsible for them. The caller has discharged its duties on all three paths.
-
-<a id="s-owner-001"></a>
-#### S-OWNER-001 - Declaring an opaque owner and its finalizer
-
-The experimental synchronous `--core-library` profile accepts a private declaration such as `resource Handle using finish;`. Here `Handle` MUST resolve to an opaque, nongeneric ordinary Core nominal type. This implicit binding excludes host-owned types, types with exposed fields, borrowed owners, shared-view anchors and paired roots. The declaration explicitly selects `finish`. A resource flag or matching exit masks alone grant no cleanup authority. For a generic Core operation with explicit `word` arguments, use the [private instance rules](#s-library-002).
-
-A private acquisition prototype has no body and returns `Result[Handle,Error]`. Its Core frame has a vacant place for the owner on entry. Success fills that place. Matching `Ok(handle)` transfers custody to the arm, which must consume or transfer `handle`. Refusal creates no owner and checks the scalar error payload against its domain. An unused scalar success word carries no application payload. The acquisition can also appear in a marked binding, a return or an owning argument under [procedure composition](#s-module-023).
-
-For the original prototype with a single owner, its nominal type and mode identify the Core formal uniquely. The Surface parameter may have a different name. Scalar inputs must match their Core names and are passed as snapshots. Source argument evaluation and Core formal placement each follow their own declared order. Each scalar `Result` arm retains its domain guard and reconstructs any explicitly declared singleton payload. An `edit` prototype retains exclusive custody of the same owner on both ordinary exits. A `take` prototype consumes its input on both. An operation can separately publish an owner through a [declared transition](#s-owner-002). A [call-scoped query](#s-library-024) can borrow a word-buffer owner through an immutable reference and drop that reference on either ordinary exit.
-
-**Choosing a terminal operation.** A designated finalizer MUST have exactly one taking input, the declared owner, and return a `Result`. It MUST consume the owner on success and on refusal. Both result arms MUST be free of owned resources, including resources inside products or sums. Suppose an operation consumes a handle and repacks it into a fresh output place. Calling that operation explicitly is valid if the caller matches the result and settles or transfers its new duty. Designating it as the finalizer would leave that duty without an owner. The checker reports `S_RESOURCE` at the finalizer name after `using` with the message “resource finalizer must consume its owner without returning an owned value on either exit”. Select a terminal operation for `using` and keep the repacking call explicit.
-
-This rule applies to every designation, including an unused declaration. A copyable cleanup value can satisfy it. [S-OWNER-016](#s-owner-016) places further restrictions on scalar payloads and physical outputs for its particular transition. The [independent finalizer cases](../tests/resources/finalizer-owned-results/CONTRACT.md) distinguish owned outputs on either exit, a valid explicit repack and a copyable scalar payload of 5. The [receiver](../tests/resources/finalizer-owned-results/check.py) exercises that scalar control. Copyable record and named payloads require separate qualification. The [adopted expectations](../tests/resources/finalizer-owned-results/ADOPTION.json) and [original replay record](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#s-owner-001) identify the old tools, initial failures and later observations.
-
-**When cleanup runs.** The designation supplies cleanup for a modeled Surface trap while the owner is live. Use explicit calls and matches for ordinary completion, or choose a [marked binding](#s-owner-012) for ordinary error propagation.
-
-| Event in the synchronous profile | Effect on the duty |
-| --- | --- |
-| Arithmetic or a domain guard traps while the owner is live, or a checked shared Surface helper takes its trap continuation | The selected finalizer runs once. Either ordinary finalizer outcome resumes the trap without publishing caller outputs. The discarded trap-cleanup payload receives no further domain guard. |
-| Evaluation of an argument traps before a consuming call | The caller still owns the resource and runs its finalizer. |
-| A consuming call returns, then its payload fails a domain guard | The caller has already transferred the input. The guard MUST NOT trigger a second finalization of that input. |
-| An ordinary `Result` propagates through `?` | The enclosing `Result` must have the exact error type. The error path closes active resident loans and cleans up marked owners from innermost to outermost, using the duties live **after** the operand returns. A live unmarked duty requires explicit settlement or transfer. |
-
-The trap rule covers modeled Surface behavior. Core faults, native faults, process death, asynchronous cancellation and completion of a remote protocol have separate boundaries. Ordinary exit metadata alone cannot establish fault freedom.
-
-Both emitters use typed Core calls and nominal local slots. The linked graph MUST pass Core admission, retain the client's imports and supply any foreign grant for the original declaring module. The public word-only export ABI keeps these owners inside the generated program. The [original source and replay guide](../tests/resources/owned/README.md) describes the first, single-owner profile. Its [thirteen-case oracle and holdouts](../../docs/spec/results/surface-owners.json) and the [direct-owner replay](../../docs/spec/results/surface-owner-direct.json) cover the tested exits, wrapper-free binding and mixed argument order. Use [S-MODULE-023](#s-module-023) for current rules on composing acquisitions, helpers and loops.
+For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n = 1`, refusal gives the ticket back as `refund` and the result is 101. Omitting `! t` would lose the ticket on refusal. [Rejected declaration](../../core/tests/integration/compatibility/1.0/drop-owner.vive)
 
 <a id="s-owner-002"></a>
 <a id="s-owner-003"></a>
-#### S-OWNER-002 through S-OWNER-003 - Returning an owner from a provider
-
-A provider prototype maps each alternative to the places live on its corresponding Core exit. For example, a taking operation can return the original owner on refusal and a replacement on success. The two exits can publish different owner types. For each exit, check which inputs survive, the types of the active payloads, their finalizers and any remaining protocol duties. Physical word layout alone cannot identify the owner or authorize its transition.
-
-A match takes custody of the active owning fields before it checks guarded scalars. A borrowed field keeps its declared backing. When reasoning about cleanup, distinguish a provider's refusal exit, an ordinary returned error and a trap during payload validation. [Provider examples](../tests/modules/composition/provider.vive) · [Earlier transition rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-002)
+**S-OWNER-002 and S-OWNER-003 - Returned custody.** The `move t` argument transfers the caller's obligation on entry. Both exits in this example reuse the physical input slot. The caller obtains a binding for the selected exit. Only that branch owns the returned ticket. A live slot on return does not imply that the caller kept its original ownership throughout the call.
 
 <a id="s-owner-004"></a>
 <a id="s-owner-005"></a>
 <a id="s-owner-006"></a>
-#### S-OWNER-004 through S-OWNER-006 - Passing owners to helpers
+**S-OWNER-004 through S-OWNER-006 - Argument modes.** A shared input lends access without transferring ownership. An edit retains the caller's place on both ordinary exits and exposes completed writes. A take transfers the specified owner. If argument preparation fails before entry, the pending takes remain the caller's responsibility. A completed nested call may already have changed the caller's state. [Evaluation order](#resolved-frame-calls)
 
-Each resource argument must identify the live binding of the declared nominal type. Its defining module and name determine identity, even when another type has the same layout. The mode determines which operations the callee can perform.
+<a id="s-owner-007"></a>
+**S-OWNER-007 - Duties tied to a view.** The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. [Loan origins](#vc-005)
 
-| Mode | Custody across the call |
-| --- | --- |
-| `view` | The caller retains custody. The callee may read through the view. Passing it to an `edit` or `take` parameter is invalid. |
-| `edit` | The callee has exclusive access and may mutate the resource. The owner remains live on both exits. |
-| `take` | The caller transfers the innermost group of live duties together in source order. The call can also take scalar, host or view arguments. Its declared exits determine which owners return. |
+<a id="s-owner-001"></a>
+#### Declaring cleanup for an owner
 
-Nested acquisitions and calls compose if their ownership contracts agree. A short-circuit expression cannot consume an owner on just one path that reaches the same join. A loop back edge preserves the entering custody state, and each exit must account for the duties live there. A pending duty without a permitted finalizer needs an explicit transfer or settlement. [Composition with boxes and loops](../tests/modules/composition/boxes.vive) · [Earlier helper rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-004)
+**S-OWNER-001 - Finalization.** The defining module determines which operation can dispose of a nominal resource. An implicit drop requires a disposer for every live field of a product and every possible alternative of a variant. An operation that can return an owned retry value or pending duty requires explicit handling of that exit. It cannot serve as an unconditional drop. See [native disposers](#keeping-a-host-allocation-alive) and [Core fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
 
-#### Finalizing marked owners on refusal
-
+<a id="candidate-scope-cleanup"></a>
 <a id="s-owner-012"></a>
 <a id="s-owner-013"></a>
 <a id="s-owner-014"></a>
 <a id="s-owner-015"></a>
 <a id="s-owner-016"></a>
-**S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.** Write `using keep handle := acquire(args);` or `using replace handle := acquire(args);` when acquisition returns `Result[Owner,Error]`. On success, `handle` belongs to the enclosing lexical block. To leave that block successfully, the body must explicitly consume or transfer the owner. On acquisition refusal, cleanup starts with the previously acquired owners and the error from `acquire`.
+**S-OWNER-012 through S-OWNER-016 - Lexical cleanup.** `using` registers disposal when initialization succeeds. `using on fail` registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. [Scoped disposal](#scoped-disposal) · [Refusal handlers](#release-owners-on-refusal)
 
-The acquisition error must have the enclosing Result’s error type. Each finalizer consumes its owner on both ordinary exits. With `using replace`, the finalizer’s error type must also match the enclosing Result. With `using keep`, it may differ because the current error survives. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
+When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The draft's `using keep` and `using replace` policies have no implicit effect on a 1.x return.
 
-| Binding | Finalizer succeeds | Finalizer refuses |
-| --- | --- | --- |
-| `using keep` | Preserve the current error | Preserve the current error |
-| `using replace` | Preserve the current error | Use the finalizer's error |
-
-Provider payloads must satisfy their declared domains even when cleanup discards the value. An invalid payload traps. `Err(0)` is an ordinary error.
-
-An explicit error return or postfix `?` with the exact enclosing error type starts cleanup **after** the operand returns. The operand can occur in an assignment, a field update, an argument or a return. Propagation ends active resident loans before finalizing owners. Every unmarked duty must already have a disposition. If argument evaluation fails before transfer, the caller still owns the pending arguments. Once a consuming call takes them, the callee owns them even during its entry guards, and the caller removes those duties from its cleanup.
-
-Inside a loop, a newly acquired owner can pass through an alternative, a stored provider transition or a helper. Each continuation must settle the owner or return it to a frame that admits it. An incoming retained view grants access while the owner keeps responsibility for finalization. In `add`, each iteration acquires `temp` with `using keep`. The normal path calls `close(temp)?` explicitly. An earlier `return Err(0)` or a refusal from `read(...)?` starts marked cleanup while `temp` is still live. [Loop body](../tests/modules/composition/boxes.vive) · [Iteration cases](../tests/component/test_iteration_local_transitions.py) · [Finalizer order](../tests/component/test_composable_modules.py) · [Earlier owner rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-012)
-
-#### Candidate scope cleanup
-
-The proposed general form `using name := acquire()?;` would select the library's lexical cleanup policy as soon as acquisition succeeds. A move or an explicit consuming operation would remove the pending cleanup for that scope. Refusal to acquire would create no duty. For the implemented spelling, choose [`using keep` or `using replace`](#s-owner-012) and omit the acquisition `?`.
-
-Under the proposal, cleanup follows dependencies. Nested acquisitions normally unwind in reverse order. A library with fallible cleanup must specify how that failure combines with the primary error and whether it consumes custody, returns a retry owner or yields a pending obligation. Those outcomes must fit the enclosing effect and outcome contract. Each library can choose the appropriate error representation.
-
-<a id="s-owner-007"></a>
-#### S-OWNER-007 - Consuming a duty tied to a view
-
-The experimental `emit-core-unit` profile lets a private function settle a duty already held by its caller. The function takes one `view root:Root` and one `take duty:Duty`. A checked Core terminal ties that duty to the exact retained view. The Surface module declares both resource types privately without `using`. In this example, `retire` must receive the `Ready` associated with its caller's `Slot`. [Complete source](../tests/operations/retire/candidate.vive)
-
-```vive
-module retire;
-domain Done = 0..0;
-resource Slot;
-resource Ready;
-
-close_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];
-
-retire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {
-    return close_ready(slot,ready);
-}
-```
-
-**Binding the terminal.** The private prototype MUST name both incoming roles exactly once, with `view` and `take` in either order. Its public Core target MUST accept exactly one retained `slice<word>` root and one opaque, non-constructible, non-host-owned nominal anchored directly to that root. It MUST retain the root and consume the duty on both ordinary exits. Each outputless exit requires an explicitly declared singleton numeric payload in the Surface `Result`. In the example, success yields `Ok(0)` and refusal yields `Err(0)`.
-
-The target fixes the closed nominal type arguments, physical types, formal order and anchor identity. The body can rename or reorder its parameters because its declared association uniquely identifies the roles. A different slice over the same range cannot supply the anchor. The profile rejects generic or constrained procedures, alternate or paired roots, projected fields and public pending types. Private units can coexist with ordinary public procedures and imports. Each duty needs its matching terminal, and only the defining module may select the unit for emission. Construction of the duty and access to private provider operations stay with the provider. [Module checks](../tests/component/test_operation_units.py)
-
-**While the duty is live.** The duty has no trap finalizer. The only permitted call is its checked terminal. The body may use literals, copy closed values and compare values whose domains have already been checked. Checked arithmetic and numeric conversions require a settled duty, even for constant operands. A signed literal is a value. A bitwise operation or shift can precede settlement only if lowering needs no refusal edge for it. The duty and its view MUST NOT be copied, reassigned or used as scalars. Branches and loop continuations must agree on custody. An early return or propagation that abandons the duty is rejected.
-
-**After consumption.** Every ordinary return MUST retain the view and discharge the duty. Closed-value operations resume their ordinary domain checks. Since operands are evaluated first, `n + close_ready(slot,ready)?` settles the duty before the addition. A modeled trap at this point retains the view and publishes no output words. The [receiver and rejection cases](../tests/operations/retire/README.md) distinguish terminal success, a consuming refusal, a domain failure after consumption and allocation denial before the duty exists.
-
-`emit-core-unit --entry NAME --core-library FILE --output FILE` generates a private `surface_NAME` with typed root and duty inputs and the closed-value output layout. Provider and reserved-name collisions are errors. The complete graph must pass Core admission. This private entry is separate from `emit-core-export` and the native owning ABI. Its scope ends at synchronous settlement. Split owning outcomes, general pending cleanup, cancellation and OS adapters require their own profiles.
-
-#### Forwarding a checked operation
+<a id="inspecting-and-emitting-a-private-operation"></a>
+#### Composing operations with different exits
 
 <a id="s-owner-008"></a>
-**S-OWNER-008 - Private whole-operation forwarding.** A private Surface
-declaration can call a public operation from a checked `--core-library`
-provider and give its caller every resource that survives the call. Each
-provider parameter describes a *role* in the frame. Its contract specifies
-the exact type, any view it depends on, and whether its slot is live on entry,
-success and refusal. Surface derives the private procedure's signature from
-those roles.
-
-```vive
-module completion;
-finish = core.target_first(value:0);
-```
-
-Here `finish` supplies the provider's `value` argument locally. The caller
-supplies the original word slice, a pending `Read<Both>` and a target receipt
-tied to that slice. Both ordinary exits consume the receipt and retain the
-same slice. On success the caller receives the backing buffer and a separate
-`LateAck` duty. On refusal it recovers the original pending read. Core
-transports each live role in its own slot. The [proposed product
-representation](../tests/operations/split/README.md) is a separate candidate.
-
-The following rules let the author decide who handles each outstanding duty.
-
-| What the private caller needs | Source form |
-| --- | --- |
-| Receive the provider's two exits directly | [Forward the operation](#s-owner-008) |
-| Process returned words or a buffer before returning | [Write a body for an exit](#s-owner-009) |
-| Call another provider operation while preserving the initial outcome | [Nest a call](#s-owner-010) |
-| Supply an extra duty on entry or use a handler to select the outer outcome | [Declare a lexical operation](#s-owner-011) |
-
-Other modules cannot import the forwarding module.
-The forwarding module MUST contain only private provider forwardings. It
-cannot declare types, ordinary bodies or imports. In an ordinary Surface
-module, an explicit import named `core` resolves under
-[S-MODULE-004](#s-module-004). To select the provider, use `core.NAME` in the
-standalone module. The names `core` and `export` are reserved for this form,
-and the emitted `surface_NAME` MUST be distinct from every provider procedure.
-
-The provider operation MUST satisfy all of the following conditions.
-
-- The public declaration has a closed signature. Generic or constrained
-  procedures and finite families are outside this profile.
-- Exactly one `slice<word>` is live on entry and on both ordinary exits. This
-  slice is the *root*. Every dependent role MUST name that exact view, even
-  when another view has the same type or extent.
-- Resource roles are word buffers or opaque ordinary nominal types with all
-  type arguments supplied. Each nominal is anchored directly to the root.
-  Constructible and host-owned nominals, projected anchors, alternative
-  dependencies and paired roots are excluded.
-- Every initial `word` role MUST be live on entry and both exits. Supply each
-  by name exactly once, using an integer literal in `0..4294967295`. The
-  checker rejects unknown names, resource bindings, expressions and Boolean
-  literals. This lets the procedure initialize each word before the call
-  without a fallible conversion while a duty is live.
-
-`emit-core-unit` creates a private `surface_NAME`. It initializes the bound
-words, calls the provider and drops those words on each ordinary exit.
-The provider may overwrite a retained word. The remaining roles keep their
-provider order, exact types, anchors and entry and exit states. The wrapper
-uses existing Core calls and flat slots. It introduces no stored result tag,
-closure, allocation, implicit finalizer, wait, cancellation or trap that
-could abandon a duty. Destructuring, general bodies, captured resources and
-asynchronous adapters are outside the forwarding form.
-
-#### Handling one or both provider exits
-
 <a id="s-owner-009"></a>
-**S-OWNER-009 - Private operation continuations.** Add a body after the
-provider call to handle success, an `else` body to handle refusal, or both.
-An omitted body forwards every live role of that exit. A module with a body
-MUST contain exactly one private operation and satisfies the provider and
-literal requirements of [S-OWNER-008](#s-owner-008). The final brace ends
-the declaration. The explicit `ok`/`err` wrapper used in the syntax study
-remains experimental.
-
-```vive
-module completion;
-finish = core.target_first(value:0) {
-  observed := 777;
-  exchange(data, 0, observed) else {}
-  drop(data);
-  return (observed, late);
-}
-```
-
-On success, `exchange` swaps the first buffered word with `observed`. If
-that index is unavailable, `else {}` continues with `observed` still equal
-to 777. Either way, the body disposes of `data` and returns the word and
-the outstanding `late` duty. If `target_first` itself refuses, the omitted
-outer `else` returns the pending read to the caller.
-
-| Action | Requirement and effect |
-| --- | --- |
-| `name := literal;` | Initialize a private Core word with an integer in `0..4294967295`. Local names MUST be distinct within a branch and MUST NOT shadow provider roles, including hidden literal operands. |
-| `exchange(buffer, index, word) else {}` | Both operands MUST be live, with types `buffer<word>` and `word`. The index MUST be an integer literal in `0..4294967295`. The explicit empty refusal block is required. Refusal preserves both operands. |
-| `drop(name);` | Dispose of a live word or word buffer. The root and opaque duties have no disposer in this form. |
-| `return (roles...);` | Name every remaining live role exactly once, except the root, which stays live implicitly. The list specifies membership. |
-
-An observed word can carry all 64 bits. The body can exchange, drop or
-return it. Arithmetic, comparisons, annotations, domain conversions and
-stored outcomes are outside this profile. A narrowing guard could trap
-while an opaque duty still needs a caller.
-
-Each written body MUST end with a complete return or a
-[terminal call](#s-owner-010). An empty body, a spent role, a missing duty
-or an action after return is invalid. The checker tracks the entire frame,
-including hidden operands and locals. It orders formals by incoming provider
-roles first, surviving locals in order of first initialization (success
-before refusal), then remaining provider outputs in provider order.
-Permuting a return list preserves that order.
-
-When a provider gains a duty, an omitted body forwards it automatically.
-A written body must explicitly account for it. Reusing parsed source
-requires resolving the provider and lexical bindings again. The
-[admission and behavior controls](../tests/operations/composition/ADMISSION.md)
-exercise these obligations through the public tools.
-
-#### Nesting calls while preserving the initial outcome
-
 <a id="s-owner-010"></a>
-**S-OWNER-010 - Bounded nested operation continuations.** A body from
-[S-OWNER-009](#s-owner-009) may end with another checked provider call.
-The initial operation selects the outer outcome. Inner calls select the
-actions and values that lead to the return on that outcome.
-
-```vive
-module settlement;
-finish = core.late_ack() {
-  recycle() {
-    close_ready() both { return (reused:1); }
-  } else { return (reused:0); }
-}
-```
-
-If `late_ack` refuses, its entire refusal frame is forwarded. After it
-succeeds, refusal by `recycle` returns **outer success** with `reused:0`.
-Successful recycling calls `close_ready` and returns `reused:1` on either
-of its exits. The author may use `both { ... }` only when those two
-complete live frames are identical. It selects one policy for processing
-either exit. The provider can still have different effects on the two paths.
-
-A nested call MUST specify both ordinary continuations, either separately
-or with `both`. Each call or return terminates its sequence. Resolve
-`NAME` and `core.NAME` statically among the original provider's public
-operations. Use `core.` when calling an operation named `drop`, `exchange`
-or the private entry's own name.
-
-Write `formal:role` to bind a callee parameter explicitly. Each actual
-MUST have the checked type, exact anchor and entry occupancy. The call
-retains the original root and derives each exit from the corresponding
-provider contract. An omitted resource input requires exactly one matching
-live role. If several match, supply the binding explicitly. Word inputs
-require explicit bindings. An omitted output uses its formal name if the
-slot is compatible and vacant. Each local slot has one fixed type and
-cannot be redeclared while occupied. The hidden literal operands of the
-initial call are dropped before either body runs. The local-word, exchange
-and disposal rules of S-OWNER-009 still apply.
-
-A bare return name accounts for a live role. To publish a named word
-field on initial success, use `field:literal` or `field:word`. The compiler
-collects field labels before provider elaboration and sorts them by ASCII
-spelling. Every success leaf MUST bind that same set exactly once. Labels
-MUST NOT shadow provider slots or live roles. Refusal cannot bind success
-fields. Once a result has named fields, every returned word needs a label.
-Opaque duties remain bare names. Each field occupies its own Core slot.
-Reordering bindings preserves the interface, while renaming a field can
-change its slot.
-
-All leaves for the same outer outcome MUST have the same complete live
-frame. If they differ, `S_TREE_RETURN` reports the earlier return and the
-roles unique to each path, including their types and anchors. To reconcile
-the paths, discharge a duty through a checked call or transfer it to the
-caller. A receipt produced later cannot serve as an earlier input. The
-[public-tool and native qualification](../tests/operations/settlement/nested/source/integration/ADMISSION.md)
-exercises named outputs, forced exits and incompatible frames. Flat
-declarations keep the S-OWNER-009 diagnostics.
-
-#### Bringing a caller-held duty into a terminal handler
-
 <a id="s-owner-011"></a>
-**S-OWNER-011 - Lexical incoming roles and terminal handlers.** A header
-before `=` can declare additional roles that the caller already holds. Each
-path then ends by explicitly selecting an outer outcome or calling a
-provider handler whose exits become the outer exits.
+**S-OWNER-008 through S-OWNER-011 - Continuations.** Use a logical outcome match to bind the selected exit. Use an explicit frame invocation when the caller needs to choose the destinations and follow the physical live sets. Each nested call starts from the actual state left by the previous one. A handler for a later refusal must still account for duties acquired earlier. Every path to a common label or loop header must satisfy its required state.
 
-```vive
-module lexical;
-finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {
-  late_ack(notice:ack) {
-    recycle() { return on_ready(); } else { return on_retired(); }
-  } else { return on_late(); }
-} else { return on_pending(); }
-```
-
-Here `ack:late_ack.notice(slot)` gives `ack` the exact type of the public
-operation's incoming `notice` parameter, anchored to `slot`. The caller
-must already possess that value. The first operation executed is
-`target_first`. On its refusal, `return on_pending();` calls the handler.
-If the handler succeeds, `finish` succeeds. If the handler refuses,
-`finish` refuses. Any untouched roles accompany both outcomes.
-
-A balanced parameter list immediately followed by `=` selects this grammar.
-Each `local:operation.formal(root)` MUST select a non-root incoming formal
-anchored to the initial word slice. The local name MUST be distinct from
-every other input and every initial role, including hidden words. The header
-selects the type and anchor without calling the operation or creating a
-receipt. The declaration has one provider and one root. All initial word
-arguments take the literal bindings of S-OWNER-008.
-
-The initial call and each nested call MUST have separate success and refusal
-bodies. Each block contains exactly one terminal call or return. Explicit
-bindings, inferred resource inputs and vacant outputs follow S-OWNER-010.
-The allowed terminal forms are as follows.
-
-| Form | How the caller's outcome is selected |
-| --- | --- |
-| `return handler(...);` | Call the static provider handler. Forward its success as success and its refusal as refusal, together with untouched roles. To invoke a handler named `ok` or `err`, qualify it as `core.ok` or `core.err`. |
-| `return ok(roles...);` | Return success with every live non-root role named once. |
-| `return err(roles...);` | Return refusal with every live non-root role named once. |
-
-Both outer outcomes MUST be defined. For each outcome, every return MUST
-agree on role identities, types, anchors and occupancy. `S_LEX_RETURN`
-reports incompatible frames. The author supplies any required settlement
-or recovery policy. Return lists specify membership, and new word outputs
-follow ASCII field-name order. Renaming a field can change the private ABI.
-A terminal handler lowers to an ordinary call followed by two complete
-returns. The [lexical qualification](../tests/operations/whole_read/lexical/ADMISSION.md)
-covers handler refusal, retained duties, allocation denial and type-correct
-wrong-value controls with scripted providers.
-
-#### Inspecting and emitting a private operation
-
-`check`, private authoring context and `emit-core-unit` identify the selected
-profile. All context formats, including `source` and `auto`, MUST preserve
-the complete ordered roles, types, anchors and both exit sets.
-
-| Profile | Details available to the author |
-| --- | --- |
-| `private-operation-forwarding` | The bound literals and the provider roles exposed to the caller. |
-| `private-operation-continuation` | The authored declaration and the exits forwarded by identity. Source maps locate explicit actions and associate generated forwarding with the declaration. |
-| `private-nested-operation-continuation` | The source, bound literals, forwarded exits and `result_fields` in contract order. An empty list means returns specify membership alone. |
-| `private-lexical-operation-continuation` | The declaration, header and call locations, resolved bindings, and roles carried across each call. Each emitted instruction has a source origin. |
-
-These are private standalone units. Their public `api` is empty. Imports,
-public entry selection, standalone execution, owning host exports and
-scalar-body editing are outside their tool interfaces. Core admission is
-`not-run` until the emitted graph passes the ordinary Core checker. A
-source snapshot detects edits to the authored declaration during checking.
-After a provider or compiler change, query the provider again and regenerate
-the unit. Previously emitted Core can remain well typed while implementing
-an earlier policy.
-
-The checked frame accounts for custody on both ordinary exits. The provider
-is responsible for authenticating external events and implementing physical
-I/O. Native behavior needs independent validation. The linked receiver
-studies cover their named fixtures and builds. General refinement,
-concurrency guarantees and whole-agent token efficiency require their own
-evidence. [Provider admission](../../core/Vive/Surface/Operations/Provider.lean)
-· [Source grammar](../../core/Vive/Surface/Operations/Syntax.lean)
-· [Frame elaboration](../../core/Vive/Surface/Operations/Elaborate.lean)
+For the physical form of the ticket example, see `redeem` in the same [client](../../core/tests/integration/compatibility/1.0/ticket.vive). Both continuations use `t` directly because the worker returns it in the input slot. Inspect the declaration with the [signature query](../../core/design/checked-declarations.md#inspect-a-call) to see the role-to-slot mapping. The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#ownership-and-finalization) describe the former private provider units and their original qualifications.
 
 ## Access, dependencies and validity
 
@@ -6006,16 +5671,6 @@ A bundled value module selects its installed Core provider. The loader checks al
 Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
 
 A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
-
-A value function in a mixed module can import a library that declares only
-domains, records or sums. If `modes` declares `pub sum Mode { Idle, Busy }`,
-its client can write `import modes as m;` and `start() -> m.Mode => Idle();`.
-The compiler checks these declarations with the value functions that
-import them. The capture retains their source for replay. An import
-chain that supplies a place declaration also keeps its physical file
-edges. The compiler checks the types in an intermediate value namespace
-even when the client declares only place functions.
-[Import selection proof](../../proofs/lean/ViveProofs/Imports/Typed.lean)
 
 The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.
 
