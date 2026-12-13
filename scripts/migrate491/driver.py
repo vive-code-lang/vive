@@ -12,7 +12,7 @@ import tomllib
 
 from . import (assignments, braced, builtins, byte_index, call_order, calls, captures, conditions, embedded, forwarding, imports,
                interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, parallel, policies,
-               products, returns, sdk_fragments, signatures, spawn, substitutions, templates, values)
+               products, returns, sdk_fragments, sdk_values, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
@@ -41,6 +41,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
+        sdk_values.attach(files, draft.resolve(), paths[0].resolve().parent, libraries)
 
     @cache
     def standard(path):
@@ -186,10 +187,11 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
     paths = [path.resolve() for path in args.paths]
     try:
         files, result = propose(paths, draft or observer(), args.feature, args.core_library, vive=vive)
-        changed = sorted(path for path in files if result[path] != files[path].text)
+        before = {path: "" if src.adapter else src.text for path, src in files.items()}
+        changed = sorted(path for path in files if result[path] != before[path])
         if not args.write:
             for path in changed:
-                show_diff(path, files[path].text, result[path])
+                show_diff(path, before[path], result[path])
         if not any(src.issues for src in files.values()):
             if any(path.suffix == ".toml" for path in result):
                 check_project(vive, paths[0], files, result, args.feature)

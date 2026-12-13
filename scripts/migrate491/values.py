@@ -32,7 +32,8 @@ def reference(ref):
 
 
 class Module:
-    def __init__(self, report, signatures=()):
+    def __init__(self, report, signatures=(), *, adapter=False):
+        self.adapter = adapter
         tree = report["tree"]
         checked = report["checked"] or {}
         self.symbols = report.get("symbols", {})
@@ -166,7 +167,11 @@ class Module:
                 return f"{visibility}type {name} = &word"
             case "resource" if self.resources.get(name) in self.plans:
                 if name in self.backing:
-                    return f"{visibility}resource {name} backing:{self.backing[name]}"
+                    # The bundled release worker drops the collection itself.
+                    # Iterators and drains have separate consuming terminals.
+                    drop = self.adapter and self.resources[name] == "release"
+                    kind = "opaque record" if drop else "resource"
+                    return f"{visibility}{kind} {name} backing:{self.backing[name]}"
                 ty = self.plans[self.resources[name]].get("resourceType", name)
                 return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
@@ -371,7 +376,11 @@ class Function:
             case "field":
                 if self.expr_type(e["root"]) in self.module.cells:
                     return f"{self.expr_type(e)}({self.expr(e['root'])})"
-                return self.expr(e["root"]) + "." + e["name"]["text"]
+                field = self.expr(e["root"]) + "." + e["name"]["text"]
+                ty = self.expr_type(e)
+                if e["name"]["text"] == "len" and ty in self.module.domains:
+                    return f"{ty}({field})"
+                return field
             case "binary" | "unary":
                 return self.operator(e, nested)
             case "call":
@@ -429,7 +438,8 @@ class Function:
         else:
             raise Review(f"identify the alternatives of {tag}")
         subject = self.match_subject(depth, value)
-        if len(names) == 1:
+        single = len(names) == 1 and not self.module.owns(self.expressions[site(value)])
+        if single:
             self.emit(depth, f"{names[0]} := match {subject}")
             self.emit(depth + 1, self.pattern(s) + " => " + names[0])
         else:
@@ -441,7 +451,7 @@ class Function:
                 fields = "(" + ", ".join(["_"] * arity) + ")" if arity else ""
                 self.emit(depth + 1, other + fields + " =>")
                 self.statements(depth + 2, s["failure"])
-        return len(names) > 1
+        return not single
 
     def value(self, depth, prefix, e, *, byte=False):
         if e["kind"] == "matchValue":
@@ -651,7 +661,7 @@ class Function:
 def prepare(src):
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
-    module = Module(report, src.signatures)
+    module = Module(report, src.signatures, adapter=src.adapter)
     module.names = {t.text for t in src.tokens}
     module.scalar_calls = src.scalar_calls
     if "valid" in module.scalar_calls.values():
@@ -679,7 +689,7 @@ def rewrite(src, module):
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end
         if ts[0].text == "module" or [t.text for t in ts[:2]] == ["frame", "module"]:
-            name = report["tree"]["module"]["text"]
+            name = src.path.stem if src.adapter else report["tree"]["module"]["text"]
             src.replace(start, end, lambda _: "module " + name +
                         ("\nimport std.result (Result)" if module.needs_result else ""))
         elif d := module.decls.get(start):

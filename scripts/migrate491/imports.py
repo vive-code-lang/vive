@@ -114,8 +114,15 @@ def _local(src, lines, directives, local):
             src.replace(token.start, token.end, target)
 
 
-def _scalar_sdk(src, module, alias):
+def members(src, alias):
+    return {b.text for a, dot, b in zip(src.tokens, src.tokens[1:], src.tokens[2:])
+            if a.text == alias and dot.text == "."}
+
+
+def scalar_sdk(src, module, calls):
     """Only erase a value wrapper if all uses keep their original scalar meaning."""
+    if not calls:
+        return True
     members = {
         "std.order": {"min", "max", "same", "less", "within"},
         "std.utf8": {"valid"},
@@ -123,8 +130,6 @@ def _scalar_sdk(src, module, alias):
     }
     if module not in members:
         return False
-    calls = {b.text for a, dot, b in zip(src.tokens, src.tokens[1:], src.tokens[2:])
-             if a.text == alias and dot.text == "."}
     if calls - members[module]:
         return False
     # The package driver registers the SDK's own providers. Standalone
@@ -134,7 +139,6 @@ def _scalar_sdk(src, module, alias):
         owners = {Path(p) for p, names in src.bindings["exports"] if worker in names}
         if owners != {src.draft / "core/std" / (file + ".vive")}:
             return False
-    src.scalar_calls.update((alias + "." + n, n) for n in calls)
     return True
 
 
@@ -151,8 +155,9 @@ def _groups(src, lines):
             module = routes.get(name)
             alias = path[-1] if split != len(path) else name.rsplit(".", 1)[-1]
             old = src.value_modules.get(name)
-            if old and _scalar_sdk(src, old, alias):
-                if old != "std.utf8":
+            if old and scalar_sdk(src, old, calls := members(src, alias)):
+                src.scalar_calls.update((alias + "." + n, n) for n in calls)
+                if old != "std.utf8" or not calls:
                     src.replace(tokens[0].start, tokens[-1].start, "")
                     end = tokens[-1].end
                     if src.text[end:end + 1] == "\n":
@@ -214,7 +219,7 @@ def rewrite(src):
     groups = list(_groups(src, lines))
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
-    if not imports and not dependencies and not src.libraries:
+    if not imports and not dependencies and not src.libraries and not src.provider_plans:
         _local(src, lines, directives, bindings)
         return
     info = src.bindings

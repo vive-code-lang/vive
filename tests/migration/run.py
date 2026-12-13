@@ -237,6 +237,19 @@ def collection_owners(work, draft, vive):
     assert wrong.returncode and "Right" in wrong.stderr and "Left" in wrong.stderr, wrong
 
 
+def bundled_values(work, draft, vive):
+    fields, collections = work / "fields", work / "collections"
+    archived("surface/tests/stdlib/le", fields, ("client.vive",))
+    archived("examples/stdlib", collections, ("vector.vive",))
+    caller, vector = fields / "client.vive", collections / "vector.vive"
+    assert main(["--write", str(caller), str(vector)], draft=draft, vive=vive) == 0
+    reply = run(vive, "run", caller, "--entry", "read_be", "--inputs", "hex:1234", "2")
+    assert reply["result"] == {"tag": "Ok", "payload": [0x1234]}
+    reply = run(vive, "run", caller, "--entry", "write", "--inputs", "hex:fe", "1", "256")
+    assert reply["result"] == {"tag": "Err", "payload": [1]} and reply["mutableBytes"] == [[254]]
+    assert run(vive, "run", vector, "--entry", "run")["result"] == {"tag": "Ok", "payload": [1, 5]}
+
+
 def value_library(work, draft, vive):
     app = work / "text"
     archived("core/tests/integration/packages/value_imports", app, ("vive.toml", "lib.vive"))
@@ -588,6 +601,7 @@ def check(draft, vive):
         stored_delivery(Path(tmp), draft, vive)
         window_arguments(Path(tmp), draft, vive)
         collection_owners(Path(tmp), draft, vive)
+        bundled_values(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)

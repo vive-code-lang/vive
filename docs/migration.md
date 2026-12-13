@@ -207,9 +207,23 @@ a project’s `std/vector.vive` can declare its own `Vector` resource.
 The converted file qualifies the SDK operations and keeps the local
 name for its resource.
 
-If the caller needs the wrapper’s domains, tags or a custom worker,
-the tool identifies the import and suggests the underlying operation.
-Review the patch and finish that conversion by hand.
+When standalone files need a bundled module’s domains or stored
+outcomes, the patch includes a local file such as `le_values.vive`
+beside the first input. It keeps the declarations used by the callers,
+their checked workers and their finalizers. Migrate clients that
+share these types together so every alias names the same local
+declarations. The tool chooses a fresh name if the file already
+exists. Include the new source when you commit the patch.
+
+For example, the [draft byte-field caller](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/le/client.vive)
+uses both byte orders. The converted `read_be` still converts between
+their nominal width types. A one-byte write of 256 returns `Err(1)`
+and leaves the bytes alone. The [draft vector caller](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/examples/stdlib/vector.vive)
+keeps its vector in the successful `Ok(vec)` arm until release.
+
+Packages that need these value declarations, custom providers and
+named iterator loans still require review. Use the following examples
+when adapting a call by hand or replacing a local wrapper.
 
 - Replace [draft `byte_copy_into`](../tests/migration/byte_copy.vive491)
   with `byte_copy(src, dst)?` to discard the count. A physical call

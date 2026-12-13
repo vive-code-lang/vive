@@ -21,6 +21,7 @@ class Source:
     def __init__(self, path: Path, text: str, traces=None):
         self.path = path.resolve()
         self.text = text
+        self.adapter = False
         self._lines = [0, *(i + 1 for i, c in enumerate(text) if c == "\n")]
         self._traces = traces or {}
         self._edits = {}
