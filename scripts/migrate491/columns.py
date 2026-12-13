@@ -1,4 +1,5 @@
 """Retain the schema owners and integer values selected by draft static rows."""
+from bisect import bisect_left
 from collections import defaultdict
 
 
@@ -26,7 +27,80 @@ def _target(value, names, use, width):
     return f"{width}({value})" if width else value
 
 
-def _integer_targets(src, form, original, names, select, width):
+def _values(src, form, field):
+    if form["rows"]:
+        return [row[field] for row in form["rows"]]
+    return [src.text[src.tokens[a].start:src.tokens[b].end] for a, b in (r[field] for r in form["cells"])]
+
+
+def _add(src, form, name, values):
+    """Append a column once, including the delimiters between ungrouped rows."""
+    extra = form.setdefault("extra", {})
+    while name in extra:
+        if extra[name] == values:
+            return name
+        name += "_"
+    tokens = src.tokens
+    prev = tokens[form["selector"]-2]
+    at = prev.start if prev.text == ")" else prev.end
+    src.replace(at, at, (", " if prev.text == ")" else " ") + name, len(extra))
+    extra[name] = values
+    if rows := form["rows"]:
+        for row, value in zip(rows, values):
+            row.append(value)
+        src.static_lists[tokens[form["selector"]].start] = rows
+    elif len(extra) == 1:
+        for i, row in enumerate(form["cells"]):
+            last = row[-1][1]
+            following = tokens[last+1].text
+            prefix = ", " if following == ")" else " "
+            comma = "" if following in (")", "]", ",") else ","
+            src.replace(tokens[last].end, tokens[last].end,
+                        lambda _, i=i, p=prefix, c=comma: "".join(p + col[i] for col in extra.values()) + c)
+    return name
+
+
+def _member_column(src, index, root, member, names, select, width):
+    """An outer row supplies T. Carry its resolved T.max alongside T."""
+    for form in reversed(src.column_inputs):
+        if not form["first"] <= index < form["stop"]:
+            continue
+        for field, key in enumerate(form["fields"]):
+            if key.strip("{}") != root:
+                continue
+            terms = [v + "." + member for v in _values(src, form, field)]
+            values = _integer_targets(src, form, terms, names, select, width, local=True)
+            if values != terms:
+                if len(set(values)) == 1:
+                    return values[0]
+                return _add(src, form, _alias(src, root, member.replace(".", "_")), values)
+            return
+
+
+def _member_arguments(src, root, member, names, select, width):
+    # The same instantiate/expand line can run for several outer rows.
+    sites = defaultdict(set)
+    for use, _ in names:
+        if use.site and root in dict(use.bindings):
+            sites[use.site].add(use)
+    choices = {}
+    for (file, line), uses in sites.items():
+        caller = src.files[file]
+        if not caller.column_inputs:
+            continue
+        args = dict(dict(caller.trace("template_actuals")).get(line, ()))
+        col, _ = args.get(root, (None, None))
+        if col is None:
+            continue
+        i = bisect_left(caller.tokens, caller.offset(line, col), key=lambda t: t.start)
+        key = caller.tokens[i + int(caller.tokens[i].text == "{")].text
+        observed = {k: n for k, n in names.items() if k[0] in uses}
+        if value := _member_column(caller, i, key, member, observed, select, width):
+            choices.update((u, {value}) for u in uses)
+    return choices
+
+
+def _integer_targets(src, form, original, names, select, width, *, local=False):
     if "uses" in form:
         return [_target(v, names, u, width) for v, u in zip(original, form["uses"])]
     # A lexical list can still contain T.max for several actual types.
@@ -37,9 +111,19 @@ def _integer_targets(src, form, original, names, select, width):
     targets, requests = {}, {}
     for value in dict.fromkeys(original):
         owners = uses[value] | uses[value + ".bits"] if width is not None else uses[value]
-        choices = {u: {_target(value, names, u, width)} for u in owners or [None]}
+        root, dot, member = value.partition(".")
+        arguments = {}
+        if names and dot and form["contextual"]:
+            root = root.strip("{}")
+            if column := _member_column(src, form["selector"], root, member, names, select, width):
+                targets[value] = column
+                continue
+            if not local:
+                arguments = _member_arguments(src, root, member, names, select, width)
+        choices = {u: {_target(value, names, u, width)} for u in owners or arguments or [None]}
+        choices.update(arguments)
         values = set().union(*choices.values())
-        if len(values) == 1:
+        if len(values) == 1 and not arguments:
             targets[value] = values.pop()
         else:
             requests[value] = src.tokens[form["selector"]].start, "integer_cell", choices
@@ -64,8 +148,7 @@ def _column(src, form, field, choices, forwarded, kind, renamed, project):
     for i in sites:
         names.update(choices.pop(i))
     rows, cells = form["rows"], form["cells"]
-    original = ([r[field] for r in rows] if rows else
-                [src.text[tokens[a].start:tokens[b].end] for a, b in (r[field] for r in cells)])
+    original = _values(src, form, field)
     # A code label or generated name still needs the original spelling.
     split = needs_alias or any(occurs(i) and i not in sites and i not in renamed
                                for i in range(form["first"], form["stop"]))
@@ -92,32 +175,18 @@ def _column(src, form, field, choices, forwarded, kind, renamed, project):
     if not needs_alias and qualified == original:
         return
     if split:
-        alias = _alias(src, name, kind)
+        alias = _add(src, form, _alias(src, name, kind), qualified)
         renamed.update(sites)
-        order = form.get("added", 0)
-        form["added"] = order + 1
-        prev = tokens[form["selector"]-2]
-        at = prev.start if prev.text == ")" else prev.end
-        src.replace(at, at, (", " if prev.text == ")" else " ") + alias, order)
         for i in sites:
             src.replace(tokens[i].start, tokens[i].end, alias)
-
+        return
     if rows:
         for row, target in zip(rows, qualified):
-            if split:
-                row.append(target)
-            else:
-                row[field] = target
+            row[field] = target
         src.static_lists[tokens[form["selector"]].start] = rows
         return
     for row, value, target in zip(cells, original, qualified):
-        if split:
-            last = row[-1][1]
-            following = tokens[last+1].text
-            prefix = ", " if following == ")" else " "
-            comma = "" if following in (")", "]", ",") else ","
-            src.replace(tokens[last].end, tokens[last].end, prefix + target + comma, order)
-        elif value != target:
+        if value != target:
             a, b = row[field]
             src.replace(tokens[a].start, tokens[b].end, target)
 

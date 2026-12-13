@@ -9,10 +9,14 @@ family Upper(name, T)
       n = word(x +% 1)
     return n
 instantiate Upper(short, u8)
-instantiate Upper(wide, u16)
+static for name T in [medium u8, wide u16]
+  instantiate Upper(name, T)
 
 fn main():word
-  guard short()? == 256 && wide()? == 65536
+  guard short()? == 256 && medium()? == 256 && wide()? == 65536
+  static for T in [u8 u16]
+    static for edge width in [(T.max, T.bit_width)]
+      guard word(edge +% 1) == 1 << width
   narrow:u8 := 255
   total := 0
   static for x in Terms
