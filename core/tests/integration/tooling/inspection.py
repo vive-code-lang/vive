@@ -364,7 +364,7 @@ def joined_workers():
         assert jobs[name]["workerSeparation"]["status"] == "proved", jobs[name]["workerSeparation"]
     for name in ("split_marks", "distribute", "paint_jobs", "snapshot_point"):
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]["interleaving"]
-    for name in ("outcomes", "sum_byte", "sum_point", "joined_steps"):
+    for name in ("outcomes", "sum_byte", "sum_point", "joined_steps", "split_heads"):
         assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]

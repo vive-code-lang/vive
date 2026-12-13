@@ -935,7 +935,9 @@ Some queries establish stronger or more specific results.
   leaves its frame unchanged. In `paint_jobs` and `snapshot_point`, the
   worker proof tracks the fields of a copyable scalar record through
   copies, field reads and unpacking. Each owner or loan still has a
-  unique holder. `scheduledReturn` tracks caller obligations
+  unique holder. In `split_heads`, `dispatchEntry` follows the checks
+  on two word spans and the end of the first loan if the second fails.
+  `scheduledReturn` tracks caller obligations
   through the join. These individual readers can decline a program
   covered by the more general ownership proof.
 - `scheduler` covers the [common protocol machine](../Vive/Language.lean)

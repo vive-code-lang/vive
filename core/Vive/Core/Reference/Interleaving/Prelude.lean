@@ -249,13 +249,38 @@ private theorem Fit.scalars (h : Fit o a s) : Scalar.Readable (fun i => a[i]!.sc
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v :=
   h.scalars.word (eq_of_beq valid)
 
-/-- Straight-line caller instructions before a first dispatch. Refusable
-    conversions keep the unmodified frame on their early exit. -/
+def Shape.words (v : Shape) := v matches .span | .owner
+def Shape.hasLength (v : Shape) := v.words || (v matches .bytes .. | .slice ..)
+
+private theorem Fit.words (h : Fit o a s) (valid : a[i]!.words) :
+    ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n := by
+  have cell := h.slot i
+  cases eq : a[i]! <;> simp [eq,Shape.words] at valid <;> rw [eq] at cell
+  · exact readWords_length (.inl cell)
+  · exact readWords_length (.inr cell)
+
+private theorem Fit.length (h : Fit o a s) (valid : a[i]!.hasLength) :
+    ∃ n, readLength s i = .ok n := by
+  rcases Bool.or_eq_true_iff.mp valid with words | other
+  · obtain ⟨_,_,_,ok⟩ := h.words words
+    exact ⟨_,ok⟩
+  have cell := h.slot i
+  cases eq : a[i]! <;> simp [eq] at other <;> rw [eq] at cell
+  · obtain ⟨_,lo,hi,hv,_⟩ := cell
+    exact ⟨hi-lo,by simp [readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]⟩
+  · obtain ⟨v,hv,_⟩ := cell
+    exact ⟨v.length,by simp [readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]⟩
+
+/-- An instruction before dispatch. Refusal preserves the incoming slots. -/
 inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | set (arg : word a x) : Setup a (.set d x) (a.set! d (.value (.scalar .word))) false
   | bin (left : word a x) (right : word a y) :
       Setup a (.bin op d x y) (a.set! d (.value (.scalar .word))) false
-  | length (kind : a[i]! = .bytes j w) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
+  | cmp (left : word a x) (right : word a y) : Setup a (.cmp op x y) a true
+  | length (kind : a[i]!.hasLength) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
+  | span (kind : a[i]!.words) (start : word a x) (count : word a y) :
+      Setup a (.openSpan d i x y) (a.set! d .span) true
+  | expire : Setup a (.endLoans xs) (cleared a xs) false
   | scalar (kind : Scalar.result? (fun i => a[i]!.scalar?) op = some k) :
       Setup a (.scalar d op) (a.set! d (.value (.scalar k))) (ScalarInstr.canTakeFailure op)
   | borrow (found : a[i]! = .value t) : Setup a (.borrow d i ⟨false,[]⟩) (a.set! d (.reference t)) false
@@ -265,9 +290,11 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
 def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
   | .set d x => if h : word a x then some ⟨(a.set! d (.value (.scalar .word)),false),.set h⟩ else none
   | .bin _ d x y => if h : word a x ∧ word a y then some ⟨(a.set! d (.value (.scalar .word)),false),.bin h.1 h.2⟩ else none
-  | .len d i => match h : a[i]! with
-    | .bytes .. => some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩
-    | _ => none
+  | .cmp _ x y => if h : word a x ∧ word a y then some ⟨(a,true),.cmp h.1 h.2⟩ else none
+  | .len d i => if h : a[i]!.hasLength then some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩ else none
+  | .openSpan d i x y => if h : a[i]!.words ∧ word a x ∧ word a y then
+      some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
+  | .endLoans xs => some ⟨(cleared a xs,false),.expire⟩
   | .scalar d op => match h : Scalar.result? (fun i => a[i]!.scalar?) op with
     | some k => some ⟨(a.set! d (.value (.scalar k)),ScalarInstr.canTakeFailure op),.scalar h⟩
     | none => none
@@ -292,12 +319,24 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     obtain ⟨v,hv⟩ := h.word right
     exact .inl ⟨_,by simp [runOp,hu,hv,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put _ ⟨.word (op.eval u v),rfl,True.intro⟩⟩
-  | @length i _ _ _ kind =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,hv,_⟩ := cell
-    exact .inl ⟨_,by simp [runOp,readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure] <;> rfl,
-      h.put _ ⟨.word v.length.toUInt64,rfl,True.intro⟩⟩
+  | @cmp x y op left right =>
+    obtain ⟨u,hu⟩ := h.word left
+    obtain ⟨v,hv⟩ := h.word right
+    cases yes : op.eval u v
+    · exact .inr ⟨rfl,by simp [runOp,hu,hv,yes,bind,Except.bind,pure,Except.pure]⟩
+    · exact .inl ⟨_,by simp [runOp,hu,hv,yes,bind,Except.bind,pure,Except.pure],h⟩
+  | length kind =>
+    obtain ⟨n,seen⟩ := h.length kind
+    exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,
+      h.put _ ⟨.word n.toUInt64,rfl,True.intro⟩⟩
+  | span kind start count =>
+    obtain ⟨xs,_,seen,_⟩ := h.words kind
+    obtain ⟨i,hi⟩ := h.word start
+    obtain ⟨n,hn⟩ := h.word count
+    cases cut : Span.project xs i.toNat n.toNat
+    · exact .inr ⟨rfl,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
+    · exact .inl ⟨_,by simp [runOp,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨_,rfl⟩⟩
+  | expire => exact .inl ⟨_,rfl,h.clear _⟩
   | @scalar op k d kind =>
     rcases h.scalars.execute (d := d) (m := m) (policy := policy) kind with ⟨v,run,ok⟩ | refused
     · exact .inl ⟨_,run,h.put d ⟨v,rfl,ok⟩⟩

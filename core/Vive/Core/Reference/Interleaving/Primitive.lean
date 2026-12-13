@@ -18,13 +18,15 @@ private theorem Realizes.view (h : Realizes args a s) (kind : a[i]!.view? = some
     obtain ⟨v,initial,same⟩ := value
     exact ⟨v,initial,by simp [readByteView,read (same.trans initial),bind,Except.bind,pure,Except.pure]⟩
 
-private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words root) :
+theorem readWords_length (cells : (∃ xs, s[i]! = some (.span xs)) ∨ (∃ id xs, s[i]! = some (.owner id xs))) :
     ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n := by
-  have value := h.slot i
-  rw [kind] at value
-  rcases value.2 with ⟨xs,hx⟩|⟨_,xs,hx⟩
+  rcases cells with ⟨xs,hx⟩|⟨_,xs,hx⟩
   · exact ⟨xs,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
   · exact ⟨xs.toSubarray,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
+
+private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words root) :
+    ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n :=
+  readWords_length (kind ▸ h.slot i).2
 
 def hasLength (c : Cell) := c matches .words .. | .bytes .. | .alias .. | .slice ..
 
