@@ -1,6 +1,13 @@
 # Sorted VecDeque search and shared runs
 
-Import `deque_search.vive` to search a sorted deque without moving its elements. `deque_lower_bound` returns the first index with a value at least as large as the key. `deque_upper_bound` returns the first index with a larger value. `deque_binary_search` returns the first equal index and a found flag, or the insertion index on a miss. The key may be a reference to a resident of the same deque. The requirement `T:ord` compares its declared priority fields, including records with payloads that require explicit settlement. [Search](../../std/deque_search.vive) · [Ring operations](../../std/owned_deque.vive) · [Rust method mapping](results/rust-methods.tsv)
+A sorted deque can be searched through a shared view. [The workload](workload.vive) selects its bounds and search workers from two modules.
+
+```vive
+import std.owned_deque (Deque, deque_lower_bound, deque_upper_bound)
+import std.deque_search (deque_binary_search)
+```
+
+`deque_lower_bound` returns the first index with a value at least as large as the key. `deque_upper_bound` returns the first index with a larger value. `deque_binary_search` returns the first equal index and a found flag, or the insertion index on a miss. The key may be a reference to a resident of the same deque. The requirement `T:ord` compares its declared priority fields, including records with payloads that require explicit settlement. [Search](../../std/deque_search.vive) · [Ring operations](../../std/owned_deque.vive) · [Rust method mapping](results/rust-methods.tsv)
 
 `deque_runs` returns two read-only descriptors in logical order. Each names a physical start and a length and is anchored to the originating deque reference. `deque_run_len` reports a run's length. `deque_run_get` validates an index and borrows the original element. Opening the runs costs constant time and no allocation. A descriptor cannot be forged, paired with a different parent or kept live while its parent is mutated. Rust's `as_slices()` exposes ordinary slices; Vive exposes these checked descriptors.
 
@@ -39,7 +46,9 @@ At 65,536 elements these are Vive times divided by the stock Rust times, shown w
 
 With permuted resident keys in a wrapped ring, the selected worker takes 0.737 / 0.740 times the original logical-index time for words and 0.717 / 0.704 times for heap owners. Rust remains faster in every large search workload. Those end-to-end times include key construction and teardown. [All 4K and 65K results](results/selected-comparison.tsv)
 
-Build the repository's `core` targets `vive`, `nativeC` and `Vive.Core.Reference.Operations`. Run `lake env lean bench/deque-search/Search.lean`, `python3 bench/deque-search/check.py --sanitize` and `python3 bench/deque-search/runs.py --sanitize` from `core`. To reproduce the timing comparison, build the selected products with `python3 bench/deque-search/measure.py --out /tmp/search-selected`. In separate checkouts apply each control patch, then run the same command with distinct output directories. Set `RUSTC` to Rust 1.88 and `CC` to Clang 18. Run `python3 bench/deque-search/compare.py --logical /tmp/search-logical --candidate /tmp/search-selected --variant hoisted --out /tmp/search-comparison --cpu <free-cpu>`. Use `--variant runs` with the anchored products for the second control. [Logical patch](controls/logical.patch) · [Anchored patch](controls/anchored.patch)
+Build the repository's `core` targets `vive`, `nativeC` and `Vive.Core.Reference.Operations`. Run `lake env lean bench/deque-search/Search.lean`, `python3 bench/deque-search/check.py --sanitize` and `python3 bench/deque-search/runs.py --sanitize` from `core`.
+
+For the historical timing comparison, use the [recorded compiler and source revisions](results/source-pins.json). Build the selected products with `python3 bench/deque-search/measure.py --out /tmp/search-selected`. In separate checkouts of the historical source apply each control patch, then run the same command with distinct output directories. Set `RUSTC` to Rust 1.88 and `CC` to Clang 18. Run `python3 bench/deque-search/compare.py --logical /tmp/search-logical --candidate /tmp/search-selected --variant hoisted --out /tmp/search-comparison --cpu <free-cpu>`. Use `--variant runs` with the anchored products for the second control. [Logical patch](controls/logical.patch) · [Anchored patch](controls/anchored.patch)
 
 ## Borrowed membership and projected keys
 

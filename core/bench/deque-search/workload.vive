@@ -1,9 +1,11 @@
-import ../../std/deque_search.vive
-import ../../std/owned_vector.vive
+import std.deque_search (deque_binary_search)
+import std.deque_storage (Deque, deque_get, deque_init, deque_pop_front, deque_push_back, deque_push_front)
+import std.owned_deque (deque_lower_bound, deque_upper_bound)
+import std.owned_vector (Vector, vector_get, vector_init, vector_pop, vector_push)
 
 # Even modes build a contiguous ring. Odd modes push the first quarter
 # in reverse onto the front, giving the same sorted logical sequence.
-private proc geometry in n:word mode:word pivot?:word queries?:word ok = pivot queries err =
+proc geometry in n:word mode:word pivot?:word queries?:word ok = pivot queries err =
   locals wrapped:word
   and wrapped mode 1
   shr pivot n 2
@@ -17,7 +19,7 @@ done:
   return ok
 end
 
-private proc ranks in i:word pivot:word rank:word query:word ok = err =
+proc ranks in i:word pivot:word rank:word query:word ok = err =
   locals id:word parity:word
   set id i
   lt i pivot -> front value
@@ -34,7 +36,7 @@ value:
   return ok
 end
 
-private proc probes<T:ord> in ring:ref<Deque<T>> queries:ref<Vector<T>> n:word mode:word h:word ok = err =
+proc probes<T:ord> in ring:ref<Deque<T>> queries:ref<Vector<T>> n:word mode:word h:word ok = err =
   locals i:word op:word index:word mask:word pos:word found:word needle:ref<T>
   lt mode 2 -> done begin
 begin:
@@ -89,7 +91,7 @@ done:
   return ok
 end
 
-private proc place<T> in ring:Deque<T> i:word pivot:word value:T ok ring i pivot err =
+proc place<T> in ring:Deque<T> i:word pivot:word value:T ok ring i pivot err =
   lt i pivot -> front back
 front:
   call deque_push_front<T> ring value -> done held
@@ -101,7 +103,7 @@ held:
   return err
 end
 
-proc search_word in n:word mode:word result?:word ok = result err =
+pub proc search_word in n:word mode:word result?:word ok = result err =
   locals ring:Deque<word> queries:Vector<word> r:ref<Deque<word>> q:ref<Vector<word>> value:word pivot:word qn:word rank:word key:word i:word h:word
   call geometry n mode pivot qn else refused
   call deque_init<word> ring n else refused
@@ -160,7 +162,7 @@ refused:
   return err
 end
 
-proc search_owner in n:word mode:word result?:word ok = result err =
+pub proc search_owner in n:word mode:word result?:word ok = result err =
   locals ring:Deque<owner> queries:Vector<owner> r:ref<Deque<owner>> q:ref<Vector<owner>> value:owner pivot:word qn:word rank:word key:word i:word h:word tail:word
   call geometry n mode pivot qn else refused
   call deque_init<owner> ring n else refused

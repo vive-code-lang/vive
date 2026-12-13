@@ -1,8 +1,10 @@
-import ../../std/deque_search.vive
+import std.deque_search (deque_binary_search)
+import std.deque_storage (Deque, deque_get, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+import std.owned_deque (DequeRun, deque_lower_bound, deque_run_get, deque_run_len, deque_runs, deque_upper_bound)
 
-resource Ticket order rank:word payload:owner
+pub resource Ticket order rank:word payload:owner
 
-private proc ticket in priority:word id:word item?:Ticket ok = item err =
+proc ticket in priority:word id:word item?:Ticket ok = item err =
   locals rank:word tail:word box:owner
   set rank priority
   xor tail id 90
@@ -11,14 +13,14 @@ private proc ticket in priority:word id:word item?:Ticket ok = item err =
   return ok
 end
 
-private proc settle in item:Ticket ok - err -
+proc settle in item:Ticket ok - err -
   locals rank:word box:owner
   unpack item rank box
   drop box
   return ok
 end
 
-private proc settle_ring in ring:Deque<Ticket> ok - err -
+proc settle_ring in ring:Deque<Ticket> ok - err -
   locals item:Ticket
 next:
   call deque_pop_front<Ticket> ring item else empty
@@ -31,7 +33,7 @@ end
 
 # Push the prefix backwards onto the front, then the suffix onto the back.
 # The logical sequence stays sorted while the physical break varies.
-private proc fill in ring:Deque<Ticket> n:word pivot:word ok = err =
+proc fill in ring:Deque<Ticket> n:word pivot:word ok = err =
   locals id:word rank:word item:Ticket
   set id pivot
 front:
@@ -60,7 +62,7 @@ done:
   return ok
 end
 
-private proc lookup in view:ref<Deque<Ticket>> needle:ref<Ticket> result?:word ok = result err =
+proc lookup in view:ref<Deque<Ticket>> needle:ref<Ticket> result?:word ok = result err =
   locals lo:word hi:word pos:word found:word id:word resident:ref<Ticket> payload:ref<owner>
   call deque_lower_bound<Ticket> view needle lo ?
   call deque_upper_bound<Ticket> view needle hi ?
@@ -90,7 +92,7 @@ invalid:
   return err
 end
 
-proc search_trace in n:word pivot:word query:word resident:word result?:word ok = result err =
+pub proc search_trace in n:word pivot:word query:word resident:word result?:word ok = result err =
   locals ring:Deque<Ticket> outside:Ticket view:ref<Deque<Ticket>> needle:ref<Ticket> id:word
   le pivot n else refused
   call deque_init<Ticket> ring n else refused
@@ -126,7 +128,7 @@ refused:
   return err
 end
 
-private proc read_run in view:ref<Deque<Ticket>> run:DequeRun<Ticket>@view index:word value?:word ok = value err =
+proc read_run in view:ref<Deque<Ticket>> run:DequeRun<Ticket>@view index:word value?:word ok = value err =
   locals item:ref<Ticket> payload:ref<owner>
   call deque_run_get<Ticket> view run index item else absent
   ref.field payload item payload
@@ -144,7 +146,7 @@ bad:
   return err
 end
 
-proc run_trace in n:word pivot:word index:word side:word result?:word ok = result err =
+pub proc run_trace in n:word pivot:word index:word side:word result?:word ok = result err =
   locals ring:Deque<Ticket> view:ref<Deque<Ticket>> first:DequeRun<Ticket>@view second:DequeRun<Ticket>@view a:word b:word value:word
   le pivot n else refused
   call deque_init<Ticket> ring n else refused

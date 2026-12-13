@@ -1,10 +1,12 @@
-import ../../std/deque_search.vive
+import std.deque_search (deque_binary_search_by_key, project_deque_key)
+import std.deque_storage (Deque, deque_init, deque_push_back, deque_push_front)
+import std.owned_deque (DequeSearch, DequeSearchProbe, deque_binary_search_by, deque_partition_answer, deque_search_answer, deque_search_probe, deque_search_result)
 
 # Store each original index alongside its key so the trace identifies the
 # resident, including when several residents have the same key.
-private record SearchItem key:word payload:owner
+pub opaque record SearchItem key:word payload:owner
 
-private proc fill_by in ring:Deque<SearchItem> n:word pivot:word mode:word ok = err =
+proc fill_by in ring:Deque<SearchItem> n:word pivot:word mode:word ok = err =
   locals i:word id:word raw:word tail:word item:SearchItem box:owner
   set i 0
 next:
@@ -40,7 +42,7 @@ refused:
   return err
 end
 
-private proc compare_by in raw:word needle:word mode:word step:word order?:word ok = order err =
+proc compare_by in raw:word needle:word mode:word step:word order?:word ok = order err =
   locals key:word target:word reversed:word
   shr key raw 1
   select.eq key mode 2 key raw
@@ -62,7 +64,7 @@ done:
   return ok
 end
 
-private proc probe_by in data:ref<Deque<SearchItem>> out:mutbytes needle:word mode:word result?:word ok = result err =
+proc probe_by in data:ref<Deque<SearchItem>> out:mutbytes needle:word mode:word result?:word ok = result err =
   locals scan:DequeSearch<SearchItem>@data pending:DequeSearchProbe<SearchItem>@data item:ref<SearchItem> key:ref<word> payload:ref<owner> raw:word id:word order:word step:word token:word offset:word bad:word before:word pos:word found:word
   call deque_binary_search_by<SearchItem> data scan else refused
   set step 0
@@ -115,7 +117,7 @@ refused:
   return err
 end
 
-proc by_trace in out:mutbytes n:word pivot:word needle:word mode:word result?:word ok = result err =
+pub proc by_trace in out:mutbytes n:word pivot:word needle:word mode:word result?:word ok = result err =
   locals ring:Deque<SearchItem> data:ref<Deque<SearchItem>>
   le pivot n else refused
   call deque_init<SearchItem> ring n else refused
@@ -133,8 +135,8 @@ refused:
   return err
 end
 
-private record CountedQuery visited:word
-private proc project_word in policy:CountedQuery item:ref<SearchItem> key?:word ok = key err =
+pub opaque record CountedQuery visited:word
+proc project_word in policy:CountedQuery item:ref<SearchItem> key?:word ok = key err =
   locals visited:word field:ref<word>
   ref.field field item key
   ref.word key field
@@ -147,7 +149,7 @@ private proc project_word in policy:CountedQuery item:ref<SearchItem> key?:word 
 end
 bind project_deque_key<CountedQuery,SearchItem,word> project_word
 
-proc simple_queries in val n:word val pivot:word val needle:word result?:word ok = result err =
+pub proc simple_queries in val n:word val pivot:word val needle:word result?:word ok = result err =
   locals ring:Deque<SearchItem> data:ref<Deque<SearchItem>> query:ref<word> policy:CountedQuery visited:word pos:word found:word mode:word
   le pivot n else refused
   call deque_init<SearchItem> ring n ?

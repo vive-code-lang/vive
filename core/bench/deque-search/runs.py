@@ -34,7 +34,7 @@ def model(case, deny):
 
 
 def refused(tmp):
-    prefix = f'import {os.path.relpath(CORE / "std/owned_deque.vive", tmp)}\n'
+    prefix = "import std.owned_deque (Deque, DequeRun, deque_pop_front, deque_run_get, deque_runs)\n"
     sources = {
         "different parent": ("proc bad in a:ref<Deque<word>> b:ref<Deque<word>> ok = err =\n"
                              "  locals x:DequeRun<word>@a y:DequeRun<word>@a i:word item:ref<word>\n"

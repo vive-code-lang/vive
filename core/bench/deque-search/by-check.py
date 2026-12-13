@@ -10,6 +10,8 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.bench.host_oracle import run_lean
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 src=here/"by.vive"
@@ -85,7 +87,7 @@ for given,expect,line in zip(refused,expected,denied.splitlines(),strict=True):
     assert not ok and result==maximum and attempts==expected_attempts and actual==prefix,(given,line,expect)
     assert Counter(h for _,_,h in events)==Counter(heads)
     releases+=len(events)
-reference=run(["lean","--run",here/"ByReference.lean",src,out/"reference.tsv"]).strip()
+reference = run_lean(issuer, here/"ByReference.lean", src, out/"reference.tsv")
 result=dict(source=run(["git","-C",core,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
             rust=rust,checked=checked,cases=len(cases),wrapped=wrapped,comparisons=trace_count,hits=hits,immediate_boundary_hits=seam_hits,
             allocation_denials=sum(c[-1]>=0 for c in refused),short_output=sum(c[-1]<0 for c in refused),releases=releases,reference=reference)

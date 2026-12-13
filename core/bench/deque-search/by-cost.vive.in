@@ -1,6 +1,6 @@
-import @LIB@
+import std.owned_deque (Deque, DequeSearch, DequeSearchProbe, deque_binary_search_by, deque_init, deque_partition_answer, deque_push_back, deque_push_front, deque_search_answer, deque_search_probe, deque_search_result)
 
-private proc prepare in ring:Deque<@T@> n:word pivot:word ok = err =
+proc prepare in ring:Deque<@T@> n:word pivot:word ok = err =
   locals i:word id:word key:word tail:word item:@T@
   set i 0
 next:
@@ -29,7 +29,7 @@ refused:
   return err
 end
 
-private proc queries in data:ref<Deque<@T@>> n:word rounds:word mode:word total:word ok = err =
+proc queries in data:ref<Deque<@T@>> n:word rounds:word mode:word total:word ok = err =
   locals scan:DequeSearch<@T@>@data pending:DequeSearchProbe<@T@>@data item:ref<@T@> i:word mask:word needle:word key:word part:word order:word before:word pos:word found:word
   shl mask n 1
   sub mask mask 1
@@ -80,7 +80,7 @@ refused:
   return err
 end
 
-proc searching in n:word pivot:word rounds:word mode:word result?:word ok = result err =
+pub proc searching in n:word pivot:word rounds:word mode:word result?:word ok = result err =
   locals ring:Deque<@T@> data:ref<Deque<@T@>> total:word
   call deque_init<@T@> ring n else refused
   call prepare ring n pivot else discard

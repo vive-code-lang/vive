@@ -1,6 +1,7 @@
 """Run an independent Rust oracle against generated C and replay saved inputs in Core."""
 import json
 import os
+from pathlib import Path
 import re
 import struct
 import subprocess
@@ -75,9 +76,10 @@ def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0
 
 
 def run_lean(issuer, driver, *inputs):
-    """Run the driver with the selected Core build on Lean's module path."""
+    """Use the issuer's Lean modules and SDK when running an interpreted driver."""
     command = [os.environ.get("LAKE", "lake"), "-d", issuer, "env", "lean", "--run", driver, *inputs]
-    return subprocess.check_output(command, text=True).strip()
+    env = {"VIVE_LIBRARY_ROOT": str(Path(issuer).resolve().parent), **os.environ}
+    return subprocess.check_output(command, text=True, env=env).strip()
 
 
 def check_history(issuer, source, out, samples, *, filename="reference.tsv"):
