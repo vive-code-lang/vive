@@ -63,16 +63,12 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
-  let hasGroup := c.frame.entry.any (· matches .group _)
   let fresh := if c.frame.ok.fields.contains anonymousResult then
     let root := fun n => (paths[n]?.bind List.head?).getD n
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
-  let operands := c.frame.entry.filterMap fun
-    | .slot f => if hasGroup then none else some (destination f)
-    | .capability grant => some grant
-    | .group _ => none
+  let operands := c.frameOperands destination
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.frame.entry.all (· matches .slot _) do return [explicit]
   let expr := call (arguments c paths defaults)

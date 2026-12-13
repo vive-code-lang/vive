@@ -39,7 +39,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   plan : Target p
   init : Target p
   body : Body q (code size.name plan.name init.name) 7
-  sizeJob : Into.Projection.Size.Layout p size.proc
+  sizeJob : Into.Projection.Count.Layout p size.proc
   planJob : Strategy.Layout p plan.proc key
   initJob : Side.Open.Layout p init.proc key
 
@@ -49,7 +49,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   let init ← target p q 11
   let body ← body? q (code size.name plan.name init.name) 7
   return ⟨size,plan,init,body.down,
-    ← Into.Projection.Size.inspect p size.proc,
+    ← Into.Projection.Count.inspect p size.proc,
     ← Strategy.inspect p plan.proc key,
     ← Side.Open.inspect p init.proc key⟩
 

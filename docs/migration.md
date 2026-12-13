@@ -328,10 +328,13 @@ An indented `import Peer as Alias` under `codes Tags =` likewise names
 four members. If you relied on it to load `Peer.vive`, add a separate
 `import Peer.vive` at the left margin.
 
-### Distinguish nested static loop variables
+### Publish shared catalogs
 
-Add `pub` to code families and static tables used by other files.
-This also publishes any lookup the family declares.
+Add `pub` to code families and tables used by other files.
+This also publishes their lookup and offset procedures.
+Replace `private table` with `table`.
+
+### Distinguish nested static loop variables
 
 In `static for n in [i]`, an inner `static for n in ..2` now
 binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner

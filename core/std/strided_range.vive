@@ -1,46 +1,47 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import signed_arithmetic.vive
 
-places: word
-
 # Displacement to cell count - 1 from cell zero, with modular arithmetic.
-method wrapping_last_offset<T>(count stride offset?:T) ok = offset err =
+pub method wrapping_last_offset<T>(count stride offset?:T) ok = offset err =
 static for integer in [word i64]
-  private fn offset_{integer} count stride:integer -> offset:integer = (count -% 1) *% stride
+  fn offset_{integer} count stride:integer -> offset:integer => (count -% 1) *% stride
   bind wrapping_last_offset<integer> offset_{integer}
 
 # For a nonempty axis, return the first logical offset and the span,
 # including the width of its last element. Refuse on a word overflow.
-fragment AxisReach width count stride first span local magnitude travel extent
+pub fragment AxisReach width count stride first span local magnitude travel extent
+  let extent magnitude travel:word
   expand MeasureAxis ..
 
-fragment MeasureAxis width count stride first span magnitude travel extent
+pub fragment MeasureAxis width count stride first span magnitude travel extent
   magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
   select.lt first stride i64.msb_mask 0 travel
   span = extent
 
-fn byte_rows_envelope width count stride -> first span
+pub fn byte_rows_envelope width count stride:word -> first span:word
   if count == 0 || width == 0
     return 0, 0
   expand AxisReach ..
 
 # Number of width-byte slots containing one or more starts in a run.
 # A large step never repeats a slot. A smaller step skips none.
-fn affine_slot_count origin count stride width -> word
-  if !count return 0
-  guard width
+pub fn affine_slot_count(origin count stride width:word):word
+  let back extent magnitude travel:word
+  if count == 0 return 0
+  guard width != 0
   expand MeasureAxis 0 count stride back travel ..
-  first = origin - back
-  last = first + travel
+  first := origin - back
+  last := first + travel
   if magnitude >= width return count
   return last / width -% first / width +% 1
 
 # Plan a nonempty rectangle with unit-byte inputs and size-byte outputs.
 # origin and offset locate row and column zero from the lowest source byte.
 # Adjacent rows and single columns use one traversal.
-fragment PackedTraversal unit size local magnitude travel extent
+pub fragment PackedTraversal unit size local magnitude travel extent
+  let magnitude travel extent:word
   expand MeasureAxis unit count step offset span ..
   expand MeasureAxis span rows pitch origin needed ..
   total = rows * count
@@ -51,7 +52,7 @@ fragment PackedTraversal unit size local magnitude travel extent
   columns = if count == 1 || pitch == count *% step then total else count
 
 # Lend the active bytes to each line.
-fragment PackedLines worker local row
+pub fragment PackedLines worker local row
   if columns == total
     worker(edit dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
   else
@@ -60,104 +61,103 @@ fragment PackedLines worker local row
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
-fragment PackedCells output unit local size enabled first delta i j
-  size = dst.output.stride
-  static for enabled first delta in [unit 0 unit, true 0 0, true offset step]
-    static if enabled
+pub fragment PackedCells output unit local size enabled first delta i j
+  size := dst.{output}.stride
+  static for enabled first delta in [unit 0 unit, 1 0 0, 1 offset step]
+    static if enabled != 0
       if step == delta
         for i in ..count
           at = first +% i *% delta
           ..body
-          if !delta && src.len
+          if delta == 0 && src.len != 0
             for j in ..count
-              dst.output[size *% j] = bits
+              dst.{output}[@size *% j] = bits
             return
-          dst.output[size *% i] = bits
+          dst.{output}[@size *% i] = bits
         return
 
 # An axis after reflecting any negative step.
-struct LayoutAxis step count
+pub record LayoutAxis repr C step count:word derive copy forget
 
 # Visit normalized axes in the declared order and compute the checked
 # enclosing span. An indented caller block can retain each axis.
-fragment MeasureLayout width shape strides origin extent axis local .. shift magnitude travel
+pub fragment MeasureLayout width shape strides origin extent axis local .. shift magnitude travel
+  let magnitude shift travel:word
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
   # dimension with word(n), which refuses negative values.
   on fail
-    empty = !width
+    empty := width == 0
     for n in shape
-      empty |= word(n) == 0
+      empty = word(n) == 0 || empty
     guard empty
     return ..0
-  guard width
+  guard width != 0
   origin, extent = 0, width
   for i, stride in strides
     cells := shape[i]
     if cells <= 1
       guard cells == 1
       continue
-    count = word(cells)
+    count := word(cells)
     let raw:word
     int.bits raw stride
     expand MeasureAxis extent count raw shift extent ..
     origin +%= shift
     axis := LayoutAxis(magnitude count)
 
-fn byte_layout_envelope(width, shape strides:i64[]) -> first span
+pub fn byte_layout_envelope(width:word, shape strides:i64[]) -> first span:word
+  let extent origin:word
   expand MeasureLayout ..
   return origin extent
 
 # Check all active rows against one allocation.
-fn byte_rows_within offset capacity width count stride -> valid
+pub fn byte_rows_within offset capacity width count stride:word -> valid:word
   if count == 0 || width == 0
     return 1
-  byte_rows_envelope width count stride first span else invalid
-  guard first <= offset, span <= capacity else invalid
-  guard (offset -% first) <= (capacity -% span) else invalid
+  on fail return 0
+  first span := byte_rows_envelope(width, count, stride)?
+  guard first <= offset, span <= capacity
+  guard (offset -% first) <= (capacity -% span)
   return 1
-  invalid:
-  valid = 0
-
-arithmetic wrapping
 
 # Sample displacements at 0, run, ... below width. An affine sequence
 # is described by its first displacement and the modular step per run.
-fn offset_progression(offsets:i64[], width run indexed stride:word) -> regular initial advance:word
-  !width => 1 0 0
-  guard run
-  !indexed => 1 0, run *% stride
-  groups = (width - 1) / run + 1
-  (groups - 1) * run >= offsets.len => 0 0 0
-  start = offsets[0].bits
-  groups == 1 => 1 start 0
-  step = offsets[run].bits -% start
+pub fn offset_progression [wrapping] (offsets:i64[], width run indexed stride:word) -> regular initial advance:word
+  if width == 0 return 1 0 0
+  guard run != 0
+  if indexed == 0 return 1 0, run *% stride
+  groups := (width - 1) / run + 1
+  if (groups - 1) * run >= offsets.len return 0 0 0
+  start := offsets[0].bits
+  if groups == 1 return 1 start 0
+  step := offsets[run].bits -% start
   for i in 2..groups
-    offsets[i * run].bits != start +% i *% step => 0 0 0
+    if offsets[i * run].bits != start +% i *% step return 0 0 0
   return 1 start step
 
 # Visit each row's run starts. A verified progression serves all rows.
 # A missing offset fails at its turn in the ordered traversal.
-fragment IndexedRowRuns offsets origin rows pitch width run row column position indexed=true stride=0 local ..
-  if rows && width
-    groups = (width - 1) / run + 1
-    regular initial advance = ..0
-    if rows > 1 || !indexed
+pub fragment IndexedRowRuns offsets origin rows pitch width run row column position indexed=1 stride=0 local ..
+  if rows != 0 && width != 0
+    groups := (width - 1) / run + 1
+    regular initial advance := ..0
+    if rows > 1 || indexed == 0
       regular initial advance = offset_progression(offsets width run indexed stride)?
     static for affine in [1 0]
       if regular == affine
         for row in ..rows
-          base = origin +% row *% pitch
-          cursor = base +% initial
+          base := origin +% row *% pitch
+          cursor := base +% initial
           for ordinal in ..groups
             column = ordinal * run
-            position = if affine then cursor else base +% offsets[column].bits
+            position = if affine != 0 then cursor else base +% offsets[column].bits
             cursor +%= advance
             ..body
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
-fn byte_row_offset origin capacity stride y x width -> offset
+pub fn byte_row_offset [wrapping] origin capacity stride y x width:word -> offset:word
   guard origin <= capacity, width <= capacity
   # Form origin + x + stride*y in two words. Sign extension subtracts
   # the opposite factor from the unsigned high word for each negative factor.
@@ -166,20 +166,19 @@ fn byte_row_offset origin capacity stride y x width -> offset
     high -= y
   if y >= i64.msb_mask
     high -= stride
-  low = stride * y
+  low := stride * y
   static for part in [origin, x]
     low += part
-    carry = low < part
-    high += carry
+    if low < part then high += 1
   guard high == 0, low <= (capacity - width)
   offset = low
 
 # Split each row of paired halfwords into two rows of words.
-fragment SplitWordPairs Splits line at out local row leaf group
+pub fragment SplitWordPairs Splits line at out local row leaf group
   line = columns * 4
-  guard line && src.len % line == 0, dst.len == src.len * 2
+  guard line != 0 && src.len % line == 0, dst.len == src.len * 2
   static for leaf group in Splits
-    if src.len && line % group == 0
+    if src.len != 0 && line % group == 0
       if try leaf(..) return
   for row in ..(src.len / line)
     at = row *% line

@@ -375,7 +375,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let (initializer,body) ← match kind with
     | "record" =>
       let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
-      pure (" = .(..0" ++ defaults ++ ")","")
+      pure (" => .(..0" ++ defaults ++ ")","")
     | "variant" =>
       let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
       let some (tag :: payload) := arms.head?
@@ -386,8 +386,8 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
       let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
       pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"
-  let name := Callables.zeroFactory ty
-  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ initializer
+  let name := calls.zeroFactory ty
+  let text := "pub fn " ++ name ++ "() -> result:" ++ ty ++ initializer
   let tokens ← lexFrame path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}

@@ -91,7 +91,11 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
-  let (exported,words) := nominalHeader (nominalTokens start.slice)
+  let raw := nominalTokens start.slice
+  let (exported,words) := nominalHeader raw
+  if raw[if exported then 1 else 0]? == some "private" then
+    failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"
+      "omit pub for a local type name. Use opaque record or opaque variant to hide its representation."
   let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes
   return {d with exported}
 

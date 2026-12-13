@@ -64,18 +64,27 @@ def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis :
   return {declaration := sourceDeclaration file site vis n cold frame.render frame,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 
+def checkKind (kind : Token) (physical : Bool) : Parse Unit := do
+  let expected := if physical then "proc" else "fn"
+  unless kind.text == expected || kind.text == "signature" do
+    let layout := if physical then "explicit frame slots or states" else "ordinary inputs and results"
+    Surface.syntaxError kind s!"use '{expected}' to declare {layout}"
+
 def portHeader (file : Option String) (site : Token) (vis : List String) (n : String)
-    (cold : Bool) (defaults : PlaceTypes) : Parse Header := do
+    (cold : Bool) (defaults : PlaceTypes) (kind : Token) : Parse Header := do
   let schema := (← readPorts defaults).schema defaults
+  checkKind kind (schema.declared.any (·.mode == "out"))
   schema.header file site vis n cold
 
 def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := false) : Parse Header := do
   let site ← Surface.peek
   let vis ← access exported
-  Surface.expect "fn"
+  let kind ← Surface.take
   let (n,cold) ← procedureName
   Surface.expect "("
-  if (← Surface.peek).text == "%" then return ← stateHeader file site vis n cold
-  portHeader file site vis n cold defaults
+  if (← Surface.peek).text == "%" then
+    checkKind kind true
+    return ← stateHeader file site vis n cold
+  portHeader file site vis n cold defaults kind
 
 end Vive.Surface.Frame.Logical
