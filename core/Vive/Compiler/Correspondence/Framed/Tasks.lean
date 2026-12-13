@@ -66,22 +66,6 @@ private def gate (site : Site) (left child : Arm) (peer : Bool) : Read Arm := do
      .label "denied",.effect "set" ["denied","1"] .next,.finish false]
   return ⟨← create site (slots.map Prod.fst ++ [denialFlag]) body,slots,true⟩
 
-private def sharedArgs (site : Site) (arm : Arm) : Read (List String) := do
-  let mut seen : Std.HashSet String := {}
-  let mut args := #[]
-  for (formal,slot) in arm.slots do
-    let mut actual := slot
-    if formal.live && formal.mode != .edit && seen.contains slot then
-      let ty := formal.type.getD "word"
-      match (← read).calls.storageType? ty with
-      | some .span => actual ← openWholeView site slot ty "span.open" "span.len"
-      | some (.slice _) => actual ← openWholeView site slot ty "slice.open" "slice.len"
-      | some (.view false _) => actual ← openWholeView site slot ty
-      | _ => pure ()
-    args := args.push actual
-    seen := seen.insert slot
-  return args.toList
-
 private def ticketType : Read String := do
   let ctx ← read
   let mut suffix := "observation"
@@ -124,7 +108,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     effect site "set" [flag,"0"]
     let captures := (← get).scope.rescue.closing.takeWhile (·.id != markOf outer)
     let refused ← (Rescue.mk (some failed) captures).route
-    let args ← sharedArgs site dispatch
+    let args ← dispatch.actuals (← read).calls fun src ty => openWholeView site src ty "slice.open" "slice.len"
     effect site "call" (dispatch.target :: args ++ [flag]) (.otherwise refused)
     releaseInputs captures
     modify fun s => {s with scope.rescue.closing := outer}

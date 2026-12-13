@@ -112,7 +112,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (output : String
   publishResult site dst result
   return dst
 
-def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp := "view.len") : Compile String := do
+def openWholeView (site : Site) (src ty op lengthOp : String) : Compile String := do
   let n ← freshWord
   let dst ← freshSlot ty
   emit site [lengthOp,n,src]

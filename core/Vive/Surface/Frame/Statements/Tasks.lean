@@ -96,18 +96,18 @@ private structure Window where
   root : String
   first : String
   width : String
-  writable : Bool
+  edit? : Option String
   deriving Inhabited
 
 private def window? (slot : Source.Formal × String) : Option Window := do
   let [root,tail] := slot.2.splitOn "[" | none
   let [first,width] := (tail.dropRight 1).splitOn "," | none
-  return ⟨slot.1.name,root,first,width,slot.1.mode == .edit⟩
+  return ⟨slot.1.name,root,first,width,if slot.1.mode == .edit then slot.1.type else none⟩
 
 /-- Core can split a dynamic prefix and suffix at one shared cut. To
     split more windows, lend a prefix up to the next cut, then split that
     prefix in the next frame. All window checks precede the first launch. -/
-private def splitPrefix (arm : Arm) (a b c : Window) : List (Source.Formal × String) × List String :=
+private def splitPrefix (arm : Arm) (ty : String) (a b c : Window) : List (Source.Formal × String) × List String :=
   let cut := b.name ++ "_cut"
   let width := b.name ++ "_width"
   let inner := arm.slots.map fun (f,_) =>
@@ -117,7 +117,7 @@ private def splitPrefix (arm : Arm) (a b c : Window) : List (Source.Formal × St
   let word := fun n => ({name := n,type := some "word",live := true} : Source.Formal)
   let slots := arm.slots.flatMap fun (f,x) =>
     if f.name == a.name then
-      [({f with mode := .edit,type := some "mutbytes"},s!"{a.root}[0,{c.first}]")]
+      [({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.first}]")]
     else if f.name == b.name then [(word cut,b.first),(word width,b.width)]
     else [(f,x)]
   (slots, inner ++ ["denied"])
@@ -125,35 +125,31 @@ private def splitPrefix (arm : Arm) (a b c : Window) : List (Source.Formal × St
 def splitWindows [Monad m] (arm : Arm)
     (wrap : List Source.Formal → String → List String → m String) : m Arm := do
   let windows := arm.slots.filterMap window?
-  let roots := (windows.filter (·.writable)).map (·.root) |>.eraseDups
+  let roots := (windows.filterMap fun w => w.edit?.map (w.root,·)).eraseDups
   let mut result := arm
-  for root in roots do
+  for (root,ty) in roots do
     let ws := (windows.filter (·.root == root)).toArray
     if ws.size < 3 || ws.all (fun w => w.first.toNat?.isSome && w.width.toNat?.isSome) then continue
     let ws := if ws[0]!.first == "0" then ws else ws.reverse
     let a := ws[0]!
     if a.first != "0" || a.width != ws[1]!.first then continue
     for i in [1:ws.size-1] do
-      let (slots,inner) := splitPrefix result a ws[i]! ws[i+1]!
+      let (slots,inner) := splitPrefix result ty a ws[i]! ws[i+1]!
       let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
       result := ⟨target,slots,true⟩
   return result
 
-/-- An immutable byte descriptor can be repeated directly. For a shared
-    span or typed slice, give each additional reader its own checked loan. -/
-private def actuals (site : Site) (arm : Arm) : Compile (List String) := do
-  let calls := (← get).calls
+/-- A repeated slice needs its own checked loan. Core handles repeated
+    span, byte and typed view readers at the dispatch call. -/
+def Arm.actuals [Monad m] (arm : Arm) (calls : Callables)
+    (lend : String → String → m String) : m (List String) := do
   let mut seen : Std.HashSet String := {}
   let mut args := #[]
   for (f,x) in arm.slots do
     let mut arg := x
     if seen.contains x && f.live && f.mode != .edit then
       let ty := f.type.getD "word"
-      match calls.storageType? ty with
-      | some .span => arg ← openWholeView site x ty "span.open" "span.len"
-      | some (.slice _) => arg ← openWholeView site x ty "slice.open" "slice.len"
-      | some (.view false _) => arg ← openWholeView site x ty
-      | _ => pure ()
+      if calls.storageType? ty matches some (.slice _) then arg ← lend x ty
     seen := seen.insert x
     args := args.push arg
   return args.toList
@@ -211,7 +207,8 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]
     let refused ← recoveryTarget ⟨failed,keep⟩
-    emitCall site left.target ((← actuals site left) ++ [denied]) (.otherwise refused)
+    let args ← left.actuals (← get).calls fun src ty => openWholeView site src ty "slice.open" "slice.len"
+    emitCall site left.target (args ++ [denied]) (.otherwise refused)
     if keep != (← get).mark then
       closeTo keep
       modify fun s => {s with closing := enclosing}

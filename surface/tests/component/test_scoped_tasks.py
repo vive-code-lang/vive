@@ -137,6 +137,13 @@ pub fn run():word !{spawn}
                 ((0, 2, 2), 'LLLJJJ 71133338 1 0 204'),
             ]
             self.native(form, rows, '-DPARTITION')
+        packed = source.replace('mutbytes', 'mutbytes<u16be>')
+        self.native(packed, [((0, 1, 2), 'LLLJJJ 70102038 1 0 111'),
+                             ((3, 1, 2), 'LLXJJ 70102008 1 1 0'),
+                             ((0, 1, 4), '70000008 0 99 99')], '-DPARTITION')
+        mixed = 'fn count(xs:bytes<u16be>):word => xs.len\n' + packed.replace(
+            'paint(edit data[..low],1)', 'count(data[..low])')
+        self.native(mixed, [((0, 1, 2), 'LLLJJJ 70002038 1 0 111')], '-DPARTITION')
         bounded = 'pub domain Cut = 0..=63\n' + source.replace('low high:word', 'low high:Cut')
         self.native(bounded, [((0, 1, 3), 'LLLJJJ 71223338 1 0 123')], '-DPARTITION')
         self.reject(source.replace('edit data[..low]', 'data[..low]'), "Prefix the window with 'edit'")
@@ -210,7 +217,8 @@ pub fn run(data:span) -> tag value:word !{spawn}
   else
     return 1,0
 """
-        for view, element in (('bytes', 'uint8_t'), ('span', 'uint64_t')):
+        for view, element in (('bytes', 'uint8_t'), ('span', 'uint64_t'),
+                              ('view<word>', 'uint64_t'), ('word[]', 'uint64_t')):
             self.native(source.replace('span', view), [((0,), 'LLLJJJ 1 0 173'), ((3,), 'LLXJJ 1 1 0')],
                         '-DREADERS=' + element)
 
