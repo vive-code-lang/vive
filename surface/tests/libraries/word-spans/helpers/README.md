@@ -1,15 +1,16 @@
-# Readonly Words helper windows
+# Borrow a window across a helper call
 
-Compose checked word algorithms without spelling child-lifetime management:
+Each pair of bounds applies to the current window. After a call the parent remains usable, including when the returned case is `Err`. See [the client](window.vive).
 
 ```vive
-pub read_window(view input:Words,first:Index,last:Index,index:Index)->Read {
-  return read_helper(input[first..last],index);
-}
-read_helper(view words:Words,index:Index)->Read {
-  return read_at(words,index);
-}
+pub fn nested(xs:span, a b c d i:u32):Read => r.read_part(xs[a..b], c, d, i)?
 ```
+
+Run `python3 -m unittest surface.tests.component.test_word_span_helper_windows` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 Endpoints and geometry are checked before later arguments. A private checked
 frame opens the child only after those arguments finish, invokes the ordinary

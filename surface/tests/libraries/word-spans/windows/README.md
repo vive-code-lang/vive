@@ -1,13 +1,16 @@
-# Provider-only readonly Words windows
+# Pass a window to a Core provider
 
-Pass a checked half-open range to a Core span provider without exposing a stored
-view or writing child-lifetime code:
+The bounds use coordinates in the parent. The index uses coordinates in the child. An empty window is valid. A reversed range refuses before the provider runs. See [the client](ordered.vive).
 
 ```vive
-pub read_window(view input:Words,first:Index,last:Index,index:Index)->Read {
-  return read_at(input[first..last],index);
-}
+pub fn read_part(xs:span, first last i:u32):Read => read(xs[first..last], i)?
 ```
+
+Run `python3 -m unittest surface.tests.component.test_word_span_windows` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 The compiler snapshots/checks endpoints before later arguments, then opens a
 private child only after those arguments finish. Its retained outcome adapter
