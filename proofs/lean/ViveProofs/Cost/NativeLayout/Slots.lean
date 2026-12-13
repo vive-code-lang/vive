@@ -270,4 +270,23 @@ theorem rechecked {img : KeyLower.ConcreteImage} (ok : img.recheck = .ok p) : In
   obtain ⟨_,_,_,_,done⟩ := Admission.prepared_records run
   exact declared done
 
+open Vive.Analysis.Reachable in
+/-- Sharing a walk keeps the same helpers, in order, even if some types lack disposers. -/
+theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bool) :
+    withDisposers rs types known = types.filter fun t => known t || (t.dropParams rs).isSome := by
+  unfold withDisposers
+  split
+  · rename_i h
+    cases read : extendFromRoots types (ParamStep.children (Ty.dropStep rs)) {} with
+    | error e => simp [read, Except.isOk, Except.toBool] at h
+    | ok xs =>
+      obtain ⟨closed,seed⟩ := extendFromRoots_closed (by simp [Closed]) read
+      symm
+      apply List.filter_eq_self.mpr
+      intro t m
+      have valid : (t.dropParams rs).isSome :=
+        Ty.collectParams_iff.mpr (admits_iff_finite_solution.mpr ⟨xs.toList, by simpa using seed m, closed⟩)
+      simp [valid]
+  · rfl
+
 end ViveProofs.Cost.NativeLayout

@@ -185,11 +185,12 @@ def Layout.linkedImports? (l : Layout) :=
 
 /-- The types for which this layout emits named destructor helpers. -/
 def Layout.dropTypes (l : Layout) (p : Checked) :=
-  l.types.filter fun t => match t with
+  let candidates := l.types.filter fun t => match t with
     | .array .. | .arrayPrefix .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
       l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
-        ((l.cProduct? t).isSome || (t.dropParams p.records).isSome) && (l.hostBinding t).isNone
+        (l.hostBinding t).isNone
     | _ => false
+  withDisposers p.records candidates fun t => (l.cProduct? t).isSome
 
 /-- A storage descriptor has a fixed layout. Checked loans and reads
     provide their own typed results when the element layout is needed. -/
