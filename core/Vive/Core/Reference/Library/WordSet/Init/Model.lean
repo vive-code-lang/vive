@@ -22,9 +22,6 @@ def alloc (r : Request) : Alloc.Input := ⟨r.cap,r.bound,r.mem,r.policy⟩
 def ok (r : Request) := r.choice.ok && Alloc.ok r.alloc
 def table (r : Request) := Alloc.table r.alloc
 def final (r : Request) := if r.choice.ok then Alloc.final r.alloc else r.mem
-def value (r : Request) := if r.ok then Value.record [.word 0,r.table.owner] else Value.record [.word 1,.word 0]
-def args (r : Request) := #[word r.need,none]
-def output (r : Request) := #[word r.need,some r.value]
 
 theorem enough (r : Request) (ok : r.ok) :
     r.table.Valid ∧ r.table.items=[] ∧ Growth.legal r.cap ∧ r.need.toNat ≤ r.cap ∧
@@ -43,6 +40,8 @@ theorem held (r : Request) : r.final.held=r.mem.held+(if r.ok then 4*r.cap else 
   · rfl
   · exact Alloc.held _
 end Request
-def spec (x : Request) : Call := ⟨x.args,x.mem,x.policy,0,true,x.output,x.final⟩
+def spec (x : Request) : Call :=
+  let t := if x.ok then some x.table.owner else none
+  ⟨#[none,word x.need],x.mem,x.policy,0,x.ok,#[t,word x.need],x.final⟩
 
 end Vive.Core.Reference.Library.WordSet.Init

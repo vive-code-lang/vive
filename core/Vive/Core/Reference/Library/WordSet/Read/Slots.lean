@@ -55,19 +55,25 @@ theorem deleted (b) (x : Input b) : (owner b).value (model x.val)=(erase x.val.t
     change _ = (erase t w).owner
     rw [Table.owner,cap_erase,top_erase,returned x.val.valid h,backing,link_]; rfl
 
-def result (q : Query) (b : Bool) : Slot := match q with
-  | .len => reg .len | .capacity => reg .cap | .contains => lit (flag b)
-  | .take => if b then reg .key else lit 0 | _ => lit 0
-def slots (q : Query) (p a b : Slot) := if q.keyed then #[p,reg .key,a,b] else #[p,a,b]
-def pattern (q : Query) (hit : Bool) : Pattern Mark Part :=
-  let input := val q.shared (owner false)
-  let output := if q=.release then .vacant else val q.shared (owner (q.erases && hit))
-  ⟨slots q input .vacant .vacant,true,slots q output (lit (flag (q.erases && !hit))) (result q hit),if q=.release then 1 else 0⟩
-theorem meaning (q : Query) (b) (x : Input b) : (pattern q b).eval (world b x) = q.spec x.val := by
-  have eq : x.val.has=b := x.property
+def opts (b : Bool) (s : Slot) := if b then s else .vacant
+def fields (q : Query) (b out : Bool) : Frame :=
+  let t := (owner false).symbol
+  let ref := val true (owner false)
+  let keep := (owner (out && b)).symbol
+  match q with
+  | .len => #[ref,opts out (reg .len)]
+  | .cap => #[ref,opts out (reg .cap)]
+  | .drop => #[opts (!out) t]
+  | .contains => #[ref,key true,opts out (lit (flag b))]
+  | .get => #[ref,key true,opts (out && b) (key true)]
+  | .erase => #[keep,key true]
+  | .take => #[keep,key true,opts (out && b) (reg .key)]
+def pattern (q : Query) (b : Bool) : Pattern Mark Part :=
+  ⟨fields q b false,status q b,fields q b true,if free q then 1 else 0⟩
+theorem meaning (q : Query) (b) (x : Input b) : (pattern q b).eval (world b x) = spec q x.val := by
+  have e : x.val.has=b := x.property
   have del := deleted b x
-  cases q <;> first
-    | rfl
-    | (simp [Query.spec,Query.out,Query.result,Query.value,Query.after,Query.erases,Query.shared,Query.tag,eq,←del]; cases b <;> rfl)
+  simp only [spec,body,e,←del]
+  cases q <;> cases b <;> rfl
 
 end Vive.Core.Reference.Library.WordSet.Read

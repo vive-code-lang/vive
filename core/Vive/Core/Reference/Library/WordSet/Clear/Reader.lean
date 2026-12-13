@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Clear.Heads
-import Vive.Core.Reference.Library.WordSet.Read.Reader
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Compose the sparse sweep and directory reset through
-    the selected wrapper. An already empty set skips the
+    the selected worker. An already empty set skips the
     loops and discards any old free-list head. -/
 namespace Vive.Core.Reference.Library.WordSet.Clear
 
@@ -40,10 +40,9 @@ theorem value (x : Input b) : (cleared b).value (env b x) = (table x.val.t).owne
   · obtain ⟨s,d⟩ := skipped x.val.t x.val.valid (of_decide_eq_true x.property)
     change Value.record [x.val.t.row.storage,x.val.t.dir.owner,_,_,_] = _
     rw [s,d]; rfl
-private def pat (b : Bool) : Pattern Mark Part :=
-  ⟨#[old.symbol,.vacant,.vacant],true,#[(cleared b).symbol,zero.symbol,zero.symbol],0⟩
+private def pat (b : Bool) : Pattern Mark Part := ⟨#[old.symbol],true,#[(cleared b).symbol],0⟩
 private theorem meaning (b) (x : Input b) : (pat b).eval (world b x)=spec x.val := by
-  rw [spec,output,←value x]; rfl
+  rw [spec,←value x]; rfl
 
 private def marked d := #[atom d,(num .mask).symbol]
 private def heads (c : Heads.Certificate q) (b) : Summary (world b) p (entry (world b) q (marked .dir)) 0 :=
@@ -86,10 +85,23 @@ def paths [DecidableEq Instr] (p : Checked) : Cases spec Bool Mark Part p where
       | .eq,.ref .count,.lit n => if h : n=0 then some ⟨b,fun x => by subst n; exact test x⟩ else none
       | _,_,_ => none }
 
-structure Certificate (p : Checked) (proc : CheckedProc) where
-  shape : Read.Shape proc false false
-  worker : Implementation spec p proc
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  if h : Read.Shape proc false false then ((paths p).certify? proc).map (Certificate.mk h) else none
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+  (paths p).certify? q
+
+/-- Observe the same count test through a shared receiver. -/
+def isEmpty (x : Request) : Call :=
+  let set := some (Value.reference x.t.owner)
+  ⟨#[set,none],x.mem,x.policy,x.t.cap,true,#[set,word (if classify x then 1 else 0)],x.mem⟩
+
+private def observation (b : Bool) : Pattern Mark Part :=
+  let set := (Payload.ref old).symbol
+  ⟨#[set,.vacant],true,#[set,.word (.lit (if b then 1 else 0))],0⟩
+
+def isEmpty? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation isEmpty p q) :=
+  Cases.certify? (spec := isEmpty) {paths p with
+    pattern := observation
+    meaning := fun b x => by
+      have h : classify x.val = b := x.property
+      rw [isEmpty,h]; rfl} q
 
 end Vive.Core.Reference.Library.WordSet.Clear

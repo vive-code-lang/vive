@@ -19,9 +19,8 @@ def reset (d : Directory) : Directory :=
 def table (t : Table) : Table := ⟨⟨reset t.dir,fun _ => []⟩,[]⟩
 theorem valid (t : Table) (h : t.Valid) : (table t).Valid :=
   ⟨h.fits,Nat.zero_le _,List.nodup_nil,⟨fun _ _ => by simp [table,placeAt],fun _ => List.nodup_nil,fun _ => .nil rfl⟩⟩
-def args (t : Table) := #[some t.owner,none,none]
-def output (t : Table) := #[some (table t).owner,word 0,word 0]
-def spec (r : Request) : Call := ⟨args r.t,r.mem,r.policy,r.t.cap,true,output r.t,r.mem⟩
+def spec (x : Request) : Call :=
+  ⟨#[some x.t.owner],x.mem,x.policy,x.t.cap,true,#[some (table x.t).owner],x.mem⟩
 
 theorem empty_heads (t : Table) (h : t.Valid) (e : t.len=0) (b : Nat) : t.links (start b)=0 := by
   have xs : t.items=[] := List.length_eq_zero_iff.mp e

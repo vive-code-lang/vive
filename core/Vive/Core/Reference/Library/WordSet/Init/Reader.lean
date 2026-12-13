@@ -27,11 +27,11 @@ def reg (n : Mark) : Slot := .word (.ref n)
 def lit (n : UInt64) : Slot := .word (.lit n)
 def atom (b : Bool) : Slot := .object (.atom b)
 def owner : Part := .tuple [.atom false,.atom true,.word (.ref .mask),.word (.lit 0),.word (.lit 0)]
-def body (yes : Bool) : Part := if yes then .tuple [.word (.lit 0),owner] else .tuple [.word (.lit 1),.word (.lit 0)]
 def pat (s : Status) : Pattern Mark Part :=
-  ⟨#[reg .need,.vacant],true,#[reg .need,(body (s.1 && s.2)).symbol],if s.1 then 1 else 0⟩
+  let b := s.1 && s.2
+  ⟨#[.vacant,reg .need],b,#[if b then owner.symbol else .vacant,reg .need],if s.1 then 1 else 0⟩
 private theorem meaning (s) (x : Group s) : (pat s).eval (world s x)=spec x.val := by
-  simp only [spec,Request.output,Request.value,Request.ok,Request.final,plan x,made x]
+  simp only [spec,Request.ok,Request.final,plan x,made x]
   obtain ⟨a,b⟩ := s; cases a <;> cases b <;> rfl
 
 private def chooseIn := #[lit 0,reg .need]
@@ -67,13 +67,7 @@ def paths (p : Checked) : Cases spec Status Mark Part p where
   meaning := meaning
   reader s := {primitive := structured? (env s),worker := calls p s}
 
-def shape (q : CheckedProc) := match q.decl.args.map (fun a => (a.ty,a.live)) with
-  | [(.word,true),(.named _ [],false)] => true
-  | _ => false
-structure Certificate (p : Checked) (q : CheckedProc) where
-  shape : shape q
-  worker : Implementation spec p q
-def certify? (p : Checked) (q : CheckedProc) : Option (Certificate p q) :=
-  if h : shape q then ((paths p).certify? q).map (Certificate.mk h) else none
+def certify? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) :=
+  (paths p).certify? q
 
 end Vive.Core.Reference.Library.WordSet.Init

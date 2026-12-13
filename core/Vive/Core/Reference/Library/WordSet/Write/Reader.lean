@@ -28,10 +28,4 @@ def paths (p : Checked) (b : Bool) : Cases (spec b) (Path b) Mark Part p where
     worker := worker p b k
     primitive op f m := (metric k).effect? op f m <|> edit b k op f m <|> structured? (model k) op f m }
 
-structure Certificate (p : Checked) (proc : CheckedProc) (insert : Bool) where
-  shape : Read.Shape proc false true
-  worker : Implementation (spec insert) p proc
-def certify? (p : Checked) (proc : CheckedProc) (insert : Bool) : Option (Certificate p proc insert) :=
-  if h : Read.Shape proc false true then ((paths p insert).certify? proc).map (Certificate.mk h) else none
-
 end Vive.Core.Reference.Library.WordSet.Write

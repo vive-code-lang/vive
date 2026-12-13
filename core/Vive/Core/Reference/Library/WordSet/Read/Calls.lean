@@ -7,7 +7,6 @@ import Vive.Core.Reference.Library.WordSet.Read.Slots
 namespace Vive.Core.Reference.Library.WordSet.Read
 
 open Adapter
-def opts (b : Bool) (s : Slot) := if b then s else .vacant
 def search (ref : Bool) (p i : Slot) :=
   #[val ref (.atom .old),val ref (.atom .dir),reg .mask,key ref,reg .hash,p,i]
 def loans (p i item : Slot) := (search true p i).push item

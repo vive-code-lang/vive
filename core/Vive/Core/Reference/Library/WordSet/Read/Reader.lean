@@ -39,17 +39,7 @@ abbrev Search (p : Checked) (proc : CheckedProc) := Implementation rawSpec p pro
 def raw? (p : Checked) (proc : CheckedProc) : Option (Search p proc) :=
   (paths p _ rawPattern rawMeaning).certify? proc
 
-def ty := Ty.named "HashSet" [.word]
-def formals (shared keyed : Bool) :=
-  [(if shared then Ty.ref ty else ty,true)] ++ List.replicate (if keyed then 1 else 0) (.word,true) ++ [(.word,false),(.word,false)]
-def Shape (proc : CheckedProc) (shared keyed : Bool) :=
-  proc.decl.args.map (fun a => (a.ty,a.live)) = formals shared keyed
-instance (p : CheckedProc) (a b : Bool) : Decidable (Shape p a b) := inferInstanceAs (Decidable (_ = _))
-abbrev Query.shape (q : Query) (proc : CheckedProc) := Shape proc q.shared q.keyed
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Query) where
-  shape : q.shape proc
-  worker : Implementation q.spec p proc
-def certify? (p : Checked) (proc : CheckedProc) (q : Query) : Option (Certificate p proc q) :=
-  if h : q.shape proc then ((paths p _ (pattern q) (meaning q)).certify? proc).map (Certificate.mk h) else none
+def certify? (q : Query) (p : Checked) (proc : CheckedProc) : Option (Implementation (spec q) p proc) :=
+  (paths p _ (pattern q) (meaning q)).certify? proc
 
 end Vive.Core.Reference.Library.WordSet.Read
