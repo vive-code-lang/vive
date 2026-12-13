@@ -127,6 +127,9 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     units := units.insert owner ((units.getD owner {}).merge public_)
     if files.interfaces.contains file then
       internal := internal.insert owner ((internal.getD owner {}).merge (declarations.getD file {}))
+  if complete then
+    for owner in Std.HashSet.ofList (files.texts.map (files.owner ·.1)) do
+      units := units.insert owner (units.getD owner {}).indexMethods
   let base := units
   units := files.importPlan.publish units
   let mut names := {}

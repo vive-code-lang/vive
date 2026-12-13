@@ -15,6 +15,8 @@ structure FileExports where
   codes : Symbols := {}
   tables : Symbols := {}
   protocols : Std.HashMap String (List String) := {}
+  /-- Canonical receiver ID → member → worker. Aliases preserve this map. -/
+  inherent : Std.HashMap String Symbols := {}
   deriving Inhabited
 
 namespace FileExports
@@ -26,10 +28,26 @@ def contains (s : FileExports) (name : String) :=
 @[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
     (templates := f) : FileExports :=
   ⟨f dest.procedures src.procedures, f dest.nominals src.nominals, templates dest.templates src.templates,
-   f dest.codes src.codes, f dest.tables src.tables,dest.protocols⟩
+   f dest.codes src.codes, f dest.tables src.tables,dest.protocols,dest.inherent⟩
 
 def merge (dest src : FileExports) :=
-  {dest.update src (·.insertMany ·) with protocols := dest.protocols.insertMany src.protocols}
+  {dest.update src (·.insertMany ·) with
+     protocols := dest.protocols.insertMany src.protocols
+     inherent := dest.inherent.insertMany src.inherent}
+
+/-- Build methods from declarations of one owner before adding imports.
+    Neither a re-export nor a type alias can introduce a method on its target. -/
+def indexMethods (src : FileExports) : FileExports := Id.run do
+  if src.nominals.isEmpty then return src
+  let mut inherent := src.inherent
+  for (n,target) in src.procedures do
+    if !n.contains '_' then continue
+    let mut offset := 0
+    for part in (n.splitOn "_").dropLast do
+      offset := offset + part.length + 1
+      let some id := src.nominals[n.take (offset-1)]? | continue
+      inherent := inherent.insert id ((inherent.getD id {}).insert (n.drop offset) target)
+  return {src with inherent}
 
 /-- An input group uses the same authored name as a template but occupies
     its own slot under the internal `..` prefix. -/
@@ -38,13 +56,17 @@ def qualify (dest src : FileExports) (alias : String) : FileExports :=
     let key := if n.startsWith ".." then ".." ++ alias ++ "." ++ n.drop 2 else alias ++ "." ++ n
     acc.insert key target) out
   let protocols := src.protocols.fold (fun acc n methods => acc.insert (alias ++ "." ++ n) methods) dest.protocols
-  {dest.update src add with protocols}
+  {dest.update src add with protocols, inherent := dest.inherent.insertMany src.inherent}
 
 def select (dest src : FileExports) (name local_ : String) : FileExports :=
   let copy := fun (key label : String) (out members : Symbols) =>
     match members[key]? with
     | none => out
     | some target => out.insert label target
+  let dest := match src.nominals[name]? with
+    | none => dest
+    | some id => (src.inherent[id]?).elim dest fun methods =>
+      {dest with inherent := dest.inherent.insert id methods}
   let add := copy name local_
   let out := dest.update src add (fun out members => copy (".." ++ name) (".." ++ local_) (add out members) members)
   match src.protocols[name]? with

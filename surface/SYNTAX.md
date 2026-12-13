@@ -1561,7 +1561,7 @@ fn increment(edit p:Pair, n:word)
 
 methods increment as advance
 pub fn total(n:word):word
-  let p:Row = Pair(1, 2)
+  p:Row := Pair(1, 2)
   p.advance(n)?
   return p.read()?
 ```
@@ -1572,6 +1572,10 @@ unchanged. The alias `Row` shares `Pair`’s methods, so `p.read()?` borrows
 `&p` for `Pair_read`. Use `rows[i].advance(n)?` for an indexed pair.
 The caller evaluates `i` once before `n`. A shared reference cannot make
 that edit. To transfer the receiver, name the function and pass `move p`.
+
+If this file exports `Pair` and `Pair_read`, a client can select the
+type with `import layout (Pair as Row)` and use `row.read()?`.
+Re-exporting `Row` carries the original public method with it.
 
 Use `if try row.receive(move msg)` to test a method’s outcome.
 For a physical destination, name the procedure and supply the receiver

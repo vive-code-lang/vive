@@ -109,6 +109,34 @@ pub fn answer(..Params) -> result:word
     run_native_and_reference(work, work / "client.vive", "answer", [(4, 6)])
 
 
+def typed_receivers(work):
+    (work / "box.vive").write_text("""pub record Box value:word derive copy forget
+pub fn Box_read(row:Box) -> n:word
+  return row.value
+fn Box_secret(row:Box) -> n:word
+  return 72
+""")
+    (work / "bridge.vive").write_text("""pub import box (Box as Item)
+""")
+    source = """import bridge (Item as Cell)
+type MyCell = Cell
+fn Cell_read(row:Cell) -> n:word
+  return 17
+pub fn receiver(x:word) -> n:word
+  row:MyCell := Cell(x)
+  return row.read()?
+"""
+    app = work / "receiver.vive"
+    app.write_text(source)
+    run_native_and_reference(work, app, "receiver", [(7, 7)])
+    app.write_text(source.replace("row.read()", "row.secret()"))
+    error = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
+    assert error.returncode == 1 and "no method 'secret'" in error.stderr, error
+    app.write_text("methods Cell_read as read\n" + source)
+    observed = subprocess.check_output([BIN / "vive", "run", app, "receiver", "7"])
+    assert json.loads(observed) == {"status": "ok", "result": 17}
+
+
 def value_imports(work):
     for name, increment in [('alpha', 2), ('beta', 7)]:
         (work / f'{name}.vive').write_text(f"""module {name};
@@ -416,6 +444,7 @@ if __name__ == '__main__':
         shared_providers(work)
         typed_path_scopes(work)
         typed_template_paths(work)
+        typed_receivers(work)
         imported_marker_names(work)
         field_markers(work)
         ordinary(work)

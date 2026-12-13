@@ -135,6 +135,24 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
             codes := out.codes.addProvider file provider,
             shapes := provider.shapes.direct.fold (fun index n s => index.insert n (file,s)) out.shapes}
 
+/-- An explicit procedure parameter can be supplied by another root.
+    Count identities, so re-exporting the same worker cannot create ambiguity. -/
+private def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
+  let mut names := files.names
+  for (file,env) in p.headers do
+    if env.calls.bindings.isEmpty then continue
+    let mut scope := names.getD file {}
+    for n in env.calls.bindings do
+      let collect := fun (keys : Std.HashSet String) _ (exports : FileExports) =>
+        exports.procedures[n]?.elim keys keys.insert
+      let keys := files.exports.fold collect (files.moduleExports.fold collect {})
+      match keys.toList with
+      | [target] => scope := {scope with procedures := scope.procedures.insert n target}
+      | [] => throw s!"{file}: no public provider for 'import proc {n}'"
+      | _ => throw s!"{file}: multiple providers for 'import proc {n}'"
+    names := names.insert file scope
+  return {files with names}
+
 /-- An interface belongs to the file that declared the implementation.
     Resolve its qualifier after binding the complete procedure table. -/
 def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : HeaderProviders :=
@@ -188,7 +206,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let scope : Surface.Frame.FileScope :=
       {paths,packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
-       names := (ns.map (·.procedures)).getD {}}
+       names := (ns.map (·.procedures)).getD {},protocols := (ns.map (·.protocols)).getD {}}
     let calls := providers.calls.forFile file scope
     let calls := ns.elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
@@ -219,6 +237,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
   let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
   let files ← files.bindExports providers.own providers.public_ true
+  let files ← providers.compose files
   let providers := providers.bindMethods files
   let imported := providers.imports files plan seed
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
