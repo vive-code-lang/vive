@@ -1,7 +1,7 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_capacity, map_entry, map_init, map_insert_if_absent, map_len, map_vacant_close, map_vacant_insert)
 
 # Both insertion interfaces give back the incoming owners if storage fails.
-private proc first_put in map:HashMap<owner,owner> key:owner value:owner via:word ok map via err =
+proc first_put in map:HashMap<owner,owner> key:owner value:owner via:word ok map via err =
   locals added:word selection:HashMapLookup<owner,owner> occupied:MapEntry<owner,owner> vacant:MapVacant<owner,owner> old:owner
   eq via 0 -> direct entry
 direct:
@@ -22,7 +22,7 @@ refused:
   return err
 end
 
-proc first_owned_map in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
+pub proc first_owned_map in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
   locals map:HashMap<owner,owner> key:owner value:owner check:word tag:word view:ref<HashMap<owner,owner>> cap:word length:word h:word
   call map_init<owner,owner> map 0 else refused
   xor check key_tag 90

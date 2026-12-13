@@ -27,7 +27,7 @@ def prepare(out,kind,*,clock=None):
     family,payload=kind.split("_")
     is_map=family=="map";owned=payload=="owner"
     types=("<word,"+payload+">") if is_map else "<"+payload+">"
-    table=("HashMap" if is_map else "HashSet")+types
+    table=("collection.Map" if is_map else "collection.Set")+types
     setup=[]
     if is_map or not owned:setup.append("set key i")
     if owned:
@@ -35,24 +35,22 @@ def prepare(out,kind,*,clock=None):
     elif is_map:
         setup.append("xor word i 90")
     value="item" if owned else "word"
-    setup.append(f"call {family}_insert_if_absent{types} table "+(("key "+value) if is_map else ("item" if owned else "key"))+" added else retained")
+    setup.append("call collection.insert_if_absent table "+(("key "+value) if is_map else ("item" if owned else "key"))+" added else retained")
     recover=(["drop key"] if is_map or not owned else [])+(["drop "+value] if is_map or owned else [])
-    values=dict(MODULE="owned_hash_"+family,TABLE=table,KIND=kind,INSERT="\n  ".join(setup),RECOVER="\n  ".join(recover),
-                INIT=family+"_init"+types,LEN=family+"_len"+types,CLEAR=family+"_clear"+types,CAP=family+"_capacity"+types)
+    values=dict(MODULE=family,TABLE=table,KIND=kind,INSERT="\n  ".join(setup),RECOVER="\n  ".join(recover))
     # Both studies compile the same checked setup, observations and disposal.
     # The region study brackets only clear, including an empty bracket in mode zero.
     if clock:
-        values["CLOCK_IMPORT"]="import "+os.path.relpath(clock,out)
+        values["CLOCK_IMPORT"] = f'import "{os.path.relpath(clock,out)}" (clear_begin, clear_end)'
         values["CLEAR_BODY"]=("  call clear_begin else bad\n  eq mode 0 -> ended clear\nclear:\n"
-                              "  call @CLEAR@ table else bad\nended:\n  call clear_end else bad")
+                              "  call collection.clear table else bad\nended:\n  call clear_end else bad")
     else:
         values["CLOCK_IMPORT"]=""
-        values["CLEAR_BODY"]="  eq mode 0 -> measure clear\nclear:\n  call @CLEAR@ table else bad"
-    values["CLEAR_BODY"]=values["CLEAR_BODY"].replace("@CLEAR@",values["CLEAR"])
+        values["CLEAR_BODY"]="  eq mode 0 -> measure clear\nclear:\n  call collection.clear table else bad"
     src=(HERE/"lifecycle.vive.in").read_text()
     for k,v in values.items():src=src.replace("@"+k+"@",v)
     out.mkdir()
-    (out/"workload.vive").write_text(src.replace("../../std/",os.path.relpath(CORE/"std",out)+"/"))
+    (out/"workload.vive").write_text(src)
     shutil.copyfile(HERE/"clock.rs",out/"clock.rs")
 
 

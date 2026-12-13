@@ -1,9 +1,9 @@
-import ../../std/@MODULE@.vive
+import std.@MODULE@ as collection
 
-private proc read_cap in table:@TABLE@ cap?:word ok table cap err table
+proc read_cap in table:@TABLE@ cap?:word ok table cap err table
   locals root:ref<@TABLE@>
   ref.local root table
-  call @CAP@ root cap -> done missing
+  call collection.capacity root cap -> done missing
 done:
   drop root
   return ok
@@ -12,10 +12,10 @@ missing:
   return err
 end
 
-private proc fold_empty in table:@TABLE@ h:word ok = err =
+proc fold_empty in table:@TABLE@ h:word ok = err =
   locals root:ref<@TABLE@> empty:word
   ref.local root table
-  call @EMPTY@ root empty -> observed missing
+  call collection.is_empty root empty -> observed missing
 observed:
   drop root
   mul h h 33
@@ -26,7 +26,7 @@ missing:
   return err
 end
 
-private proc put_range in table:@TABLE@ count:word ok = err =
+proc put_range in table:@TABLE@ count:word ok = err =
   locals i:word key:word value:word added:word
   set i 0
 next:
@@ -43,7 +43,7 @@ done:
   return ok
 end
 
-private proc remove_range in table:@TABLE@ count:word holes:word ok = err =
+proc remove_range in table:@TABLE@ count:word holes:word ok = err =
   locals i:word step:word key:word old:word
   eq holes 0 -> done choose
 choose:
@@ -62,9 +62,9 @@ done:
   return ok
 end
 
-proc word_trace in reserve:word count:word holes:word refill:word result?:word ok = result err =
+pub proc word_trace in reserve:word count:word holes:word refill:word result?:word ok = result err =
   locals table:@TABLE@ h:word cap:word before:word after:word len:word valid:word key:word i:word limit:word found:word
-  call @INIT@ table reserve else refused
+  call collection.init table reserve else refused
   call read_cap table cap else discard
   select.lt valid cap reserve 0 1
   set h 7
@@ -73,25 +73,25 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
   call put_range table count else discard
   call remove_range table count holes else discard
   call fold_empty table h else discard
-  call @LEN@ table len else discard
+  call collection.len table len else discard
   mul h h 33
   add h h len
   drop len
   call read_cap table before else discard
-  call @CLEAR@ table else discard
-  call @CLEAR@ table else discard
+  call collection.clear table else discard
+  call collection.clear table else discard
   call read_cap table after else discard
   select.lt valid after before 0 1
   mul h h 33
   add h h valid
   call fold_empty table h else discard
-  call @LEN@ table len else discard
+  call collection.len table len else discard
   mul h h 33
   add h h len
   drop len
   call put_range table refill else discard
   call fold_empty table h else discard
-  call @LEN@ table len else discard
+  call collection.len table len else discard
   mul h h 33
   add h h len
   drop len
@@ -101,7 +101,7 @@ proc word_trace in reserve:word count:word holes:word refill:word result?:word o
 query:
   lt i limit else finish
   set key i
-  call @CONTAINS@ table key found else bad_query
+  call collection.contains table key found else bad_query
   mul h h 33
   add h h found
   drop key
@@ -120,9 +120,9 @@ refused:
   return err
 end
 
-proc capacity_only in reserve:word result?:word ok = result err =
+pub proc capacity_only in reserve:word result?:word ok = result err =
   locals table:@TABLE@
-  call @INIT@ table reserve else refused
+  call collection.init table reserve else refused
   call read_cap table result else discard
   drop table
   return ok

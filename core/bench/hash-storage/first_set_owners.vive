@@ -1,8 +1,8 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, set_capacity, set_init, set_insert_if_absent, set_len, set_replace)
 
-record SetTicket id:word payload:owner
+pub record SetTicket id:word payload:owner
 
-private proc first_set_put in set:HashSet<SetTicket> item:SetTicket via:word ok set via err =
+proc first_set_put in set:HashSet<SetTicket> item:SetTicket via:word ok set via err =
   locals inserted:word
   eq via 0 -> insert replace
 insert:
@@ -19,7 +19,7 @@ refused:
   return err
 end
 
-proc first_owned_set in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
+pub proc first_owned_set in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
   locals set:HashSet<SetTicket> item:SetTicket payload:owner id:word check:word value:word view:ref<HashSet<SetTicket>> cap:word length:word h:word
   call set_init<SetTicket> set 0 else refused
   set id key_tag

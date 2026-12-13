@@ -39,7 +39,7 @@ def rows(exe,data):
 def negative(tmp, kind):
     typ = "HashMap<word,Duty>" if kind=="map" else "HashSet<Duty>"
     params = "<word,Duty>" if kind=="map" else "<Duty>"
-    lib=os.path.relpath(CORE/("std/owned_hash_"+kind+".vive"),tmp.resolve())
+    lib = f"std.owned_hash_{kind} (Hash{kind.title()}, {kind}_clear)"
     for label,decl,body,message in [
         ("mandatory",typ,"", "no implicit disposer"),
         ("loan",typ.replace("Duty","word"),"  locals root:ref<"+typ.replace("Duty","word")+">\n  ref.local root table\n","live read span or reference"),
