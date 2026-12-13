@@ -3,8 +3,7 @@ import Vive.Core.Reference.Library.WordSet.Read.Calls
 import Vive.Core.Reference.Library.WordSet.Read.Update
 
 /-! Bind the measurements, membership test, destructive lookup
-    and finalizer to their selected implementations. The same
-    reader exposes the raw index search used during insertion. -/
+    and finalizer to their selected implementations. -/
 namespace Vive.Core.Reference.Library.WordSet.Read
 
 open Adapter
@@ -35,9 +34,6 @@ private def reader (p : Checked) (b : Bool) : Reader (world b) p where
 def paths (p : Checked) (spec : Request → Call) (pat : Bool → Pattern Mark Part)
     (m : ∀ b x, (pat b).eval (world b x)=spec x.val) : Cases spec Bool Mark Part p :=
   ⟨[true,false],by decide,Request.has,world,pat,m,reader p⟩
-abbrev Search (p : Checked) (proc : CheckedProc) := Implementation rawSpec p proc
-def raw? (p : Checked) (proc : CheckedProc) : Option (Search p proc) :=
-  (paths p _ rawPattern rawMeaning).certify? proc
 
 def certify? (q : Query) (p : Checked) (proc : CheckedProc) : Option (Implementation (spec q) p proc) :=
   (paths p _ (pattern q) (meaning q)).certify? proc

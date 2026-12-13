@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Read.Slots
 
-/-! Lookup workers accept a reference to a resident word or a
-    scalar. They compute the same bucket and return a reference
-    carrying the sought word on the hit edge. -/
+/-! Readers and writers follow the same borrowed chain lookup.
+    A hit lends the resident word at the returned index. -/
 namespace Vive.Core.Reference.Library.WordSet.Read
 
 open Adapter
-def search (ref : Bool) (p i : Slot) :=
-  #[val ref (.atom .old),val ref (.atom .dir),reg .mask,key ref,reg .hash,p,i]
-def loans (p i item : Slot) := (search true p i).push item
+private def loans (p i item : Slot) :=
+  #[val true (.atom .old),val true (.atom .dir),reg .mask,key true,reg .hash,p,i,item]
 def findIn := loans .vacant .vacant .vacant
 def findOut (b : Bool) := loans (reg .ptr) (opts b (reg .idx)) (opts b (key true))
 def hashIn (r : Bool) := #[key r,lit 0]
@@ -22,7 +20,7 @@ private def hashCall (c : Hash.Certificate v p q) (b) : Summary (world b) p (ent
     have e : Cost.bound ⟨c.cost.fixed,0⟩ (world b x).units = c.cost.bound 0 := by simp [Cost.bound]
     dsimp only; rw [e]
     cases v <;> exact h,by intro n; contradiction⟩
-private theorem render (x : Input b) : (Find.spec x.val).out=(world b x).slots (findOut b) := by
+theorem render (x : Input b) : (Find.spec x.val).out=(world b x).slots (findOut b) := by
   change Find.args x.val (word (predWord x.val)) (Find.argIndex x.val.index) (Find.loan x.val x.val.index)=_
   cases b
   · rw [absent x]; rfl
@@ -47,14 +45,5 @@ def worker (p : Checked) (b : Bool) : Summarize (world b) p := fun q f m => do
       let c ← Hash.raw? ref p q
       return h.1 ▸ h.2 ▸ hashCall c b
   none
-
-def rawPattern (b : Bool) : Pattern Mark Part :=
-  ⟨search false .vacant .vacant,b,search false (reg .ptr) (opts b (reg .idx)),0⟩
-theorem rawMeaning (b) (x : Input b) : (rawPattern b).eval (world b x) = rawSpec x.val := by
-  have ok : x.val.has=b := x.property
-  unfold rawSpec; rw [ok]
-  cases b
-  · rw [absent x]; rfl
-  · rw [found_ x]; rfl
 
 end Vive.Core.Reference.Library.WordSet.Read

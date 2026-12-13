@@ -16,26 +16,27 @@ private def hashCall (c : Hash.Certificate false p q) (k : Path true) :
     have h := c.executes ⟨x.val.key,x.val.mem,x.val.policy⟩
     have eq : Cost.bound ⟨c.cost.fixed,0⟩ (env k x).units=c.cost.bound 0 := by simp [Cost.bound]
     dsimp only; rw [eq]; exact h,by intro no; contradiction⟩
-private def findFrame (p i : Slot) := #[atom (.row false),atom (.dir false),reg (.mask false),reg .key,reg .hash,p,i]
-private def findIn := findFrame .vacant .vacant
-private def findOut (k : Path true) := findFrame (reg .pred) (if k.dup then reg .found else .vacant)
-private theorem find (k : Path true) (x : Group k) : (Read.rawSpec x.val).out=(env k x).slots (findOut k) := by
-  have flag := contains (follows x)
-  have opt : Find.argIndex x.val.index = (env k x).value (if k.dup then reg .found else .vacant) := by
-    rw [←flag,←x.val.present]
-    have value : (env k x).value (reg .found)=word (x.val.index.getD 0).toUInt64 := rfl
-    cases e : x.val.index
-    · rfl
-    · simp only [Option.isSome_some,↓reduceIte,value,e]; rfl
-  simp only [Read.rawSpec,findOut,findFrame,Env.slots,List.map_toArray,List.map_cons,List.map_nil,←opt]; rfl
-private def search (c : Read.Search p q) (k : Path true) : Summary (env k) p (entry (env k) q findIn) 0 :=
+private def keyRef : Slot := .object (.ref (.word (.ref .key)))
+private def findFrame (p i r : Slot) :=
+  #[.object (.ref (.atom (.row false))),.object (.ref (.atom (.dir false))),
+    reg (.mask false),keyRef,reg .hash,p,i,r]
+private def findIn := findFrame .vacant .vacant .vacant
+private def findOut (k : Path true) :=
+  findFrame (reg .pred) (if k.dup then reg .found else .vacant) (if k.dup then keyRef else .vacant)
+private theorem find (k : Path true) (x : Group k) : (Find.spec x.val).out=(env k x).slots (findOut k) := by
+  let y : Read.Input k.dup := ⟨x.val,contains (follows x)⟩
+  change (Find.spec y.val).out=_
+  rw [Read.render y]
+  unfold Read.findOut Read.opts findOut
+  split <;> rfl
+private def search (c : Find.Worker p q) (k : Path true) : Summary (env k) p (entry (env k) q findIn) 0 :=
   ⟨k.dup,findOut k,0,c.cost,false,fun x => by
     have h := c.executes x.val
-    have e : (Read.rawSpec x.val).ok=k.dup := contains (follows x)
-    unfold Call.runs at h; rw [e,find] at h; exact h,by intro no; contradiction⟩
+    have e : (Find.spec x.val).ok=k.dup := x.val.present.trans (contains (follows x))
+    unfold Call.runs at h;rw [e,find] at h;exact h,by intro no;contradiction⟩
 private def lookup (p : Checked) (k : Path true) : Summarize (env k) p := fun q f m => do
   if h : f=findIn ∧ m=0 then
-    let c ← Read.raw? p q
+    let c ← Find.raw? p q
     return h.1 ▸ h.2 ▸ search c k
   if h : f=pair (lit 0) ∧ m=0 then
     let c ← Hash.raw? false p q

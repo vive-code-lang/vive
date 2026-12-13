@@ -360,8 +360,11 @@ on both exits and also keeps the key if insertion fails. A `try_insert`
 caller keeps its offer on a duplicate or failed growth. On a set hit,
 `replace` returns `Some` of the displaced word. Its sparse take and put
 restore the same word at the same index without changing the directory
-or allocating memory. Set `is_empty` borrows the set and returns 1
-exactly when its resident count is zero.
+or allocating memory. Insertion, replacement and membership use the
+[same borrowed chain search](../Vive/Core/Reference/Library/WordSet/Find/Model.lean).
+On a miss, the search returns the terminal link. Insertion can reuse it
+until the directory grows. Set `is_empty` borrows the set and returns
+1 exactly when its resident count is zero.
 
 Run the same command with `subset` in place of `find` to check a shared
 set relation. The [word-set model](../Vive/Core/Reference/Library/WordSet/Relation/Model.lean)

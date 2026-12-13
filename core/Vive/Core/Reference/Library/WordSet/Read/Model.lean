@@ -42,9 +42,5 @@ theorem absent (x : Input false) : x.val.index=none := by
   · rfl
   · simp [e] at h
 def predWord (x : Request) := (x.position.offset x.t.cap).toUInt64
-def rawFrame (x : Request) (p i : Option Value) :=
-  #[some x.t.row.storage,some x.t.dir.owner,word (mask x.t.cap),word x.key,word (hash x.key),p,i]
-def rawSpec (x : Request) : Call :=
-  ⟨rawFrame x none none,x.mem,x.policy,x.t.top,x.has,rawFrame x (word (predWord x)) (Find.argIndex x.index),x.mem⟩
 
 end Vive.Core.Reference.Library.WordSet.Read

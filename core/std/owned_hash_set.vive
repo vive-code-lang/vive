@@ -61,7 +61,7 @@ namespace
   # A link names a bucket head or a preceding slot. Zero ends the chain. With
   # no allocated directory, the failed head read is the same ordinary miss.
   # An invalid address in an allocated directory is an internal fault.
-  fn set_chain_key<K> edit cells:&slots<K> edit meta:&owner at -> slot, key:&K@cells
+  fn set_chain_key<K> &cells, &meta, at -> slot, key:&K@cells
     let link
     ref.load link meta at else outside
     guard link != 0
@@ -73,7 +73,7 @@ namespace
     broken:
     fault()
 
-  fn set_find_ref<K> edit cells:&slots<K> edit meta:&owner mask edit query, hash -> pred idx, resident:&K@cells ! pred
+  fn set_find<K> &cells, &meta, mask query hash -> pred idx, resident:&K@cells ! pred
     let matches
     dirs := mask + 1
     pred = hash & mask
@@ -85,13 +85,6 @@ namespace
       pred = dirs + idx
       drop(idx)
       goto probe
-
-  fn set_find<K> edit cells meta, mask edit item, hash -> pred idx ! pred
-    let resident:&K
-    view := &cells
-    links := &meta
-    query := &item
-    invoke set_find_ref view links .. ?
 
   # Allocate both replacements before taking any key. A walk in physical order
   # preserves the relative visit order while compacting holes left by removals.
@@ -210,14 +203,14 @@ namespace
     with edit set as ..
       let hash
       value.hash hash key
-      if try invoke set_find(.., item: key) fail
+      if try invoke set_find(.., query: key) fail
       invoke set_insert_at .. key ?
 
   pub fn set_insert_if_absent<K> edit set take item -> inserted ! item
     with edit set as ..
       let hash
       value.hash hash item
-      if try invoke set_find(..)
+      if try invoke set_find(.., query: item)
         drop item
         return 0
       invoke set_insert_at .. ?
@@ -230,7 +223,7 @@ namespace set
     with edit set as ..
       let hash
       value.hash hash key
-      if try invoke find(.., item: key)
+      if try invoke find(.., query: key)
         slots.take cells idx old ?
         if !try slots.put(cells, idx, key) then fault()
         return Some(move old)
@@ -455,11 +448,11 @@ fn set_lookup<K> ..Reader query -> pred idx, key:&K@set
   let cells:&slots<K>, meta:&owner, hash
   invoke set_parts .. ?
   ref.hash hash query
-  if try invoke set_find_ref(.., key) return
+  if try invoke set_find(.., key) return
   drop(pred)
   fail
 
-fn set_lookup_bytes edit set:&HashSet<PackedBytes> edit query:bytes -> pred idx, key:&PackedBytes
+fn set_lookup_bytes set:&HashSet<PackedBytes>, query:bytes -> pred idx, key:&PackedBytes
   let cells:&slots<PackedBytes>, meta:&owner, hash mask equal
   hash = packed_bytes_hash(query)?
   invoke set_parts .. ?
