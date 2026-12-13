@@ -1,4 +1,5 @@
 """Preserve the draft reader's choice of calls, comparisons and tuple writes."""
+from bisect import bisect_left
 from itertools import pairwise
 import re
 
@@ -57,6 +58,36 @@ def _applications(src):
             src.replace(pos, right.end, " <" if src.text[right.end:right.end+1].isspace() else " < ")
 
 
+def after_type_args(tokens, i):
+    if i < len(tokens) and tokens[i].text == "<":
+        depth = 0
+        while i < len(tokens):
+            depth += tokens[i].text.count("<") - tokens[i].text.count(">")
+            i += 1
+            if depth == 0:
+                break
+    return i
+
+
+def _tuple_inputs(src, offset):
+    # Only a final bare range can bind the draft's named tuple. A spaced
+    # statement needs parentheses when it becomes the RHS of an assignment.
+    ts = src.tokens
+    i = bisect_left(ts, offset, key=lambda t: t.start) + 1
+    while i < len(ts) and ts[i].text == ".":
+        i += 2
+    i = after_type_args(ts, i)
+    if i >= len(ts) or ts[i].text == "(":
+        return
+    for j in range(i, len(ts) - 1):
+        if ts[j].line != ts[i].line or ts[j].text == ";":
+            break
+        if ts[j].text == ".." and ts[j+1].text == "?":
+            src.replace(ts[i-1].end, ts[i].start, "(")
+            src.replace(ts[j].end, ts[j+1].start, ")")
+            return
+
+
 def rewrite(src):
     for offset, name in sorted(set(src.trace("case_calls"))):
         src.review(offset, f"{name} now constructs a variant case here. "
@@ -83,6 +114,7 @@ def rewrite(src):
             if any(known) and not all(known):
                 src.review(offset, "declare the new places before binding " + ", ".join(names))
                 continue
+            _tuple_inputs(src, offset)
             prefix = ", ".join(names) + (" = " if all(known) else " := ")
         if actions.setdefault(offset, prefix) != prefix:
             src.review(offset, "expanded calls bind different result places")

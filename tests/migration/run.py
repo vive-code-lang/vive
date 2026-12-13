@@ -39,6 +39,7 @@ OUTCOMES = {
     "scopes": 19,
     "sequence_reads": 114,
     "templates": 307,
+    "tuples": 48,
     "values": 46,
 }
 

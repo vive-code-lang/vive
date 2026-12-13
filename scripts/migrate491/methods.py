@@ -2,6 +2,8 @@
 from collections import defaultdict
 from itertools import groupby
 
+from .calls import after_type_args
+
 
 def _direct(src, i, method, target, mode, physical):
     """Move a selected place to the first input, retaining nested edits."""
@@ -26,14 +28,7 @@ def _direct(src, i, method, target, mode, physical):
     if i < 0 or i == member or ts[member].text != method:
         src.review(ts[member].start, f"write an explicit call to {target}")
         return
-    args = member + 1
-    if args < len(ts) and ts[args].text == "<":
-        depth = 0
-        while args < len(ts):
-            depth += ts[args].text.count("<") - ts[args].text.count(">")
-            args += 1
-            if depth == 0:
-                break
+    args = after_type_args(ts, member + 1)
     if args + 1 >= len(ts) or ts[args].text != "(":
         src.review(ts[member].start, f"write an explicit argument list for {target}")
         return

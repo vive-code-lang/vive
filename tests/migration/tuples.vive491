@@ -1,0 +1,13 @@
+fn pair(base step:word) -> low high:word
+  return base, base + step
+
+fn compute(base step:word) -> value:word
+  total = 0
+  for i in ..base
+    pair .. ?
+    total += high
+    pair i 4 .. ?
+    total += low + high
+  return total
+
+fn main():word => compute(3, 7)?

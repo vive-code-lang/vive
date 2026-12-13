@@ -68,6 +68,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | An indexed name distinguished a pair of comparisons from a generic call | Attach type arguments to the callee, as in `pick<u16[2],word>(rows,n)`. Put a space before `<` in `both(n < rows[0], n > (1))`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
+| A [spaced call](../tests/migration/tuples.vive491) ended in `.. ?` and wrote named results | Bind the results of the parenthesized call explicitly. For fresh places, `pair .. ?` becomes `low, high := pair(..)?`. Existing places use `=`. |
 | An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |
 | A frame read an input after an argument edited it | The required reads and edits are ordered explicitly. Check the caller's storage on refusal as well as success. |
 | A tested call handled a missing item or invalid window locally | The caller checks bounds or occupancy before entering the test. [This example](../tests/migration/residents.vive491) checks a dense array and a sparse slot. When the tool requests review, preserve earlier argument edits and settle any offers the callee never received. |
