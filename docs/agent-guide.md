@@ -237,7 +237,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `match try parse(src)` | Bind both exits in `ok(y) => …` and `err(code) => …`. Omit parentheses for an empty exit. |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
-| `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
+| `put(edit dst, x)?` or `put edit dst x ?` | No success result. `edit dst` marks one place. `edit, dst` passes two. |
 | `if try parse(src)` | Test success. Ignore fresh results that permit forgetting. |
 | `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
 | `invoke parse src y ?` | Supply places in declaration order. |

@@ -525,7 +525,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
   for a in args, f in formals do
     if let some mark := a.mode? then
       let declared := c.mode f
-      unless mark.text == declared.argument || mark.text == declared.parameter do
+      unless mark.text == declared.argument do
         problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
   if projections.isEmpty && args.all (fun a => a.value matches .place _) then
     return ← eval.opaqueFrame target args

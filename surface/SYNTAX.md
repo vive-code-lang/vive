@@ -327,7 +327,9 @@ For a `val` or `take` input, `..0` can construct a fresh value of
 the inferred type. Given `rows:slots<buffer<u8>>`, for example,
 `state_install(edit rows, ..0)?` installs an empty buffer in slot zero.
 If a later input refuses, the caller drops any fresh owners it staged.
-Spell out edits and moves of existing places. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
+Spell out edits and moves of existing places. Even if a local is named
+`edit`, `f(edit x)?` edits `x`. Write `f(edit, x)?` to pass two places.
+The same rule applies to `move`. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
 
 ### Read part of a call result
 
