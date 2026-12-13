@@ -64,8 +64,10 @@ def build(out):
     # Both Vive arms execute the same lifecycle with one different lookup import.
     # Keep the generated client's relative imports on the same module graph.
     copied = out / 'copying-lifecycle.vive'
-    copied.write_text((HERE / 'lifecycle.vive').read_text().replace(
-        'import borrowed.vive', 'import ' + os.path.relpath(HERE / 'copying.vive', out)))
+    lifecycle = (HERE / 'lifecycle.vive').read_text()
+    for source, target in [('borrowed.vive', 'copying.vive'), ('fixture.vive', 'fixture.vive')]:
+        lifecycle = lifecycle.replace(f'"{source}"', json.dumps(os.path.relpath(HERE / target, out)))
+    copied.write_text(lifecycle)
     for kind in KINDS:
         symbol = 'vive_' + kind
         for app, source in [('vive', HERE / 'lifecycle.vive'), ('copying', copied)]:
