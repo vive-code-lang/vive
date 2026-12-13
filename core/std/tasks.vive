@@ -8,11 +8,11 @@ pub interface Task<Value, Error>
 pub variant TaskResult<A,E> = Finished value:A | Failed error:E
 
 pub fn task_attempt<J,A,E>(take job:J, edit token:Cancellation) -> result:TaskResult<A,E>
-  let value:A, error:E
-  if try invoke Task.run(job, token, value, error)
-    return Finished(move value)
-  invoke cancel_request token either
-  return Failed(move error)
+  match try Task.run<J,A,E>(move job, edit token)
+    ok(value) => return Finished(move value)
+    err(error) =>
+      invoke cancel_request token either
+      return Failed(move error)
 
 # Each started task returns its own typed result, even when the other
 # requests cancellation. An unstarted pair returns both original jobs.
