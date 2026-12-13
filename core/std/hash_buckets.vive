@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # A borrowed query supplies a digest and compares with a candidate key.
 # For an ordinary map it reproduces the stored key's placement digest.
-pub interface ByteQuery<Key> edit policy:&Self, edit query:bytes
+pub interface ByteQuery<Key> policy:&Self query:bytes
   fn digest -> hash:word
-  fn matches edit held:&Key -> same:word
+  fn matches held:&Key -> same:word
 
 # Allocate enough buckets for the requested number of live entries.
 pub fragment AllocateBuckets syntax Buckets syntax reserve place cells place mask
@@ -34,7 +34,7 @@ pub fragment ScanQuery syntax home place cells place mask place hash place pos s
 
 pub family HashBuckets prefix Cell
   places: word
-  signature ByteSearch edit policy:&P edit query:bytes
+  signature ByteSearch policy:&P query:bytes
 
   places cells:slots<Cell<K,V>>
 
@@ -64,7 +64,7 @@ pub family HashBuckets prefix Cell
   bind {prefix}_home<word> {prefix}_word_home
 
   namespace prefix
-    fn probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
+    fn probe_by<P,K,V> cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
       vacant = 0
       expand ScanQuery ..
       vacant = 1

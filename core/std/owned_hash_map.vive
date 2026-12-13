@@ -6,10 +6,10 @@ signature BytesQuery map:&HashMap<PackedBytes,V>, query:bytes
 
 pub opaque record PackedQuery
 
-fn digest edit policy:&PackedQuery edit query:bytes -> hash
+fn digest policy:&PackedQuery query:bytes -> hash
   invoke packed_bytes_hash query hash ?
 
-fn matches edit policy:&PackedQuery edit query:bytes edit held:&PackedBytes -> same
+fn matches policy:&PackedQuery query:bytes held:&PackedBytes -> same
   invoke packed_eq_bytes held query same ?
 
 impl ByteQuery<PackedBytes> for PackedQuery

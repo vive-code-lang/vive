@@ -1,0 +1,38 @@
+import std/byte_index.vive
+import std/byte_buffer.vive
+import std/owned_vector.vive
+places: word
+type Payload = buffer<u8>
+private record Policy rows:buffer<Payload>
+
+private width edit self:&Policy edit key:bytes -> hash = key.len
+private equal a b:bytes => a == b
+private same edit self:&Policy edit key:bytes edit stored:&word -> result
+  dup i stored
+  return equal(self.rows[i], key)?
+impl ByteQuery for Policy
+  type Key = word
+  digest = width
+  matches = same
+
+private keep edit self:Policy edit key:bytes val hash take item:Payload ! item
+  guard equal(item key)?
+  with edit self
+    invoke vector_push self.rows item ?
+impl ByteBuilder for Policy
+  type Initial = Payload
+  append = keep
+
+fn main():word
+  using index := byte_index_init<Policy>(0)?
+  let pool:Policy = ..0
+  using pool
+  item = byte_buffer_copy("a")?
+  if !try byte_index_intern(index, pool, "a", item, id, unused)
+    drop(item)
+    fail
+  drop(unused)
+  hash := width(self: edit pool, key: edit "a")?
+  guard ByteQuery.digest<Policy,word>(edit pool, edit "a")? == hash
+  guard byte_index_get_hashed(edit index pool, edit "a", hash)? == id
+  return hash

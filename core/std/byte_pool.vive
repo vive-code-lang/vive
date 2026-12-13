@@ -8,8 +8,7 @@ import std.hash_buckets (ByteQuery)
 methods vector_extend_bytes_reserved, vector_reserve
 places: word
 arithmetic wrapping
-signature edit: policy:&BytePool<P>
-signature: table(..):&ByteTable<P> pool(..):&BytePool<P> query:bytes
+signature: policy:&BytePool<P> table(..):&ByteTable<P> pool(..):&BytePool<P> query:bytes
 
 # A short key fits beside its length tag. For a longer key, the last
 # eight bytes seed the fold, overlapping the preceding word on a partial
@@ -55,10 +54,10 @@ namespace byte_pool
     rows.vector_reserve(count)?
     data.vector_reserve(size)?
 
-fn digest_key<P> policy edit query -> hash
+fn digest_key<P> policy query -> hash
   return byte_key_digest(query)?
 
-fn same_key<P> policy edit query edit held:&word -> same
+fn same_key<P> policy query, held:&word -> same
   dup i held
   return byte_pool_key(policy, i)? == query
 
@@ -67,7 +66,7 @@ impl ByteQuery<word> for BytePool<P>
   matches = same_key<P>
 
 # Reserve both buffers before publishing either length.
-fn append_key<P> edit policy:BytePool<P> edit query val hash take initial:P ! initial
+fn append_key<P> edit policy:BytePool<P>, query val hash take initial:P ! initial
   size := query.len
   byte_pool_reserve(edit policy, 1, size)?
   with edit policy as ..

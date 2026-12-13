@@ -1,5 +1,6 @@
-"""Keep draft associated types in the order fixed by their interface."""
+"""Migrate associated types and implementations of borrowed SDK methods."""
 from itertools import groupby
+from pathlib import Path
 
 from . import signatures
 
@@ -84,7 +85,7 @@ def _closed(src, head, body, indent):
     src.replace(kind.start, end, variant)
 
 
-def rewrite(src):
+def _blocks(src):
     rows = [list(group) for _, group in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
     while i < len(rows):
@@ -96,7 +97,43 @@ def rewrite(src):
         start = i
         while i < len(rows) and rows[i][0].column > first.column:
             i += 1
-        body = rows[start:i]
+        yield first, head, rows[start:i]
+
+
+def borrowed(src, sdk):
+    """Use each imported byte protocol's new input roles on its local worker."""
+    methods = {s["name"]: p.name for s in src.signatures
+               if s["scope"] == "imported" and s["name"].startswith(("ByteQuery_", "ByteBuilder_"))
+               and (p := Path(s["declaration"]["file"])).parent == sdk}
+    if not methods:
+        return {}, {}
+    local = {s["name"]: s["parameters"] for s in src.signatures if s["scope"] == "local"}
+    providers = {}
+    for _, head, body in _blocks(src):
+        if head[0].text != "impl":
+            continue
+        for row in body:
+            member = head[1].text + "_" + row[0].text
+            if member in methods and len(row) >= 3 and row[1].text == "=" and row[2].text in local:
+                providers[row[2].text] = member
+    if not providers:
+        return methods, providers
+    for h in signatures.headers(src):
+        if h.name not in providers:
+            continue
+        member = providers[h.name]
+        contract = next(s for s in src.standard(Path("core/std") / methods[member])["signatures"]
+                        if s["name"] == member)
+        shared = {a["name"] for a, b in zip(local[h.name], contract["parameters"])
+                  if a["mode"] == "edit" and b["mode"] == "read"}
+        for marker, field in zip(h.tokens, h.tokens[1:]):
+            if marker.text == "edit" and field.text in shared:
+                src.replace(marker.start, field.start, "")
+    return methods, providers
+
+
+def rewrite(src):
+    for first, head, body in _blocks(src):
         if first.text == "private":
             src.replace(first.start, head[0].start, "")
         elif first.text != "pub" and head[0].text != "impl":

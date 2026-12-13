@@ -10,14 +10,14 @@ instantiate HashBuckets byte_index ByteSlot
 # Pair an empty index with an empty backing store. Each successful append
 # adds the next ordinal. A refusal preserves the initializer and the rows.
 pub interface ByteBuilder<Initial>
-  fn append(edit policy:Self, edit query:bytes, val hash:word, take initial:Initial) ! initial
+  fn append(edit policy:Self, query:bytes, val hash:word, take initial:Initial) ! initial
 
 # A caller still owns its initializer when lookup finds a resident.
 pub sealed variant ByteInput<A> = Published | Retained initial:A
 
 pub opaque mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word derive zero(mask: word.max)
 
-signature BuildByte edit index:ByteIndex<P> edit policy:P edit query:bytes
+signature BuildByte edit index:ByteIndex<P> edit policy:P, query:bytes
 
 namespace byte_index
   pub fn init<P> reserve -> index:ByteIndex<P>
@@ -31,7 +31,7 @@ pub fragment ReadOrdinal place index hash place policy place query place selecte
   invoke byte_index_probe_by index.cells index.mask placed .. ?
   selected = bucket.key
 
-signature ReadByte edit index:&ByteIndex<P> ..ByteSearch
+signature ReadByte index:&ByteIndex<P> ..ByteSearch
 
 namespace byte_index
   pub fn get<P> ..ReadByte -> selected:word

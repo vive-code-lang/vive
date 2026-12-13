@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import interfaces
 from .calls import after_type_args
 from .values import fresh
 
@@ -353,6 +354,9 @@ def rewrite(src, bindings):
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
                if (p := Path(path)).parent == sdk}
+    methods, providers = interfaces.borrowed(src, sdk)
+    origins.update(methods)
+    origins.update((n, methods[member]) for n, member in providers.items())
     sorters = _ordered(src, sdk, origins)
     if not origins:
         return
@@ -393,6 +397,8 @@ def rewrite(src, bindings):
         if qualified:
             qualifier = ts[i - 2].text
             module = written.get(qualifier + "." + name, aliases.get(qualifier))
+            if (member := qualifier + "_" + name) in methods:
+                module, name = methods[member], member
         else:
             module = origins.get(name)
         if (module, name) not in calls.get(t.line, ()):
@@ -414,7 +420,8 @@ def rewrite(src, bindings):
             continue
         physical = site in inferred or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
         spelling = qualifier + "." + name if qualified else t.text
-        if _call(src, i, name, module, qualified, physical, inputs.get(spelling, inputs.get(name, ()))):
+        member = name if qualified else providers.get(name, name)
+        if _call(src, i, member, module, qualified, physical, inputs.get(spelling, inputs.get(name, ()))):
             pending.discard((t.line, name))
             if not qualified and name == t.text and module in _NAMES:
                 plain[name].append(t)

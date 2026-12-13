@@ -358,18 +358,20 @@ correction. Successful restoration returns the map with its original keys.
 Pair an empty `ByteIndex<P>` with a policy `P` that owns the catalog rows.
 Implement `ByteQuery` with `Key = word`. Its `digest` hashes the input bytes
 and `matches` compares them to the entire spelling at a resident ordinal.
+Both methods borrow the policy and query. `matches` also borrows the key.
 The index mixes the digest for placement. For `map_get_key_value_by` or
 `map_remove_entry_by` on an ordinary map, the policy supplies the placement
 digest used by the resident key.
 
-Implement `ByteBuilder.append` to publish one row in encounter order. Complete
+Implement `ByteBuilder.append` to edit the store and publish one row in
+encounter order. It borrows the query and takes the initializer. Complete
 fallible preparation before appending a row. On refusal, return the initializer
 and keep every existing ordinal valid. The index withdraws the tentative ordinal.
 On a hit, `byte_index_intern` skips the builder and returns the old ordinal with
 `Retained(initial)`. On a miss it returns the new ordinal and `Published()` after
 the append succeeds.
 
-Use `byte_index_get` to look up an ordinal. To skip repeated hashing,
+Use `byte_index_get(&index, &names, "one")?` to look up an ordinal. To skip repeated hashing,
 pass the raw `ByteQuery.digest` result to `byte_index_get_hashed` or
 `byte_index_intern_hashed`. Recompute it if the spelling or hashing policy
 changes. Both calls still compare keys. The example retries a refused append with

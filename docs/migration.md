@@ -286,6 +286,10 @@ when adapting a call by hand or replacing a local wrapper.
   with `byte_copy(src, dst)?` to discard the count. A physical call
   supplies `_` for the count. Copies, moves and fills retain the
   mutable byte view descriptor, so omit `edit`.
+- [Byte index policies](../tests/migration/byte_policy.vive491) borrow the
+  query in `digest`, `matches` and `append`. Migration removes explicit
+  `edit` markers from borrowed parameters of local implementations and
+  their direct calls. The builder keeps `edit` on its backing store.
 - [Bit writers](../tests/migration/bit_writes.vive491) retain the output
   descriptor. Migration turns `bits_write(edit dst pos, width value)?`
   into `bits_write(dst, edit pos, width value)?`.
