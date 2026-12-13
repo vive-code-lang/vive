@@ -85,8 +85,10 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
-  let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file
-  let types := (hidden.insertMany i.typeNames).insertMany public_
+  let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else
+    i.files.hiddenTypeNames file (preferExports := true)
+  let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
+  let types := (hidden.insertMany own).insertMany public_
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameTypes i types whole roots
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)

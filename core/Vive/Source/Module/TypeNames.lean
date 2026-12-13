@@ -5,8 +5,9 @@ import Vive.Source.Paths
 namespace Vive.Source
 
 /-- Display an unambiguous declared module name or the shortest import
-    qualifier chain. Visit each file once, breaking ties lexically. -/
-def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols := {}) : Symbols := Id.run do
+    qualifier chain. In a public view, visit re-exports first. -/
+def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols := {})
+    (preferExports := false) : Symbols := Id.run do
   let scopes := files.importPlan.scopes
   let declared := fun file => (files.preambles[file]?.bind (·.owner?)).map (· ++ ".")
   -- A module name can coincide with another file's declaration or
@@ -36,7 +37,13 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
     let some file := queue[i]? | break
     if let some name := declared file then stems := claim stems name file
     let qualifiers := (scopes.getD file {}).qualifiers
-    for (alias,dep) in qualifiers.toArray.qsort (fun a b => a.1 < b.1) do
+    let public_ := if !preferExports || qualifiers.size < 2 then {} else
+      let imports := (files.preambles.getD file {}).items
+      Std.HashSet.ofArray (imports.filterMap fun row => if row.public_ then row.alias else none)
+    let order := fun (a b : String × String) =>
+      if public_.isEmpty || public_.contains a.1 == public_.contains b.1 then decide (a.1 < b.1)
+      else public_.contains a.1
+    for (alias,dep) in qualifiers.toArray.qsort order do
       let path := paths[file]! ++ alias ++ "."
       stems := claim stems path dep
       if paths.contains dep then continue

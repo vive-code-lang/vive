@@ -222,14 +222,15 @@ input signature. An input signature uses its splice name, such as
 object gives the captured default place type and named input roles,
 including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.
 A typed input and a syntax default supplying its type refer to the
-definition’s scope. Both `signature` and `api` display the caller’s
-name for that type. Syntax parameters keep their own names. Types
+definition’s scope. A `signature` displays the caller’s visible
+spelling. Syntax parameters keep their own names. Types
 reached through these declarations contribute to the module fingerprint.
 
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers a public
-name for each type. Selecting an entry limits the query and its
+name for each type. A private alias for an imported type leaves its
+public name unchanged. Selecting an entry limits the query and its
 fingerprint to that entry and the types visible through it. Changing a
 reachable alias target, packed layout or the order of exposed fields or
 cases changes the fingerprint. The response omits each empty collection.
@@ -3152,11 +3153,12 @@ The standalone [`signature` query](../BUILDING.md#inspect-a-call)
 prefers the caller's visible type names. The `api` query prefers public
 spellings. For types outside the caller's scope, both show the declared
 module name and local type name. If the module name is absent or
-ambiguous, they use the shortest chain of import qualifiers, breaking
-ties lexically. For a selected procedure provider without such a path,
-the query uses the module name or file stem. If ambiguous, the provider
-is identified by its path relative to the entry directory followed by
-`::`. Display names add no source bindings.
+ambiguous, they use the shortest chain of import qualifiers. At equal
+depth, `api` prefers re-exports. Remaining ties use lexical order.
+For a selected procedure provider without such a path, the query uses
+the module name or file stem. If ambiguous, it uses the path relative
+to the entry directory followed by `::`. Display names add no source
+bindings.
 
 ### Interpret a standalone outcome
 

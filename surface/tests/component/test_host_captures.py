@@ -26,7 +26,7 @@ def replay(test, folder, accessor):
             selected, = request("api", path=str(source), entry=entry)["functions"]
             # A capture is local to its worker. Only the store, index and result cross the boundary.
             *inputs, result = [slot for slot in selected["frame"] if ":" in slot]
-            test.assertEqual(inputs, ["store:Store", "n:Wide"])
+            test.assertEqual(inputs, ["store:provider.Store", "n:Wide"])
             test.assertIn("?:", result)
             exported = request("emit-core-export", path=str(source), entry=entry, outputDir=directory)
             test.assertTrue(exported["mappings"])

@@ -112,6 +112,20 @@ pub fn copy(x:word) -> y:word => x
         local = request('run', path='entry.vive', source=quoted, entry='run', **fields)
         self.assertEqual(local['observation']['result'], 30)
 
+    def test_private_import_names_do_not_rename_public_frame_types(self):
+        files = {'data.vive': 'pub record Item n:word derive copy forget\n'
+                              'pub fn make(n:word):Item => Item(n)'}
+        fields = dict(path='root.vive', files=files, source='pub import data (make)')
+        original = request('api', **fields)
+        fields['source'] += '\nimport data as a (Item as X)'
+        self.assertEqual(request('api', **fields), original)
+        row, = request('signature', **fields, entry='make')['signatures']
+        self.assertEqual(row['success'][0]['type'], 'X')
+        fields['source'] = 'pub import data (make, Item as X)'
+        public = request('api', **fields)
+        self.assertEqual(public['nominals'][0]['name'], 'X')
+        self.assertNotEqual(public['fingerprint'], original['fingerprint'])
+
     def test_reexported_signatures_distinguish_same_named_hidden_types(self):
         files = {}
         for alias, ty in [('a', 'word'), ('b', 'u8')]:

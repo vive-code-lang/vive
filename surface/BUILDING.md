@@ -407,7 +407,8 @@ counts the row boundaries, including the end of the final row.
 Look in `templates` for a public family, fragment or input signature.
 For example, `templates["..Row"]` describes the inputs spliced by
 `..Row`. Select `signature --entry Row` for a call example. If you
-import a fragment’s parameter type as `Size`, both queries show `Size`.
+re-export a fragment’s parameter type as `Size`, both queries show `Size`.
+A private alias applies to `signature` inside your file.
 [Aliased fragment example](tests/component/test_modules.py)
 
 For a declaration family whose generated inputs omit their types, check

@@ -100,7 +100,7 @@ class PublicRecords(unittest.TestCase):
             self.assertEqual(view['domains'][prefix + 'Count']['bounds'], [0, 17])
         api = request('api', path=self.source, entry='run')
         self.assertFalse(fields(api))
-        self.assertEqual(api['domains'], {'sh.Wide': {'bounds': [0, 63]}})
+        self.assertEqual(api['domains'], {'shapes.Wide': {'bounds': [0, 63]}})
 
     def test_imports_cannot_select_private_names(self):
         for private, source in [('Count', SHAPES.replace('pub domain Count', 'domain Count')),

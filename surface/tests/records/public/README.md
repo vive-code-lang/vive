@@ -6,8 +6,9 @@ replaces both originals and reads the saved fields. Two other callers project
 fields directly from helper results and from a grouped value.
 
 A selected record API describes its ordered fields and reachable domains.
-The scalar wrapper's API exposes only `sh.Wide`. Its dependency context also
-describes `sh.Pair`, `sh.Bundle` and `sh.Count`. The entry reader accepts
+The scalar wrapper's API exposes only `shapes.Wide`. Its dependency
+context uses the caller's private qualifier `sh` to describe `sh.Wide`,
+`sh.Pair`, `sh.Bundle` and `sh.Count`. The entry reader accepts
 nested records as inputs and results. Imports can select only public names.
 An equally shaped record declared elsewhere keeps its own nominal identity.
 
