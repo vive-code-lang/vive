@@ -31,12 +31,9 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   | .slots names places join keep =>
     let destinations ← if names.size > 1 then do
         let es ← liftM (values.read (← syntaxContext) (tupleOperands names.toList))
-        if places.isEmpty then nested do
-          tuple names.toList true es
-          names.mapM fun n => name n.text
-        else
-          tuple names.toList false es places.toList
-          pure places
+        let slots ← if places.isEmpty then nested (tuple names.toList true es)
+          else tuple names.toList false es places.toList
+        pure slots.toArray
       else do
         let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
         let dst ← if places.isEmpty then temporary (← (term e).toInput.typeHint true) else pure places[0]!
@@ -86,9 +83,12 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
       let some w := WrittenStore.ofStatement parser head stmt h | throw "missing match destination"
       return ← write site w (some fun dst => intoSlots site cases #[] #[dst] false)
   let (key,rest,ty,fresh) ← liftM (Phrase.read parser (subject.take i) Surface.Frame.matchDestination)
-  let ty := ty.map (← read).calls.nominals.annotation
-  let dst? ← if fresh then ty.mapM (fun t => temporary t) else some <$> writablePlace key.text
-  intoSlots site cases #[key] dst?.toArray fresh
-  if let some t := ty then for sibling in rest do initialValue sibling t (.name key)
+  unless fresh do return ← intoSlots site cases #[key] #[← writablePlace key.text] false
+  if let some raw := ty then
+    let ty := (← read).calls.nominals.annotation raw
+    let dst ← temporary ty
+    intoSlots site cases #[key] #[dst] true
+    shareInitial key dst ty rest
+  else intoSlots site cases #[key] #[] true
 
 end Vive.Compiler.Correspondence.Framed

@@ -63,32 +63,46 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
-def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read Unit := do
+private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read String := do
   let key := token.text
-  if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then
-    let rows ← items.mapM fun e => do
-      let some row := Surface.Frame.ByteTable.rowValue? e (← declaredType? e) | word e
-      valueInto row (← temporary (← initialType "bytes" row))
-    let home ← temporary
-    effect token.toSite "set" [home,toString rows.length]
-    let dst ← localStorage key ty
-    effect token.toSite "slice.table" ([dst,home] ++ rows)
-    nameLocal key dst false
-    return
-  let dst ← localStorage key (← initialType ty e)
-  discard <| valueInto e dst
+  let dst ← if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then do
+      let rows ← items.mapM fun e => do
+        let some row := Surface.Frame.ByteTable.rowValue? e (← declaredType? e) | word e
+        valueInto row (← temporary (← initialType "bytes" row))
+      let home ← temporary
+      effect token.toSite "set" [home,toString rows.length]
+      let dst ← localStorage key ty
+      effect token.toSite "slice.table" ([dst,home] ++ rows)
+      pure dst
+    else do
+      let dst ← localStorage key (← initialType ty e)
+      discard <| valueInto e dst
+      pure dst
   nameLocal key dst false
+  return dst
 
-private def localPlace (x : Local) : Read Unit := do
+def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.Token) : Read Unit := do
+  for n in rest do discard <| initialValue n ty (.name (key.toSite.token slot))
+
+private def bindInitial (key : Surface.Token) (ty : Option String) (input : Expr) (rest : List Surface.Token := []) :
+    Read String := do
+  let e ← resultOperand input
+  if ty.isNone then
+    if let some slots ← applied? e (some [.binding key.text true]) then return slots.head!
+  let ty ← ty.elim (valueType e) pure
+  let slot ← initialValue key ty e
+  shareInitial key slot ty rest
+  return slot
+
+private def localPlace (x : Surface.Frame.LocalGroup) : Read Unit := do
   let ctx ← read
   let ty := x.ty?.map ctx.calls.nominals.annotation
-  match x.initial with
+  match x.initial? with
   | none =>
-    let expected := ty <|> (ctx.source.defaults.lookup x.token.text).map ctx.calls.nominals.annotation
-    discard <| introduce x.token.text (expected.getD "word")
-  | some input =>
-    let e ← resultOperand input
-    initialValue x.token (← ty.elim (valueType e) pure) e
+    for n in x.first :: x.rest do
+      let expected := ty <|> (ctx.source.defaults.lookup n.text).map ctx.calls.nominals.annotation
+      discard <| introduce n.text (expected.getD "word")
+  | some input => discard <| bindInitial x.first ty input x.rest
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
   let ctx ← read
@@ -200,10 +214,10 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     discard <| valueInto rhs dst
   | _ => throw "unsupported assignment target"
 
-def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List String := []) : Read Unit := do
+def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List String := []) : Read (List String) := do
   if let [e] := es then
     let targets := if slots.isEmpty then names.map fun n => Destination.binding n.text fresh else slots.map Destination.place
-    if ← applyCall? e (some targets) then return
+    if let some outputs ← applied? e (some targets) then return outputs
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
     let slots ← es.mapM fun e => do
@@ -213,12 +227,11 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
         return out
       valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src false
-    return
+    return slots
   let places ← if slots.isEmpty then names.mapM (fun n => writablePlace n.text) else pure slots
-  if let [dst] := places then
-    discard <| valueInto es.head! dst
-    return
-  publishTuple names places es
+  if let [dst] := places then discard <| valueInto es.head! dst
+  else publishTuple names places es
+  return places
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let names := names.reverse
@@ -230,10 +243,8 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   if ty != "word" then effect v.site "clear" [rhs]
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
-  let e ← resultOperand e
-  if fresh then
-    unless ← applyCall? e (some [.binding token.text true]) do initialValue token (← valueType e) e
-  else discard <| valueInto e (← writablePlace token.text)
+  if fresh then discard <| bindInitial token none e
+  else discard <| valueInto (← resultOperand e) (← writablePlace token.text)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
@@ -250,7 +261,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
       discard <| introduce field ft
-  | .tuple names fresh es => Framed.tuple names fresh es
+  | .tuple names fresh es => discard <| Framed.tuple names fresh es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
   | .openedLocal token items e =>
@@ -258,10 +269,12 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     items.forM namePlace
   | .assign token fresh e => Framed.assign token fresh e
   | .usingPlace item failureOnly fresh =>
-    let token := item.token
-    if item.ty?.isSome then localPlace item
-    else if let some e := item.initial then Framed.assign token fresh e
-    let owner ← name token.text
+    let token := item.first
+    let owner ← match item.initial? with
+      | some e =>
+        if fresh then bindInitial token (item.ty?.map (← read).calls.nominals.annotation) e
+        else Framed.assign token false e *> name token.text
+      | none => name token.text
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]
   | .exit ok xs => physical site ok xs

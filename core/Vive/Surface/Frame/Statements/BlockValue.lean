@@ -27,12 +27,8 @@ def yieldValue (t : Token) : Compile Unit := do
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slots names places join keep =>
     let destinations ← if names.size > 1 then do
-        if places.isEmpty then withScope do
-          tupleValues names true
-          names.mapM fun n => resolveArgument n.text
-        else
-          tupleValues names false places
-          pure places
+        if places.isEmpty then withScope (tupleValues names true)
+        else tupleValues names false places
       else do
         let value ← syntaxP resultOperand
         expect ";"
@@ -69,7 +65,7 @@ def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile U
 def tupleAssign (t : Token) (block : Compile Unit) : Compile Unit := do
   let (names,fresh) ← syntaxP tupleHead
   let c := (← get).cursor
-  unless Line.valueSource c.tokens c.pos do return ← tupleValues names fresh
+  unless Line.valueSource c.tokens c.pos do return ← discard (tupleValues names fresh)
   let places ← if fresh then pure #[] else names.mapM (fun n => writablePlace n)
   intoSlots t.toSite block names places fresh
 
@@ -86,9 +82,11 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
   else
     let (n,rest,ty,fresh) ← syntaxP matchDestination
     unless fresh do return ← storeMatch t.toSite block (← writablePlace n)
-    let ty := ty.map (← get).calls.nominals.annotation
-    let place? ← ty.mapM freshSlot
-    intoSlots t.toSite block #[n] place?.toArray true
-    if let some t := ty then for sibling in rest do initialValue sibling t (.name n)
+    if let some raw := ty then
+      let ty := (← get).calls.nominals.annotation raw
+      let dst ← freshSlot ty
+      intoSlots t.toSite block #[n] #[dst] true
+      shareInitial n dst ty rest
+    else intoSlots t.toSite block #[n] #[] true
 
 end Vive.Surface.Frame.Statements

@@ -44,26 +44,32 @@ def nameFields : Compile Unit := do
   expect ";"
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
-def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
-  if let some items := ByteTable.initializer? (← get).calls ty e then
-    let rows ← items.mapM byteTableRow
-    let home ← freshWord
-    emit n.toSite ["set",home,toString rows.length]
-    let dst ← localStorage n ty
-    emit n.toSite (["slice.table",dst,home] ++ rows)
-    nameLocal n dst false
-    return
-  let dst ← localStorage n ((← get).initialType ty e)
-  expressionTo dst e
+private def initialValue (n : Token) (ty : String) (e : Expr) : Compile String := do
+  let dst ← if let some items := ByteTable.initializer? (← get).calls ty e then do
+      let rows ← items.mapM byteTableRow
+      let home ← freshWord
+      emit n.toSite ["set",home,toString rows.length]
+      let dst ← localStorage n ty
+      emit n.toSite (["slice.table",dst,home] ++ rows)
+      pure dst
+    else do
+      let dst ← localStorage n ((← get).initialType ty e)
+      expressionTo dst e
+      pure dst
   nameLocal n dst false
+  return dst
 
-private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : List Token := []) : Compile Unit := do
+def shareInitial (first : Token) (slot ty : String) (rest : List Token) : Compile Unit := do
+  for n in rest do discard <| initialValue n ty (.name (first.toSite.token slot))
+
+private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : List Token := []) : Compile String := do
   let e ← prepareSelection input
   if ty.isNone then
-    if ← bindCall? #[n] e true then return
+    if let some slots ← bindCall? #[.bind n true] e then return slots[0]!
   let ty ← ty.elim (bindingType e) pure
-  initialValue n ty e
-  for sibling in rest do initialValue sibling ty (.name n)
+  let slot ← initialValue n ty e
+  shareInitial n slot ty rest
+  return slot
 
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
@@ -85,7 +91,7 @@ def localPlaces (compact := false) : Compile Unit := do
         unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
           let n := group.first.text
           problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
-      bindInitial group.first ty input group.rest
+      discard <| bindInitial group.first ty input group.rest
     else
       if (← peek).text == "=" then
         problem group.first "'let' declares vacant storage. To initialize here, remove 'let' and use ':='."
@@ -254,8 +260,9 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
   unless bare do
     let first ← syntaxP resultOperand
     let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
-      returnCall? destinations first (exits.canComplete (!failing) 1) else pure false
-    if forwarded then
+      bindCall? (destinations.toArray.map Expressions.Destination.place) first (exits.canComplete (!failing) 1)
+      else pure none
+    if forwarded.isSome then
       expect ";"
     else
       let args ← resultOperands t first roles
@@ -266,7 +273,7 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
 
 /-- An arm writes to the outer destinations even if its payload
     shadows their source spellings. -/
-def tupleValues (names : Array Token) (declaration : Bool) (places : Array String := #[]) : Compile Unit := do
+def tupleValues (names : Array Token) (declaration : Bool) (places : Array String := #[]) : Compile (Array String) := do
   let start ← peek
   let mut exprs := #[]
   if let some values ← syntaxP (eachOperands? names.size) then
@@ -275,23 +282,26 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array Strin
   else
     let first ← syntaxP resultOperand
     if (← peek).text == ";" then
-      let bound ← if places.isEmpty then bindCall? names first declaration else returnCall? places.toList first
-      if bound then
+      let targets := if places.isEmpty then names.map (Expressions.Destination.bind · declaration)
+        else places.map Expressions.Destination.place
+      if let some slots ← bindCall? targets first then
         expect ";"
-        return
+        return slots
     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
   unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
   if declaration then return ← declareTuple names exprs
   let destinations ← if places.isEmpty then names.mapM (fun n => writablePlace n) else pure places
-  if let #[dst] := destinations then return ← expressionTo dst exprs[0]!
-  for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do
-    publishOne n.toSite dst src
+  if let #[dst] := destinations then expressionTo dst exprs[0]!
+  else
+    for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do
+      publishOne n.toSite dst src
+  return destinations
 
 /-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
 def assignLocals (first : Token) : Compile Unit := do
   if ← accept ":=" then
-    bindInitial first none (← syntaxP valueExpression)
+    discard <| bindInitial first none (← syntaxP valueExpression)
     return ← expect ";"
   expect "="
   let mut targets := #[first]
@@ -326,13 +336,13 @@ def assignOpened? : Compile Bool := do
     cleanup only once the initializer or assignment has succeeded. -/
 def scopedPlace : Compile Token := do
   let place ← name
-  if let some raw ← syntaxP localAnnotation then
-    let ty := (← get).calls.nominals.annotation raw
+  let ty := (← syntaxP localAnnotation).map (← get).calls.nominals.annotation
+  if ty.isSome || (← peek).text == ":=" then
     expect ":="
-    bindInitial place (some ty) (← syntaxP valueExpression)
+    let dst ← bindInitial place ty (← syntaxP valueExpression)
     expect ";"
-  else if ["=",":="].contains (← peek).text then assignLocals place
-  else expect ";"
+    return {place with text := dst}
+  if (← peek).text == "=" then assignLocals place else expect ";"
   return place
 
 end Vive.Surface.Frame.Statements

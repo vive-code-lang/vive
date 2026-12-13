@@ -32,11 +32,6 @@ structure Operation where
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
 
-structure Local where
-  token : Token
-  ty? : Option String
-  initial : Option Expr
-
 inductive Value where
   | scalar (expr : Expr)
   | moved (place : String)
@@ -55,7 +50,7 @@ inductive Field where
 
 inductive Statement where
   | fields (base : Token) (start : Expr) (items : List (Token × Field))
-  | locals (items : List Local)
+  | locals (items : List Frame.LocalGroup)
   | fieldLocals (target : Token)
   | tuple (names : List Token) (introduced : Bool) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
@@ -72,7 +67,7 @@ inductive Statement where
   | goto (label : String)
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
-  | usingPlace (item : Local) (failureOnly fresh : Bool)
+  | usingPlace (item : Frame.LocalGroup) (failureOnly fresh : Bool)
   | aliases (spans : List (Nat × Nat))
 
 structure SyntaxContext where
@@ -149,12 +144,8 @@ private def commaList (p : Parse α) : Parse (List α) := do
 private def locals (compact : Bool) : Parse Statement := do
   unless compact do expect "let"
   if ← accept ".." then return .fieldLocals (← named)
-  let group := do
-    let g ← Frame.localGroup compact
-    let shared := g.initial?.map fun _ => Expr.name g.first
-    return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
-  if compact then return .locals (← group)
-  return .locals (← commaList group).flatten
+  if compact then return .locals [← Frame.localGroup true]
+  return .locals (← commaList (Frame.localGroup false))
 
 private def output : Parse Output := do
   let target ← if (← peekAt 1).text == "=" then do
@@ -336,11 +327,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let place ← named
     if let some ty ← Frame.localAnnotation then
       expect ":="
-      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩ failureOnly true
+      return .usingPlace ⟨place,[],some ty,some (← Frame.valueExpression),false⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="
       then take *> (some <$> Frame.valueExpression) else pure none
-    return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
+    return .usingPlace ⟨place,[],none,initial,false⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then return ← locals false
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if !ctx.exits.masked && Frame.Logical.Layout.Line.exitWord first then

@@ -952,7 +952,12 @@ An unnamed expression result can reuse its place on reentry when it is unanchore
 
 Each `_` discards one eligible result or unpacked field without binding a name.
 In `_ middle _ := triple(x)?` and `unpack row _ middle _`, the first and last
-slots keep their separate types and only `middle` becomes a local. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
+slots keep their separate types and only `middle` becomes a local.
+Every arm of `_ middle _ := match tag` supplies those same three positions.
+With a shared type, `_ n:word := tick()?` evaluates the initializer once
+and binds the value to `n`. [Match and group examples](../../core/tests/integration/source_forms/logical_calls/results.py)
+
+Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
@@ -1865,6 +1870,7 @@ a field of an unopened record requires it to be the sole field.
 In a logical `fn`, `using name := expression` binds a local and
 registers its disposal after initialization succeeds. Use
 `using name:Type := expression` to supply the type.
+`using _ := expression` registers the result for disposal without naming it.
 `using name = expression` assigns to an existing place before registering it. `using name` registers an initialized
 place. An indented body gives any of these forms its own scope.
 Without a body, the enclosing block sets the lifetime.

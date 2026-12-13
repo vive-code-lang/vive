@@ -73,6 +73,40 @@ pub fn caller(k:word):word
         assert [observe(fn, k)[0] for k in range(3)] == [3, 38, 83]
         self.check_framed()
 
+    def test_discarded_positions_in_match_and_shared_bindings(self):
+        fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
+  return 7, k, true
+fn tick(edit seen:word):word
+  seen +%= 1
+  return seen
+pub fn caller(k:word):word
+  seen := 0
+  _ base:word := tick(edit seen)?
+  _ next:word := match k
+    0 => tick(edit seen)?
+    _ => 7
+  _ picked _ := match k
+    0 => triple(10)?
+    _ => 8, 20, false
+  _ later _ := match k
+    0 => u8(8)?, 20, false
+    _ => triple(12)?
+  return seen *% 100 +% base *% 10 +% next +% picked +% later
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 1)] == [242, 149]
+        self.check_framed()
+
+    def test_scoped_unnamed_owners(self):
+        fn = self.export("""fn issue(n:word) -> item:owner
+  owner.from item n ?
+pub fn caller(n:word):word
+  using _ := issue(n)?
+  using _:owner := issue(n)?
+  return n
+""", [WORD])
+        assert observe(fn, 3)[0] == 3
+        self.check_framed()
+
     def test_match_shared_initializer_and_update(self):
         fn = self.export("""fn bump(edit n:word):word
   n = n +% 1

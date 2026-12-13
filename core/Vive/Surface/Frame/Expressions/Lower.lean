@@ -28,24 +28,34 @@ open Expressions
 
 def prepareSelection (e : Expr) := evaluator.prepareSelection e
 
-private def ResolvedCall.bind (call : ResolvedCall) (targets : Array Token) (declaration := false) : Compile Unit := do
-  discard <| evaluator.callResults call (some (targets.map (Destination.bind · declaration)))
-
-def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
+/-- Call results retain their physical slots even when the caller
+    discards a result or delays introducing a name until a join. -/
+def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false) :
+    Compile (Option (Array String)) := do
   if let .awaitTask t arg := expr then
-    let results ← consumeObservation (← observation t arg) t
+    let obs ← observation t arg
+    if scalarPrefix && obs.results.length == 1 then return none
+    let results ← consumeObservation obs t
     unless targets.size == results.length do problem t s!"await needs {results.length} destinations"
-    for n in targets, src in results do
-      if declaration then nameLocal n src false
-      else publishResult n.toSite (← writablePlace n) src
-    return true
-  let some call ← expressionCall? expr (targets.size == 1) | return false
-  call.bind targets declaration
-  return true
+    let mut slots := #[]
+    for target in targets, src in results do
+      let dst ← match target with
+        | .temporary => pure src
+        | .bind n true => nameLocal n src false *> pure src
+        | .bind n false => do
+          let dst ← writablePlace n
+          publishResult n.toSite dst src
+          pure dst
+        | .place dst => publishResult t.toSite dst src *> pure dst
+      slots := slots.push dst
+    return some slots
+  let some call ← expressionCall? expr (scalarPrefix || targets.size == 1) | return none
+  if scalarPrefix && call.callee.successResults.length == 1 then return none
+  some <$> evaluator.callResults call (some targets)
 
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
-def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := do
+def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array String) := do
   let slots ← values.mapM fun e => do
     let e ← prepareSelection e
     if let some call ← expressionCall? e then
@@ -55,19 +65,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := d
     discard <| evaluator.word e (some slot)
     return slot
   for (n,slot) in names.zip slots do nameLocal n slot false
-
-def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := false) : Compile Bool := do
-  if let .awaitTask t arg := expr then
-    let obs ← observation t arg
-    if scalarPrefix && obs.results.length == 1 then return false
-    let results ← consumeObservation obs t
-    unless destinations.length == results.length do problem t "task result and return arity differ"
-    for dst in destinations, src in results do publishResult t.toSite dst src
-    return true
-  let some call ← expressionCall? expr (scalarPrefix || destinations.length == 1) | return false
-  if scalarPrefix && call.callee.successResults.length == 1 then return false
-  discard <| evaluator.callResults call (some (destinations.toArray.map Destination.place))
-  return true
+  return slots
 
 def expressionValue (e : Expr) := evaluator.word e
 
