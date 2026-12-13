@@ -1,6 +1,6 @@
-import protocol.vive
+import "protocol.vive" (Ack, Both, LateAck, Read, Receipt, Settled, Submitted, Target, target_first)
 
-private proc surface_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot observed?:word late?:LateAck@slot ok slot observed late err slot both
+proc surface_finish(slot:slice<word>, both:Read<Both>@slot, notice:Receipt<Target>@slot, observed?:word, late?:LateAck@slot) ok slot observed late err slot both
   locals data:buffer<word>
   call target_first slot both notice 0 data late ?
   set observed 777

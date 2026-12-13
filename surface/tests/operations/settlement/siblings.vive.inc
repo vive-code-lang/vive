@@ -1,5 +1,5 @@
 # Same-origin fixture: two equal empty descriptors, identical generation words.
-proc fixture_siblings in - ok - err -
+proc fixture_siblings() ok - err -
   locals home:buffer<word> a:slice<word> b:slice<word> p:Permit n:word late:LateAck@a notice:Receipt<Ack>@a done:Settled@a ready:Ready@a
   buffer.init home 0 ?
   slice.open a home 0 0 else no_a
