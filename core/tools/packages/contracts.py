@@ -43,7 +43,7 @@ def contract_index(image):
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
                 selected_fields[declaration_name(words[1])] = words[2:]
-            elif words[0] not in ("import", "record", "resource", "variant"):
+            elif words[0] not in ("record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
         if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:

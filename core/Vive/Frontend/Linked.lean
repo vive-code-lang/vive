@@ -176,11 +176,11 @@ def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations
   Frontend.Layouts.resolve modules >>= parseLinked
 
 /-- Declarations that travel with a package and participate in name
-    resolution in each importer. Procedure bodies stay with the provider. -/
+    resolution in each importer. Procedure bodies and file imports stay with the provider. -/
 def Vocabulary.retains (d : Vive.Source.Declaration) : Bool :=
   let tag := d.words.headD ""
   if tag == "static" then d.words[1]? == some "table"
-  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","domain","layouts","bytefields","import"].contains tag
+  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","domain","layouts","bytefields"].contains tag
 
 /-- Providers publish their resolved source vocabulary and frame headers. Their
     procedure bodies and method bindings have already passed Core admission. -/
