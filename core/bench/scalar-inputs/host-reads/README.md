@@ -8,7 +8,10 @@ implementations, getter meaning, purity, backing stability or lifetime.
 
 The [literal corpus](cases.json), [provider](provider.vive) and
 [callers](positive.vive) were frozen at `38377c6f2` before the repair at
-`f22aa58bc`. Eighteen histories cover successful/refused reads, forwarding,
+`f22aa58bc`. The runner still uses those exact literal cases. Its Vive 1.0 sources
+are pinned at `99f4a54021`. The caller selects both host types and the
+provider’s helpers explicitly. The observer resolves the tape’s names in the
+caller’s scope. Eighteen histories cover successful/refused reads, forwarding,
 literals, repeated inputs, exact NUL/Unicode names and caller-observed writeback.
 Four distinct-named calls contrast eight rejected repeated/literal uses of
 actual non-val writers. A val local copy can change without changing its caller.

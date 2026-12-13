@@ -18,7 +18,8 @@ CORE = Path(__file__).resolve().parents[2]
 ROOT = CORE.parent
 HERE = Path(__file__).resolve().parent / 'host-reads'
 FREEZE = '38377c6f28599606b15a024901defc05e605b394'
-SOURCES = ('provider.vive', 'positive.vive', 'cases.json')
+SETUP = '99f4a54021b4b426cc67c3478bc9d8503e119e0d'
+SOURCES = {'provider.vive': SETUP, 'positive.vive': SETUP, 'cases.json': FREEZE}
 GUARDED = ('core',)
 
 
@@ -122,9 +123,9 @@ def main():
         same(report['core_tools_built_from'], args.core_tools_built_from, 'tool revision changed')
         same(git('diff', args.core_tools_built_from, report['source_revision'], '--', 'core'), '', 'Core differs from actual tool build')
         same(git('check-ignore', out.relative_to(ROOT).as_posix()).strip(), out.relative_to(ROOT).as_posix(), 'artifacts must be ignored')
-        for name in SOURCES:
+        for name, revision in SOURCES.items():
             path = HERE / name; text = path.read_text()
-            same(git('show', FREEZE + ':' + path.relative_to(ROOT).as_posix()), text, 'frozen fixture changed')
+            same(git('show', revision + ':' + path.relative_to(ROOT).as_posix()), text, 'frozen fixture changed')
             report['sources'][name] = text
             target = out / name; target.write_text(text); owned[target] = text
         observer = HERE / 'Reference.lean'; report['sources']['Reference.lean'] = observer.read_text()
@@ -143,9 +144,10 @@ def main():
         report['observations'] = decode(raw); same(report['observations'], expected(plan), 'frozen Reference outcome mismatch')
         controls = plan['writeback_controls']; directory = out / 'controls'; directory.mkdir()
         for helper in controls['helpers']:
+            template = controls['source_template'].replace('$PROVIDER', f'"../provider.vive" (Bag, {helper})')
             rows = [dict(id='named', **controls['named_admission']), *controls['refusals']]
             for row in rows:
-                source = controls['source_template'].replace('$PROVIDER', '../provider.vive').replace('$HELPER', helper).replace('$ACTUALS', row['actuals'])
+                source = template.replace('$HELPER', helper).replace('$ACTUALS', row['actuals'])
                 path = directory / (helper + '-' + row['id'] + '.vive'); path.write_text(source); owned[path] = source
                 if row['id'] == 'named':
                     require(actor(helper + '-named', [vive, 'check', path]).startswith('checked '), 'distinct named call not checked')
