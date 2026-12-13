@@ -49,6 +49,13 @@ while `key_indexed[0]` reads `Tags.val[0]`.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
+Bound collection operations keep their original provider and type arguments.
+If two resources both store word vectors, each gets its own nominal type.
+The generated opener wraps the storage, edits use the wrapped field and
+the closer transfers it back to the original finalizer. The word vector
+and deque wrappers allow storage disposal while unwinding a fault. Other
+renamed owners keep their explicit settlement duty.
+
 For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The [importing client](../tests/migration/permit-relay.vive491) can still name the public owner and transfer it to a helper. Specialized bindings keep their type arguments. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.
 
 ## What to look for in the patch

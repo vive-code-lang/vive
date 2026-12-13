@@ -18,9 +18,28 @@ def references(src):
             continue
         yield plan, "qualified", plan["callee"]
         if member in finalizers:
+            # Only these word-collection closers have the same effects as
+            # structural disposal on a fault. Check the original SDK binding.
+            drops = {"vector_drop<word>": "owned_vector.vive", "deque_drop<word>": "deque_storage.vive"}
+            if file := drops.get(plan["callee"]):
+                origin = dict(src.bindings["origins"]).get(plan["callee"].partition("<")[0])
+                plan["structuralDrop"] = origin == str(src.draft / "core/std" / file)
             owner = plan["formals"][plan["inputs"][0]]
             if owner["ty"]["kind"] == "nominal":
                 yield plan, "resourceType", owner["type"]
+
+
+def owners(resources, plans):
+    """Keep each source identity even when its providers share storage."""
+    declarations = {}
+    for name, finish in resources.items():
+        if plan := plans.get(finish):
+            carrier = plan["formals"][plan["inputs"][0]]["type"]
+            storage = plan.get("resourceType", carrier)
+            if storage != name:
+                kind = "opaque record" if plan.get("structuralDrop") else "resource"
+                declarations[name] = f"{kind} {name} storage:{storage}"
+    return declarations
 
 
 def target(plan):
@@ -42,7 +61,13 @@ def wrapper(fn, plan):
         raise Review(f"adapt the stored or borrowed results of {fn.name}")
     args = [None] * len(plan["formals"])
     for (name, ty), i in zip(fn.checked["parameters"], plan["inputs"]):
-        if plan["formals"][i]["type"] == "word":
+        if fn.ty(ty) in fn.module.wrapped:
+            if fn.checked["access"].get(name) == "take":
+                args[i] = fn.fresh(name + "_storage")
+                fn.emit(1, f"unpack {name} {args[i]}")
+            else:
+                args[i] = name + ".storage"
+        elif plan["formals"][i]["type"] == "word":
             saved = fn.fresh(name + "_arg")
             value = name if fn.ty(ty) == "word" else f"word({name})"
             fn.emit(1, f"{saved} := {value}")
@@ -61,9 +86,15 @@ def wrapper(fn, plan):
         if len(edge["outputs"]) == 1 and edge["singleton"] is None:
             i = edge["outputs"][0]
             value = args[i]
-            if ty in fn.module.resources:
+            if ty in fn.module.wrapped:
+                owned = fn.fresh("owned")
+                fn.emit(2, f"{owned} := {ty}(move {value})")
+                value = "move " + owned
+            elif ty in fn.module.resources:
                 value = "move " + value
             elif ty != plan["formals"][i]["type"]:
+                fn.emit(2, "on fail")
+                fn.emit(3, "fault()")
                 value = f"{ty}({value})"
         elif not edge["outputs"] and edge["singleton"] is not None:
             value = str(edge["singleton"])
@@ -87,6 +118,10 @@ class Duties:
         for owner, finish, _ in reversed(live):
             # A trap ignores every terminal output, even an invalid payload.
             plan = f.module.plans[finish]
+            if f.ty(f.module.functions[finish]["parameters"][0][1]) in f.module.wrapped:
+                storage = f.fresh(owner + "_storage")
+                f.emit(depth + 1, f"unpack {owner} {storage}")
+                owner = storage
             actual = [owner if p["entry"] else f.fresh(p["name"]) for p in plan["formals"]]
             f.emit(depth + 1, f"invoke {target(plan)}({', '.join(actual)}) either")
         f.emit(depth + 1, "fail")

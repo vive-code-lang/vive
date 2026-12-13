@@ -103,6 +103,29 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def collection_owners(work, draft, vive):
+    direct, bag = work / "direct", work / "bag"
+    archived("surface/tests/collections/direct", direct, ("identities.surface.vive", "deque.surface.vive"))
+    archived("surface/tests/collections/opaque", bag, ("bag.vive", "probe.vive"))
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    identity = direct / "identities.surface.vive"
+    for file, storage, inputs, result in (
+        (identity, "owned_vector", ["7"], 7),
+        (bag / "probe.vive", "owned_vector", ["3", "1"], {"tag": "Observed", "payload": [3]}),
+        (direct / "deque.surface.vive", "owned_deque", ["3", "7", "9", "false"], {"tag": "Ok", "payload": [583]}),
+    ):
+        provider = ["--core-library", str(draft / "core/std" / (storage + ".vive"))]
+        entry = ["--entry", "run", "--inputs", *inputs]
+        assert run(old, "run", file, *provider, *entry)["value"] == result
+        assert main(["--write", str(file), *provider], draft=draft, vive=vive) == 0
+        assert run(vive, "run", file, *entry)["result"] == result
+
+    source = identity.read_text()
+    identity.write_text(source.replace("finish_right(move right)", "finish_left(move right)"))
+    wrong = subprocess.run([vive, "check", identity], capture_output=True, text=True)
+    assert wrong.returncode and "Right" in wrong.stderr and "Left" in wrong.stderr, wrong
+
+
 def value_library(work, draft, vive):
     app = work / "text"
     archived("core/tests/integration/packages/value_imports", app, ("vive.toml", "lib.vive"))
@@ -369,6 +392,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
+        collection_owners(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)

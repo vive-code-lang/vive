@@ -46,6 +46,7 @@ class Module:
         self.plans = {self.lexical(n): p for n, p in report.get("providers", {}).items()}
         self.resources = {d["name"]["text"]: d["finalizer"]["text"]
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
+        self.wrapped = providers.owners(self.resources, self.plans)
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
         self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
         self.products = {self.lexical(n): fields for n, fields in checked.get("records", {}).items()}
@@ -110,10 +111,7 @@ class Module:
                     arms.append(v["tag"]["text"] + fields)
                 return f"{visibility}variant {name} = {' | '.join(arms)} derive copy forget"
             case "resource" if self.resources.get(name) in self.plans:
-                plan = self.plans[self.resources[name]]
-                ty = plan["formals"][plan["inputs"][0]]["type"]
-                ty = plan.get("resourceType", ty)
-                return "" if ty == name else f"{visibility}type {name} = {ty}"
+                return visibility + self.wrapped[name] if name in self.wrapped else ""
             case "function" | "implements":
                 return Function(self, d).render(visibility, spawn, policy)
             case _:
@@ -458,9 +456,16 @@ class Function:
                         subject = self.match_subject(depth, value)
                         arms = [(self.pattern(a), a["body"]) for a in s["arms"]]
                     self.emit(depth, "match " + subject)
+                    after = None
                     for pattern, arm in arms:
-                        self.emit(depth + 1, pattern + " =>")
-                        self.statements(depth + 2, arm)
+                        if arm:
+                            self.emit(depth + 1, pattern + " =>")
+                            self.statements(depth + 2, arm)
+                        else:
+                            after = after or self.fresh("resume")
+                            self.emit(depth + 1, f"{pattern} => goto {after}")
+                    if after:
+                        self.emit(depth, after + ":")
                 case "patternBind":
                     if self.pattern_bind(depth, s, body[position + 1:]):
                         break
