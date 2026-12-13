@@ -12,12 +12,25 @@ open CoreSyntax.Comments (blanks_eq Input)
 
 namespace Body
 
+private theorem white_width (xs : List Char) :
+    Text.width (xs.takeWhile Char.isWhitespace) = (xs.takeWhile Char.isWhitespace).length := by
+  induction xs with
+  | nil => rfl
+  | cons c cs ih =>
+    by_cases white : c.isWhitespace
+    · have unit : c.utf8Size = 1 := by
+        simp only [Char.isWhitespace, Bool.or_eq_true, decide_eq_true_eq] at white
+        rcases white with ((rfl | rfl) | rfl) | rfl <;> rfl
+      simp [white, unit, ih, Nat.add_comm]
+    · simp [white]
+
 theorem padding_eq (row : String) : padding row = (row.toList.takeWhile Char.isWhitespace).length := by
-  have := congrArg List.length (List.takeWhile_append_dropWhile (l:=row.toList) (p:=Char.isWhitespace))
-  rw [List.length_append] at this
-  rw [padding,Text.trimLeft]
-  change row.toList.length - (row.toList.dropWhile Char.isWhitespace).length = _
-  omega
+  have all : Text.Suffix row 0 (row.toList ++ []) := by simpa using Text.Suffix.start row
+  have stop := all.takeWhile_pos Char.isWhitespace
+  simp only [Nat.zero_add] at stop
+  change (Substring.takeWhileAux row ⟨Text.width row.toList⟩ Char.isWhitespace ⟨0⟩).byteIdx - 0 = _
+  rw [stop, Nat.sub_zero]
+  exact white_width row.toList
 
 private theorem padding_pos {row : String} (space : row.front.isWhitespace) : 0 < padding row := by
   rw [padding_eq]

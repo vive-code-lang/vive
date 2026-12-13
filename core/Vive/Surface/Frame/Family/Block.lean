@@ -20,15 +20,17 @@ namespace FamilyBody
 
 def make (first stop indent : Nat) (rows : Array String) : FamilyBody := {first,stop,indent,rows}
 
-def note (line : String) :=
+@[inline] def note (line : String) :=
   let text := line.toSubstring.trimLeft
-  text.front == '#' || (text.dropPrefix? "//".toSubstring).isSome
+  text.front == '#' || (Source.RowHead.dropPrefix? text "//").isSome
 
-def content (line : String) := !line.trim.isEmpty && !note line
+def content (line : String) := !line.toSubstring.trimLeft.isEmpty && !note line
 
-def margin (line : String) := !line.front.isWhitespace && !line.trim.isEmpty
+def margin (line : String) := !line.front.isWhitespace && !line.toSubstring.trimLeft.isEmpty
 
-def padding (line : String) := line.length - line.trimLeft.length
+/-- Whitespace occupies one byte per scalar. The prefix ends at the
+    first non-space, so counting indentation never copies the rest of the row. -/
+def padding (line : String) := Source.AssemblyText.width line.toSubstring
 
 @[specialize] def next (lines : Array String) (p : String → Bool) (i : Nat) : Nat :=
   if h : i < lines.size then

@@ -19,41 +19,19 @@ def Aligned (row : String) (indent : Nat) := Pipe row → indent ≤ (spaces row
 
 theorem Payload.pipe (h : Payload row raw) : Pipe row := ⟨_,h⟩
 
-private theorem kept (xs : List Char) : Text.dropEnd Char.isWhitespace ('|' :: xs) ≠ [] := by
-  intro empty
-  have eq := Text.dropEnd_append Char.isWhitespace ('|' :: xs)
-  rw [empty,List.nil_append] at eq
-  have mem : '|' ∈ (('|'::xs).reverse.takeWhile Char.isWhitespace).reverse := by rw [eq]; simp
-  have hit := List.all_eq_true.mp List.all_takeWhile _ (List.mem_reverse.mp mem)
-  exact (by decide : ¬'|'.isWhitespace) hit
-
-private theorem notNote (h : Pipe row) : ¬note row := by
+theorem Pipe.content (h : Pipe row) : content row := by
   obtain ⟨tail,start⟩ := h
   have all : Suffix row 0 (row.toList ++ []) := by simpa using Suffix.start row
   have field := all.afterWhile Char.isWhitespace
   rw [start,Nat.zero_add] at field
   let win := window row (width (spaces row)) ('|'::tail)
   have front : win.front = '|' := field.front_window
-  have no : (win.dropPrefix? "//".toSubstring).isSome = false := by
-    cases q : win.dropPrefix? "//".toSubstring with
-    | none => rfl
-    | some more =>
-      obtain ⟨_,wrong,_⟩ := (field.dropPrefix_window "//").mp q
-      cases wrong
-  unfold note
+  have full : ¬win.isEmpty := by simp [win]
+  unfold Vive.Surface.Frame.FamilyBody.content note
   rw [trim,start]
-  change ¬(win.front == '#' || (win.dropPrefix? "//".toSubstring).isSome)
-  simp [front,no]
-
-theorem Pipe.content (h : Pipe row) : content row := by
-  have clear := notNote h
-  obtain ⟨tail,raw⟩ := h
-  have nonempty : row.trim.isEmpty = false := by
-    rw [Text.filled,Text.trim]
-    change Text.dropEnd _ (row.toList.dropWhile Char.isWhitespace) ≠ []
-    rw [raw]
-    exact kept tail
-  simp [Vive.Surface.Frame.FamilyBody.content,nonempty,clear]
+  change (!win.isEmpty && !(win.front == '#' || (Vive.Source.RowHead.dropPrefix? win "//").isSome))
+  simp [full,front,Vive.Source.RowHead.dropPrefix?, show "//".isEmpty = false from rfl,
+    show "//".front = '/' from rfl]
 
 private theorem protected_ (row : String) : ¬Pipe (blanks row) := by
   rintro ⟨tail,raw⟩
