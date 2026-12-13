@@ -40,6 +40,10 @@ def capture (path : FilePath) (source : String) (r : Json) (retainReaderTypes :=
   let supplied := (entry.toString,source) :: buffers.toList
   let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r)) buffers
   let files ← Source.loadEntry entry supplied providers retainReaderTypes
+  -- Release definition-time roles before lowering a file with no public templates.
+  let files := if retainReaderTypes && (files.exports.getD files.texts.head!.1 {}).templates.isEmpty then
+      {files with readerInputs? := none}
+    else files
   let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
   return (files,selected)
 
