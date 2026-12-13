@@ -45,7 +45,7 @@ def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option 
   let name ← if d.inputs?.isSome then
       (key.dropPrefix? (Surface.Frame.Logical.publicKey "")).map Substring.toString
     else some key
-  guard (Surface.validName name)
+  guard ((name.splitOn ".").all Surface.validName)
   return name
 
 def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.TemplateScope :=
