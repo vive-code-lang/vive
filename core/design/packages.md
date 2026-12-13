@@ -1875,9 +1875,9 @@ after the symbol. This [catalog](../tests/integration/packages/header/lib.vive)
 uses an existing [header](../tests/integration/packages/header/catalog.h).
 
 ```vive
-extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
-extern c noescape read_key(key:word) -> code:word = .code(const Key*) value
-extern c match_key(code key:word) = key_match(_, const Key*) zero
+extern c noescape fn locate(data:bytes) -> key:word = key_at(const char*) nonnull
+extern c noescape fn read_key(key:word) -> code:word = .code(const Key*) value
+extern c fn match_key(code key:word) = key_match(_, const Key*) zero
 ```
 
 The first call passes the byte address and length to `key_at`. A null
@@ -1904,8 +1904,8 @@ macro. Without one, the provider uses Vive’s boolean return and staged outputs
 #### Share a word between native workers
 
 ```vive
-extern c noescape read_cursor() -> value:word = cursor thread_local
-extern c noescape replace_cursor(next:word) -> previous:word = cursor thread_local
+extern c noescape fn read_cursor() -> value:word = cursor thread_local
+extern c noescape fn replace_cursor(next:word) -> previous:word = cursor thread_local
 ```
 
 Each thread starts with its own zero. The first call reads the word and the
@@ -1923,13 +1923,13 @@ The [same catalog](../tests/integration/packages/header/lib.vive) uses a
 default key when a valid cursor has no selection.
 
 ```vive
-extern c noescape selected(cursor:word) -> key:word = .key(const Cursor*) nullable
-extern c fallback() -> find:word = address default_key nonnull
-extern c defaulted(find:word) -> key:word = *find nonnull(const Key*)
-extern c versioned() -> present:bool = defined CATALOG_VERSION value
-extern c version() -> n:word = const CATALOG_VERSION value
-extern c key_bytes() -> size:word = sizeof(Key) value
-extern c key_alignment() -> width:word = alignof(Key) value
+extern c noescape fn selected(cursor:word) -> key:word = .key(const Cursor*) nullable
+extern c fn fallback() -> find:word = address default_key nonnull
+extern c fn defaulted(find:word) -> key:word = *find nonnull(const Key*)
+extern c fn versioned() -> present:bool = defined CATALOG_VERSION value
+extern c fn version() -> n:word = const CATALOG_VERSION value
+extern c fn key_bytes() -> size:word = sizeof(Key) value
+extern c fn key_alignment() -> width:word = alignof(Key) value
 ```
 
 A null cursor refuses before any member access. For a null `key` member,
@@ -1951,7 +1951,7 @@ counts come back in the same order as in the
 [executable client](../tests/integration/packages/header/client.c).
 
 ```vive
-extern c noescape read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
+extern c noescape fn read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
 ```
 
 The call passes the original byte addresses. For each marked input,
@@ -1974,7 +1974,7 @@ is needed for it. In this example from the
 two Vive inputs supply five C arguments.
 
 ```vive
-extern c noescape rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
+extern c noescape fn rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
 ```
 
 The C call is `rank_key(&delta, data, &used, base, &half)`.
@@ -1993,7 +1993,7 @@ value separately. For a pointer stored in that temporary, use
 keeping the object it points to read-only.
 
 ```vive
-extern c noescape advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
+extern c noescape fn advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
 ```
 
 Here C advances a cursor and returns an entry with an optional label.
@@ -2018,7 +2018,7 @@ A package can supply a finalizer or a deferred action to C. The
 returns a function pointer that accepts one `Key *`.
 
 ```vive
-extern c noescape key_callback() -> fn:word = callback(Key*) void via advance_key
+extern c noescape fn key_callback() -> fn:word = callback(Key*) void via advance_key
 ```
 
 Vive emits a private `void (Key *)` entry in the declaring unit.
@@ -2042,7 +2042,7 @@ pointer member, use `out:Type*.member`. For example, the
 local `Match` to `key_info`.
 
 ```vive
-extern c noescape match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
+extern c noescape fn match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
 ```
 
 C determines the size and alignment of `Match`. On a nonzero return, the
@@ -2058,7 +2058,7 @@ C signature. The [catalog example](../tests/integration/packages/header/lib.vive
 uses the same lookup for a fixed function and one chosen by the host.
 
 ```vive
-extern c noescape locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
+extern c noescape fn locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
 ```
 
 The [caller](../tests/integration/packages/header/client.c) passes
@@ -2076,7 +2076,7 @@ representations and `len:T*` outputs apply.
 
 ```vive
 struct Item tag:u32 stamp:word
-extern c noescape apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
+extern c noescape fn apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
 ```
 
 Here the function address has type `vv_obj_Item (*)(vv_obj_Item, uint64_t *)`.
@@ -2134,7 +2134,7 @@ Vive and pass just its address with `data:char*`. For a read-only
 input use `data:const char*`.
 
 ```vive
-extern c noescape serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
+extern c noescape fn serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
 ```
 
 This function has C type `char *(*)(const void *, char *)`.
@@ -2157,7 +2157,7 @@ releases the page when the owner goes out of scope.
 
 ```vive
 private record PageOwner pin:PagePin address extent:word
-extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
+extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
 ```
 
 Calling `data := page_bytes(edit page)?` borrows the storage in place.
@@ -2243,7 +2243,7 @@ patterns. Padding between fields is allowed.
 
 ```vive
 struct PageRow tag:u8 count:word
-extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
+extern region fn counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
 ```
 
 With `rows := counters(edit page)?`, the expression
@@ -2260,7 +2260,7 @@ For noncontiguous storage use `slice<bytes>`.
 
 ```vive
 private record PageTable pin:PagePin address count:word
-extern region page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
+extern region fn page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
 ```
 
 Here `address` points to the first `vv_bytes` descriptor. A caller
@@ -2279,8 +2279,8 @@ lend it back without copying it. These declarations require a
 
 ```vive
 private record Location<T> address:word
-extern region publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
-extern region resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
+extern region fn publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
+extern region fn resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
 ```
 
 Supply vacant, exclusively owned storage with the native size and alignment
@@ -2304,7 +2304,7 @@ private make_number(seed:&word) -> value:word
   let n:word = seed
   return n
 
-extern region fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
+extern region fn fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
 ```
 
 To measure the emitted type, including a variant, use an empty buffer
@@ -2312,7 +2312,7 @@ to select its element type. The query reads no elements and needs no
 allocation.
 
 ```vive
-extern region native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
+extern region fn native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
 
 fn storage_size<T>() -> size alignment:word
   using witness:buffer<T> = ..0
@@ -2324,9 +2324,9 @@ holding only an address does nothing to keep the allocation alive.
 Arrange for the pin or an enclosing owner to retain it.
 
 ```vive
-extern region address_of<T>(value:&T) -> address:word = location
-extern region first_byte(data:bytes) -> address:word = location
-extern region at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
+extern region fn address_of<T>(value:&T) -> address:word = location
+extern region fn first_byte(data:bytes) -> address:word = location
+extern region fn at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
 ```
 
 `address_of(&row.field)?` gives the address of that field, including
@@ -2352,7 +2352,7 @@ private append(edit log:Log, value:word)
   entry := value
   buffer.reserve log.entries 1 ?
   buffer.put log.entries entry ?
-extern region append_at(address value:word) = edit via append
+extern region fn append_at(address value:word) = edit via append
 ```
 
 **The region grant makes the caller responsible for each address.**
@@ -2625,7 +2625,7 @@ with a private token. Only the token moves when the queue grows.
 ```vive
 private record PagePin dispose c release_page page:word
 record Window<T> pin:PagePin rows:T
-extern c retain page:word = retain_page
+extern c fn retain page:word = retain_page
 
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?

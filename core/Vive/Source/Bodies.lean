@@ -103,7 +103,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
   if header.declaration.isTypedAssembly then
     ctx.requirePlain row.number row.number
     return ({state with blocks.current := some header.declaration},{})
-  if header.declaration.words.head? == some "foreign" then
+  if header.declaration.words.head? == some "extern" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
     return (state.append ds,{})
   let (body,stop) := Rows.indented row

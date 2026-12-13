@@ -62,7 +62,7 @@ private theorem Head.strip (h : Head words name sig) (marks : Visible d.header.w
 def Physical (source : List String) (p : Procedure) : Prop :=
   ∃ words, Visible source words ∧ Ordinary words p
 
-theorem physical_iff (normal : d.words.head? ≠ some "foreign") :
+theorem physical_iff (normal : d.words.head? ≠ some "extern") :
     Declaration.parseProcedure d = .ok p ↔ Physical d.header.words p := by
   rw [ordinary_iff normal]
   constructor
@@ -76,7 +76,7 @@ theorem physical_iff (normal : d.words.head? ≠ some "foreign") :
 /-- If the declaration contains the tokens of this physical line, its
     ordinary signature has exactly the grammar of those source spans.
     File indices, alias expansion and type resolution are subsequent steps. -/
-theorem parse_line_iff (normal : d.words.head? ≠ some "foreign") (at_ : LineBoundary s start stop)
+theorem parse_line_iff (normal : d.words.head? ≠ some "extern") (at_ : LineBoundary s start stop)
     (input : d.header.words = visibleHeader (lineTokens ⟨s,⟨start⟩,⟨stop⟩⟩)) :
     Declaration.parseProcedure d = .ok p ↔
       ∃ ts, Tokens s stop start ts ∧ Physical (visibleHeader (ts.map (Token.text s))) p := by

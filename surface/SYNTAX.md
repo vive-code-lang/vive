@@ -356,7 +356,7 @@ Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
 declare an optional input before `=>`.
 
 The same defaults work in C bindings. With
-`extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
+`extern c fn add(x:word step:word=1):word = add_step`, `add(x)?`
 passes both `x` and one to `add_step`. See the
 [typed provider and C client](../core/tests/integration/object_providers/README.md).
 
@@ -2802,7 +2802,7 @@ borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
 To construct directly in vacant storage, declare
-`extern region fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
+`extern region fn fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
 The `make` worker borrows `&Seed` and returns the value to store.
 On success, release it with the returned disposer after its last use.
 See the [pin example](../core/std/native-services.md#reference-counted-native-storage)
@@ -3026,7 +3026,7 @@ authority to the file that emits the operators.
 [Package example](../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
 
 When a C provider sets the rounding mode for a synchronous callback,
-declare it with `extern c noescape ambient … via handler`. The callback
+declare it with `extern c noescape ambient fn … via handler`. The callback
 and its callees must preserve that mode. Vive checks the implementation
 selected for each generic call. A strict caller gets its own controls
 back when the provider returns, even if the callback refuses.

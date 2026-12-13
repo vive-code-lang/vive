@@ -189,9 +189,9 @@ def decorate (prepared : Prepared) (h : Header) : Header :=
   {h with declaration := {h.declaration with header,peer? := prepared.peer?,wordArithmetic := prepared.mode,arithmeticColumn := prepared.column}}
 
 def asForeign (provider : Provider) (h : Header) : Header :=
-  let vis := if provider.exported then [] else ["private"]
-  let words := vis ++ ["foreign","trusted"] ++ provider.contract ++
-    ["proc",h.declaration.procedure.get!.name] ++ provider.target ++ h.declaration.header.words.drop 2
+  let vis := if h.declaration.isPrivate then ["private"] else []
+  let words := vis ++ ["extern"] ++ provider.contract ++
+    ["proc",h.declaration.procedure.get!.name,"="] ++ provider.target ++ h.declaration.words.drop 2
   {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do

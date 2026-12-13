@@ -59,9 +59,9 @@ theorem Tail.span (h : Tail path hdr s body t) : Span s t := by
   · rw [←h.2.2]; exact .advance
 
 inductive Logical (file : Option String) (marks : List String) (s : Cursor) : Entry → Cursor → Prop
-  | provider (head : Header file marks s h u) (external_ : h.declaration.words.head? = some "foreign")
+  | provider (head : Header file marks s h u) (external_ : h.declaration.words.head? = some "extern")
       (stop : (token u).text = ";") : Logical file marks s {declaration := h.declaration} (advance u)
-  | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "foreign")
+  | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "extern")
       (tail : Tail s.path h u body t) (exits : Headers.Exits h .checked "" out) :
       Logical file marks s {declaration := h.declaration,body := some ⟨{tokens := body},some out⟩} t
 
@@ -82,9 +82,9 @@ theorem Logical.span (h : Logical file marks s x t) : Span s t := by
   | procedure head _ tail => exact head.span.trans tail.span
 
 inductive Directive (file : Option String) (marks : List String) (s : Cursor) : Entry → Cursor → Prop
-  | raw (header : Directives.Directive file marks s d t) (plain : d.words.head? ≠ some "foreign") :
+  | raw (header : Directives.Directive file marks s d t) (plain : d.words.head? ≠ some "extern") :
       Directive file marks s {declaration := d} t
-  | foreign (header : Directives.Directive file marks s d t) (marker : d.words.head? = some "foreign")
+  | foreign (header : Directives.Directive file marks s d t) (marker : d.words.head? = some "extern")
       (valid : CoreSyntax.Header.Foreign d.words binding) :
       Directive file marks s {declaration := {d with procedure := some binding.procedure}} t
 

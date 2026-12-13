@@ -245,8 +245,7 @@ def atAddress (site : Source.Line) (driver target : String) (f : Source.Signatur
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
   let frame := {f with entry, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
-  let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
-                "region","edit","-","via",target] ++ d.header.words.drop 3
+  let words := ["private","extern","region","proc",driver,"=","edit","-","via",target] ++ d.header.words.drop 3
   return {d with header := {d.header with content := .text words}}
 
 /-- Forwarding a caller exit uses its success result types in order. -/

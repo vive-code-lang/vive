@@ -35,15 +35,15 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let arm := "private asm proc clear in n?:word ok n err -\n  target aarch64\n" ++
+  let arm := "asm proc clear in n?:word ok n err -\n  target aarch64\n" ++
     "  instructions value:!v1.4s\n    movi @value, #0\n    umov %[n], v1.d[0]\nend\n"
   discard <| IO.ofExcept (pair.read "clear" arm)
   discard <| IO.ofExcept (pair.prepare "clear" arm)
   let leaf ← IO.ofExcept (Vive.Source.parse arm (some "clear"))
   unless (body leaf).contains ["clobber","v1"] do throw (IO.userError "missing vector clobber")
   let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
-    "      private asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
-    "  static else\n    private asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
+    "      asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
+    "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
   for (enabled,result) in [("1","7"),("0","9")] do
     let source := choose ++ "instantiate Select " ++ enabled
     discard <| IO.ofExcept (pair.read "select" source)
@@ -112,7 +112,7 @@ end"
   xmm sse2
 static for bank isa in Banks
   static for i in ..2
-    private asm fn clear_{i} -> value:word
+    asm fn clear_{i} -> value:word
       target x86_64 cpu.{isa}
       clobber {bank}[0..2]
       |> pxor %%{bank}{i}, %%{bank}{i}
@@ -271,15 +271,17 @@ static for bank isa in Banks
   let file := "../../core/tests/integration/native_assembly/main.vive"
   let asm ← source file
   let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
+  let authored := fun (d : Vive.Source.Declaration) =>
+    {d.header with content := .text (Vive.Source.sourceHeader d.header.words)}
   let locate := Vive.Frontend.locatedLine file
-  discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
+  discard <| IO.ofExcept (reference.readAssembly (locate (authored d)) (d.body.map locate))
   let owner := "private record Page address via:word\ntype Handle = ref<Page>\n"
-  let logical := "pub extern region window(edit p:Page) -> data:mutbytes@p = address via"
-  let shared := "extern region rows(p:Handle) -> data:slice<bytes>@p = address via"
+  let logical := "pub extern region fn window(edit p:Page) -> data:mutbytes@p = address via"
+  let shared := "extern region fn rows(p:Handle) -> data:slice<bytes>@p = address via"
   for decl in [logical,shared] do
     let row := (← IO.ofExcept (Vive.Surface.Frame.Logical.header "sample" none 1 decl)).declaration
-    discard <| IO.ofExcept (reference.readProvider row.header)
-    for source in [decl,String.intercalate " " row.header.words] do
+    discard <| IO.ofExcept (reference.readProvider (authored row))
+    for source in [decl,String.intercalate " " (authored row).words] do
       discard <| IO.ofExcept (Vive.Compiler.fromSource (owner ++ source))
   if (Vive.Compiler.fromSource (owner ++ logical.replace "edit " "")).isOk then
     throwError "inferred an edit for a logical declaration"
@@ -290,8 +292,8 @@ static for bank isa in Banks
     let snapshot ← Vive.Source.load path
     for unit in ← IO.ofExcept snapshot.modules do
       for d in unit.declarations do
-        if d.words.head? == some "foreign" then
-          discard <| IO.ofExcept (reference.readProvider d.header)
+        if d.words.head? == some "extern" then
+          discard <| IO.ofExcept (reference.readProvider (authored d))
           providers := providers + 1
   if providers == 0 then throwError "missing provider headers"
   for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do

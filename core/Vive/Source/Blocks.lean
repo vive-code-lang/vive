@@ -42,7 +42,7 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : E
   let d := types.declaration {header := line}
   let s := {s with shapes := s.shapes.declare d}
   match d.words with
-  | "foreign" :: _ | "method" :: _ =>
+  | "extern" :: _ | "method" :: _ =>
     let proc ← d.parseProcedure
     return s.publish (types.declaration {d with procedure := some proc})
   | "proc" :: _ =>

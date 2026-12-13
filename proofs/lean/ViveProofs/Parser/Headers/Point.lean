@@ -9,7 +9,7 @@ open Vive.Source (Line)
 open Vive.Surface (Site Token)
 open Grammar.Lexer (Located Scan advance)
 
-def Keyword (x : Token) := x.text ∈ ["policy","fn","extern"]
+def Keyword (x : Token) := x.text ∈ ["policy","fn","extern","asm"]
 
 theorem Initial.member (h : Initial ts t) : t ∈ ts.toList := by
   rcases h with ⟨hit,_⟩|⟨_,hit⟩ <;> exact Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit)
@@ -61,19 +61,22 @@ theorem Point.column (h : Point path f n text row) : 0 < row.column ∧ row.colu
   obtain ⟨_,t,p,tail,_,_,kw,_,eq,_,_,col⟩ := h.spelling
   have len : 0 < t.text.toList.length := by
     simp only [Keyword,List.mem_cons,List.not_mem_nil,or_false] at kw
-    rcases kw with h|h|h <;> rw [h] <;> decide
+    rcases kw with h|h|h|h <;> rw [h] <;> decide
   change 0 < row.column ∧ row.column ≤ text.toList.length
   rw [eq,col]
   simp only [List.length_append]
   omega
 
 theorem Tokens.point (h : Tokens path file changed table defaults q out) (raw : Scanned path n text ts)
-    (one : '\n' ∉ text.toList) (same : ∀ x, Initial ts x → Initial changed x) :
+    (one : '\n' ∉ text.toList)
+    (same : ∀ x, Initial ts x → ∃ y, Initial changed y ∧ y.toSite = x.toSite ∧ (Keyword y → Keyword x)) :
     Point path file n text out.declaration.header := by
   obtain ⟨x,orig,_⟩ := initial raw.terminated
-  have start := (same x orig).spelled
+  obtain ⟨y,marker,site,kind⟩ := same x orig
+  have start := marker.spelled
   obtain ⟨source,row,col⟩ := h.site start
-  have kw := h.keyword start
+  rw [site] at row col
+  have kw := kind (h.keyword start)
   have ne : x.text ≠ "<eof>" := by intro e; simp [Keyword,e] at kw
   have loc : Located true (.atPosition n 1) text.toList x := by
     obtain ⟨body,eq,all⟩ := Scan.locations raw
@@ -95,6 +98,6 @@ theorem Tokens.point (h : Tokens path file changed table defaults q out) (raw : 
 theorem Source.point (h : Source path file n text table defaults q out) (one : '\n' ∉ text.toList) :
     Point path file n text out.declaration.header := by
   obtain ⟨_,scan,tokens⟩ := h
-  exact tokens.point scan one (fun _ x => x)
+  exact tokens.point scan one (fun x h => ⟨x,h,rfl,id⟩)
 
 end ViveProofs.Parser.Headers

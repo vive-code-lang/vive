@@ -71,7 +71,7 @@ def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry)
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if Vive.Source.Headers.indentedHead r.slice then
     ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
-  else if logicalHead r.slice then Logical ctx r s t entry
+  else if logicalHead r.slice && !Vive.Source.Headers.providerFrame r.slice then Logical ctx r s t entry
   else ctx.ordinary s r = .ok t ∧ entry = .skip
 
 theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
@@ -144,7 +144,8 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   split at h
   · obtain ⟨_,_,_,e⟩ := h; cases e
   split at h
-  · exact ⟨by assumption,h⟩
+  · rename_i mark
+    exact ⟨(Bool.and_eq_true_iff.mp mark).1,h⟩
   · cases h.2
 
 end ViveProofs.CoreSyntax.Headers

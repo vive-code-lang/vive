@@ -22,7 +22,7 @@ private theorem directive (h : Directive file marks s x t) (kw : Frames.Directiv
   | raw head _ => exact head.raw
   | foreign head marker _ =>
     cases head with
-    | dep _ read => cases read; change some "import" = some "foreign" at marker; simp at marker
+    | dep _ read => cases read; change some "import" = some "extern" at marker; simp at marker
     | formed other => exact (other kw).elim
 
 private theorem group (g : Group file vis b s xs t) (kw : (token s).text = "import") (next_ : (token s 1).text ≠ "(") :

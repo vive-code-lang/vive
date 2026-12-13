@@ -250,7 +250,7 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
   return {h with declaration := {d with header}}
 
 def assemblyPrefix (ts : Array Token) :=
-  ts[0]?.any (·.text == "private") && ts[1]?.any (·.text == "asm")
+  ts[0]?.any (·.text == "asm")
 
 /-- Braced modules consume the opening delimiter before reading a signature.
     Braces after the inline body marker can enclose a static expression. -/
@@ -264,7 +264,7 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) :
   let tokens ← ctx.tokens r
   checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
-  let input := if assembly then tokens.eraseIdx! 1 else tokens
+  let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size else tokens
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures
     (privateDefaults s.defaults overlays r.number) s.qualifier
   if assembly then assemblyHeader input h else pure h
@@ -303,7 +303,6 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
-  let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
   return ({s with privateTypes,calls},if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
@@ -343,14 +342,16 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let headers ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r) ctx.types.resolve
     return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts Bodies.ambientWords then
-    let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s
+    let header := ctx.line r
+    let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := header.words |
+      header.problem "expected ambient fn NAME = OPERATION"
     let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
     let frame ← Signature.parse (← Ambient.signature op)
     let frame := {frame with logical := some {success := op.outputNames}}
-    let (n,c) ← Frame.Callable.ofProcedure (ctx.line r) ⟨name,frame,false⟩
+    let (n,c) ← Frame.Callable.ofProcedure header ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if procHeads.any starts || [["foreign"],["private","foreign"],
-      ["method"],["pub","method"],["private","asm","proc"]].any starts then
+  if procHeads.any starts || [["extern"],["pub","extern"],
+      ["method"],["pub","method"],["asm","proc"]].any starts then
     let header := ctx.line r
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
@@ -369,6 +370,12 @@ def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 
+/-- A physical provider puts its target before the entry/exit clauses.
+    A typed provider binds its target after the signature. -/
+def providerFrame (row : Substring) : Bool :=
+  RowHead.begins ((RowHead.after? row "pub").getD row) ["extern"] &&
+    ((lineTokens row).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _)
+
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
@@ -384,7 +391,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let stop := Rows.endIndented slice.str r.after
     let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
-  if logicalHead slice then ctx.logical s r
+  if logicalHead slice && !providerFrame slice then ctx.logical s r
   else return (← ctx.ordinary s r,.skip)
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do

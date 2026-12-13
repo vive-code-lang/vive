@@ -890,7 +890,7 @@ Other pairs that write through a shared mutable parent must both be windows. Lit
 
 The common refusal edge must admit both the unchanged preflight state and the callee's declared refusal state. A windowed call that consumes an owner on refusal can therefore be rejected even when the equivalent whole-view call is admitted. The final `?` uses the same rule. Uncatchable faults retain the existing unwind behavior and any completed external writes. Windows are temporary call descriptors, not stored slice values or a new Surface connector.
 
-A synchronous C provider may borrow shared or exclusive byte views through a `nounwind noescape` declaration. The views stay live on both ordinary exits. Readers may overlap each other. A writable view must be disjoint from other active arguments. An out-of-bounds projection refuses before C receives the pointer. [Foreign byte inputs](#foreign-byte-inputs)
+A synchronous C provider may borrow shared or exclusive byte views through a `noescape` declaration. The views stay live on both ordinary exits. Readers may overlap each other. A writable view must be disjoint from other active arguments. An out-of-bounds projection refuses before C receives the pointer. [Foreign byte inputs](#foreign-byte-inputs)
 
 #### Packed reads and named byte fields
 
@@ -1598,19 +1598,19 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "pub" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
-storage-assembly = "private", "asm", "proc", NAME, storage-signature,
+storage-assembly = "asm", "proc", NAME, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;
 assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
 assembly-member = "clobber", { ASM-CLOBBER } | "operand", ("rm" | "scratch"), ASM-NAME, { ASM-NAME } | "|", ASM-TEXT ;
-storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
+storage-foreign = [ "pub" ], "extern", ( "c" | "vtable" ), foreign-mode, "proc", GENERIC-NAME, "=",
                   foreign-target, [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
-                | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
-                  "region", NAME, ( NAME | "1" | "-" ), [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], storage-signature ;
-foreign-target = "c", [ "." | "const:" | "address:" | "defined:" | "sizeof:" | "alignof:" ], C-SYMBOL | "vtable", NAME ;
+                | [ "pub" ], "extern", "region", "proc", GENERIC-NAME, "=", NAME, ( NAME | "1" | "-" ),
+                  [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], storage-signature ;
+foreign-target = [ "." | "const:" | "address:" | "defined:" | "sizeof:" | "alignof:" ], C-SYMBOL | NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
-foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer", "nounwind" ;
+foreign-mode = [ "threadsafe" ], [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
@@ -2160,7 +2160,7 @@ With leading exclusive children, permit selectors use the authored input order. 
 
 A framed `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...` promises that the checked lock, join and channel interactions cannot deadlock. Implementations inherit the promise from a method. The checker considers refusal, a failed launch and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Ordinary calls do not pay to explore schedules. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls) apply. The result says nothing about termination, starvation, unchecked peers or arbitrary OS waits.
 
-A worker can reach a scoped provider with the combined `threadsafe nounwind noescape` contract. Without `threadsafe` the restriction on concurrent use applies transitively. See [VC-013](#vc-013) for separate descriptor transfers.
+A worker can reach a scoped provider with the combined `threadsafe noescape` contract. Without `threadsafe` the restriction on concurrent use applies transitively. See [VC-013](#vc-013) for separate descriptor transfers.
 
 For a resolved call graph, `Checked.callPolicy_closed` proves that each permitted procedure passes the local policy and each of its callees remains permitted. The proof takes the checked call sites and local effect rules as given. It can rely on a linked worker's declared effect summary. It does not establish termination, fairness or native race freedom.
 
@@ -3145,7 +3145,7 @@ Generated Rust bindings reserve the associated name `INLINE_TEXT`. A canonical h
 
 #### Calling a C provider
 
-A typed native export can call a bodyless leaf declared as `foreign trusted nounwind proc name c symbol in ... ok ... err ...`. Prefix the declaration with `private` to restrict its callers to the declaring module. A public leaf is callable from an importing module. Each reachable leaf requires authorization for the module that declares it. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
+Bind a physical frame with `extern c proc name = symbol in ... ok ... err ...`. Use `extern c fn name(inputs) -> result:word = symbol` for a logical signature. Both forms are private by default. Prefix either with `pub` to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned `buffer<word>` values. The C function returns a `bool` selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local `uint64_t *` output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.
 
 For public word functions with multiple fresh results, `renderedExport` checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under `--value-root SYMBOL`. `renderedValue` adds the preflight of a retained nominal signature, including rejection of malformed encodings. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of *n* worker blocks agrees with between *n* and *2n* instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. [Export reader](../Vive/Compiler/ValueABI/Rendered/Artifact.lean) · [Tuple report](../Vive/Compiler/Coverage/Tuple.lean) · [Worker and public stores](../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean) · [Lexical correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Lexical.lean)
 
@@ -3178,7 +3178,7 @@ hint except `outptr<T>` and `outmember<T,field>` consumes one live input.
 `arg` and omitted trailing hints preserve the usual C argument types. `fnptr<T>` casts a word through
 `uintptr_t` to the function pointer typedef `T` supplied by the header.
 
-With `noescape`, the combination `c callback via PROC abi void<ptr<T>>`
+With `noescape`, the combination `= callback via PROC abi void<ptr<T>>`
 defines a stateless callback getter. The getter has one fresh word result.
 `PROC` is concrete, receives one retained word and has no outputs or
 protocol grants. The native worker returns the address of a private
@@ -3208,13 +3208,13 @@ require the ordinary grant for their declaring module.
 
 A [header read](../design/packages.md#read-a-member-or-constant-from-a-c-header)
 joins an operation prefix and a single C identifier in one physical target.
-`c .member` requires `noescape`, one retained word input and a single
+`= .member` requires `noescape`, one retained word input and a single
 `ptr<T>` or `cptr<T>` hint naming the C record type. A null receiver
 refuses. The host must supply a valid object at every other address.
-`c const:NAME` reads the named value. Both forms use `value` for a scalar
-or `nullable` or `nonnull` for a pointer. `c address:NAME` takes the address
-and requires a pointer result. `c defined:NAME` tests macro presence.
-`c sizeof:Type` and `c alignof:Type` obtain the size and alignment in bytes.
+`= const:NAME` reads the named value. Both forms use `value` for a scalar
+or `nullable` or `nonnull` for a pointer. `= address:NAME` takes the address
+and requires a pointer result. `= defined:NAME` tests macro presence.
+`= sizeof:Type` and `= alignof:Type` obtain the size and alignment in bytes.
 All three use `value` with a word, or a boolean for macro presence. Only the member form takes an input.
 These operations require the same declaring-module grant as a call and
 publish one fresh result on success. The native compiler resolves the name
@@ -3302,18 +3302,18 @@ The checker and native wrapper share the declared-exit occupancy predicate. `For
 
 ##### Borrowing a native allocation
 
-The target `region layout -` retains a `ref<buffer<E>>` on both
+The target `extern region proc layout_of = layout -` retains a `ref<buffer<E>>` on both
 exits and publishes the size and alignment of the emitted native
 element type as two fresh words on success.
 
-A `region ADDRESS 1` target lends a single initialized object as
+An `extern region proc borrow = ADDRESS 1` target lends a single initialized object as
 `ref<E>` from a retained shared owner. `ADDRESS` names a word field
-under the same ownership rules as a range. `region location -`
+under the same ownership rules as a range. `extern region proc locate = location -`
 either returns the object address of a shared reference or the data
 pointer of a shared byte view, or accepts a retained shared anchor
 and an address word to lend a fresh reference rooted at the anchor.
 
-`region initialize -` takes an address word and a mobile value with
+`extern region proc init = initialize -` takes an address word and a mobile value with
 an implicit disposer. Success moves the value into vacant native
 storage and returns a `void (*)(void *)` disposer address. Refusal
 preserves the value. An object read or initialization refuses a null,
@@ -3322,7 +3322,7 @@ covers the allocation, type, access and lifetime. The provider must
 call the disposer once before releasing the storage. Raw addresses
 have no lifetime tracking.
 
-`region construct - via WORKER` initializes vacant storage from a
+`extern region proc make = construct - via WORKER` initializes vacant storage from a
 shared seed. The worker borrows that seed on both exits and has one
 fresh success result. The result must be mobile and have an implicit
 disposer. The adapter validates the address before calling the worker
@@ -3330,7 +3330,7 @@ and uses it as the result slot. Only success creates a resident and
 returns its disposer. The grant must keep the location exclusively
 available and disjoint from the seed for the entire call.
 
-`region edit - via WORKER` edits initialized storage. Both worker forms
+`extern region proc update = edit - via WORKER` edits initialized storage. Both worker forms
 run synchronously and cannot bind a capture prefix.
 One or more live address words supply mobile, nonscalar edits at the same
 positions. Those edits remain live on both ordinary exits. All other
@@ -3340,7 +3340,7 @@ initialized and mutually exclusive addresses. A negative worker reply
 means the worker has unwound. Before propagating it, the adapter restores
 a structural empty value at each addressed position.
 
-A `region ADDRESS EXTENT` target names two distinct `word` fields of
+An `extern region proc borrow = ADDRESS EXTENT` target names two distinct `word` fields of
 a private noncopyable record defined in the same module. It cannot
 use a variant, anchored or paired record. The frame retains the
 owner on both exits and lends a fresh range on success only.
@@ -3388,8 +3388,8 @@ C or C++ caller must uphold the same lifetime and access rules.
 A nongeneric declaration can borrow bytes for one synchronous provider call.
 
 ```text
-private foreign trusted nounwind noescape proc read c foreign_read in data:bytes mode:word out?:word ok = out err =
-private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbytes mode:word count?:word ok = count err =
+extern c noescape proc read = foreign_read in data:bytes mode:word out?:word ok = out err =
+extern c noescape proc fill = foreign_fill in dst:mutbytes mode:word count?:word ok = count err =
 ```
 
 The declaration has no body. Each `bytes` or `mutbytes` formal must be live on entry, success and refusal. Other formals obey the C object and loan rules in VC-013. Native C passes the selected address in the original storage and its byte length, in declaration order. A reader receives `const uint8_t *`. A writer receives `uint8_t *`. Read-only ranges may overlap. A writable range must be disjoint from every other active range. An empty range may have a null data pointer. Word outputs use the existing exit-specific staging rules. Native emission requires the host's grant for the declaring module.
@@ -3404,7 +3404,7 @@ A live word-buffer input must be absent on success and live on refusal. Native C
 
 `Foreign.word_buffer_exits` connects admission to the two exit occupancies. `Foreign.buffer_output_publication` establishes that the wrapper's staging selector includes an initially vacant word buffer exactly on success. These results constrain the checked call. The real pipe fixture separately observes the worker's read address, successful join and returned backing. [Provider and physical controls](../bench/foreign/owned-buffer/README.md)
 
-A `foreign trusted threadsafe nounwind` declaration promises that concurrent calls are valid and preserve the calling worker’s cancellation state. A `transfer nounwind` declaration makes the same promises and can transport arbitrary mobile elements as whole buffer descriptors. It may declare one element parameter or use a concrete common element type. At least one parameter must be a buffer. All buffer slots must have the same element type, and all remaining slots must be words. Each buffer changes occupancy on success and retains its incoming occupancy on refusal. The provider must move the descriptor as declared without inspecting, mutating or destroying its elements. Live descriptors pass by value. Vacant output descriptors are staged and published only on success. Two specializations can share one C symbol when their ordered ABI shapes agree. [Buffer transfer rules](../Vive/Core/Foreign/Profile.lean) · [Output publication proof](../Vive/Core/Foreign/Publication.lean) · [Two specializations in one export](../bench/concurrency/mobile-buffer/mixed.vive)
+An `extern c threadsafe` declaration promises that concurrent calls are valid and preserve the calling worker’s cancellation state. An `extern c transfer` declaration makes the same promises and can transport arbitrary mobile elements as whole buffer descriptors. It may declare one element parameter or use a concrete common element type. At least one parameter must be a buffer. All buffer slots must have the same element type, and all remaining slots must be words. Each buffer changes occupancy on success and retains its incoming occupancy on refusal. The provider must move the descriptor as declared without inspecting, mutating or destroying its elements. Live descriptors pass by value. Vacant output descriptors are staged and published only on success. Two specializations can share one C symbol when their ordered ABI shapes agree. [Buffer transfer rules](../Vive/Core/Foreign/Profile.lean) · [Output publication proof](../Vive/Core/Foreign/Publication.lean) · [Two specializations in one export](../bench/concurrency/mobile-buffer/mixed.vive)
 
 A reachable joined procedure currently requires the scalar or borrowed native entry with its protected join. An owning-host export that reaches a join is refused pending an owning-host cancellation-custody contract. Lowering an immutable word to a private by-value parameter does not change either source exit. [Native boundary checks](../bench/concurrency/owned-channel/boundaries.py)
 
@@ -3421,9 +3421,9 @@ driver’s permission. C supplies the callback parameters that follow the prefix
 
 The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. [Callback clients](../tests/integration/foreign_callback/README.md)
 
-The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounwind noescape` combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.
+Write `= SYMBOL via TARGET` before the physical frame. `threadsafe noescape` combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.
 
-A driver marked `nounwind noescape default_fp` must bind a scoped
+A driver marked `noescape default_fp` must bind a scoped
 callback. The trusted driver must install default floating-point controls
 before each invocation and restore the caller’s environment on return.
 A requirement for default controls propagates along paths that do not
@@ -3433,13 +3433,13 @@ arithmetic, each synchronous provider call restores its controls. Otherwise
 successive provider calls may observe each other’s changes. Apply this rule
 independently at each nested driver.
 
-A driver marked `nounwind noescape saved_fp` starts each callback with
+A driver marked `noescape saved_fp` starts each callback with
 the caller's controls and restores those controls on return, retaining
 accrued exception flags. The callback determines protection inside
 its scope as for `default_fp`. Its deterministic arithmetic requirement
 still propagates to the caller.
 
-A driver marked `nounwind noescape ambient` must bind a callback. Each
+A driver marked `noescape ambient` must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point
 controls. A `threadsafe` driver can also lend those controls. The selected
 callback graph can read and write its views and perform ambient arithmetic.
@@ -3507,7 +3507,7 @@ admission succeeded. [Borrowed root32](../bench/ieee/sqrt.vive);
 
 ##### Declaring ambient operations
 
-A private ambient instruction observes the native calling thread’s floating-point environment. Declare it with `private ambient NAME OP`, using an `f32.` or `f64.` prefix for the precision. The operations `add`, `sub`, `mul`, `div`, `sqrt` and `rint` produce results in the active rounding mode. `fma` rounds the exact product and sum once. The comparisons `eq`, `ne`, `lt`, `le`, `gt` and `ge` apply the corresponding native comparison and return a word, zero or one. Successful arithmetic may set sticky flags. Enabled native exceptions may trap.
+A private ambient instruction observes the native calling thread’s floating-point environment. Declare it with `ambient fn NAME = OP`, using an `f32.` or `f64.` prefix for the precision. The operations `add`, `sub`, `mul`, `div`, `sqrt` and `rint` produce results in the active rounding mode. `fma` rounds the exact product and sum once. The comparisons `eq`, `ne`, `lt`, `le`, `gt` and `ge` apply the corresponding native comparison and return a word, zero or one. Successful arithmetic may set sticky flags. Enabled native exceptions may trap.
 
 A logical `with ambient` block selects a private leaf for each concrete floating binary arithmetic operator and comparison. The containing file supplies the ambient grant. Nested control flow uses the selected mode, and a callee uses its own declaration’s mode. [Surface operator scope](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
@@ -3517,7 +3517,7 @@ Signed and unsigned 32-bit conversions are available for both floating precision
 
 Core raw declarations and logical-frame headers share the checked
 `Vive.Source.Ambient` operation parser and typed signature. After
-`private ambient add f64.add`, a logical frame may write `x = add(x,y)?`
+`ambient fn add = f64.add`, a logical frame may write `x = add(x,y)?`
 using the ordinary checked assignment/call and refusal-propagation path instead
 of an explicit `invoke`. This header convenience retains input occupancy,
 module-origin grants and existing floating-policy limits. It grants no new
@@ -3568,7 +3568,7 @@ public word/status ABI and declaring-module grants are unchanged.
 
 ##### Writing floating-point expressions
 
-`private ambient mix f64.expr x0*x1 + x2*x3` declares a private operation with four binary64 inputs and a fresh binary64 result. The operands `x0`, `x1`, … form a consecutive sequence and may repeat. Expressions support parentheses, unary minus and the four arithmetic operators with ordinary precedence and left associativity. `bits(N)` embeds the exact binary32/64 representation, with `0 <= N < 2^32` or `2^64` respectively; arithmetic retains the existing NaN-payload limitations. `select(left CMP right, yes, no)` accepts the six floating comparisons and evaluates only the selected result arm after the comparison. Positional inputs across the complete expression remain consecutive. The native compiler emits one expression and uses the target compiler’s contraction setting for that expression. `mul_add` names the expression `x0*x1+x2`. Separate arithmetic instructions round separately.
+`ambient fn mix = f64.expr x0*x1 + x2*x3` declares a private operation with four binary64 inputs and a fresh binary64 result. The operands `x0`, `x1`, … form a consecutive sequence and may repeat. Expressions support parentheses, unary minus and the four arithmetic operators with ordinary precedence and left associativity. `bits(N)` embeds the exact binary32/64 representation, with `0 <= N < 2^32` or `2^64` respectively; arithmetic retains the existing NaN-payload limitations. `select(left CMP right, yes, no)` accepts the six floating comparisons and evaluates only the selected result arm after the comparison. Positional inputs across the complete expression remain consecutive. The native compiler emits one expression and uses the target compiler’s contraction setting for that expression. `mul_add` names the expression `x0*x1+x2`. Separate arithmetic instructions round separately.
 
 The formula functions `ldexp` and `scalbn` take a floating first operand and a
 canonical sign-extended signed 32-bit exponent word. The exponent does not pass
@@ -3607,7 +3607,7 @@ of the enclosing checked worker. Ambient floating inputs stay live on both
 ordinary exits. A local include restores the enclosing compiler's settings.
 
 A `native_expr` may group several typed results. For example,
-`private ambient phase f32.native_expr [cos(x0), sin(x0)]` accepts one
+`ambient fn phase = f32.native_expr [cos(x0), sin(x0)]` accepts one
 binary32 angle. `invoke phase angle cosine sine ?` fills the two fresh results
 in that order. Formulas share one signature. An input can occur in only one
 formula as long as the complete group uses consecutive input indices and every
@@ -3634,13 +3634,13 @@ raise different exception flags on a quiet NaN.
 optimize a floating expression in the surrounding loop, including contraction
 under the selected compiler settings. The formula may combine inputs of
 different types through explicit conversions. In
-`private ambient scale f32.region_expr x0 * from_i32(x1)`, the first input
+`ambient fn scale = f32.region_expr x0 * from_i32(x1)`, the first input
 is binary32 and the second is a Core word carrying a sign-extended 32-bit
 integer. The conversion uses the formula's precision. The other conversions
 are `from_u32`, `from_i64`, `from_u64`, `from_f32` and `from_f64`.
 [Mixed inputs and checked widths](../tests/integration/ambient_region/integers.vive)
 
-`private ambient energy f64.region_expr ordered x0 + x1*x1` requests
+`ambient fn energy = f64.region_expr ordered x0 + x1*x1` requests
 iteration order for a recurrence through the expression. For example, each
 iteration can add the square of a sample to the running sum. The planner
 tracks dependencies through loop parameters and through stores that can
@@ -3670,7 +3670,7 @@ floating environment and library determine the target behavior.
 [Region planner](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean)
 
 A single comparison can produce a word during the data pass. For example,
-`private ambient below f32.region_expr x0 < x1` produces 1 when the first
+`ambient fn below = f32.region_expr x0 < x1` produces 1 when the first
 sample is less than the second and 0 otherwise. Both precisions support
 `==`, `!=`, `<`, `<=`, `>` and `>=` at the root of the expression.
 Operands can combine inputs, bit constants and explicit input conversions
@@ -3707,14 +3707,14 @@ A private assembly procedure with no parameters or results can serve as a capabi
 
 In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. An `ARM-FEATURE` is an `ASM-NAME` or three dot-separated names `MACRO.FLAG.EXTENSION`. `FLAG` starts with `HWCAP_` or `HWCAP2_` followed by a nonempty suffix. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
-A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
+A Core source module may declare a private instruction leaf with `asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
 A typed header derives these exits from the named inputs and fresh results.
-For example, `private asm fn load src:bytes -> value:word` retains `src`
+For example, `asm fn load src:bytes -> value:word` retains `src`
 on both exits and publishes `value` on success. Write `edit dst:mutbytes`
 for a writable view. Input groups, `places`, and a named `signature`
 follow ordinary `fn` syntax. The declaration ends with `end` after its
-target blocks. Use `private asm proc` for an explicit frame.
+target blocks. Use `asm proc` for an explicit frame.
 
 An `instructions` block spells one or more `|` members. Each
 line is indented past the header. Blank lines and whole-line `#` comments
@@ -3778,7 +3778,7 @@ compiler checks register names on the selected target.
 For `rows:slice<T>`, `%[rows]` is the base address and `%[rows_len]` counts elements. Each element must be an immutable byte descriptor or a plain C object. Assembly must honor the element layout, extent and read-only loan. A word field interpreted as an address gives no guarantee about the referenced storage. [Typed and segmented inputs](../tests/integration/native_assembly/segments.vive)
 
 ```text
-private asm proc swap_word in x:word y?:word ok = y err =
+asm proc swap_word in x:word y?:word ok = y err =
   target x86_64
   | movq %[x], %[y]
   | bswapq %[y]
@@ -4538,7 +4538,7 @@ The fresh sparse-storage certificate concerns admission at existing `slots.put` 
 
 The [reference machine](../Vive/Core/Reference/Machine/Execution.lean) executes the checked graph. A [host driver](../Vive/Core/Reference/Host.lean) supplies initial slots and observes the result.
 
-The [foreign word-return model](../Vive/Core/ForeignWords.lean) constructs the Core slots for either ordinary word-ABI completion. The host chooses status, staged words and external effects. `staged_word` relates populated originally vacant slots to the existing selected write list; `returned_input` and `caller_input` preserve each retained input and restore the complete caller slot for repeated occurrences. These are conditional return-projection results, not execution of arbitrary C providers. Ordinary and opaque reference execution still reject reachable foreign leaves; provider initialization, ABI, nounwind and external effects remain trusted.
+The [foreign word-return model](../Vive/Core/ForeignWords.lean) constructs the Core slots for either ordinary word-ABI completion. The host chooses status, staged words and external effects. `staged_word` relates populated originally vacant slots to the existing selected write list; `returned_input` and `caller_input` preserve each retained input and restore the complete caller slot for repeated occurrences. These are conditional return-projection results, not execution of arbitrary C providers. Ordinary and opaque reference execution still reject reachable foreign leaves; provider initialization, ABI, normal return and external effects remain trusted.
 
 The privileged `runOpaqueObserved` reference entry accepts logical opaque identities and custody tokens, checks entry occupancy and records logical drops. It does not interpret Rust object bytes, authenticate host grants or prove that a native allocator/destructor implements those receipts. The owning-host component checks in VC-013 remain finite integration evidence, not a C/Rust refinement or terminal-protocol theorem.
 

@@ -681,9 +681,9 @@ Templates keep their source locations and expand in the caller’s scope.
 The package manifest still selects the files that publish templates to
 dependent packages.
 
-A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
+A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c fn parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. Use `proc` in place of `fn` to position a vacant argument among the live inputs. The ABI preserves that order. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
-In `extern c add(x:word step:word=1) -> word = add_step`, the outer
+In `extern c fn add(x:word step:word=1):word = add_step`, the outer
 `=` binds the C symbol. A logical call `add(x)?` supplies one for
 `step`. The C function still receives both inputs and the result pointer.
 See the [typed provider example](../../core/tests/integration/object_providers/README.md).
@@ -700,7 +700,7 @@ procedure and nominal lookups that can affect the choice.
 To call a function or macro in a granted header, put its
 [return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 after the symbol and before any effect clause. For example,
-`extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
+`extern c noescape fn locate(data:bytes) -> key:word = key_at(const char*) nonnull`
 passes a pointer and a byte count. A null result refuses.
 Write hints in C argument order. Use `_` or omit trailing hints
 to pass the corresponding inputs unchanged. A byte view with
@@ -752,7 +752,7 @@ whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md
 for the allowed input, result and refusal shapes.
 
 A stateless callback getter has one fresh word result and the form
-`extern c noescape action() -> ptr:word = callback(Key*) void via advance`.
+`extern c noescape fn action() -> ptr:word = callback(Key*) void via advance`.
 It returns the address of a private `void (*)(Key *)` entry. Each invocation
 passes the pointer as a word to `advance` and discards its checked status.
 For a C call taking a callback address, `fn:Action` casts the word
@@ -850,7 +850,7 @@ A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bu
 
 ```vive
 places: word
-pub extern c select_vps job id -> present base layers = ff_hsei_select_vps
+pub extern c fn select_vps job id -> present base layers = ff_hsei_select_vps
 ```
 
 In an importing module, `present, first, last = select_vps(job, id)?`
@@ -1439,7 +1439,7 @@ Ordinary and ambient operations around it retain their own policies.
 ### Construct a native object at its address
 
 With a [region grant](../../core/design/packages.md#keep-one-value-at-a-stable-address),
-`extern region … = initialize via producer` constructs the result at
+`extern region fn … = initialize via producer` constructs the result at
 the supplied address. The producer borrows one seed and returns a
 fresh mobile value with an implicit disposer. The location must be
 vacant, exclusive and disjoint from the seed. Success returns the
@@ -1451,7 +1451,7 @@ disposer. On refusal or fault there is no resident to dispose of.
 The caller grants exclusive access to an initialized, aligned `T` for the
 duration of the block. The declaring module must have a native region grant.
 The compiler lifts the body to a worker taking `edit item:T` and the
-enclosing places it uses. A private `extern region … = edit via` adapter
+enclosing places it uses. A private `extern region fn … = edit via` adapter
 passes the original storage pointer to that worker. Named outputs, captures
 and refusals follow the indexed edit rules. The original owner retains
 its payload across both ordinary exits. A terminal fault destroys
@@ -2574,7 +2574,7 @@ Block comments in template declarations, tables and bodies can contain apparent 
 
 For an indented declaration template, the first content row determines the indentation. A left-margin `#` or `//` comment between indented members belongs to the template. A trailing comment before the next module-level declaration retains its original site. [Template extent](../../proofs/lean/ViveProofs/Parser/Family/Block/Read.lean)
 
-A static declaration template can bind the precision in `private ambient scale_{p} p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
+A static declaration template can bind the precision in `ambient fn scale_{p} = p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
 
 `static for shift in [4,2,1]` instantiates a scoped body for each listed literal or named place. A statement such as `drop key, pair, needle` releases its places in the written order.
 
@@ -4313,7 +4313,7 @@ depends on which source form supplies the expression.
 A private ambient operation can use the native caller's rounding mode,
 sticky flags or contraction settings. Declare it in the module and grant
 that module when exporting the native entry. For example,
-`private ambient dot f32.expr x0*x1 + x2*x3` takes four binary32 inputs.
+`ambient fn dot = f32.expr x0*x1 + x2*x3` takes four binary32 inputs.
 Call it with `invoke dot a b c d result ?`. Logical headers use the Core
 `Source.Ambient` parser and can also use a checked call such as
 `x = add(x,y)?` after declaring the operation. The caller must satisfy
@@ -4321,16 +4321,16 @@ the usual input occupancy, origin and grant requirements.
 
 | Operation | Inputs and results |
 | --- | --- |
-| `private ambient phase f32.native_expr [cos(x0), sin(x0)]` | `invoke phase angle cosine sine ?` publishes both results on success. A predicate returns a word and can share a result list with a float, as in `[x0 < x1, x0*x1]`. |
+| `ambient fn phase = f32.native_expr [cos(x0), sin(x0)]` | `invoke phase angle cosine sine ?` publishes both results on success. A predicate returns a word and can share a result list with a float, as in `[x0 < x1, x0*x1]`. |
 | `from_i32(xN)`, `from_u32(xN)`, `from_i64(xN)`, `from_u64(xN)`, `from_f32(xN)`, `from_f64(xN)` | Each consecutive index has one source kind. Integer arguments travel as words. The worker checks 32-bit inputs before conversion, including canonical sign extension for signed values. The exponent for native `ldexp` and `scalbn` uses this signed 32-bit representation. |
-| `private ambient widen f32.from_f16_bits` and `private ambient narrow f32.to_f16_bits` | Convert between an unsigned IEEE binary16 encoding carried in a word and an `f32`. The `native_from_f16_bits` and `native_to_f16_bits` forms select the driver's ordinary floating policy. |
+| `ambient fn widen = f32.from_f16_bits` and `ambient fn narrow = f32.to_f16_bits` | Convert between an unsigned IEEE binary16 encoding carried in a word and an `f32`. The `native_from_f16_bits` and `native_to_f16_bits` forms select the driver's ordinary floating policy. |
 | `ambient_f32_trunc_u32`, `ambient_f64_trunc_u32`, `ambient_f32_trunc_u64`, `ambient_f64_trunc_u64` | Return an unsigned word when the integer part fits the selected width. Refusal occurs before native conversion, preserving the flags and leaving the result vacant. |
 
 Ambient formulas also support exact `bits` constants, conditional selection
 and admitted native math names. `call_expr` and `native_expr` select a
 private scalar calling policy. `region_expr` uses a native loop when
 its geometry passes preflight and falls back to the original worker
-otherwise. A single comparison such as `private ambient below f32.region_expr x0 < x1`
+otherwise. A single comparison such as `ambient fn below = f32.region_expr x0 < x1`
 can supply a word in the data pass, 1 for true and 0 for false. If a
 preflight decision depends on that word, the planner selects the ordinary
 worker. See [native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
@@ -7668,7 +7668,7 @@ The application supplies C member paths at export time. Each selection uses its 
 ### Borrow a native allocation
 
 In the module defining a private noncopyable record, declare
-`extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent`.
+`extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent`.
 The final names select distinct `word` fields of the record. Add
 `pub` to make the loan available to callers in other modules.
 The owner stays live on both exits. Only success produces a view.
@@ -7707,7 +7707,7 @@ A granted C provider can receive fixed scalars, inline arrays and public C produ
 
 The provider must honor layout, valid representations, writable extents, aliasing, retention and the non-unwinding contract. For a `noescape` provider, an initialized `ref<T>` with a C object representation crosses as a const pointer. A `slice<T>` also supplies the element count. Byte descriptors supply the byte count. Borrowed inputs remain live on both exits. Concurrent calls additionally require `threadsafe`. In a logical declaration, `extern c threadsafe noescape` lets a worker lend initialized bytes for the call. One immutable Core `bytes` input can supply two joined workers or two read parameters of a single worker. Each read has its own logical capture. Writable views and owners require exclusive access. [Worker example](../../core/spec/examples/worker-shared-bytes.vive)
 
-Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
+Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape fn walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
 Use `via add_weight(weights, dst)` to bind the named leading parameters to the opaque
 context in declaration order. The first parameter may also be a borrowed byte view or
@@ -7814,7 +7814,7 @@ floating-point controls before executing either operation. See the
 
 A status-only Core C export in the default pointer ABI returns `bool` without result pointers and spells an empty parameter list `(void)`. Preflight checks the views, and each exit follows its declared write and refusal rules. Surface scalar exports publish scalar words or a tag and payload. The optional Core C11 struct carrier places its call status alongside the word results. A successful call can carry a Surface `Err`. Check the call status before interpreting the outcome tag. [Core host results](../../core/bench/host-results/README.md)
 
-**Calling a Core assembly leaf.** Use `private asm fn` with ordinary typed inputs and results. A leaf can provide several implementations
+**Calling a Core assembly leaf.** Use `asm fn` with ordinary typed inputs and results. A leaf can provide several implementations
 of one checked frame. For example, `target x86_64 cpu.avx512f cpu.avx512cd`
 requires both features at runtime. The first matching alternative in source
 order runs. If none qualifies, the leaf refuses and the caller can take a
@@ -7954,7 +7954,7 @@ To supply a fresh loan to a bound worker, list the public name of the flat borro
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Byte-prefix scans reserve `vv_byte_mismatch` and `vv_byte_word_mismatch`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
-**Native arithmetic.** A framed declaration such as `private ambient scale f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `private ambient energy f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
+**Native arithmetic.** A framed declaration such as `ambient fn scale = f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `ambient fn energy = f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
 
 Private `lrint` and `llrint` expressions return integers under the native rounding environment and target C widths. Core's native module selection and private typed assembly require authority from the declaring module. These are Core target capabilities. [Target admission](../../core/spec/SPEC.md#vc-013)
 

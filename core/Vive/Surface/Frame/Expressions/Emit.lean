@@ -98,7 +98,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (output : String
   unless ty == "f32" || ty == "f64" do
     problem (site.token op) "ambient operators require concrete f32 or f64 operands"
   let worker ← internWorker .ambient (ty ++ "_" ++ op) fun name st => do
-    let header := ["private","ambient",name.stem,ty ++ "." ++ op]
+    let header := ["private","ambient","fn",name.stem,"=",ty ++ "." ++ op]
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
   let result ← resultSlot site output
   emit site (["call",worker.stem] ++ args ++ [result,"?"])

@@ -43,7 +43,7 @@ theorem copied (row : String) : begins row.toSubstring words ↔ Phrase row.toLi
   rw [←sub,begins_iff src]
 
 def Logical (raw : List Char) :=
-  ∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]],
+  ∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["asm","fn"]],
     Phrase raw phrase
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
