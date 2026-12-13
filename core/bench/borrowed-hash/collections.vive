@@ -1,11 +1,11 @@
-import ../../std/owned_hash_map.vive
-import ../../std/owned_hash_set.vive
+import std.owned_hash_map (HashMap, map_get, map_get_key_value, map_init, map_insert_if_absent)
+import std.owned_hash_set (HashSet, set_get, set_init, set_insert_if_absent)
 
-record ReadKey rank:word adjust:word words:owner
+pub record ReadKey rank:word adjust:word words:owner
 
 # Ranks 0 and 1 fold to the same FNV state after adjust. The remaining
 # identical owner field preserves the collision through the final mixer.
-private proc make_read_key in rank:word key?:ReadKey ok rank key err rank
+proc make_read_key in rank:word key?:ReadKey ok rank key err rank
   locals adjust:word k:word data:owner
   select.eq adjust rank 1 1099511628275 0
   owner.from data 17 else refused
@@ -16,7 +16,7 @@ refused:
   return err
 end
 
-private proc read_key in key:ref<ReadKey> h:word ok = err =
+proc read_key in key:ref<ReadKey> h:word ok = err =
   locals rank:ref<word> data:ref<owner> x:word
   ref.field rank key rank
   ref.word x rank
@@ -34,7 +34,7 @@ empty:
   return err
 end
 
-private proc read_value in data:ref<owner> h:word ok = err =
+proc read_value in data:ref<owner> h:word ok = err =
   locals x:word
   ref.load x data 0 else empty
   mul h h 33
@@ -47,7 +47,7 @@ empty:
   return err
 end
 
-proc read_map in n:word target:word result?:word ok n target result err n target
+pub proc read_map in n:word target:word result?:word ok n target result err n target
   locals table:HashMap<ReadKey,owner> k:ReadKey v:owner query:ReadKey view:ref<HashMap<ReadKey,owner>> needle:ref<ReadKey> stored:ref<ReadKey> value:ref<owner> again:ref<owner> i:word x:word inserted:word
   call map_init<ReadKey,owner> table n else refused
   set i 0
@@ -98,7 +98,7 @@ refused:
   return err
 end
 
-proc read_set in n:word target:word result?:word ok n target result err n target
+pub proc read_set in n:word target:word result?:word ok n target result err n target
   locals table:HashSet<ReadKey> k:ReadKey query:ReadKey view:ref<HashSet<ReadKey>> needle:ref<ReadKey> stored:ref<ReadKey> again:ref<ReadKey> i:word inserted:word
   call set_init<ReadKey> table n else refused
   set i 0

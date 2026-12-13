@@ -1,13 +1,13 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapIntoIter, MapDisjoint, map_disjoint_close, map_drop, map_get_disjoint_mut, map_init, map_insert_if_absent, map_into_iter, map_into_next)
 
-private proc payload in tag:word out?:owner ok = out err =
+proc payload in tag:word out?:owner ok = out err =
   locals tail:word
   xor tail tag 90
   owner.from out tag tail ?
   return ok
 end
 
-private proc fill in n:word reverse:word map?:HashMap<owner,owner> ok = map err =
+proc fill in n:word reverse:word map?:HashMap<owner,owner> ok = map err =
   locals i:word rank:word tag:word key:owner value:owner fresh:word
   call map_init<owner,owner> map n ?
   set i 0
@@ -41,7 +41,7 @@ fail:
   return err
 end
 
-private proc keys in width:word code:word list?:buffer<owner> ok = list err =
+proc keys in width:word code:word list?:buffer<owner> ok = list err =
   locals i:word shift:word rank:word tag:word key:owner
   buffer.init list width ?
   set i 0
@@ -64,7 +64,7 @@ bad:
   return err
 end
 
-private proc selected in values:slots<owner> width:word code:word mask:word ok = err =
+proc selected in values:slots<owner> width:word code:word mask:word ok = err =
   locals i:word shift:word rank:word expected:word actual:word bit:word view:ref<owner>
   set i 0
 next:
@@ -90,7 +90,7 @@ fail:
   return err
 end
 
-private proc original_pairs in map:HashMap<owner,owner> n:word ok n err n
+proc original_pairs in map:HashMap<owner,owner> n:word ok n err n
   locals iter:HashMapIntoIter<owner,owner> key:owner val:owner a:word b:word expected:word count:word
   call map_into_iter<owner,owner> map iter else bad_map
   set count 0
@@ -119,7 +119,7 @@ fail:
   return err
 end
 
-proc owned_key_image in n:word reverse:word width:word code:word result?:word ok = result err =
+pub proc owned_key_image in n:word reverse:word width:word code:word result?:word ok = result err =
   locals map:HashMap<owner,owner> list:buffer<owner> queries:slice<owner> held:MapDisjoint<owner,owner> values:slots<owner> mask:word
   call fill n reverse map ?
   call keys width code list else bad_map

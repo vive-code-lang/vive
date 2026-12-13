@@ -1,12 +1,12 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, MapDisjoint, map_disjoint_close, map_drop, map_get_disjoint_mut, map_init, map_insert_if_absent, map_release_empty, map_remove)
 
-private proc key_of in rank:word key?:word ok = key err =
+proc key_of in rank:word key?:word ok = key err =
   mul key rank 41
   sub key key 1
   return ok
 end
 
-private proc fixture in n:word reverse:word map?:HashMap<word,owner> ok = map err =
+proc fixture in n:word reverse:word map?:HashMap<word,owner> ok = map err =
   locals i:word rank:word key:word value:owner tag:word check:word inserted:word
   call map_init<word,owner> map n ?
   set i 0
@@ -38,7 +38,7 @@ fail:
   return err
 end
 
-private proc make_queries in width:word code:word root?:buffer<word> ok = root err =
+proc make_queries in width:word code:word root?:buffer<word> ok = root err =
   locals i:word shift:word rank:word key:word
   buffer.init root width ?
   set i 0
@@ -59,7 +59,7 @@ bad:
 end
 
 # The two original owners coexist outside the projection before either returns.
-private proc swap_pair in values:slots<owner> ok = err =
+proc swap_pair in values:slots<owner> ok = err =
   locals a:owner b:owner
   slots.take values 0 a else done
   slots.take values 1 b else restore
@@ -76,7 +76,7 @@ end
 
 # Refuse a missing returned value or a return with the same number of values
 # at the wrong positions. Then correct the projection and use the same batch.
-private proc refused_shape in held:MapDisjoint<word,owner> values:slots<owner> width:word which:word checked:word ok = err =
+proc refused_shape in held:MapDisjoint<word,owner> values:slots<owner> width:word which:word checked:word ok = err =
   locals item:owner unexpected:HashMap<word,owner> i:word hole:word
   set i 0
 find:
@@ -121,7 +121,7 @@ stopped:
   fault
 end
 
-private proc visit in values:slots<owner> width:word mode:word image:owner ok = err =
+proc visit in values:slots<owner> width:word mode:word image:owner ok = err =
   locals i:word tag:word check:word fresh:owner item:owner at:word
   set i 0
 next:
@@ -157,7 +157,7 @@ broken:
   return err
 end
 
-private proc final_values in map:HashMap<word,owner> n:word width:word image:owner ok n width image err n width image
+proc final_values in map:HashMap<word,owner> n:word width:word image:owner ok n width image err n width image
   locals i:word key:word item:owner tag:word check:word other:word at:word
   set i 0
 next:
@@ -187,7 +187,7 @@ fail:
   return err
 end
 
-private proc batch_history in n:word reverse:word width:word code:word mode:word image?:owner ok = image err =
+proc batch_history in n:word reverse:word width:word code:word mode:word image?:owner ok = image err =
   locals map:HashMap<word,owner> root:buffer<word> queries:slice<word> held:MapDisjoint<word,owner> values:slots<owner> checked:word matched:word length:word
   call fixture n reverse map ?
   call make_queries width code root else bad_map
@@ -236,7 +236,7 @@ fail:
   return err
 end
 
-proc disjoint_image in n:word reverse:word width:word code:word mode:word out:mutbytes written?:word ok = written err =
+pub proc disjoint_image in n:word reverse:word width:word code:word mode:word out:mutbytes written?:word ok = written err =
   locals image:owner size:word i:word tag:word at:word
   call batch_history n reverse width code mode image ?
   owner.len size image

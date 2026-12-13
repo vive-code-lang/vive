@@ -1,8 +1,9 @@
-import policies.vive
+import "policies.vive" (ConstantBuilder, RotateBuilder, constant_builder, rotate_builder)
+import std.hash_policy (PolicyMap, policy_hash, policy_map_capacity, policy_map_get_key_value, policy_map_reserve, policy_map_take_entry, policy_map_try_insert, policy_map_with_hasher)
 
-private foreign trusted nounwind proc mark c policy_churn_marker in phase:word ok = err =
-private record BandBuilder mask:word
-private proc band_hash in builder:ref<BandBuilder> key:ref<word> digest?:word ok = digest err =
+extern c proc mark = policy_churn_marker in phase:word ok = err =
+pub opaque record BandBuilder mask:word
+proc band_hash in builder:ref<BandBuilder> key:ref<word> digest?:word ok = digest err =
   locals field:ref<word> mask:word rank:word
   ref.field field builder mask
   ref.word mask field
@@ -13,7 +14,7 @@ private proc band_hash in builder:ref<BandBuilder> key:ref<word> digest?:word ok
 end
 bind policy_hash<BandBuilder,word> band_hash
 
-private proc insert_word<P> in map:PolicyMap<word,word,P> val rank:word ok = err =
+proc insert_word<P> in map:PolicyMap<word,word,P> val rank:word ok = err =
   locals key:word value:word duplicate:word
   set key rank
   mul value rank 17
@@ -24,7 +25,7 @@ refused:
   return err
 end
 
-private proc take_word<P> in map:PolicyMap<word,word,P> val rank:word h:word ok = err =
+proc take_word<P> in map:PolicyMap<word,word,P> val rank:word h:word ok = err =
   locals query:ref<word> view:ref<PolicyMap<word,word,P>> resident:ref<word> data:ref<word> key:word value:word seen:word
   ref.local query rank
   ref.local view map
@@ -52,7 +53,7 @@ end
 
 # Reserve for n residents. Remove alternating members, refill every hole,
 # and then take every survivor. The directory never exceeds n distinct keys.
-private proc churn<P> in n:word rounds:word val grow:word builder:P result?:word ok n rounds result err n rounds
+proc churn<P> in n:word rounds:word val grow:word builder:P result?:word ok n rounds result err n rounds
   locals map:PolicyMap<word,word,P> base:word step:word round:word i:word key:word h:word cap:word view:ref<PolicyMap<word,word,P>>
   call policy_map_with_hasher<word,word,P> builder map else failed_builder
   call policy_map_reserve<word,word,P> map n else failed
@@ -138,19 +139,19 @@ failed_builder:
   return err
 end
 
-proc rotate_churn in n:word rounds:word seed:word result?:word ok = result err =
+pub proc rotate_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call churn<RotateBuilder> n rounds 0 builder result ?
   return ok
 end
-proc constant_churn in n:word rounds:word seed:word result?:word ok = result err =
+pub proc constant_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call churn<ConstantBuilder> n rounds 0 builder result ?
   return ok
 end
-proc band_churn in n:word rounds:word seed:word result?:word ok = result err =
+pub proc band_churn in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:BandBuilder mask:word
   set mask 3
   pack builder mask
@@ -158,7 +159,7 @@ proc band_churn in n:word rounds:word seed:word result?:word ok = result err =
   return ok
 end
 
-proc band_growth in n:word rounds:word seed:word result?:word ok = result err =
+pub proc band_growth in n:word rounds:word seed:word result?:word ok = result err =
   locals builder:BandBuilder mask:word
   set mask 3
   pack builder mask

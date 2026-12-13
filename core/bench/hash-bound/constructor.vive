@@ -1,8 +1,9 @@
-import policies.vive
+import "policies.vive" (RotateBuilder, rotate_builder)
+import std.hash_policy (PolicyMap, PolicySet, policy_hash, policy_map_capacity, policy_map_hasher, policy_map_with_capacity_and_hasher, policy_set_capacity, policy_set_hasher, policy_set_with_capacity_and_hasher)
 
-private foreign trusted nounwind proc observe c bound_marker in phase:word opened:word ok = err =
+extern c proc observe = bound_marker in phase:word opened:word ok = err =
 
-private proc fingerprint in builder:ref<RotateBuilder> val rank:word digest?:word ok = digest err =
+proc fingerprint in builder:ref<RotateBuilder> val rank:word digest?:word ok = digest err =
   locals query:ref<word>
   ref.local query rank
   call policy_hash builder query digest else refused
@@ -13,7 +14,7 @@ refused:
   return err
 end
 
-proc map_constructor in seed:word cap:word result?:word ok = result err =
+pub proc map_constructor in seed:word cap:word result?:word ok = result err =
   locals builder:RotateBuilder collection:PolicyMap<word,word,RotateBuilder> view:ref<PolicyMap<word,word,RotateBuilder>> installed:ref<RotateBuilder> actual:word
   call rotate_builder seed builder ?
   call observe 1 0 -> attempt attempt
@@ -48,7 +49,7 @@ failed:
   return err
 end
 
-proc set_constructor in seed:word cap:word result?:word ok = result err =
+pub proc set_constructor in seed:word cap:word result?:word ok = result err =
   locals builder:RotateBuilder collection:PolicySet<word,RotateBuilder> view:ref<PolicySet<word,RotateBuilder>> installed:ref<RotateBuilder> actual:word
   call rotate_builder seed builder ?
   call observe 1 0 -> attempt attempt

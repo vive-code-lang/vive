@@ -1,15 +1,16 @@
-import policies.vive
+import "policies.vive" (ConstantBuilder, RefusingBuilder, RotateBuilder, constant_builder, refusing_builder, rotate_builder)
+import std.hash_policy (PolicyMap, PolicySet, policy_map_get_key_value, policy_map_try_insert, policy_map_with_hasher, policy_set_get, policy_set_insert_if_absent, policy_set_take, policy_set_with_hasher)
 
-private foreign trusted nounwind proc observe c bound_marker in phase:word opened:word ok = err =
+extern c proc observe = bound_marker in phase:word opened:word ok = err =
 
-private proc make_box in x:word box?:owner ok = box err =
+proc make_box in x:word box?:owner ok = box err =
   locals tail:word
   xor tail x 90
   owner.from box x tail ?
   return ok
 end
 
-private proc insert_resident<P> in map:PolicyMap<owner,owner,P> rank:word ok = err =
+proc insert_resident<P> in map:PolicyMap<owner,owner,P> rank:word ok = err =
   locals key:owner value:owner v:word duplicate:word
   call make_box rank key ?
   add v rank 100
@@ -25,7 +26,7 @@ end
 
 # End the separately allocated query before reading the original resident
 # key and value. Their loans are attached to the map, not to this query.
-private proc scan_originals<P> in map:ref<PolicyMap<owner,owner,P>> n:word h:word ok = err =
+proc scan_originals<P> in map:ref<PolicyMap<owner,owner,P>> n:word h:word ok = err =
   locals i:word query:owner q:ref<owner> key:ref<owner> value:ref<owner> k:word v:word
   set i 0
 next:
@@ -57,7 +58,7 @@ invalid_value:
   fault
 end
 
-private proc owned_case<P> in builder:P mode:word result?:word ok mode result err mode
+proc owned_case<P> in builder:P mode:word result?:word ok mode result err mode
   locals map:PolicyMap<owner,owner,P> view:ref<PolicyMap<owner,owner,P>> key:owner value:owner i:word k:word v:word duplicate:word h:word n:word status:word resident_count:word
   call policy_map_with_hasher<owner,owner,P> builder map else bad_init
   select.eq resident_count mode 2 16 6
@@ -128,28 +129,28 @@ bad_value:
   fault
 end
 
-proc rotated_owners in seed:word mode:word result?:word ok = result err =
+pub proc rotated_owners in seed:word mode:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call owned_case<RotateBuilder> builder mode result ?
   return ok
 end
 
-proc collision_owners in seed:word mode:word result?:word ok = result err =
+pub proc collision_owners in seed:word mode:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call owned_case<ConstantBuilder> builder mode result ?
   return ok
 end
 
-proc refusing_owners in seed:word mode:word result?:word ok = result err =
+pub proc refusing_owners in seed:word mode:word result?:word ok = result err =
   locals builder:RefusingBuilder
   call refusing_builder seed builder ?
   call owned_case<RefusingBuilder> builder mode result ?
   return ok
 end
 
-private proc add_original<P> in set:PolicySet<owner,P> rank:word ok = err =
+proc add_original<P> in set:PolicySet<owner,P> rank:word ok = err =
   locals key:owner inserted:word
   call make_box rank key ?
   call policy_set_insert_if_absent<owner,P> set key inserted else returned
@@ -162,7 +163,7 @@ unexpected:
   fault
 end
 
-private proc scan_set<P> in set:ref<PolicySet<owner,P>> n:word h:word ok = err =
+proc scan_set<P> in set:ref<PolicySet<owner,P>> n:word h:word ok = err =
   locals i:word query:owner q:ref<owner> key:ref<owner> k:word
   set i 0
 next:
@@ -189,7 +190,7 @@ invalid:
 end
 
 # Remove one resident with a separate equal query after all the shared reads.
-private proc extract_three<P> in set:PolicySet<owner,P> h:word ok = err =
+proc extract_three<P> in set:PolicySet<owner,P> h:word ok = err =
   locals query:owner q:ref<owner> key:owner k:word
   set k 3
   call make_box k query ?
@@ -212,7 +213,7 @@ invalid:
   fault
 end
 
-private proc owned_set_case<P> in builder:P mode:word result?:word ok mode result err mode
+proc owned_set_case<P> in builder:P mode:word result?:word ok mode result err mode
   locals set:PolicySet<owner,P> view:ref<PolicySet<owner,P>> key:owner i:word k:word h:word n:word status:word resident_count:word
   call policy_set_with_hasher<owner,P> builder set else bad_init
   select.eq resident_count mode 2 16 6
@@ -267,21 +268,21 @@ invalid:
   fault
 end
 
-proc rotated_set_owners in seed:word mode:word result?:word ok = result err =
+pub proc rotated_set_owners in seed:word mode:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call owned_set_case<RotateBuilder> builder mode result ?
   return ok
 end
 
-proc collision_set_owners in seed:word mode:word result?:word ok = result err =
+pub proc collision_set_owners in seed:word mode:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call owned_set_case<ConstantBuilder> builder mode result ?
   return ok
 end
 
-proc refusing_set_owners in seed:word mode:word result?:word ok = result err =
+pub proc refusing_set_owners in seed:word mode:word result?:word ok = result err =
   locals builder:RefusingBuilder
   call refusing_builder seed builder ?
   call owned_set_case<RefusingBuilder> builder mode result ?

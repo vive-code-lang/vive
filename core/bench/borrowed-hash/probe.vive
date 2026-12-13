@@ -1,8 +1,8 @@
-record HashInner lane:word words:owner
-record HashOuter tag:word inner:HashInner end:word
-resource HashPending ticket:word
+pub record HashInner lane:word words:owner
+pub record HashOuter tag:word inner:HashInner end:word
+pub resource HashPending ticket:word
 
-proc hash_views in n:word salt:word result?:word ok n salt result err n salt
+pub proc hash_views in n:word salt:word result?:word ok n salt result err n salt
   locals data:owner inner:HashInner item:HashOuter root:ref<HashOuter> middle:ref<HashInner> words:ref<owner> lane_view:ref<word> span_view:span pending:HashPending i:word x:word tag:word lane:word tail:word old:word whole:word part:word payload:word scalar:word token:word
   owner.new data n else refused
   set i 0

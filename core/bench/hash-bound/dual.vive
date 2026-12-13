@@ -1,19 +1,20 @@
-import policies.vive
+import "policies.vive" (ConstantBuilder, RotateBuilder, constant_builder, rotate_builder)
+import std.hash_policy (PolicyMap, policy_hash, policy_map_get_key_value, policy_map_hasher, policy_map_reserve, policy_map_take_entry, policy_map_try_insert, policy_map_with_capacity_and_hasher)
 
-private proc insert_word<P> in map:PolicyMap<word,word,P> key:word value:word ok map err map key value
+proc insert_word<P> in map:PolicyMap<word,word,P> key:word value:word ok map err map key value
   locals duplicate:word
   call policy_map_try_insert<word,word,P> map key value duplicate ?
   return ok
 end
 
-private proc read_word<P> in map:ref<PolicyMap<word,word,P>> query:ref<word> value?:ref<word>@map ok = value err =
+proc read_word<P> in map:ref<PolicyMap<word,word,P>> query:ref<word> value?:ref<word>@map ok = value err =
   locals key:ref<word>
   call policy_map_get_key_value<word,word,P> map query key value ?
   drop key
   return ok
 end
 
-private proc take_word<P> in map:PolicyMap<word,word,P> key:word value?:word ok map key value err map key
+proc take_word<P> in map:PolicyMap<word,word,P> key:word value?:word ok map key value err map key
   locals query:ref<word> resident:word
   ref.local query key
   call policy_map_take_entry<word,word,P> map query resident value else absent
@@ -26,7 +27,7 @@ absent:
   return err
 end
 
-private proc rotate_new in seed:word cap:word map?:PolicyMap<word,word,RotateBuilder> ok = map err =
+proc rotate_new in seed:word cap:word map?:PolicyMap<word,word,RotateBuilder> ok = map err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call policy_map_with_capacity_and_hasher<word,word,RotateBuilder> cap builder map else refused
@@ -36,7 +37,7 @@ refused:
   return err
 end
 
-private proc constant_new in seed:word cap:word map?:PolicyMap<word,word,ConstantBuilder> ok = map err =
+proc constant_new in seed:word cap:word map?:PolicyMap<word,word,ConstantBuilder> ok = map err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call policy_map_with_capacity_and_hasher<word,word,ConstantBuilder> cap builder map else refused
@@ -46,7 +47,7 @@ refused:
   return err
 end
 
-proc simultaneous_history in n:word a_seed:word b_seed:word cap:word result?:word ok = result err =
+pub proc simultaneous_history in n:word a_seed:word b_seed:word cap:word result?:word ok = result err =
   locals a:PolicyMap<word,word,RotateBuilder> b:PolicyMap<word,word,ConstantBuilder> av:ref<PolicyMap<word,word,RotateBuilder>> bv:ref<PolicyMap<word,word,ConstantBuilder>> ab:ref<RotateBuilder> bb:ref<ConstantBuilder> q:ref<word> value:ref<word> i:word k:word tag:word h:word x:word y:word extra:word
   call rotate_new a_seed cap a ?
   call constant_new b_seed cap b else failed_a

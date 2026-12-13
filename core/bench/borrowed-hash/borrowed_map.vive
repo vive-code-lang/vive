@@ -1,7 +1,7 @@
-import ../../std/owned_hash_map.vive
-import ../borrowed_lookup/inputs.vive
+import std.owned_hash_map (HashMap, map_get, map_get_key_value, map_init, map_insert_if_absent)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair, borrow_rank)
 
-private proc probe_map in view:ref<HashMap<owner,owner>> key:owner pair_mode:word h:word ok view pair_mode h err view pair_mode h
+proc probe_map in view:ref<HashMap<owner,owner>> key:owner pair_mode:word h:word ok view pair_mode h err view pair_mode h
   locals needle:ref<owner> data:ref<owner> resident:ref<owner>
   ref.local needle key
   eq pair_mode 0 -> pair value
@@ -38,7 +38,7 @@ bad_value:
   fault
 end
 
-proc borrowed_map_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc borrowed_map_run in n:word mode:word result?:word ok n mode result err n mode
   locals tree:HashMap<owner,owner> view:ref<HashMap<owner,owner>> key:owner value:owner cap:word i:word rank:word query:word pair_mode:word inserted:word
   set cap 0
   call map_init<owner,owner> tree cap else refused

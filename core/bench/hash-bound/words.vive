@@ -1,7 +1,8 @@
-import policies.vive
+import "policies.vive" (ConstantBuilder, RotateBuilder, constant_builder, rotate_builder)
+import std.hash_policy (PolicyMap, PolicySet, policy_hash, policy_map_get_key_value, policy_map_hasher, policy_map_reserve, policy_map_take_entry, policy_map_try_insert, policy_map_with_capacity_and_hasher, policy_map_with_hasher, policy_set_get, policy_set_hasher, policy_set_insert_if_absent, policy_set_reserve, policy_set_take, policy_set_with_capacity_and_hasher, policy_set_with_hasher)
 
 # The algorithm is written once and knows nothing about the builder type.
-private proc map_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
+proc map_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
   locals map:PolicyMap<word,owner,P> view:ref<PolicyMap<word,owner,P>> query:ref<word> stored:ref<word> val:ref<owner> policy:ref<P> payload:owner old:owner i:word key:word resident:word tag:word duplicate:word h:word extra:word digest:word
   eq reserve 0 -> lazy sized
 lazy:
@@ -100,7 +101,7 @@ no_hash:
   fault
 end
 
-private proc set_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
+proc set_history<P> in builder:P n:word cap:word reserve:word result?:word ok n cap reserve result err n cap reserve
   locals set:PolicySet<word,P> view:ref<PolicySet<word,P>> query:ref<word> resident:ref<word> policy:ref<P> i:word key:word inserted:word value:word taken:word h:word extra:word digest:word
   eq reserve 0 -> lazy sized
 lazy:
@@ -181,28 +182,28 @@ no_hash:
   fault
 end
 
-proc rotate_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
+pub proc rotate_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call map_history<RotateBuilder> builder n cap reserve result ?
   return ok
 end
 
-proc rotate_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
+pub proc rotate_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
   locals builder:RotateBuilder
   call rotate_builder seed builder ?
   call set_history<RotateBuilder> builder n cap reserve result ?
   return ok
 end
 
-proc constant_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
+pub proc constant_map in n:word seed:word cap:word reserve:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call map_history<ConstantBuilder> builder n cap reserve result ?
   return ok
 end
 
-proc constant_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
+pub proc constant_set in n:word seed:word cap:word reserve:word result?:word ok = result err =
   locals builder:ConstantBuilder
   call constant_builder seed builder ?
   call set_history<ConstantBuilder> builder n cap reserve result ?

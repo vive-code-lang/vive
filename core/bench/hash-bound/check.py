@@ -30,13 +30,13 @@ def history_cases():
 
 def unobserved(source, target):
     """Omit native allocation markers while retaining the policy import and algorithm."""
-    program = source.read_text().replace("import policies.vive",
-                                         "import " + os.path.relpath(HERE / "policies.vive", target.parent))
+    policies = os.path.relpath(HERE / "policies.vive", target.parent)
+    program = source.read_text().replace('"policies.vive"', f'"{policies}"')
     for name, symbol, inputs in (("observe", "bound_marker", "phase:word opened:word"),
                                  ("mark", "policy_churn_marker", "phase:word")):
         frame = f"in {inputs} ok = err ="
         program = program.replace(f"extern c proc {name} = {symbol} {frame}",
-                                  f"private proc {name} {frame}\n  return ok\nend")
+                                  f"proc {name} {frame}\n  return ok\nend")
     target.write_text(program)
     return target
 
@@ -83,11 +83,17 @@ def qualify(out,issuer):
             if n in (0,7) and seed in (17,2**64-1) and cap in (0,7): ref.append((entry,*row,gold))
     observed = check_histories(src, ref, issuer, out)
     # The losing builder is still live if its constructor is rejected.
-    bad=out/'crossed.vive';bad.write_text('import '+os.path.relpath(HERE/'policies.vive',out)+'''\nproc crossed in incoming:RotateBuilder map?:PolicyMap<word,word,ConstantBuilder> ok map err incoming
+    bad = out / "crossed.vive"
+    policies = os.path.relpath(HERE / "policies.vive", out)
+    bad.write_text(f"""import "{policies}" (ConstantBuilder, RotateBuilder)
+import std.hash_policy (PolicyMap, policy_map_with_hasher)
+proc crossed in incoming:RotateBuilder map?:PolicyMap<word,word,ConstantBuilder> ok map err incoming
   call policy_map_with_hasher<word,word,ConstantBuilder> incoming map ?
   return ok
 end
-''');v=subprocess.run([tools/'vive','check',bad],text=True,capture_output=True);assert v.returncode and 'expected ConstantBuilder, found RotateBuilder' in v.stderr,v.stderr
+""")
+    v = subprocess.run([tools/'vive', 'check', bad], text=True, capture_output=True)
+    assert v.returncode and re.search(r"expected \w*ConstantBuilder, found \w*RotateBuilder", v.stderr), v.stderr
     (out/'crossed.stderr').write_text(v.stderr)
     result=dict(source=revision(CORE),issuer=revision(issuer),tools={n:(tools/n).stat().st_size for n in ('vive','nativeC')},rust=version,cases=4*len(cases),reference=observed,indirect_calls=indirect,crossed=v.stderr.strip())
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result),flush=True)

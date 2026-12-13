@@ -1,9 +1,9 @@
-import ../../std/hash_policy.vive
+import std.hash_policy (policy_hash)
 
-private record RotateBuilder salt:owner
-private record ConstantBuilder salt:owner
+pub opaque record RotateBuilder salt:owner
+pub opaque record ConstantBuilder salt:owner
 
-proc rotate_builder in seed:word builder?:RotateBuilder ok = builder err =
+pub proc rotate_builder in seed:word builder?:RotateBuilder ok = builder err =
   locals salt:owner factor:word
   set factor 1099511628211
   owner.from salt seed factor ?
@@ -11,7 +11,7 @@ proc rotate_builder in seed:word builder?:RotateBuilder ok = builder err =
   return ok
 end
 
-proc constant_builder in seed:word builder?:ConstantBuilder ok = builder err =
+pub proc constant_builder in seed:word builder?:ConstantBuilder ok = builder err =
   locals salt:owner factor:word
   set factor 1099511628211
   owner.from salt seed factor ?
@@ -20,7 +20,7 @@ proc constant_builder in seed:word builder?:ConstantBuilder ok = builder err =
 end
 
 # Rust's u64::hash supplies the eight little-endian bytes on this target.
-private proc mix_word in salt:ref<owner> key:ref<word> digest?:word ok = digest err =
+proc mix_word in salt:ref<owner> key:ref<word> digest?:word ok = digest err =
   locals factor:word k:word byte:word i:word high:word
   ref.load digest salt 0 else no_seed
   ref.load factor salt 1 else no_factor
@@ -44,7 +44,7 @@ no_factor:
   fault
 end
 
-private proc rotating in policy:ref<RotateBuilder> key:ref<word> digest?:word ok = digest err =
+proc rotating in policy:ref<RotateBuilder> key:ref<word> digest?:word ok = digest err =
   locals salt:ref<owner>
   ref.field salt policy salt
   call mix_word salt key digest else invalid
@@ -54,7 +54,7 @@ invalid:
   fault
 end
 
-private proc collision in policy:ref<ConstantBuilder> key:ref<word> digest?:word ok = digest err =
+proc collision in policy:ref<ConstantBuilder> key:ref<word> digest?:word ok = digest err =
   set digest 31
   return ok
 end
@@ -62,7 +62,7 @@ end
 bind policy_hash<RotateBuilder,word> rotating
 bind policy_hash<ConstantBuilder,word> collision
 
-private proc more_bytes in value:word digest:word factor:word ok = err =
+proc more_bytes in value:word digest:word factor:word ok = err =
   locals k:word byte:word high:word i:word
   set k value
   set i 0
@@ -80,7 +80,7 @@ done:
   return ok
 end
 
-private proc rotating_owner in policy:ref<RotateBuilder> key:ref<owner> digest?:word ok = digest err =
+proc rotating_owner in policy:ref<RotateBuilder> key:ref<owner> digest?:word ok = digest err =
   locals salt:ref<owner> factor:word n:word i:word k:word
   ref.field salt policy salt
   ref.load digest salt 0 else missing_seed
@@ -106,20 +106,20 @@ invalid_hash:
   fault
 end
 
-private proc collision_owner in policy:ref<ConstantBuilder> key:ref<owner> digest?:word ok = digest err =
+proc collision_owner in policy:ref<ConstantBuilder> key:ref<owner> digest?:word ok = digest err =
   set digest 31
   return ok
 end
 
-private record RefusingBuilder salt:owner
-proc refusing_builder in seed:word builder?:RefusingBuilder ok = builder err =
+pub opaque record RefusingBuilder salt:owner
+pub proc refusing_builder in seed:word builder?:RefusingBuilder ok = builder err =
   locals salt:owner factor:word
   set factor 1099511628211
   owner.from salt seed factor ?
   pack builder salt
   return ok
 end
-private proc refuses_six in policy:ref<RefusingBuilder> key:ref<owner> digest?:word ok = digest err =
+proc refuses_six in policy:ref<RefusingBuilder> key:ref<owner> digest?:word ok = digest err =
   locals value:word
   ref.load value key 0 else allowed
   eq value 6 -> rejected allowed
