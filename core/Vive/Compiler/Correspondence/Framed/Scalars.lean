@@ -98,7 +98,7 @@ def calculate (t : Token) (a b : String) (dst : Option String)
   let left ← typeOf a
   let right ← typeOf b
   let context := (← dst.mapM typeOf).join <|> expected
-  let op? := intOp ((← read).source.body.logical.arithmetic == .wrapping) t.text
+  let op? := intOp ((← read).source.body.logical.arithmetic.word == .wrapping) t.text
   let checked := (op?.bind Core.IntFn.parse?).any (·.checked)
   if let some ty := types.fixedOperation? t.text left right context then
     let some op := op? | throw s!"unknown integer operator '{t.text}'"

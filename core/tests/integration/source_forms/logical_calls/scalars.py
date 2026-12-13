@@ -77,6 +77,13 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         self.source.write_text(src.replace("u8(1) in (u8.max +% 1)..=1", "i8(1) in [1 128]"))
         self.assert_rejected([VIVE, "check", self.source], "outside i8")
 
+    def test_ambient_policy_preserves_integer_wrapping(self):
+        fn = self.export("""pub fn caller [wrapping ambient] (x:u8, y:word) -> byte wide:word
+  return x + 1, y + 1
+""", [c.c_uint8, WORD])
+        assert observe(fn, 255, 2**64-1)[:2] == (0, 0)
+        self.check_framed()
+
     def test_static_integer_width(self):
         source = """pub fn caller() -> low stride signed:word
   static byte := u8(255) +% 1
