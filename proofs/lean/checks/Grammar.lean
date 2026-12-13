@@ -73,7 +73,7 @@ run_cmd
       throwError "accepted ambiguous result defaults '{fields}'"
   for decl in ["pub dynamic Operation = Accumulate<word>", "variant Operation = Sum state:Total | Max state:Largest"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dispatch" decl .logical)
-  for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] invoke f(input, 1, =>, status) ?"] do
+  for source in ["on fail mutex_free(handle)?", "invoke f(mode, =>, edges) ?", "permit[read@input] invoke f(input, 1, =>, status) ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
   for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do
     if (Grammar.recognize grammar "logical-line" "call" source .logical).isOk then

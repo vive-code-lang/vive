@@ -2169,7 +2169,9 @@ A checked window can still refuse before entry. See the
 In a logical procedure, `on fail` installs a handler for subsequent
 propagated refusals in the current lexical scope. Its body can be a
 statement or an indented block. Install each handler after acquiring the
-owner it releases.
+owner it releases. For example, [the mutex constructor](../../core/std/native/mutex.vive)
+uses `on fail mutex_free(handle)?` to release a new handle if initialization
+refuses.
 
 ```vive
 fn sum(mode:word) -> result:word

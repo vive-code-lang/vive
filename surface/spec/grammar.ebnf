@@ -389,7 +389,8 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = "on", "fail", logical-line
+             | ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
@@ -403,7 +404,6 @@ logical-line = ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-
                  | ( "return" | "fail" | "yield", [ "fail" ] ), [ logical-body-results ]
                  | "await", CORE-NAME
                  | "break" | "continue"
-                 | "on", "fail", ( ( "return" | "fail" ), [ logical-results ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
                  | static-binding
                  | static-bytes
