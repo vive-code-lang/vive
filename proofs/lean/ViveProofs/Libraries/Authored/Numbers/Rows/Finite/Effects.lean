@@ -49,15 +49,25 @@ theorem kept (h : ¬ largest r i < mag r i) : ss 21 = ss 22 := by
   rw [Nat.max_eq_left (Nat.le_of_not_gt h)]
   rfl
 
-theorem dest (h : i < r.count .narrow) :
-    op (ss 27) mem (.bin .shl 25 (.reg 13) (.lit 1)) = .ok ⟨true,ss 28,mem⟩ :=
-  binary (scaled false (Nat.lt_trans h (r.count_size .narrow))) rfl rfl
-theorem half : op (ss 28) mem (.bin .shr 26 (.reg 21) (.lit 16)) = .ok ⟨true,ss 29,mem⟩ :=
+theorem fits (h : i < r.count .narrow) :
+    op (ss 27) mem (.cmp .le (.reg 13) (.lit 0x7fffffffffffffff)) = .ok ⟨true,ss 28,mem⟩ := by
+  have ok : IR.Cmp.le.eval i.toUInt64 0x7fffffffffffffff = true := by
+    simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,
+      UInt64.toNat_ofNat_of_lt' (Nat.lt_trans h (r.count_size .narrow)),UInt64.reduceToNat]
+    have := r.wide_size .narrow
+    unfold Windows.count at h
+    omega
+  rw [←ok]
+  rfl
+theorem dest : op (ss 28) mem (.bin .mul 25 (.reg 13) (.lit 2)) = .ok ⟨true,ss 29,mem⟩ := by
+  have eq : IR.Bin.mul.eval i.toUInt64 2 = (i*2).toUInt64 := by simp [IR.Bin.eval]
+  exact binary eq rfl rfl
+theorem half : op (ss 29) mem (.bin .shr 26 (.reg 21) (.lit 16)) = .ok ⟨true,ss 30,mem⟩ :=
   binary (fn:=.shr) (y:=16) (rounded bits) rfl rfl
 theorem wrote (ready : r.ready .narrow) (h : i < r.count .narrow) :
-    op (ss 29) mem (.byteStore 0 (.reg 25) (.reg 26) .u16le) = .ok ⟨true,ss 30,image r (i+1)⟩ :=
+    op (ss 30) mem (.byteStore 0 (.reg 25) (.reg 26) .u16le) = .ok ⟨true,ss 31,image r (i+1)⟩ :=
   r.store (value:=value r) ready h (raw_fits bits) rfl rfl rfl
-theorem bump : op (ss 30) (image r (i+1)) (.bin .add 13 (.reg 13) (.lit 1)) =
+theorem bump : op (ss 31) (image r (i+1)) (.bin .add 13 (.reg 13) (.lit 1)) =
     .ok ⟨true,state r (i+1) (some i) 12,image r (i+1)⟩ := by
   have eq : IR.Bin.add.eval i.toUInt64 1 = (i+1).toUInt64 := by simp [IR.Bin.eval]
   exact binary eq rfl rfl
