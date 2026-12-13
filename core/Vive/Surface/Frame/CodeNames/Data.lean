@@ -21,6 +21,22 @@ def tableBase? : Expr → Option (Token × Option String)
   | .field base field => (catalogName? base).map (·,some field.text)
   | _ => none
 
+private def placeRoot? : Expr → Option Token
+  | .name t => some t
+  | .field base _ | .index base .. => placeRoot? base
+  | _ => none
+
+/-- Only a place visible at the selector's site can shadow a catalog.
+    Use the place's private root before recovering the public spelling. -/
+@[inline] def Callables.shadowsCatalog {m} [Monad m] (s : Callables)
+    (lookup : String → m (Option String)) (base : Expr) : m Bool := do
+  let some key := placeRoot? base | return false
+  if key.isColumn then return false
+  -- An expanded field alias already passed lookup at the written name.
+  let fixed := (key.role matches .spelling _) && key.text.front == '#'
+  unless fixed || s.placeVisible key do return false
+  return (← lookup (key.text.takeWhile (· != '.'))).isSome
+
 structure TableRead where
   target : Token
   kind : TableKind
@@ -59,6 +75,7 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     its defining file. Substituted operands retain their own module. -/
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
+  if place && !root.isColumn then return none
   let scope? := s.scopeAt? root.toSite
   if root.isColumn || (field?.isSome && scope?.any (·.codes.contains root.text)) then
     let some read ← codes.indexedTable? known root field? | return none
@@ -71,9 +88,8 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
     if let some id := scope.tables[name]? then
       if let some kind := s.tables.workers[id]? then
         return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
-    if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
+    if (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
     return none
-  if place then return none
   codes.indexedTable? known root field?
 
 end Vive.Surface.Frame

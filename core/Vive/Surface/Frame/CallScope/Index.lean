@@ -163,16 +163,28 @@ def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
 def owner? (s : Callables) (t : Site) :=
   s.bodySites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
 
+def fragment? (s : Callables) (site : Site) := (s.owner? site).bind (·.inputs?)
+
 /-- The fragment that wrote the worker also owns its formal names. -/
 def inWorker (s : Callables) (site : Site) (formals : List Source.Formal)
     (shadow : String → Bool) : Callables :=
-  let workerFormals := match (s.owner? site).bind (·.inputs?) with
+  let workerFormals := match s.fragment? site with
     | some inputs => formals.foldl (fun m f => m.insert f.name inputs.definition) s.workerFormals
     | none => s.workerFormals.filter (fun name _ => !shadow name)
   {s with workerFormals}
 
 def workerInput (s : Callables) (inputs : StatementInputs) (name : String) :=
   s.workerFormals[name]? == some inputs.definition
+
+/-- A literal in a statement fragment cannot name an unrelated caller place. -/
+def freeInput? (s : Callables) (t : Token) : Option String := do
+  guard (!privateName t.text && !(t.role matches .forwarded))
+  let inputs ← s.fragment? t.toSite
+  let root := t.text.takeWhile (· != '.')
+  guard (!s.workerInput inputs root)
+  return root
+
+def placeVisible (s : Callables) (t : Token) := (s.freeInput? t).isNone
 
 def scopeAt? (s : Callables) (site : Site) := (s.owner? site).bind s.scopeOf?
 

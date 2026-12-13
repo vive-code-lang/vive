@@ -22,6 +22,7 @@ structure Cursor where
   pos : Nat := 0
   placeNames : Std.HashSet String := {}
   fieldNames : NamedPlaces := {}
+  placeVisible : Token → Bool := fun _ => true
   encoding? : Token → String → Bool → Option String := fun _ _ _ => none
   scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
@@ -30,12 +31,15 @@ structure Cursor where
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
-  match if t.isColumn then none else c.fieldNames[t.text]? with
+  match if t.isColumn then none else (c.fieldNames[t.text]?).filter (fun _ => c.placeVisible t) with
   | none => .name t
   | some path => path.expression t
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name
+
+@[inline] def Cursor.hasPlaceAt (c : Cursor) (t : Token) :=
+  c.hasPlace t.text && c.placeVisible t
 
 @[inline] def booleanWord (word : String) := word == "true" || word == "false"
 
@@ -52,7 +56,7 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 /-- A place shadows a type in a dotted expression. -/
 @[inline] def Cursor.endpoint? (c : Cursor) (root : Token) (field : String) (typeName : Unit → String) : Option ScalarEndpoint :=
   (NumericMember.named? field).bind fun member =>
-    if c.hasPlace root.text then none else c.scalarEndpoint? (some root) (typeName ()) member
+    if c.hasPlaceAt root then none else c.scalarEndpoint? (some root) (typeName ()) member
 
 open scoped Pass.Recursion
 
@@ -177,7 +181,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
       return value.expr root
     -- Keep the longest resolved endpoint (such as f32.nan.bits)
     -- before applying representation selectors in source order.
-    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome && !c.hasPlace root.text then
+    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome && !c.hasPlaceAt root then
       for drop in [1:fields.size] do
         let n := fields.size - drop
         unless (EncodingPart.ofName? fields[n]!.text).isSome do break

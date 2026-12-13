@@ -52,8 +52,6 @@ def extremumCall (t : Token) (args : Array Expr) : Expr :=
   if args.size < 2 then .call t args
   else args.foldl (fun x y => .binary t x y) args[0]! 1
 
-def catalogRoot (t : Token) := t.text.takeWhile (· != '.')
-
 /-- A cut, possibly followed by selections, computes a new receiver. -/
 def clipped : Expr → Bool
   | .window .. => true

@@ -80,7 +80,7 @@ def fieldType? (e : Expr) : Compile (Option String) := do
     member column always belongs to its original family. -/
 def indexedTable? (base : Expr) : Compile (Option TableRead) := do
   let some (root,field) := tableBase? base | return none
-  let place := (← nameType (catalogRoot root)).isSome
+  let place ← (← get).calls.shadowsCatalog nameType base
   let st ← get
   match st.calls.indexedTable? st.codes (fun k => st.tables[k]?) root field place with
   | .error msg => problem root msg

@@ -203,16 +203,8 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
 
-def State.fragment? (s : State) (site : Site) :=
-  (s.calls.owner? site).bind (·.inputs?)
-
-/-- Literal names in a statement fragment have no access to the
-    caller's places. Explicit inputs retain their original scopes. -/
 def State.missingInput? (s : State) (t : Token) (destination := false) : Option String := do
-  guard (!privateName t.text && !(t.role matches .forwarded))
-  let inputs ← s.fragment? t.toSite
-  let root := t.text.takeWhile (· != '.')
-  guard (!s.calls.workerInput inputs root)
+  let root ← s.calls.freeInput? t
   if root.startsWith "%" then
     return s!"pass the frame '{t.text}' to expand as a syntax argument"
   if s.cursor.hasPlace root then

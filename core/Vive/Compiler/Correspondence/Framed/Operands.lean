@@ -493,7 +493,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
         return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
       return ← put site target raw
     if let some n := Surface.Frame.catalogName? base then
-      if (← nameType (Surface.Frame.catalogRoot n)).isNone then
+      unless ← (← read).calls.shadowsCatalog nameType base do
         if let some group := (← read).source.environment.codes.groupAt? n then
           return ← put site target (toString group.members.size)
   namedField base f target

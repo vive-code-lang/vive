@@ -59,7 +59,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/
 def State.role? (s : State) (label : Token) : Option Token := do
-  let some inputs := s.fragment? label.toSite | return label
+  let some inputs := s.calls.fragment? label.toSite | return label
   let t ← s.calls.inputRole? inputs label
   guard (s.missingInput? t true).isNone
   return t

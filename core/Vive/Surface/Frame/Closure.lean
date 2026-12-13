@@ -21,8 +21,9 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
+  let calls := s.calls.inWorker at_ sig.formals shadow
   let child : State := {
-    calls := s.calls.inWorker at_ sig.formals shadow
+    calls
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
@@ -30,7 +31,8 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
     editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {s.cursor with tokens, pos := 0, placeNames := scope.union lexical, fieldNames := {}}
+    cursor := {s.cursor with tokens, pos := 0, placeNames := scope.union lexical, fieldNames := {},
+                             placeVisible := calls.placeVisible}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (h,child) ← if h.needsResultType then do

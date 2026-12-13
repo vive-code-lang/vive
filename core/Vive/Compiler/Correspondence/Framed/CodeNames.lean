@@ -18,8 +18,8 @@ def intrinsicName (ctx : Context) (t : Surface.Token) : Bool :=
 
 def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let some (root,field) := Surface.Frame.tableBase? base | return none
-  let place := (← nameType (Surface.Frame.catalogRoot root)).isSome
   let ctx ← read
+  let place ← ctx.calls.shadowsCatalog nameType base
   let env := ctx.source.environment
   let columns := (← get).columns
   let known := fun key => env.tables[key]? <|> columns[key]?

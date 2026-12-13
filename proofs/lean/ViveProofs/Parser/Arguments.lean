@@ -23,14 +23,26 @@ inductive Arguments (child : ExprRule) (s : Cursor) : Array Expr → Cursor → 
 theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) :
     t.fieldExpr n xs = s.fieldExpr n xs := congrArg (·.fieldExpr n xs) h.same
 
+/-- Unrelated caller places and opened fields cannot affect the read
+    of a name hidden at this lexical site. -/
+theorem hidden_field (c : Cursor) (n : Token) (xs : Array Token) (hidden : c.placeVisible n = false)
+    (places : Std.HashSet String) (aliases : NamedPlaces) :
+    ({c with placeNames := places, fieldNames := aliases} : Cursor).fieldExpr n xs = c.fieldExpr n xs := by
+  have plain (s : Cursor) (invisible : s.placeVisible n = false) : s.placeExpr n = .name n := by
+    cases hit : s.fieldNames[n.text]? <;> simp [Cursor.placeExpr,Option.filter,hit,invisible]
+  let t := {c with placeNames := places, fieldNames := aliases}
+  have clear := plain t hidden
+  change t.fieldExpr n xs = c.fieldExpr n xs
+  simp [Cursor.fieldExpr,Cursor.endpoint?,Cursor.hasPlaceAt,clear,plain c hidden,t,hidden]
+
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
-    (place : s.hasPlace n.text = true) :
+    (place : s.hasPlaceAt n = true) :
     s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
 
 /-- Resolved endpoints keep their declared type at the use site. -/
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
-    (free : s.hasPlace n.text = false)
+    (free : s.hasPlaceAt n = false)
     (member : NumericMember.named? key.text = some property)
     (endpoint : s.scalarEndpoint? (some n) n.text property = some v)
     (direct : key.text ≠ "bits") :

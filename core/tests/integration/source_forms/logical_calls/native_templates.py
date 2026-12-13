@@ -259,6 +259,48 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_fragment_places_shadow_catalogs_at_their_use_site(self):
+        (self.work / "provider.vive").write_text("""codes Tag columns cost:u8
+  A 31
+  B 29
+type Size = u8
+record Box repr C values:word[3] derive copy forget
+pub fragment Read(place dst, syntax Alias)
+  Tag := Box([1 2 3])
+  dst = Tag.values[1] +% Tag::A.cost +% sizeof<u8[Tag.len]>() +% Alias.len
+pub fragment Local(place dst)
+  Tag := [1 2 3]
+  dst = Tag.len
+pub fragment Count(place dst)
+  guard Size.max.bits == 255
+  dst = Tag.len
+pub fragment CheckAlias()
+  item := Box([1 2 3])
+  place Tag = item.values
+  guard Tag.len == 3 && Tag[1] == 2
+pub fragment Worker(place dst)
+  length := fn(Tag:word[3]) => Tag.len
+  dst = length([1 2 3])?
+""")
+        fn = self.export("""import provider (Read, Local, Count, Worker, CheckAlias)
+codes Tag = A=7
+type Size = u16
+record Item repr C Tag:word[4] Size:word derive copy forget
+pub fn caller() -> a b c:word
+  let x y z w:word
+  expand Local(x)
+  expand CheckAlias()
+  item := Item([3 4 5 6], 42)
+  place item(..)
+  expand Read(y, Tag)
+  expand Count(z)
+  expand Worker(w)
+  guard w == 3
+  return x, y, z
+""", [])
+        self.assertEqual(observe(fn), (3, 39, 2))
+        self.check_framed("sourceProgram")
+
     def test_fragment_counts_and_members_keep_catalog_origins(self):
         provider = self.work / "provider.vive"
         provider.write_text("""codes Tag = A=3 B=4

@@ -2569,7 +2569,13 @@ the usual refusal continuation. Each selected code must be below 64,
 even with a false condition or wrapping arithmetic. In a logical body, a declared callable
 or constructor named `maskof` takes precedence.
 
-In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
+In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A place named `Family` takes precedence if it is visible at that
+site. In a fragment, `Family.len` and `Family.field[i]` can select a
+private local or an input. For example, opening the caller's fields
+with `place row(..)` leaves a fragment's `Family.len` and `Size.max.bits`
+unchanged. Pass the field as an input to use it there. In
+`Family::Member.field` and the count of `u8[Family.len]`, the name
+selects the catalog.
 
 The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family.len`. In this directive the family name is resolved at compile time. `tabulate Family.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. [Inline C and C++ callers](../../core/design/packages.md#tabulate-an-indexed-value) can share the compiled table.
 

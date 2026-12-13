@@ -282,7 +282,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {
     cursor := {
-      path,tokens,placeNames := scope
+      path,tokens,placeNames := scope,placeVisible := calls.placeVisible
       values?
       encoding? := shapes.encoding? calls
       typeName? := calls.typeName? (Dimension.declared codes)
