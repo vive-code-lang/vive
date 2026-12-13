@@ -96,11 +96,11 @@ def namedRange (site : Token) (args : List α) (fields : List β)
   expandRangeM site positional.toList fields isRange fun gap omitted => fill gap omitted labels.toList
 
 def placeOverrides (omitted : List β) (overrides : List (Token × α))
-    (key : β → String) (supply : β → Compile α) : Compile (List α) := do
+    (key : β → String) (supply : β → String → Compile α) : Compile (List α) := do
   let extra := fun (label : Token) =>
     if omitted.any (fun field => key field == label.text) then
       problem label s!"'{label.text}': supply unique names in declaration order"
     else problem label s!"'{label.text}' is outside the forwarded range"
-  return (← selectOverrides key (fun f _ => supply f) extra omitted overrides #[]).toList
+  return (← selectOverrides key supply extra omitted overrides #[]).toList
 
 end Vive.Surface.Frame

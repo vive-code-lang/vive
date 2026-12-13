@@ -119,7 +119,7 @@ def Input.inferred (names : Surface.NamedPlaces) (groups : Source.InputGroups)
     if let some value := named[Surface.Frame.inputLabel labels key]? then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode .scope (mode e))
     if let some (gap,source) := select then
-      match source key with
+      match source.get key with
       | .fields e => return place e
       | .fill value =>
         unless Surface.Frame.operandRange? gap.term matches some (.fill _) do return Input.fromPlace value ""

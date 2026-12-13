@@ -15,7 +15,7 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   let start ← get
   let site ← Surface.peek
   let word ← parseWord stops
-  if cursor.hasPlace word then return word
+  if word == ".." || cursor.hasPlace word then return word
   if Core.ByteFields.isExtent word then
     let visible := cursor.hasPlace (word.takeWhile (· != '.'))
     match calls.extentAt {site with text := word} (!visible) with

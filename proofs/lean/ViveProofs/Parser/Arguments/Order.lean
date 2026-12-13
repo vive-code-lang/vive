@@ -59,7 +59,7 @@ private theorem middle {named : α → Option (Token × α)}
 def supplied (s : State) (target : Option Vive.Source.LogicalCall) (gap : Expr) (key : String)
     (mode : Expr → String) (byValue := true) : Option Expr := do
   let label := rangeLabel gap (inputLabel (inputLabels target) key)
-  let source := s.operandSources gap s.inputViews.fields target key
+  let source := (s.operandSources gap s.inputViews.fields target).get key
   let value ← suppliedOperand s label source
   let requested := mode value
   let mode := operandMode source requested
@@ -68,7 +68,7 @@ def supplied (s : State) (target : Option Vive.Source.LogicalCall) (gap : Expr) 
 
 private theorem aligned {pick : State → β → Option α}
     (used : Reads (placeOverrides omitted labels key supply) s out t)
-    (one : ∀ f u x v, Reads (supply f) u x v → v = u ∧ pick u f = some x) :
+    (one : ∀ f u x v, Reads (supply f (key f)) u x v → v = u ∧ pick u f = some x) :
     t = s ∧ Aligned key (pick s) omitted labels out := by
   unfold placeOverrides at used
   obtain ⟨xs,_,walk,tail⟩ := (reads_bind ..).mp used
@@ -124,9 +124,9 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
   obtain ⟨rfl,order⟩ := aligned (pick := selected) fill (by
     intro f u x v h
     unfold selected supplied
-    dsimp only at h ⊢
+    dsimp only [expandArguments.supply,Function.comp_apply] at h ⊢
     generalize suppliedOperand s (rangeLabel gap (inputLabel (inputLabels target) (key f)))
-      (s.operandSources gap s.inputViews.fields target (key f)) = choice at h ⊢
+      ((s.operandSources gap s.inputViews.fields target).get (key f)) = choice at h ⊢
     cases choice with
     | none => exact (refused h).elim
     | some _ => cases h; exact ⟨rfl,rfl⟩)
@@ -152,7 +152,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
 def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callables.InputViews)
     (s : State) (f : Vive.Source.Field) : Option FrameActual :=
   let name := inputLabel (inputLabels c.frame.logical) (frameKey f)
-  match frameSources (gap.operand site.toSite) c views s f with
+  match frameSource c views (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f with
   | some input => some input
   | none =>
     match s.role? (rangeLabel (gap.operand site.toSite) name) with
@@ -177,7 +177,7 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     intro f u x v h
     unfold framePlace
     dsimp only [Function.comp_apply] at h ⊢
-    generalize frameSources (gap.operand site.toSite) c views s f = value at h ⊢
+    generalize frameSource c views (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f = value at h ⊢
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>

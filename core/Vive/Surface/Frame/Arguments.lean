@@ -16,23 +16,23 @@ def rangeToken (gap : Expr) : Token :=
 
 def rangeLabel (gap : Expr) (key : String) : Token := {rangeToken gap with text := key}
 
-/-- Resolve the published path of each role before evaluating any operand.
+/-- Index defaults and published paths once per forwarded range.
     A qualified input occupies one slot but can name several nested fields. -/
 def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) (groups : Source.InputGroups)
-    (place : Token → Option Expr) : String → OperandRange :=
+    (place : Token → Option Expr) : Analysis.NameIndex OperandRange :=
   let defaults := inputDefaults target
   let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
   match (operandRange? gap).getD .scope with
-  | .scope => fun key => match defaults[key]? with
+  | .scope => ⟨fun key => match defaults[key]? with
     | some n => .fill (defaultLiteral gap.site n)
     | none => match paths[key]? with
       | some (root :: rest) => lexical root rest
-      | _ => .scope
-  | .fill value => fun _ => .fill value
+      | _ => .scope⟩
+  | .fill value => ⟨fun _ => .fill value⟩
   | .fields src =>
     let shape := fields src
-    fun key => project src shape defaults[key]? (paths.getD key [key])
+    ⟨fun key => project src shape defaults[key]? (paths.getD key [key])⟩
 where
   project (src : Expr) (shape : Option RecordShape) (default? : Option Int) : List String → OperandRange
     | [] => .fields src
@@ -97,17 +97,15 @@ def FrameActual.input (e : Expr) : FrameActual := {mode?:=none,value:=.resident 
 
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
-def frameSources (operand : Expr) (c : Callable)
-    (views : Callables.InputViews) (s : State) : Source.Field → Option FrameActual :=
-  let select := s.operandSources operand views.fields c.frame.logical
-  fun
-    | .slot f => match select f.name with
-      | .scope => none
-      | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
-      | .fields e =>
-        let borrow := views.forwardedMode c f e == "&"
-        some (.input (if borrow then .unary (e.site.token "&") e else e))
-    | _ => none
+def frameSource (c : Callable) (views : Callables.InputViews)
+    (select : Analysis.NameIndex OperandRange) : Source.Field → Option FrameActual
+  | .slot f => match select.get f.name with
+    | .scope => none
+    | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
+    | .fields e =>
+      let borrow := views.forwardedMode c f e == "&"
+      some (.input (if borrow then .unary (e.site.token "&") e else e))
+  | _ => none
 
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) :=
@@ -116,13 +114,13 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
       problem label "expected one operand after the label"
     let s ← get
     let operand := gap.operand site.toSite
-    let select := frameSources operand c views s
+    let select := s.operandSources operand views.fields c.frame.logical
     let at_ := rangeToken operand
     let label := inputLabel (inputLabels c.frame.logical) ∘ frameKey
-    placeOverrides omitted overrides label fun f =>
-      match select f with
+    placeOverrides omitted overrides label fun f name =>
+      match frameSource c views select f with
       | some input => pure input
-      | none => s.forwardRole at_ (label f) (requiredPlace f) FrameActual.atName
+      | none => s.forwardRole at_ name (requiredPlace f) FrameActual.atName
 
 /-- A scalar field is read in place, just like a selected range
     member. Its enclosing record need not be taken apart. -/
@@ -234,14 +232,16 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
     let select := s.operandSources gap s.inputViews.fields target
     let names := inputLabels target
-    placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
-      let label := rangeLabel gap (inputLabel names (key field))
-      let source := select (key field)
-      let some value := suppliedOperand s label source
-        | problem label (missingPlace label.text)
-      let requested := mode field value
-      let marker := operandMode source requested
-      let value := filledValue value (byValue field) requested
-      return if marker.isEmpty then value else .unary (gap.site.token marker) value
+    placeOverrides omitted overrides (inputLabel names ∘ key) (supply s gap select)
+where
+  supply (s : State) (gap : Expr) (select : Analysis.NameIndex OperandRange) (field : β) (name : String) : Compile Expr := do
+    let label := rangeLabel gap name
+    let source := select.get (key field)
+    let some value := suppliedOperand s label source
+      | problem label (missingPlace label.text)
+    let requested := mode field value
+    let marker := operandMode source requested
+    let value := filledValue value (byValue field) requested
+    return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
 end Vive.Surface.Frame
