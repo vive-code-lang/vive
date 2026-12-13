@@ -60,7 +60,7 @@ class RecordOutcomeWorkers(unittest.TestCase):
             file = Path(temp) / 'worker.vive'
             for text, reason in [
                 (other.replace('reply:Result<Frame,Code>', 'reply:Result<Other,Code>'), 'expected Other, found Frame'),
-                (source.replace('Empty => total = value', ''), 'missing Empty'),
+                (source.replace('Empty => total = value', ''), "missing Envelope arm 'Empty'"),
                 (source.replace('Empty => total = 200 + code', 'Empty => return Err(reason)'), 'expects Launch'),
             ]:
                 with self.subTest(reason=reason):

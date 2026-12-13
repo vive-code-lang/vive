@@ -52,7 +52,7 @@ class RecordPatterns(unittest.TestCase):
             ("Refused(_) => return 100", "Refused(_) => return Wide(row.left)", "unknown place 'row'"),
             ("reply(n, flag)?", "reply(row, flag)?", "unknown place 'row'"),
             ("row = Left(0, false)", "row = Right(0, false)", "expected Right, found Left"),
-            ("      Refused(_) => return 100\n", "", "must name every case"),
+            ("      Refused(_) => return 100\n", "", "missing Reply arm 'Refused'"),
         ]:
             with self.subTest(edit=old), self.assertRaisesRegex(Diagnostic, reason):
                 request("inspect", path=str(source), source=text.replace(old, new, 1))
