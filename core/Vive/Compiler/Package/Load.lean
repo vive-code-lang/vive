@@ -3,7 +3,6 @@ import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Sources
 import Vive.Compiler.Package.Promises
-import Vive.Compiler.Package.Refinements
 import Vive.Core.DeferredIndex
 
 /-! Admit captured modules and check their contracts, effects and expansion reads. -/
@@ -51,14 +50,6 @@ private def expansionQueries (r : SourceRequest) (files : Source.Files) : Expans
   let exact := select fun _ => [""]
   return {calls := exact.union (select (·.targets.prefixes)), types := exact.union (select (·.types.prefixes)), templates}
 
-/-- A Core implementation may rename the slots of a typed interface.
-    Resolve edit positions after expanding logical parameters into carriers. -/
-def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat) :=
-  p.signatures.fold (init := {}) fun edits name call =>
-    let positions := call.frame.formals.zipIdx.filterMap fun (f,i) =>
-      if call.mode f == .edit then some i else none
-    if positions.isEmpty then edits else edits.insert name positions
-
 /-- Discover calls from computed tables after expansion and name resolution.
     The usual checker handles unresolved calls and indirect selections. -/
 private def tableImports (program : Program) (dep : Unit) : Result (List String) := do
@@ -78,21 +69,6 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
   return reached.filter fun name => (external[name]?).any (·.body.isNone)
 
 abbrev OpenTables := List String → IO (List Member)
-
-/-- Spawn permissions depend on the published ABI. Only hand-written Core
-    needs to reconstruct SSA to prove its entry and return ranges. -/
-private def checkModuleContracts (image : Unit) (deps : List Unit)
-    (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
-  let sigs := deferredIndex fun _ =>
-    SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
-  for m in image.members do
-    let some body := m.body | continue
-    let d := body.decl
-    if m.abi.parallel then
-      if let some c := contracts[d.name]? then
-        unless c.spawn do throw s!"{d.location}: {c.site} requires a spawn effect"
-    unless surface.contains d.name do
-      checkRefinements (body.open sigs.get) contracts
 
 /-- Display the source identity of a packaged type on refusal. Only replace
     complete identifiers belonging to the loaded modules. -/
@@ -119,15 +95,11 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
   let expanded := if editor then {} else expansionQueries r files
   let infos := prepared.infos.toList
-  let rules := prepared.rules
   let origins := Std.HashMap.ofList (infos.flatMap fun input =>
     input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
   let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
-  let contracts := Analysis.toMap rules fun c => (c.name,c)
-  let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
-  let refine := refineMember surface contracts
-  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
-    (editPositions prepared) (r.dataSymbols.getD []) dep source headers summaries
+  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden
+    (r.dataSymbols.getD []) dep source headers summaries
   let report := nominalDiagnostic prepared.scope
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
@@ -138,8 +110,6 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
         let more ← supply wanted
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
       IO.ofExcept ((check dep source headers).mapError report)
-  unless rules.isEmpty do
-    IO.ofExcept (checkModuleContracts result.image deps surface contracts)
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))

@@ -45,7 +45,7 @@ theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed so
   exact procedure_shape read
 
 theorem authored (ok : Vive.Frontend.packageDeclarations modules headers = .ok (source,hs)) :
-    Parsed (preparedSource source.program dep symbols origins edits) := by
+    Parsed (preparedSource source.program dep symbols origins) := by
   obtain ⟨_,_,more⟩ := Result.bind_ok ok
   obtain ⟨_,_,more⟩ := Result.bind_ok more
   obtain ⟨_,parsed,done⟩ := Result.bind_ok more

@@ -15,12 +15,11 @@ structure Request where
   dependencies : List Vive.Compiler.Package.Unit
   origins : Std.HashMap String String := {}
   hidden : Std.HashSet String := {}
-  edits : Std.HashMap String (List Nat) := {}
   memoRecords : Option Vive.Compiler.Package.RecordTerms := none
   dataSymbols : List (String × Nat) := []
 
-def Request.produce (r : Request) (previous : Archive) (f : Refine := plain) :=
-  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden f r.edits r.dataSymbols
+def Request.produce (r : Request) (previous : Archive) :=
+  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden r.dataSymbols
 
 structure Job where
   identity : String
@@ -32,23 +31,23 @@ structure Job where
 def Request.prepare (r : Request) : Result Job := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
-  let program := preparedSource source.program combined r.dataSymbols r.origins r.edits
+  let program := preparedSource source.program combined r.dataSymbols r.origins
   let env ← imported [combined]
-  let bound ← bindBodies program false env (some (packageMemo r.identity {} plain))
+  let bound ← bindBodies program false env (some (packageMemo r.identity {}))
   return ⟨r.identity,program,env,bound,r.memoRecords⟩
 
 def Job.batch (j : Job) := j.bound.batch j.env
 def Job.saved (j : Job) (cache : Archive) : Saved := savedRows cache j.memoRecords j.program.records
-def Job.memo (j : Job) (cache : Archive) (f : Refine) := packageMemo j.identity (j.saved cache) f
-def Job.check (j : Job) (cache : Archive) (f : Refine) := j.batch.check j.bound.locals (some (j.memo cache f)) {}
+def Job.memo (j : Job) (cache : Archive) := packageMemo j.identity (j.saved cache)
+def Job.check (j : Job) (cache : Archive) := j.batch.check j.bound.locals (some (j.memo cache)) {}
 
-theorem binds (p env identity saved f) :
-    bindBodies p false env (some (packageMemo identity saved f)) =
-      bindBodies p false env (some (packageMemo identity {} plain)) := by
+theorem binds (p env identity saved) :
+    bindBodies p false env (some (packageMemo identity saved)) =
+      bindBodies p false env (some (packageMemo identity {})) := by
   simp only [bindBodies,lowerSlices,packageMemo,Option.map,Option.isSome]
 
-theorem binding (ok : Request.prepare r = .ok j) (prev f) :
-    bindBodies j.program false j.env (some (j.memo prev f)) = .ok j.bound := by
+theorem binding (ok : Request.prepare r = .ok j) (prev) :
+    bindBodies j.program false j.env (some (j.memo prev)) = .ok j.bound := by
   rw [Job.memo,binds]
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
@@ -58,7 +57,7 @@ theorem binding (ok : Request.prepare r = .ok j) (prev f) :
   exact got
 
 theorem unique (ok : Request.prepare r = .ok j) : (j.bound.locals.map Proc.name).Nodup :=
-  distinct (binding ok [] plain)
+  distinct (binding ok [])
 
 theorem prepared_rows (ran : checkPackage p env memo = .ok s) :
     ∃ b, bindBodies p false env (some memo) = .ok b ∧ rows (b.batch env) b.locals memo = .ok s.rows := by
@@ -72,21 +71,21 @@ theorem prepared_rows (ran : checkPackage p env memo = .ok s) :
 
 /-- The binding pass is identical for every choice of old rows.
     An accepted product saves only data from this pass's checked rows. -/
-theorem written (done : Request.produce r prev f = .ok product) :
-    ∃ j output, r.prepare = .ok j ∧ rows j.batch j.bound.locals (j.memo prev f) = .ok output ∧
+theorem written (done : Request.produce r prev = .ok product) :
+    ∃ j output, r.prepare = .ok j ∧ rows j.batch j.bound.locals (j.memo prev) = .ok output ∧
       Written output product.cache := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok done
   obtain ⟨⟨source_,headers⟩,parsed,more⟩ := Result.bind_ok more
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := prepared_rows safe
-  let prog := preparedSource source_.program combined r.dataSymbols r.origins r.edits
+  let prog := preparedSource source_.program combined r.dataSymbols r.origins
   let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← bindBodies prog false env (some (packageMemo r.identity {} plain)); return Job.mk r.identity prog env b r.memoRecords) = _
+    change (do let b ← bindBodies prog false env (some (packageMemo r.identity {})); return Job.mk r.identity prog env b r.memoRecords) = _
     rw [binds] at bound
     rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done
@@ -121,11 +120,11 @@ def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepa
 
 def Eligible (r : Request) (prev : Archive) := ∀ j, r.prepare = .ok j → Authentic j.batch j.bound.locals (j.saved prev)
 
-private theorem recorded (valid : Eligible r prev) (keep : Keeps f) (done : r.produce prev f = .ok product)
+private theorem recorded (valid : Eligible r prev) (done : r.produce prev = .ok product)
     (ready : r.prepare = .ok j) : Complete j.bound j.env product.cache := by
   obtain ⟨job,output,source_,run,save⟩ := written done
   cases Except.ok.inj (source_.symm.trans ready)
-  exact Cache.complete (valid _ ready) keep run save
+  exact Cache.complete (valid _ ready) run save
 
 /-- Persistence replaces a delayed logical key with its printed bytes. -/
 def onDisk (p : String × Vive.Compiler.Package.Previous) : String × Vive.Compiler.Package.Previous :=
@@ -137,8 +136,8 @@ inductive History : Request → Archive → Prop where
   | transport (before : History r prev) (same : Carries r q) : History q prev
   | empty : History r []
   | save (before : History r prev) : History r (prev.map onDisk)
-  | certified (valid : Eligible r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
-  | publish (before : History r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
+  | certified (valid : Eligible r prev) (ok : r.produce prev = .ok product) : History r product.cache
+  | publish (before : History r prev) (ok : r.produce prev = .ok product) : History r product.cache
   | retain (before : History r prev) (sub : ∀ pair ∈ kept, pair ∈ prev) : History r kept
 
 theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Complete j.bound j.env prev := by
@@ -152,8 +151,8 @@ theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Comp
     obtain ⟨x,seen,rfl⟩ := List.mem_map.mp hit
     exact ih ready x seen
   | retain _ sub ih => exact (ih ready).subset sub
-  | certified val keep ok => exact recorded val keep ok ready
-  | publish _ keep done ih => exact recorded (fun _ h => (ih h).authentic (unique h)) keep done ready
+  | certified val ok => exact recorded val ok ready
+  | publish _ done ih => exact recorded (fun _ h => (ih h).authentic (unique h)) done ready
 
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
     Authentic j.batch j.bound.locals (j.saved prev) := (h.complete ready).authentic (unique ready)
@@ -161,7 +160,7 @@ theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
 theorem History.eligible (h : History r prev) : Eligible r prev := fun _ ok => h.authentic ok
 
 theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
-    (j.check prev f).map observed = (j.check [] f).map observed := by
+    (j.check prev).map observed = (j.check []).map observed := by
   simp only [Job.check,Job.memo,Job.saved,memo_nil]
   exact checked (h.authentic ready)
 
@@ -169,17 +168,17 @@ theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
     admission phase. Success gives the same procedures in declaration
     order and equal procedure rows, and rejection gives identical text. -/
 theorem independent (a : History r xs) (b : History r ys) (ready : r.prepare = .ok job) :
-    (job.check xs plain).map observed = (job.check ys plain).map observed :=
+    (job.check xs).map observed = (job.check ys).map observed :=
   (a.transparency ready).trans (b.transparency ready).symm
 
 /-- A cold production success suffices to recover the batch, its
     success and all observations after arbitrary subsequent reuse. -/
-theorem repeatable (cold_ : Request.produce r [] plain = .ok product) :
-    ∃ j records, r.prepare = .ok j ∧ j.check [] plain = .ok records ∧
-      ∀ prev, History r prev → (j.check prev plain).map observed = .ok (observed records) := by
+theorem repeatable (cold_ : Request.produce r [] = .ok product) :
+    ∃ j records, r.prepare = .ok j ∧ j.check [] = .ok records ∧
+      ∀ prev, History r prev → (j.check prev).map observed = .ok (observed records) := by
   obtain ⟨j,xs,init,done,_⟩ := written cold_
-  have ok : j.check [] plain = .ok (assemble xs) := by
-    change (rows j.batch j.bound.locals (j.memo [] plain)).bind (fun rs => .ok (assemble rs)) = _
+  have ok : j.check [] = .ok (assemble xs) := by
+    change (rows j.batch j.bound.locals (j.memo [])).bind (fun rs => .ok (assemble rs)) = _
     rw [done]
     rfl
   exact ⟨j,_,init,ok,fun prev history => by rw [independent history .empty init,ok]; rfl⟩

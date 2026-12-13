@@ -114,8 +114,8 @@ private theorem joinedHeaders (h : coalesce us = .ok d) :
 theorem admitSupplement (old : coalesce deps = .ok base)
     (ready : Vive.Frontend.packageDeclarations modules base.headers = .ok (source,headers))
     (fresh : coalesce (deps ++ [more]) = .ok combined) (empty : more.headers = []) :
-    Vive.Compiler.Package.admit identity modules (deps ++ [more]) memo origins hidden refine_ edits data =
-      Vive.Compiler.Package.admitDeclared identity memo origins hidden refine_ edits data combined source headers := by
+    Vive.Compiler.Package.admit identity modules (deps ++ [more]) memo origins hidden data =
+      Vive.Compiler.Package.admitDeclared identity memo origins hidden data combined source headers := by
   have hs := joinedHeaders fresh
   simp only [List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,empty,joinedHeaders old] at hs
   have same := Except.ok.inj hs
