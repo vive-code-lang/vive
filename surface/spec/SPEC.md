@@ -1031,6 +1031,8 @@ captured position. [Example with both exits](../../core/tests/integration/source
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
+A statement fragment MUST receive the caller’s storage group explicitly. A literal `%State` or a `..` that would select the group cannot capture the caller’s fields. For example, `fragment Fill(place delta, syntax members)` can use `invoke assign(.., members)?` for a worker taking `delta` and `%State`. With `expand Fill(seed, %State)`, the forwarded `delta` is `seed`, even if the caller also has a place named `delta`. [Grouped call example](../../core/tests/integration/source_forms/frame_places/inputs.py)
+
 In a logical call or constructor, a single `edit` or `move` marks
 consecutive places up to the next comma. For example, `pair(edit a[i].x
 b[j].y, mode)?` edits both fields. Each place retains its own evaluation

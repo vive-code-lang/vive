@@ -203,9 +203,14 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
 
 /-- Resolve labels and forwarding before turning a named field into a
     captured scalar, a loan or a resident edit. -/
-def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
+def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
-  bindFrame site (← frameGroups site args c) c views
+  let c := layout.callee
+  if layout.slots?.isSome then return ← bindFrame site (← frameGroups site args c) c views
+  -- A group occupies one position until Core expands its private members.
+  expandRangeM site args (c.frameOperands (·.name)) FrameActual.range fun gap roles => do
+    let s ← get
+    roles.mapM fun key => s.forwardRole (gap.origin?.getD site) key false FrameActual.atName
 
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/

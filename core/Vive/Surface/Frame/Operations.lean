@@ -83,9 +83,8 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let skip := store.elim 0 (·.1.roles)
   let some slots := slots? | do
     unless named do return args
-    match forwardPlaces args ((c.frameOperands (·.name)).drop skip) id with
-    | .ok places => return places
-    | .error why => problem start why
+    let gap := (written.find? (·.text == "..")).getD start
+    forwardActuals gap args ((c.frameOperands (·.name)).drop skip) id (fun _ => false)
   let formals := slots.drop skip
   let actuals ← if !written.isEmpty then handlerActuals start written formals
     else if named then forwardActuals start args formals (·.name) (·.live)

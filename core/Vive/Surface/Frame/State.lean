@@ -218,6 +218,8 @@ def State.missingInput? (s : State) (t : Token) (destination := false) : Option 
   let inputs ← s.fragment? t.toSite
   let root := t.text.takeWhile (· != '.')
   guard (!s.workerInput inputs root)
+  if root.startsWith "%" then
+    return s!"pass the frame '{t.text}' to expand as a syntax argument"
   if s.cursor.hasPlace root then
     return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
   guard (destination && Identifier.valid t.text && t.text != "_")

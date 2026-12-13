@@ -209,13 +209,14 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
-    if let some ⟨c, some slots⟩ := known.map Frame.Callable.layout then
+    if let some layout := known.map Frame.Callable.layout then
       let state : Frame.State := {cursor, calls := ctx.views.calls, signature := default, file := none, logical := ctx.exits}
-      match Pass.finish (Frame.suppliedFrame site written c ctx.views) state with
+      match Pass.finish (Frame.suppliedFrame site written layout ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let names := Frame.frameNames actual
-        let args := (Frame.frameResidents site actual slots ctx.views cursor).map (·.value)
+        let inputs := layout.slots?.elim actual fun slots => Frame.frameResidents site actual slots ctx.views cursor
+        let args := inputs.map (·.value)
         .ok (names, if args.all (· matches .place ..) then none else some args) rest
     else if written.any (·.label?.isSome) then .error "expected a visible, expanded signature" rest
     else

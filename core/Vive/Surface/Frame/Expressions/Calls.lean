@@ -658,20 +658,21 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 @[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
     Compile (List FrameActual × Option (List String)) := do
   let written ← syntaxP (scopedCallOperands (← get).operand)
-  if let some ⟨c, some formals⟩ := known then
-    let views := (← get).inputViews
-    let supplied ← suppliedFrame target written c views
-    let st ← get
-    unless st.calls.bodySites.isEmpty do
-      for arg in supplied, field in formals do
-        if !field.live then
-          if let .place n := arg.value then
-            if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
-    let names? := if permitted then some (frameNames supplied) else none
-    return (frameResidents target supplied formals views (← get).cursor,names?)
-  if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then
+  if (known.bind (·.slots?)).isNone &&
+      written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
     problem target "call modes, named operands and indexed edits require a visible, expanded signature"
-  return (written,none)
+  let some layout := known | return (written,none)
+  let views := (← get).inputViews
+  let supplied ← suppliedFrame target written layout views
+  let some formals := layout.slots? | return (supplied,none)
+  let st ← get
+  unless st.calls.bodySites.isEmpty do
+    for arg in supplied, field in formals do
+      if !field.live then
+        if let .place n := arg.value then
+          if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
+  let names? := if permitted then some (frameNames supplied) else none
+  return (frameResidents target supplied formals views (← get).cursor,names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do

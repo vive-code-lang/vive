@@ -164,6 +164,16 @@ proc via(%State)
   place current = data
   invoke adjust(..)?
   current +%= 1
+proc assign(delta:word, %State) ok(delta, %State) err(delta, %State)
+  data = delta
+fragment Fill(place delta, syntax members)
+  invoke assign(.., members)?
+pub fn filled(seed:word):word
+  held := 1
+  data := 11
+  delta := 7
+  expand Fill(seed, %State)
+  return data
 pub fn placed(seed:word):word
   held := seed
   data := 11
@@ -171,8 +181,14 @@ pub fn placed(seed:word):word
   return data
 """
     path.write_text(source)
-    run_cases(path, placed=[(13, 25)])
+    run_cases(path, placed=[(13, 25)], filled=[(13, 13)])
     check_framed(path, 'placed')
+    check_framed(path, 'filled')
+    for args in ('..', '.., %State'):
+        unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')
+        path.write_text(unpassed.replace('.., members', args))
+        rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and b'%State' in rejected.stderr, rejected.stderr
     for call in ('invoke adjust()', 'adjust()'):
         path.write_text(source.replace('invoke adjust(..)', call))
         rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
