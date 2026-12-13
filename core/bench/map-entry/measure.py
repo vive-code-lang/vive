@@ -37,8 +37,8 @@ def main():
         client = root / 'bench/map-entry'
         client.mkdir(parents=True)
         (client.parent / 'ordered').symlink_to(HERE.parent / 'ordered', target_is_directory=True)
-        shutil.copy2(HERE / 'composed.vive', client / 'composed.vive')
-        (client / 'entry.vive').write_text((HERE / 'entry.vive').read_text().replace('import cached.vive', 'import composed.vive'))
+        shutil.copy2(HERE / 'composed.vive', client / 'cached.vive')
+        shutil.copy2(HERE / 'entry.vive', client / 'entry.vive')
         workloads = []
         for kind in ('entry_hits','entry_misses'):
             source = client / (kind + '.vive')
