@@ -23,6 +23,15 @@ private def rustName (name : String) : String :=
   else name
 def associated := rustName
 
+def rawSlice (public_ : Bool) :=
+  let k := if public_ then "pub " else ""
+  "#[repr(C)]\n" ++ k ++ "struct RawSlice { " ++ k ++ "data: *const u8, " ++ k ++ "len: usize }"
+
+def rawResult (name : Ty → String) (t : Ty) :=
+  if let .ref e := t then "*const " ++ name e
+  else if t.isLoan then "RawSlice"
+  else name t
+
 /-- The C callback key and Rust method name identify the same field.
     A concrete member can implement the method directly. -/
 structure FieldAccess where

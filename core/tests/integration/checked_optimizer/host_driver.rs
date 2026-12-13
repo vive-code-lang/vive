@@ -9,6 +9,7 @@ mod window { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/window_status.rs")); 
 mod guarded { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/guarded.rs")); }
 mod dynamic { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/dynamic.rs")); }
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_value.rs"));
+include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_lookup_at.rs"));
 
 struct Binding;
 impl guarded::Host for Binding {
@@ -83,6 +84,13 @@ impl dynamic::Host for Observed {
 }
 
 fn main() {
+    let pair = vive_lookup_at::vv_obj_FieldPair { field_ready: 0, field_observed: 31 };
+    let data = [7, 0, 255];
+    let r = vive_lookup_at::call(&data, &pair, 2);
+    assert!(r.ok && r.out_body.data == data[2..].as_ptr() && r.out_body.len == 1);
+    let r = vive_lookup_at::call(&data, &pair, 4);
+    assert!(r.refused && core::ptr::eq(r.out_reason, &pair.field_observed));
+
     check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];
     assert_eq!(dynamic::evaluate::<Observed>(&live, 1), Some(19));

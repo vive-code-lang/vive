@@ -11,6 +11,7 @@ import Vive.Core.Native.HostABI.Worker
 import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
+import Vive.HostView.Rust
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
 namespace Vive.Core.Native.HostABI
@@ -296,7 +297,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let members := if byValue then publication.members layout.ctype else []
+  let members := if byValue then publication.members (resultCarrier layout) else []
   let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else []⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
@@ -347,7 +348,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       else ""
     -- Public types carry their own guards. An earlier declaration of this
     -- entry must not hide a type needed by another entry in the package.
-    let api := typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
+    let api := hostIncludes ++ typeDecl ++ cLinkage (signature ++ ";")
     let api := if host.needsHostTypes && !byValue then hostHeaderStart symbol ++ api ++ "#endif\n" else api
     let header := resultIncludes ++ String.join (host.objects.map (·.text ++ "\n")) ++ api
     return (some header,standard :: Object.Declaration.extents host.objects standard.stop)
@@ -366,7 +367,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
-             some ⟨host.inputs, publication.members Object.rustType, host.rustObjects⟩ else none }
+             let fields := publication.members (HostView.Rust.rawResult Object.rustType)
+             let views := outputs.fields.any fun (s,_) => s.ty.isView || s.ty matches .slice _
+             let objects := if views then HostView.Rust.rawSlice true :: host.rustObjects else host.rustObjects
+             some ⟨host.inputs, fields, objects⟩ else none }
 
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/

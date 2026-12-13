@@ -13,7 +13,7 @@ namespace Vive.Core.Native.HostABI
     lender needs stable storage. A Rust input outlives each listed result. -/
 abbrev Lenders := Std.HashMap Nat (List Nat)
 
-def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
+def checkLenders (records : List Record) (d : Proc)
     (owned : Std.HashSet Ty) : Result Lenders := do
   let loans := Analysis.Indexed.filterMap d.args fun k s =>
     if !s.live && s.ty.isLoan then some (s,k) else none
@@ -23,8 +23,7 @@ def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
       if s.live && live s.name then some (s.name, (s,i)) else none
   let mut origins : Lenders := {}
   for (s,k) in loans do
-    if byValue || isState s.ty then
-      throw "a native loan result needs the status ABI and a C object element"
+    if isState s.ty then throw "a native loan result needs a C object element"
     if let .view _ elem := s.ty then
       unless (← ObjectShape.allBitsValid records elem) do
         throw s!"borrowed result '{s.name}' requires unrestricted elements"
@@ -73,6 +72,11 @@ private def Lane.window (layout : Layout) (lane : Lane) (elem : Ty) : Parameter 
   let name := if lane.carrier.isExclusiveView then "mutview" else "view"
   .wrapped (layout.ctype lane.carrier ++ " *") s!"::vive::borrowed::{name}<{layout.ctype elem}>" lane.name
 
+/-- The public header names the pointee without the worker's local typedef. -/
+def resultCarrier (l : Layout) : Ty → String
+  | .ref elem => "const " ++ l.ctype elem ++ " *"
+  | ty => l.ctype ty
+
 private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
   match lane.carrier with
   | .view _ elem => lane.window layout elem
@@ -81,7 +85,7 @@ private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : La
   | .ref elem =>
     if owned.contains elem then
       .wrapped (Snapshot.reader elem ++ " *") ("vv_ref_" ++ Snapshot.label elem) lane.name
-    else .pointer s!"const {layout.ctype elem} **" lane.name
+    else .pointer (resultCarrier layout lane.carrier ++ "*") lane.name
   | ty =>
     if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
     else Snapshot.parameter ty (owned.contains ty) false lane.name
@@ -138,7 +142,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
   let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot graph.records ·))
-  let windows ← checkLenders graph.records entry byValue owned
+  let windows ← checkLenders graph.records entry owned
   let (objects,rustObjects) ← Snapshot.objects graph layout entry owned byValue snaps exposed
   let objects := objects ++ opaqueDeclarations layout opaqueElems
   -- The caller lends a snapshot while the worker receives an independent value.
@@ -175,7 +179,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
       Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
         if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
     else {}
-  let needsHostTypes := !states.isEmpty || publication.lanes.any (·.formal.ty.isLoan) ||
+  let needsHostTypes := !states.isEmpty || !windows.isEmpty ||
     inputs.any (· matches .host .. | .object _ (.slice .bytes))
   return { inputs, parameters, destinations, views, loans, owned, snapshots := snaps,
            objects, rustObjects, needsHostTypes, refinements := checksBySlot.flatten ++ vacancies, dispatchInputs }

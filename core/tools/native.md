@@ -119,6 +119,25 @@ The Rust trait calls the associated type `Detail`.
 - Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
 - For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.
 
+### Borrow a result on either exit from C
+
+Select `--value-root` for a caller that needs a refusal payload.
+In [`lookup_at`](../tests/integration/checked_optimizer/hosts.vive),
+success lends a byte window from `src`. Refusal lends a field of `pair`.
+
+<!-- vive:run -->
+```sh
+cd core
+out=$(mktemp -d)
+.lake/build/bin/nativeC export-many tests/integration/checked_optimizer/hosts.vive \
+  "$out" lookup_at vive_lookup_at --value-root vive_lookup_at
+```
+
+Include `vive_lookup_at.h` and link the matching C worker. Read
+`out_body` when `ok` is set, or `out_reason` when `refused` is set.
+If both flags are clear, there is no payload. Keep the selected lender
+alive and unchanged while using the result. [C caller](../tests/integration/checked_optimizer/host_driver.c)
+
 ## C and Rust exports
 
 The [point reader](../spec/examples/host.vive) borrows a host object and reads its `value` field. The generated Rust trait lets the caller choose the concrete type and how to read that field. This example implements the trait, links the native archive and calls the worker with a value of 42.

@@ -27,7 +27,8 @@ def main():
         run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
              "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
-             "observe_field", "vive_observe_field", "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
+             "observe_field", "vive_observe_field", "observe_status", "vive_observe_status", "guarded", "vive_value",
+             "lookup_at", "vive_lookup_at", "--value-root", "vive_lookup_at", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
         rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
         # The Rust driver distinguishes these workers even though their Rust interfaces match.
@@ -77,6 +78,7 @@ def main():
             run([out / "c-driver"], check=True)
         run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-L", out, FIXTURES / "host_driver.rs",
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
+             "-C", f"link-arg={out / 'vive_lookup_at.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
         run([out / "rust-driver"], check=True)

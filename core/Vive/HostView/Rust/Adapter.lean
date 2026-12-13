@@ -104,11 +104,9 @@ private def bound (host : Bindings) (symbol : String) : List String :=
       | none => [attr f.key, "unsafe extern \"C-unwind\" fn bound_" ++ f.key ++ "(p: *const u8) -> " ++ Rust.rawType f.ty ++
           " { unsafe { " ++ f.key ++ "::<BoundHost>(p) } }"]
 
-def rawSlice := "#[repr(C)]\nstruct RawSlice { data: *const u8, len: usize }"
-
 def table (host : Bindings) (concrete : Bool) (symbol : String) : String :=
   let schema := host.records
-  let header := [rawSlice]
+  let header := [rawSlice false]
   let getters := ["unsafe extern \"C-unwind\" fn text_at(p: *const u8, i: usize) -> RawSlice {",
     "    let value = unsafe { &*p.cast::<String>().add(i) };",
     "    RawSlice { data: value.as_ptr(), len: value.len() }", "}"] ++ schema.flatMap methods

@@ -2973,8 +2973,12 @@ Success sets `ok`. Ordinary refusal with a payload sets `refused`.
 Each publishes the fields live on that exit and zeros the rest. A fault,
 entry failure or refusal without a payload returns a zero-initialized struct.
 Edited inputs and mutable views follow the publication table above.
-The struct can contain admitted value types. Borrowed references and owning
-handles require their own interfaces. `export-many` writes a matching header
+An admitted loan is a `const T *`, `vv_bytes`, `vv_mutbytes` or `vv_slice`
+field. Keep each lender live and respect its read or edit permission
+through the last use of the corresponding field. The
+[lookup example](../tests/integration/checked_optimizer/host_driver.c)
+borrows bytes on success and a field of a different input on refusal.
+Owning handles require their own interfaces. `export-many` writes a matching header
 and removes its generated value header when the symbol returns to pointer
 mode. `export-local` embeds the type in its generated unit.
 [Host result fixture](../bench/host-results/README.md) · [Object declarations](../Vive/Core/Native/Object.lean)
@@ -2992,6 +2996,10 @@ determine whether it takes each inline object by value, by `&T` or by `&mut T`.
 The companion lends read-only bytes as `&[u8]`, writable bytes as
 `&mut [u8]`, word spans as `&[u64]` and text as `&str`. Typed references
 and views use Rust references and slices of the generated type.
+Returned loans are raw pointers or `RawSlice` descriptors. The
+`data` pointer addresses the first element and `len` counts elements.
+The safe [`bind-rust` interface](#borrowing-application-records-from-rust)
+ties each result to its lender's lifetime.
 
 Two conditions make `call` unsafe. For a reachable foreign provider, the
 caller upholds its preconditions and emission requires a grant for its

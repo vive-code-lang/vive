@@ -10,6 +10,7 @@
 #include "vive_dynamic.h"
 #include "vive_stored.h"
 #include "vive_observe_status.h"
+#include "vive_lookup_at.h"
 #include "vive_inspect.h"
 #include "vive_after_edit.h"
 #include "vive_cached.h"
@@ -139,6 +140,17 @@ static void check_cell_stores(void) {
 }
 
 int main(void) {
+    const vv_obj_FieldPair pair = {.field_observed = 31};
+    const uint8_t bytes[] = {3, 0, 255};
+    struct vive_lookup_at_result r = vive_lookup_at(bytes, 3, &pair, 1);
+    assert(r.ok && !r.refused && r.out_body.data == bytes + 1 && r.out_body.len == 2);
+    assert(!r.out_reason);
+    r = vive_lookup_at(bytes, 3, &pair, 4);
+    assert(!r.ok && r.refused && r.out_reason == &pair.field_observed);
+    assert(!r.out_body.len);
+    r = vive_lookup_at(NULL, 3, &pair, 4);
+    assert(!r.ok && !r.refused && !r.out_reason);
+
     check_field_reuse();
     check_cell_stores();
     inspect_callbacks();

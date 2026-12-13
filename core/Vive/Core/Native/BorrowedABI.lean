@@ -72,11 +72,6 @@ impl<'a> Bytes<'a> {
 
 private def resultScope (i : Nat) := s!"'r{i}"
 
-private def rawType (v : Values) (t : Ty) :=
-  if let .ref e := t then "*const " ++ v.ty e
-  else if t.isLoan then "RawSlice"
-  else v.ty t
-
 /-- Decode only a selected field. Empty native windows may contain a null
     or unaligned pointer, which Rust cannot use even for a zero-length slice. -/
 private def field (v : Values) (s : Slot) (i : Nat) : String × String := Id.run do
@@ -160,7 +155,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
   let outputs := decl.hostResults vacant fun t => t.isScalar || (t matches .named .. | .array ..)
   let mut lenders : HostABI.Lenders := {}
   if outputs.fields.any (·.1.ty.isLoan) then
-    lenders ← HostABI.checkLenders m.graph.records decl false {}
+    lenders ← HostABI.checkLenders m.graph.records decl {}
     -- A Rust assignment may leave padding uninitialized in the lending byte array.
     for (s,_) in outputs.fields do
       if let .view true e := s.ty then
@@ -206,9 +201,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   -- Preflight has no worker payload to return on a nonempty refusal.
   let checkAdmission := m.entryFP || (!outputs.no.isEmpty && (protect || !invalid.isEmpty))
   let fields := fun (l : Layout) => (if checkAdmission then ["  bool admitted;"] else []) ++
-    outputs.fields.map fun (s,i) =>
-      let ty := if let .ref e := s.ty then "const " ++ l.ctype e ++ " *" else l.ctype s.ty
-      s!"  {ty} f{i};"
+    outputs.fields.map fun (s,i) => s!"  {HostABI.resultCarrier l s.ty} f{i};"
   let ret := fun ok =>
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if checkAdmission then [".admitted = true"] else []) ++ members) ++ " }"
@@ -273,9 +266,9 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   let binding := String.intercalate "\n" (values.rust ++ hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++
     (if rows then [byteRow] else []) ++
-    (if projected then [Rust.Adapter.table host concrete.isSome symbol] else if plan.lenders.isEmpty then [] else [Rust.Adapter.rawSlice]) ++ mirrors ++
+    (if projected then [Rust.Adapter.table host concrete.isSome symbol] else if plan.lenders.isEmpty then [] else [Rust.rawSlice false]) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rawType values s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {Rust.rawResult values.ty s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",

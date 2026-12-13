@@ -164,3 +164,8 @@ pub fn price(quote:Quote, i:word, label:Label):word
   labels:Items<Label> := quote.labels
   guard label == labels[i]
   return quote.price
+
+pub fn lookup_at(src:bytes, pair:&FieldPair, at:word) -> body:bytes@src ! reason:&word@pair
+  reason = &pair.observed
+  body = src[at..]
+  drop(reason)
