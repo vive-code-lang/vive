@@ -1,4 +1,4 @@
-fn pixel_layout(tag:word) -> channels stride:word
+pub fn pixel_layout(tag:word) -> channels stride:word
   match tag
     0x81 => return 1, 1
     0x82 => return 1, 2
