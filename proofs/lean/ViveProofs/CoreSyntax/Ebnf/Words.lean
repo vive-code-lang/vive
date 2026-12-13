@@ -6,6 +6,7 @@ import Vive.Frontend.Header
 import Vive.Core.IR.CCall
 import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
+import ViveProofs.Grammar.Literals.Symbols
 import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.Text.Natural
@@ -32,6 +33,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
     | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode ("b" ++ text.drop 2)).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
+    | "CORE-NAME" => Grammar.Lexical.physicalName text
     | "OPERAND-NAME" => decide (StorageOp.OperandName text)
     | "FIELD-PATH" => decide (StorageOp.Path text)
     | "FIELD-REF" => decide (StorageOp.Member text)

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SourceSlots.Names
+import Vive.Source.TypeGroups
 
 /-! The physical syntax shared by nominal declaration admission
     and Surface field projection. -/
@@ -129,6 +130,7 @@ def collectSelections : List String → Option (String × List String) →
   | ")" :: ty :: rest, some (child, keys) => do
     guard (!keys.isEmpty && ty.startsWith ":")
     let (fields, paths) ← collectSelections rest none
+    let child := memberName child
     return ((child ++ ty) :: fields, keys.reverse.map (·,child) ++ paths)
   | key :: rest, some (child, keys) => do
     guard (Identifier.valid key true || (key == "*" && keys.isEmpty && rest.head? == some ")"))

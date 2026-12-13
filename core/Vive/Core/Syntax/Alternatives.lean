@@ -12,7 +12,7 @@ def alternatives (words : List String) : List (List String) :=
 
 /-- The next type applies to preceding payload names in the same arm. -/
 def typedArm : List String → List String
-  | tag :: fields => tag :: Source.sharedTypes fields
+  | tag :: fields => Source.memberName tag :: Source.sharedTypes fields
   | [] => []
 
 def declaredArms (words : List String) : List (List String) :=

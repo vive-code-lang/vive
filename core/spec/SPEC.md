@@ -652,7 +652,7 @@ An owning result can carry an opaque resource or a named alternative. A stored p
 
 A nominal variant declares named alternatives with zero or more typed fields. Before checking a body, the reader binds every nominal declaration in its file, including later declarations and the targets of transparent aliases. A source header records whether `pub` exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses `private` for an opaque representation. For example, `pub sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A `pub variant` exposes its constructors. A `pub opaque variant` restricts introduction and matching to its defining module.
 
-Write inline cases after `=`, separated by `|`, or indent one case per line. Case ordinals start at zero in declaration order. Static iteration, array lengths and run-time tags use these same ordinals. Put any permissions on the final line of an indented declaration.
+Write inline cases after `=`, separated by `|`, or indent one case per line. Quote a case name that would start a clause, as in ``variant Phase = `derive` value:word | Done derive forget``. The case is named `derive`. Case ordinals start at zero in declaration order. Static iteration, array lengths and run-time tags use these same ordinals. Put any permissions on the final line of an indented declaration.
 
 Within one case, a type applies to the preceding untyped payload names. In `opaque variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case. The source reader expands `..Fields:T` and the trailing type from `places:` within each case. A field group such as `first last:u16=9` gives both fields the same integer default. Defaults are checked against the resolved field types and belong to their own case. A constructor supplies each omitted value before emitting `inject`. Physical injection always lists the complete payload.
 
@@ -1865,14 +1865,14 @@ storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
 field-markers = "read", [ "order" ] | "order", [ "read" ] ;
-selected-field = NAME, "(", ( "*" | NAME, { NAME } ), ")", ":", storage-type ;
+selected-field = CORE-NAME, "(", ( "*" | NAME, { NAME } ), ")", ":", storage-type ;
 record-field = [ field-markers ], { NAME }, ( typed-slot | selected-field ) ;
 derived-use = "copy" | "forget" | "share" ;
 derived-uses = "derive", derived-use, { derived-use } ;
 storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;
 storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout, storage-product ;
 storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, record-layout, storage-product ;
-storage-arm = NAME, { { NAME }, typed-slot } ;
+storage-arm = CORE-NAME, { { NAME }, typed-slot } ;
 storage-arms = storage-arm, { "|", storage-arm } ;
 storage-variant = [ "private" | "sealed" ], [ "mobile" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
@@ -2074,7 +2074,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. For the role named `` `else` ``, write `` @`else` ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+A `CORE-NAME` permits backticks around a declared case or selected child name. An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

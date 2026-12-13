@@ -70,6 +70,36 @@ pub fn run(x:word):word => pick(x)?
             self.assertEqual(result['observation']['result'], expected)
             self.assertEqual(self.replay(unit, x), result['observation'])
 
+    def test_quoted_case_and_payload_keep_distinct_initializers(self):
+        source = """variant Phase
+  `derive` `else`:word=7
+  Done
+  derive forget zero(`else`: 3)
+fn phase(n:word):Phase
+  if n == 0 return ..0
+  return Phase.`derive`()
+pub fn run(n:word):word
+  item := phase(n)?
+  match item
+    `derive`(v) => return v
+    Done => return 0
+"""
+        unit = request('emit-core-export', path='phase.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 0)['result'], 3)
+        self.assertEqual(self.replay(unit, 1)['result'], 7)
+
+    def test_selected_child_named_derive_keeps_both_paths(self):
+        source = """record Body n:word derive copy forget
+record Choice `derive`(*):Body derive copy forget
+pub fn run(x:word):word
+  using v := Choice(Body(x))
+  return v.n +% v.`derive`.n
+"""
+        unit = request('emit-core-export', path='child.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 8)['result'], 16)
+
     def test_private_window_bound_keeps_the_literal_bytes(self):
         source = """fn first(xs:bytes):word => xs[0]
 fn nth(`else`:word):word => first("@`else`"[`else`,1])?

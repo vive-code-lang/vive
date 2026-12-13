@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
 /-! Restore the authored child selections when deriving product fields. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal.Rules
 open Physical.Nominal (SlotForm)
-open Vive.Source (RecordMembers)
+open Vive.Source (RecordMembers memberName)
 
 private theorem separate {a b head tail : List Char}
     (eq : a ++ ':' :: b = head ++ ':' :: tail) (h : ':' ∉ head) (t : ':' ∉ tail) :
@@ -13,7 +13,7 @@ private theorem separate {a b head tail : List Char}
     cases mid <;> simp_all
 
 private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys = ["*"] ∨ ∀ x ∈ keys, Header.Name x)
-    (start : ty.startsWith ":") (slot : SlotForm scope raw (child ++ ty) s) :
+    (start : ty.startsWith ":") (slot : SlotForm scope raw (memberName child ++ ty) s) :
     Written g lastField (child :: "(" :: keys ++ [")",ty]) := by
   obtain ⟨⟨head,spec,n,v,spelling,os,t,parts,id_,ann,form_,rfl⟩,bare,live⟩ := slot
   change os = none at bare
@@ -24,11 +24,11 @@ private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys =
   obtain ⟨cs,begin_⟩ := (Text.startsWith_iff ..).mp start
   change ty.toList = ':' :: cs at begin_
   obtain ⟨split_,clean,clean'⟩ := Text.Delimited.two.mp parts
-  change child.toList ++ ty.toList = _ at split_
+  change (memberName child).toList ++ ty.toList = _ at split_
   rw [begin_] at split_
   obtain ⟨head_,rfl⟩ := separate split_ clean clean'
-  have first : Header.Name child := by
-    have eq : child = n := String.ext (by simpa [Header.vacancy] using head_.trans id_.2)
+  have first : Header.Name (memberName child) := by
+    have eq : memberName child = n := String.ext (by simpa [Header.vacancy] using head_.trans id_.2)
     exact eq.symm ▸ id_.1
   have suffix : ty = ":" ++ spec := String.ext begin_
   cases ann with
@@ -48,7 +48,7 @@ private theorem selection (r : Rules g) (nonempty : keys ≠ []) (valid : keys =
         have names := Written.many (g:=g) (ws:=ks) (fun x mem => Written.name (valid x (.tail _ mem)))
         exact ((Written.name (valid k (.head _))).seq names).right
     have finish := chosen.seq ((Written.lit ")").seq last)
-    have all := (Written.name first).seq ((Written.lit "(").seq finish)
+    have all := (memberWord first).seq ((Written.lit "(").seq finish)
     exact (all.grant (r.forms "selected-field" selected (by simp [shapes]))).right
 
 /-- A bare name or marker remains one word. A slot may instead expand
@@ -93,10 +93,10 @@ private theorem collect (r : Rules g) (valid : names ws state)
       rcases valid with ⟨rfl,_⟩ | ok
       · exact .inl rfl
       · exact .inr (by simpa using ok)
-    have group {scope raw s} (item : SlotForm scope raw (child ++ ty) s) := selection r (keys:=keys.reverse) (by simpa using guarded.1) chosen guarded.2 item
-    have colon : ':' ∈ (child ++ ty).toList := by
+    have group {scope raw s} (item : SlotForm scope raw (memberName child ++ ty) s) := selection r (keys:=keys.reverse) (by simpa using guarded.1) chosen guarded.2 item
+    have colon : ':' ∈ (memberName child ++ ty).toList := by
       obtain ⟨cs,h⟩ := (Text.startsWith_iff ..).mp guarded.2
-      change ':' ∈ child.toList ++ ty.toList
+      change ':' ∈ (memberName child).toList ++ ty.toList
       rw [h,List.mem_append]
       exact .inr (.head _)
     have seq := Spelling.cons (fun h => (h colon).elim) (fun h => group h) (ih (by trivial) read)

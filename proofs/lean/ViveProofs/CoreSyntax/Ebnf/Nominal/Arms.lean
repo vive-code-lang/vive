@@ -41,10 +41,12 @@ theorem sections (r : Rules g) (s : Sections ws parts) (h : ∀ x ∈ parts, Wri
     Written g (ref "storage-arms") ws :=
   (series s h).grant (r.forms _ arms (by simp [shapes]))
 
-theorem item (r : Rules g) (n : Header.Name w) (slots_ : Slots scope ps loc (Vive.Source.sharedTypes ws) ss)
+open Vive.Source (memberName)
+
+theorem item (r : Rules g) (n : Header.Name (memberName w)) (slots_ : Slots scope ps loc (Vive.Source.sharedTypes ws) ss)
     (init : Physical.Nominal.Initialized ss) :
     Written g (ref "storage-arm") (w :: ws) :=
-  ((Written.name n).seq (r.grouped slots_ init)).grant (r.forms _ arm (by simp [shapes]))
+  ((memberWord n).seq (r.grouped slots_ init)).grant (r.forms _ arm (by simp [shapes]))
 
 private theorem methodSlots (r : Rules g) (h : Types.Each (MethodSlot scope loc) (methodFields ws) ss) :
     Written g (many methodSlot) ws := by
@@ -81,8 +83,8 @@ theorem alternatives (r : Rules g) (ok : Cases scope raw ws as) :
   cases x with
   | nil => contradiction
   | cons tag args =>
-    obtain ⟨rfl,rfl⟩ := List.cons.inj eq
-    exact r.item n ss init
+    obtain ⟨key,rfl⟩ := List.cons.inj eq
+    exact r.item (key.symm ▸ n) ss init
 
 theorem choice (r : Rules g) (ok : Cases scope raw ws as) (ending : Written g tail suffix) :
     Written g (.seq (mod "=") (.seq (ref "storage-arms") tail)) (ws ++ suffix) := by

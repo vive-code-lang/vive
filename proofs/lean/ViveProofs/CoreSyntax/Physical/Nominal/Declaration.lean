@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Vtable
 namespace ViveProofs.CoreSyntax.Physical.Nominal
 open Vive.Core (Record Field TypeScope)
 open Vive.Frontend (RecordSource)
-open Vive.Source (recordMembers RecordMembers)
+open Vive.Source (recordMembers RecordMembers memberName)
 open Header (bind_iff)
 
 private theorem typed {slot : String} (ann : (slot.splitOn ":")[1]? = some ty) : ¬RecordMembers.bare slot first := by
@@ -77,7 +77,7 @@ theorem selectedGroup (names : List String) (present : names ≠ [])
     (annotated : ty.startsWith ":" = true)
     (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
     RecordMembers.selections (child :: "(" :: names ++ ")" :: ty :: rest) =
-      ((child ++ ty) :: storage, names.map (·,child) ++ selections) := by
+      ((memberName child ++ ty) :: storage, names.map (·,memberName child) ++ selections) := by
   have notEnd (n : String) (h : n ∈ names) : n ≠ ")" := by
     intro eq; subst n
     have no : Vive.Identifier.valid ")" true = false := by decide
@@ -87,7 +87,7 @@ theorem selectedGroup (names : List String) (present : names ≠ [])
 theorem selectedAll (annotated : ty.startsWith ":" = true)
     (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
     RecordMembers.selections (child :: "(" :: "*" :: ")" :: ty :: rest) =
-      ((child ++ ty) :: storage, ("*",child) :: selections) := by
+      ((memberName child ++ ty) :: storage, ("*",memberName child) :: selections) := by
   simp [RecordMembers.selections,RecordMembers.collectSelections,guard,tail,annotated]
 
 theorem sameStorage (a b : RecordMembers)

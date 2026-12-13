@@ -1857,6 +1857,10 @@ base count` expands as `record Span tag:u8 base count:word`. An explicit
 annotation supplies the type of its whole group. Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
+A typed or selected field can use a quoted name. For example,
+``record Row `else`:word`` declares the field read by `` row.`else` ``.
+Quotes also work on typed variant payloads and packed fields.
+
 A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. A field named `else` can be read as `page.else` or borrowed as `&page.else`, including within a longer path. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
 In a record, resource or variant case, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
@@ -3978,6 +3982,11 @@ indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], "variant", place-name,
 variant-case = CORE-NAME, [ product-fields ] ;
 ```
 <!-- grammar:end -->
+
+Quote a case name that would introduce a declaration clause. For example,
+``variant Phase = `derive` value:word | Done derive forget`` declares two cases.
+Construct the first as ``Phase.`derive`(7)``. The same backticks protect
+its name on an indented case line.
 
 ### Expression grouping and evaluation
 

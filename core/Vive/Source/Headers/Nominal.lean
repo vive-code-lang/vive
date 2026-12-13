@@ -59,7 +59,7 @@ private def readEmpty (header : Line) (derives : List String) :
   let body := ((" ".intercalate (items ++ [end_])).drop 5).dropRight 1
   let values ← (body.splitOn ",").mapM fun t => do
     let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
-    let k := k.trim
+    let k := memberName k.trim
     unless Identifier.valid k true do header.problem "expected a field name in derive zero"
     let some n := fieldDefault? v.trim | header.problem "expected an integer literal in derive zero"
     return (k,n)
@@ -68,8 +68,9 @@ private def readEmpty (header : Line) (derives : List String) :
 /-- Core uses a distinct field identity for each payload position. -/
 private def payloadFields (fields : List String) : List String :=
   (Core.Syntax.Variants.alternatives (fields.drop 1)).flatMap fun arm => match arm with
-    | tag :: payload => groupTypes id (fun w suffix =>
-        tag ++ "." ++ (if w.contains ':' then w else w ++ suffix)) payload ""
+    | tag :: payload =>
+      let tag := memberName tag
+      groupTypes id (fun w suffix => tag ++ "." ++ (if w.contains ':' then w else w ++ suffix)) payload ""
     | [] => []
 
 /-- Expand field groups for constructor metadata. Preserve the ordinary
@@ -210,6 +211,13 @@ private def packedOffset (field : String) : String := Id.run do
   let [head,n] := (field.dropRight 1).splitOn "[" | return field
   return head ++ "[" ++ number.decimal n ++ "]"
 
+/-- A typed field contains its own separator. Case and selection names
+    keep their quotes until the reader separates the derive clause. -/
+private def fieldName (w : String) : String :=
+  if w.front != '`' then w else
+    let name := w.takeWhile (· != ':')
+    if name == w then w else memberName name ++ w.drop name.length
+
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
@@ -242,7 +250,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     return ((state.1 ++ words.toArray,[]),{})) start (#[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
-    let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map packedOffset
+    let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map (packedOffset ∘ fieldName)
     return {header := {header with content := .text layout}}
   let members := recordMembers rest
   if !fields.isEmpty && !members.fields.isEmpty then
@@ -250,6 +258,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
   let body := (← complete header members.fields) ++ fields.toList
+  let body := if body.any (·.front == '`') then body.map fieldName else body
   -- Early indices need case names before staged field sources are available.
   if indexOnly then return {header := {header with content := .text (settings ++ body)}}
   let body ← if kind == "variant" then variantBody header body defaultType codes else pure body
