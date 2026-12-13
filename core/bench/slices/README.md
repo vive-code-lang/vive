@@ -17,7 +17,7 @@ The reference evaluator uses the same `Span.project` model as word spans. Its th
 
 The native tests compare nested subranges, splits and relative search results with a Python model. The allocator records the original backing address and every separately owned element through construction, refusal, settlement and unwind. The client also exercises an outstanding settlement obligation while multiple nested and overlapping windows exist. [Client](trace.vive) · [Native descriptor checks](audit.c)
 
-From `core/`, run `lake build vive nativeC`. The first command tests the native descriptor. The second repeats the checks with address and undefined-behavior sanitizers.
+From `core/`, run `lake build vive nativeC referenceCases`. The first command tests the native descriptor. The second repeats the checks with address and undefined-behavior sanitizers.
 
 ```sh
 CC=clang python3 bench/slices/check.py

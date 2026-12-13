@@ -2,13 +2,16 @@
 from itertools import product
 from pathlib import Path
 import argparse
-import json
 import os
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 BINS=CORE/'.lake/build/bin'
 SOURCE=HERE/'trace.vive'
 MAX=2**64-1
@@ -76,19 +79,19 @@ def answer(entry,args):
 
 
 def refusals(tmp):
-    common='proc bad in vec:Vector<word> mid:word ok = err =\n'
+    common='pub proc bad in vec:Vector<word> mid:word ok = err =\n'
     cases={
-        'wrong_window': ('proc bad in a:slice<word> b:slice<word> out?:slice<word>@a ok a b out err a b\n'
+        'wrong_window': ('pub proc bad in a:slice<word> b:slice<word> out?:slice<word>@a ok a b out err a b\n'
                          '  slice.open out b 0 0 else miss\n  return ok\nmiss:\n  return err\nend',
                          'must derive from'),
-        'local_window': ('proc bad in root:slice<word> out?:slice<word>@root ok root out err root\n'
+        'local_window': ('pub proc bad in root:slice<word> out?:slice<word>@root ok root out err root\n'
                          '  locals vec:Vector<word>\n  buffer.init vec 1 else miss\n'
                          '  slice.open out vec 0 0 else close\n  fault\nclose:\n  drop vec\nmiss:\n  return err\nend',
                          'must derive from'),
-        'wrong_element': ('proc bad in a:slice<word> b:slice<word> out?:ref<word>@a ok a b out err a b\n'
+        'wrong_element': ('pub proc bad in a:slice<word> b:slice<word> out?:ref<word>@a ok a b out err a b\n'
                           '  slice.get out b 0 else miss\n  return ok\nmiss:\n  return err\nend',
                           'must derive from'),
-        'stored': ('record Escape view:slice<word>\nproc bad in x:Escape ok x err x\n  return ok\nend',
+        'stored': ('record Escape view:slice<word>\npub proc bad in x:Escape ok x err x\n  return ok\nend',
                    'borrowed slice cannot be stored'),
         'resize': (common+'  locals view:slice<word>\n  slice.open view vec 0 0 else miss\n'
                    '  buffer.reserve vec mid else miss\n  drop view\n  fault\nmiss:\n  fault\nend','live read span or reference'),
@@ -102,7 +105,7 @@ def refusals(tmp):
     }
     for name,(body,reason) in cases.items():
         src=tmp/(name+'.vive')
-        src.write_text(f'import {os.path.relpath(CORE/"std/slice.vive",tmp)}\n'+body+'\n')
+        src.write_text('import std.owned_vector (Vector)\nimport std.slice (slice_split_at)\n'+body+'\n')
         r=subprocess.run([BINS/'vive','check',src],text=True,capture_output=True)
         assert r.returncode==1 and reason in r.stderr,(name,r.stderr)
     return len(cases)
@@ -110,8 +113,9 @@ def refusals(tmp):
 
 def main(sanitize):
     faults=[(n,0,0,0,0,0,denied) for n in (0,1,7,17) for denied in (-1,*range(n+2))]
-    total=references=fault_count=0
-    flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
+    total = fault_count = 0
+    samples = []
+    flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if sanitize else []
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
         for k,(entry,runs,arity) in enumerate((('trace',nested(),6),('splits',list(split_cases()),4),('slice_fault',faults,1))):
@@ -127,21 +131,19 @@ def main(sanitize):
                 got=[tuple(map(int,value.split(','))) for value in words[3:]]
                 assert (list(map(int,words[:3])),got)==([ok,h,calls],events),(entry,args,row,ok,h,events)
                 if j%199==0 or (entry=='slice_fault' and args[-1] in (-1,0,args[0]+1)):
-                    denied=args[-1]
-                    opts=['--deny-allocation',str(denied)] if denied>=0 else []
-                    p=subprocess.run([BINS/'nativeC','reference',SOURCE,entry,*map(str,args[:arity]),*opts],
-                                     text=True,capture_output=True)
+                    call = Call(entry, args[:arity], h if ok else None, deny=args[-1], attempts=calls)
                     if fault:
-                        assert p.returncode==1 and 'fault in procedure' in p.stderr,p.stderr
-                        fault_count+=1
+                        p = subprocess.run([BINS/'nativeC', 'reference', SOURCE, entry, *map(str,call.run_args())],
+                                           text=True, capture_output=True)
+                        assert p.returncode == 1 and 'fault in procedure' in p.stderr, p.stderr
+                        fault_count += 1
                     else:
-                        assert p.returncode==0 and json.loads(p.stdout)=={
-                            'status':'ok' if ok else 'err','result':h if ok else None},(args,p.stdout,p.stderr)
-                    references+=1
+                        samples.append(call)
             total+=len(runs)
+        check_calls(SOURCE, samples, CORE)
         rejected=refusals(tmp)
     print(f'{total} nested, split and unwind histories with original backing and payload addresses, '
-          f'{references} reference cases ({fault_count} explicit faults), {rejected} lifetime refusals passed')
+          f'{len(samples) + fault_count} reference cases ({fault_count} explicit faults), {rejected} lifetime refusals passed')
 
 
 if __name__=='__main__':
