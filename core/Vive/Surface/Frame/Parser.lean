@@ -79,8 +79,10 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
   let l := (← get).logical
   let name := name.takeWhile (· != '.')
   unless l.readOnly.contains name do return none
+  let row := (← get).calls.bodySites[l.declaration.number-1]?
+  let origin := locateLine row l.declaration
   let change := if consume then s!"'take {name}' to consume it" else s!"'edit {name}' to update it"
-  return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
+  return some s!"'{name}' is read-only at {← declarationSite origin}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolveOperand n (required := false)
@@ -167,6 +169,14 @@ def callAt (t : Token) : Compile String := do
   | .ok none => callTarget t.text
   | .ok (some target) => pure target
   | .error e => problem t e
+
+/-- Carry the written call name through qualification and specialization. -/
+def targetToken (t : Token) (target : String) : Token :=
+  if t.text == target then t else
+    let role := match t.role with
+      | .ordinary | .qualified _ => TokenRole.spelling t.text
+      | other => other
+    {t with text := target, role}
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do

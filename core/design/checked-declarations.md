@@ -79,8 +79,11 @@ parser or checker rejection anywhere in the linked program, even in an
 imported private body, exits 65. File or import I/O failure exits 1, and
 invalid usage exits 2. A failure produces a diagnostic on stderr. Frame
 diagnostics use `file:line` for the defining source, including imported
-[layouts](protocol-obligations/README.md). Use the exit status of the
-executable to decide whether a reply is available.
+[layouts](protocol-obligations/README.md). If an argument cannot grant
+an edit or a take, the diagnostic names the call as written and points
+to the relevant declarations. For an [imported family](../../surface/tests/resources/nominal-views/README.md)
+the read-only input may be declared in the family’s file. Use the exit
+status of the executable to decide whether a reply is available.
 
 For one query from an empty build cache, the interpreted driver needs only
 the declaration module.

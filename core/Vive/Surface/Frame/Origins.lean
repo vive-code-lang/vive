@@ -226,11 +226,14 @@ def Expansion.site? (e : Expansion) : Nat → Option RowOrigin
   | 0 => none
   | n + 1 => e.sites[n]?
 
-def Expansion.locate (e : Expansion) (line : Vive.Source.Line) : Vive.Source.Line :=
-  match e.site? line.number with
+def locateLine (origin? : Option RowOrigin) (line : Vive.Source.Line) : Vive.Source.Line :=
+  match origin? with
   | none => line
   | some site =>
     {line with file := site.file <|> line.file, number := site.number, column := site.column line.column}
+
+def Expansion.locate (e : Expansion) (line : Vive.Source.Line) :=
+  locateLine (e.site? line.number) line
 
 namespace LocatedMessage
 

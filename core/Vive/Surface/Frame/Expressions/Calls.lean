@@ -41,7 +41,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   if mode == marker && reason.isNone && place.isSome then return place
   let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
   let s ← get
-  let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType s.calls.nominals ty)
+  let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType (s.calls.nominalsAt t.toSite) ty)
   let names := s.cursor.fieldNames
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
@@ -56,7 +56,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
   let issue := reason.elim "" (" " ++ ·)
   syntaxP <| Surface.parseError (site.token "") "S_CALL"
-    s!"'{t.text}' declares '{formal}' at {← declarationSite callee.origin}.{issue}{hint}"
+    s!"'{t.tagName}' declares '{formal}' at {← declarationSite callee.origin}.{issue}{hint}"
 
 private def windowOperand? (t : Token) (callee : Callable) (formal : Source.Formal)
     (mode : String) (e : Expr) (index : Expr → Compile String) : Compile (Option String) := do
@@ -172,7 +172,7 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
   match (← get).calls.inferExpression c evidence expected with
   | .ok resolved => pure resolved
-  | .error why => problem t s!"{t.text}: {why}"
+  | .error why => problem t s!"{t.tagName}: {why}"
 
 private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
     (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String)
@@ -428,7 +428,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
       | .integer r => readInteger t.toSite out result r
-      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {visibleType s.calls.nominals actual}"
+      | .requiresCast actual => conversionError t out ty s!"'{t.tagName}' returns {visibleType (s.calls.nominalsAt t.toSite) actual}"
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
@@ -476,7 +476,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
     calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n
   if let some ds := dests then
     unless ds.size == success.length do
-      problem t s!"{t.text} returns {success.length} results but the caller binds {ds.size}"
+      problem t s!"{t.tagName} returns {success.length} results but the caller binds {ds.size}"
     for (f,d) in success.toArray.zip ds do
       let n ← d.locate (storage f).ty
       bound := bound.insert f.name n
@@ -650,7 +650,7 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     for a in args, f in formals do
       if let some mark := a.mode? then
         unless mark.text == (c.mode f).argument do
-          problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
+          problem mark s!"{target.tagName}.{f.name} does not accept '{mark.text}'"
   unless capture do return ← Observe.group (eval.opaqueFrame target args)
   let mut inputs := #[]
   let mut outputs := #[]
@@ -697,14 +697,14 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     entered enclosing p.owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
     return .single site words (some enclosing)
 
-private def callLayout (site : Site) (name : String) : Compile (Token × Option CallLayout) := do
-  let t := site.token name
+private def callLayout (site : Site) (name : Token) (target : String) : Compile (Token × Option CallLayout) := do
+  let t := {targetToken name target with line := site.line, column := site.column, ordinal := site.ordinal}
   return (t,(← lookupCall t).map Callable.layout)
 
 private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
-  let (t,c) ← callLayout start.toSite (← callAt name)
+  let (t,c) ← callLayout start.toSite name (← callAt name)
   let places (args : List String) : Compile (List String) := do
     (← callPlaces t c args).mapM resolveArgument
   let (args,_) ← readFrame t c
@@ -734,7 +734,7 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
   let target ← callAt name
   if policy matches .primitive then
     return .single start.toSite (← primitiveOperation start target)
-  let (t,c) ← callLayout start.toSite target
+  let (t,c) ← callLayout start.toSite name target
   eval.invocation t policy c
 
 end Expressions

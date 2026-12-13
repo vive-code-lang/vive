@@ -27,14 +27,14 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     let some place := args[0]? | return none
     let some path ← indexedPath? place | return none
     let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite path.ty method
-    let token := {t with text := target}
+    let token := targetToken t target
     return (← lookupCall token).map fun c =>
       let mode := calls.receiverMode c path.ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
   let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType | return none
-  let token := {t with text := target}
+  let token := targetToken t target
   return (← lookupCall token).map fun c =>
     let (recv,mode) := calls.receiverInput c receiver
     let arg := if mode.isEmpty then recv else Expr.unary (t.toSite.token mode) recv
@@ -43,7 +43,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
   if t.isIntrinsic || t.isConstructor || contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
-  let token := {t with text := ← callAt t}
+  let token := targetToken t (← callAt t)
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
   return (← lookupCall token expression).map fun c => ⟨token, args, c⟩
@@ -69,7 +69,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
     match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
     | .ok xs => return xs.toArray
     | .error why => problem t why
-  unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+  unless inputs.length == args.size do problem t s!"{t.tagName} expects {inputs.length} inputs"
   return args
 
 namespace Expressions
