@@ -43,6 +43,9 @@ if __name__ == "__main__":
         Probe("poll", [Word], Word, [(0, 1), (1, 2), (5, 7)], HERE / "poll.vive"),
         # The resident survives both duplicate offers. Reuse the refused offer to replace it.
         Probe("revise", [Word], Word, [(8, 1133), (9, None)], HERE / "map.vive"),
+        # Each item costs 5 plus the provider’s fee of 3. Shipment adds the buyer’s fee of 7.
+        Probe("invoice", [Word], Word, [(0, 7), (3, 31), (2**61 - 1, 2**64 - 1), (2**61, None)],
+              HERE / "invoice.vive"),
         # A private big-endian layout selects a row through a renamed table.
         Probe("checksum", [c_void_p, c_size_t], Word,
               [(b"\0\0", 154), (b"\0\x01", 0), (b"\0\x02", 255), (b"\x01\0", None), (b"\0", None)],

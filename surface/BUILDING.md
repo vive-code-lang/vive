@@ -412,10 +412,17 @@ ordered interface methods in `protocols` and table dimensions. In the
 `tables.text.length` counts packed bytes. `tables.text.offsets.length`
 counts the row boundaries, including the end of the final row.
 
-Look in `templates` for a public family, fragment or input signature.
+Look in `templates` for a public family, fragment or signature.
 For example, `templates["..Row"]` describes the inputs spliced by
-`..Row`. Select `signature --entry Row` for a call example. If you
-re-export a fragment’s parameter type as `Size`, both queries show `Size`.
+`..Row`. A whole signature uses the same key prefix.
+In [rates](../core/tests/integration/compatibility/1.0/rates.vive),
+`templates["..Receipt"].header` is `fn`. The
+[buyer](../core/tests/integration/compatibility/1.0/invoice.vive)
+imports it as `Sale` and writes `fn buy:Sale => count`.
+Run `./vive signature core/tests/integration/compatibility/1.0/invoice.vive --entry Sale`
+to see the suggested header and both results.
+
+If you re-export a fragment’s parameter type as `Size`, both queries show `Size`.
 A private alias applies to `signature` inside your file.
 [Aliased fragment example](tests/component/test_modules.py)
 

@@ -256,8 +256,10 @@ interface to its method names in declaration order. Both orders
 contribute to the module fingerprint.
 
 The `templates` object describes each published family, fragment and
-input signature. An input signature uses its splice name, such as
-`..Row`. Each entry gives its `kind`, ordered `parameters`,
+signature. Signature keys start with `..`. An input signature uses
+its splice name, such as `..Row`. A whole signature supplies a
+`header` of `fn` or `proc`, both exits and `result_defaults`.
+Each entry gives its `kind`, ordered `parameters`,
 `requires_body` and declared `arithmetic` mode. The optional `roles`
 object gives the captured default place type and named input roles,
 including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.

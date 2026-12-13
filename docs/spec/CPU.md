@@ -76,6 +76,12 @@ An existing key keeps its value of 11 after `map_insert_if_absent`
 and a refused `map_try_insert`. The caller passes the returned key
 and value to `map_put`, reads back 33 and refuses on a missing key.
 
+The [invoice](../../core/tests/integration/compatibility/1.0/invoice.vive)
+imports [`Receipt`](../../core/tests/integration/compatibility/1.0/rates.vive)
+as `Sale`. Its second result defaults to a price of 5. The same family
+adds the provider’s fee of 3 per item and the buyer’s fee of 7 per shipment.
+The last accepted quantity yields the largest word. One more item refuses.
+
 The [meter caller](../../core/tests/integration/compatibility/1.0/readings.vive)
 passes the same field by value, by forwarding and by name. A later
 argument resets the meter to 2. Both ordinary reads see 2, and the
