@@ -12,7 +12,7 @@ type Hidden<T> = Meter<T>
 pub sealed variant Reply = Missing | Found meter:Meter<word> derive forget
 pub opaque record Meter<T> read stamp:T secret:word=7 derive forget
 """)
-        source = """import "provider.vive"
+        source = """import "provider.vive" (query)
 pub fn caller(x:word) -> a b c:word
   state := query(x)?
   match state
