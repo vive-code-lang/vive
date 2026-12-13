@@ -56,6 +56,11 @@ In the [signed difference example](spec/examples/value-widths.vive),
 pub fn difference(a b:u8):i16 => i16(a) - i16(b)
 ```
 
+`true` and `false` are Boolean literals, including in call arguments.
+If an interface requires a place with either name, quote it with backticks
+when declaring or reading it. In `` fn read(`true`:word):word => `true` ``,
+the input label is `true`, so `read(true: 9)?` returns 9.
+
 For a longer body, put the statements on indented lines.
 This definition produces the same result.
 
@@ -219,7 +224,7 @@ If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
 
-A signature can give its trailing integer inputs a default.
+A signature can give read or `val` integer inputs a default.
 In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
 to include a location. A group such as `low high:u8=u8.max` supplies
@@ -244,6 +249,10 @@ Write each name once, in declaration order. With
 `fn price(seed:word, fee:word=7, scale:word=2)`,
 `price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
 `fee`. Write `price(.., fee: fee, scale: 5)?` to use that local.
+A required input can follow a default, including one from a signature
+splice. For `fn charge(fee:word=7, edit total:word)`, write
+`charge(total: edit sum)?` or supply both positions with
+`charge(7, edit sum)?`. Positional inputs never skip a slot.
 
 ### Give record fields a default
 
@@ -1125,7 +1134,10 @@ alongside a window of its sibling. Keep dynamic cuts together so
 Vive can prove the two windows disjoint. With a logical call like
 `stamp(i, edit rows[i][step(edit i)?..])?`, the first argument
 captures the old value of `i`. An explicit `invoke stamp` reads the
-same value. Both forms select the row before evaluating the cut.
+same value. Both forms capture the row index before evaluating the cut.
+When you test the call with `if try` or `match try`, a missing item or
+invalid window goes to the caller's `on fail` handler. Any earlier
+edits remain visible and named offers still belong to the caller.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 
@@ -1186,6 +1198,7 @@ To visit a collection, choose what the loop body needs.
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
 | `for i, value in data[start,size].u24be` | The index and word within the selected byte range |
+| `for i, value in table.rows[key]` | The index within this immutable row and that word |
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
@@ -2156,30 +2169,30 @@ must resolve, even one you have yet to use. If a dependency removes
 `lane_observe` or introduces its own `observe`, a cached build
 reports the conflict just as a fresh build would.
 
-To split a namespace across files, put `pub imports steps` in
-`lane.vive`. A file with `imports lane` and `namespace lane` can
-then call `advance(x)?` when `steps.vive` declares `lane_advance`.
-With ordinary `imports steps`, callers through `lane.vive` can still use
-the full name `lane_advance`. Private declarations stay private.
+### Import and re-export a name
 
-Groups also accept relative paths, as in `pub imports detail/steps shapes`.
-The `.vive` suffix is optional on each file. The standalone
-[job scan](../core/examples/collect_once.vive) uses `imports std/bitmap`.
+Use the qualifier to keep two providers distinct. You can select
+individual names to use throughout this file.
 
-For a named Surface module, use an alias to select its public procedures
-and value functions. If two modules publish `value`, import one with
-`import alpha as left` and the other with `import beta as right`. Call
-`left.value(x)?` or `right.value(x)?` from a line-based body.
-[Example with both calls](../core/tests/integration/typed_modules/check.py)
+```vive
+import bridge (Item, get as left), "high.vive" as h
+pub fn choose(x:word) -> result:word
+  let first:Item = left(x)?
+  next := h.make(first.a)?
+  return next.b +% min(8, 5)
+```
 
-Mark a template for export with `pub family`, `pub fragment` or
-`pub asm fragment`. The marker applies to the template name. Each
-generated declaration has its own visibility. Use a qualified binding
-as in `instantiate layout.Rows` or `expand layout.Count(row)`. A local or directly
-imported template takes precedence. If two public paths lead to the same
-definition, you can use it once by name. If they lead to different definitions
-with the same name, import the one you want directly. The template expands
-in the caller's scope.
+Here `bridge.vive` contains `pub import low (Cell as Item, make as get)`.
+The call `left(x)?` uses `low.make` and returns a `low.Cell`.
+The other provider can export its own `Cell` with a different layout.
+Adding `min` there has no effect on the builtin call above.
+[Run the example](../core/tests/integration/typed_modules/check.py).
+
+Write `import std.bitmap` for a standard module. Double quotes select
+an exact file relative to the caller, even for `"std/bitmap.vive"`.
+For a filename such as `"my steps.vive"`, choose a qualifier with
+`as steps`. A public import lists the names callers should see.
+A private declaration cannot be selected or re-exported.
 
 ### Visit and copy record fields
 

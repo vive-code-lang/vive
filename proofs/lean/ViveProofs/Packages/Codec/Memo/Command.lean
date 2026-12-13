@@ -65,12 +65,12 @@ instance : Decidable (Printable p c inc) := by unfold Printable; infer_instance
 
 theorem aligned (ran : Returned (admitSources r deps prior overlay) u p v) : Aligned p.product := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,report,_⟩ :=
-    Packages.Memo.admitted Packages.Memo.ordinary (Loader.admitted_product ran)
+    Packages.Memo.admitted (Loader.admitted_product ran)
   exact report.cache
 
 theorem saved_frames (state : Coherent c) (ran : Returned (admitSources r deps c.previous.toList overlay) u p v)
     (fresh : Printable p c inc) :
     (certify p.product.cache (lines (publication p.product c inc)).toArray).isOk :=
-  receipt (aligned ran) state (carries Packages.Memo.ordinary ordinary (Loader.admitted_product ran)) fresh
+  receipt (aligned ran) state (carries (Loader.admitted_product ran)) fresh
 
 end ViveProofs.Packages.Codec.Memo

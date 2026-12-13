@@ -6,8 +6,7 @@ version = "1"
 [[module]]
 name = "packet"
 interface = "interface.vive"
-core = ["reader.vive", "client.vive"]
-surface = ["policy.vive"]
+sources = ["reader.vive", "client.vive", "policy.vive"]
 
 [exports]
 "packet.accept" = "vive_packet_accept"

@@ -18,6 +18,32 @@ structure ResidentRow where
   paths : List (String × List String) := []
   deriving Inhabited
 
+structure ResidentCheck where
+  item : Expr
+  mode : String
+  windows : List (List String × String × String)
+
+/-- Use the captured coordinates to validate each leaf before transferring
+    any inputs. A short loan tests occupancy without copying the resident.
+    A native view instead validates the stored value on read. -/
+def residentChecks (calls : Callables) (site : Site) (rows : Array ResidentRow)
+    (extent? : String → Option (String × String)) : Array ResidentCheck := Id.run do
+  let parents := rows.toList.filterMap (·.parent?)
+  let mut paths : Array Expr := #[]
+  let mut checks := #[]
+  for row in rows, i in [:rows.size] do
+    let store := match row.parent? with
+      | none => Expr.name (site.token row.store)
+      | some parent => if row.store.isEmpty then paths[parent]! else
+          (row.store.splitOn ".").foldl (fun base name => .field base (site.token name)) paths[parent]!
+    let item := Expr.index store site (.name (site.token row.index))
+    paths := paths.push item
+    let windows := row.paths.reverse.filterMap fun (name,path) => (extent? name).map (path,·)
+    unless windows.isEmpty && parents.contains i do
+      let mode := if calls.storageType? row.ty matches some (.view ..) then "" else "&"
+      checks := checks.push ⟨item,mode,windows⟩
+  return checks
+
 structure ResidentFrame where
   element : String
   slots : List Source.Formal
@@ -72,7 +98,7 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
         | some "" => cuts.address name n
         | some path => cuts.address name (n ++ "." ++ path)
     let slots := live n r.elem :: rest.map Prod.fst
-    let whole := leaves.length == 1 && inner.isEmpty && cuts.suffixes.isEmpty
+    let whole := leaves.length == 1 && inner.isEmpty && cuts.bounds.isEmpty
     let frame : ResidentFrame := ⟨r.elem,slots,args,whole⟩
     if i == 0 then return some ⟨inner,frame,r,rest.map Prod.snd⟩
     inner := inner.push frame

@@ -99,11 +99,11 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
     let imports := i.files.importsAt path src
     let owner := i.files.frames[path]?.bind (·.sourceModule)
     for (dep,target) in imports do
-      let (name,requested) := Source.importPath path owner dep.name
+      let (name,requested) := Source.importPath path owner dep
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
       if ModuleGraph.standardLabel name then
-        lookups := lookups.insert (logical,target) ⟨name,!Source.FileImport.isPath dep.name,none⟩
+        lookups := lookups.insert (logical,target) ⟨name,!dep.relative,none⟩
     if path == root.toString then
       for target in i.providers do
         links := links.push (Source.relativeImport target dir,target)

@@ -40,7 +40,7 @@ private theorem captured (a : Bodies) (x : Body) :
 
 def Unique (c : Bodies) := (c.program.procs.map Proc.name).Nodup
 
-theorem Job.unique (ok : Request.prepare r = .ok j) : Unique j.batch := bound_unique (binding ok [] plain)
+theorem Job.unique (ok : Request.prepare r = .ok j) : Unique j.batch := bound_unique (binding ok [])
 
 theorem Preserves.equivalent (h : Preserves a b x y) (old : Unique a) (new : Unique b) :
     (a.admit x (a.plan x)).map payload = (b.admit y (b.plan y)).map payload := by
@@ -83,15 +83,15 @@ theorem History.update (h : History source_ prev) (before : source_.prepare = .o
 /-- Semantic package result after arbitrary edits to invalidated
     workers and edits preserving the checker inputs of selected hits. -/
 theorem local_edit (h : History source_ prev) (before : source_.prepare = .ok prior)
-    (after : Request.prepare r = .ok curr) (retained_ : Hits prior curr prev) (f : Refine) :
-    (r.produce prev f).map result = (r.produce [] f).map result :=
-  replay (h.update before after retained_) f
+    (after : Request.prepare r = .ok curr) (retained_ : Hits prior curr prev) :
+    (r.produce prev).map result = (r.produce []).map result :=
+  replay (h.update before after retained_)
 
 /-- Successful replacement re-establishes complete cache provenance
     for the edited request, including freshly checked workers. -/
 theorem History.replaced (h : History source_ prev) (before : source_.prepare = .ok prior)
-    (after : Request.prepare r = .ok curr) (retained_ : Hits prior curr prev) (keeps : Keeps f)
-    (success : r.produce prev f = .ok updated) : History r updated.cache :=
-  .certified (h.update before after retained_) keeps success
+    (after : Request.prepare r = .ok curr) (retained_ : Hits prior curr prev)
+    (success : r.produce prev = .ok updated) : History r updated.cache :=
+  .certified (h.update before after retained_) success
 
 end ViveProofs.Cost.Cache

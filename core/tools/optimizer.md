@@ -303,7 +303,9 @@ For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, t
 
 The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Both `./dev probe` and `./dev opt probe` accept `--runtime DIR` to select the headers and `runtime.c` for this run. Pass it again when replaying a saved case. With `./dev probe --assembly`, the saved assembly uses the same headers.
 
-The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
+The probe compares the exit, its ordered payload and all scalar and byte edits. If the declaration returns values on refusal, the probe calls a struct-returning wrapper and checks those values under `error`. Otherwise it uses the pointer wrapper and checks that refusal preserves every output sentinel. See [named host results](../bench/host-results/README.md).
+
+Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 

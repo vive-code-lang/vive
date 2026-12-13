@@ -54,19 +54,16 @@ trust = ["weights@1/loans.vive"]
 language = "1"
 name = "lines"
 version = "1"
-sources = ["lens.vive", "rounding.vive"]
+sources = ["lens.vive", "rounding.vive", "lines.vive"]
 [dependencies]
 weights = { artifact = "weights.vpkg" }
-[[module]]
-name = "lines"
-surface = ["lines.vive"]
 [exports]
 round_pair = "vive_round_pair"
 score_weights = "vive_score_weights"
 at = "vive_at"
 accumulate = "vive_accumulate"
-"lines.score" = "vive_score"
-"lines.cancel" = "vive_cancel"
+score = "vive_score"
+cancel = "vive_cancel"
 [native]
 trust = ["lines@1/lines.vive", "lines@1/lens.vive", "lines@1/rounding.vive", "weights@1/loans.vive"]
 inline = ["vive_at", "vive_accumulate"]
@@ -122,18 +119,18 @@ extern c noescape fn drive(edit s:Cell, edit dst:mutbytes) = apply_cell via appl
 """, "must preserve its captured loan descriptor at argument 2")
     reject("extern c noescape ambient fn orphan(n:word) = visit", "must bind a scoped callback")
     effect = """
-private mobile record Hold dispose clobbers_fp c settle value:word
-private consume<T>(take obj:T)
+opaque mobile record Hold dispose clobbers_fp c settle value:word
+fn consume<T>(take obj:T)
   drop obj
 """
     reject(effect + rounding.read_text().replace("  with ambient", "  consume(Hold(stop))?\n  with ambient"),
            "releases storage that may change floating-point controls")
     # Even a strict operation behind a 'false' guard in the selected method
     # requires default controls. Check the source before eliminating branches.
-    reject(rounding.read_text().replace("with ambient", "if stop ^ stop"),
+    reject(rounding.read_text().replace("with ambient", "if (stop ^ stop) != 0"),
            "requires independent floating-point controls")
     reject(lens.replace("via read_lens", "via escape") + """
-private fn escape(q:ref<Offset>, view:ref<Lens>) -> xs:slice<word>@view
+fn escape(q:ref<Offset>, view:ref<Lens>) -> xs:slice<word>@view
   return view.data()?
 """, "remain live on both exits")
     print("Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed")

@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.Files
+import Vive.Source.Rows.Indented
+import Vive.Source.Signature.Labels
+import Vive.Surface.Syntax.Lists
+
+/-! Bind implementations to ordinary function headers before reading their
+    bodies. Only the body's local slot names can differ from the declaration. -/
+namespace Vive.Surface.Package
+
+open Frame.Logical (Header)
+
+private abbrev Result := Except String
+
+structure Claim where
+  name : String
+  actuals : List String
+  raw : Bool := false
+  expression : Array Token := #[]
+
+def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
+  if let "implements" :: name :: "in" :: actuals := Source.lineTokens row.slice then
+    return {name,actuals,raw := true}
+  let tokens ← lexFrame file row.slice.toString row.number
+  let parse : Parse Claim := do
+    expect "implements"
+    let name ← reference
+    let params ← Parser.namesInParens
+    return {name := name.text,actuals := params.toList.map (·.text),expression := ← Frame.Logical.expressionTail}
+  return (← parse.finish {path := file,tokens}).1
+
+def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Result Header := do
+  let actuals := claim.actuals
+  let proc := decl.declaration.procedure.get!
+  let args := proc.frame.formals.filter fun f => claim.raw || f.live
+  unless args.length == actuals.length do
+    throw s!"expected {args.length} implementation parameters"
+  let mut names : Std.HashMap String String := {}
+  for (f,n) in args.zip actuals do
+    let (name,vacant) ← SourceSlots.storageSlotName n
+    if vacant == f.live then throw s!"expected {if f.live then "a live" else "a vacant (?)"} parameter for '{f.name}'"
+    names := names.insert f.name name
+  let rename := fun n => names.getD n n
+  let frame := proc.frame.relabel rename
+  Identifier.distinct "implementation place" (frame.formals.map (·.name))
+  let parameter := fun (p : Frame.Logical.Parameter) =>
+    {p with name := rename p.name, ty := Frame.mapAnchors p.ty rename, inputPath := []}
+  let vis := (decl.declaration.header.words.takeWhile (· != "proc")).erase "private"
+  let site := (Site.atPosition line 1).token proc.name
+  let declaration := Frame.Logical.sourceDeclaration file site vis proc.name proc.cold frame.render frame
+  let slots := args.filterMap fun f => if rename f.name == f.name then none else some (rename f.name,f.name)
+  return {decl with
+    declaration := {declaration with sourceSlots := slots}
+    inputs := decl.inputs.map parameter, outputs := decl.outputs.map parameter
+    failure := decl.failure.map rename, inputGroups := {}, expression := claim.expression}
+
+abbrev SharedHeaders := Std.HashMap String Header
+
+/-- Keep type declarations in the source unit, but suppress body lowering
+    for each function whose implementation is supplied in another file. -/
+def declarations (file src : String) (prepared : Source.FrameSource) : Result (SharedHeaders × Source.FrameSource) := do
+  let text := (prepared.expansion.map (·.source)).getD src
+  let mut contracts := {}
+  let mut interfaces := prepared.interfaces
+  for row in Source.Rows.all text do
+    let some h := prepared.headers[row.number]? | continue
+    let some proc := h.declaration.procedure | continue
+    let n := Source.Targets.name proc.name
+    if contracts.contains n then throw s!"{file}:{row.number}: duplicate shared declaration '{n}'"
+    let body := (Source.Rows.indented row).1
+    let empty ← if body.trim.isEmpty then pure true else
+      (lexFrame file body (row.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
+    unless h.declaration.words.head? == some "proc" && proc.frame.logical.isSome && h.expression.isEmpty && empty do
+      throw s!"{file}:{row.number}: a shared function declares its signature without a body"
+    contracts := contracts.insert n h
+    interfaces := interfaces.insert row.number (row.number,⟨row.after.byte⟩,#[])
+  return (contracts,{prepared with interfaces})
+
+/-- Pass the bound headers to the same body reader as locally declared
+    functions and procedures. Removing each claim enforces a unique body. -/
+def implementations (file src : String) (prepared : Source.FrameSource)
+    (contracts : SharedHeaders) : Result (SharedHeaders × Source.FrameSource × List String) := do
+  let text := (prepared.expansion.map (·.source)).getD src
+  let select := fun (rows : Array Source.Rows.Row) (r : Source.Rows.Row) =>
+    if Source.Rows.topLevel r.slice && Source.RowHead.begins r.slice ["implements"] then rows.push r else rows
+  let mut claimed := []
+  let mut remaining := contracts
+  let mut headers := prepared.headers
+  for row in Source.Rows.foldVisible text select #[] do
+    let locate := fun reason => s!"{file}:{row.number}: {reason}"
+    let claim ← Claim.read file row
+    let n := claim.name
+    let some decl := remaining[n]? | throw (locate s!"no unimplemented declaration for '{n}'")
+    let body ← (claim.bind decl file row.number).mapError locate
+    claimed := n :: claimed
+    headers := headers.insert row.number body
+    remaining := remaining.erase n
+  return (remaining,{prepared with headers},claimed)
+
+end Vive.Surface.Package

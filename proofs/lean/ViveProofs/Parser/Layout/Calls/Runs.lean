@@ -73,7 +73,7 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
     split <;> omega
   · by_cases h : ts[i]!.text = "isolated" <;> simp only [h, ↓reduceIte] at c <;> rw [c] <;> split <;> omega
 
-def Symbol (ts : Array Token) (i : Nat) := Vive.Surface.Frame.placeName ts[i]!.text ∨ Template.Hole ts i
+def Symbol (ts : Array Token) (i : Nat) := (Vive.Surface.Frame.placeName ts[i]!.text ∨ ts[i]!.text.front = '`') ∨ Template.Hole ts i
 
 theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
 

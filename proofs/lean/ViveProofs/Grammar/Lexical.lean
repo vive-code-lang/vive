@@ -93,7 +93,7 @@ theorem expect_literal (c : Cursor) (site : c.tokens[c.pos]? = some t) :
 /-- Logical places and ordinary identifiers share the same token advance. -/
 theorem identifier_iff (c : Cursor) (site : c.tokens[c.pos]? = some t) :
     identifier.finish c = .ok (u, next) ↔
-      ((if c.logicalFrame then Name t.text else vocabulary.token "IDENT" t) ∨ c.hasPlace t.text) ∧
+      ((if c.logicalFrame then Name t.text ∨ t.text.front = '`' else vocabulary.token "IDENT" t) ∨ c.hasPlace t.text) ∧
         t = u ∧ {c with pos := c.pos + 1} = next := by
   rw [Parser.finish_iff,Parser.reads_identifier]
   have tok : Parser.token c = t := by simp [Parser.token,site]

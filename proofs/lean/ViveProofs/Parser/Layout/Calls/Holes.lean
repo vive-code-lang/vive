@@ -35,13 +35,13 @@ theorem Run.callee_hole (r : Run limit (selector ts) start_ stop_) (h : Template
     (opened : k < stop_) (fits : k+2 < limit) : k+3 ≤ stop_ :=
   keeps r opened fits (links h).1 (links h).2.1
 
-theorem Run.argument_hole (r : Run limit (attached ts) start_ stop_) (h : Template.Hole ts k)
+theorem Run.argument_hole (r : Run limit (attachedOperand ts call i) start_ stop_) (h : Template.Hole ts k)
     (opened : k < stop_) (fits : k+2 < limit) : k+3 ≤ stop_ :=
-  keeps r opened fits (links h).2.2.1 (links h).2.2.2
+  keeps r opened fits (by simp [attachedOperand,(links h).2.2.1]) (by simp [attachedOperand,(links h).2.2.2])
 
 theorem Args.hole (args : Args ts limit call comma i stop_ xs) (h : Template.Hole ts k)
     (first : i ≤ k) (opened : k < stop_) (fits : k+2 < limit) :
-    ∃ a b, i ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ stop_ ∧ Atom ts a ∧ Run limit (attached ts) (a+1) b := by
+    ∃ a b, i ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ stop_ ∧ Atom ts a ∧ Run limit (attachedOperand ts call a) (a+1) b := by
   induction args with
   | last | boundary => omega
   | @more i j stop_ _ _ _ _ ok r tail ih =>
@@ -64,7 +64,7 @@ theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k
     the fit condition for every accepted interpolation. -/
 theorem Step.operand (s : Step ts i j (some ins)) (end_ : EndMarker ts) (h : Template.Hole ts k)
     (first : ins.first ≤ k) (opened : k < ins.stop) :
-    ∃ a b, ins.first ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ ins.stop ∧ Atom ts a ∧ Run ins.limit (attached ts) (a+1) b := by
+    ∃ a b, ins.first ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ ins.stop ∧ Atom ts a ∧ Run ins.limit (attachedOperand ts ins.call a) (a+1) b := by
   cases s with
   | call _ extent found =>
     have lo := found.bounds.1

@@ -335,7 +335,7 @@ family Both
     def test_signature_templates_publish_imported_results_on_both_edges(self):
         files = {
             'provider.vive': """places: word
-pub fn update(?second, edit counter, ?first) -> first second ! first
+pub proc update(?second, edit counter, ?first) -> first second ! first
   if counter == 0
     fail 99
   counter = counter +% 1
@@ -343,7 +343,7 @@ pub fn update(?second, edit counter, ?first) -> first second ! first
 """,
             'bridge.vive': """import provider.vive
 places: word
-pub fn forward(?second, edit counter, ?first) -> first second ! first
+pub proc forward(?second, edit counter, ?first) -> first second ! first
   TODO
 """,
             'entry.vive': """import bridge.vive

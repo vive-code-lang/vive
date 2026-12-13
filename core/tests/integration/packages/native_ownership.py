@@ -137,14 +137,15 @@ def logical_results(work):
     (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="update"\nversion="1"\n')
     step = provider/"lib.vive"
     step.write_text("""places: word
-fn step(?right, edit count, ?left) -> left right ! left
+pub proc step(?right, edit count, ?left) -> left right ! left
   count +%= 1
   left = count
   guard count < 10
   right = 7
 """)
     (app/"lib.vive").write_text("""places: word
-fn observe(n) -> first second count
+pub import update (step)
+pub fn observe(n) -> first second count
   count = n
   first, second = 3, 5
   on fail return
@@ -160,9 +161,9 @@ fn observe(n) -> first second count
         advance = ctypes.CDLL(str(library)).vive_step
         word = ctypes.c_uint64
         advance.argtypes, advance.restype = [ctypes.POINTER(word)] * 3, ctypes.c_bool
-        count, right, left = word(8), word(), word()
-        assert advance(count, right, left) and (count.value, right.value, left.value) == (9, 7, 9)
-        assert not advance(count, right, left) and (count.value, right.value, left.value) == (10, 7, 9)
+        count, left, right = word(8), word(), word()
+        assert advance(count, left, right) and (count.value, left.value, right.value) == (9, 9, 7)
+        assert not advance(count, left, right) and (count.value, left.value, right.value) == (10, 9, 7)
         (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)

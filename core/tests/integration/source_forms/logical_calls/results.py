@@ -70,6 +70,38 @@ pub fn caller(n:word):word !{spawn}
         assert out.value == 99
         self.check_framed()
 
+    def test_matched_resident_window(self):
+        source = """fn mark(edit b:mutbytes, row:word):word
+  b[0] = 7
+  guard row == 0
+  return b.len
+
+fn next(edit i:word):word
+  old := i
+  i +%= 1
+  return old
+
+pub fn caller(row offset:word):word
+  rows:u8[4][2] := ..0
+  i := row
+  on fail return 100 +% i
+"""
+        matched = """  match try mark(edit rows[i][offset,2], next(edit i)?)
+    ok(n) => return n
+    err => return 10 +% word(rows[row][offset])
+"""
+        physical = """  if try invoke mark(edit rows[i][offset,2], next(edit i)?, n)
+    return n
+  return 10 +% word(rows[row][offset])
+"""
+        for body in (matched, physical):
+            fn = self.export(source + body, [WORD, WORD])
+            assert observe(fn, 0, 2)[0] == 2
+            assert observe(fn, 1, 2)[0] == 17
+            assert observe(fn, 1, 3)[0] == 102
+            assert observe(fn, 2, 2)[0] == 103
+            self.check_framed("sourceResidentEdit")
+
     def test_matched_refusal(self):
         source = """resource Job id:word
 
