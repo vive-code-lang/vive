@@ -237,11 +237,13 @@ def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
   | _ => tables
 
-private def Scope.tableSite (s : Scope) (d : Declaration) : Scope := Id.run do
-  let "table" :: name :: tail := d.words | return s
-  let mut sites := s.calls.tables.sites.insert name d.header.number
-  if let [_,"offsets",offsets,_] := tail then sites := sites.insert offsets d.header.number
-  return {s with calls.tables.sites := sites}
+private def Scope.tableSite (s : Scope) (d : Declaration) : Scope :=
+  let sites := Id.run do
+    let "table" :: name :: tail := d.words | return s.calls.tables.sites
+    let sites := s.calls.tables.sites.insert name d.header.number
+    if let [_,"offsets",offsets,_] := tail then return sites.insert offsets d.header.number
+    return sites
+  {s with calls.tables.sites := sites}
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
