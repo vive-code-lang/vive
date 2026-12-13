@@ -1856,7 +1856,10 @@ To test an integer, write `tag in lo..hi` to exclude `hi` or
 matches four signed values. The inclusive form also works when
 the upper bound is the largest word. Both forms evaluate the
 subject, lower bound and upper bound once, in that order.
-An interval with reversed bounds is empty.
+An interval with reversed bounds is empty. For `domain Count = 1..=9`,
+`n in first..10` accepts two `Count` values as `n` and `first`.
+The literal 10 is an exclusive bound. A bound held in a different
+domain requires an explicit conversion.
 
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`

@@ -1215,7 +1215,22 @@ In a logical expression, `if test then a else b` evaluates the test once and eva
 
 Both arms must fit the destination type. Without one, integer choices follow the same domain rule as `min` and `max`. A typed arm that admits negative values selects the common integer domain. If both arms are integer literals and either is negative, their domain is `i64`. Other integer choices produce a word. A floating choice preserves the arms' common precision and gives a decimal literal that precision. Selecting a float needs no ambient grant. For example, if `x` is an `i8`, `pick := if ready then x else -2` binds an `i8`. [Conditional cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
-A membership test evaluates the subject once and accepts an integer literal list, an integer interval or a quoted byte set. For a signed subject, each list member must fit its integer representation, as in ordinary equality. An unsigned subject cannot be compared to a negative member. The list treats `-0` as zero in either case. For an `i8`, `x in [-128 0 127]` covers both endpoints and zero. In a list separated by spaces, keep the minus sign next to its digits. `x in lo..hi` tests `lo ≤ x < hi`. `x in lo..=hi` tests `lo ≤ x ≤ hi`, including a single value when the endpoints are equal. Both forms evaluate `x`, `lo`, then `hi` and use the usual integer comparisons at each end. A reversed interval (`hi < lo`) rejects every value. For example, `tag in "WH"` accepts byte 87 or 72. Quoted sets contain the individual decoded bytes, including UTF-8 bytes and escapes. Repeated bytes have the same effect as a single occurrence. The empty set rejects every word, and a subject above 255 cannot match any byte set.
+An integer membership test evaluates its subject once. The subject
+can have a built-in integer type or a declared integer domain.
+
+- In a literal list, each member of a signed set must fit the subject’s
+  representation. For example, `x in [-128 0 127]` covers the endpoints
+  of `i8` and zero. Keep each minus sign next to its digits. Unsigned
+  subjects accept word literals. Both kinds accept `-0` as zero.
+- `x in lo..hi` tests `lo ≤ x < hi`. `x in lo..=hi` includes the upper
+  endpoint. Both evaluate `x`, `lo`, then `hi`. A reversed interval is
+  empty. A literal bound can lie outside the subject’s declared interval.
+  Arithmetic on literals takes the peer’s width, as in an ordinary
+  comparison. Typed bounds follow the usual integer promotion rules.
+- A quoted set contains its decoded bytes, including UTF-8 bytes and
+  escapes. For example, `tag in "WH"` accepts 87 or 72. Repeating a
+  byte has no effect. An empty set, a negative subject or a value
+  above 255 never matches.
 
 A post-test loop uses `repeat` and `until predicate`. `repeat n` runs a counted loop.
 

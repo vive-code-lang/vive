@@ -283,6 +283,11 @@ Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
 
+Byte membership uses the subject’s canonical word encoding.
+Sign extension keeps every negative subject distinct from every byte.
+The [encoding proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+relates `int.bits` to equality in the source representation.
+
 Static row expressions can use built-in integer conversions and
 signed intermediates. Surface checks each selected operation at its
 resolved width and substitutes the resulting word before Core admission.
