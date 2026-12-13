@@ -95,7 +95,7 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
 
 def Callee.matchFrame (callee : Callee) (given : List Input) : Read (Arguments × CallFrame) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given).val
+  let args := (← callee.evaluate given (separate := true)).val
   return (args, ← CallFrame.prepare callee.target.toSite callee.signature args.row none none declared)
 
 inductive Transfer where
@@ -157,7 +157,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
     let first ← checkpoint site
     let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
-    effect site "call" (t.text :: row) route
+    effect site "call" (t.text :: "with" :: row) route
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure
@@ -271,7 +271,8 @@ def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : R
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given true (resultHints dest expected)).val
+  let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
+  let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with

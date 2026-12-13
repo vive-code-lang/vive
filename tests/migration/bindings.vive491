@@ -1,13 +1,15 @@
 struct Row count:u8
+places small:u8 wide:word
 
 fn probe(n:word):word
   if n == 0
     extra = 7
   else
     extra = n
-  row := Row(255)
+  let row:Row = Row(255), small wide = 255
   count = ..row
-  count += 1
+  wide++
+  count += wide - 255
   return count + extra
 
 fn main():word

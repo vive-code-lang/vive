@@ -79,6 +79,7 @@ instance : Encode Procedure := ⟨fun p => object <|
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
   (if p.deadlockFree then [("deadlockFree",encode true)] else []) ++
+  (if p.spawn then [("effects",encode ["spawn"])] else []) ++
   optional "methodBindings" p.methodBindings? ++
   optional "interface" (p.interfaceMember?.map fun m =>
     object [("name",encode m.protocol),("method",encode m.name),("associated",encode (p.params.drop 1))]) ++

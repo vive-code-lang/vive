@@ -9,21 +9,13 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor Site)
 open Declarations (Terminated)
 
-theorem Binding.first (h : Binding path ts exported_ (raw,p)) (start : ts[0]? = some x) :
-    raw[0]? = some (x.toSite.token "fn") := by
-  have form : ∃ i j, raw = externalTokens ts i j := by
-    unfold Binding at h
-    split at h
-    · obtain ⟨_,_,_,route⟩ := h
-      split at route
-      · obtain ⟨_,_,_,eq⟩ := route
-        exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
-      · obtain ⟨_,_,eq⟩ := route
-        exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
-    · obtain ⟨_,i,_,target,_,_,cfg,_,eq⟩ := h
-      exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
-  obtain ⟨_,_,rfl⟩ := form
+theorem Binding.first (h : Binding path ts (raw,p)) (start : ts[0]? = some x) :
+    ∃ y, raw[0]? = some y ∧ y.toSite = x.toSite := by
+  obtain ⟨_,i,_,j,_,_,_,_,eq⟩ := h
+  have form := (Prod.mk.inj eq).1
+  rw [←form]
   obtain ⟨ok,rfl⟩ := Array.getElem?_eq_some_iff.mp start
+  refine ⟨ts[0].toSite.token ((ts.extract i ts.size)[0]!.text),?_,rfl⟩
   simp [externalTokens,Array.getElem?_append,getElem!_pos ts 0 ok]
 
 theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[0]? = some x) :
@@ -32,7 +24,7 @@ theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[
   dsimp only at h
   split at h
   · obtain ⟨_,_,bind,rfl⟩ := h
-    exact ⟨_,bind.first start,rfl⟩
+    exact bind.first start
   · obtain ⟨_,_,_,_,_,permit,raw,rfl⟩ := h
     exact ⟨_,raw.first (readPeer_first permit start),rfl⟩
 

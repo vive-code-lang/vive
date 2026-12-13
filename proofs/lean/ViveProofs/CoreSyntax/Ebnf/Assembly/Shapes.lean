@@ -22,7 +22,7 @@ abbrev rows := many (ref "assembly-member" ⋅ nl)
 abbrev section_ := literal "target" ⋅ ref "assembly-target" ⋅ nl ⋅ rows
 abbrev part := ref "assembly-section"
 abbrev sections := part ⋅ many part ⋅ literal "end" ⋅ nl
-abbrev block := literal "private" ⋅ literal "asm" ⋅ literal "proc" ⋅ token "NAME" ⋅ ref "storage-signature" ⋅ sections
+abbrev block := literal "asm" ⋅ literal "proc" ⋅ token "NAME" ⋅ ref "storage-signature" ⋅ sections
 
 def shapes : Grammar.Rules := [
   ("assembly-target",target), ("assembly-member",member),

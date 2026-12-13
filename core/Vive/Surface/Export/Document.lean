@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Headers.Render
 import Vive.Source.HeaderKinds
 import Vive.Source.PathLiteral
 import Vive.Identifier.Fresh
 import Vive.Surface.Export.Body
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Token
 
 namespace Vive.Surface.Export
@@ -55,6 +57,7 @@ private def writeWords (result? : Option String) (words : List String) (text : S
     tail.foldl (fun out w => out.push ' ' ++ renderWord result? w) (text ++ renderWord result? head)
 
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
+  if (Frame.TypeNames.declared? d).isSome then return writeWords name d.nominalWords text
   let words := match sourceHeader d.header.words with
     | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
     | "providers" :: paths => "providers" :: paths.map PathLiteral.render
@@ -72,6 +75,8 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     Document := Id.run do
   let mut out := out
   for d in declarations do
+    -- The restored derive clause emits its own worker on the next read.
+    if d.emptyValue?.isSome && d.procedure.isSome then continue
     let name := resultName? d
     out := out.row (writeHeader name d)
     for ln in d.body do

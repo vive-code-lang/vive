@@ -87,7 +87,7 @@ is `with_saved_fp(edit worker)?`. Both forms restore the caller's
 controls on success, refusal and fault. If the worker needs deterministic
 arithmetic, the caller must already supply default controls.
 
-The fragments capture ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape default_fp scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
+The fragments capture ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape default_fp fn scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
 
 ## Reference-counted native storage
 

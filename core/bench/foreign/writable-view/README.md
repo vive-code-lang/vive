@@ -1,6 +1,6 @@
 # Synchronous foreign writes
 
-A trusted private `nounwind noescape` provider may borrow a `mutbytes` parameter to write into the caller's storage for one call. The argument must be live on both ordinary exits. Core passes the selected address and byte length as `uint8_t *, size_t`. A shared `bytes` parameter still becomes `const uint8_t *, size_t`.
+An `extern c noescape` provider may borrow a `mutbytes` parameter to write into the caller's storage for one call. The argument must be live on both ordinary exits. Core passes the selected address and byte length as `uint8_t *, size_t`. A shared `bytes` parameter still becomes `const uint8_t *, size_t`.
 
 A provider that writes a prefix before refusing changes those bytes in the caller. A scalar result published only on success keeps its caller-side value on refusal. Projections are checked before the foreign call, and a writable range must be disjoint from every other active argument. Empty ranges may use a null pointer. A trusted C provider must honor the extent, return without unwinding, and release access without retaining the pointer. The hosted reference evaluator requires a model for foreign code.
 

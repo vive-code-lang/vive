@@ -22,7 +22,7 @@ def histories():
 
 def qualify(issuer,out):
     hook='private proc split_checkpoint in val phase:word val tail:word ok = err =\n  return ok\nend'
-    foreign='private foreign trusted nounwind proc split_checkpoint c split_checkpoint in phase:word tail:word ok = err ='
+    foreign='extern c proc split_checkpoint = split_checkpoint in phase:word tail:word ok = err ='
     q,frames=compare(issuer,out,'split',histories(),(hook,foreign,HERE/'split_observer.c'))
     q.update(accepted=sum(f[0]==0 for f in frames),rejected=sum(f[0]!=0 for f in frames),
              nonempty_independent_suffixes=sum(int.from_bytes(f[16:24],'little')>0 for f in frames))

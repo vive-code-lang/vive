@@ -51,12 +51,12 @@ theorem rows_filled (hit : row ∈ rows path xs first layout) : row.words ≠ []
 
 def block (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
-  let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)
-  {header:=⟨pos+1,.text words,some path,1⟩,
+  let words := Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
+  {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
    body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types
      (vocabulary path pos words fun layout => (rows path (lines.toList.drop (pos+1)) (pos+2) layout).toArray))}
 
-theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!)) types = block path lines pos types := by
+theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)) types = block path lines pos types := by
   have eq : (fun layout => members path lines (pos+1) #[] layout) =
       (fun layout => (rows path (lines.toList.drop (pos+1)) (pos+2) layout).toArray) := by
     funext layout
@@ -150,8 +150,13 @@ private theorem selected_filled (orig : ∀ layout row, row ∈ (body layout).to
     rw [e] at hit
     exact catalog_filled (mapped true) hit
 
-theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] :=
-  complete_filled (fun _ mem => capture_filled (fun _ h => selected_filled (fun _ _ r => rows_filled r) h) mem) hit
+theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] := by
+  simp only [block] at hit
+  refine complete_filled ?_ hit
+  intro _ mem
+  refine capture_filled ?_ mem
+  intro _ h
+  exact selected_filled (fun _ _ r => rows_filled r) h
 
 theorem document_eq (live : pos < (text.splitOn "\n").length) :
     block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by

@@ -35,7 +35,7 @@ theorem numbered (key : row? (all text) line = some row) :
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
-  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "foreign"
+  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "extern"
   interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none

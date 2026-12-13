@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Table
     precedence. The evaluator selects a branch after parsing. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (value eval)
+open Frame.StaticWord (value eval Constant isBoolean expectedBool)
 
 def input (path : String) (ts : Array Token) (site : Site) : Cursor :=
   {path,tokens:=(Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),logicalFrame:=true}
@@ -23,13 +23,21 @@ private theorem term_iff (logical : s.logicalFrame = true) :
   · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,(parsed _).mp raw,end_⟩
   · rintro ⟨u,expr,end_⟩; exact ⟨_,u,(parsed _).mpr expr,end_,rfl⟩
 
-def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Int) :=
-  ∃ e, Term (input path ts site) e ∧ Evaluates books path e v
+def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Constant) :=
+  ∃ e, Term (input path ts site) e ∧ isBoolean e = .ok v.boolean ∧ Evaluates books path e v.number
 
 theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
   change (Pass.finish (expression <* expect "<eof>") (input path ts site) >>= _) = .ok v ↔ _
-  simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site) rfl,eval_iff,Value]
+  simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site) rfl,Value]
+  refine exists_congr fun e => and_congr_right fun _ => ?_
+  cases v
+  cases isBoolean e <;> simp [expectedBool,failAt,bind_result,eval_iff,pure,Except.pure,and_comm,and_assoc,exists_and_left]
 
-theorem Value.fits (h : Value books path ts site v) : Fits v := h.choose_spec.2.fits
+theorem Value.fits (h : Value books path ts site v) : Fits v.number := h.choose_spec.2.2.fits
+
+theorem condition_iff (v : Constant) :
+    v.condition path site = .ok b ↔ v.boolean ∧ (v.number != 0) = b := by
+  unfold Constant.condition
+  split <;> simp_all [expectedBool,failAt,pure,Except.pure]
 
 end ViveProofs.Parser.Layout.Static

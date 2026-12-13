@@ -46,7 +46,6 @@ structure LocalGroup where
 open scoped Vive.Surface.Pass.Recursion in
 def localNames (key : Parse Token) : Parse (Token × List Token) := do
   let first ← key
-  discard <| Surface.accept "?"
   let mut rest := []
   while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
   return (first,rest.reverse)
@@ -61,8 +60,7 @@ def localGroup (compact : Bool) : Parse LocalGroup := do
     return ⟨name,[],ty,some (← localInitializer),true⟩
   let (first,rest) ← localNames parseName
   let ty ← localAnnotation
-  let op := if compact then ":=" else "="
-  let initial ← if ← Surface.accept op then some <$> localInitializer else pure none
+  let initial ← if compact then Surface.expect ":=" *> (some <$> localInitializer) else pure none
   return ⟨first,rest,ty,initial,false⟩
 
 end Vive.Surface.Frame

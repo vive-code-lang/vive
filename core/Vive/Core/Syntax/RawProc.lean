@@ -85,7 +85,7 @@ def RawProc.ambient (header : Line) (name spelling : String) (expr : List String
 
 /-- Instructions following a pipe keep assembler punctuation and comments. -/
 def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : Result RawProc := do
-  let "proc" :: name :: sig := args | throw "expected private asm proc NAME in ..."
+  let "proc" :: name :: sig := args | throw "expected asm proc NAME in ..."
   let variants ← body.foldlM Assembly.add []
   if variants.isEmpty then throw "empty assembly implementation"
   return {header, name := ← identifier name, sig, isPrivate := true, foreignMode := .noescape,

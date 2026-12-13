@@ -3,7 +3,7 @@
 A private trusted C leaf can declare that it borrows immutable bytes for the duration of its call. The host must grant the declaring module.
 
 ```text
-private foreign trusted nounwind noescape proc read c ff_read_bytes in input:bytes mode:word out?:word ok = out err =
+extern c noescape proc read = ff_read_bytes in input:bytes mode:word out?:word ok = out err =
 ```
 
 The provider receives `const uint8_t *data, size_t length` in place of each incoming byte view. Its remaining word parameters and selected word outputs keep the ordinary foreign calling convention. The view must be live on both exits. An invalid subrange refuses before the provider runs. An empty range can carry a null pointer.

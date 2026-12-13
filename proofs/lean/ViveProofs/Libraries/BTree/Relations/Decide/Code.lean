@@ -52,7 +52,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   bounds : Target p
   choose : Target p
   body : Body q (code count.name bounds.name choose.name) 5
-  countJob : Length.Layout p count.proc
+  countJob : Body count.proc Length.code 1
   boundsJob : Boundary.Layout p bounds.proc key
   chooseJob : Scan.Layout p choose.proc key
 
@@ -62,7 +62,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   let choose ← target p q 14
   let body ← body? q (code count.name bounds.name choose.name) 5
   return ⟨count,bounds,choose,body.down,
-    ← Length.inspect p count.proc,
+    (← body? count.proc Length.code 1).down,
     ← Boundary.inspect p bounds.proc key,
     ← Scan.inspect p choose.proc key⟩
 

@@ -64,8 +64,8 @@ def Operation.supplied (op : Operation) (logical : Bool) (formals : List String)
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
-  let formals := signature.elim [] (·.frame.formals)
-  let (args,windows) ← op.supplied c.source.body.logical.isSome (formals.map (·.name))
+  let names := signature.elim [] fun f => f.frameOperands (·.name)
+  let (args,windows) ← op.supplied c.source.body.logical.isSome names
   if c.source.body.logical.isSome then
     if let some callee := signature then
       let values ← callee.widenInputs c.source.environment.shapes args nameType fun x ty d => do
@@ -76,8 +76,9 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) : Read Unit := do
-  let args ← callee.evaluate given
-  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
+  let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
+  let args ← callee.evaluate given (separate := separate)
+  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
     | some outputs => do
@@ -87,7 +88,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
       pure {frame with vacant}
   let first ← checkpoint site
   let edge ← args.val.testedEdge edge
-  effect site "call" (callee.target.text :: {frame with inputs:=row}.row) edge
+  effect site "call" (callee.target.text :: "with" :: {frame with inputs:=row}.row) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.filterMap fun f =>
@@ -139,7 +140,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
   let kind ← liftM (op.policy.opcode args.supplied)
-  let command := effect site kind (target :: args.places) edge
+  let command := effect site kind (target :: "with" :: args.places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names
   let first ← checkpoint site

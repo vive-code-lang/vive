@@ -132,7 +132,7 @@ def failureResults (c : Callable) := c.results false
 /-- Index selection can refuse before the call. Its refusal frame
     must therefore match the callee's, including any returned owners. -/
 def retainsOnRefusal (c : Callable) : Bool :=
-  c.frame.logical.any fun m =>
+  c.frame.logical.elim (c.frame.err.inheritEntry && c.frame.err.fields.isEmpty) fun m =>
     if m.consumed.isEmpty then m.failure.isEmpty else
       let restored := Std.HashSet.ofList m.failure
       m.consumed.length == restored.size && m.consumed.all restored.contains

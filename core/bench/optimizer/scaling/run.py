@@ -53,7 +53,7 @@ def unrelated(kind, n, work):
         offset = f"{key} +% 2" if kind == "displaced" else key
         if kind == "scaled":
             offset = f"(base +% {key}) *% 2"
-        lines.append(f"  acc ^= data.u16le[{offset}]")
+        lines.append(f"  acc ^= data.u16le[@{offset}]")
     lines.append("  return acc")
     source = work / "reads.vive"
     source.write_text("\n".join(lines) + "\n")
@@ -86,11 +86,11 @@ def loop_maps(n, work):
     source.write_text("fn sweep(edit data:mutbytes, count key:word)\n" + n * """\
   for i in ..count
     pos = 4 *% i
-    value = data.u32le[pos]
+    value = data.u32le[@pos]
     if value < key
       value ^= key
     else value &= 31
-    data.u32le[pos] = value
+    data.u32le[@pos] = value
 """)
     return ["export", source, "sweep", "vive_sweep"]
 

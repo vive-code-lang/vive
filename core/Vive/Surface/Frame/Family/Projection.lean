@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
-import Vive.Source.LocalNames
+import Vive.Source.Headers.Nominal
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -55,13 +55,15 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
       continue
     if variantHead row.toSubstring then
-      let words := Source.tokens row
-      let name := ((Source.recordModifiers words).2.2[1]!.splitOn "<").head!
-      let updated := next.groups.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
+      let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
+      let text := String.intercalate "\n" (lines.extract i stop).toList
+      let d ← (Source.Headers.indentedProduct path text (i+1) none).mapError (expanded.locateError (some path))
+      let name := (TypeNames.declared? d).get!
+      let updated := next.groups.includeVariant (expanded.locate d.header) (next.typePrefix ++ ·)
       next := {next with groups := localCode updated next.typePrefix name}
       continue
-    unless Source.RowHead.begins row.toSubstring ["codes"] do continue
-    let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
+    unless Source.codesHead row.toSubstring do continue
+    let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring) (Thunk.pure next.types)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate (Source.LocalNames.nameCodes (next.typePrefix ++ ·) header), body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
@@ -206,15 +208,16 @@ structure Result (pos size : Nat) where
   rows : Array ExpandedRow
   books : Prefix
 
-def rawHeader (lines : Array String) (pos : Nat) := (Source.tokens (lines[pos]?.getD "")).drop 1
+def rawHeader (lines : Array String) (pos : Nat) := (Source.catalogWords (lines[pos]?.getD "").toSubstring).drop 1
 
 /-- Token tables use the same indented row producer, then publish
     their header and cells to the existing literal reader. -/
 def layoutOf (raw : List String) :=
   if raw.head? == some "table" then some [] else (Source.catalog raw).schema?
 
-def published (raw : List String) :=
-  if raw.head? == some "table" then "static" :: raw.dropLast else raw
+def published (raw : List String) (exported : Bool) :=
+  let words := if raw.head? == some "table" then "static" :: raw.dropLast else raw
+  if exported then "pub" :: words else words
 
 def expand (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (p : Prefix) (families : TemplateScope) : Except String (Result pos lines.size) := do
@@ -225,7 +228,8 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let stop := FamilyBody.next lines endAt (pos+1)
   let next := if layout.isSome then stop else stop+1
   if h : next ≤ lines.size then
-    let header : ExpandedRow := ⟨String.intercalate " " (published raw),{number:=pos+1}⟩
+    let exported := Source.RowHead.begins lines[pos]!.toSubstring ["pub"]
+    let header : ExpandedRow := ⟨String.intercalate " " (published raw exported),{number:=pos+1}⟩
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous

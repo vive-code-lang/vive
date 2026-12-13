@@ -17,7 +17,7 @@ abbrev row := word_ ⋅ many word_ ⋅ nl
 abbrev body := nl ⋅ many (ref "table-row") ⋅ literal "end" ⋅ nl
 abbrev widths := ref "table-width"
 abbrev extra := literal "offsets" ⋅ token "NAME" ⋅ widths
-abbrev header := Rule.optional (literal "private") ⋅ literal "table" ⋅ token "NAME" ⋅ widths ⋅ Rule.optional extra
+abbrev header := Rule.optional (literal "pub") ⋅ literal "table" ⋅ token "NAME" ⋅ widths ⋅ Rule.optional extra
 abbrev table := ref "table-header" ⋅ body
 
 def shapes : Grammar.Rules := [("table-entry",entry),("table-row",row),("table-header",header),("storage-table",table)]

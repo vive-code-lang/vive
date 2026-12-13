@@ -4,7 +4,6 @@ import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
 import Vive.Source.FileNames
 import Vive.Surface.Frame.CodeColumns
-import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
@@ -38,9 +37,6 @@ structure State where
   helpers : Surface.GeneratedHelpers := {}
   blocks : Blocks.State
   embedded : Embedded := {}
-  arithmetic : ArithmeticMode := .checked
-  defaults : Surface.Frame.PlaceTypes := {}
-  qualifier : String := ""
 
 def State.append (s : State) (group : Array Declaration) : State :=
   {s with blocks.result.declarations := s.blocks.result.declarations ++ group}
@@ -105,12 +101,12 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
       (lineTokens row.slice)[2]? == some "in") then
     ctx.requirePlain row.number row.number
     return ({state with blocks.current := some header.declaration},{})
-  if header.declaration.words.head? == some "foreign" then
+  if header.declaration.words.head? == some "extern" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
     return (state.append ds,{})
   let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
-    state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes ctx.sites
+    state.blocks.shapes ctx.calls state.blocks.framePlaces ctx.tables ctx.codes ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
@@ -139,18 +135,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     return ({state with blocks},{})
   | some (.surface decl) => ctx.surface row state decl
   | some (.instructions decl) => ctx.instructions row state decl
-  | some .arithmetic =>
-    let some mode := Surface.Frame.arithmeticMode? row.slice
-      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
-    return ({state with arithmetic := mode},{})
   | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})
-  | some .namespace_ =>
-    let qualifier ← namespacePrefix ctx.path row.number row.slice
-    return ({state with qualifier},{})
-  | some .places =>
-    let defaults ← Surface.Frame.Logical.placeTypes ctx.path row.number row.slice.toString state.defaults
-    return ({state with defaults},{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 

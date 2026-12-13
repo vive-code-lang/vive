@@ -10,13 +10,13 @@ import ViveProofs.CoreSyntax.Unicode.Lines
 namespace ViveProofs.CoreSyntax.Header
 open Vive.Source
 
-theorem Foreign.prefix_ (h : Foreign words b) : ∃ tail, words = "foreign" :: tail := by
+theorem Foreign.prefix_ (h : Foreign words b) : ∃ tail, words = "extern" :: tail := by
   cases h with
   | region head _ => exact ⟨_,head⟩
   | provider head _ =>
     cases head <;> exact ⟨_,rfl⟩
 
-theorem Ordinary.normal (h : Ordinary words p) : words.head? ≠ some "foreign" := by
+theorem Ordinary.normal (h : Ordinary words p) : words.head? ≠ some "extern" := by
   obtain ⟨_,_,head,_⟩ := h
   rcases head with rfl | rfl | rfl <;> simp
 
@@ -27,7 +27,7 @@ def Declared (source : List String) (p : Procedure) :=
   ∃ words, Visible source words ∧ ProcedureGrammar words p
 
 def Kind (words : List String) :=
-  ∃ kind tail, words = kind :: tail ∧ kind ∈ ["proc","foreign","method","asm"]
+  ∃ kind tail, words = kind :: tail ∧ kind ∈ ["proc","extern","method","asm"]
 
 theorem ProcedureGrammar.kind (h : ProcedureGrammar words p) : Kind words := by
   rcases h with ⟨_,_,head,_⟩ | ⟨_,provider,_⟩
@@ -51,8 +51,8 @@ theorem Kind.strip (h : Kind words) (markers : Visible d.header.words words) : D
 
 private theorem raw_iff (raw : d.procedure = none) :
     Declaration.parseProcedure d = .ok p ↔ ProcedureGrammar d.words p := by
-  by_cases foreign : d.words.head? = some "foreign"
-  · obtain ⟨ws,first⟩ : ∃ ws, d.words = "foreign" :: ws := by
+  by_cases foreign : d.words.head? = some "extern"
+  · obtain ⟨ws,first⟩ : ∃ ws, d.words = "extern" :: ws := by
       cases e : d.words <;> simp_all
     have provider : d.parseProcedure = (do return (← d.foreignBinding).procedure) := by
       simp only [Declaration.parseProcedure,first]
@@ -76,7 +76,7 @@ theorem declared_iff (raw : d.procedure = none) :
     rwa [body.kind.strip markers]
 
 private theorem probe (ws : List String) :
-    ws.head?.any (["proc","foreign","method","asm"].contains ·) ↔ Kind ws := by
+    ws.head?.any (["proc","extern","method","asm"].contains ·) ↔ Kind ws := by
   cases ws <;> simp [Kind]
 
 theorem procedure_some_iff : Declaration.procedure? d = .ok (some p) ↔

@@ -44,24 +44,24 @@ private def scan (src : String) (requests : Bool)
     cursor := r.toRow.after
     let (next,header) := section_.advance r.slice
     let owner := header && (LocalNames.typeNamespace? r.slice).isSome
-    let group := header &&
-      (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice)
+    let defaults := header && Frame.ColumnTypes.starts r.slice
+    let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice)
     let variant := header && Frame.variantHead r.slice
     let generates := !requests && !info.generates && header &&
       (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice)
     -- Compute the file-wide comment mask only if this row can change the index or section.
-    if (next != section_ || owner || group || variant || generates) && !hidden.get.contains r.number then
+    if (next != section_ || owner || group || defaults || variant || generates) && !hidden.get.contains r.number then
       section_ := next
       if generates then info := {info with generates := true}
       if owner then info := {info with owned := LocalNames.owned src hidden.get}
-      if group then info := {info with groups := info.groups.push r}
-      if variant then
+      if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
+      if group || variant then
         if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
     if !requests then continue
     if header && !selects then selects := owner || RowHead.begins r.slice ["types"]
     if let some read := replacement then
-      if Frame.FamilyDirective.applies r.slice ||
+      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
         if let some dims := read () then return dims
         replacement := none

@@ -62,7 +62,7 @@ def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) :
   | some ty =>
     let arg := env.bindings.getD ty.val ty.val
     let typeName := if arg != ty.val && env.textual.get.contains ty.val then arg else ty.val
-    "let " ++ name ++ ":" ++ typeName ++ " = "
+    name ++ ":" ++ typeName ++ " := "
 
 /-- Replace the invocation prefix with a private binding. The expression
     keeps its caller column and any marks from an enclosing expansion. -/
@@ -76,8 +76,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let keys := match v.supplied? with
     | none => scope.keys
     | some (_,roles) => scope.keys.insert ".." {marks:=roles}
-  let start := if v.type?.isSome then "let ".length else 0
-  let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})]}}
+  let marked := {scope with keys := keys.insert key {marks:=[(0,{width:=name.length})]}}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed (bindingHead name env v)
   let expr := (site.text.drop v.start).take (v.stop-v.start)

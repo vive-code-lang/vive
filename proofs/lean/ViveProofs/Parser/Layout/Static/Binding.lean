@@ -16,7 +16,8 @@ theorem lineEnd_iff : lineEnd ts n i = last ↔ Line ts n i last := by
   have run : Line ts n i (lineEnd ts n i) := scannedSpan ts n _ i
   exact ⟨fun eq => eq ▸ run,run.unique⟩
 
-def LineValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (start : Nat) (n : Int) (stop : Nat) :=
+def LineValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site)
+    (start : Nat) (n : Frame.StaticWord.Constant) (stop : Nat) :=
   Line ts site.line start stop ∧ NamedValue books path (ts.extract start stop) site n
 
 theorem atLine_iff :

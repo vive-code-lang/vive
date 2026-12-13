@@ -4,7 +4,7 @@ import ../../std/btree.vive
 # each possible first-insertion refusal, including partially grown backing.
 private proc empty_shared in tree:ref<BTreeMap<word,word>> query:ref<word> direction:word ok = err =
   locals size:word strict:word upper_value:word upper_strict:word upper_query:ref<word> cursor:BTreeReadCursor<word,word>@tree range:BTreeRange<word,word>@tree item:ref<KeyValue<word,word>>
-  call btree_read_len<word,word> tree size ?
+  call btree_len<word,word> tree size ?
   eq size 0 else wrong
   set strict 1
   call btree_bound<word,word> tree query strict direction item -> found open

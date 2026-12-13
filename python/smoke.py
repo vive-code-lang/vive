@@ -25,7 +25,7 @@ def sdk_package(work):
     lib = sdk / provider
     lib.mkdir(parents=True)
     (lib / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "adjust"\nversion = "1"\nsources = ["adjust.vive"]\n')
-    source = ("extern c noescape offset x:word -> y:word = offset_value value\n"
+    source = ("extern c noescape fn offset x:word -> y:word = offset_value value\n"
               "fn adjust x:word -> y:word = offset(x)? + 1\n")
     header = "static inline uint64_t offset_value(uint64_t x) { return x + 2; }\n"
     (lib / "adjust.vive").write_text(source)
@@ -480,7 +480,7 @@ def package_cleanup(work):
             f'[native]\ntrust=["{src.name}@1/lib.vive"]\n')
         (src / "lib.vive").write_text(f"""places: word
 private record Ticket dispose via finish callback:word
-extern c noescape notify callback tag = *callback(_) void
+extern c noescape fn notify callback tag = *callback(_) void
 fn finish callback = notify(callback {tag})?
 fn run callback
   using ticket := Ticket(callback)

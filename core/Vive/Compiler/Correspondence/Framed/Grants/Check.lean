@@ -22,7 +22,7 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
-  | .step (.openWindow ⟨i,h,.lit 0,.reg n,none⟩) .. => if i = dst then some (h,.window n) else none
+  | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
   | _ => none
 
 private def candidate (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath)
@@ -33,7 +33,7 @@ private def candidate (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.
     let ends ← r.seal g q operand
     return ⟨.issued r rfl rfl rfl ok.down ends.down⟩
   match method with
-  | .window n =>
+  | .bytes (.lit 0) (.reg n) =>
     if holder == slot then issue (.window n)
     else if bare : path = {} then do
       let first ← (windowRoute slot holder n).check g q operand
@@ -80,7 +80,7 @@ private def supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pla
     let (full,method) ← source? dst ins
     if let some proof := candidate g q slot path dst dst full method then
       return Supply.direct proof.down
-    unless method matches .view .. do none
+    unless method matches .view .. | .bytes .. do none
     let cut ← candidate g q full {} dst dst full method
     q.code.findSome? fun loan => do
       let (holder,initial) ← source? full loan
@@ -120,11 +120,11 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   suitable : Suitable inv
   named : Lexical p plan.arguments.scope e x
   origin : Addressed p (receiver p.script plan.arguments.scope e x) slot path
-  opened : projected p q plan.arguments.scope e x slot descriptor supply.access
+  opened : projected p q plan.arguments.scope e x slot supply.full supply.method
   actual : inv.Argument plan.signature x.formal pos descriptor
   request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
   scope : supply.scoped inv pos window
-  form : accepts supply.access window pos inv
+  form : accepts supply.access window pos inv (x.grant?.bind Grant.opened?).isSome
 
 abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
 
@@ -136,7 +136,7 @@ private def delivered (s : Frame.Script) (method : Option Method) (request : Gra
       {c with saved := c.value, copied := c.ready}
     else c
   match method, request.bounds? with
-  | some (.slice i n), some (a,b) | some (.view i n _), some (a,b) =>
+  | some (.slice i n), some (a,b) | some (.view i n _), some (a,b) | some (.bytes i n), some (a,b) =>
     {request with bounds? := some (actual a i,actual b n)}
   | _, _ => request
 
@@ -150,8 +150,8 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     let some issued := supply p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
     let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
-    if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot dst method then
-      if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧ accepts method window pos inv then
+    if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
+      if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧ accepts method window pos inv (x.grant?.bind Grant.opened?).isSome then
         return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,req,scope.1,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 

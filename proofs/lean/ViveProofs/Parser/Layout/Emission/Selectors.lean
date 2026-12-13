@@ -59,7 +59,7 @@ theorem usingBlock_iff : usingBlock ts ↔ ScopedBinding ts := by
 def StoredHeader (ts : Array Token) :=
   let i := if Has ts 1 "on" ∧ Has ts 2 "fail" then 3 else 1
   Has ts (i+1) ":" ∧ ts.back!.text ≠ "?" ∧
-    (ts.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+    (ts.findIdx? (·.text == ":=")).any (fun eq =>
       functionHead ts (eq+1) && (ts.back!.text == "=>" || !functionBody ts (eq+1))) = true
 
 instance : Decidable (StoredHeader ts) := by unfold StoredHeader; infer_instance
@@ -68,9 +68,9 @@ theorem storedHeader_iff : storedHeader ts ↔ StoredHeader ts := by
   simp [storedHeader,StoredHeader,usingName,word_iff,and_assoc]
 
 def Open (ts : Array Token) (deep : Bool) :=
-  Control ts ∨
+  Control ts ∨ (ts[0]!.text = "scope" ∧ ts.size = 1) ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
-  (deep = true ∧ (ts[0]!.text = "let" ∨ Has ts 1 ":" ∨ Has ts 1 ":=") ∧ "fn" ∈ ts.toList.map Token.text) ∨
+  (deep = true ∧ (Has ts 1 ":" ∨ Has ts 1 ":=") ∧ "fn" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 
