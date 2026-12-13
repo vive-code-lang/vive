@@ -17,6 +17,8 @@ structure Header where
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
+  arithmetic : ArithmeticMode := .checked
+  qualifier : String := ""
   deriving Inhabited
 
 def access (exported : Bool) : Parse (List String) := do

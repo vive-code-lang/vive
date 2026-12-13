@@ -31,9 +31,9 @@ theorem header_selected (hit : Vive.Source.Bodies.directive (ctx : Context).head
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
   let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h
-  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites ts ∧
+  ∃ exits ts, h.exits = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites ts ∧
     Frame.lower ctx.path ctx.file h.declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
-      (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group
+      (Layout.groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
   ∃ code stop group, Capture text row code stop ∧ Body ctx s row code group ∧
@@ -79,9 +79,9 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
     ∃ (raw : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw true) ts (headerAt ctx row) ∧
-      ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
+      ∃ exits, (headerAt ctx row).exits = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
-          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group := by
+          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
   cases input with
   | physical _ _ scan => exact ⟨_,_,scan,pre,exits,decl,lower⟩

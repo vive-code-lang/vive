@@ -100,8 +100,8 @@ def Header.bindings (h : Header) : List PlaceBinding := Id.run do
   return openings.map fun b =>
     if b.names matches .fields [] then {b with names := .remaining bound} else b
 
-def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
-    (qualifier := "") : Except String LogicalExits := do
+def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
+    (qualifier := h.qualifier) : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
