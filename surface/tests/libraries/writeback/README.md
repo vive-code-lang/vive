@@ -1,5 +1,17 @@
 # Scalar argument writeback isolation
 
+[The client](observe.vive) calls a Core procedure that overwrites a
+scalar argument. An edited helper also receives an explicit local copy.
+Both exits carry the caller’s original value alongside the provider’s
+fresh result.
+
+Run `python3 -m unittest surface.tests.component.test_library_calls` from
+the repository root. See [checked calls](../README.md) for a command-line example.
+
+## Original study
+
+The following receipts and commands apply to the earlier prototype interface.
+
 These are postimplementation holdouts for the existing S-LIBRARY-001 value
 contract. The source and literal expectations are frozen before their replay
 harness; they do not establish a new language feature or a native proof.

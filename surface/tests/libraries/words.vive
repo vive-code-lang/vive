@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "library.vive" as raw
+import std.result (Result)
+
+pub domain Input = 0..=7
+pub domain Value = 2..=5
+pub domain Error = 0..=3
+
+pub fn direct(n:Input):Result<Value,Error>
+  match try raw.probe(word(n))
+    ok(v) => return Ok(Value(v))
+    err(e) => return Err(Error(e))
+
+pub fn propagate(n:Input):Result<Value,Error> => direct(n)?
+
+pub fn reused(n:Input):Result<Input,Error>
+  match try raw.shared(word(n))
+    err(e) => return Err(Error(e))
+    ok(a) =>
+      match try raw.shared(word(n))
+        err(e) => return Err(Error(e))
+        ok(b) => return Ok(Input(a) - Input(b))
+
+pub fn ordered(left right:Input):Result<Input,Error>
+  match try raw.difference(word(right), word(left))
+    ok(v) => return Ok(Input(v))
+    err(e) => return Err(Error(e))
+
+pub fn unchanged(n:Input):Result<Input,Error>
+  match try raw.mutate(word(n))
+    err(e) => return Err(Error(e))
+    ok(v) =>
+      ignored := Value(v)?
+      return Ok(n)
+
+pub fn looped(n:Input):Result<Input,Error>
+  i:Input := 0
+  while i < n
+    match try raw.shared(word(i + 1))
+      err(e) => return Err(Error(e))
+      ok(next) => i = Input(next)?
+  return Ok(i)

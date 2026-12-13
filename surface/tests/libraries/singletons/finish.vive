@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "library.vive" as raw
+import std.result (Result)
+pub domain N = 0..=7
+pub domain Done = 5..=5
+pub domain Zero = 0..=0
+pub domain Code = 2..=3
+
+pub fn none(n:N):Result<Done,Zero>
+  if try raw.empty(word(n)) return Ok(5)
+  return Err(0)
+
+pub fn finish(n:N):Result<Done,Code>
+  match try raw.final(word(n))
+    ok => return Ok(5)
+    err(e) => return Err(Code(e))
+
+pub fn success_only(n:N):Result<N,Zero>
+  match try raw.only_ok(word(n))
+    ok(v) => return Ok(N(v))
+    err => return Err(0)
+
+pub fn repeat(n:N):Result<Done,Zero>
+  if !try raw.empty(word(n)) return Err(0)
+  return none(n)?

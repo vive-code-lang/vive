@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "library.vive" as raw
+import std.result (Result)
+pub domain N = 0..=7
+pub domain Flag = 0..=2
+pub domain W = 0..=31
+pub variant Snapshot = Passed n:N value:W | Refused n:N error:W derive copy forget
+
+fn helper(edit n:N, flag:Flag):Result<W,W>
+  n += 1
+  match try raw.rewrite(word(n), word(flag))
+    ok(v) => return Ok(W(v))
+    err(e) => return Err(W(e))
+
+pub fn exits(n:N, flag:Flag):Snapshot
+  match try raw.rewrite(word(n), word(flag))
+    ok(v) => return Passed(n, W(v))
+    err(e) => return Refused(n, W(e))
+
+pub fn repeated(n:N):Snapshot
+  match try raw.pair(word(n), word(n))
+    ok(v) => return Passed(n, W(v))
+    err(e) => return Refused(n, W(e))
+
+pub fn nested(n:N, flag:Flag):Snapshot
+  staged := n
+  match helper(edit staged, flag)?
+    Ok(v) => return Passed(n, v)
+    Err(e) => return Refused(n, e)

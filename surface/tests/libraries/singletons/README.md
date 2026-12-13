@@ -1,5 +1,16 @@
 # Omitted singleton payloads
 
+[The caller](finish.vive) fills a field explicitly when an exit has no
+fresh slot. A success can carry 5. An ordinary error can carry zero.
+A present payload still goes through its domain conversion.
+
+Run `python3 -m unittest surface.tests.component.test_library_calls` from
+the repository root. See [checked calls](../README.md) for a command-line example.
+
+## Original study
+
+The following receipts and commands apply to the earlier prototype interface.
+
 Before implementation, twelve literal cases freeze how the checked word-library
 bridge handles a missing output word. If the selected Surface payload domain
 has exactly one value, it can reconstruct that value. `Done = 5..5` proves that

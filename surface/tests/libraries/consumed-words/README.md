@@ -1,5 +1,17 @@
 # Consuming a scalar copy
 
+[The client](../writeback/observe.vive) passes a copy for each scalar
+argument. The component test imports each of [ok](ok.vive), [err](err.vive)
+and [both](both.vive) in turn. Its [32 fixed cases](../writeback/cases.json)
+include two arguments copied from the same value.
+
+Run `python3 -m unittest surface.tests.component.test_library_calls` from
+the repository root. See [checked calls](../README.md) for a command-line example.
+
+## Original study
+
+The following receipts and commands apply to the earlier prototype interface.
+
 Ordinary word-only Core bindings can now consume an argument on either ordinary
 exit. Surface passes a distinct copy for each argument occurrence, so the caller
 keeps its value even when the same binding appears twice. Returned payloads still
