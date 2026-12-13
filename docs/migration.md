@@ -37,6 +37,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
+| Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |

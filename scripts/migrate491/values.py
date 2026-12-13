@@ -203,7 +203,7 @@ class Function:
         names = ", ".join(n["text"] for n in a["names"])
         return a["tag"]["text"] + (f"({names})" if names else "")
 
-    def value(self, depth, prefix, e):
+    def value(self, depth, prefix, e, *, byte=False):
         if e["kind"] == "matchValue":
             if prefix.endswith(" := "):
                 place = prefix.removesuffix(" := ")
@@ -212,12 +212,15 @@ class Function:
             self.emit(depth, "match " + self.expr(e["value"]))
             for arm in e["arms"]:
                 self.emit(depth + 1, self.pattern(arm) + " =>")
-                self.value(depth + 2, prefix, arm["value"])
+                self.value(depth + 2, prefix, arm["value"], byte=byte)
         elif (prefix == "return " and self.duties.live and e["kind"] == "call" and
               e["name"]["text"] == "Err"):
             self.duties.error(depth, self.expr(e["args"][0]))
         else:
-            self.emit(depth, prefix + self.expr(e))
+            text = self.expr(e)
+            if byte and self.expr_type(e) in self.module.domains:
+                text = f"word({text})"
+            self.emit(depth, prefix + text)
 
     def scope(self, depth, body):
         self.emit(depth, "scope")
@@ -272,7 +275,7 @@ class Function:
                 case "assignField":
                     self.value(depth, f"{name}.{s['field']['text']} = ", value)
                 case "store":
-                    self.value(depth, f"{name}[{self.expr(s['index'])}] = ", value)
+                    self.value(depth, f"{name}[{self.expr(s['index'])}] = ", value, byte=True)
                 case "branch":
                     self.emit(depth, "if " + self.expr(s["condition"]))
                     self.statements(depth + 1, s["yes"])
@@ -283,7 +286,14 @@ class Function:
                     self.emit(depth, "while " + self.expr(s["condition"]))
                     self.statements(depth + 1, s["body"])
                 case "count":
-                    self.emit(depth, f"for {name} in 0..{self.expr(s['bound'])}")
+                    bound = self.expr(s["bound"])
+                    ty = self.expr_type(s["bound"])
+                    if ty in self.module.domains:
+                        index = self.fresh(name + "_index")
+                        self.emit(depth, f"for {index} in 0..word({bound})")
+                        self.emit(depth + 1, f"{name} := {ty}({index})")
+                    else:
+                        self.emit(depth, f"for {name} in 0..{bound}")
                     self.statements(depth + 1, s["body"])
                 case "transfer":
                     self.emit(depth, s["token"]["text"])

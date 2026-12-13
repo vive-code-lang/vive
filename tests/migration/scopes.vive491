@@ -4,11 +4,15 @@ domain Digit = 0..9;
 domain Denied = 0..0;
 
 pub digit(n:Number) -> Number { return Number(Digit(n)); }
-double(n:Number) -> Number { return digit(n) * 2; }
+pair(n:Number) -> Number {
+    total:Number := 0;
+    for i in 0..Number(2) { total = total + digit(n+i); }
+    return total;
+}
 
 compute(a:Number,b:Number) -> Result[Number,Denied] {
     scope jobs {
-        child := (spawn jobs { return double(a); })?;
+        child := (spawn jobs { return pair(a); })?;
         carry := (spawn jobs { return digit(0); })?;
         other := digit(b);
         subtotal := (await child) + other;
@@ -17,7 +21,7 @@ compute(a:Number,b:Number) -> Result[Number,Denied] {
 }
 
 pub main() -> Word !{spawn} {
-    match compute(6,7) {
+    match compute(6,6) {
         Ok(value) => { return Word(value); }
         Err(e) => { return 90; }
     }
