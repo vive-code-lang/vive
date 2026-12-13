@@ -77,6 +77,18 @@ pub fn apply(edit dst:Area, src:word) -> answer:word
     typed = subprocess.check_output(command)
     source.write_text(physical.replace("asm fn put:Write", "asm proc put in dst:Area src:word answer?:word ok = answer err ="))
     assert subprocess.check_output(command) == typed
+    direct = """asm fn put:Write
+  static enabled := true
+  static if enabled
+    target x86_64
+    | movq %[src], (%[dst])
+    | movq %[src], %[answer]
+  static else
+    target aarch64
+    | str %[src], [%[dst]]
+    | mov %[answer], %[src]
+end
+"""
     selection = """asm fragment CopyTo slot
   |> movq %[src], %[{slot}]
 family Store copy
@@ -96,7 +108,7 @@ instantiate Store CopyTo
     supplied = "asm fragment Block\n  instructions\n    ..body\n" + selection.replace(
         "    instructions\n", "    expand Block\n")
     loop = supplied.replace("family Store copy", "static for copy in [CopyTo]").replace("instantiate Store CopyTo\n", "")
-    for declarations in (selection, supplied, loop):
+    for declarations in (direct, selection, supplied, loop):
         source.write_text(physical[:physical.index("asm")] + declarations + physical[physical.index("pub fn apply"):])
         assert subprocess.check_output(command) == typed
     # The caller supplies the instruction block. Its operand keeps its

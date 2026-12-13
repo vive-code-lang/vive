@@ -42,13 +42,17 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
     "      asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
-  for (enabled,result) in [("true","7"),("false","9")] do
-    let source := choose ++ "instantiate Select " ++ enabled
-    discard <| IO.ofExcept (pair.read "select" source)
-    let selected ← IO.ofExcept (pair.prepare "select" source)
-    let lines := ((CoreSyntax.Composition.generated source selected.out).splitOn "\n").map String.trim
-    unless lines.filter (·.startsWith "|") == ["| movq $" ++ result ++ ", %[n]"] do
-      throw <| IO.userError "wrong assembly declaration selected"
+  let direct := "family Select enabled\n  asm fn value -> n:word\n    static if enabled\n" ++
+    "      target x86_64\n      static for x in [7]\n        |> movq ${x}, %[n]\n" ++
+    "    static else\n      target x86_64\n      | movq $9, %[n]\n  end\n"
+  for declaration in [choose,direct] do
+    for (enabled,result) in [("true","7"),("false","9")] do
+      let source := declaration ++ "instantiate Select " ++ enabled
+      discard <| IO.ofExcept (pair.read "select" source)
+      let selected ← IO.ofExcept (pair.prepare "select" source)
+      let lines := ((CoreSyntax.Composition.generated source selected.out).splitOn "\n").map String.trim
+      unless lines.filter (·.startsWith "|") == ["| movq $" ++ result ++ ", %[n]"] do
+        throw <| IO.userError "wrong assembly declaration selected"
   if (pair.read "select" (choose.replace "| movq $9" "|> movq ${x}")).isOk then
     throw <| IO.userError "assembly loop binding escaped into the other declaration"
 

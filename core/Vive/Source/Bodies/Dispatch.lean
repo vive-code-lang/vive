@@ -54,7 +54,7 @@ def instructionSelector? (header : Rows.Row) : Option Rows.Row :=
   row.filter (fun r => AssemblyText.inside r.slice indent)
 
 def selectsInstructions (row : Substring) :=
-  AssemblyText.header row && (instructionSelector? ⟨0,row⟩).isSome
+  (AssemblyText.header row || RowHead.begins row ["asm"]) && (instructionSelector? ⟨0,row⟩).isSome
 
 end Bodies
 end Vive.Source

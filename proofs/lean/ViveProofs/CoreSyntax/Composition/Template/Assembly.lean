@@ -125,6 +125,28 @@ private def region? (outer : Bool) (hd : String) (rows : List String) : Option (
 private def sibling (hd : String) (rows : List String) :=
   rows.head?.any (fun row => depth row == depth hd)
 
+/-- After normalizing instruction blocks, a remaining selector governs
+    assembly clauses. Read those scopes as for a staged fragment. The
+    prepared declaration still derives concrete target and member rows. -/
+private def Clauses (sg cg : Rules) (path : String) (names : Array String) (src : List String) :=
+  let normalized := assemblyRows src true
+  let rows := active true normalized.rows
+  normalized.Valid sg cg path ∧
+    if rows.any (fun r => Frame.FamilyDirective.control r.toSubstring.trimLeft) then
+      Staged.Payload sg cg path src (operands names normalized.rows)
+    else SourceSections sg cg path (operands names rows) ∧ ∀ s ∈ rows, Symbolic names s
+
+private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (src : List String) :
+    Decidable (Clauses sg cg path names src) := by
+  unfold Clauses
+  dsimp only
+  let normalized := assemblyRows src true
+  letI := normalized.valid c cg path
+  letI := Staged.payload c cg path src (operands names normalized.rows)
+  letI : DecidablePred (Start sg cg path) := start c cg path
+  letI : DecidablePred (Item sg cg path) := item c cg path
+  split <;> infer_instance
+
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
     incoming names. Each leaf is a complete assembly declaration. -/
@@ -152,10 +174,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               Scoped sg cg path false names (xs.take i) ∧
               (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
           | _ =>
-            let normalized := assemblyRows xs true
-            let rows := active true normalized.rows
-            resolved names hd ∧ normalized.Valid sg cg path ∧
-              MixedAssembly sg cg path hd (operands names rows) ∧ ∀ s ∈ hd::rows, Symbolic names s
+            resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
 termination_by lines => lines.length
 decreasing_by all_goals simp_wf <;> omega
 
@@ -187,9 +206,8 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
             letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
             infer_instance
-          · let normalized := assemblyRows xs true
-            letI := normalized.valid c r.rules path
-            letI := mixedAssembly c r path hd (operands names (active true normalized.rows))
+          · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
+            letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
             infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

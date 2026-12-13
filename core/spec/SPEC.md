@@ -3965,7 +3965,9 @@ A source comment at or to the left of the header keeps the block open. A marked 
 line retains its own quoting and interpolation.
 In an assembly declaration or an `asm fragment`, a block can use
 [static selectors](../tools/native.md#native-instructions-and-module-selection)
-to choose or repeat rows before Core reads the selected members.
+to choose or repeat rows before Core reads the selected members. At the
+indentation of `target`, the same selectors can choose whole clauses.
+The selected clauses must still form complete target sections in order.
 A fragment can open the block or supply rows to its caller's block.
 In both cases an embedded `#` leaves subsequent `{name}`
 interpolations active. [Segmented input example](../tests/integration/native_assembly/segments.vive)

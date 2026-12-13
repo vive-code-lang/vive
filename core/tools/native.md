@@ -391,20 +391,18 @@ x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
 the line remain literal. Ordinary `|` lines preserve all assembly text.
 Review the expanded instructions and clobbers for every granted variant.
 
-Use `asm fragment` to select and render instruction rows at an ordinary
-`expand` call. At the fragment's margin, `static for` repeats its indented
-body over a range, literal list, or named table in order. A fragment
+Use `static if` at the same indentation as `target` in an `asm fn` or
+`asm proc` to choose target clauses. To share a selection, put it in
+an `asm fragment` and call it with `expand`. A `static for` repeats its
+indented body over a range, literal list or named table in order. A fragment
 parameter can supply the list or name. Both `expand WideLane(16, Divisors)`
 and `expand WideLane(16, [4 2])` supply rows to the same
 `static for part, divisor in steps` in the [lane example](../tests/integration/native_assembly/lanes.vive).
-`static if` includes its body
-for a nonzero word. For zero, it selects the optional `static else`
-block at the same margin. Write `static name := expression` or
-`static name := expression` to bind a constant for
-the following siblings in its scope. A nested selector can use enclosing
-bindings. An assembly fragment can select whole blocks. To select individual
-instructions, put the directives inside `instructions` in an assembly
-declaration or an `asm fragment`. Each block has its own scope.
+A true `static if` includes its body. A false condition selects the
+optional `static else` at the same margin. Write `static name := expression`
+to bind a constant for the following siblings. Nested selectors can use
+enclosing bindings. To select individual instructions, put the directives
+inside `instructions`. Each block has its own scope.
 
 ```text
 asm fragment ReadCell(index)

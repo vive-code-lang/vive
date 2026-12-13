@@ -30,7 +30,8 @@ def Margin.enter (keep : Margin) (line : String) (extra : Nat) : Margin :=
 
 def opens (rows : Array String) (i : Nat) (keep : Margin) :=
   let row := rows[i]!.toSubstring
-  if !(FamilyDirective.invokes row || (!keep.literal && Source.AssemblyText.header row)) then false else
+  let declaration := i == 0 && Source.RowHead.begins row.trimLeft ["asm"]
+  if !(declaration || FamilyDirective.invokes row || (!keep.literal && Source.AssemblyText.header row)) then false else
   let indent := FamilyBody.padding rows[i]!
   let j := FamilyBody.next rows (fun s =>
     !Source.AssemblyText.inside s.toSubstring indent || FamilyDirective.control s.toSubstring.trimLeft) (i+1)
