@@ -20,28 +20,26 @@ pub fn __vive_empty_Meter():word => 42
 
 
 def typed_empty(work):
-    body = """module owner;
-private mobile record Rows<T> derive zero { cells:slots<T>; }
-private mobile record Index<T> derive zero(mask: word.max) {
-  rows:Rows<T>;
-  mask:word=8;
-}
-pub fn index_mask<T>(row:&Index<T>) -> n:word = row.mask;
-pub fn ordinary() -> n:word {
-  let rows:Rows<word> = ..0;
-  using a := Index<word>(move rows);
-  using b := Index<word>(..0);
-  return a.mask + b.mask;
-}
+    body = """pub opaque mobile record Rows<T> cells:slots<T> derive zero
+pub opaque mobile record Index<T>
+  rows:Rows<T>
+  mask:word=8
+  derive zero(mask: word.max)
+pub fn index_mask<T>(row:&Index<T>):word => row.mask
+pub fn ordinary():word
+  rows:Rows<word> := ..0
+  using a := Index<word>(move rows)
+  using b := Index<word>(..0)
+  return a.mask + b.mask
 """
     plain = body.replace(" derive zero(mask: word.max)", "").replace(" derive zero", "")
     owner = package(work, "owner", plain)
-    prior = package(work, "prior", "type Old<T> = Index<T>\n", owner.name)
+    prior = package(work, "prior", "pub type Old<T> = Index<T>\n", owner.name)
     invoke(prior, "pack", "-o", work / "prior.vpkg")
-    bridge = package(work, "bridge", "type Bucket<T> = Index<slots<T>>\n", owner.name)
-    client = """private mobile record Cache item:Bucket<word> derive zero
-fn probe() -> n:word
-  using cache:Cache = ..0
+    bridge = package(work, "bridge", "pub type Bucket<T> = Index<slots<T>>\n", owner.name)
+    client = """opaque mobile record Cache item:Bucket<word> derive zero
+pub fn probe():word
+  using cache:Cache := ..0
   return index_mask(&cache.item)? ^ ordinary()?
 """
     app = package(work, "empty", client, bridge.name)
@@ -72,21 +70,23 @@ fn probe() -> n:word
 
     # This peer can inspect the outer product while its child stays opaque.
     peer = package(work, "partial", """imports records
-fn read() -> :word
-  using x:Outer = ..0
+pub fn read():word
+  using x:Outer := ..0
   return value(&x)?
 """)
-    (peer / "records.vive").write_text("""private mobile record Inner cells:slots<word> code:word
-private mobile record Outer open in lib.vive item:Inner derive zero
-fn value(x:&Outer) -> :word = x.item.code
+    (peer / "records.vive").write_text("""opaque mobile record Inner cells:slots<word> code:word
+pub opaque mobile record Outer open in lib.vive item:Inner derive zero
+pub fn value(x:&Outer):word => x.item.code
 """)
     assert invoke(peer, "run", "--entry", "read")["result"] == 0
 
 
 def child_fields(work):
-    decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
+    decl = """pub record Span repr C start limit:word derive copy forget
+pub record Page repr C bounds(start limit):Span tag:u8 derive copy forget
+"""
     lib = package(work, "viewshape", decl)
-    app = package(work, "extent", "fn width(page:Page) -> length:word = page.limit - page.start\n", lib.name)
+    app = package(work, "extent", "pub fn width(page:Page):word => page.limit - page.start\n", lib.name)
     invoke(app)
     # Removing a selection keeps the physical layout but invalidates the shorter read.
     (lib / "lib.vive").write_text(decl.replace("bounds(start limit)", "bounds(start)"))
