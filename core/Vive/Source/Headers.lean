@@ -96,8 +96,8 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
 
 /-- Read both forms of a struct here so its implied permissions follow
-    the complete field list. An ordinary product opens a block only
-    when its header has no fields or permissions. -/
+    the complete field list. Skip the extra reader for typed Core
+    products that need no field expansion. -/
 def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? row "private").getD row
   let r := (RowHead.after? r "mobile").getD r
@@ -110,7 +110,8 @@ def productHead (row : Substring) : Bool := Id.run do
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail
-  if members.derives.any Frame.Nominal.emptyMarker then return true
+  if members.derives.any Frame.Nominal.emptyMarker || members.fields.any (·.startsWith "..") ||
+      members.fields.getLast?.any (RecordMembers.bare · false) then return true
   unless members.fields.isEmpty && members.derives.isEmpty do return false
   let next := Rows.seekBy row.str (fun r pending =>
     if pending > 0 then some (pending-1)
@@ -124,7 +125,7 @@ def indentedHead (row : Substring) :=
 
 /-- Spread a table's first column or a code family's labels in source order.
     Publish typed fields so a label such as `read` cannot become a marker. -/
-private def structFields (line : Line) (codes : Frame.Codes) (words : List String) : Except String (List String) := do
+private def spreadFields (line : Line) (codes : Frame.Codes) (words : List String) : Except String (List String) := do
   unless words.any (·.startsWith "..") do return words
   let mut out := #[]
   let mut flags := #[]
@@ -157,12 +158,12 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let start := ({number := first - 1} : Cursor).row text
   let header : Line := ⟨first,nominalTokens start.slice,file,1⟩
   let (_,_,head) := recordModifiers header.words
+  let kind :: name :: rest := head | header.problem "expected a nominal declaration"
   let complete (line : Line) (words : List String) := do
-    if head.head? == some "struct" then
-      let ws ← structFields line codes (Frame.Nominal.initializedFields words defaultType)
-      return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
-    if head.head? == some "record" then return Frame.Nominal.initializedFields words
-    return words
+    unless ["record","struct","resource"].contains kind do return words
+    if words.head? == some "vtable" || words matches ["dynamic",_] then return words
+    let ws ← spreadFields line codes (Frame.Nominal.initializedFields words defaultType)
+    return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
@@ -177,21 +178,19 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
-  if let "packed" :: name :: rest := head then
+  if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     return {header := {header with content := .text (Frame.Nominal.packedWords name (rest ++ fields.toList))}}
-  if let "struct" :: name :: rest := head then
-    if !traits.isEmpty || rest.contains "derive" then header.problem "struct already derives copy and forget"
-    let inlineFields := (recordMembers rest).fields
-    if !fields.isEmpty && !inlineFields.isEmpty then
-      header.problem "put struct fields on the header or in an indented block"
-    let layout := rest.take (rest.length - inlineFields.length)
-    let modifier := header.words.take (header.words.length - head.length)
-    let inlineFields ← complete header inlineFields
-    let product := Frame.Nominal.structWords modifier name (layout ++ inlineFields ++ fields.toList)
-    return ← Frame.Nominal.declaration header product
-  let (declaration,inlineTraits) := header.words.span (· != "derive")
-  Frame.Nominal.declaration header ((← complete header declaration) ++ fields.toList ++ inlineTraits ++ traits)
+  let members := recordMembers rest
+  if !fields.isEmpty && !members.fields.isEmpty then
+    header.problem s!"put {kind} fields on the header or in an indented block"
+  let settings := rest.take (rest.length - members.fields.length - members.derives.length)
+  let body := settings ++ (← complete header members.fields) ++ fields.toList
+  let modifier := header.words.take (header.words.length - head.length)
+  if kind == "struct" then
+    unless traits.isEmpty && members.derives.isEmpty do header.problem "struct already derives copy and forget"
+    return ← Frame.Nominal.declaration header (Frame.Nominal.structWords modifier name body)
+  Frame.Nominal.declaration header (modifier ++ [kind,name] ++ body ++ members.derives ++ traits)
 
 def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := Id.run do
   let d := ctx.types.declaration decl

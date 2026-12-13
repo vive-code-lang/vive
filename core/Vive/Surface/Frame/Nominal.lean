@@ -200,10 +200,11 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
       let rest := flags.erase "zero"
       let tokens := words.take (words.length - flags.length) ++ if rest == ["derive"] then [] else rest
       return {header := build tokens, emptyValue? := some (raw,[])}
-  if kind != "record" || !tail.any (fun w => emptyMarker w || w.contains '=') then return {header := build words}
+  unless (kind == "record" || kind == "resource") && tail.any (fun w => emptyMarker w || w.contains '=') do
+    return {header := build words}
   let members := Source.recordMembers tail
   let (empty, derives) ← readEmpty header members.derives
-  if empty.isSome && (!opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+  if empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
     header.problem "derive zero needs a private owned product"
   let defaults ← members.productFields.filterMapM (initializer header)
   let settings := words.take (words.length - members.fields.length - members.derives.length)
