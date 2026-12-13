@@ -27,9 +27,13 @@ def expressionType (s : State) : Except String String := do
     s.logical.openings.forM namePlace
     expect "{"
     expect "return"
-    Expressions.bindingHint true (← syntaxP valueExpression)
-  let (ty,_) ← Pass.finish read s
-  return s.calls.nominals.resolve (unanchored ty)
+    let expr ← syntaxP valueExpression
+    let hint ← Expressions.bindingHint true expr
+    let env ← get
+    env.calls.expressionResult env.path hint expr fun t args => do
+      let some call ← resolveCall? t args | return none
+      return some (call.target.text,(← call.operands).toList)
+  return (← Pass.finish read s).1
 
 def nameFields : Compile Unit := do
   expect "place"

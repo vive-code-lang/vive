@@ -157,7 +157,11 @@ private def expressionType (body : List Flow) : Read String := do
   openInputs
   let expr ← liftM (Phrase.read (← syntaxContext) words Surface.Frame.valueExpression)
   let ty ← (term expr).toInput.typeHint true
-  return (← read).calls.nominals.resolve (Surface.Frame.unanchored ty)
+  (← read).calls.expressionResult (← get).scope.names.place ty expr fun t args => do
+    let args := args.toList.map fun v => (term v).toInput
+    let some callee ← callee? t (args.head?.map Input.term) | return none
+    let bound ← liftM (callee.arguments args)
+    return some (callee.target.text,bound.actuals.map Input.term)
 
 def interpret (flow : List Flow) : Read Unit :=
   match flow with

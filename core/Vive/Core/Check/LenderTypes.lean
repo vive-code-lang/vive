@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallAccess
+
+/-! Resolve the lender of a view whose declaration omits its origin. -/
+namespace Vive.Core
+
+/-- All refs and slices have the same possible parents. A typed window
+    additionally distinguishes its exact type from a raw byte carrier. -/
+def loanSource? (sources : List Field) : Option (Ty → Option String) := do
+  let first :: rest := sources | none
+  if rest.isEmpty then return fun t => if t.acceptsLoanOrigin first.ty then some first.name else none
+  let unique := fun (xs : List Field) => match xs with | [x] => some x.name | _ => none
+  let matchesFor := fun (ty : Ty) => sources.filter (ty.acceptsLoanOrigin ·.ty)
+  let refs := matchesFor (.ref .word)
+  let shared := sources.filter (·.ty.isWindow)
+  let writable := matchesFor .mutbytes
+  let raw := shared.filter (·.ty.isByteView)
+  let mutable := writable.filter (·.ty.isByteView)
+  let mut typed : Std.HashMap Ty (List Field) := {}
+  for x in shared do
+    if x.ty.isTypedView then typed := typed.alter x.ty fun prev => some (x :: prev.getD [])
+  return fun ty =>
+    if ty.isTypedView then
+      match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
+      | [], xs | xs, [] => unique xs
+      | _, _ => none
+    else if ty == .bytes && shared.isEmpty then unique (refs.filter (·.ty.storedByteRoot))
+    else if ty.isWindow then unique (if ty.isExclusiveView then writable else shared)
+    else unique refs
+
+end Vive.Core

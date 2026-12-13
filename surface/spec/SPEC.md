@@ -4469,6 +4469,8 @@ These rules supersede the [draft's value-function result and product conventions
 
 The same operand widths, field types and nominal constructors used in a local binding apply. Without a default, `fn next(n:u8) => n +% 1` wraps at 255. When both arms of an `if` expression have the same nominal type, the result keeps that type even if one arm uses a transparent alias. Only the selected arm runs. A single-result call supplies its instantiated result type, even when the producer is declared later. Calls to a helper cannot change its result type. If the dependencies form a cycle with no known type, declare a result on a participating helper. Each return and each refusal still satisfies its exit contract, including [loan origins](#vc-005). Write `):T` to supply an expected type or `->` and `!` to name the places on either exit.
 
+If the inferred type is a borrowed reference, slice or window, the expression can identify its lenders. For example, `fn tail(a b:bytes) => b[1..]` returns `bytes@b`. A conditional lists distinct lenders in arm order. A call maps the producer’s result origins to the corresponding arguments, so `fn relay(x y:bytes) => tail(y, x)?` returns `bytes@x`. An explicit result type without an origin uses the usual [header rule](#vc-005).
+
 [Record and Result example](examples/private-value-returns.vive) · [Scalar example](examples/private-scalar-return.vive) · [Native calls through private helpers](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 <a id="s-infer-008"></a>
@@ -4593,7 +4595,7 @@ A scoped child may borrow exclusive access while its parent stays live and suspe
 
 #### Returning a loan or storing it in an anchored value
 
-An ordinary logical `fn` MAY omit the origin of a fresh reference, slice or window result if exactly one retained input is compatible. Resolve aliases before selecting that input, using the declaration before generic specialization. Body operations do not influence selection. A `take` input is ineligible.
+A [private expression](#s-infer-004) can infer both the result type and its lenders. When the result type is declared, an ordinary logical `fn` MAY omit the origin of a fresh reference, slice or window result if exactly one retained input is compatible. Resolve aliases before selecting that input, using the declaration before generic specialization. Body operations do not influence selection. A `take` input is ineligible.
 
 | Result | Compatible inputs |
 | --- | --- |
@@ -4614,7 +4616,7 @@ Arms with the same element type can infer `T[]` in a fresh binding or
 call argument, including nested conditionals. Only the selected arm
 evaluates its bounds and produces its slice.
 
-A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. Multiple compatible inputs require an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.
+A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. A declared result with several compatible inputs requires an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.
 
 All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.
 

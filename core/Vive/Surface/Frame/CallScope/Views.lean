@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.CallAccess
+import Vive.Core.Check.LenderTypes
 import Vive.Surface.Frame.CallScope.Storage
 
 /-! Select layouts, compare sequences and borrow windows from stored places. -/
@@ -21,18 +21,63 @@ private structure WindowSources where
   roots : Std.HashSet String := {}
   projected : Bool := false
 
-private def windowSources? (place : String → String) : Expr → WindowSources → Option WindowSources
+private def WindowSources.add (acc : WindowSources) (path : String) :=
+  let name := path.takeWhile fun c => c != '.' && c != '['
+  let acc := {acc with projected := acc.projected || name != path}
+  if acc.roots.contains name then acc else
+    {acc with names := acc.names.push name, roots := acc.roots.insert name}
+
+private def windowSources? [Monad m] [Alternative m] (place : String → String)
+    (producer : Token → Array Expr → WindowSources → m WindowSources) : Expr → WindowSources → m WindowSources
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩, acc => do
-    windowSources? place no (← windowSources? place yes acc)
-  | .window e .., acc => windowSources? place e acc
-  | .index e .., acc | .field e _, acc => windowSources? place e {acc with projected := true}
-  | .name n, acc =>
-    let path := place n.text
-    let name := path.takeWhile fun c => c != '.' && c != '['
-    let acc := {acc with projected := acc.projected || name != path}
-    if acc.roots.contains name then some acc else
-      some {acc with names := acc.names.push name, roots := acc.roots.insert name}
-  | _, _ => none
+    windowSources? place producer no (← windowSources? place producer yes acc)
+  | .window e .., acc | .propagate _ e, acc | .unary {text := "edit", ..} e, acc
+  | .unary {text := "&", ..} e, acc => windowSources? place producer e acc
+  | .field e f, acc =>
+    if let some (n,fields) := (Expr.field e f).namedSelector? then
+      pure (acc.add (place (".".intercalate (n.text :: fields))))
+    else windowSources? place producer e {acc with projected := true}
+  | .index e .., acc => windowSources? place producer e {acc with projected := true}
+  | .name n, acc => if Core.ByteLiterals.quoted n.text then failure else pure (acc.add (place n.text))
+  | .call t args, acc => producer t args acc
+  | _, _ => failure
+
+private def lenders? (calls : Callables) (callee : Callable) : Option (List String) := do
+  let [out] := callee.successResults | none
+  let spelling ← out.type
+  if let [_,roots] := spelling.splitOn "@" then return roots.splitOn "|"
+  if let some receiver := callee.frame.openReceiver? then return [receiver]
+  let calls := {calls with parameters := callee.typeParams}
+  let parents := callee.inputs.filterMap fun x => do
+    let ty ← x.type.bind calls.storageType?
+    guard (ty.isLoanResult && callee.mode x != .take)
+    return ({name := x.name,ty} : Core.Field)
+  let parent ← Core.loanSource? parents
+  return [← parent (← calls.storageType? spelling)]
+
+private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
+
+/-- Follow the actual operands selected by each producer, including
+    those supplied by named arguments and forwarded groups. -/
+private partial def producers [Monad m] (calls : Callables) (place : String → String)
+    (resolve : Producer m) (t : Token) (args : Array Expr) (acc : WindowSources) : OptionT m WindowSources := do
+  let some (target,inputs) ← liftM (resolve t args) | failure
+  -- Type arguments can add compatible parents. Use the unspecialized contract.
+  let some callee := calls.find? (Source.Targets.name target) | failure
+  let some anchors := lenders? calls callee | failure
+  let actuals := Std.HashMap.ofList ((callee.inputs.map (·.name)).zip inputs)
+  anchors.foldlM (fun found root => do
+    let some arg := actuals[root]? | failure
+    windowSources? place (producers calls place resolve) arg found) acc
+
+/-- A private expression can name its lenders even when several inputs
+    have the same type. Core checks the backing on each return. -/
+def expressionResult [Monad m] (calls : Callables) (place : String → String) (hint : String) (expr : Expr)
+    (resolve : Producer m) : m String := do
+  let ty := calls.nominals.resolve (unanchored hint)
+  unless (Core.TypeExpr.builtinAtom ty <|> calls.storageType? ty).any Core.Ty.isLoanResult do return ty
+  let some sources ← (windowSources? place (producers calls place resolve) expr {}).run | return ty
+  return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 
 /-- Collect the distinct lenders in arm order, then check the live inputs once.
     Issuance checks the actual projection without executing the other arms. -/
@@ -41,7 +86,7 @@ def initialType (calls : Callables) (sig : Source.Signature) (place : String →
   unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
   unless target matches .bytes | .slice _ do return ty
-  let some sources := windowSources? place e {} | return ty
+  let some sources := windowSources? place (fun _ _ _ => none) e {} | return ty
   let mut pending := sources.roots
   let mut anchor := target != .bytes && sources.projected
   for f in sig.entry do

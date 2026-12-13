@@ -2,7 +2,7 @@
 import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
 import Vive.Core.TypeSyntax
-import Vive.Core.Check.CallAccess
+import Vive.Core.Check.LenderTypes
 import Vive.Core.Foreign.Parameters
 
 /-! Resolve the physical inputs and both exit contracts of a procedure. -/
@@ -108,30 +108,6 @@ def checkDefaults (signature : Source.Signature) (find : Lookup) : Result Unit :
   if let some (name,n) := values.find? (!defaultFits find ·) then
     throw s!"default {n} for '{name}' requires an integer input in range"
 
-/-- All refs and slices have the same possible parents. A typed window
-    additionally distinguishes its exact type from a raw byte carrier. -/
-private def loanSource? (sources : List Slot) : Option (Ty → Option String) := do
-  let first :: rest := sources | none
-  if rest.isEmpty then return fun t => if t.acceptsLoanOrigin first.ty then some first.name else none
-  let unique := fun (xs : List Slot) => match xs with | [x] => some x.name | _ => none
-  let matchesFor := fun (ty : Ty) => sources.filter (ty.acceptsLoanOrigin ·.ty)
-  let refs := matchesFor (.ref .word)
-  let shared := sources.filter (·.ty.isWindow)
-  let writable := matchesFor .mutbytes
-  let raw := shared.filter (·.ty.isByteView)
-  let mutable := writable.filter (·.ty.isByteView)
-  let mut typed : Std.HashMap Ty (List Slot) := {}
-  for x in shared do
-    if x.ty.isTypedView then typed := typed.alter x.ty fun prev => some (x :: prev.getD [])
-  return fun ty =>
-    if ty.isTypedView then
-      match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
-      | [], xs | xs, [] => unique xs
-      | _, _ => none
-    else if ty == .bytes && shared.isEmpty then unique (refs.filter (·.ty.storedByteRoot))
-    else if ty.isWindow then unique (if ty.isExclusiveView then writable else shared)
-    else unique refs
-
 /-- Open tables lend their shared results from the receiver. In an ordinary
     function a retained edit of a nominal product can also lend a window. -/
 private def resultLender? (logical : Source.LogicalCall) (receiver? : Option String) (args : List Slot) :
@@ -141,7 +117,7 @@ private def resultLender? (logical : Source.LogicalCall) (receiver? : Option Str
   let taken := Std.HashSet.ofList logical.consumed
   let retained := args.filter (fun x => x.live && !taken.contains x.name)
   let owners := retained.any fun x => x.origins.isNone && (x.binding matches some (.edit _)) && (x.ty matches .named ..)
-  let source ← loanSource? (retained.filter (·.ty.isLoanResult))
+  let source ← loanSource? (retained.filterMap fun x => if x.ty.isLoanResult then some x.toField else none)
   return fun slot => if owners && slot.ty.isWindow then none else source slot.ty
 
 /-- Resolve elided loans from the declared types before specialization. -/
