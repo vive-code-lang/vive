@@ -6,14 +6,26 @@ import Vive.Surface.Lexer
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface.Lexer
 
-theorem numeric_byte (seen : numericDigit (byteAt s i) hex) : i < s.utf8ByteSize := by
+def marker : RadixPrefix → Char
+  | .hex => 'x'
+  | .binary => 'b'
+
+theorem prefix_iff (p : RadixPrefix) :
+    prefix? s i b = some p ↔ b = ascii '0' ∧ byteAt s (i+1) = ascii (marker p) ∧
+      numericDigit (byteAt s (i+2)) (some p) := by
+  unfold prefix?
+  have distinct : ascii 'x' ≠ ascii 'b' := by decide
+  by_cases zero : b = ascii '0' <;> by_cases hex : byteAt s (i+1) = ascii 'x' <;>
+    cases p <;> simp [marker, zero, hex, distinct, Bool.and_eq_true, beq_iff_eq]
+
+theorem numeric_byte (seen : numericDigit (byteAt s i) pre) : i < s.utf8ByteSize := by
   by_cases h : i < s.utf8ByteSize
   · exact h
   · rw [byteAt, dif_neg h] at seen
-    cases hex <;> contradiction
+    rcases pre with _ | (_ | _) <;> contradiction
 
 theorem numberEnd_bound (i : Offset start) (inside : i.val ≤ s.utf8ByteSize) :
-    (numberEnd s hex i).val ≤ s.utf8ByteSize := by
+    (numberEnd s pre i).val ≤ s.utf8ByteSize := by
   rw [numberEnd]
   split
   · dsimp only
@@ -49,7 +61,7 @@ decreasing_by simp only [Offset.add]; omega
 /-- The two checkpoints below expose the private decimal extension in
     `word` by definitional reduction. Both use production `numberEnd`. -/
 def withFraction (s : String) (i : Offset pos) (k : Offset pos → Offset pos) : Offset pos :=
-  if byteAt s i.val == ascii '.' && digit (byteAt s (i.val+1)) then k (numberEnd s false (i.add 2)) else k i
+  if byteAt s i.val == ascii '.' && digit (byteAt s (i.val+1)) then k (numberEnd s none (i.add 2)) else k i
 
 def fractionEnd (s : String) (i : Offset pos) : Offset pos := withFraction s i id
 
@@ -59,7 +71,7 @@ def exponentEnd (s : String) (stop : Offset pos) : Offset pos :=
   if mark == ascii 'e' || mark == ascii 'E' then
     let sign := byteAt s (stop.val+1)
     let first := stop.add (if sign == ascii '-' || sign == ascii '+' then 2 else 1)
-    if digit (byteAt s first.val) then numberEnd s false (first.add 1) else stop
+    if digit (byteAt s first.val) then numberEnd s none (first.add 1) else stop
   else stop
 
 def decimalEnd (s : String) (i : Offset pos) : Offset pos := withFraction s i (exponentEnd s)
@@ -74,7 +86,7 @@ theorem decimalEnd_bound (i : Offset start) (inside : i.val ≤ s.utf8ByteSize) 
     unfold fractionEnd withFraction
     split
     · rename_i h
-      have ok := numeric_byte (hex := false) (Bool.and_eq_true_iff.mp h).2
+      have ok := numeric_byte (pre := none) (Bool.and_eq_true_iff.mp h).2
       exact numberEnd_bound _ (show i.val + 2 ≤ _ by omega)
     · exact inside
   rw [decimalEnd_eq]
@@ -84,7 +96,7 @@ theorem decimalEnd_bound (i : Offset start) (inside : i.val ≤ s.utf8ByteSize) 
   · generalize (fractionEnd s i).add _ = first
     split
     · rename_i h
-      exact numberEnd_bound _ (numeric_byte (hex := false) h)
+      exact numberEnd_bound _ (numeric_byte (pre := none) h)
     · exact fraction
   · exact fraction
 
@@ -99,19 +111,20 @@ theorem word_span {s : String} (inside : pos < s.utf8ByteSize)
   split
   · exact ⟨(nameEnd s _).property, nameEnd_bound _ inside, rfl⟩
   split
-  · let hex := s.getUtf8Byte pos inside == ascii '0' && byteAt s (pos+1) == ascii 'x' && hexDigit (byteAt s (pos+2))
-    let next := if hex then (Offset.first pos).add 1 else Offset.first pos
-    let n := numberEnd s hex next
+  · let pre := prefix? s pos (s.getUtf8Byte pos inside)
+    let next := if pre.isSome then (Offset.first pos).add 1 else Offset.first pos
+    let n := numberEnd s pre next
     have bounded : n.val ≤ s.utf8ByteSize := by
       apply numberEnd_bound
       unfold next
       split
       · rename_i flag
-        have := numeric_byte (hex := true) (Bool.and_eq_true_iff.mp flag).2
+        obtain ⟨p, hit⟩ := Option.isSome_iff_exists.mp flag
+        have := numeric_byte ((prefix_iff p).mp hit).2.2
         change pos+2 ≤ _
         omega
       · exact inside
-    let end_ := if hex then n else decimalEnd s n
+    let end_ := if pre.isSome then n else decimalEnd s n
     have valid : end_.val ≤ s.utf8ByteSize := by unfold end_; split <;> first | exact decimalEnd_bound _ bounded | exact bounded
     exact ⟨end_.property,valid,rfl⟩
   · rcases alnum with h | h <;> contradiction

@@ -22,19 +22,19 @@ inductive Lexeme : Spelling
 local instance (c : Char) : Decidable (Lexical.Initial c) := by unfold Lexical.Initial; infer_instance
 
 private theorem marks_other (h : Punctuation (c :: cs)) :
-    ¬Lexical.Initial c ∧ ¬Digit false c ∧ ¬Quote c := by
-  have base : ∀ c ∈ singles, ¬Lexical.Initial c ∧ ¬Digit false c ∧ ¬Quote c := by decide +kernel
+    ¬Lexical.Initial c ∧ ¬Digit none c ∧ ¬Quote c := by
+  have base : ∀ c ∈ singles, ¬Lexical.Initial c ∧ ¬Digit none c ∧ ¬Quote c := by decide +kernel
   exact base _ h.begins
 
-private theorem quote_other (q : Quote c) : ¬Lexical.Initial c ∧ ¬Digit false c := by
+private theorem quote_other (q : Quote c) : ¬Lexical.Initial c ∧ ¬Digit none c := by
   rcases q with rfl | rfl <;> decide
 
-private theorem name_not_digit (h : Lexical.Initial c) : ¬Digit false c := by
+private theorem name_not_digit (h : Lexical.Initial c) : ¬Digit none c := by
   intro digit
   have h := (lead_letter _).mpr h
   exact digit_not_letter digit h
 
-theorem Lexeme.as_number (h : Lexeme (c :: cs)) (digit : Digit false c) : Numeric (c :: cs) := by
+theorem Lexeme.as_number (h : Lexeme (c :: cs)) (digit : Digit none c) : Numeric (c :: cs) := by
   cases h with
   | binary _ => contradiction
   | name n => exact (name_not_digit n.1 digit).elim
@@ -128,7 +128,7 @@ theorem word_longest (h : Suffix s pos (c :: cs)) (ordinary : ¬Quote c)
     cases ds with
     | nil => simp
     | cons _ _ => simpa [eq] using unprefixed
-  by_cases digit : Digit false c
+  by_cases digit : Digit none c
   · apply Tested.promote (.inl (numeric_longest h digit)) Lexeme.number
     exact fun _ _ _ t => t.as_number digit
   apply Tested.promote (punctuation_longest h name digit) Lexeme.punctuation

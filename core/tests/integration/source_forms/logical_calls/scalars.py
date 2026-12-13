@@ -238,6 +238,34 @@ pub fn caller() -> scoped direct other:word
         assert observe(fn) == (217, 107, 208)
         self.check_framed()
 
+    def test_binary_literals_in_expressions_and_defaults(self):
+        fn = self.export("""fn negative(n:i8=-0b10):word => n.bits
+pub fn caller(b:u8) -> wrapped:word signed:word defaulted:word=0b10
+  return max(b,0b1111_1111) +% 1, negative()?
+""", [c.c_uint8])
+        assert observe(fn, 7) == (0, WORD(-2).value, 2)
+        self.check_framed()
+
+    def test_binary_code_values_and_type_bounds(self):
+        fn = self.export("""codes Width = Byte=0b11
+codes Page columns size:u8
+  Small 0b1_100
+type Span = range<-0b10,0x3,i8>
+pub fn caller() -> mask:word size:word lower:word
+  return maskof(Width Byte), Page::Small.size, Span.min.bits
+""", [])
+        assert observe(fn) == (8, 12, WORD(-2).value)
+        self.check_framed()
+
+    def test_binary_layout_parameters(self):
+        fn = self.export("""packed Header tag:u8[0b10]
+record Row repr C align 0b1000 tag:u8 derive copy forget
+pub fn caller(src:Header) -> tag alignment limit:word
+  return range<0,0b111,u8>(src.tag), alignof<Row>(), range<0,0b111,u8>.max
+""", [BYTE, c.c_size_t])
+        assert observe(fn, (c.c_uint8 * 3)(4, 5, 6), 3) == (6, 8, 7)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

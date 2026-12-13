@@ -17,7 +17,7 @@ private theorem angle (h : Lexer.Lexeme ('<'::cs)) : cs.length < 3 := by
   | name n =>
     have impossible : ¬Lexical.Initial '<' := by unfold Lexical.Initial; decide
     exact (impossible n.1).elim
-  | number n => exact ((by decide : ¬Lexer.Digit false '<') n.first).elim
+  | number n => exact ((by decide : ¬Lexer.Digit none '<') n.first).elim
   | punctuation p => cases p <;> simp
   | quoted q _ => exact ((by decide : ¬Lexer.Quote '<') q).elim
 

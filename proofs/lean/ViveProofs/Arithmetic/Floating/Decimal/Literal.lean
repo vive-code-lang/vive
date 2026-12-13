@@ -84,14 +84,14 @@ theorem lexical_spec (h : Grammar.Lexical.Floating text) :
 open Vive.IEEE (ofDecimal convert)
 open Grammar.Lexer (DigitTail Digit)
 
-private theorem tail_plain (h : cs.all (fun c => decide (Digit false c))) : DigitTail false cs := by
+private theorem tail_plain (h : cs.all (fun c => decide (Digit none c))) : DigitTail none cs := by
   induction cs with
   | nil => exact .nil
   | cons c cs ih =>
     simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
     exact .digit h.1 (ih h.2)
 
-private theorem plain (h : cs.all (fun c => decide (Digit false c))) (nz : cs ≠ []) : Run cs := by
+private theorem plain (h : cs.all (fun c => decide (Digit none c))) (nz : cs ≠ []) : Run cs := by
   cases cs with
   | nil => contradiction
   | cons c cs =>

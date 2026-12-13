@@ -33,13 +33,13 @@ theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n :=
 
 /-- A nonnegative declaration value can come from a literal or built-in member. -/
 def NaturalConstant (raw : String) (n : Nat) : Prop :=
-  (∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n) ∨
-  (Vive.Core.wordLiteral? raw = .ok none ∧ ScalarValue raw (.ofNat n))
+  (∃ w, Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) = .ok (some w) ∧ w.toNat = n) ∨
+  (Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) = .ok none ∧ ScalarValue raw (.ofNat n))
 
 theorem constant_iff : integerConstant? raw = .ok (some (.ofNat n)) ↔ NaturalConstant raw n := by
   unfold integerConstant? NaturalConstant
   rw [← integerMember_iff]
-  cases read : Vive.Core.wordLiteral? raw with
+  cases read : Vive.Core.wordLiteral? (Vive.Surface.number.decimal raw) with
   | error err => simp [read,bind,Except.bind]
   | ok value => cases value <;> simp [read,bind,Except.bind,pure,Except.pure]; omega
 

@@ -34,10 +34,10 @@ private theorem join (left : Longest f src xs rem) (right : Longest g rem ys aft
     obtain ⟨rfl,r⟩ := List.append_inj same (Nat.le_antisymm ge le)
     exact Nat.add_le_add_left (right.longest _ _ r e) _
 
-private def Fixed := Sequence (Digits false) (Optional Fraction)
+private def Fixed := Sequence (Digits none) (Optional Fraction)
 private def Full := Sequence Fixed (Optional Exponent)
 
-private theorem digits_avoid (d : Digits false xs) (bad : c = '.' ∨ c = 'e' ∨ c = 'E') : c ∉ xs := by
+private theorem digits_avoid (d : Digits none xs) (bad : c = '.' ∨ c = 'e' ∨ c = 'E') : c ∉ xs := by
   intro mem
   have := Lexical.decimal_chars d _ mem
   rcases bad with rfl | rfl | rfl <;> simp [Digit] at this
@@ -51,7 +51,7 @@ private theorem fixed_avoid (f : Fixed xs) (bad : c = 'e' ∨ c = 'E') : c ∉ x
   · rw [List.mem_cons,not_or]
     exact ⟨by rcases bad with rfl | rfl <;> decide,digits_avoid d (.inr bad)⟩
 
-private theorem full_iff : Full xs ↔ Digits false xs ∨ Floating (String.mk xs) := by
+private theorem full_iff : Full xs ↔ Digits none xs ∨ Floating (String.mk xs) := by
   constructor
   · rintro ⟨_,exp,rfl,⟨ds,_,rfl,d,frac⟩,power⟩
     rcases frac with rfl | ⟨after,rfl,f⟩
@@ -70,7 +70,7 @@ private theorem full_iff : Full xs ↔ Digits false xs ∨ Floating (String.mk x
       | @point frac exp f e =>
         exact ⟨ds ++ '.' :: frac,exp,by simp [List.append_assoc],⟨_,_,rfl,d,.inr ⟨_,rfl,f⟩⟩,e⟩
 
-private theorem full_finish (i : Offset pos) (h : Suffix s pos src) (first : Finish (Digits false) src pos i.val) :
+private theorem full_finish (i : Offset pos) (h : Suffix s pos src) (first : Finish (Digits none) src pos i.val) :
     Finish Full src pos (decimalEnd s i).val := by
   obtain ⟨ds,rem,whole,e⟩ := first
   have suf : Suffix s i.val rem := by rw [e]; exact (whole.split ▸ h).advance
@@ -89,66 +89,64 @@ private theorem full_finish (i : Offset pos) (h : Suffix s pos src) (first : Fin
       exact fixed_avoid fixed.valid mark
   · rw [decimalEnd_eq,e'',e',e,width_append,width_append]; omega
 
-private theorem from_decimal (h : Longest Full src w tail) (no : ¬HexHead src) :
+private theorem from_decimal (h : Longest Full src w tail) (no : ∀ p, ¬PrefixHead p src) :
     Longest Numeric src w tail := by
   refine ⟨h.split, (full_iff.mp h.valid).elim (fun x => .integer (.decimal x)) .float,?_⟩
   intro xs rest eq v
   apply h.longest _ _ eq
   apply full_iff.mpr
   cases v with
-  | integer n => exact .inl (n.without_hex (eq ▸ no))
+  | integer n => exact .inl (n.without_prefix (eq ▸ no))
   | float f => exact .inr f
 
-private theorem from_hex (h : Longest Numeral ('0' :: 'x' :: src) ('0' :: 'x' :: w) tail) :
-    Longest Numeric ('0' :: 'x' :: src) ('0' :: 'x' :: w) tail := by
+private theorem from_prefix (h : Longest Numeral ('0' :: marker p :: src) ('0' :: marker p :: w) tail) :
+    Longest Numeric ('0' :: marker p :: src) ('0' :: marker p :: w) tail := by
   refine ⟨h.split, .integer h.valid,?_⟩
   intro xs rest eq v
   cases v with
   | integer n => exact h.longest _ _ eq n
   | float f =>
-    have no : 'x' ∉ xs := by
+    have no : marker p ∉ xs := by
       intro m
-      have := f.alphabet 'x' m
-      simp [Lexical.FloatChar,Digit] at this
+      have := f.alphabet (marker p) m
+      cases p <;> simp [marker,Lexical.FloatChar,Digit] at this
     have short := shorter (ys := ['0']) eq.symm no
     simp only [List.length_cons,List.length_nil] at *
     omega
 
 /-- The scan consumes the longest complete integer or decimal token. -/
-theorem numeric_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
+theorem numeric_longest (h : Suffix s pos (c :: cs)) (first : Digit none c) :
     Recognized Numeric (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]
   dsimp only
   rw [if_neg (digit_not_letter first), if_pos ((lead_digit _).mpr first)]
-  cases flag : (lead c == ascii '0' && byteAt s (Offset.first pos).val == ascii 'x' &&
-    hexDigit (byteAt s ((Offset.first pos).val+1))) with
-  | false =>
-    have notHex : ¬HexHead (c :: cs) := fun d => by
-      have yes := (hex_head h).mpr d
-      change (lead c == ascii '0' && byteAt s (pos+1) == ascii 'x' && hexDigit (byteAt s (pos+2))) = false at flag
+  cases flag : prefix? s pos (lead c) with
+  | none =>
+    have no : ∀ p, ¬PrefixHead p (c :: cs) := fun p d => by
+      have yes := (prefix_head h p).mpr d
       rw [flag] at yes
       contradiction
-    let i := numberEnd s false (Offset.first pos)
-    have init : Finish (Digits false) (c :: cs) pos i.val := by
-      obtain ⟨w,tail,best,bound⟩ := numberEnd_longest (hex := false) (Offset.first pos) (h.forward first.ascii)
+    let i := numberEnd s none (Offset.first pos)
+    have init : Finish (Digits none) (c :: cs) pos i.val := by
+      obtain ⟨w,tail,best,bound⟩ := numberEnd_longest (pre := none) (Offset.first pos) (h.forward first.ascii)
       refine ⟨c::w,tail,best.prepend ⟨first,best.valid⟩ (fun _ _ _ v => v.2),?_⟩
       rw [show i.val = _ from bound,width_cons,first.ascii.size,←Nat.add_assoc]
       rfl
     obtain ⟨_,_,best,bound⟩ := full_finish i h init
-    exact (from_decimal best notHex).recognized h bound
-  | true =>
-    obtain ⟨d, ds, split, digit⟩ := (hex_head h).mp flag
+    exact (from_decimal best no).recognized h bound
+  | some p =>
+    obtain ⟨d, ds, split, digit⟩ := (prefix_head h p).mp flag
     obtain ⟨rfl, rfl⟩ := List.cons.inj split
     have hx := h.forward (by decide)
-    obtain ⟨w, tail, best, bound⟩ := digits_longest ((Offset.first pos).add 1) (hx.forward (by decide)) digit
-    have longest : Longest Numeral ('0' :: 'x' :: d :: ds) ('0' :: 'x' :: w) tail :=
-      best.prependTwo (.hex best.valid) (fun _ v => v.with_hex)
-    apply (from_hex longest).recognized h
-    simp only [↓reduceIte, bound, width_cons]
+    obtain ⟨w, tail, best, bound⟩ := digits_longest ((Offset.first pos).add 1) (hx.forward (marker_ascii p)) digit
+    have longest : Longest Numeral ('0' :: marker p :: d :: ds) ('0' :: marker p :: w) tail :=
+      best.prependTwo (.prefixed p best.valid) (fun _ v => v.with_prefix)
+    apply (from_prefix longest).recognized h
+    simp only [Option.isSome_some, ↓reduceIte, bound, width_cons, (marker_ascii p).size]
     change pos + 2 + width w = pos + (1 + (1 + width w))
     omega
 
-theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c)
+theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit none c)
     (int : ¬Floating (word s pos (s.getUtf8Byte pos h.inside)).2) :
     Recognized Numeral (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   obtain ⟨w,rest,best,stop,spelled⟩ := numeric_longest h first

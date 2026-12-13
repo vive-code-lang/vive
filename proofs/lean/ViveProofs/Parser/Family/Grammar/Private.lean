@@ -19,7 +19,7 @@ theorem privateName_iff (word : String) : Frame.privateName word ↔ word.starts
 private theorem outside (h : Lexeme ('#' :: tail)) : False := by
   cases h with
   | name n => exact (by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '#') n.1
-  | number n => exact (by decide : ¬Digit false '#') n.first
+  | number n => exact (by decide : ¬Digit none '#') n.first
   | punctuation p => exact (by decide +kernel : '#' ∉ singles) p.begins
   | quoted q _ => exact (by decide : ¬Quote '#') q
 

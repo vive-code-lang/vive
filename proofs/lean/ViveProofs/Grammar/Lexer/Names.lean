@@ -15,7 +15,7 @@ private theorem continued (c : Char) : (letter (lead c) || digit (lead c)) ↔ c
 private theorem subsequent_plain (h : continuation c) : Plain c := by
   rcases h with h | h | ⟨no, _⟩
   · exact initial_plain h
-  · exact Digit.plain (hex := false) (.inl h)
+  · exact Digit.plain (pre := none) (.inl h)
   · contradiction
 
 def Name (token : List Char) := Lexical.Name (String.mk token)

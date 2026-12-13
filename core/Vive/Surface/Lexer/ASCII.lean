@@ -15,21 +15,50 @@ namespace Lexer
 @[inline] def digit (b : UInt8) := ascii '0' ≤ b && b ≤ ascii '9'
 @[inline] def hexDigit (b : UInt8) := digit b || (ascii 'A' ≤ b && b ≤ ascii 'F') || (ascii 'a' ≤ b && b ≤ ascii 'f')
 
+inductive RadixPrefix where
+  | hex | binary
+  deriving DecidableEq
+
+@[inline] def numericDigit (b : UInt8) : Option RadixPrefix → Bool
+  | none => digit b
+  | some .hex => hexDigit b
+  | some .binary => ascii '0' ≤ b && b ≤ ascii '1'
+
+def radix : Option RadixPrefix → Nat
+  | none => 10
+  | some .hex => 16
+  | some .binary => 2
+
+@[inline] def prefix? (s : String) (pos : Nat) (first : UInt8) : Option RadixPrefix :=
+  if first != ascii '0' then none else
+    let second := byteAt s (pos+1)
+    if second == ascii 'x' && numericDigit (byteAt s (pos+2)) (some .hex) then some .hex
+    else if second == ascii 'b' && numericDigit (byteAt s (pos+2)) (some .binary) then some .binary
+    else none
+
 end Lexer
 
-open Lexer (ascii digit hexDigit) in
+open Lexer (ascii numericDigit radix RadixPrefix) in
 /-- Numeric tokens are ASCII. Accumulate directly while checking separators. -/
-def number.readDigits (raw : String) (hex : Bool) (i n : Nat) (needsDigit : Bool) : Option Nat :=
+def number.readDigits (raw : String) (pre : Option RadixPrefix) (i n : Nat) (needsDigit : Bool) : Option Nat :=
   if h : i < raw.utf8ByteSize then
     let c := raw.getUtf8Byte i h
-    if c == ascii '_' && !needsDigit then number.readDigits raw hex (i+1) n true
-    else if digit c then number.readDigits raw hex (i+1) (n*(if hex then 16 else 10) + (c-ascii '0').toNat) false
-    else if hex && hexDigit c then number.readDigits raw hex (i+1) (n*16 + ((c ||| 32).toNat - 'a'.toNat + 10)) false
+    if c == ascii '_' && !needsDigit then number.readDigits raw pre (i+1) n true
+    else if numericDigit c pre then
+      let d := if c ≤ ascii '9' then (c-ascii '0').toNat else (c ||| 32).toNat - 'a'.toNat + 10
+      number.readDigits raw pre (i+1) (n * radix pre + d) false
     else none
   else if needsDigit then none else some n
 
+@[inline] def number.prefix? (raw : String) : Option Lexer.RadixPrefix :=
+  if raw.startsWith "0x" then some .hex else if raw.startsWith "0b" then some .binary else none
+
 def number.value? (raw : String) :=
-  let hex := raw.startsWith "0x"
-  number.readDigits raw hex (if hex then 2 else 0) 0 true
+  let pre := number.prefix? raw
+  number.readDigits raw pre (if pre.isSome then 2 else 0) 0 true
+
+/-- Render source numerals in decimal when forming a Core declaration. -/
+def number.decimal (raw : String) :=
+  if raw.front.isDigit && !raw.isNat then (number.value? raw).elim raw toString else raw
 
 end Vive.Surface

@@ -72,10 +72,10 @@ theorem initial_plain (h : Lexical.Initial c) : Plain c := by
   have no : ¬Lexical.Initial '\n' := by unfold Lexical.Initial; decide
   exact no h
 
-theorem Digit.plain (h : Digit hex c) : Plain c := by
+theorem Digit.plain (h : Digit pre c) : Plain c := by
   refine ⟨h.ascii, ?_⟩
   rintro rfl
-  have no : ¬Digit hex '\n' := by cases hex <;> decide
+  have no : ¬Digit pre '\n' := by rcases pre with _ | (_ | _) <;> decide
   exact no h
 
 def Run (p : Char → Prop) (chars : List Char) : Prop := ∀ c ∈ chars, p c

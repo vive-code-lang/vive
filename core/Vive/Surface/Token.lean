@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Surface.Lexer.ASCII
 
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
 namespace Vive.Surface
@@ -109,7 +110,7 @@ def Token.callee (t : Token) : Token :=
   | _ => t
 
 def Token.isBase10 (t : Token) :=
-  t.text.front.isDigit && !t.text.startsWith "0x"
+  t.text.front.isDigit && (number.prefix? t.text).isNone
 
 def Token.isDecimal (t : Token) :=
   t.isBase10 && (t.text.contains '.' || t.text.contains 'e' || t.text.contains 'E')

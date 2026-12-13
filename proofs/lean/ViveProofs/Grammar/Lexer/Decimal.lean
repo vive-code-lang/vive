@@ -13,12 +13,12 @@ inductive Numeric : Spelling
   | integer (h : Numeral xs) : Numeric xs
   | float (h : Lexical.Floating (String.mk xs)) : Numeric xs
 
-theorem Numeral.first (h : Numeral (c :: cs)) : Digit false c := by
+theorem Numeral.first (h : Numeral (c :: cs)) : Digit none c := by
   cases h with
   | decimal d => exact d.1
-  | hex _ => decide
+  | prefixed _ _ => decide
 
-theorem Numeric.first (h : Numeric (c :: cs)) : Digit false c := by
+theorem Numeric.first (h : Numeric (c :: cs)) : Digit none c := by
   cases h with
   | integer n => exact n.first
   | float f =>
@@ -41,7 +41,7 @@ theorem Numeric.plain (h : Numeric xs) : Run Plain xs := by
     · exact d.plain
     · exact (by decide : ∀ c ∈ ['_', '.', 'e', 'E', '+', '-'], Plain c) _ mark
 
-def Fraction (xs : List Char) := ∃ ds, xs = '.' :: ds ∧ Digits false ds
+def Fraction (xs : List Char) := ∃ ds, xs = '.' :: ds ∧ Digits none ds
 
 def Optional (form : Spelling) (xs : List Char) := xs = [] ∨ form xs
 
@@ -63,18 +63,18 @@ private theorem test (h : Suffix s i xs) (c : Char) (ascii_ : Ascii c) (live : c
   cases xs <;> simp
 
 private theorem numeric (h : Suffix s i xs) :
-    digit (byteAt s i) ↔ ∃ d tail, xs = d :: tail ∧ Digit false d := h.has_digit (hex := false)
+    digit (byteAt s i) ↔ ∃ d tail, xs = d :: tail ∧ Digit none d := h.has_digit (pre := none)
 
 private theorem prefixed (i : Offset start) (h : Suffix s i.val xs) (off : i.val = pos + width pre)
-    (build : ∀ ds, Digits false ds → form (pre ++ ds))
-    (peel : ∀ w r, pre ++ xs = w ++ r → form w → ∃ ds, w = pre ++ ds ∧ Digits false ds) :
+    (build : ∀ ds, Digits none ds → form (pre ++ ds))
+    (peel : ∀ w r, pre ++ xs = w ++ r → form w → ∃ ds, w = pre ++ ds ∧ Digits none ds) :
     Finish (Optional form) (pre ++ xs) pos
-      (if digit (byteAt s i.val) then (numberEnd s false (i.add 1)).val else pos) := by
+      (if digit (byteAt s i.val) then (numberEnd s none (i.add 1)).val else pos) := by
   split
   · rename_i yes
     obtain ⟨d,tail,rfl,digit⟩ := (numeric h).mp yes
-    obtain ⟨ns,rest,more,bound⟩ := numberEnd_longest (hex := false) (i.add 1) (h.forward digit.ascii)
-    have best : Longest (Digits false) (d :: tail) (d :: ns) rest :=
+    obtain ⟨ns,rest,more,bound⟩ := numberEnd_longest (pre := none) (i.add 1) (h.forward digit.ascii)
+    have best : Longest (Digits none) (d :: tail) (d :: ns) rest :=
       more.prepend ⟨digit,more.valid⟩ (fun _ _ _ v => v.2)
     refine ⟨pre ++ d :: ns,rest,⟨by rw [best.split,List.append_assoc],.inr (build _ best.valid),?_⟩,?_⟩
     · intro w r split v
@@ -130,7 +130,7 @@ theorem exponent_finish (i : Offset start) (h : Suffix s i.val xs) :
     by_cases sign : (byteAt s (i.val + 1) == ascii '-' || byteAt s (i.val+1) == ascii '+')
     · obtain ⟨ch,tail,rfl,hc⟩ := (pairTest aft '-' '+' (by decide) (by decide)).mp sign
       have one : Ascii ch := by rcases hc with rfl | rfl <;> decide
-      have no : ¬Digit false ch := by rcases hc with rfl | rfl <;> decide
+      have no : ¬Digit none ch := by rcases hc with rfl | rfl <;> decide
       have take := prefixed (i.add 2) (aft.forward one) (pre := [m,ch]) (pos := i.val)
         (by simp [Offset.add,narrow.size,one.size])
         (form := Exponent) (fun _ d => ⟨m,_,rfl,hm,.signed hc.symm d⟩) (by

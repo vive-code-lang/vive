@@ -209,7 +209,7 @@ def State.operand (st : State) (stops : List String) : Parse String := do
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     (name : String) (member : NumericMember) : Option ScalarEndpoint :=
-  scalarMember? (shapes.scalar? ∘ calls.nominals.resolve) name member
+  scalarMember? (shapes.scalar? ∘ calls.nominals.annotation) name member
 
 def name : Compile Token := syntaxP parseName
 

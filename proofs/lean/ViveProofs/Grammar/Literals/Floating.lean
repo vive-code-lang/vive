@@ -37,8 +37,8 @@ open Lexer (DigitTail Digits Digit)
 
 /-- The exponent's optional sign is followed by decimal digits. -/
 inductive SignedDigits : List Char → Prop
-  | plain (digits : Digits false xs) : SignedDigits xs
-  | signed (sign : c = '+' ∨ c = '-') (digits : Digits false xs) : SignedDigits (c :: xs)
+  | plain (digits : Digits none xs) : SignedDigits xs
+  | signed (sign : c = '+' ∨ c = '-') (digits : Digits none xs) : SignedDigits (c :: xs)
 
 def Exponent (xs : List Char) := ∃ c ds, xs = c :: ds ∧ (c = 'e' ∨ c = 'E') ∧ SignedDigits ds
 
@@ -46,15 +46,15 @@ def Exponent (xs : List Char) := ∃ c ds, xs = c :: ds ∧ (c = 'e' ∨ c = 'E'
     nonempty fractional digits and an optional exponent. -/
 inductive FloatTail : List Char → Prop
   | power (exp : Exponent xs) : FloatTail xs
-  | point (digits : Digits false ds) (end_ : rest = [] ∨ Exponent rest) : FloatTail ('.' :: (ds ++ rest))
+  | point (digits : Digits none ds) (end_ : rest = [] ∨ Exponent rest) : FloatTail ('.' :: (ds ++ rest))
 
-def Floating (text : String) := ∃ ds tail, text.toList = ds ++ tail ∧ Digits false ds ∧ FloatTail tail
+def Floating (text : String) := ∃ ds tail, text.toList = ds ++ tail ∧ Digits none ds ∧ FloatTail tail
 
-private theorem decimal (d : Char) : d.isDigit ↔ Digit false d := by
+private theorem decimal (d : Char) : d.isDigit ↔ Digit none d := by
   simp [Char.isDigit, Digit]
   rfl
 
-private theorem prefixTail (xs : List Char) : ∃ ds, xs = ds ++ digitTail xs ∧ DigitTail false ds := by
+private theorem prefixTail (xs : List Char) : ∃ ds, xs = ds ++ digitTail xs ∧ DigitTail none ds := by
   fun_induction digitTail xs with
   | case1 d ds h ih =>
     obtain ⟨tail,split,ok⟩ := ih
@@ -70,7 +70,7 @@ private theorem prefixTail (xs : List Char) : ∃ ds, xs = ds ++ digitTail xs �
     exact ⟨[],by rw [digitTail.eq_2 _ _ ordinary, if_neg h]; rfl,.nil⟩
   | case5 => exact ⟨[],rfl,.nil⟩
 
-private theorem prefixDigits (read : digits xs = some rest) : ∃ ds, xs = ds ++ rest ∧ Digits false ds := by
+private theorem prefixDigits (read : digits xs = some rest) : ∃ ds, xs = ds ++ rest ∧ Digits none ds := by
   cases xs with
   | nil => contradiction
   | cons c cs =>
@@ -92,21 +92,21 @@ private theorem Boundary.stop (b : Boundary xs) : digitTail xs = xs := by
   | cons c cs =>
     rcases b with rfl | rfl | rfl <;> simp [digitTail, Char.isDigit]
 
-private theorem tail_read (h : DigitTail false ds) (f : Boundary rest) : digitTail (ds ++ rest) = rest := by
+private theorem tail_read (h : DigitTail none ds) (f : Boundary rest) : digitTail (ds ++ rest) = rest := by
   induction h with
   | nil => exact f.stop
   | digit d _ ih =>
-    have diff : _ ≠ '_' := fun eq => (by decide : ¬Digit false '_') (eq ▸ d)
+    have diff : _ ≠ '_' := fun eq => (by decide : ¬Digit none '_') (eq ▸ d)
     rw [List.cons_append, digitTail.eq_2 _ _ (fun _ _ mark _ => diff mark), if_pos ((decimal _).mpr d), ih]
   | separated d _ ih =>
     rw [List.cons_append,List.cons_append,digitTail,if_pos ((decimal _).mpr d),ih]
 
-private theorem digits_read (h : Digits false ds) (f : Boundary rest) : digits (ds ++ rest) = some rest := by
+private theorem digits_read (h : Digits none ds) (f : Boundary rest) : digits (ds ++ rest) = some rest := by
   cases ds with
   | nil => contradiction
   | cons c cs => rw [List.cons_append, digits, if_pos ((decimal _).mpr h.1), tail_read h.2 f]
 
-private theorem allDigits : digits xs = some [] ↔ Digits false xs := by
+private theorem allDigits : digits xs = some [] ↔ Digits none xs := by
   constructor
   · intro read
     obtain ⟨_,eq,h⟩ := prefixDigits read
@@ -115,7 +115,7 @@ private theorem allDigits : digits xs = some [] ↔ Digits false xs := by
     simpa using digits_read valid (rest := []) True.intro
 
 private theorem signed_iff (xs : List Char) :
-    Digits false (match xs with | '+' :: ds | '-' :: ds => ds | _ => xs) ↔ SignedDigits xs := by
+    Digits none (match xs with | '+' :: ds | '-' :: ds => ds | _ => xs) ↔ SignedDigits xs := by
   constructor
   · split
     · exact .signed (.inl rfl)
@@ -126,8 +126,8 @@ private theorem signed_iff (xs : List Char) :
     | signed sign digits => rcases sign with rfl | rfl <;> exact digits
     | plain ds =>
       split
-      · exact ((by decide : ¬Digit false '+') ds.1).elim
-      · exact ((by decide : ¬Digit false '-') ds.1).elim
+      · exact ((by decide : ¬Digit none '+') ds.1).elim
+      · exact ((by decide : ¬Digit none '-') ds.1).elim
       · exact ds
 
 private theorem exponent_iff : exponent xs ↔ Exponent xs := by
@@ -178,20 +178,20 @@ theorem floating_iff (text : String) : floating text ↔ Floating text := by
       have ok := exp.elim (fun e => e.symm ▸ (show Boundary [] from True.intro)) Exponent.boundary
       simpa [digits_read frac ok, exponent_iff] using exp
 
-private theorem tail_digits (h : DigitTail false xs) : ∀ c ∈ xs, Digit false c ∨ c = '_' := by
+private theorem tail_digits (h : DigitTail none xs) : ∀ c ∈ xs, Digit none c ∨ c = '_' := by
   induction h with
   | nil => simp
   | digit d _ ih => exact List.forall_mem_cons.mpr ⟨.inl d,ih⟩
   | separated d _ ih => exact List.forall_mem_cons.mpr ⟨.inr rfl,List.forall_mem_cons.mpr ⟨.inl d,ih⟩⟩
 
-theorem decimal_chars (h : Digits false xs) : ∀ c ∈ xs, Digit false c ∨ c = '_' := by
+theorem decimal_chars (h : Digits none xs) : ∀ c ∈ xs, Digit none c ∨ c = '_' := by
   cases xs with
   | nil => contradiction
   | cons _ _ => exact List.forall_mem_cons.mpr ⟨.inl h.1,tail_digits h.2⟩
 
-def FloatChar (c : Char) := Digit false c ∨ c ∈ ['_', '.', 'e', 'E', '+', '-']
+def FloatChar (c : Char) := Digit none c ∨ c ∈ ['_', '.', 'e', 'E', '+', '-']
 
-private theorem component (h : Digits false xs) : ∀ c ∈ xs, FloatChar c := by
+private theorem component (h : Digits none xs) : ∀ c ∈ xs, FloatChar c := by
   intro c m
   rcases decimal_chars h c m with d | rfl
   · exact .inl d
@@ -218,7 +218,7 @@ theorem Floating.alphabet (h : Floating text) : ∀ c ∈ text.toList, FloatChar
     · simp
     · exact e.chars
 
-theorem Floating.initial (h : Floating text) : ∃ c cs, text.toList = c :: cs ∧ Digit false c := by
+theorem Floating.initial (h : Floating text) : ∃ c cs, text.toList = c :: cs ∧ Digit none c := by
   obtain ⟨ds,_,eq,d,_⟩ := h
   cases ds with
   | nil => contradiction
@@ -242,8 +242,8 @@ theorem Floating.not_numeral (h : Floating text) : ¬Lexer.Numeral text.toList :
   | decimal d =>
     have ok := decimal_chars d _ mem
     rcases mark with rfl | rfl | rfl <;> simp [Digit] at ok
-  | hex =>
-    have ok := all 'x' (by simp)
-    simp [FloatChar, Digit] at ok
+  | prefixed p _ =>
+    have ok := all (Lexer.marker p) (by simp)
+    cases p <;> simp [Lexer.marker, FloatChar, Digit] at ok
 
 end ViveProofs.Grammar.Lexical

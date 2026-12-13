@@ -22,23 +22,21 @@ def lookup? (s : TypeNames) (name : String) := s.bindings[name]?
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
 open Lexer (ascii byteAt digit) in
-/-- Recognize loans and dimensions before rewriting a type. In an
-    explicit array, look for a hexadecimal prefix or digit separator
-    in the count after a comma. -/
+/-- Look for loans, dimensions and nondecimal or separated numerals
+    in type arguments before allocating their expanded spelling. -/
 def hasNotation (ty : String) : Bool := scan 0 false
 where
   scan (i : Nat) (count : Bool) : Bool :=
     if h : i < ty.utf8ByteSize then
       let b := ty.getUtf8Byte i h
       if b == ascii '&' || b == ascii '[' then true
-      else if count && (b == ascii 'x' || b == ascii '_') && digit (byteAt ty (i-1)) then true
-      else scan (i+1) (b == ascii ',' || (count && (digit b || b <= ascii ' ')))
+      else if count && (b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)) then true
+      else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' ')))
     else false
   termination_by ty.utf8ByteSize - i
 
 private def arrayType (item width : String) : String :=
-  let count := if width.front.isDigit && !width.isNat then (number.value? width).elim width toString
-    else (integerCell? width).elim width toString
+  let count := (integerCell? width).elim (number.decimal width) toString
   "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension
@@ -46,6 +44,8 @@ private def arrayType (item width : String) : String :=
 private def explicitType : Nat → String → String
   | 0, ty => ty
   | fuel+1, ty => Id.run do
+    if ty.front.isDigit then return number.decimal ty
+    if ty.front == '-' then return "-" ++ number.decimal (ty.drop 1)
     if !hasNotation ty then return ty
     if ty.startsWith "&" then return "ref<" ++ explicitType fuel (ty.drop 1) ++ ">"
     if ty.endsWith "]" then

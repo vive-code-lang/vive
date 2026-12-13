@@ -142,9 +142,9 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 | Need | Expression or rule |
 | --- | --- |
 | Checked conversion | `T(x)`. Built-in numeric names always mean conversions in calls. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
-| A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
+| Wide arithmetic | Widen first. `word(x + 1)` adds at `x`’s width. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
-| A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
+| Bit patterns | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(0b1111_1111)` is −1. `u8(x)` refuses for 256. |
 | Limits | `T.min`, `T.max`, e.g. `word.max`. |
 | Extract bits | `x.bits[start,width]` takes a literal or type width, as in `x.bits[F.fraction_bits,F.exponent_bits]`. `x.msb`, `x.high`, `x.low` select the top bit or either half as words. |
 | Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zeroes in a word, 64 for zero. `std.bit_count` gives `bits_count_ones(x)?`. |

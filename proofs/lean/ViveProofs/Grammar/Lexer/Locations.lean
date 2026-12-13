@@ -50,7 +50,7 @@ theorem Lexeme.not_eof : ¬Lexeme "<eof>".toList := by
   | name n =>
     have no : ¬Lexical.Initial '<' := by unfold Lexical.Initial; decide
     exact no n.1
-  | number n => exact (by decide : ¬Digit false '<') n.first
+  | number n => exact (by decide : ¬Digit none '<') n.first
   | punctuation marks => cases marks
   | quoted q _ => exact (by decide : ¬Quote '<') q
 

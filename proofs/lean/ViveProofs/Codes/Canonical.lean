@@ -2,6 +2,7 @@
 import ViveProofs.Codes.Ordinals
 
 import ViveProofs.Wire.Decimal
+import ViveProofs.Text.Natural
 import ViveProofs.Text.Prefix
 import ViveProofs.Text.Split
 
@@ -53,9 +54,12 @@ theorem assigned_rendered (valid : Grammar.Lexical.Name key) (fits : val < 2^64)
   have marker : (render (key,val)).contains '=' := by
     apply (Text.contains_iff ..).mpr
     simp [render]
+  have digits := (Text.toNat_iff _).mp ((Wire.Numeral.rendered val).parse (s := toString val))
+  have plain := (Text.isNat_iff _).mpr ⟨digits.present, digits.digits⟩
   rw [Assigned, if_pos marker]
-  exact ⟨_,(Text.splitOn_two _ '=').mpr ⟨by simp [render],name,value⟩,
-    .inl ⟨_,word_rendered fits,by simp [Nat.mod_eq_of_lt fits]⟩⟩
+  refine ⟨_,(Text.splitOn_two _ '=').mpr ⟨by simp [render],name,value⟩, .inl ⟨val.toUInt64, ?_, ?_⟩⟩
+  · simpa [Vive.Surface.number.decimal, plain] using word_rendered fits
+  · simp [Nat.mod_eq_of_lt fits]
 
 theorem Reads.canonical (h : Reads xs start raw ys stop) :
     Reads xs start ((ys.drop xs.length).map render) ys stop := by

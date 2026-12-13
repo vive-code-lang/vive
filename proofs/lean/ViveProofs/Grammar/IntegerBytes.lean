@@ -7,68 +7,67 @@ import Vive.Surface.Lexer.ASCII
 namespace ViveProofs.Grammar.Lexical
 
 open Vive.Surface
+open Lexer (RadixPrefix)
 
-def radix (hex : Bool) : Nat := if hex then 16 else 10
+def radix : Option RadixPrefix → Nat
+  | none => 10
+  | some .hex => 16
+  | some .binary => 2
 
-/-- ASCII decimal digits denote 0 through 9 in either radix. The two
-    hexadecimal letter ranges denote 10 through 15. -/
-def digitValue (hex : Bool) (b : UInt8) : Option Nat :=
+/-- A binary numeral uses only 0 and 1. Hexadecimal includes ASCII
+    letters A through F in either case, denoting 10 through 15. -/
+def digitValue (pre : Option RadixPrefix) (b : UInt8) : Option Nat :=
   let n := b.toNat
-  if 48 ≤ n ∧ n ≤ 57 then some (n - 48)
-  else if hex ∧ 65 ≤ n ∧ n ≤ 70 then some (n - 65 + 10)
-  else if hex ∧ 97 ≤ n ∧ n ≤ 102 then some (n - 97 + 10)
+  if 48 ≤ n ∧ n ≤ (if pre = some .binary then 49 else 57) then some (n - 48)
+  else if pre = some .hex ∧ 65 ≤ n ∧ n ≤ 70 then some (n - 65 + 10)
+  else if pre = some .hex ∧ 97 ≤ n ∧ n ≤ 102 then some (n - 97 + 10)
   else none
 
-theorem digitValue_separator (hex : Bool) (b : UInt8) (h : b.toNat = 95) :
-    digitValue hex b = none := by simp [digitValue, h]
+theorem digitValue_separator (pre : Option RadixPrefix) (b : UInt8) (h : b.toNat = 95) :
+    digitValue pre b = none := by
+  rcases pre with _ | (_ | _) <;> simp [digitValue, h]
 
-private def decimal (b : UInt8) : Bool := 48 ≤ b && b ≤ 57
-
-private def hexadecimal (b : UInt8) : Bool :=
-  decimal b || (65 ≤ b && b ≤ 70) || (97 ≤ b && b ≤ 102)
-
-private def decoded (hex : Bool) (b : UInt8) : Option Nat :=
-  if decimal b then some (b - 48).toNat
-  else if hex && hexadecimal b then some ((b ||| 32).toNat - 97 + 10)
+private def decoded (pre : Option RadixPrefix) (b : UInt8) : Option Nat :=
+  if Lexer.numericDigit b pre then
+    some (if b ≤ 57 then (b - 48).toNat else (b ||| 32).toNat - 97 + 10)
   else none
 
-private theorem decoded_eq (hex : Bool) (b : UInt8) : decoded hex b = digitValue hex b := by
-  have all : ∀ i : Fin 256, decoded hex (UInt8.ofFin i) = digitValue hex (UInt8.ofFin i) := by
-    cases hex <;> decide +kernel
+private theorem decoded_eq (pre : Option RadixPrefix) (b : UInt8) : decoded pre b = digitValue pre b := by
+  have all : ∀ i : Fin 256, decoded pre (UInt8.ofFin i) = digitValue pre (UInt8.ofFin i) := by
+    rcases pre with _ | (_ | _) <;> decide +kernel
   simpa only [UInt8.ofFin_toFin] using all b.toFin
+
+theorem digitValue_present (pre : Option RadixPrefix) (b : UInt8) :
+    (digitValue pre b).isSome = Lexer.numericDigit b pre := by
+  rw [← decoded_eq]
+  unfold decoded
+  cases Lexer.numericDigit b pre <;> rfl
 
 private theorem separator (b : UInt8) (need : Bool) :
     (b == 95 && !need) = true ↔ b.toNat = 95 ∧ need = false := by
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true']
   exact and_congr UInt8.toNat_inj.symm Iff.rfl
 
-theorem readDigits_eq (raw : String) (hex : Bool) (i n : Nat) (need : Bool) :
-    number.readDigits raw hex i n need =
+theorem readDigits_eq (raw : String) (pre : Option RadixPrefix) (i n : Nat) (need : Bool) :
+    number.readDigits raw pre i n need =
       if h : i < raw.utf8ByteSize then
         let b := raw.getUtf8Byte i h
-        if b.toNat = 95 ∧ need = false then number.readDigits raw hex (i+1) n true
-        else match digitValue hex b with
+        if b.toNat = 95 ∧ need = false then number.readDigits raw pre (i+1) n true
+        else match digitValue pre b with
           | none => none
-          | some d => number.readDigits raw hex (i+1) (n * radix hex + d) false
+          | some d => number.readDigits raw pre (i+1) (n * radix pre + d) false
       else if need then none else some n := by
   rw [number.readDigits.eq_1]
   split
   · rename_i h
     let b := raw.getUtf8Byte i h
-    change (if b == 95 && !need then _ else if decimal b then _ else if hex && hexadecimal b then _ else none) = _
+    change (if b == 95 && !need then _ else if Lexer.numericDigit b pre then _ else none) = _
     simp only [separator]
     rw [← decoded_eq]
     unfold decoded
     split
     · rfl
-    · split
-      · rfl
-      · split
-        · rename_i yes
-          have hhex := (Bool.and_eq_true_iff.mp yes).1
-          subst hex
-          rfl
-        · rfl
+    · split <;> rfl
   · rfl
 
 end ViveProofs.Grammar.Lexical

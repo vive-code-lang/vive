@@ -54,7 +54,7 @@ def integerMember? (raw : String) : Option Int := do
 
 /-- Read a literal or built-in property in a code or attribute declaration. -/
 def integerConstant? (raw : String) : Except String (Option Int) := do
-  if let some n ← Core.wordLiteral? raw then return some (.ofNat n.toNat)
+  if let some n ← Core.wordLiteral? (number.decimal raw) then return some (.ofNat n.toNat)
   return integerMember? raw
 
 /-- A type's bit counts are positive and at most one word wide.

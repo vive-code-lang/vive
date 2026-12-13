@@ -29,7 +29,7 @@ theorem lexed (read : lex path input line = .ok ts) (mem : t ∈ ts.toList) (dec
 open Grammar.Lexer
 
 private theorem base10_literal (h : Lexeme cs) (digit : (String.mk cs).front.isDigit)
-    (base : (String.mk cs).startsWith "0x" = false) : ∃ n e, Literal cs n e := by
+    (base : (Vive.Surface.number.prefix? (String.mk cs)).isNone) : ∃ n e, Literal cs n e := by
   cases cs with
   | nil => exact (Lexeme.not_nil h).elim
   | cons c rest =>
@@ -39,14 +39,13 @@ private theorem base10_literal (h : Lexeme cs) (digit : (String.mk cs).front.isD
     | integer num =>
       cases num with
       | decimal digs => exact ⟨_, 0, by simpa using Literal.whole digs .absent⟩
-      | @hex ds digits =>
-        have pre := (Text.startsWith_iff (String.mk ('0' :: 'x' :: ds)) "0x").mpr ⟨ds,rfl⟩
-        rw [pre] at base
+      | prefixed p _ =>
+        rw [Parser.marker_not_base10 p] at base
         contradiction
 
 theorem mixed_base10 (read : lex path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isBase10) :
     ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) := by
-  simp only [Token.isBase10, Bool.and_eq_true, Bool.not_eq_true'] at dec
+  simp only [Token.isBase10, Bool.and_eq_true] at dec
   rcases lex_member read mem with end_ | spelling
   · rw [end_] at dec
     cases dec.1

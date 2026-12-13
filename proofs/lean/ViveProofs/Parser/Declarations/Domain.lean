@@ -83,16 +83,16 @@ private theorem named_iff : integer? name = some d ↔ NamedBounds name d := by
     | word => exact .inl ⟨rfl,rfl⟩
     | fixed => exact .inr rfl
 
-private theorem numeral_start (h : Numeral chars) : Digit false (chars.headD ' ') := by
+private theorem numeral_start (h : Numeral chars) : Digit none (chars.headD ' ') := by
   cases h with
-  | hex => exact (by decide : Digit false '0')
+  | prefixed => exact (by decide : Digit none '0')
   | decimal d =>
     cases chars with
     | nil => contradiction
     | cons => exact d.1
 
 private theorem NamedBounds.not_numeric (h : NamedBounds text r) :
-    ¬Digit false (text.toList.headD ' ') ∧ text ≠ "-" := by
+    ¬Digit none (text.toList.headD ' ') ∧ text ≠ "-" := by
   cases h with
   | word => decide +kernel
   | fixed =>

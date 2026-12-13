@@ -102,7 +102,7 @@ private theorem openingMark (h : Lexeme (c :: tail)) (mark : c = '[' ∨ c = '('
     have no : ¬Grammar.Lexical.Initial c := by rcases mark with rfl | rfl <;> unfold Grammar.Lexical.Initial <;> decide
     exact (no n.1).elim
   | number n =>
-    have no : ¬Digit false c := by rcases mark with rfl | rfl <;> decide
+    have no : ¬Digit none c := by rcases mark with rfl | rfl <;> decide
     exact (no n.first).elim
   | binary _ => simp at mark
   | quoted q _ =>

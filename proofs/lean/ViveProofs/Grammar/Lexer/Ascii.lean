@@ -85,25 +85,27 @@ theorem initial_ascii (h : Lexical.Initial c) : Ascii c := by
   · exact Nat.lt_of_le_of_lt up (by decide)
   · decide
 
-def Digit (hex : Bool) (c : Char) : Prop :=
-  ('0' ≤ c ∧ c ≤ '9') ∨ (hex ∧ (('A' ≤ c ∧ c ≤ 'F') ∨ ('a' ≤ c ∧ c ≤ 'f')))
+def Digit (pre : Option RadixPrefix) (c : Char) : Prop :=
+  ('0' ≤ c ∧ c ≤ (if pre = some .binary then '1' else '9')) ∨ (pre = some .hex ∧ (('A' ≤ c ∧ c ≤ 'F') ∨ ('a' ≤ c ∧ c ≤ 'f')))
 
-instance (hex : Bool) (c : Char) : Decidable (Digit hex c) := by unfold Digit; infer_instance
+instance (pre : Option RadixPrefix) (c : Char) : Decidable (Digit pre c) := by unfold Digit; infer_instance
 
-theorem lead_numeric (hex : Bool) (c : Char) :
-    numericDigit (lead c) hex ↔ Digit hex c := by
-  cases hex <;> simp only [numericDigit, digit, hexDigit, Bool.or_eq_true, Bool.and_eq_true,
+theorem lead_numeric (pre : Option RadixPrefix) (c : Char) :
+    numericDigit (lead c) pre ↔ Digit pre c := by
+  rcases pre with _ | (_ | _) <;> simp [numericDigit, digit, hexDigit, Bool.or_eq_true, Bool.and_eq_true,
     decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte,
+    lead_between (a := '0') (b := '1') (by decide) (by decide),
     lead_between (a := '0') (b := '9') (by decide) (by decide),
     lead_between (a := 'A') (b := 'F') (by decide) (by decide),
     lead_between (a := 'a') (b := 'f') (by decide) (by decide),
     Digit, true_and, false_and, or_false, or_assoc]
 
-theorem lead_digit (c : Char) : digit (lead c) ↔ Digit false c := lead_numeric false c
+theorem lead_digit (c : Char) : digit (lead c) ↔ Digit none c := lead_numeric none c
 
-theorem Digit.ascii (h : Digit hex c) : Ascii c := by
-  rcases h with ⟨_, up⟩ | ⟨_, (⟨_, up⟩ | ⟨_, up⟩)⟩ <;>
-    exact Nat.lt_of_le_of_lt up (by decide)
+theorem Digit.ascii (h : Digit pre c) : Ascii c := by
+  rcases h with ⟨_, up⟩ | ⟨_, (⟨_, up⟩ | ⟨_, up⟩)⟩
+  · rcases pre with _ | (_ | _) <;> exact Nat.lt_of_le_of_lt up (by decide)
+  all_goals exact Nat.lt_of_le_of_lt up (by decide)
 
 end ViveProofs.Grammar.Lexer
 
@@ -140,11 +142,11 @@ theorem Suffix.pair_eq (h : Suffix s i (c :: cs)) (first : Ascii a) (second : As
   · exact ⟨rfl, ((h.forward first).head_eq second nz).mpr hit⟩
 
 theorem Suffix.has_digit (h : Suffix s i xs) :
-    numericDigit (byteAt s i) hex ↔ ∃ c cs, xs = c :: cs ∧ Digit hex c := by
+    numericDigit (byteAt s i) pre ↔ ∃ c cs, xs = c :: cs ∧ Digit pre c := by
   cases xs with
   | nil =>
     rw [h.eof]
-    cases hex <;> simp <;> decide
+    rcases pre with _ | (_ | _) <;> simp <;> decide
   | cons c cs => simp [h.byte, lead_numeric]
 
 end ViveProofs.Text

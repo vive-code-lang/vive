@@ -142,7 +142,7 @@ def RecordShapes.floatPrecisions? (shapes : RecordShapes) (ty : String) : Option
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (types : TypeNames) (bound : String → m Bool) (target : String) : m (Option String) := do
-  let name := types.resolve target
+  let name := types.annotation target
   let ty := match shapes.scalar? name with
     | some (.integer _) | some .octet => some name
     | some (.var n) => some (if shapes.integerParam n then name else n)

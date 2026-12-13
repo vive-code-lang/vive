@@ -2754,8 +2754,8 @@ whole view, write `type Items = Writable<Item<word>>`. The declaration
 
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
-Keep each integer together. Counts can use hexadecimal or digit separators,
-as in `u8[0x10]` or `u8[1_024]`.
+Keep each integer together. Binary, hexadecimal and decimal counts allow
+digit separators, as in `u8[0b1000]`, `u8[0x10]` or `u8[1_024]`.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
@@ -3004,7 +3004,9 @@ to the range from −16 through 15. The literals inherit the type of
 one contains the full range of the other. See the [nested example](../core/tests/integration/integers/kernels.vive).
 
 A selection keeps the common operand width. For `x:u8`,
-`max(x, 255) +% 1` yields zero. Use `word(max(x, 255)) + 1`
+`max(x, 255) +% 1` yields zero. You can write `255` as `0xff`
+or `0b1111_1111`. An underscore separates digits in any base.
+Use `word(max(x, 255)) + 1`
 to get 256. In `if keep then x else 255 +% 1`, the alternative
 wraps at eight bits, even if the receiver is a word.
 In `min(255 +% 1, 2, x)`, the first two operands also take the

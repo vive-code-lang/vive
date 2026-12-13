@@ -40,7 +40,7 @@ theorem normalized_append (xs ys : List Char) : normalized (xs ++ ys) = normaliz
 theorem normalized_cons (c : Char) (ds : List Char) (keep : c ≠ '_') :
     normalized (c :: ds) = c.toLower :: normalized ds := by simp [normalized, erase, keep]
 
-theorem digit (h : Grammar.Lexer.Digit false d) : Text.Digit d := by simpa [Grammar.Lexer.Digit, Text.Digit] using h
+theorem digit (h : Grammar.Lexer.Digit none d) : Text.Digit d := by simpa [Grammar.Lexer.Digit, Text.Digit] using h
 
 theorem not_separator (h : Text.Digit d) : d ≠ '_' := by
   intro eq
@@ -57,7 +57,7 @@ theorem Digits.prepend (d : Text.Digit c) (h : Digits ds) : Digits (c::ds) := by
   · exact d
   · exact h _ hit
 
-theorem tail_erased (h : DigitTail false ds) : Digits (erase ds) := by
+theorem tail_erased (h : DigitTail none ds) : Digits (erase ds) := by
   induction h with
   | nil => simp [Digits, erase]
   | digit d _ ih | separated d _ ih =>

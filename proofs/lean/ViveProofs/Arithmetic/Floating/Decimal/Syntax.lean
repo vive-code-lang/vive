@@ -19,7 +19,7 @@ namespace ViveProofs.Arithmetic.Floating.Decimal
 open Grammar.Lexer (DigitTail)
 open Grammar.Lexical (SignedDigits FloatTail)
 
-abbrev Run := Grammar.Lexer.Digits false
+abbrev Run := Grammar.Lexer.Digits none
 
 def erase (ds : List Char) := ds.filter (· != '_')
 

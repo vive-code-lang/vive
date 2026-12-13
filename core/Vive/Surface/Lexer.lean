@@ -40,14 +40,11 @@ def nameEnd (s : String) (i : Offset pos) : Offset pos :=
 termination_by s.utf8ByteSize - i.val
 decreasing_by simp only [Offset.add]; omega
 
-@[inline] def numericDigit (c : UInt8) (hex : Bool) :=
-  if hex then hexDigit c else digit c
-
-def numberEnd (s : String) (hex : Bool) (i : Offset pos) : Offset pos :=
+def numberEnd (s : String) (pre : Option RadixPrefix) (i : Offset pos) : Offset pos :=
   if h : i.val < s.utf8ByteSize then
     let c := s.getUtf8Byte i.val h
-    if numericDigit c hex then numberEnd s hex (i.add 1)
-    else if c == ascii '_' && numericDigit (byteAt s (i.val+1)) hex then numberEnd s hex (i.add 2)
+    if numericDigit c pre then numberEnd s pre (i.add 1)
+    else if c == ascii '_' && numericDigit (byteAt s (i.val+1)) pre then numberEnd s pre (i.add 2)
     else i
   else i
 termination_by s.utf8ByteSize - i.val
@@ -56,12 +53,12 @@ decreasing_by all_goals simp only [Offset.add]; omega
 private def decimalEnd (s : String) (i : Offset pos) : Offset pos := Id.run do
   let mut stop := i
   if byteAt s i.val == ascii '.' && digit (byteAt s (i.val+1)) then
-    stop := numberEnd s false (i.add 2)
+    stop := numberEnd s none (i.add 2)
   let mark := byteAt s stop.val
   if mark == ascii 'e' || mark == ascii 'E' then
     let sign := byteAt s (stop.val+1)
     let first := stop.add (if sign == ascii '-' || sign == ascii '+' then 2 else 1)
-    if digit (byteAt s first.val) then return numberEnd s false (first.add 1)
+    if digit (byteAt s first.val) then return numberEnd s none (first.add 1)
   return stop
 
 def lineEnd (s : String) (i : Offset pos) (col : Nat) : Offset pos × Nat :=
@@ -112,9 +109,9 @@ decreasing_by have := i.next_gt s; omega
     let stop := nameEnd s next
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
   else if digit b then
-    let hex := b == ascii '0' && byteAt s next.val == ascii 'x' && hexDigit (byteAt s (next.val+1))
-    let stop := numberEnd s hex (if hex then next.add 1 else next)
-    let stop := if hex then stop else decimalEnd s stop
+    let pre := prefix? s pos b
+    let stop := numberEnd s pre (if pre.isSome then next.add 1 else next)
+    let stop := if pre.isSome then stop else decimalEnd s stop
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
   else
     let (count,symbol) := punctuation b (byteAt s next.val) (byteAt s (next.val+1))

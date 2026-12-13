@@ -244,7 +244,7 @@ private theorem punct_longest (h : Suffix s pos (c :: cs)) :
 
 /-- Punctuation uses the longest applicable prefix among all single and
     double marks, the two wrapping shifts and the inclusive delimiter. -/
-theorem punctuation_longest (h : Suffix s pos (c :: cs)) (noName : ¬Lexical.Initial c) (noDigit : ¬Digit false c) :
+theorem punctuation_longest (h : Suffix s pos (c :: cs)) (noName : ¬Lexical.Initial c) (noDigit : ¬Digit none c) :
     Tested Punctuation (c :: cs) (word s pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]
   dsimp only

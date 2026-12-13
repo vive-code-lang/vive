@@ -6,7 +6,7 @@ import ViveProofs.Text.Prefix
 
 /-! The fast decimal marker on a token selects the FLOAT spelling
     class in a scanned input. Decimal integers contain only digits
-    and separators. A hexadecimal integer retains its 0x prefix. -/
+    and separators. Prefixed integers retain 0x or 0b. -/
 namespace ViveProofs.Parser
 open Vive.Surface
 open Grammar.Lexer
@@ -19,7 +19,7 @@ private theorem not_contains (w : String) (k : Char) : w.contains k = false ↔ 
   have all := (Text.Suffix.start w).all (i := 0) (fun c => !(c == k))
   simpa [String.contains,String.any] using all
 
-private theorem digit_absent (h : Digits false cs) {c : Char} (bad : ¬Digit false c) (neq : c ≠ '_') :
+private theorem digit_absent (h : Digits none cs) {c : Char} (bad : ¬Digit none c) (neq : c ≠ '_') :
     (String.mk cs).contains c = false := by
   apply (not_contains _ _).mpr
   rintro _ mem rfl
@@ -27,11 +27,20 @@ private theorem digit_absent (h : Digits false cs) {c : Char} (bad : ¬Digit fal
 
 private def marked (w : String) := ({(default : Token) with text := w}).isDecimal
 
+theorem marker_not_base10 (p : Lexer.RadixPrefix) (cs : List Char) :
+    (number.prefix? (String.mk ('0' :: marker p :: cs))).isNone = false := by
+  cases p with
+  | hex =>
+    have pref : (String.mk ('0' :: 'x' :: cs)).startsWith "0x" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
+    simp [number.prefix?,marker,pref]
+  | binary =>
+    have pref : (String.mk ('0' :: 'b' :: cs)).startsWith "0b" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
+    simp only [number.prefix?,marker,pref,↓reduceIte]
+    split <;> rfl
+
 private theorem not_marked (h : Numeral cs) : marked (String.mk cs) = false := by
   cases h with
-  | @hex cs _ =>
-    have pref : (String.mk ('0' :: 'x' :: cs)).startsWith "0x" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
-    simp [marked,Token.isDecimal,Token.isBase10,pref]
+  | prefixed p _ => simp [marked,Token.isDecimal,Token.isBase10,marker_not_base10 p]
   | decimal d =>
     have a := digit_absent d (c := '.') (by decide) (by decide)
     have b := digit_absent d (c := 'e') (by decide) (by decide)
@@ -51,15 +60,17 @@ private theorem marked_float (h : Floating w) : marked w := by
     rw [same]
     change c.isDigit = true
     simpa [Digit,Char.isDigit] using d
-  have noHex : w.startsWith "0x" = false := by
+  have no (c : Char) (forbidden : ¬Grammar.Lexical.FloatChar c) :
+      w.startsWith (String.mk ['0',c]) = false := by
     apply Bool.eq_false_iff.mpr
     intro prefix_
     obtain ⟨tail,eq⟩ := (Text.startsWith_iff _ _).mp prefix_
-    have x : 'x' ∈ w.toList := by rw [eq]; exact List.Mem.tail _ (.head _)
-    have forbidden : ¬Grammar.Lexical.FloatChar 'x' := by unfold Grammar.Lexical.FloatChar; decide
+    have x : c ∈ w.toList := by rw [eq]; exact List.Mem.tail _ (.head _)
     exact forbidden (h.alphabet _ x)
+  have noHex : w.startsWith "0x" = false := no 'x' (by unfold Grammar.Lexical.FloatChar; decide)
+  have noBinary : w.startsWith "0b" = false := no 'b' (by unfold Grammar.Lexical.FloatChar; decide)
   obtain ⟨_,mem,rfl | rfl | rfl⟩ := h.mark <;>
-    simp [marked,Token.isDecimal,Token.isBase10,digit,noHex,contains_of_mem mem]
+    simp [marked,Token.isDecimal,Token.isBase10,number.prefix?,digit,noHex,noBinary,contains_of_mem mem]
 
 /-- Every EBNF float has the mark used by the production parser. -/
 theorem DecimalSpelling.marker (h : DecimalSpelling t) : t.isDecimal := marked_float h
@@ -70,7 +81,7 @@ private theorem from_lexeme (h : Lexeme cs) (mark : marked (String.mk cs)) : Flo
   | cons c cs =>
     have first := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp mark).1).1
     change c.isDigit = true at first
-    have d : Digit false c := by simpa [Char.isDigit,Digit] using first
+    have d : Digit none c := by simpa [Char.isDigit,Digit] using first
     cases h.as_number d with
     | float spelling => exact spelling
     | integer n =>
