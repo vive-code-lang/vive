@@ -1,7 +1,8 @@
-import provider.vive
+import "../../../../core/bench/defradb-ordering/host.vive" (Order, Index)
+import "provider.vive" (host_order_count, host_index_count, host_order_path_length, host_names_equal, host_order_desc, host_index_desc)
 
 # Independently authored same-accessor control; admission and execution unrun.
-proc core_ordering in val order:Order val index:Index tag?:word payload?:word ok = tag payload err =
+pub proc core_ordering in val order:Order val index:Index tag?:word payload?:word ok = tag payload err =
   locals n:word i:word scratch:word direction:word polarity:word
   set i 0
   set scratch 0

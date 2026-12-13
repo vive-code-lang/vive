@@ -1,6 +1,6 @@
-import provider.vive
+import "provider.vive" (Store, Row, Twin)
 
-proc core_run in val store:Store val n:word result?:word ok = result err =
+pub proc core_run in val store:Store val n:word result?:word ok = result err =
   locals items:slice.Row selected:Row first:word second:word ready:bool bit:word total:word
   le n 63 else entry_trap
   field items store Store.rows
@@ -31,7 +31,7 @@ entry_trap:
   return err
 end
 
-proc core_pair in val store:Store val n:word result?:word ok = result err =
+pub proc core_pair in val store:Store val n:word result?:word ok = result err =
   locals items:slice.Row mirrors:slice.Twin row:Row twin:Twin first:word second:word total:word
   le n 63 else entry_trap
   field items store Store.rows
@@ -59,7 +59,7 @@ entry_trap:
   return err
 end
 
-proc core_iterated in val store:Store val n:word result?:word ok = result err =
+pub proc core_iterated in val store:Store val n:word result?:word ok = result err =
   locals items:slice.Row selected:Row i:word value:word total:word length:word
   le n 63 else entry_trap
   field items store Store.rows
@@ -93,7 +93,7 @@ entry_trap:
   return err
 end
 
-proc core_helper in val store:Store val n:word result?:word ok = result err =
+pub proc core_helper in val store:Store val n:word result?:word ok = result err =
   locals mirrors:slice.Twin selected:Twin value:word
   le n 63 else entry_trap
   field mirrors store Store.mirrors
@@ -111,7 +111,7 @@ entry_trap:
   return err
 end
 
-proc core_called in val store:Store val n:word result?:word ok = result err =
+pub proc core_called in val store:Store val n:word result?:word ok = result err =
   locals items:slice.Row selected:Row value:word first:word total:word
   le n 63 else entry_trap
   field items store Store.rows
@@ -131,7 +131,7 @@ entry_trap:
   return err
 end
 
-proc core_child in val store:Store val n:word result?:word ok = result err =
+pub proc core_child in val store:Store val n:word result?:word ok = result err =
   locals child:Row first:word ready:bool bit:word total:word
   le n 63 else entry_trap
   field child store Store.child
@@ -151,7 +151,7 @@ entry_trap:
   return err
 end
 
-proc core_selected in val store:Store val n:word result?:word ok = result err =
+pub proc core_selected in val store:Store val n:word result?:word ok = result err =
   locals items:slice.Row current:slice.Row selected:Row later:word earlier:word total:word
   le n 63 else entry_trap
   field items store Store.rows

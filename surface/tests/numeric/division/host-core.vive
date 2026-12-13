@@ -1,6 +1,6 @@
-import ../../host-fields/captures/provider.vive
+import "../../host-fields/captures/provider.vive" (Store, Row, Twin)
 
-proc core_run in val store:Store val n:word result?:word ok = result err =
+pub proc core_run in val store:Store val n:word result?:word ok = result err =
   locals saved:Row rows:slice.Row row:Row mirrors:slice.Twin twin:Twin left:word right:word q:word r:word
   field saved store Store.child
   field rows store Store.rows
@@ -31,7 +31,7 @@ saved_trap:
   return err
 end
 
-proc core_selected in val store:Store val n:word result?:word ok = result err =
+pub proc core_selected in val store:Store val n:word result?:word ok = result err =
   locals saved:Row rows:slice.Row row:Row mirrors:slice.Twin twin:Twin left:word right:word q:word r:word
   field saved store Store.child
   field rows store Store.rows
