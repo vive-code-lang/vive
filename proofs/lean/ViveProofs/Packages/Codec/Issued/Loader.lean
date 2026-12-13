@@ -9,9 +9,9 @@ open Vive.Compiler.Package (admitSources invokeReference)
 open Diagnostics.Editor (Returned)
 
 /-- The public IO loader obtains the local image from this source
-    admission, including overlays, refinement rules and previous rows. -/
+    admission, including overlays and previous rows. -/
 theorem offered (ran : Returned (admitSources r deps old overlay) s a t) :
-    Select.Offered a.product.image := published (Loader.admitted_product ran)
+    Select.Offered a.product.image := admitted (Loader.admitted_product ran)
 
 theorem loaded_selection (files : Serialized deps) (ran : Returned (admitSources r deps old overlay) s a t)
     (roots : List String) :

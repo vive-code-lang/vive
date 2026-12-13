@@ -3,7 +3,7 @@
 # its payload at the same address.
 variant Resident<T> = Vacant | Held item:cell<T> derive zero
 
-namespace resident for Resident
+namespace resident
 
 fn occupied<T>(slot:&Resident<T>) -> present:word = slot.tag
 

@@ -7,13 +7,14 @@ import ViveProofs.Traversal.Bytes
 
 /-! # Serial range traversal
 
-    Both the brace count loop and the framed range lower to a word
-    initializer, strict upper-bound test and increment. Collect their
+    Serial ranges compare their counter with the captured upper word.
+    An inclusive loop exits before incrementing the last index. Collect
     recorded sites across the workers selected from one source snapshot.
     The declaration-level count includes each recorded site once, even in
     a recursive worker or nested loop. Execution may visit it repeatedly.
     A range entered at `first` and exhausted at `limit` has `limit - first`
-    visits, with natural subtraction saturating at zero. A framed loop
+    visits, with natural subtraction saturating at zero. For `..=`, the
+    mathematical `limit` is the upper word plus one. A framed loop
     takes a separate step to bind the item after each successful test.
     Inspect `positions .guard` for the entered positions, `positions .binder`
     for deliveries and `Mark.received` for their operands and values.
@@ -44,7 +45,7 @@ import ViveProofs.Traversal.Bytes
     identifies each activation’s consecutive keys starting at `first`,
     bounded by `count` and the available bytes. Exhaustion accounts for
     all `count` calls. The [client replay](../checks/TraversalCalls.lean)
-    checks the supplied byte walker and three altered callers. -/
+    checks the byte walker and rejects changed calls and bounds. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence

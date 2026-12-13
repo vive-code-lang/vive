@@ -19,30 +19,29 @@ private theorem available (h : Installed before after_) : after_.availableFamili
 
 private theorem imports (h : Installed before after_) :
     after_.importedFamilies table path = before.importedFamilies table path := by
-  simp only [Files.importedFamilies,Files.templateProviders,Files.directFamilies,h.2.1,h.publicImports]
+  simp only [Files.importedFamilies,Files.publishedTemplates,Files.directFamilies,h.2.1,h.publicImports]
 
 def fileCodes (files : Files) (path : String) :=
   (files.bindFileNames.toOption.getD files).declarationCodes {} path
 
 /-- A textual source inventory needs no additional premise on imported rows. -/
-theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceModules.isEmpty)
+theorem text_books {f : Files} (frames : f.frames.isEmpty)
     (path : String) : Lines.Projection.Books (fileCodes f path) := by
-  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,modules,pure,Except.pure]
+  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,pure,Except.pure]
   unfold fileCodes
   rw [bind_]
   change Lines.Projection.Books (f.declarationCodes {} path)
   apply Lines.Projection.declarationCodes _ Lines.Projection.init
   intro file m h
-  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames,
-    Std.HashMap.getElem?_of_isEmpty modules] at h
+  simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames] at h
 
-structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Selection) (p : FrameSource) : Prop where
+structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
   inventory : files.availableFamilies = .ok table
   present : (path,src) ∈ files.texts
-  ready : Ready src (some path) (ty.templates (files.importedFamilies table path)) false ty.names p (fileCodes files path)
+  ready : Ready src (some path) (files.importedFamilies table path) false ty p (fileCodes files path)
 
 theorem Stored.imports (s : Stored files table path src ty p) :
-    Scope.Imports files path (ty.templates (files.importedFamilies table path)) :=
+    Scope.Imports files path (files.importedFamilies table path) :=
   fun _ _ => Scope.imported_iff s.inventory
 
 def Selected (files : Files) (path : String) (p : FrameSource) := ∃ env src types, Stored files env path src types p
@@ -55,7 +54,7 @@ private theorem selected (bound_ : start.bindFileNames = .ok linked) (loaded : l
   rw [available names] at loaded
   rw [names.1.1] at mem
   rw [imports names] at ready
-  refine ⟨env,src,ty file src,loaded,mem,?_⟩
+  refine ⟨env,src,ty file,loaded,mem,?_⟩
   unfold fileCodes
   rw [bound_]
   exact ready
@@ -75,22 +74,18 @@ theorem fresh {files : Files} {key : String} (binding : files.bindFrameImports f
   · rw [empty] at kept; cases kept
   · exact taken
 
-private theorem needs (req : Directive.Wanted src deps) : Vive.Source.needsFrameImports src flag := by
+private theorem needs (req : Directive.Requested src) : Vive.Source.needsFrameImports src flag := by
   obtain ⟨rs,pos,doc⟩ := CoreSyntax.File.Document.exists src
   unfold Vive.Source.needsFrameImports
-  rcases req with family|named
-  · obtain ⟨r,mem,hit⟩ := doc.any_iff.mp (Directive.requested_iff.mpr family)
-    exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
-  · have logical := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp named).1).2
-    obtain ⟨r,mem,hit⟩ := doc.any_iff.mp logical
-    exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
+  obtain ⟨r,mem,hit⟩ := doc.any_iff.mp (Directive.requested_iff.mpr req)
+  exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
 
-theorem invoked {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) :
+theorem invoked {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Requested src) :
     name ∈ callers files focus seed := by
   apply List.mem_filterMap.mpr
   exact ⟨(name,src),member,by simp [needs req]⟩
 
-theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) :
+theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Requested src) :
     callers files focus seed ≠ [] := by
   have present : name ∈ callers files focus seed := invoked member req
   intro empty
@@ -98,7 +93,7 @@ theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : D
   contradiction
 
 theorem requested {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) (hit : result.preparedFrames[key]? = some p) :
+    (member : (name,src) ∈ files.texts) (req : Directive.Requested src) (hit : result.preparedFrames[key]? = some p) :
     Selected files key p := by
   obtain ⟨_,linked,keep|fresh⟩ := bound binding
   · have text := (installed linked).1.1
@@ -108,7 +103,7 @@ theorem requested {files : Files} {key : String} (binding : files.bindFrameImpor
     exact selected linked env ((table key p).mp hit)
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (file,src) ∈ files.texts) (req : Directive.Wanted src deps) :
+    (member : (file,src) ∈ files.texts) (req : Directive.Requested src) :
     (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible files file name d := by
   obtain ⟨linked,installed_,choice⟩ := bound binding
   have names := installed installed_

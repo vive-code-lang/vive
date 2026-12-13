@@ -103,13 +103,13 @@ open scoped Vive.Analysis.ResultOrder
 
 mutual
 
-def expandWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String Expanded :=
-  if tokens.any (·.text == "static") then walkWithQueries tables path tokens 0 [] #[] else .ok {tokens}
+def expand (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  if tokens.any (·.text == "static") then walk tables path tokens 0 [] #[] else .ok tokens
 partial_fixpoint
 
-def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (levels : List Level) (out : Array Token) : Except String Expanded := do
-  if i+1 ≥ tokens.size then return {tokens := out.push tokens.back!}
+def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
+    (levels : List Level) (out : Array Token) : Except String (Array Token) := do
+  if i+1 ≥ tokens.size then return out.push tokens.back!
   let head := tokens[i]!
   let active := scope i levels
   let removed := (active.head?.map Level.removed).getD 0
@@ -117,49 +117,30 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
     let row ← Elements.row tables path (written tokens i last removed)
-    let out := out ++ row.tokens
-    if row.queries.isEmpty then walkWithQueries tables path tokens last active out
-    else
-      let result ← walkWithQueries tables path tokens last active out
-      return result.merge row.queries
+    walk tables path tokens last active (out ++ row)
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first
-    let queries := observations tables.codes tokens i first
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test
       let level := Level.mk head.column (removed+body.shift) body.stop test
       let pos := if enabled then first else body.stop
-      if queries.isEmpty then walkWithQueries tables path tokens pos (level :: active) out
-      else
-        let result ← walkWithQueries tables path tokens pos (level :: active) out
-        return result.merge queries
+      walk tables path tokens pos (level :: active) out
     | .family selection =>
       let source := tokens.extract first body.stop
       -- A loop block already has a new lexical scope on each row.
       let splice := tokens[i+1]!.text != "for"
       let outer := if splice then copyScope tables anchor.line source else none
       let template := rowTemplate source
-      let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
+      let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template
-        let nested ← expandWithQueries (tables.withRow selection.names row) path (bound.push tokens.back!)
-        let tokens := enclose acc.tokens anchor splice nested.tokens outer n
-        return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
-      if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
-      else
-        let result ← walkWithQueries tables path tokens body.stop active rows.tokens
-        return result.merge rows.queries
+        let nested ← expand tables path (bound.push tokens.back!)
+        return enclose acc anchor splice nested outer n) out
+      walk tables path tokens body.stop active rows
 partial_fixpoint
 
 end
-
-def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
-    (active : List Level) (out : Array Token) :=
-  Expanded.tokens <$> walkWithQueries tables path tokens i active out
-
-def expand (tables : Family.Scope) (path : String) (tokens : Array Token) :=
-  Expanded.tokens <$> expandWithQueries tables path tokens
 
 end Static
 

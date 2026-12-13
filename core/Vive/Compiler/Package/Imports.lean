@@ -27,13 +27,9 @@ def Member.merge (old m : Member) : Result Member := do
     if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
   return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
 
-/-- Receiver spellings are published by the individual imports. Compare
-    their shared declaration with the lexical spelling removed. A derived
-    empty constructor adds a procedure to the provider, whose checked
-    definition is compared with other copies during member merging. -/
+/-- Compare the derived empty constructor as a checked member. -/
 def headerContract (h : Source.Module) : Source.Module :=
-  {h with declarations := (h.declarations.filter fun d => d.emptyValue?.isNone || d.procedure.isNone).map fun d =>
-    {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
+  {h with declarations := h.declarations.filter fun d => d.emptyValue?.isNone || d.procedure.isNone}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
   unionBy headers (fun h => h.file.getD "") (Normalized.header ∘ headerContract)

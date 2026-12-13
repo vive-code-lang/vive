@@ -6,6 +6,7 @@ import ../../../std/slot_state.vive
 import ../../../std/owned_hash_map.vive
 import name_index.vive
 import ordered_fields.vive
+methods resident_install as install, resident_remove as remove
 places: word
 
 # The empty alternative comes last. The first field of Link is a scalar,
@@ -92,7 +93,7 @@ fn assign_ids(count) -> selected
   using ids:HashMap<word,word> = map_init(0)?
   for i in 0..count
     guard map_intern(edit ids, i + 1)? == i
-  return map_get_or_insert(edit ids, 4, count)?
+  return map_copy_or_insert(edit ids, 4, count)?
 
 private record Group samples:array<word,2> stamp:word derive forget
 
@@ -286,7 +287,7 @@ fn edit_entry() -> result
   guard !found
   drop found
   item = Entry(..0)
-  invoke map_insert table key item inserted ?
+  invoke map_insert_if_absent table key item inserted ?
   key = 7
   if try map_edit(table, key, value, request, found)
     drop table
@@ -536,7 +537,7 @@ private variant Reading = Idle | Busy n:word derive zero
 private fn Idle() -> result:Reading = Busy(7)
 
 private fn revise(edit slot:Resident<Reading>, n)
-  EditResident slot row
+  expand EditResident slot row
     drop row
     row = Busy(n)
     guard n != 7

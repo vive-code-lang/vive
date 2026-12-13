@@ -36,6 +36,9 @@ set_option maxHeartbeats 500000 in
 theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) := by
   cases op <;> try exact h
   case call => exact call r h
+  case openInteger d fn args lits =>
+    cases args <;> simpa [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,
+      Id.run,Shape,view m.places,List.mapM_id,List.forall_mem_map] using h
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try exact h
   case' returnOctets _ _ edit => cases edit
   case' object.restore _ _ _ _ edit => cases edit

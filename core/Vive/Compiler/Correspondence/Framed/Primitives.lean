@@ -23,14 +23,6 @@ private def needsPlace (key : String) : Read Bool := do
   unless (← get).hasPlace key do return true
   return (← nameType key).isNone
 
-private def inferOutput (key ty : String) (site : Option Site := none) : Read String := do
-  unless (← get).scope.inner do return ← introduce key ty
-  let before := (← get).program.locals.size
-  let place ← if (← read).shared.get.contains key then ensure key ty else introduce key ty
-  if let some s := site then
-    if (← get).program.locals.size != before then beginResult s place ty
-  return place
-
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
 def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
@@ -49,7 +41,8 @@ def freshResults (site : Site) (callee : Callable) (args : List String) (store :
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| inferOutput key place.ty (some site)
+      let dst ← introduce key place.ty
+      if (← get).scope.inner then beginResult site dst place.ty
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
@@ -82,21 +75,23 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs : Bindings := []) (positional := false) : Read Unit := do
-  let dispatch? ← if positional then some <$> label else pure none
-  let args ← callee.evaluate given (dispatch? := dispatch?)
+    (outputs? : Option Bindings := none) : Read Unit := do
+  let args ← callee.evaluate given
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
-  let frame := CallFrame.mk callee.signature row outputs none
-  if !outputs.isEmpty then freshResults site callee.signature frame.row
-  let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
-  if let some at_ := dispatch? then mark site at_
+  let frame ← match outputs? with
+    | none => CallFrame.prepare site callee.signature args.val.row none none []
+    | some outputs => do
+      let frame := CallFrame.mk callee.signature row outputs none
+      if !outputs.isEmpty then freshResults site callee.signature frame.row
+      let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
+      pure {frame with vacant}
   let first ← checkpoint site
   let edge ← args.val.testedEdge edge
-  effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
+  effect site "call" (callee.target.text :: {frame with inputs:=row}.row) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.filterMap fun f =>
-      (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
+      (frame.vacant.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
     CallOutputs.mk actions position position
   let (accepted,refused?) := match edge with
     | .branch yes no => (yes,some no)
@@ -110,15 +105,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
-  let base := fun n => parent?.getD (.name (site.token n))
-  let expr : Surface.Expr := match arg with
-    | .place n => base n
-    | .window n i count => .window (base n) site i count
-    | .resident e => e
-  let marker := (c.signature.mode f).argument
-  let loan := match expr with | .unary op _ => op.text == "&" | _ => false
-  let marked := if marker.isEmpty || loan then expr else .unary (site.token marker) expr
-  (term marked).toInput
+  (term (c.signature.frameInput site f arg parent?)).toInput
 
 /-- The receiving signature assigns a mode to each live frame position.
     Projected windows go directly to the callee. Vacant positions
@@ -126,7 +113,7 @@ def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface
 private def issueResident (site : Site) (op : Operation) (args : List Surface.Frame.CallOperand)
     (edge : Continuation) : Read Unit := do
   let some c ← callee? (site.token op.target) | throw "missing indexed signature"
-  unless c.receiver.isNone && (op.policy matches .invoke | .infer) do throw "expected an ordinary call"
+  unless c.receiver.isNone && (op.policy matches .invoke) do throw "expected an ordinary call"
   let fs := c.signature.frame.formals
   let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
   unless fs.length == xs.length do throw "indexed call arity"
@@ -147,7 +134,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     let outputs ← (fs.filter (!·.live)).mapM fun f => do
       let some key := places.lookup f.name | throw "expected a result place"
       return (f.name,key)
-    issueFrame c site inputs.toList edge outputs true
+    issueFrame c site inputs.toList edge (some outputs)
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
@@ -169,7 +156,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
       if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
           if (← needsPlace dst) then
-            discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
+            discard <| introduce dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
@@ -179,7 +166,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if (← needsPlace n) then discard <| inferOutput n field
+      if (← needsPlace n) then discard <| introduce n field
   return root :: expanded
 
 /-- A name in a procedure-operand position denotes a target. Declared
@@ -192,8 +179,7 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
     else if Source.selector op (i+1) then n
     else env.argument n
 
-def invokes (c : Context) (op : Operation) :=
-  !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
+def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
 private def editorArgs (c : Context) (site : Site) (target store : String) (written : List String) :
     Read (EditCall.Extra written) := do
@@ -244,7 +230,7 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
-  if invokes c op then
+  if op.invokes then
     if logical && op.windows?.isNone then
       if let some args := op.selections? then return ← issueResident site op args edge
     return ← op.invoke site target edge
@@ -254,7 +240,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   if target = "ranges.call" then return ← op.issuePair false c site edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
-      if Surface.Frame.simpleDestination dst then discard <| ensure dst "word"
+      if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts target op.operands
   let args := arguments c (← get).scope.names target xs
   if logical && ["clear", "drop"].contains target && args.length > 1 then

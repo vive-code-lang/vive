@@ -6,16 +6,23 @@ from caller import BIN, check_framed, run, run_cases
 
 def named_exits(work):
     path = work / 'named.vive'
-    path.write_text("""defaults word wrapping
+    path.write_text("""places: word
+arithmetic wrapping
 private fn read(x, scale=2, bias:u8=1) -> value ! code
   if !x fail 9
   return x * scale + word(bias)
 fn named seed -> out
   scale = 3
-  if !try read(seed, value: first, code: reason)
+  if !try invoke read(seed, value: first, code: reason)
     return reason
-  read(first, .., value: result, code: reason)?
+  invoke read(first, .., value: result, code: reason)?
   return result
+
+pub fn status(x:word) -> value:word
+  value = 7
+  if try read(..)
+    return value
+  return value +% 1
 
 struct Meter value:word
 private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
@@ -24,13 +31,14 @@ private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
   return meter.value * step
 fn measured n -> out
   meter := Meter(10)
-  if !try meter.read(n, value: first, code: reason)
+  if !try invoke Meter_read(meter, n, value: first, code: reason)
     return reason
-  if try meter.read(.., step: 3, value: second)
+  if try invoke Meter_read(meter, .., step: 3, value: second)
     return first + second
   return code
 """)
-    run_cases(path, named=[(0, 9), (4, 28)], measured=[(0, 9), (4, 82)])
+    run_cases(path, named=[(0, 9), (4, 19)], measured=[(0, 9), (4, 82)], status=[(0, 8), (4, 7)])
+    check_framed(path, 'status')
     check_framed(path, 'named')
     check_framed(path, 'measured')
     path.write_text(path.read_text().replace('meter.value += n', 'meter.value := n'))
@@ -40,7 +48,8 @@ fn measured n -> out
 
 def qualified_inputs(work):
     path = work / 'groups.vive'
-    source = """defaults word wrapping
+    source = """places: word
+arithmetic wrapping
 signature Point x view
 private fn score ..left:Point ..right:Point -> total ! code
   if !left.x fail 9
@@ -49,12 +58,12 @@ private fn adjusted ..left:Point ..right:Point =>
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
 private fn handled ..a:Point ..b:Point =>
-  if try score(..a ..b right.x: 7 total: n code: why)
+  if try invoke score(..a ..b right.x: 7 total: n code: why)
     return n
   return why
 fn routed seed => handled(seed, 2, 3, 4)?
 fn labels seed -> out
-  if !try score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
+  if !try invoke score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
   return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
 """
@@ -73,13 +82,14 @@ fn labels seed -> out
 
 def typed_inputs(work):
     path = work / 'literals.vive'
-    source = """defaults word wrapping
+    source = """places: word
+arithmetic wrapping
 type Tag = u8
 private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
   guard x, ready, unit.bits == 0x40200000
   return x + word(tag)
 fn literal seed -> out
-  if try decode(seed, 0xff, 2.5, true, result)
+  if try invoke decode(seed, 0xff, 2.5, true, result)
     return result
   return 9
 """

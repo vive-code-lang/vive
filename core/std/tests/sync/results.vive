@@ -7,37 +7,37 @@ places: word
 
 private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected
   unpack job id
-  if reject
+  if reject != 0
     pack error id
     fail
   pack ok id
 
-fn outcomes(left, right) -> state
+pub fn outcomes(left, right) -> state
   let a b:Job
-  x, y = 29, 10
+  x, y := 29, 10
   pack a x
   pack b y
-  parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
-  both:
-  unpack w x
-  unpack v y
-  return x +% y
-  first:
-  unpack w x
-  unpack f y
-  return x -% y
-  second:
-  unpack e x
-  unpack v y
-  return x *% y
-  neither:
-  unpack e x
-  unpack f y
-  return x ^ y
-  refused:
-  unpack a x
-  unpack b y
-  return y -% x
+  match parallel arm(move a, left) | arm(move b, right)
+    ok(w), ok(v) =>
+      unpack w x
+      unpack v y
+      return x +% y
+    ok(w), err(f) =>
+      unpack w x
+      unpack f y
+      return x -% y
+    err(e), ok(v) =>
+      unpack e x
+      unpack v y
+      return x *% y
+    err(e), err(f) =>
+      unpack e x
+      unpack f y
+      return x ^ y
+    unstarted =>
+      unpack a x
+      unpack b y
+      return y -% x
 
 # Two incoming aliases can read the same octet through separate views.
 type Bias = u8
@@ -50,26 +50,41 @@ private fn read(cell:ref<u8>, delta:Bias) -> out
   out = n +% offset
 
 private fn read_pair(first second:ref<u8>, bias:Bias) -> total
-  parallel read(first, bias, x) | read(second, bias, y) ?
+  invoke parallel read(first, bias, x) | read(second, bias, y) ?
   total = x +% y
 
-fn sum_byte(input) -> count
+pub fn sum_byte(input) -> count
   let byte bias:u8
   u8.from_word byte input ?
   u8.from_word bias 1 ?
-  a = &byte
-  b = &byte
+  a := &byte
+  b := &byte
   invoke read_pair a b bias count ?
 
-record Point x:word y:word
+record Point x:word y:word derive copy forget
 private fn point_sum(p:ref<Point>) -> n:word
   n = p.x +% p.y
-fn sum_point(val x:word, val y:word) -> sum:word
+pub fn sum_point(val x:word, val y:word) -> sum:word
   let p:Point
   pack p x y
   on fail drop(p)
-  a = &p
-  b = &p
-  parallel point_sum(a,left) | point_sum(b,right) ?
+  a := &p
+  b := &p
+  invoke parallel point_sum(a,left) | point_sum(b,right) ?
   sum = left +% right
   drop p
+
+private fn before(val p:Point):word => p.x
+
+private fn advance(edit p:Point, delta:word):word
+  p.x +%= delta
+  return p.x
+
+pub fn snapshot_point(n:word):word
+  let p:Point = Point(n, 0)
+  match parallel before(p) | advance(edit p, advance(edit p, 1)?)
+    ok(x), ok(y) => return x *% 100 +% y
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    unstarted => return p.x

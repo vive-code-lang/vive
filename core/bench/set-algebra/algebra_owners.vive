@@ -13,7 +13,7 @@ next:
   add id id start
   xor tail id 90
   owner.from key id tail else clear
-  call set_insert<owner> set key added else held
+  call set_insert_if_absent<owner> set key added else held
   drop added
   add i i 1
   jump next

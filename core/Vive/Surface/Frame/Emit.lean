@@ -65,6 +65,17 @@ private def failureTarget : Compile (Option String) := do
 def State.refusal? (s : State) : Option String :=
   ((Pass.finish failureTarget s).toOption.bind (·.1))
 
+/-- Select a fault only for the operation on already evaluated operands.
+    Leave the enclosing refusal handler in force for calls and bounds checks. -/
+@[inline] def numericChecks (site : Site) (checked : Bool) (action : Compile α) : Compile α := do
+  unless checked && (← get).logical.any (·.arithmetic.word == .trap) do return ← action
+  let saved := (← get).recoveryLabel
+  let label ← freshLabel
+  modify fun s => {s with recoveryLabel := some ⟨label,0⟩, faults := s.faults.push (site,label)}
+  let result ← action
+  modify fun s => {s with recoveryLabel := saved}
+  return result
+
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/
 def captureUse (n : String) (mode : CallMode) : Compile Unit := do
@@ -176,15 +187,6 @@ def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : C
 
 def freshWord := freshSlot "word"
 
-/-- A nonzero test consumes this word before either continuation runs.
-    The final operator runs after both operands finish. No loan or cleanup
-    names this word, and concurrent workers have their own frames. -/
-def conditionWord : Compile String := do
-  if let some dst := (← get).conditionSlot then return dst
-  let dst ← freshWord
-  modify fun s => {s with conditionSlot := some dst}
-  return dst
-
 /-- Introduce a lexical name after its backing slot has been selected. -/
 def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
@@ -208,17 +210,6 @@ def declare (name : Token) (ty : String) (source : Option String := none) : Comp
   nameLocal name n false
   return n
 
-/-- A first assignment introduces a procedure-wide name. A generated
-    private name receives fresh storage, like a block-local shadow. -/
-def implicitLocal (n : Token) (dst ty : String) : Compile String := do
-  let place ← if privateName n.text then fresh else pure dst
-  localSlot place ty
-  modify fun s => {s with
-    newlyDeclared := place :: s.newlyDeclared
-    scope := if s.nested then s.scope else s.scope.insert n.text
-    cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text place}}
-  return place
-
 def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true
   return match line.words.head? with
@@ -240,19 +231,6 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
   body
   if (← get).mark != keep && (← fallsThrough) then closeTo keep
 
-/-- The frame reader has reserved the body's token spellings for fresh
-    names. Only matching type families need a provider query. A short
-    procedure chosen from an open family can also become a constructor. -/
-private def State.typeQueries (s : State) (header : Option (List String)) : Option (List String) := Id.run do
-  let types := s.calls.nominals
-  let mut seen := s.missingTypes.insertMany (header.getD [])
-  if !types.prefixes.isEmpty then
-    for name in s.reserved do
-      unless Lexer.letter (Lexer.byteAt name 0) do continue
-      let call := s.missingCalls.contains name || s.missingTypes.contains name
-      seen := types.queries name seen call
-  return if seen.isEmpty then none else some seen.toList
-
 def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
@@ -268,8 +246,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := s.logical.map (·.arithmetic)
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    missingTypes? := s.typeQueries declaration.missingTypes?
-    memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

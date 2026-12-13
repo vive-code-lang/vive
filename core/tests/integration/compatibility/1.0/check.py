@@ -1,0 +1,39 @@
+"""Replay the Vive 1.0 callers against their original outcomes."""
+from ctypes import c_uint64 as Word
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[3]
+sys.path.insert(0, str(CORE.parent))
+
+from core.tests.integration.reference_cases import Frame, check_native, load_frame_image
+from core.tests.integration.scalar_cases import Probe, check_probes
+
+
+def check_packets(work):
+    # Start at byte 1 to distinguish byte offsets from field ordinals.
+    packet = b"\x99\0\x03abc"
+    frames = [
+        Frame("copy_packet", (packet,), b"----", (1,), True, b"abc-", 6),
+        Frame("copy_packet", (packet,), b"--", (1,), False, b"ab"),
+        Frame("copy_packet", (packet[:-1],), b"----", (1,), False, b"----"),
+        Frame("copy_packet", (b"\0\0",), b"", (0,), True, b"", 2),
+    ]
+    image = load_frame_image(CORE, os.environ.get("CC", "cc"), work, HERE / "packet.vive",
+                             frames, "vive_", ["-O2"])
+    check_native(image, "vive_", frames, left=b"\xfa", right=b"\xfb")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as tmp:
+        check_packets(Path(tmp))
+    check_probes(HERE / "quote.vive", [
+        # The first fee defaults to 7. The order supplies the caller's fee.
+        Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
+        Probe("answer", [Word], Word, [(0, None), (1, 103), (5, 5)], HERE / "reply.vive"),
+        *(Probe(name, [Word], Word, [(0, 100), (1, 101), (2, 2)], HERE / "ticket.vive")
+          for name in ("redeem", "redeem_match")),
+    ])

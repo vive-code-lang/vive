@@ -48,7 +48,7 @@ def lengthName? : Expr → Option String
 def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
   let some name := lengthName? e | constantProperty e
   let codes ← books.get
-  let some group := codes.group? name | throw (codes.unknownFamily name)
+  let some group := codes.group? name | throw (Codes.unknownFamily name)
   return .ofNat group.members.size
 
 def includes (op : String) : List Int → Option Bool
@@ -97,7 +97,7 @@ def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token
     (arg : Fin args.size → Except String Int) : Except String Int := do
   let some book := args[0]?.bind Expr.bareName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
   let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
-  let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (codes.unknownFamily book.text)
+  let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
   let bits ← if args.size == 1 then
     Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
   else
@@ -199,7 +199,7 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
   let some (family,start) := nameOf? ts | return toString (← named books path ts site)
   let n ← named books path (ts.extract start (ts.size-1)) site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
-  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (codes.unknownFamily family.text)
+  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)
     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
   return spelling
@@ -208,7 +208,7 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
     use. An unused binding still checks the literal. -/
 def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String String :=
-  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+  if ts.size == 1 && Core.ByteLiterals.quoted ts[0]!.text then
     match Core.ByteLiterals.decode ts[0]!.text with
     | .ok _ => .ok ts[0]!.text
     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg

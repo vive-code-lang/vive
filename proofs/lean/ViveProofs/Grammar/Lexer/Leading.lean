@@ -9,7 +9,7 @@ open ViveProofs.Text
 open Vive.Surface (Site Token failAt)
 open Vive.Surface.Lexer
 
-private theorem Delimited.prefixed (h : Delimited form src (pos + c.utf8Size) (tick site c) res) :
+theorem Delimited.prefixed (h : Delimited form src (pos + c.utf8Size) (tick site c) res) :
     Delimited (Prefixed c form) (c :: src) pos site res :=
   h.prepend (by simp [Prefixed]) (fun _ _ _ => by simp [Prefixed])
 
@@ -38,7 +38,8 @@ private theorem blank (small : Ascii c) :
 
 def Before (kind : Category) (mode : Bool) (site : Site) (c : Char) (cs : List Char) (action : Leading pos) : Prop :=
   match action with
-  | .visible b => b = lead c ∧ kind = if mode = true ∧ Quote c then .quoted else .token
+  | .visible b => b = lead c ∧ kind =
+      if c = 'b' ∧ cs.head? = some '"' then .binary else if mode = true ∧ Quote c then .quoted else .token
   | .skip i l k => kind.visible = false ∧ Consumed (kind.form mode c) (c :: cs) pos site (i.val,.atPosition l k)
   | .unfinished => kind = .block ∧ Missing Block (c :: cs)
 

@@ -108,7 +108,7 @@ as `! key,value` names the additional owned inputs returned on that exit.
 | --- | --- | --- |
 | `init(reserve)` | Return an empty map with the requested reservation. | The output is vacant. |
 | `len(view)` | Return the number of entries as a word. | — |
-| `insert(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
+| `insert_if_absent(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
 | `put(map,key,value)` | Store the pair. On replacement, retain the resident key and drop the offered key and old value. | Keep both offered inputs. |
 | `put_bytes(map,key,value)`, `put_text(map,key,value)` | Copy the key bytes and move the value into the map. `put_text` validates UTF-8 first. | Keep the value, including when validation fails. |
 | `get(view,query)`, `get_bytes(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |

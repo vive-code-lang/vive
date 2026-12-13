@@ -17,9 +17,9 @@ theorem selected : want keys n ↔ Selected keys n := by cases keys <;> simp [wa
 /-- Reexports use the original worker and its checked header. Private
     workers do not become public even if the module map lists their names. -/
 theorem published_iff (p : Promises.Published) :
-    p ∈ Promises.publish pkg modules members frames ↔
+    p ∈ Promises.publish pkg modules members frames slices ↔
       ∃ e ∈ exportedNames pkg modules,
-        (Std.HashMap.ofList (members.map fun m => (m.signature.name,m)))[e.symbol]? = some p.worker ∧
+        (Std.HashMap.ofList ((sliceMembers slices members ++ members).map fun m => (m.signature.name,m)))[e.symbol]? = some p.worker ∧
         p.worker.signature.isPrivate = false ∧ p.name = e.name ∧ p.shape = (Promises.shapes frames)[e.symbol]? := by
   simp only [Promises.publish,List.mem_filterMap]
   constructor
@@ -30,6 +30,7 @@ theorem published_iff (p : Promises.Published) :
     exact ⟨e,hit,found,h,rfl,rfl⟩
   · rintro ⟨e,hit,found,visible,label,shape⟩
     refine ⟨e,hit,?_⟩
-    simp [found,visible,guard,←label,←shape]
+    rw [found]
+    simp [visible,guard,←label,←shape]
 
 end ViveProofs.Packages.Contracts

@@ -174,9 +174,9 @@ in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
 returns `{"status":"ok","result":1}` with the bundled library.
 
-In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
-select `"std.search"` in `std.modules` and keep `import std.search;`.
-The wheel supplies the value module and its checked provider.
+In [a package](../core/design/packages.md#select-standard-modules),
+select `"search"` in `std.modules` and keep `import std.search`.
+The installed wheel supplies the same declarations as the checkout.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
@@ -196,10 +196,10 @@ VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
 
-Look for `byte_lookup_rows(..shape .., edit dst)?` under
-`shorter.trial.line`. The first four grid properties come from
-`shape`. The other inputs come from local names. The explicit edit
-remains visible. Vive offers the edit only if the checked frame and
+Look for `byte_lookup_rows(src, table, ..shape, edit dst)?` under
+`shorter.trial.line`. The range supplies four fields from `shape`.
+The two byte inputs and the destination stay explicit.
+Vive offers the edit only if the checked frame and
 instructions stay the same. The [inspection command](../core/design/checked-declarations.md#inspect-a-call)
 also accepts your own replacement with `--try LINE` and leaves the file alone.
 

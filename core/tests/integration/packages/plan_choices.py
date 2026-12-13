@@ -86,7 +86,8 @@ def borrowed_queries(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="keys"\nversion="1"\n'
                                     'sources=["rows.vive","lib.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    (work / "rows.vive").write_text("""defaults word wrapping
+    (work / "rows.vive").write_text("""places: word
+arithmetic wrapping
 struct Row left right
 fn pick bits key =>
   guard key < 64
@@ -96,7 +97,8 @@ fn query row:&Row, key other =>
   pick(row.left key)?
 """)
     template = """imports rows
-defaults word wrapping
+places: word
+arithmetic wrapping
 fn first x =>
   row := Row(x, x + 1)
   a = query(&row, 0, 0)?

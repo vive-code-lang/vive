@@ -22,12 +22,7 @@ theorem validation (run : Returned (validate doc tab s) u idx v) : idx.doc = doc
       cases (given.mp run).1
       obtain ⟨p,_,loaded⟩ := Option.bind_eq_some.mp loaded
       exact projected loaded
-    · split at run
-      · obtain ⟨graph,t,_,run⟩ := then_.mp run
-        split at run
-        · exact State.surface run
-        · exact State.physical run
-      · exact State.physical run
+    · exact State.physical run
   · cases (given.mp run).1; rfl
 
 theorem refreshed (run : Returned (s.refresh out changed) u next v) : current next = current s := by

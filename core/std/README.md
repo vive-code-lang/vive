@@ -361,9 +361,34 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 | Take, edit and put back an owned item | [WithSlot](slot_state.vive), [UpdateSlot](acquire.vive), [success and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls) |
 | Insert into a vacant slot or replace a move-only item | [Insertion and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls), [slot_state](slot_state.vive) |
 | Borrow or temporarily take one field while its row stays in the table | [Option](option.vive), [example with refusal and restoration](../tests/integration/objects/storage.vive) |
+| Store a success value or an error for later inspection | [Result](result.vive) |
 | Move a holder without relocating its item | [Resident](#keep-an-optional-item-at-a-stable-address) |
 | Join tasks or share data across threads | [Tasks, cancellation, shared owners, and atomics](sync.md) |
 | Exchange messages, publish a value, or settle a transaction | [Resource protocols](resource.md), [runnable clients](../examples/README.md#resource-libraries) |
+
+### Keep both outcomes in one value
+
+Use `Result<A,E>` when you need to store a tagged value and inspect it
+later. A function can return either `Ok(value)` or `Err(error)` on its
+success exit. A trailing `?` on the call handles the function's refusal
+exit. It leaves the tag intact. Copying or forgetting the variant
+requires the corresponding permission for both payload types.
+
+<!-- vive:check -->
+```vive
+import std/result.vive
+
+fn divide(n d:word):Result<word,word>
+  if d == 0
+    return Err(n)
+  return Ok(n / d)
+
+pub fn quotient_or_input(n d:word):word
+  answer := divide(n, d)?
+  match answer
+    Ok(q) => return q
+    Err(original) => return original
+```
 
 ### Keep an optional item at a stable address
 
@@ -381,7 +406,7 @@ struct Counter value:word
 fn increment(x:word) -> out:word
   using slot:Resident<Counter> = ..0
   slot.install(Counter(x))?
-  EditResident slot row
+  expand EditResident slot row
     row.value += 1
   item := slot.remove()?
   return item.value
@@ -713,7 +738,7 @@ missing cell and keeps earlier sums.
 imports std/pairwise_sum
 
 fn sum_tile(edit tile:mutbytes)
-  PairwiseColumnSums 32 tile 4 2 3
+  expand PairwiseColumnSums 32 tile 4 2 3
 ```
 
 The row starts are 12 bytes apart. For input rows `(1, 2)`, `(3, 4)`,

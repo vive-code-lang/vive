@@ -335,14 +335,11 @@ binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner
 body used `i` for that index, name the inner variable `j` and use
 `j` for the index. An enclosing binding is visible again after the loop.
 
-A named table cell `value` now sees a surrounding `static let value = 3`.
-If the cell should read the runtime input `value`, write
-`static let {value} = 3` and use `{value}` wherever you intend
-the constant.
-
-A table cell also sees template arguments. In `fragment Visit value`,
-use `fragment Visit {value}` to leave the caller’s bare `value`
-visible. Write `{value}` to substitute the argument.
+Draft 491 replaced symbolic cells in a named table with static bindings
+and template arguments at each use. A named table now supplies fixed
+tokens. To keep the old substitution, write the rows where you select
+them, for example `static for amount in [value, 4]`. A generated
+table can also compute and store the cells in its defining scope.
 
 After `static let {k} = 9` and `static let k = 3`, `return {k}`
 now gives 9. Draft 490 could yield 3. Use `return k` to read the
@@ -772,11 +769,12 @@ declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) ->
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
 
-In a concrete logical body, `expand Clamp(dst, n, limit)` can be
-`Clamp(dst, n, limit)` on its own line. Use `Name()` for a fragment without
-arguments. Omit `?` because the inserted statements use the caller’s refusal
-path. Keep `expand` in reusable templates and for computed or shared names.
-A procedure of the same name takes precedence over a fragment.
+Mark a family or fragment used by another module with `pub`. For example,
+write `pub family Tables(rows)` or `pub asm fragment Shuffle(width)`.
+Prefix every fragment use with `expand`, including inside another fragment.
+For example, write `expand Clamp(dst, n, limit)` or `expand Finish()`.
+Keep calls to procedures of the same name unchanged. The fragment's
+statements use the caller's refusal path.
 
 ### Braced value functions
 

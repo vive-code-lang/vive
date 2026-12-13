@@ -45,7 +45,7 @@ fn exchange(take left right:word) -> right left
 fn observe_exchange(val x:word) -> action:word
   left = x
   right = 3
-  left, right = exchange(..)?
+  left, right = exchange(move left right)?
   return left *% 10 +% right
 
 

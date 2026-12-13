@@ -12,56 +12,54 @@ open Vive.Core (wordLiteral?)
 open Vive.Core.ByteLiterals (decode)
 
 def Big (token : String) (bytes : List UInt8) :=
-  ∃ text, token.toList = 'b'::'e'::text.toList ∧ Literal text bytes
+  ∃ tail, token.toList = 'b' :: 'e' :: '"' :: tail ∧ Grammar.ByteLiterals.Body true tail bytes
 
-theorem quoted (h : Literal text bytes) : text.startsWith "\"" :=
-  let ⟨body,start,_⟩ := h
-  (Text.startsWith_iff ..).mpr ⟨body,start⟩
+theorem Big.start (h : Big token bytes) : token.startsWith "be\"" :=
+  let ⟨tail,eq,_⟩ := h
+  (Text.startsWith_iff ..).mpr ⟨tail,eq⟩
 
-theorem Big.start (h : Big token bytes) : token.startsWith "be\"" := by
-  obtain ⟨s,e,body,lead,_⟩ := h
-  apply (Text.startsWith_iff ..).mpr
-  refine ⟨body,?_⟩
-  rw [e,lead]; rfl
+private theorem byte_prefix {token : String} (h : token.toList = 'b' :: 'e' :: '"' :: tail) :
+    ("b" ++ token.drop 2).toList = 'b' :: '"' :: tail := by
+  change 'b' :: (token.drop 2).data = _
+  rw [Text.drop_eq]
+  change 'b' :: token.toList.drop 2 = _
+  rw [h]; rfl
 
-theorem Big.payload (h : Big token bytes) : Literal (token.drop 2) bytes := by
-  obtain ⟨s,e,lit⟩ := h
-  have eq : token.drop 2 = s := by
-    apply String.ext
-    rw [Text.drop_eq]
-    change (token.toList.drop 2) = s.toList
-    rw [e]; rfl
-  rw [eq]; exact lit
+theorem Big.payload (h : Big token bytes) : Literal ("b" ++ token.drop 2) bytes :=
+  let ⟨_,eq,body⟩ := h
+  .binary (byte_prefix eq) body
 
-theorem big_iff : Big token bytes ↔ token.startsWith "be\"" ∧ Literal (token.drop 2) bytes := by
+theorem big_iff : Big token bytes ↔ token.startsWith "be\"" ∧ Literal ("b" ++ token.drop 2) bytes := by
   constructor
   · exact fun h => ⟨h.start,h.payload⟩
   · rintro ⟨start,value⟩
     obtain ⟨rest,e⟩ := (Text.startsWith_iff ..).mp start
-    refine ⟨token.drop 2,?_,value⟩
-    change token.data = 'b'::'e'::(token.drop 2).data
-    rw [Text.drop_eq]
-    change token.toList = 'b'::'e'::token.toList.drop 2
-    rw [e]; rfl
+    have prefix_ := byte_prefix (tail := rest) e
+    cases value with
+    | text mark _ => rw [prefix_] at mark; simp at mark
+    | binary mark body =>
+      rw [prefix_] at mark
+      cases (List.cons.inj (List.cons.inj mark).2).2
+      exact ⟨_,e,body⟩
 
 private theorem other (h : s.toList = c::cs) (notDigit : c.isDigit = false) : wordLiteral? s = .ok none := by
   have first : s.front = c := by cases s; cases h; rfl
   simp [wordLiteral?,first,notDigit,pure,Except.pure]
 
-theorem Big.external (h : Big token bytes) : wordLiteral? token = .ok none ∧ token.startsWith "\"" = false := by
-  obtain ⟨s,e,lit⟩ := h
-  refine ⟨other e (by decide),Bool.eq_false_iff.mpr ?_⟩
+theorem Big.external (h : Big token bytes) : wordLiteral? token = .ok none ∧ Vive.Core.ByteLiterals.quoted token = false := by
+  obtain ⟨_,eq,_⟩ := h
+  refine ⟨other eq (by decide),Bool.eq_false_iff.mpr ?_⟩
   intro start
-  obtain ⟨cs,f⟩ := (Text.startsWith_iff ..).mp start
-  rw [e] at f
-  exact (show 'b' ≠ '"' by decide) (List.cons.inj f).1
+  simp only [Vive.Core.ByteLiterals.quoted,Bool.or_eq_true,beq_iff_eq,Grammar.ByteLiterals.text_iff,
+    Grammar.ByteLiterals.binary_iff,eq] at start
+  simp at start
 
-theorem unquoted (read : wordLiteral? s = .ok (some n)) : s.startsWith "\"" = false := by
+theorem unquoted (read : wordLiteral? s = .ok (some n)) : Vive.Core.ByteLiterals.quoted s = false := by
   apply Bool.eq_false_iff.mpr
   intro start
-  obtain ⟨cs,f⟩ := (Text.startsWith_iff ..).mp start
-  rw [other (c := '"') f (by decide)] at read
-  cases read
+  simp only [Vive.Core.ByteLiterals.quoted,Bool.or_eq_true,beq_iff_eq,Grammar.ByteLiterals.text_iff,
+    Grammar.ByteLiterals.binary_iff] at start
+  rcases start with ⟨_,eq⟩ | ⟨_,eq⟩ <;> rw [other eq (by decide)] at read <;> cases read
 
 theorem decode_list : decode text = .ok (List.toArray bytes) ↔ Literal text bytes := by
   rw [decode_iff,List.toList_toArray]

@@ -98,7 +98,8 @@ end"
 -- The known selector forwards a checked call. Keep the arithmetic route and
 -- entirely dynamic call on the general dispatcher.
 private def partialDispatch : IO Unit := do
-  let checked ← IO.ofExcept (Compiler.fromSource "defaults word wrapping
+  let checked ← IO.ofExcept (Compiler.fromSource "places: word
+arithmetic wrapping
 fn checked x -> out
   guard x
   return x ^ 17

@@ -3,8 +3,8 @@ import ViveProofs.Parser.Logical.Membership
 
 /-! Infix expressions in logical frames. A normal operator binds
     its right operand at the next tighter level. Membership has level
-    four and admits its own three right-hand forms. A comparison at a
-    level may occur only once in a given sequence of suffix operators. -/
+    four and admits its own three right-hand forms. A comparison cannot
+    follow another comparison in the same sequence of suffix operators. -/
 namespace ViveProofs.Parser
 open Vive.Surface
 
@@ -42,15 +42,12 @@ def Right (child : ExprRule) (lhs : Expr) (s : Cursor) (e : Expr) (t : Cursor) (
   if (token s).text = "in" then Membership child (token s) lhs (advance s) e t
   else ∃ x, child (score s + 1) (advance s) x t ∧ e = .binary (token s) lhs x
 
-def Fresh (seen : Array Nat) (s : Cursor) (score := level) := Infix.comparison (score s) → score s ∉ seen
+def Fresh (seen : Bool) (s : Cursor) (score := level) := Infix.comparison (score s) → seen = false
 
-def already (seen : Array Nat) (s : Cursor) (score := level) :=
-  if Infix.comparison (score s) then seen.push (score s) else seen
-
-inductive ChainAt (score : Cursor → Nat) (child : ExprRule) (min : Nat) : Array Nat → Expr → Cursor → Expr → Cursor → Prop
+inductive ChainAt (score : Cursor → Nat) (child : ExprRule) (min : Nat) : Bool → Expr → Cursor → Expr → Cursor → Prop
   | stop (low : score s < min) : ChainAt score child min seen lhs s lhs s
   | more (active : min ≤ score s) (fresh : Fresh seen s score) (next : Right child lhs s x u score)
-      (rest : ChainAt score child min (already seen s score) x u e t) : ChainAt score child min seen lhs s e t
+      (rest : ChainAt score child min (Infix.comparison (score s)) x u e t) : ChainAt score child min seen lhs s e t
 
 abbrev Tail := ChainAt level
 
@@ -86,13 +83,13 @@ private theorem stop (source : Weighs score s.tokens) (low : score s < m) :
 
 private theorem more (source : Weighs score s.tokens) (active : m ≤ score s) :
     Reads (operators true m a seen) s e t ↔ Fresh seen s score ∧ ∃ x u,
-      Right ReadExpr a s x u score ∧ Reads (operators true m x (already seen s score)) u e t := by
+      Right ReadExpr a s x u score ∧ Reads (operators true m x (Infix.comparison (score s))) u e t := by
   rw [operators]
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.true_and,
     beq_iff_eq, source.at, Nat.not_lt.mpr active, ↓reduceIte, pure_bind]
-  by_cases cmp : Infix.comparison (score s) = true <;> by_cases hit : score s ∈ seen
+  by_cases cmp : Infix.comparison (score s) = true <;> cases seen
   all_goals by_cases mem : (token s).text = "in"
-  all_goals simp_all [Fresh,already,Infix.comparison,Right,ReadExpr,membership_iff,and_assoc,exists_and_left]
+  all_goals simp_all [Fresh,Infix.comparison,Right,ReadExpr,membership_iff,and_assoc,exists_and_left]
   all_goals
     constructor
     · rintro ⟨x,u,value,rest⟩; exact ⟨_,u,⟨x,value,rfl⟩,rest⟩

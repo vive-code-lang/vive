@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Modules
-import ViveProofs.Grammar.MixedParser
 import ViveProofs.Grammar.Edition
 import ViveProofs.Specification
 import ViveProofs.Grammar.Lexer
@@ -15,27 +14,6 @@ supplies precedence, name resolution and interpretation of the syntax.
 -/
 
 namespace ViveProofs.Grammar
-
-/-- Syntax and the compiler’s proof refer to the same source string. -/
-structure Certificate (ebnf text root : String) extends Edition ebnf where
-  sentence : Sentence rules "program" "<source>" text .value
-  program : Specification.Verified
-    (fun t : Surface.BraceTranslation text root => Specification.Certificate t.selected)
-
-def certifyBrace (ebnf text root : String) : Except String (Certificate ebnf text root) := do
-  let edition ← readEdition ebnf
-  let parsed ← recognize edition.rules "program" "<source>" text .value
-  return ⟨edition, parsed.down, ← Specification.certifyBrace text root⟩
-
-/-- The same source has a derivation in a closed grammar, is accepted by
-    the actual compiler, and has a typed retained body. Use the program’s
-    execution certificate for its behavioral properties. -/
-theorem Certificate.admitted (c : Certificate ebnf text root) :
-    Closed c.rules ∧ Sentence c.rules "program" "<source>" text .value ∧
-    Vive.Compiler.fromSource text = .ok c.program.translation.input ∧
-    Vive.Surface.Annotation.WellTyped c.program.translation.body.types
-      c.program.translation.body.templates c.program.translation.body.fn :=
-  ⟨(read_sound c.grammar).1, c.sentence, c.program.translation.loaded, c.program.translation.entry.1⟩
 
 /-- The source at the original declaration's location has a grammar
     derivation. The entry's compilation includes the captured imports. -/

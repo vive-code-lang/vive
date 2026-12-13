@@ -22,7 +22,7 @@ theorem Floating.prefix (h : Floating.Meaning s key d args op) : Prefix "fp." ke
 namespace Resolver
 
 inductive Numeric (s : OperandScope) : List String → Op → Prop
-  | integer (h : Integer.Meaning s fn d args op) : Numeric s (Integer.spelling fn::d::args) op
+  | integer (h : Integer.Accepted s fn d args op) : Numeric s (Integer.spelling fn::d::args) op
   | lane (h : Lane.Meaning s fn d args op) : Numeric s (fn.spelling::d::args) op
   | float (h : Floating.Meaning s key d args op) : Numeric s (key::d::args) op
 

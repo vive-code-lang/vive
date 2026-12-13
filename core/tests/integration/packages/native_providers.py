@@ -169,7 +169,7 @@ fn public_leaf n -> out
 """)
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
     (app/"lib.vive").write_text("""fn call_leaf(n:word) -> out:word
-  parallel public_leaf(n, first) | public_leaf(n, second) ?
+  invoke parallel public_leaf(n, first) | public_leaf(n, second) ?
   guard first == second
   return first
 """)

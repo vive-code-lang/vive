@@ -3,9 +3,8 @@ import Vive.Compiler.Correspondence.Framed.Forms
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Surface.Frame.PlaceBinding
 
-/-! A half-open range reads the first endpoint before evaluating the
-    second. Its visible binder is a fresh lexical place. A continue
-    advances the private cursor, and a break leaves the loop. -/
+/-! A range reads its bounds left to right. A continue advances the
+    private cursor unless it has reached an inclusive endpoint. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site Token Parse)
 
@@ -60,55 +59,40 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
     pure (((← read).calls.storageType? (← typeFor src)).any Core.Ty.isByteView)
   else pure false
   let src ← if cut then pure (.name (src.site.token (← word src))) else pure src
-  let src ← packedCells src
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none
-  let packed ← match src,ty with
-    | .field root field, none => do
-      let raw := if (← cellFormat? root).isSome then Expr.field root (root.site.token "bytes") else root
-      pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
-    | _,_ => pure none
-  let declared ← cellFormat? src
-  if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone && declared.isNone &&
+  let packed ← indexedBytes? src
+  if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return .view src
   let s := src.site
-  let len := s.token "len"
-  let length := match packed with
-    | none => Expr.field src len
-    | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n)
-  let base := declared.elim src fun fmt => Expr.field src (s.token (if fmt.isPacket then "u8" else fmt.spelling))
-  let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
+  let length := Expr.field src (s.token "len")
+  let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
   let selectItem := fun independent visible counter => do
     if item.mode == .place then
       if loan.isSome then throw "expected an indexed place for a place binder"
-      let cells ← if packed.isSome then (← read).calls.cellPlace? declaredType? src else pure none
-      let collection := cells.elim src Prod.fst
-      let some (root :: fields) := (components collection).orElse (fun _ =>
-          collection.namedSelector?.map fun (root,fields) => root.text :: fields)
+      let some (root :: fields) := (components src).orElse (fun _ =>
+          src.namedSelector?.map fun (root,fields) => root.text :: fields)
         | throw "expected a named collection"
       let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
-      return ← bindPlaceNames b [.saved counter] (cells.map Prod.snd)
+      return ← bindPlaceNames b [.saved counter]
     let i := Expr.name (ordinal.getD {item.item with text := visible})
     let at_ := fun key =>
-      let cell := Expr.index base s key
+      let cell := Expr.index src s key
       loan.elim cell fun op => Expr.unary op cell
     let key := item.item.text
-    let ty ← typeFor (at_ i)
-    let target ← if item.mode != .assign then introduce key ty
-      else if (← get).scope.fieldNames[key]?.any (·.projected) then name key
-      else ensure key ty
+    let target ← if item.mode == .assign then writablePlace key
+      else introduce key (← typeFor (at_ i))
     -- Only a full traversal proves i * width fits by testing i < byteLength / width.
-    let key ← if width == 1 then pure i
-      else if !independent then pure (Expr.binary (s.token "*%") i (.literalAt s width))
-      else pure (Expr.name (s.token (← byteOffset s visible width)))
+    let key := if width == 1 || independent then i
+      else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     discard <| valueInto (at_ key) target
   return .indexed s length selectItem
 
 private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := do
   let {ordinal,first,source,companions,extent} := r.inputs
-  if let .interval hi := extent then return ← endpoints source hi
+  if let .interval hi _ := extent then return ← endpoints source hi
   let bounds := extent.bounds?
   if let .index (.field (.name t) field) _ row := source then
     if bounds.isNone && field.text == "rows" then return ← Framed.table site t.text row
@@ -118,12 +102,15 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     let (start,stop) := bounds.getD (.literalAt startOf 0,length)
     let mut next := #[]
     for (item,src) in companions do
-      let .indexed _ _ select ← items ordinal item src true | throw "missing companion collection"
-      next := next.push select
+      let .indexed _ len select ← items ordinal item src true | throw "missing companion collection"
+      next := next.push (len, select)
     let loop ← endpoints start stop
+    if bounds.isNone then
+      for (len,_) in next do
+        effect len.site "eq" [loop.stop, ← word len] .propagate
     let readItems := fun visible counter => do
       readFirst bounds.isSome visible counter
-      for f in next do f true visible counter
+      for (_,select) in next do select bounds.isSome visible counter
     return {loop with item := .indexed ordinal.isNone readItems}
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
@@ -167,16 +154,18 @@ def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Re
       let deliver ← label
       let step ← label
       let exit_ ← label
-      let count := extent.describe binder visible i test deliver step exit_
+      let inclusive := source.inputs.extent.inclusive
+      let count := {extent.describe binder visible i test deliver step exit_ with inclusive}
       let origin := RangeSite.mk header parser source count h
       modify fun s => {s with program := {s.program with ranges := s.program.ranges.push origin}}
       if extent.first != i then effect site "set" [i, extent.first]
       mark site test
-      effect site "lt" [i, extent.stop] (.branch deliver exit_)
+      effect site (if inclusive then "le" else "lt") [i, extent.stop] (.branch deliver exit_)
       mark site deliver
       extent.item.deliver site visible i
       iteration step exit_ (body source)
       mark site step
+      if inclusive then effect site "lt" [i, extent.stop] (.otherwise exit_)
       effect site "add" [i, i, "1"]
       goto site test
       mark site exit_

@@ -44,7 +44,8 @@ fn other x -> y = wrap(x)? +% scale(x)?
 def refusal_results(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="digits"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    (work / "lib.vive").write_text("""defaults word wrapping
+    (work / "lib.vive").write_text("""places: word
+arithmetic wrapping
 fn decimal n -> value ! error
   out = 0
   static for shift in [8 4 0]
@@ -94,7 +95,7 @@ fn first n =>
 def narrow_results(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="widths"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    body = """defaults word checked
+    body = """places: word
 fn advance(n:u16) -> next:u16 = n + {step}
 fn compact n -> value:u8
   u8.from_word value n ?
@@ -336,7 +337,8 @@ def guarded_scalar(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pitch"\nversion="1"\n'
                                     '[exports]\nspread="vive_spread"\nlookup="vive_lookup"\n'
                                     '[dependencies]\nstd={modules="bit_unpack"}\n')
-    (work / "lib.vive").write_text("""defaults word wrapping
+    (work / "lib.vive").write_text("""places: word
+arithmetic wrapping
 fn spread src:bytes, edit dst:mutbytes, count
   guard count <= src.len / 8 && count <= dst.len / 8
   for i in ..count

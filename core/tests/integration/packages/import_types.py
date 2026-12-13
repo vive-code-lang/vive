@@ -85,56 +85,6 @@ def child_fields(work):
     invoke(app, error="has no field 'limit'")
 
 
-def opened_types(work):
-    rows = package(work, "rows", "struct LaneKey first:word\n")
-    extra = package(work, "extra", "") / "lib.vive"
-    app = package(work, "keys", """types Lane: *
-types Signal: *
-codes Color = Red Green
-fn value(row:Key) -> n:word = row.first
-fn flag() -> n:word = maskof(Color, Red)
-""", rows.name, extra.parent.name)
-    invoke(app)
-    extra.write_text("struct Lanerow first:word\n")
-    assert "keys@1" not in invoke(app)["admitted_packages"]
-    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "expects 1 field, found 2")]:
-        extra.write_text(f"struct {name} second:word\n")
-        for cache in ("cache", "cold"):
-            invoke(app, cache=cache, error=reason)
-
-    local = """types Lane: *
-types Signal: *
-fn key(n:word) -> :word
-  let keys:Key[1] = ..0
-  keys[0].first = n
-  return keys[0].first
-"""
-    (app / "lib.vive").write_text(local)
-    extra.write_text("")
-    invoke(app)
-    extra.write_text("struct SignalKey second:word\n")
-    invoke(app, error="ambiguous short name 'Key'")
-    (app / "lib.vive").write_text("types Lane: Key\n" + local)
-    assert invoke(app, "run", "--entry", "key", "--inputs", "9")["result"] == 9
-
-    constructor = "types Lane: *\ntypes Signal: *\nfn key(n:word) -> :word = Key(n)?\n"
-    (app / "lib.vive").write_text(constructor)
-    invoke(app, error="ambiguous short name 'Key'")
-    (app / "lib.vive").write_text(constructor + "fn Key(n:word) -> :word = n +% 1\n")
-    assert invoke(app, "run", "--entry", "key", "--inputs", "9")["result"] == 10
-
-    variant = """types Lane: *
-types Signal: *
-variant LaneMaybe<T> = Empty | Some value:T derive copy forget
-variant SignalMaybe<T> = Empty | Some value:T derive copy forget
-fn key(n:word) -> :word
-  item := Maybe.Some(n)
-  return item.tag
-"""
-    (app / "lib.vive").write_text(variant)
-    invoke(app, error="ambiguous short name 'Maybe'")
-
-
 def type_namespaces(work):
     root = work / "type-namespaces"
     root.mkdir()
@@ -228,78 +178,29 @@ pub read(n:digits.N)->digits.N {
     invoke(client, error="lib.vive:5:10: S_TYPE: unknown or private shared type digits.Hidden")
 
 
-def opened_families(work):
-    tags = package(work, "tags", """codes LanePhase = Busy=7 Ready=9
-codes LaneLeaf = X Y
-codes LaneUnused = Z
-codes Trees = Leaf
-codes Canon = X Y
-""")
-    other = package(work, "other", "") / "lib.vive"
-    body = """types Lane: *
-types Signal: *
+def selected_families(work):
+    tags = package(work, "tags", "codes LanePhase = Busy=7 Ready=9\n")
+    body = """types Lane: Phase
 codes: Phase::*
-fn phase(k:word) -> n:word
-  if k in Phase::[Busy Ready] return Phase.len
-  return Ready
-fn sum() -> n:word
-  total = 0
-  static for tree in Trees
-    static for member in tree
-      total += Canon::{member}
-  return total
-"""
-    app = package(work, "prefixes", body, tags.name, other.parent.name)
-    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9
-    other.write_text("struct Unused field:word\n")
-    assert "prefixes@1" not in invoke(app)["admitted_packages"]
-    # Both a file-level selection and an interpolated static selector
-    # disappear before body lowering. Their provider choices still matter.
-    for declaration, reason in (("struct SignalPhase id:word", "ambiguous short name 'Phase'"),
-                                ("struct Leaf missing:word", "unknown code 'Canon::missing'")):
-        other.write_text(declaration + "\n")
-        for cache in ("cache", "cold"):
-            invoke(app, cache=cache, error=reason)
-    other.write_text("codes Phase = Busy=2 Ready=4\n")
-    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 4
-    other.write_text("codes SignalPhase = Busy=2 Ready=4\n")
-    invoke(app, error="ambiguous short name 'Phase'")
-    source = app / "lib.vive"
-    source.write_text("types Lane: Phase\n" + body)
-    assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9
-    source.write_text(source.read_text().replace("codes: Phase::*", "codes: Phase::* LanePhase"))
-    invoke(app, error="duplicate code family")
-
-    # A record and a code family both supply iterable names.
-    other.write_text("struct SignalPhase id:word\n")
-    loop = """types Lane: *
-types Signal: *
-fn count(): word
-  total := 0
-  static for item in Phase
-    total += 1
-  return total
-"""
-    source.write_text(loop)
-    invoke(app, error="ambiguous short name 'Phase'")
-    for owner, count in (("Lane", 2), ("Signal", 1)):
-        source.write_text(f"types {owner}: Phase\n" + loop)
-        assert invoke(app, "run", "--entry", "count")["result"] == count
-
-    # The only short-name read here disappears during declaration expansion.
-    source.write_text("""types Lane: *
-types Signal: *
 static codes Summary =
   static tag := Phase::Ready
   Selected=tag
-fn count -> n:word = Summary::Selected
-""")
-    other.write_text("")
-    assert invoke(app, "run", "--entry", "count")["result"] == 9
-    other.write_text("struct SignalPhase id:word\n")
-    invoke(app, error="ambiguous short name 'Phase'")
+fn phase(k:word) -> n:word
+  if k in Phase::[Busy Ready] return Phase.len
+  return Ready + Summary::Selected
+"""
+    app = package(work, "phases", body, tags.name)
+    args = ("run", "--entry", "phase", "--inputs", "0")
+    assert invoke(app, *args)["result"] == 18
+    provider = tags / "lib.vive"
+    provider.write_text(provider.read_text() + "struct SignalPhase id:word\n")
+    for cache in ("cache", "cold"):
+        assert invoke(app, *args, cache=cache)["result"] == 18
+    provider.write_text(provider.read_text().replace("Ready=9", "Ready=6"))
+    assert invoke(app, *args)["result"] == 12
+    (app / "lib.vive").write_text(body.replace("codes: Phase::*", "codes: Phase::* LanePhase"))
+    invoke(app, error="duplicate code family")
 
 
 if __name__ == "__main__":
-    run(typed_empty, child_fields, opened_types, type_namespaces, registered_type_annotations,
-        opened_families)
+    run(typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
