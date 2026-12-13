@@ -43,14 +43,14 @@ def constantProperty (e : Expr) : Core.Result Int := do
 
 /-- A bare family name can refer to an imported declaration. Defer
     loading its members until the expression selects this operand. -/
-def lengthName? : Expr → Option String
-  | .field base key => if key.text == "len" then (catalogName? base).map (·.text) else none
+def lengthName? : Expr → Option Token
+  | .field base key => if key.text == "len" then catalogName? base else none
   | _ => none
 
 def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
   let some name := lengthName? e | constantProperty e
   let codes ← books.get
-  let some group := codes.group? name | throw (Codes.unknownFamily name)
+  let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
   return .ofNat group.members.size
 
 def integer? (name : String) : Option Core.IntRep :=
@@ -144,7 +144,7 @@ def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token
     (arg : Fin args.size → Except String Int) : Except String Int := do
   let some book := args[0]?.bind catalogName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
   let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
-  let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
+  let some group := codes.groupAt? book | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
   let bits ← if args.size == 1 then
     Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
   else
@@ -319,7 +319,7 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
   let some (family,start) := nameOf? ts | return (← named books path ts site).spelling
   let n := (← named books path (ts.extract start (ts.size-1)) site).number
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
-  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
+  let some g := codes.groupAt? family | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)
     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
   return spelling

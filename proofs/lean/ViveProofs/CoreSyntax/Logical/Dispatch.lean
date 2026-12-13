@@ -30,7 +30,7 @@ theorem header_selected (hit : Vive.Source.Bodies.directive (ctx : Context).head
 
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
-  let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h
+  let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h
   ∃ exits ts, h.exits = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites ts ∧
     Frame.lower ctx.path ctx.file h.declaration ⟨ts,exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
       (Layout.groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables codes = .ok group
@@ -75,7 +75,7 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
 /-- A non-inline body starts its mixed scalar scan on the source
     row following the declaration header. -/
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
-    let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (headerAt ctx row)
+    let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) (headerAt ctx row)
     ∃ (raw : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw true) ts (headerAt ctx row) ∧

@@ -82,7 +82,7 @@ decreasing_by all_goals omega
 
 def read (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) :=
   let first := tokens[0]!
-  walk path tokens codes (!codes.direct.isEmpty || codes.indirect.isSome) 0 first.column [] #[first.toSite.token "{"]
+  walk path tokens codes true 0 first.column [] #[first.toSite.token "{"]
 
 end Layout
 
@@ -121,9 +121,6 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
     openings := h.bindings
     readOnly := Schema.readOnlyNames h.inputs
   }
-
-def CodeScope.forHeader (codes : Codes) (types : TypeNames) (h : Header) :=
-  CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
 
 def normalizeBody (path : String) (ts : Array Token) : Except String (Array Token) := do
   Updates.expand path (← ColumnTest.expand path ts)

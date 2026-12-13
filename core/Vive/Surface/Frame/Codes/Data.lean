@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Token
+import Vive.Source.Exports.Data
 import Vive.Surface.Frame.CodeNames.Pool
 import Vive.Source.Syntax
 
@@ -114,6 +115,8 @@ structure Codes where
   indirect : Option (String → Option CodeGroup) := none
   /-- A public column may refer to private labels in its defining module. -/
   provider? : String → Option CodeGroup := fun _ => none
+  providerRows? : String → Option NamedRows := fun _ => none
+  definition? : Site → Option Source.FileExports := fun _ => none
   deriving Inhabited
 
 def Codes.unknownFamily (name : String) (member? : Option String := none) :=
@@ -147,6 +150,19 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
 
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
   codes.direct[name]? <|> codes.indirect.bind (· name)
+
+/-- Restrict lookup to the selections of a template's defining file.
+    A missing selection cannot fall through to a client's declarations. -/
+def Codes.inDefinition (codes : Codes) (scope : Source.FileExports) : Codes :=
+  {codes with direct := {}, staticTables := {},
+              indirect := some fun n => scope.codes[n]?.bind codes.provider?,
+              inheritedRows? := fun n => scope.tables[n]?.bind codes.providerRows?}
+
+def Codes.atSite (codes : Codes) (site : Site) :=
+  (codes.definition? site).elim codes codes.inDefinition
+
+def Codes.groupAt? (codes : Codes) (t : Token) :=
+  (codes.atSite t.toSite).group? t.text
 
 def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
   if names.isEmpty then codes else

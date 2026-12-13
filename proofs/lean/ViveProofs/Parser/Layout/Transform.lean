@@ -103,11 +103,9 @@ theorem walk_iff : walk path ts codes enabled i level parents acc = .ok result �
     ∃ suffix, Rows path ts codes enabled i level parents suffix ∧ result.toList = acc.toList ++ suffix :=
   ⟨produced,fun ⟨_,rows,eq⟩ => rows.walk eq⟩
 
-def enabled (cs : Frame.Codes) := !cs.direct.isEmpty || cs.indirect.isSome
-
 /-- The entire layout expansion for a sequence with a terminal marker. -/
 def Braced (path : String) (ts : Array Token) (codes : Frame.Codes) (result : Array Token) :=
-  ∃ suffix, Rows path ts codes (enabled codes) 0 (col ts 0) [] suffix ∧ result.toList = opened ts[0]! :: suffix
+  ∃ suffix, Rows path ts codes true 0 (col ts 0) [] suffix ∧ result.toList = opened ts[0]! :: suffix
 
 theorem read_iff : Vive.Surface.Frame.Logical.Layout.read path ts codes = .ok result ↔ Braced path ts codes result :=
   walk_iff

@@ -215,7 +215,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
     if let some n := catalogName? base then
       if (← nameType (catalogRoot n)).isNone then
         let codes := (← get).codes
-        if let some group := codes.group? n.text then
+        if let some group := codes.groupAt? n then
           return ← assignSlot field.toSite dest (toString group.members.size)
   let place ← resolvePlace field base
   if !(← get).projections.isEmpty then

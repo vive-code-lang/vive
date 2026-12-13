@@ -8,6 +8,14 @@ namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Vive.Surface (Token ColumnName Cursor Site)
 
+/-- A template's lexical selections determine both lookups, including
+    when the client has a different declaration under the same name. -/
+theorem defining_scope (cs : Codes) (site : Site) (name : String)
+    (scope : cs.definition? site = some owner) :
+    (cs.atSite site).group? name = owner.codes[name]?.bind cs.provider? ∧
+    (cs.atSite site).namedRows? name = owner.tables[name]?.bind cs.providerRows? := by
+  simp [Codes.atSite,scope,Codes.inDefinition,Vive.Surface.Frame.Codes.group?,Codes.namedRows?,NamedRows.merge?]
+
 /-- Only the owning dictionary supplies a declared column. A method
     call after a qualified ordinal has its usual receiver. -/
 def property? (codes : Codes) (f key : String) (tail : List Token) : Option CodeRead :=
@@ -19,14 +27,14 @@ def values (t : Token) (i : Nat) : CodeRead → List Token
   | .mask => [token t (1 <<< i)]
   | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
-private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text cs = none)
+private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text (cs.atSite family.toSite) = none)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
-    let prop := property? cs family.text item.text tail
+    let prop := property? (cs.atSite family.toSite) family.text item.text tail
     reference cs none family (sep::colon::item::tail) =
       some ⟨family.text,item.text,if prop.isSome then 5 else 3,prop.getD .ordinal⟩ := by
-  simp [property?,reference,label,plain,syntax₁,syntax₂]
+  simp [property?,reference,atRef,label,plain,syntax₁,syntax₂]
   split
-  · cases tail[1]?.bind (fun t => CodeRead.suffix? cs family.text t.text) <;> simp
+  · cases tail[1]?.bind (fun t => CodeRead.suffix? (cs.atSite family.toSite) family.text t.text) <;> simp
   · rfl
 
 private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
@@ -45,9 +53,9 @@ theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Gr
 /-- Substitution of any qualified read follows the source family's
     numbering, including when another family assigns the same ordinal. -/
 theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name family.text)
-    (scope : group? cs family.text = some g) (rows : Group g keys)
+    (scope : group? (cs.atSite family.toSite) family.text = some g) (rows : Group g keys)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has keys item.text i)
-    (mode : property? cs family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
+    (mode : property? (cs.atSite family.toSite) family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
     (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
@@ -57,8 +65,8 @@ theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name 
   cases prop <;> simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
-theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
-    (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok cs)
+theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep colon item : Token}
+    (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok (cs.atSite f.toSite))
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (plain : item.text ≠ "*")
     (absent : ∀ i, ¬ Has (names d.body) item.text i) :
     (cs.resolve path (f::sep::colon::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
@@ -69,7 +77,7 @@ theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
   apply RewriteCells.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
-  simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
+  simp [atRef,fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the
     assigned tags in the declaration, including explicit decreasing tags. -/

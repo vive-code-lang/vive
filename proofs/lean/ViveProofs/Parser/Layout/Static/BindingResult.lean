@@ -120,8 +120,8 @@ private def CheckedTokens (path : String) : Except String (List Token) → Prop
   | .error msg => Total.Diagnostic path msg
   | .ok ts => Clean ts
 
-private theorem fragment (codes path pre t f m read) :
-    CheckedTokens path (Codes.fragment codes path pre t f m read (some (column codes))) := by
+private theorem fragment (scope codes path pre t f m read) :
+    CheckedTokens path (Codes.fragment scope path pre t f m read (some (column codes))) := by
   unfold Codes.fragment
   split
   · exact Result.syntaxError (α:=List Token) _ _
@@ -159,7 +159,7 @@ private theorem checkedTokens (h : Codes.RewriteCells (some (column codes)) code
     exact ih (List.forall_mem_append.mpr ⟨clean,by simpa using first⟩) tail
   | named _ hit _ ih =>
     intro clean src
-    have cells := hit ▸ fragment codes path _ _ _ _ _
+    have cells := hit ▸ fragment _ codes path _ _ _ _ _
     exact ih (List.forall_mem_append.mpr ⟨clean,cells⟩)
       (fun t m => src t (List.mem_cons_of_mem _ (List.mem_of_mem_drop m)))
   | invalid _ bad =>

@@ -257,7 +257,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
         resolve tail
       apply Total.After.bind _ _ ref_
       intro n
-      cases codes.boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
+      cases (codes.atSite n.toSite).boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 
 private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
   unfold Frame.Family.Range.value

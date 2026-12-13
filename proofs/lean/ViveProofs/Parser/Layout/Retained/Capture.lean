@@ -54,7 +54,7 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environment file captured) proc resolve direct (line,h) = .ok (some authored)) :
-    ∃ owner, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner ∧
+    ∃ owner, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types (Vive.Surface.Frame.Logical.bodyCalls environment.calls captured.sites) h) resolve line h owner ∧
       Selected file proc.name direct owner authored := by
   unfold candidate at ok
   dsimp only at ok
@@ -81,7 +81,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
-      have at_ : AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner :=
+      have at_ : AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types (Vive.Surface.Frame.Logical.bodyCalls environment.calls captured.sites) h) resolve line h owner :=
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           k.imports.trans (preceding_imports readScope),
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
@@ -167,7 +167,7 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
-    Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve authored := by
+    Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types (Vive.Surface.Frame.Logical.bodyCalls environment.calls snapshot.sites)) resolve authored := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok

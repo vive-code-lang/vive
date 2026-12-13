@@ -97,8 +97,8 @@ private theorem constantProperty_iff : Frame.StaticWord.constantProperty e = .ok
       simp [got,bind,Except.bind,pure,Except.pure]
   · simp [pure,Except.pure]
 
-def LengthName (e : Expr) (name : String) :=
-  ∃ t key book, e = .field t key ∧ key.text = "len" ∧ Frame.catalogName? t = some book ∧ book.text = name
+def LengthName (e : Expr) (name : Token) :=
+  ∃ t key, e = .field t key ∧ key.text = "len" ∧ Frame.catalogName? t = some name
 
 private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ LengthName e name := by
   constructor
@@ -108,13 +108,12 @@ private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ 
     rename_i t key
     split at h <;> try contradiction
     rename_i test
-    obtain ⟨book,valid,eq⟩ := Option.map_eq_some.mp h
-    exact ⟨t,key,book,rfl,eq_of_beq test,valid,eq⟩
-  · rintro ⟨t,key,book,rfl,mark,valid,rfl⟩
+    exact ⟨t,key,rfl,eq_of_beq test,h⟩
+  · rintro ⟨t,key,rfl,mark,valid⟩
     simp [Frame.StaticWord.lengthName?,mark,valid]
 
 def Property (books : Frame.DeclarationFamily.BookSource) (e : Expr) (v : Int) :=
-  (∃ name codes group, LengthName e name ∧ books.get = .ok codes ∧ codes.group? name = some group ∧
+  (∃ name codes group, LengthName e name ∧ books.get = .ok codes ∧ codes.groupAt? name = some group ∧
     Int.ofNat group.members.size = v) ∨
   (¬ ∃ name, LengthName e name) ∧ ConstantProperty e v
 
@@ -127,7 +126,7 @@ private theorem property_iff : Frame.StaticWord.property books e = .ok v ↔ Pro
     cases books.get with
     | error => simp [bind,Except.bind]
     | ok codes =>
-      cases found : codes.group? name <;> simp [found,bind,Except.bind,pure,Except.pure]
+      cases found : codes.groupAt? name <;> simp [found,bind,Except.bind,pure,Except.pure]
 
 open CoreSyntax.Types (Each each_iff)
 open Frame.StaticWord (applyWord includes)

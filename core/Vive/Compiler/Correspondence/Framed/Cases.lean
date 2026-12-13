@@ -90,15 +90,15 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
     effect site "eq" [bit, "0"] (.branch otherwise_ first)
     return if base == 0 then [bit] else [idx, bit]
 
-private def wordCases (site : Site) (subject : Expr) (family : Option String) (arms : List Arm) : Read Unit := do
+private def wordCases (site : Site) (subject : Expr) (family : Option Surface.Token) (arms : List Arm) : Read Unit := do
   let x ← temporary
   discard <| valueInto subject x
   let first ← label
   let fallback ← label
   let done_ ← label
   let names ← family.mapM fun name => do
-    let some group := (← read).source.environment.codes.group? name | throw "unknown code family"
-    return (name,group)
+    let some group := (← read).source.environment.codes.groupAt? name | throw "unknown code family"
+    return (name.text,group)
   let ctx ← syntaxContext
   let labels ← liftM (arms.mapM (armKeys ctx names))
   let otherwise_ := if arms.any Arm.wild then fallback else done_
@@ -288,9 +288,9 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
     joins := joins || more
   if joins then mark site done_
 
-private def matchSubject : Parse (Expr × Option String) := do
+private def matchSubject : Parse (Expr × Option Surface.Token) := do
   let expr ← Surface.Frame.valueExpression
-  if ← Surface.accept "as" then return (expr,some (← Surface.reference).text)
+  if ← Surface.accept "as" then return (expr,some (← Surface.reference))
   return (expr,none)
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false) : Read Unit := do

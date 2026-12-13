@@ -140,7 +140,7 @@ theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok 
 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  (token s).text ≠ "[" ∧ ∃ name, Path s name t ∧ ResolvedRows scope name.text (tuple || arity > 1) arity rows
+  (token s).text ≠ "[" ∧ ∃ name, Path s name t ∧ ResolvedRows (scope.atSite name.toSite) name.text (tuple || arity > 1) arity rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -157,7 +157,7 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
       simp [bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
       apply exists_congr
       intro name
-      cases env.boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
+      cases (env.atSite name.toSite).boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
       simp only [and_assoc,exists_eq_left']
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by

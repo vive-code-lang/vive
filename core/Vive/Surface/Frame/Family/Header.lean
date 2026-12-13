@@ -100,11 +100,18 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   let tokens ← lexFrame path source 1
   return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
 
+def Scope.atSite (s : Scope) (site : Site) :=
+  if s.sites.isEmpty then s else
+  match s.codes.definition? site with
+  | none => s
+  | some owner => {s with codes := s.codes.inDefinition owner,
+                          fields? := fun n => owner.nominals[n]?.bind s.fields?}
+
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← reference
-      match s.boundRows group.text (tuple || arity > 1) arity with
+      match (s.atSite group.toSite).boundRows group.text (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal arity

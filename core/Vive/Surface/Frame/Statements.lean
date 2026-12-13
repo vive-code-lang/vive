@@ -349,6 +349,10 @@ def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else
     {calls with module? := fun t => sites[t.sourceLine-1]?.bind (·.module? t.sourceColumn)}
 
+def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) (h : Header) :=
+  let codes := CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
+  if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
+
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (tables : Tables := {}) (codes : Codes := {})
@@ -356,12 +360,13 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits
-  let codes := CodeScope.forHeader codes calls.nominals h
+  let localCalls := bodyCalls calls sites
+  let codes := CodeScope.forHeader codes calls.nominals localCalls h
   let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration ⟨body,logical⟩ shapes (bodyCalls calls sites) groupFormals h.headers.defaults.forBody tables codes
+  Frame.lower path file h.declaration ⟨body,logical⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables codes
 
 end Logical
 

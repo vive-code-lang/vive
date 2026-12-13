@@ -461,7 +461,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places tables codes sites = .ok ds ↔
-      let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals h
+      let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals (Frame.Logical.bodyCalls calls sites) h
       ∃ exits tokens, h.exits = .ok exits ∧ Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
         Frame.lower path file h.declaration ⟨tokens,exits⟩ shapes
           (Frame.Logical.bodyCalls calls sites) (groups h places) h.headers.defaults.forBody tables codes = .ok ds := by

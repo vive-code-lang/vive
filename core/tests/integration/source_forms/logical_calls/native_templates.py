@@ -18,6 +18,31 @@ instantiate Pair(caller)
 """, [WORD])
         assert observe(fn, 3) == (10, 17, 27)
 
+    def test_fragment_catalog_origins(self):
+        (self.work / "book.vive").write_text("""static table Rows
+  A 9, B 3
+codes Signal = A=11 B=5
+pub fragment Tally syntax entries syntax tags syntax x syntax y syntax flags
+  static for key n in Rows
+    x += n + Signal::{key}
+  static for key n in entries
+    y += n + tags::{key}
+  static bits := maskof(Signal, B)
+  flags = bits + maskof(tags, A) + Signal.len + tags.len
+""")
+        fn = self.export("""import book (Tally)
+static table Rows
+  A 4, B 7
+codes Signal = A=1 B=2 C=3
+pub fn caller() -> literal supplied flags:word
+  a := 0
+  b := 0
+  expand Tally(Rows, Signal, a, b, flags)
+  return a, b, flags
+""", [])
+        assert observe(fn) == (28, 14, 39)
+        self.check_framed("sourceProgram")
+
     def test_nested_template_call_origins(self):
         (self.work / "weigh.vive").write_text("""fn item_cost(x:word): word
   return x * 11

@@ -97,7 +97,7 @@ def Parts (group : CodeGroup) (args : Array Expr) (child : Fin args.size → Int
 
 def Value (books : DeclarationFamily.BookSource) (args : Array Expr) (child : Fin args.size → Int → Prop) (v : Int) :=
   ∃ book codes group parts, args[0]?.bind catalogName? = some book ∧ books.get = .ok codes ∧
-    codes.group? book.text = some group ∧ Parts group args child parts ∧ Int.ofNat (join parts) = v
+    codes.groupAt? book = some group ∧ Parts group args child parts ∧ Int.ofNat (join parts) = v
 
 theorem value_iff {args : Array Expr} {read : Fin args.size → Except String Int}
     {child : Fin args.size → Int → Prop} (val : ∀ i w, read i = .ok w ↔ child i w) :
@@ -111,7 +111,7 @@ theorem value_iff {args : Array Expr} {read : Fin args.size → Except String In
     intro codes
     apply and_congr_right
     intro _
-    cases codes.group? book.text with
+    cases codes.groupAt? book with
     | none => simp [failAt]
     | some group =>
       simp only [Option.some.injEq,exists_eq_left']

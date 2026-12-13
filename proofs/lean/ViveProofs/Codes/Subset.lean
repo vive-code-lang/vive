@@ -29,11 +29,11 @@ theorem Items.sites (part : Items decl ts ys) : ys.map Token.toSite = ts.map Tok
   induction part <;> simp [token, *]
 
 variable {g : CodeGroup} {codes : Codes} {decl : List String} {f path : String}
-  (group : group? codes f = some g) (model : Group g decl)
+  {key : Token} (group : group? (codes.atSite key.toSite) f = some g) (model : Group g decl)
 include group model
 
 private theorem hit (t : Token) (ok : Interior t) :
-    fragment codes path pre t f t.text = .ok xs ↔ ∃ n, Has decl t.text n ∧ xs = [token t n] := by
+    fragment (codes.atSite key.toSite) path pre t f t.text = .ok xs ↔ ∃ n, Has decl t.text n ∧ xs = [token t n] := by
   simp only [fragment,group,ok.1,ok.2.2,false_and,↓reduceIte,←model.member_iff]
   cases g.byName[t.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
 
@@ -50,8 +50,8 @@ private theorem plain (eq : reference codes sub t ts = none) :
 
 omit group model in
 private theorem named (eq : reference codes sub t ts = some ⟨fam,k,e,.ordinal⟩) :
-    RewriteFrom codes path sub pre (t::ts) (.ok out) ↔ ∃ xs, fragment codes path pre t fam k = .ok xs ∧
-      RewriteFrom codes path (if k == "[" then some fam else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
+    RewriteFrom codes path sub pre (t::ts) (.ok out) ↔ ∃ xs, fragment (atRef codes sub t) path pre t fam k = .ok xs ∧
+      RewriteFrom codes path (if k == "[" then some (fam,t.toSite) else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
   constructor
   · intro h
     cases h with
@@ -60,7 +60,7 @@ private theorem named (eq : reference codes sub t ts = some ⟨fam,k,e,.ordinal�
   · rintro ⟨xs,x,y⟩; exact .named eq x y
 
 theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : end_.text = "]") :
-    RewriteFrom codes path (some f) pre (ts ++ end_::rest) (.ok out) ↔ ∃ ys, Items decl ts ys ∧
+    RewriteFrom codes path (some (f,key.toSite)) pre (ts ++ end_::rest) (.ok out) ↔ ∃ ys, Items decl ts ys ∧
       Rewrite codes path (pre ++ ys ++ [end_]) rest (.ok out) := by
   induction ts generalizing pre with
   | nil =>
@@ -83,7 +83,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep _ tail => exact ⟨_,tail,by simpa [List.append_assoc] using done⟩
         | item not_ => contradiction
     · rw [named (fam:=f) (k:=t.text) (e:=0) (by simp [reference,comma,ok.2.1])]
-      simp only [beq_iff_eq,ok.1,↓reduceIte,List.drop_zero,hit group model t ok,loop]
+      simp only [atRef,Option.elim,beq_iff_eq,ok.1,↓reduceIte,List.drop_zero,hit group model t ok,loop]
       constructor
       · rintro ⟨xs,⟨n,wire,rfl⟩,ys,part,done⟩
         exact ⟨_,.item comma wire part,by simpa [List.append_assoc] using done⟩
@@ -92,7 +92,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep eq => contradiction
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
-theorem expand_iff (key : Token) (name : key.text = f) (simple : CodeLabel.joined? f codes = none)
+theorem expand_iff (name : key.text = f) (simple : CodeLabel.joined? f (codes.atSite key.toSite) = none)
     (start : pre.getLast?.any (·.text == "in")) (a b opening end_ : Token)
     (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
@@ -100,15 +100,15 @@ theorem expand_iff (key : Token) (name : key.text = f) (simple : CodeLabel.joine
     ∃ ys, Items decl ts ys ∧ Rewrite codes path (pre ++ [{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   unfold Rewrite
   have marker : Vive.Identifier.valid "[" = false := by decide
-  rw [named (fam:=f) (k:="[") (e:=3) (by simp [reference,label,name,simple,left,right,opened,marker])]
-  simp only [fragment,group,start,and_self,↓reduceIte,Except.ok.injEq,beq_self_eq_true,List.drop_succ_cons,List.drop_zero]
+  rw [named (fam:=f) (k:="[") (e:=3) (by simp [reference,atRef,label,name,simple,left,right,opened,marker])]
+  simp only [atRef,Option.elim,fragment,group,start,and_self,↓reduceIte,Except.ok.injEq,beq_self_eq_true,List.drop_succ_cons,List.drop_zero]
   simp only [items_iff group model ts body close,exists_eq_left']
 
 omit group model in
 /-- Actual reader result for a qualified subset starting with
     the membership keyword. The rest resumes in the ordinary scope. -/
 theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
-    (declared : Codes.add prior d = .ok codes) (keyword key a b opening end_ : Token)
+    (keyword key a b opening end_ : Token) (declared : Codes.add prior d = .ok (codes.atSite key.toSite))
     (use_ : keyword.text = "in") (name : key.text = f)
     (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
@@ -126,7 +126,7 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
   unfold Rewrite
   rw [plain (by simp [reference,label,use_,name,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
-  exact expand_iff (pre:=[keyword]) scope model key name (unjoinedLabel valid) (by simp [use_]) a b opening end_ left right opened close body
+  exact expand_iff (pre:=[keyword]) scope model name (unjoinedLabel valid) (by simp [use_]) a b opening end_ left right opened close body
 
 end Subset
 

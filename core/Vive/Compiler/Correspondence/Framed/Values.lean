@@ -59,7 +59,7 @@ private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String)
 private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Read String := do
   let book :: members := terms | throw "missing mask family"
   let some name := Surface.Frame.catalogName? book.term | throw "expected a mask family"
-  let some group := (← read).source.environment.codes.group? name.text | throw "unknown mask family"
+  let some group := (← read).source.environment.codes.groupAt? name | throw "unknown mask family"
   let literal := fun (s : Site) (n : Nat) => scalar (.literalAt s n) fun d => put s d (toString n)
   let bit := fun (n : Nat) => do
     unless n < 64 do throw "mask bit is out of range"
@@ -234,7 +234,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     | [arg] => return ← fieldName token.toSite arg.term dst
     | [family,tag] =>
       let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
-      return ← codeName token.toSite book.text (← tag.wordInput) dst
+      return ← codeName token.toSite book (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
   if let some (ty,kind) ← bitsConstructor? token.text then
     let [arg] := args | throw "expected one bit payload"

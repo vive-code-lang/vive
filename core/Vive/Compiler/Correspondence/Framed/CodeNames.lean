@@ -91,8 +91,8 @@ private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Read U
   goto s loop_
   mark s hit
 
-def codeName (s : Site) (book tag : String) (target : Option String) : Read String := do
-  let some g := (← read).source.environment.codes.group? book | throw "unknown code family"
+def codeName (s : Site) (book : Surface.Token) (tag : String) (target : Option String) : Read String := do
+  let some g := (← read).source.environment.codes.groupAt? book | throw "unknown code family"
   if let some text := g.spelling? tag then return ← namedLiteral s text target
   let (index,pool) := g.spellings
   let dst ← result target "bytes"

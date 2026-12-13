@@ -49,7 +49,8 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
   let rows := fun n => if importsOnly && ns.own.tables.contains n then none else
     ns.tables[n]?.bind fun id => index.get.namedRows? id
   {indirect := if ns.codes.isEmpty then none else some group,
-   inheritedRows? := rows, provider? := fun id => index.get.group? id}
+   inheritedRows? := rows, provider? := fun id => index.get.group? id,
+   providerRows? := fun id => index.get.namedRows? id}
 
 def readCatalog (file src : String) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=

@@ -5,7 +5,7 @@ namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
-open Vive.Surface (Token failAt)
+open Vive.Surface (Site Token failAt)
 
 /-- A family path precedes both colons and the selected member. -/
 @[simp] def writtenLabel (name : String) (extra : Nat) : List Token → Option CodeLabel
@@ -23,10 +23,15 @@ def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
       return {ref with read := term, extra := ref.extra + 2}
   return ref
 
-def reference (codes : Codes) (subset : Option String) (t : Token) (tail : List Token) :=
+/-- Every item of a subset uses the family's site, even for a
+    forwarded item with a different lexical origin. -/
+def atRef (codes : Codes) (subset : Option (String × Site)) (t : Token) :=
+  codes.atSite (subset.elim t.toSite Prod.snd)
+
+def reference (codes : Codes) (subset : Option (String × Site)) (t : Token) (tail : List Token) :=
   match subset with
-  | none => label codes t tail
-  | some family =>
+  | none => label (atRef codes subset t) t tail
+  | some (family,_) =>
     if t.text == "," || t.text == "]" then none else some ⟨family,t.text,0,.ordinal⟩
 
 def token (source : Token) (n : Nat) := {source with text := toString n}
@@ -119,15 +124,15 @@ theorem expansion {family : String} (out : Array Token) :
 
 /-- The scanner preserves the full output prefix and pinpoints the first error. -/
 inductive RewriteCells (reader : Option ColumnReader) (codes : Codes) (path : String) :
-    Option String → List Token → List Token → Except String (List Token) → Prop
+    Option (String × Site) → List Token → List Token → Except String (List Token) → Prop
   | done : RewriteCells reader codes path subset pre [] (.ok pre)
   | plain (h : reference codes subset t tail = none)
       (next : RewriteCells reader codes path (if t.text == "]" then none else subset) (pre ++ [t]) tail result) :
       RewriteCells reader codes path subset pre (t::tail) result
-  | named (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (found : fragment codes path pre t f m mask reader = .ok xs)
-      (next : RewriteCells reader codes path (if m == "[" then some f else subset) (pre ++ xs) (tail.drop extra) result) :
+  | named (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (found : fragment (atRef codes subset t) path pre t f m mask reader = .ok xs)
+      (next : RewriteCells reader codes path (if m == "[" then some (f,t.toSite) else subset) (pre ++ xs) (tail.drop extra) result) :
       RewriteCells reader codes path subset pre (t::tail) result
-  | invalid (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (bad : fragment codes path pre t f m mask reader = .error e) :
+  | invalid (h : reference codes subset t tail = some ⟨f,m,extra,mask⟩) (bad : fragment (atRef codes subset t) path pre t f m mask reader = .error e) :
       RewriteCells reader codes path subset pre (t::tail) (.error e)
 
 abbrev RewriteFrom := RewriteCells none
@@ -164,7 +169,7 @@ theorem RewriteCells.unique (a : RewriteCells reader codes path subset pre ts r)
       cases Except.error.inj (bad.symm.trans other)
       rfl
 
-private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option String) (acc : Array Token) :
+private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : Nat) (subset : Option (String × Site)) (acc : Array Token) :
     RewriteCells reader codes path subset acc.toList (ts.toList.drop i) ((Codes.resolveWith.go codes path ts reader i subset acc).map Array.toList) := by
   rw [Codes.resolveWith.go]
   by_cases inside : i < ts.size
@@ -182,15 +187,17 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
     | some triple =>
       obtain ⟨f,m,extra,mode⟩ := triple
       dsimp only
-      have shape := expansion (reader:=reader) (codes := codes) (path := path) (t := ts[i]) (family := f) (name := m) (mask := mode) acc
-      cases read : codes.expand path acc ts[i] f m mode reader <;> cases part : fragment codes path acc.toList ts[i] f m mode reader <;>
+      let context := atRef codes subset ts[i]
+      rw [show codes.atSite (subset.elim ts[i].toSite Prod.snd) = context from rfl]
+      have shape := expansion (reader:=reader) (codes := context) (path := path) (t := ts[i]) (family := f) (name := m) (mask := mode) acc
+      cases read : context.expand path acc ts[i] f m mode reader <;> cases part : fragment context path acc.toList ts[i] f m mode reader <;>
           simp [read,part,Except.map] at shape
       · cases shape
         exact RewriteCells.invalid h part
       · rename_i next piece
-        change RewriteCells reader codes path _ _ _ ((Codes.resolveWith.go codes path ts reader (i+1+extra) (if m == "[" then some f else subset) next).map Array.toList)
+        change RewriteCells reader codes path _ _ _ ((Codes.resolveWith.go codes path ts reader (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next).map Array.toList)
         apply RewriteCells.named h part
-        simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some f else subset) next
+        simpa [shape,tail] using process codes path ts (i+1+extra) (if m == "[" then some (f,ts[i].toSite) else subset) next
   · rw [dif_neg inside, List.drop_eq_nil_of_le (as := ts.toList) (Nat.le_of_not_gt inside)]
     exact .done
 termination_by ts.size - i
