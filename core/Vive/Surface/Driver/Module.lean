@@ -55,7 +55,7 @@ def FileRequest.read (name : String) (r : Json) (rootOnly := false) : IO FileReq
   let mut text? := direct <|> files[path.toString]? <|> files[absolute.toString]? <|> files[entry.toString]?
   let mut buffers := {}
   for (key,edit) in files do
-    let target ← ModuleGraph.overlayPath (dir / key)
+    let target ← ModuleGraph.overlayPath (dir / key) dir
     if target != entry then buffers := buffers.insert target.toString edit
     else if text?.isNone && path == requested then text? := some edit
   let text ← text?.elim (Source.Snapshot.fetch path {} none) pure

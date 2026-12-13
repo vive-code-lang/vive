@@ -17,13 +17,15 @@ structure ResolvedFile where
 def ResolvedFile.record (r : ResolvedFile) (aliases : Array (String × String)) (selected := r.path) :=
   r.redirects.foldl (fun acc name => acc.push (name,selected)) aliases
 
-/-- A proposed file may not exist yet; resolve its existing ancestors to enforce the entry directory. -/
-partial def overlayPath (path : FilePath) : IO FilePath := do
+/-- Find a proposed file through its existing ancestors. Sibling edits
+    can reuse the entry's resolved parent when the leaf does not exist. -/
+partial def overlayPath (path : FilePath) (resolvedDir? : Option FilePath := none) : IO FilePath := do
+  if resolvedDir? == some path then return path
   if ← path.pathExists then return ← IO.FS.realPath path
   let some p := path.parent | return path
   let some n := path.fileName | return path
   if p == path then return path
-  return (← overlayPath p) / n
+  return (← overlayPath p resolvedDir?) / n
 
 /-- Source checkouts and the installed wheel each have one standard library. -/
 def library : IO FilePath := do
