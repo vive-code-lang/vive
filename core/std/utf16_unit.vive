@@ -4,9 +4,17 @@ pub opaque record Utf16Unit low high:u8
 places: word
 namespace utf16
   pub fn unit_from_word val value -> unit:Utf16Unit
-    return Utf16Unit(u8(value & 255)?, u8(value >> 8)?)
+    let low high:u8
+    hi := value >> 8
+    lo := value & 255
+    u8.from_word high hi ?
+    u8.from_word low lo ?
+    pack unit ..
 
   pub fn unit_value unit:Utf16Unit -> value => unit_read(&unit)?
 
   pub fn unit_read unit:&Utf16Unit -> value
-    return (word(unit.high) <<% 8) | word(unit.low)
+    let lo hi
+    u8.to_word lo unit.low
+    u8.to_word hi unit.high
+    return hi <<% 8 | lo

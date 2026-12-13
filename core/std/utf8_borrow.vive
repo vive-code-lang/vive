@@ -8,25 +8,32 @@ signature View data:bytes ..view:BorrowedStr@data
 
 pub fn utf8_from_bytes data:bytes -> view:BorrowedStr@data ! valid error:word
   invoke utf8_validate data .. ?
-  return BorrowedStr(0, move valid)
+  first := 0
+  pack view first valid
 
 namespace utf8_borrow
   arithmetic wrapping
   pub fn len ..View -> size => stop - first
-  pub fn is_empty ..View -> empty => first == stop
+  pub fn is_empty ..View -> empty => stop - first == 0
+
+  fn boundary data:bytes first stop pos -> result
+    if pos == first || pos == stop return 1
+    return (word(data[pos]) & 192) != 128
 
   pub fn is_char_boundary ..View index -> result
-    if index > stop - first return 0
-    if index == 0 || index == stop - first return 1
-    return (word(data[first + index]) & 192) != 128
+    if index <= stop - first return boundary(.., first + index)?
+    return 0
 
   pub fn byte ..View index -> byte
     guard index < stop - first
     return word(data[first + index])
 
   pub fn get ..View lo hi -> part:BorrowedStr@data
-    guard lo <= hi, is_char_boundary(.., lo)? != 0, is_char_boundary(.., hi)? != 0
-    return BorrowedStr(first + lo, first + hi)
+    guard lo <= hi, hi <= stop - first
+    start := first + lo
+    end := first + hi
+    guard boundary(.., start)? != 0, boundary(.., end)? != 0
+    return BorrowedStr(start, end)
 
   pub fn split_at_checked ..View mid -> left right:BorrowedStr@data
     guard is_char_boundary(.., mid)? != 0

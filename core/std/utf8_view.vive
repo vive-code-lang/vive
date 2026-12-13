@@ -22,7 +22,7 @@ signature Pattern pattern needle
 namespace utf8
   pub fn as_str text -> view => Utf8Str(0, string_len(text)?)
   pub fn str_len ..Text -> size => stop -% first
-  pub fn str_is_empty ..Text -> empty => first == stop
+  pub fn str_is_empty ..Text -> empty => stop -% first == 0
 
 # Both views retain their own source and positions. Suffix matching computes
 # its start only after checking that the pattern fits.
@@ -42,8 +42,7 @@ namespace
   arithmetic wrapping
   pub fn utf8_str_is_char_boundary ..Text index -> result
     size := stop - first
-    if index > size return 0
-    if index == 0 || index == size return 1
+    if index >= size return index == size
     return utf8_string_is_char_boundary(text, first + index)?
 
   fn find_octets ..Text val wanted second width reverse -> at
@@ -116,10 +115,12 @@ namespace utf8
     guard lo <= hi, hi <= size
     start := first + lo
     end := first + hi
-    if lo != 0 && lo != size
+    if lo != 0
+      guard lo != size else build
       guard string_is_char_boundary(text, start)? != 0
     if hi != size && hi != lo
       guard string_is_char_boundary(text, end)? != 0
+    build:
     return Utf8Str(start, end)
 
 namespace

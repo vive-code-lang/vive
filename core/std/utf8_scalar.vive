@@ -6,7 +6,9 @@ places scalar:Utf8Scalar
 
 namespace utf8_scalar
   pub fn from_word val value -> scalar
-    guard value < 0x110000, !(value in 0xd800..0xe000)
+    guard value <= 0x10ffff
+    if value >= 0xd800
+      guard value > 0xdfff
     return Utf8Scalar(value)
 
   pub fn value scalar -> value => scalar.value
@@ -18,14 +20,14 @@ namespace utf8_scalar
     last := code & 63
     lead := code >> 6
     if code < 2048
-      return 0xc080000000000000 | (lead <<% 56) | (last <<% 48), 2
+      return (lead <<% 56) | (last <<% 48) | 0xc080000000000000, 2
     middle := lead & 63
     lead >>= 6
     if code < 65536
-      return 0xe080800000000000 | (lead <<% 56) | (middle <<% 48) | (last <<% 40), 3
+      return (lead <<% 56) | (middle <<% 48) | (last <<% 40) | 0xe080800000000000, 3
     second := lead & 63
     lead >>= 6
-    return 0xf080808000000000 | (lead <<% 56) | (second <<% 48) | (middle <<% 40) | (last <<% 32), 4
+    return (lead <<% 56) | (second <<% 48) | (middle <<% 40) | (last <<% 32) | 0xf080808000000000, 4
 
   # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
   # nonbreaking spaces. The narrower ASCII predicate has a different set.
@@ -33,4 +35,5 @@ namespace utf8_scalar
     code := scalar.value
     if code < 128 return code == 32 || code -% 9 < 5
     if code < 0x2000 return code in [0x85, 0xa0, 0x1680]
-    return code <= 0x200a || code -% 0x2028 < 2 || code in [0x202f, 0x205f, 0x3000]
+    if code > 0x200a && code -% 0x2028 >= 2 return code in [0x202f, 0x205f, 0x3000]
+    return 1
