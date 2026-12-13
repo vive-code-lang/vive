@@ -136,7 +136,7 @@ def main():
             assert result.returncode == 1 and why in result.stderr, result.stderr
         # A plain provider receives a copy. A callback can edit the original state.
         source = """pub record Item repr C x:u32 derive copy forget
-fn bump(item:Item) -> count:word
+fn bump(edit item:Item) -> count:word
   item.x = 9
   return word(item.x)
 extern c noescape fn visit(item:Item) -> count:word = host_visit

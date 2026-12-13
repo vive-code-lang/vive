@@ -198,7 +198,7 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
   unless retained d context && retained target receiver do
     throw "a scoped callback must retain its context on both exits"
   if d.requiredReadOnly.contains 0 && !target.requiredReadOnly.contains 0 && !(context.ty matches .ref _) then
-    throw "the callback requires an edit context"
+    throw s!"the callback requires an edit context. Declare 'edit {context.name}' in '{d.sourceName}'."
   if d.callbackLoans then
     let loans := d.callbackWidth - 1
     unless d.callbackPrefix <= d.args.length && loans <= args.length do throw "missing callback loan"

@@ -80,6 +80,6 @@ def review (ctx : Forwarding p) (q : CheckedProc) (i : Nat) (used := candidates 
     (used := candidates ctx q) : Result Unit := do
   if input.ty.owns then
     if let some cause := review ctx q i used then
-      throw s!"{input.location.getD q.decl.location}: input '{input.name}' requires edit. {cause} Declare 'edit {input.name}' to update the caller's place."
+      throw s!"{input.location.getD q.decl.location}: input '{input.name}' requires edit. {cause} Declare 'edit {input.name}' to update the caller's place. If the type permits copying, use 'val {input.name}' to work on a copy."
 
 end Vive.Core.StorageInputs
