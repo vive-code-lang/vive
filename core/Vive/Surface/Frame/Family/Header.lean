@@ -164,11 +164,12 @@ def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
 def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   let first ← peek
   let width := rangeWidth scope (← get)
-  unless first.text == ".." || explicitRange first (← peekAt width) do return ← table scope tuple arity
-  let lo ← if first.text == ".." then pure 0 else rangeBound scope "start"
+  unless rangeMark first || explicitRange first (← peekAt width) do return ← table scope tuple arity
+  let lo ← if rangeMark first then pure 0 else rangeBound scope "start"
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"
-  return rangeRows lo (← rangeBound scope "limit")
+  let hi ← rangeBound scope "limit"
+  return rangeRows lo (hi + (dots.text == "..=").toNat)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
 def loopHead (joined splice : Bool) : Parse Binders := do

@@ -2342,14 +2342,16 @@ change to `cursor` between two uses changes which row the second selects.
 
 A static range such as `static for i in 1..4` binds one name to
 the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
-the lower bound defaults to zero and the upper bound is exclusive.
+the lower bound defaults to zero. `..` excludes the upper bound.
+`..=` includes it, even when it is the largest word.
 Either bound can be an integer, a static binding, a code such as
 `Span::First`, a property such as `Color.len`, or an expression such as
 `(width / 2)`. The bounds read the enclosing scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
 rules of a static initializer. For example, `static for i in 1..Color.len`
 skips ordinal zero, regardless of the family's assigned integers.
-A start at or above the limit produces no rows. In
+A start above the limit produces no rows. At equal endpoints,
+`..` gives zero rows and `..=` gives one. In
 `static for pos, i in 1..4`, the row position `pos` still starts at zero.
 The same selection works in declaration loops and `static expand`.
 
