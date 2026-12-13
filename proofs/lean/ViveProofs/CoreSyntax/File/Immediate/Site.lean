@@ -118,7 +118,7 @@ theorem Published.stable (pub : Published env line d) (ok : StableTag k) (tag : 
   | @indexed p ext sig =>
     obtain ⟨key,member,head⟩ := ext
     have first : (annotated line p).words.head? = some key := head
-    have keep := Names.kind (d := annotated line p) env rfl first (List.mem_cons_of_mem _ member)
+    have keep := Names.signatureTag (d := annotated line p) env rfl first
     cases Option.some.inj (keep.symm.trans tag)
     exact (ok.2 member).elim
 

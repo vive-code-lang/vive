@@ -266,6 +266,17 @@ pub bytefields Header 3 tail:u16be@1
             self.assertEqual(visible['aliases']['Words']['resolved']['kind'], 'bytes<w.P>')
             self.assertEqual(context.inspect(path, 'key')['aliases'], visible['aliases'])
 
+    def test_raw_vacancy_spellings_publish_the_same_frame(self):
+        def api(place):
+            source = (f'pub proc bump in x:word {place} ok x:word y:word err -\n'
+                      '  add y x 7\n  return ok\nend\n')
+            return request('api', path='bump.vive', source=source)
+
+        vacant = api('y')
+        self.assertEqual(api('y:vacant'), vacant)
+        self.assertEqual(api('y?:vacant'), vacant)
+        self.assertNotEqual(api('y?:word')['fingerprint'], vacant['fingerprint'])
+
     def test_module_identity_keeps_positional_input_order(self):
         both = 'pub fn difference(x y:word):word => x - y\n'
         one = 'pub fn next(x:word):word => x + 1\n'

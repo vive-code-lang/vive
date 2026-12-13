@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Syntax
+import Vive.Source.Procedure
 
 namespace Vive.Surface
 
@@ -16,7 +16,7 @@ def GeneratedHelpers.add (scope : String) (state : GeneratedHelpers × Array Sou
   if let some name := name? then
     let key := (scope,name)
     if let some first := seen[key]? then
-      if first.header.words == d.header.words && first.body.map (·.words) == d.body.map (·.words) then
+      if first.headerWords == d.headerWords && first.body.map (·.words) == d.body.map (·.words) then
         return state
     else return (seen.insert key d,result.push d)
   return (seen,result.push d)

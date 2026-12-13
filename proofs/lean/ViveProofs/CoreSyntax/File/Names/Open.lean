@@ -47,7 +47,7 @@ private theorem external {base : Declaration} (types : TypeNames) (p : Procedure
   have mark : ({base with procedure := some p} : Declaration).words.head? = some k := by
     change base.words.head? = some k
     simp [w]
-  have known := kind (d := {base with procedure := some p}) types rfl mark (List.mem_cons_of_mem _ kw)
+  have known := signatureTag (d := {base with procedure := some p}) types rfl mark
   intro has
   have h := has.head
   simp only [known,Option.some.injEq] at h
@@ -76,7 +76,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     intro _ hit _
     cases Option.some.inj hit
     refine .inl ⟨?_,annotated line p,⟨p,rfl,(Header.declared_iff rfl).mp parsed⟩,rfl⟩
-    exact kind (d := annotated line p) types rfl proc (by simp)
+    exact signatureTag (d := annotated line p) types rfl proc
   case h_4 =>
     rename_i n fs words
     have frame : FrameBlock base := ⟨n,fs,words⟩
@@ -94,7 +94,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     refine ⟨?_,fun _ mem _ => mem⟩
     intro _ hit proc
     cases Option.some.inj hit
-    have key := signatureTag (d := {base with procedure := some p}) types rfl (k := "asm") (congrArg List.head? words) (by simp)
+    have key := signatureTag (d := {base with procedure := some p}) types rfl (k := "asm") (congrArg List.head? words)
     have tag := proc.head
     rw [key] at tag
     simp at tag

@@ -31,9 +31,9 @@ def access (exported : Bool) : Parse (List String) := do
   return []
 
 def sourceDeclaration (file : Option String) (site : Token) (vis : List String) (n : String)
-    (cold : Bool) (words : List String) (frame : Source.Signature) : Source.Declaration :=
+    (cold : Bool) (frame : Source.Signature) : Source.Declaration :=
   let pre := vis ++ ["proc",n] ++ (if cold then ["cold"] else [])
-  {header := ⟨site.line,pre ++ words,file,site.column⟩,procedure := some ⟨n,frame,cold⟩}
+  {header := ⟨site.line,pre,file,site.column⟩,procedure := some ⟨n,frame,cold⟩}
 
 def stateClause (kw : String) : Parse (List String) := do
   if (← Surface.peekAt 1).text == "{" then return ["="]
@@ -55,7 +55,7 @@ def physicalHeader (file : Option String) (site : Token) (vis : List String) (n 
   Surface.expect "<eof>"
   let frame ← liftM <| Source.Signature.parse words
   let frame := {frame with spawn?}
-  return {declaration := sourceDeclaration file site vis n cold frame.render frame,
+  return {declaration := sourceDeclaration file site vis n cold frame,
           masked, inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
@@ -70,7 +70,7 @@ def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis :
     (cold : Bool) : Parse Header := do
   schema.validate site
   let frame := schema.enrich schema.frame
-  return {declaration := sourceDeclaration file site vis n cold frame.render frame,
+  return {declaration := sourceDeclaration file site vis n cold frame,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 
 def checkKind (kind : Token) (physical : Bool) : Parse Unit := do

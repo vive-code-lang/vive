@@ -174,7 +174,11 @@ A mask header marks each vacant slot by suffix. For example, `(val x:word, low? 
 
 The [`api` query](../BUILDING.md#call-the-frontend-from-a-tool) of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute
-to the module fingerprint. Typed groups expand to individual slots.
+to the module fingerprint. The query derives the frame from the resolved
+signature. In a raw `in` clause, `dst`, `dst:vacant` and `dst?:vacant`
+all denote the same untyped vacant slot. They publish `dst?:vacant` and
+give the same fingerprint. A typed slot such as `dst?:word` retains its
+declared type. Typed groups of ordinary places expand to individual slots.
 
 For a logical function, `frame` retains access modes, public group
 labels and both physical exits. The `logical` object gives any integer

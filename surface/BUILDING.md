@@ -401,6 +401,11 @@ file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
 [File query example](README.md#find-how-to-call-a-procedure)
 
+In the frame profile, `parse` and `api` both print the resolved
+physical access modes and vacancy markers. For example, a bare `dst`
+in a raw `in` clause appears as `dst?:vacant`.
+[Physical frames and fingerprints](spec/SPEC.md#physical-frame-procedures)
+
 A whole-module `api` includes the public symbols and values in `codes`,
 ordered interface methods in `protocols` and table dimensions. In the
 [status facade](../core/tests/integration/compatibility/1.0/status_api.vive),

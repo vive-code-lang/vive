@@ -244,13 +244,8 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
-    let (before,after) := words.span (fun w => w != "in" && w != "(")
-    let slot := match resolved with
-      | none => types.procedureSlot
-      | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w
-    let header := {d.header with content := .text (before ++ after.map slot)}
     let frame := mapFrame p.frame types.resolve types.procedureSlot resolved
-    return {d with header,procedure := some {p with frame}}
+    return {d with procedure := some {p with frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw

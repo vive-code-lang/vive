@@ -116,12 +116,12 @@ private def physicalModule (root : Source.Module) (program : Core.Program) (boun
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
     let inferred := (locals[Source.Targets.name p.name]?).elim [] fun q => inferredLoanTypes p.frame q.args
-    if inferred.isEmpty then return if p.frame.hasAccessModes then d.writeFrame p.frame else d
+    if inferred.isEmpty then return d
     let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
     let entry := p.frame.entry.map fun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
-    return d.writeFrame {p.frame with entry}
+    return d.withFrame {p.frame with entry}
   return ⟨{root with declarations},locals,imported,retainSource⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from

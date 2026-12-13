@@ -98,7 +98,7 @@ private theorem core_retained (bound : (b : CoreBody).bind h = .ok raw)
         split at done
         · cases done; exact ⟨site,p,has⟩
         · cases done
-          exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.writeFrame,has]⟩
+          exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.withFrame,has]⟩
   · cases bound
 
 private theorem retained {flag : Bool} {core : Option CoreBody}

@@ -118,7 +118,7 @@ private def openDispatch (calls : Callables) (d : Source.Declaration) (receiver 
     rows := rows.push (member :: fields)
     let worker := calls.freshWorker ("_indirect_" ++ Identifier.component receiver ++ "_" ++ Identifier.component member)
     let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]
-    let header := ["private","extern","vtable","noescape","proc",worker,"=",member] ++ proc.frameWords
+    let header := ["private","extern","vtable","noescape","proc",worker,"=",member]
     methods := methods.push {proc with header := {proc.header with content := .text header}}
     methods := methods.push (binding d.header method types worker)
   let vis := if d.isPrivate then ["private"] else []

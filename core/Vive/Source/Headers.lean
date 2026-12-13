@@ -204,7 +204,7 @@ def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Fram
   if localName.isNone && roles.inputPaths?.isNone then return h
   let labels := inputLabels frame.logical
   let labels := localName.elim labels (labels.insert Frame.anonymousResult)
-  let d := d.writeFrame (frame.relabel fun n => labels.getD n n)
+  let d := d.withFrame (frame.relabel fun n => labels.getD n n)
   return {h with declaration := {d with sourceSlots := labels.toList.map Prod.swap}}
 
 def Context.header (ctx : Context) (s : Scope) (r : Row) := do

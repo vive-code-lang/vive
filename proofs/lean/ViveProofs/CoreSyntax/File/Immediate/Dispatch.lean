@@ -52,7 +52,7 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
     refine ⟨?_,fun _ mem => .inl mem⟩
     intro d hit
     cases Option.some.inj hit
-    have key := Names.signatureTag (d := {base with procedure := some p}) env rfl (congrArg List.head? words) (by simp)
+    have key := Names.signatureTag (d := {base with procedure := some p}) env rfl (congrArg List.head? words)
     exact ⟨_,by simp,key⟩
   case h_4 =>
     rename_i name fields words

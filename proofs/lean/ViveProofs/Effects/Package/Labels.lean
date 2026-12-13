@@ -38,7 +38,7 @@ theorem public_frame (d : Declaration) (decl : d.procedure = some p)
     d.publicLabels.procedure = some {p with
       frame := p.frame.relabel
         (fun n => (Std.HashMap.ofList d.sourceSlots).getD n n)} := by
-  simp [Declaration.publicLabels,Declaration.writeFrame,Id.run,decl,aliases]
+  simp [Declaration.publicLabels,Declaration.withFrame,Id.run,decl,aliases]
 
 /-- Native operands use the same qualified labels as named arguments.
     The relabeling preserves access and both ordered exits. -/

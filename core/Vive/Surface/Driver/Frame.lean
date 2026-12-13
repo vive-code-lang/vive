@@ -23,7 +23,7 @@ def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   let m ← IO.ofExcept <| (files.moduleAt origin source).mapError (Compiler.Diagnostic.file files)
   let name := moduleName files path
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
-    json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
+    json [("words",toJson d.headerWords),("body",toJson (d.body.map (·.words)))])]
 
 private def publicPosition (m : Source.Module) (name : String) (pos? : Option Nat) : Except String Nat := do
   let some pos := pos? |
@@ -63,13 +63,11 @@ private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
     transfer reuses a slot, those masks alone cannot identify the results. -/
 private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source.Declaration) : Json := Id.run do
   let p := d.procedure.get!
-  let describe := fun (words : List String) => json [("name",name),("frame",toJson words)]
-  if p.frame.logical.isNone then return describe (types.declaration d).frameWords
   let sig := if types.isEmpty then p.frame else (types.shadow p.name).signature p.frame
   let paths := Source.inputLabels sig.logical
   let sig := if paths.isEmpty then sig else sig.relabel (fun n => paths.getD n n)
-  let caller := sig.logical.get!
-  let frame := describe (d.frameWords (some sig))
+  let frame := json [("name",name),("frame",toJson (d.frameWords sig))]
+  let some caller := sig.logical | return frame
   let mut logical := json []
   if !caller.consumed.names.isEmpty then
     logical := json [("take",toJson caller.consumed.names), ("success",toJson caller.success),

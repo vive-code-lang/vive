@@ -69,7 +69,7 @@ inductive Physical (file : Option String) (site : Token) (vis : List String) (na
   | declared (entry : Layout masked s words w)
       (auth : Authority w a z) (end_ : (token z).text = "<eof>") (sig : CoreSyntax.Header.Frame words f) :
       Physical file site vis name cold masked s
-        { declaration := sourceDeclaration file site vis name cold ({f with spawn? := a} : Signature).render {f with spawn? := a},
+        { declaration := sourceDeclaration file site vis name cold {f with spawn? := a},
           outputs := [], failure := [], inputs := [], expression := #[], masked } (advance z)
 
 theorem physical_iff : Reads (physicalHeader file site vis name cold masked) s h t ↔
@@ -113,7 +113,7 @@ theorem Tail.span (h : Tail s expr t) : Span s t := by cases h <;> exact .advanc
 def assembly (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
     (d : PlaceTypes) (ps : Ports) (frame : Signature) (expr : Array Token) : Header :=
   let frame := (ps.schema d).enrich frame
-  {declaration := sourceDeclaration file site vis name cold frame.render frame,
+  {declaration := sourceDeclaration file site vis name cold frame,
    inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
    failure := ps.failure.map Prod.fst, expression := expr}
 

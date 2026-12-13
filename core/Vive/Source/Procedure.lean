@@ -143,19 +143,21 @@ private def frameParts (d : Declaration) : List String × List String :=
     | _ => tail
   raw.span (fun w => w == "cold" || w == "deadlock_free")
 
-/-- Canonical physical spelling for API fingerprints and forwarding workers. -/
-def Declaration.frameWords (d : Declaration) (projected : Option Signature := none) : List String :=
-  let (flags,entry) := frameParts d
-  let frame := projected <|> if entry.head? == some "(" || d.words.head? == some "map"
-    then some d.procedure.get!.frame else none
-  flags ++ frame.elim entry (·.render (physical := true))
+/-- Canonical physical spelling for API fingerprints. -/
+def Declaration.frameWords (d : Declaration) (frame : Signature) : List String :=
+  (frameParts d).1 ++ frame.render (physical := true)
 
-/-- Print the checked frame, keeping procedure modifiers and native bindings. -/
-def Declaration.writeFrame (d : Declaration) (frame : Signature) : Declaration :=
+/-- Print the resolved frame with the original modifiers and provider.
+    A map row describes a loop and has no frame operands to replace. -/
+def Declaration.headerWords (d : Declaration) : List String := Id.run do
   let words := d.header.words
+  let some p := d.procedure | return words
+  if d.words.head? == some "map" then return words
   let pre := words.take (words.length - (frameParts d).2.length)
-  { d with header := {d.header with content := .text (pre ++ frame.render (physical := true))}
-           procedure := d.procedure.map fun p => {p with frame} }
+  return pre ++ p.frame.render (physical := true)
+
+def Declaration.withFrame (d : Declaration) (frame : Signature) : Declaration :=
+  {d with procedure := d.procedure.map fun p => {p with frame}}
 
 /-- The implementation was checked with its local place names. Publish
     the declaration's labels on the resolved frame in the client header. -/
@@ -163,12 +165,10 @@ def Declaration.publicLabels (d : Declaration) : Declaration := Id.run do
   if d.sourceSlots.isEmpty then return d
   let some proc := d.procedure | return d
   let names := Std.HashMap.ofList d.sourceSlots
-  return d.writeFrame (proc.frame.relabel fun n => names.getD n n)
+  return d.withFrame (proc.frame.relabel fun n => names.getD n n)
 
-/-- Reconstruct the physical contract for a generated logical worker. The
-    structured signature keeps logical modes and ordered results as well. -/
+/-- Generated workers store their signature once, including modes and ordered results. -/
 def Declaration.worker (site : Line) (name : String) (sig : Signature) (body : Array Line) : Declaration :=
-  let words := ["private","proc",name] ++ sig.render
-  {header := {site with content := .text words}, body, procedure := some ⟨name,sig,false⟩}
+  {header := {site with content := .text ["private","proc",name]}, body, procedure := some ⟨name,sig,false⟩}
 
 end Vive.Source

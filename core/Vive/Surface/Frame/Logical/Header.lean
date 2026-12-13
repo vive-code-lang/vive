@@ -260,7 +260,7 @@ def Header.withResultType (h : Header) (ty : String) : Header :=
   let entry := frame.entry.map fun
     | .slot f => if f.name == anonymousResult then Source.Field.slot {f with type := some ty} else .slot f
     | field => field
-  {h with outputs := [{name := anonymousResult,ty}], declaration := h.declaration.writeFrame {frame with entry}}
+  {h with outputs := [{name := anonymousResult,ty}], declaration := h.declaration.withFrame {frame with entry}}
 
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do
   let some provider := p.provider | do
