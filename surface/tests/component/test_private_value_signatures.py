@@ -64,11 +64,12 @@ fn relay(n:Digit) => Dark.Hit(n)
 pub fn dark(n:Digit):Digit
   match relay(n)?
     Hit(x) => return x
-fn choose(n:Digit) => Option.Some<Digit>(n)
+type Maybe = Option<Digit>
+fn choose(n:Digit) => if n == 0 then Maybe.None() else Option.Some<Digit>(n)
 pub fn some(n:Digit):Digit
   match choose(n)?
     Some(x) => return x
-    None => return 0
+    None => return 9
 """
 
 
@@ -119,9 +120,9 @@ class PrivateValueSignatures(unittest.TestCase):
 
     def test_qualified_tags_determine_local_and_imported_results(self):
         check_probes(self.source(TAGS), [Probe('dark', [Word], Word, [(7, 7)]),
-                                         Probe('some', [Word], Word, [(5, 5)])])
+                                         Probe('some', [Word], Word, [(0, 9), (5, 5)])])
         self.refuses(TAGS.replace('relay(n:Digit) =>', 'relay(n:Digit):Light =>'), 'requires Dark')
-        self.refuses(TAGS.replace('Dark.Hit(n)', 'if n > 0 then Dark.Hit(n) else Light.Hit(n)'), 'requires Dark')
+        self.refuses(TAGS.replace('Dark.Hit(n)', 'if n > 0 then Dark.Hit(n) else Light.Hit(n)'), 'requires Light')
 
     def test_tag_and_helper_keep_their_meaning_in_either_declaration_order(self):
         prefix = """import std.vector as v

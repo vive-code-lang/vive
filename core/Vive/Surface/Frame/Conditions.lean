@@ -15,8 +15,11 @@ def predicateSyntax : Expr → Bool
 def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 
 def RecordShapes.choiceType (shapes : RecordShapes) (a b : Expr) (x y : String) : String :=
-  if shapes.boolean x && shapes.boolean y then "bool"
-  else (shapes.selectionType? a b x y).getD (if x == y then x else "word")
+  if x == y then x else
+  match shapes.scalar? x, shapes.scalar? y with
+  | none, none => x
+  | some .boolean, some .boolean => "bool"
+  | _, _ => (shapes.selectionType? a b x y).getD "word"
 
 inductive PredicateForm where
   | bits | literals
