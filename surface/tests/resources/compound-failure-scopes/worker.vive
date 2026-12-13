@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module worker
+import std.result (Result)
+import "provider.vive" as p (Lease)
+
+pub domain Flow = 0..=2
+pub domain Gate = 0..=2
+pub domain Score = 0..=99
+pub domain Code = 0..=63
+domain Done = 0
+domain Positive = 2..=9
+record Pair left right:Positive derive copy forget
+variant Choice = Short value:Positive | Have pair:Pair derive copy forget
+pub type Reply = Result<Score,Code>
+
+fn probe(gate:Gate):Result<Positive,Code>
+  if gate == 0 return Ok(2)
+  return Err(0)
+
+fn score(pair:Pair):Score => Score(pair.left)*10 + Score(pair.right)
+
+# Validate the terminal payload even when an earlier error takes precedence.
+fn finish(take lease:Lease, prior:Reply, replace:bool):Reply
+  if try invoke p.finish(lease,data)
+    done := Done(data)
+  else
+    reason := Code(data)
+    if replace || prior.tag == 0 return Err(reason)
+  return prior
+
+fn with_b(flow:Flow, gate:Gate, named replace:bool):Reply
+  if try invoke p.open_b(b,data)
+    on fail invoke p.finish(b,unused) either
+    let total:Score
+    if named
+      picked:Choice := match probe(gate)?
+        Ok(v) => Have(Pair(v,9))
+        Err(_) => Short(Positive(gate))
+      match picked
+        Short(v) => total = Score(v)*10 + 3
+        Have(pair) => total = score(pair)?
+    else
+      picked:Pair := match probe(gate)?
+        Ok(v) => Pair(v,9)
+        Err(_) => Pair(Positive(gate),3)
+      total = score(picked)?
+    prior:Reply := if flow == 0 then Err(Code(total)) else Ok(total)
+    # finish consumes the lease on either exit. Retire its previous handler.
+    on fail fail
+    return finish(move b,prior,replace)?
+  return Err(Code(data))
+
+fn with_a(flow:Flow, gate:Gate, named replace:bool):Reply
+  if try invoke p.open_a(a,data)
+    on fail invoke p.finish(a,unused) either
+    prior := with_b(flow,gate,named,replace)?
+    on fail fail
+    return finish(move a,prior,replace)?
+  return Err(Code(data))
+
+pub fn record_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,false)?
+pub fn record_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,false,true)?
+pub fn named_keep(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,false)?
+pub fn named_replace(flow:Flow, gate:Gate):Reply => with_a(flow,gate,true,true)?

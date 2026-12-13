@@ -1,38 +1,13 @@
-"""Compound expressions preserve ownership and public return contracts."""
-import hashlib
+"""Compound and outlined choices settle both files on every exit."""
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import export, load
-from surface.tests.fixtures.core import CoreTestCase
-
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/compound-failure-scopes'
+from surface.tests.fixtures.compound_scopes import ROOT, SOURCE as PACKET, replay
 
 
-class CompoundFailureScopes(CoreTestCase):
-    def test_exact_policy_actors_preserve_selected_APIs_and_Core(self):
-        cases = json.loads((PACKET / 'CASES.json').read_text())
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / cases['provider'], directory)
-            for shape, files in cases['treatments'].items():
-                for treatment, filename in files.items():
-                    checked = load(PACKET / filename, library)
-                    for entry, literal in apis[shape].items():
-                        expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                            literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                        with self.subTest(shape=shape, treatment=treatment, entry=entry):
-                            self.assertEqual(checked.api(entry), expected)
-                            for mode in ('inline', 'shared'):
-                                core, mapping = export(checked, entry, calls=mode)
-                                self.assertTrue(mapping)
-                                target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
-                                target.write_text(core)
-                                self.core_admits(target)
+class CompoundFailureScopes(unittest.TestCase):
+    def test_both_caller_shapes_preserve_results_and_reverse_cleanup(self):
+        replay(self, PACKET, imported=False)
 
     def test_only_exact_historical_keep_rows_are_adopted(self):
         adoptions = json.loads((PACKET / 'ADOPTION.json').read_text())['rows']
@@ -43,7 +18,3 @@ class CompoundFailureScopes(CoreTestCase):
             row = next(r for r in original['rows'] if r['id'] == item['original_row'])
             self.assertEqual(row, item['exact_original_row'])
             self.assertEqual(row['expected_code'], item['original_status_preserved'])
-
-
-if __name__ == '__main__':
-    unittest.main()

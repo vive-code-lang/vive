@@ -1,24 +1,14 @@
-# Compound values in admitted failure scopes
+# Decide which error to return while closing files
 
-The four matched Source actors and16 manual cases predate implementation.
-Record/named values affect observable score29 or23. Whole ordinary Err and
-whole-statement propagation distinguish keep from replace. Selected raw guards
-remain traps even when cleanup returns malformed data; ordinary cleanup validates
-terminal payloads before keep can discard them. EXPECTED-TUPLES is a mechanical
-projection of those manual cases, not an additional oracle/history or a result
-learned from execution. API-SELECTION follows the exact public signatures and
-existing single-file private-record naming rule, with no observed API calibration.
+The [worker](worker.vive) opens A and B, selects a record or a variant with a `match` expression, then closes B before A. A valid close error can replace an earlier error or leave it intact. Both policies check the close payload. If a conversion fails, the remaining file still closes and neither output word is published.
 
-The proposed compiler route forwards existing validated FailureScopes.Profile.
-Its provenance is trusted compiler metadata, not an unforgeable proof or public
-Boolean/CLI/provider option. Exact typed-site and duty checks still apply.
-Default direct/package/module/count/loop routes gain no compound policy grant.
-RawRoute reuses actual Frontend linked units/provider in default Pipeline to
-check that boundary without constructing Profile metadata. Original scalar
-scope behavior and the two exact historical rows remain frozen; ADOPTION defines
-only prospective new admission. No new Core/lowering/ABI or scope-count rule.
+The [importing module](entry.vive) declares its own `finish`. Calls in the worker keep their original finalizer. The [provider](provider.vive) adapts the three C operations that open and close the files.
 
-Use current producer masks and the unchanged stack-four physical observer with
-all28 provider-only inputs. Callback/liveness evidence is native only; pure Core
-Reference is modeled. Scalar outputs do not directly observe internal vectors.
-No target, native proof, benchmark or language-wide gain is claimed by this packet.
+```sh
+./vive check surface/tests/resources/compound-failure-scopes/entry.vive
+./dev check surface --test component.test_compound_failure_scopes component.test_modular_compound_scopes
+```
+
+The tests compare the expressions with statement matches in separate helpers. They replay the [16 local cases](CASES.json) and [8 imported cases](../modular-compound-scopes/CASES.json). Reference uses the [finite provider](../stack-four/model.py). The [native observer](../stack-four/observer.c) opens real files and reports the event order, finalization counts, live handles and output words. For a trap, it reports an empty list of published words. The cases represent that absence with `null`.
+
+The [draft instructions](https://github.com/vive-code-lang/vive/blob/909abda2/surface/tests/resources/compound-failure-scopes/README.md), [local qualification](QUALIFIED.md) and [modular qualification](../modular-compound-scopes/QUALIFIED.md) describe the earlier compiler.

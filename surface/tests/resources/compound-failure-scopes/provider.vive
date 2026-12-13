@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub resource Lease handle:word
+extern c fn raw_a() -> handle data:word ! data = vstack408_a
+extern c fn raw_b() -> handle data:word ! data = vstack408_b
+extern c fn raw_finish(take handle:word) -> data:word ! data = vstack408_finish
+
+pub fn open_a() -> owner:Lease, data:word ! data
+  invoke raw_a handle data ?
+  return Lease(handle), data
+
+pub fn open_b() -> owner:Lease, data:word ! data
+  invoke raw_b handle data ?
+  return Lease(handle), data
+
+pub fn finish(take owner:Lease) -> data:word ! data
+  unpack owner handle
+  invoke raw_finish handle data ?

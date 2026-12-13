@@ -1,44 +1,13 @@
-"""Compound expressions preserve ownership and public return contracts."""
-import hashlib
-import json
+"""Imported calls preserve the worker's private finalizer and error policy."""
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import export, load
-from surface.tests.fixtures.core import CoreTestCase
-
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/modular-compound-scopes'
+from surface.tools.native_frontend import request
+from surface.tests.fixtures.compound_scopes import SOURCE, replay
 
 
-class ModularCompoundScopes(CoreTestCase):
-    def check_entries(self, treatment, directory, library):
-        checked = load(PACKET / treatment / 'entry.vive', library)
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        for entry, literal in apis.items():
-            expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-            with self.subTest(treatment=treatment, entry=entry):
-                self.assertEqual(checked.api(entry), expected)
-                for mode in ('inline', 'shared'):
-                    core, mapping = export(checked, entry, calls=mode)
-                    self.assertTrue(any(row.get('source') == 'worker.vive' for row in mapping))
-                    target = directory / f'{treatment}-{entry}-{mode}.vive'
-                    target.write_text(core)
-                    self.core_admits(target)
-
-    def test_modular_statement_controls_settle_qualified_Err_returns(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            self.check_entries('control', directory, library)
-
-    def test_compound_module_scopes_keep_exact_APIs_and_Core(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            self.check_entries('candidate', directory, library)
-
-if __name__ == '__main__':
-    unittest.main()
+class ModularCompoundScopes(unittest.TestCase):
+    def test_forwarding_preserves_the_qualified_worker_on_both_exits(self):
+        fn, = request('signature', path=SOURCE / 'entry.vive', entry='w.record_keep')['signatures']
+        self.assertEqual(Path(fn['declaration']['file']), SOURCE / 'worker.vive')
+        replay(self, SOURCE.parent / 'modular-compound-scopes', imported=True)
