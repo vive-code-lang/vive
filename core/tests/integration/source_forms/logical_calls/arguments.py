@@ -551,6 +551,23 @@ pub fn caller() -> item cell fill:word
         assert observe(fn) == (0x3f800001, 32767, 0x3f800000)
         self.check_framed()
 
+    def test_nested_input_width_is_independent_of_order(self):
+        source = """type Choice<K,V> = V
+fn pick<K,V>(tag:K value:V):Choice<K,V> => value
+fn first<T>(a b:T):T => a
+pub fn caller(high:u16) -> inferred explicit fraction:word
+  row := [first(u8(255), high)?, 0]
+  value := first(first<u16>(u16(255), u8(7))?, 0)?
+  sample := first(pick(high, 1)?, f32(2))?
+  return word(row[0] +% 1), word(value +% 1), sample.bits
+"""
+        fn = self.export(source, [c.c_uint16])
+        assert observe(fn, 7) == (256, 256, 0x3f800000)
+        self.check_framed()
+        for args in ("u16(255), u8(7)", "u8(7), u16(255)"):
+            self.source.write_text(source.replace("first<u16>(u16(255), u8(7))", f"first({args})"))
+            self.assert_rejected([VIVE, "check", self.source], "u16", "u8", "type argument")
+
     def test_negative_literal_sets_the_default_integer_type(self):
         fn = self.export("""record Pair<T> a b:T derive copy forget
 fn same<T>(x:T):T => x

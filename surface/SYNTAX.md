@@ -575,6 +575,9 @@ With `fn first<T>(a b:T):T => a`, write
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
 This works through a nested call. With `fn pick<U,T>(key:U value:T):T => value`,
 `first(pick(n, 1)?, f32(2))?` gives `1` the type `f32` even if `n` is a word.
+With `high:u16`, `[first(u8(255), high)?, 0]` has type `u16[2]`.
+If neither the destination nor a declared input sets the width, use
+a type argument for mixed widths, as in `[first<u16>(u16(255), u8(7))?, 0]`.
 Given `record Cell repr C value:word derive copy forget`, `first(.(9), Cell(n))?` returns a
 `Cell` whose value is 9. This also works in arrays and generic
 constructors, as in `cells := [Cell(n), .(7)]`. A row of literals

@@ -55,11 +55,11 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
 def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   ⟨ctx.calls,ctx.shapes,id,ctx.shapes.placeEvidence ctx.inputViews.lookup,hint,contextualFloat,callAt⟩
 
-private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
+def operandLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩
 
 def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
-  letI := fieldLift t
+  letI := operandLift t
   (operandHints (← get) hint).arrayType args.toList
 
 def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
@@ -74,7 +74,7 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
       | .ok xs => pure xs
       | .error msg => problem t msg
     pure args
-  letI := fieldLift t
+  letI := operandLift t
   record.prepare ty (operandHints ctx hint) expand
 
 /-- Evaluate fields from left to right before packing. A named moved field

@@ -978,7 +978,10 @@ defaults to `i64` if any contains a negative literal and to `word`
 otherwise. A shift count or the condition of a choice does not affect
 that default. Rows and nested generic calls can inherit a peer's type.
 For a nested call, only inputs whose types share an open parameter
-with the result can constrain that parameter.
+with the result can constrain that parameter. Resolve transparent aliases
+before identifying those inputs. If the result and its corresponding
+inputs use a bare parameter, declared places take priority over computed
+inputs. Peers at the chosen priority must agree on the type.
 With `fn first<T>(a b:T) -> value:T => a`,
 `item := first(9, u16(n))?` infers `u16`, and
 `first(1.5, f32(2))?` infers `f32`. The same rule applies to

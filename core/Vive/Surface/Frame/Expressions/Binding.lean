@@ -214,7 +214,10 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if projecting then
       if let some call ← resolveCall? t args then
         let hints := operandHints (← get) bindingType
-        if let some ty ← hints.producedType? call.callee (Array.toList <$> call.operands) then
+        let result ←
+          letI := operandLift t
+          hints.producedType? call.callee (Array.toList <$> call.operands)
+        if let some ty := result then
           unless ty.isEmpty do return ty
         if call.callee.successResults.any (·.type == some "") then
           syntaxP <| Surface.parseError t "S_INFERENCE" s!"declare the result type of '{t.text}' to resolve this call"

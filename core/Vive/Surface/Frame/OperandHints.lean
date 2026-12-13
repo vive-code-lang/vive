@@ -23,17 +23,22 @@ structure OperandHints (m : Type → Type) (α : Type) where
 private inductive Evidence where
   | typed | floating | signed | literal
 
+private def Callables.formalType? (s : Callables) (c : Callable) (ty : String) : Option Core.Ty :=
+  if c.typeParams.contains ty then some (.var ty) else
+  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
+
 /-- Only inputs sharing a type parameter with the result can fix its type.
     Return their mask in written order. An empty mask selects all inputs. -/
-private def Callable.resultInputs? (c : Callable) (args : List Expr) : Option (List Bool) := do
+private def Callables.resultInputs? (s : Callables) (c : Callable) (args : List Expr) : Option (List Bool) := do
   guard !c.typeParams.isEmpty
   let [out] := c.successResults | none
-  let ty ← out.type
-  let params := if c.typeParams.contains ty then [ty] else c.typeParams.filter (needsTypeArgument [·] ty)
+  let ty ← out.type.bind (s.formalType? c)
+  let params := (Core.TypeGrowth.variables ty).map Prod.fst
   guard !params.isEmpty
   let slots := c.inputs
   if slots.all (·.type == out.type) then return []
-  let dependent := fun (f : Source.Formal) => f.type == out.type || f.type.any (needsTypeArgument params)
+  let dependent := fun (f : Source.Formal) => f.type == out.type ||
+    (f.type.bind (s.formalType? c)).any fun t => (Core.TypeGrowth.variables t).any fun (p,_) => params.contains p
   if !args.any rangeArgument then return slots.map dependent
   -- Labels follow declaration order. A range covers only the remaining slots.
   let names := inputLabels c.frame.logical
@@ -62,7 +67,7 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
     let mut peers := []
     unless t.text == "[]" do
       let .ok (some c) := h.calls.lookup (← h.target t) | return .typed
-      let some selected := c.resultInputs? args | return .typed
+      let some selected := h.calls.resultInputs? c args | return .typed
       peers := selected
     let mut k := Evidence.literal
     for x in args do
@@ -93,17 +98,21 @@ private def OperandHints.addPeer {m : Type → Type} [Monad m] (h : OperandHints
   | .signed => return {p with signed := p.signed.push v}
   | .literal => return {p with literals := p.literals.push v}
 
+private def OperandHints.peerTypes {m : Type → Type} [Monad m]
+    (h : OperandHints m α) (values : List α) : m (List String) := do
+  let known := values.filterMap (h.declared ∘ h.term)
+  unless known.isEmpty do return known
+  if let [x] := values then return [← h.ordinary x]
+  let mut p := {}
+  for x in values do p ← h.addPeer p x x
+  let peers := p.groups.find? (!·.isEmpty)
+  (peers.getD #[]).toList.mapM h.ordinary
+
 /-- A known place or computed value supplies the type of the other
     elements. Shared octet views make a local table of byte descriptors. -/
 def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (values : List α) : m String := do
-  let known := values.filterMap (h.declared ∘ h.term)
-  let types ← if known.isEmpty then do
-    let mut p := {}
-    for x in values do p ← h.addPeer p x x
-    let peers := p.groups.find? (!·.isEmpty)
-    (peers.getD #[]).toList.mapM h.ordinary
-    else pure known
+  let types ← h.peerTypes values
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
     let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
@@ -221,14 +230,40 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] (h : OperandHints m �
       if let some ty := resolved.inputHint f then hints := hints.insert f.name ty
   return hints
 
+/-- A bare parameter shared with the result follows the same peer
+    precedence as a row. A structured use of it needs full inference. -/
+private def Callables.resultPeers? (s : Callables) (c : Callable) (inputs : List (Source.Formal × α)) :
+    Option (String × List α) := do
+  guard c.frame.member.isNone
+  let [out] := c.successResults | none
+  let .var param ← out.type.bind (s.formalType? c) | none
+  let mut peers := #[]
+  for (f,x) in inputs do
+    unless f.type == out.type do
+      let some ty := f.type | continue
+      let t ← s.formalType? c ty
+      unless t == .var param do
+        guard (!t.anyTerm (· == .var param))
+        continue
+    peers := peers.push x
+  return (param,peers.toList)
+
 /-- Inspect a producer's result before evaluating its operands.
     Contextual literals can take their type from a later operand. -/
-def OperandHints.producedType? {m : Type → Type} [Monad m] (h : OperandHints m α)
+def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m] (h : OperandHints m α)
     (callee : Callable) (arguments : m (List α)) : m (Option String) := do
   let mut c := callee
   unless c.typeParams.isEmpty do
+    let inputs := c.inputs.zip (← arguments)
+    if let some (param,peers) := h.calls.resultPeers? c inputs then
+      if let first :: rest ← h.peerTypes peers then
+        let first := unanchored first
+        for next in rest do
+          unless h.calls.inlineResult first (unanchored next) do
+            liftM (.error s!"'{param}' matches both '{first}' and '{next}'. Supply a type argument." : Except String Unit)
+        return some first
     let mut p := {}
-    for (f,x) in c.inputs.zip (← arguments) do
+    for (f,x) in inputs do
       p ← h.addPeer p x (f, ← h.ordinary x)
     let .ok instance_ := h.calls.inferExpression c (p.computed ++ p.literals) none | return none
     c := instance_
