@@ -33,9 +33,11 @@ def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := non
   if !d.unrestricted then
     let n? := literal.map Int.ofNat <|> negated.map fun n => -(Int.ofNat n)
     if let some n := n? then
-      if !d.contains n && (n >= 0 || d.rep.signed) then
+      if n >= 0 || d.rep.signed then
         let offset := if subtract?.isSome then s!"(0 - {n})" else toString n
-        return ← preserve (subtract?.getD e.site) offset "offset"
+        let site := subtract?.getD e.site
+        if !d.contains n then return ← preserve site offset "offset"
+        preserve site offset "amount"
   if literal.isSome then
     preserve e.site ty (if e matches .literal .. then "literal" else "value")
   else if let some magnitude := negated then
@@ -138,6 +140,11 @@ def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
+  -- A named nonnegative subject was read as a word when this instance's
+  -- literal fit. Another instance can still need the original offset.
+  if !arithmetic && (u == some "word" || v == some "word") then
+    for e in [a,b] do
+      if let .literal _ n := e then preserve e.site (toString n) "amount"
   booleanPeer a v (boolean a) arithmetic
   booleanPeer b u (boolean b) arithmetic
   if x.toInt?.isSome then rawWidth a v

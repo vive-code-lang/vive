@@ -72,13 +72,14 @@ def _cast(ty, value, negative):
 def _fixed_encoding(expr, caller):
     # A family can construct different endpoints at the same source location.
     body = re.sub(r"word\s*\(|[()\s]", "", expr).removeprefix("-")
-    head = r"0[xX][\da-fA-F_]+|\d[\d_]*|(?:[iu](?:8|16|32|64)|word)\.(?:min|max)"
+    carrier = r"(?:[iu](?:8|16|32|64)|f(?:16|32|64)|bf16|word)" if caller else r"\w+(?:\.\w+)*"
+    head = rf"0[xX][\da-fA-F_]+|\d[\d_]*|{carrier}\.(?:min|max|inf|nan)"
     return body.split(".")[0] not in caller and re.fullmatch(rf"(?:{head})(?:\.bits)+", body)
 
 
-def _choice_types(src, choices):
-    """Share one calculation type among arms with the same per-instance widths."""
-    if not choices:
+def _instance_arguments(src, requests):
+    """Share a formal among operands needing the same value at every family use."""
+    if not requests:
         return {}
     rows, calls = {}, defaultdict(list)
     for file in src.files.values():
@@ -97,9 +98,9 @@ def _choice_types(src, choices):
             active = line if line in calls else None
     used = {t.text for t in src.tokens}
     parameters, result = {}, {}
-    for span, instances in choices.items():
-        common = set.intersection(*({key for key, ty in binding if widths == {ty}}
-                                    for binding, widths in instances.items()))
+    for span, (base, instances) in requests.items():
+        common = set.intersection(*({key for key, arg in binding if values == {arg}}
+                                    for binding, values in instances.items()))
         if len(common) == 1:
             result[span], = common
             continue
@@ -108,23 +109,23 @@ def _choice_types(src, choices):
         for site, binding in calls[head]:
             inputs[site].update(instances.get(binding, {None}))
         if not inputs or any(len(ts) != 1 or None in ts for ts in inputs.values()):
-            src.review(span[0], "pass a calculation type for the signed and word choices in this template")
+            src.review(span[0], f"pass a separate {base.replace('_', ' ')} to each template instance")
             continue
         actual = tuple(sorted((site, next(iter(ts))) for site, ts in inputs.items()))
         if (head, actual) not in parameters:
-            name, index = "choice_type", 1
+            name, index = base, 1
             while name in used:
-                name, index = f"choice_type{index}", index + 1
+                name, index = f"{base}{index}", index + 1
             used.add(name)
             parameters[head, actual] = name
             row = rows[src.path, head]
             first = next(i for i, token in enumerate(row) if token.text == "family") + 2
             front = any(t.text == "=" for t in row[first:])
             insert_inputs(src, row, first, [name], front)
-            for site, ty in actual:
+            for site, value in actual:
                 args = rows[site]
                 first = {"instantiate": 2, "defaults": 3}.get(args[0].text, 1)
-                insert_inputs(src.files[site[0]], args, first, [ty], front)
+                insert_inputs(src.files[site[0]], args, first, [value], front)
         result[span] = parameters[head, actual]
     return result
 
@@ -140,7 +141,7 @@ def rewrite(src):
                 for rows in src.origins.values() for owner, row, _, _, bindings in rows):
             src.review(pos, f"The draft used the built-in {name}. Rename the type or its import to keep that operation.")
     casts = {}
-    offsets = {}
+    offsets, amounts = set(), {}
     events = src.trace("numbers")
     raw = _raw_literals(src) if events else {}
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
@@ -155,8 +156,9 @@ def rewrite(src):
             before = src.text[src.text.rfind("\n", 0, start) + 1:start]
             if not re.search(r"=>?\s*if\b.*\b(?:then|else)\s*$", before):
                 continue
+        folded = reason in ("literal", "negated", "offset", "amount")
         if last is None:
-            if reason not in ("literal", "negated", "offset", "arm", "armMagnitude"):
+            if not folded and reason not in ("arm", "armMagnitude"):
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
@@ -164,23 +166,22 @@ def rewrite(src):
         origins = source.origins.get(source.locate(filename))
         caller = origins[line - 1][4] if origins else {}
         file, line, col = source.authored(filename, line, col)
-        if reason in ("literal", "negated", "offset") and (file != src.path or src.offset(line, col) not in raw):
+        if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
         if file != src.path or src.offset(line, col) <= start:
             src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
-        if reason == "arm":
+        if reason in ("arm", "offset", "amount"):
             key = tuple(sorted(caller.items()))
-            arms.setdefault(span, {}).setdefault(key, set()).add(ty)
+            observations = arms if reason == "arm" else amounts
+            observations.setdefault(span, {}).setdefault(key, set()).add(ty)
+            if reason == "offset":
+                offsets.add(span)
             continue
         if reason == "armMagnitude":
             expr = raw.get(span[1]) or src.text[start:span[1]]
             magnitudes[span].add(ty if _fixed_encoding(expr, caller) else None)
-            continue
-        if reason == "offset":
-            expr = raw[span[1]] or src.text[start:span[1]]
-            offsets.setdefault(span, set()).add(ty if _fixed_encoding(expr, caller) else None)
             continue
         if reason == "digit":
             text = src.text[start:span[1]].strip("() \t\r\n")
@@ -205,19 +206,23 @@ def rewrite(src):
         types.add(ty + suffix)
         common.intersection_update(aliases)
 
-    for span, values in offsets.items():
+    requests = {}
+    for span in sorted(offsets):
         casts.pop((span, False), None)
-        if len(values) == 1 and None not in values:
+        expr = raw[span[1]] or src.text[span[0]:span[1]]
+        instances = amounts[span]
+        values = set().union(*instances.values())
+        if len(values) == 1 and all(_fixed_encoding(expr, dict(key)) for key in instances):
             src.replace(*span, values.pop())
         else:
-            src.review(span[0], "pass an integer literal for this numeric offset in each expansion")
-
-    mixed = {}
+            requests[span] = "integer_offset", instances
     for span, instances in arms.items():
         widths = set().union(*instances.values())
         if (span, False) in casts and "word" in widths and len(widths) > 1:
-            mixed[span] = instances
-    selected = _choice_types(src, mixed)
+            requests[span] = "choice_type", instances
+    selected = _instance_arguments(src, requests)
+    for span in offsets & selected.keys():
+        src.replace(*span, selected.pop(span))
     for (span, shift), (types, aliases) in casts.items():
         start, end = span
         # A bare shift with a word count needs no draft cast. Its narrower

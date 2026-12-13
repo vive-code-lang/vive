@@ -609,8 +609,8 @@ family Amount name carrier
   fn name(v:Scale):word
     static offset := carrier.max.bits
     return word(v + {offset})
-instantiate Amount low i8
-instantiate Amount high u8
+static for (target, width) in [(low, i8), (high, u8)]
+  instantiate Amount target width
 pub fn main():word => low(200)? + high(200)?
 """
     path.write_text(source)

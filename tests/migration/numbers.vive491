@@ -12,8 +12,11 @@ family Tail name carrier
 instantiate Tail last_byte u8
 instantiate Tail last_short u16
 
+type Balance = range<200,1000,u32>
 family Pick(name=left, A=i8, B=u8)
-  fn name(x:A,y:B):word => word(max(x,0)) + word(max(y,0))
+  fn name(x:A,y:B):word
+    static offset := A.max.bits
+    return word(max(x,0)) + word(max(y,0)) + word(Balance(200) + {offset})
 instantiate Pick()
 instantiate Pick(right, u8, i8)
 
@@ -27,7 +30,7 @@ private fn negative_input():word
 pub fn main():word
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
-  guard left(-1,255)? == 255 && right(255,-1)? == 255
+  guard left(-1,255)? == 582 && right(255,-1)? == 710
   x:u8 := 1
   guard negative_input()? == 2 && word(1 + -1) == 0
   guard x in -1..2
