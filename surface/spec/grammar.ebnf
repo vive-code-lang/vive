@@ -30,7 +30,7 @@ method = place-path, [ "as", CORE-NAME ] ;
 namespace-header = "namespace", [ IDENT ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
-                    | code-default | static-code-declaration
+                    | static-code-declaration
                     | namespace-header, NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
@@ -67,19 +67,18 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
-              | "static", "for", family-parameters, "in", ( catalog-name | family-name | family-rows ),
+              | "static", "for", family-parameters, "in", ( catalog-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
-catalog-name = code-name, { ".", IDENT } ;
-code-value = catalog-name, relative-code ;
-relative-code = ":", ":", ( code-name | family-name ) ;
-(* Relative names require a file or procedure default. Sets require one family. *)
-code-number = INT | code-value | relative-code ;
+catalog-name = code-name, { ".", IDENT } | family-name ;
+code-value = catalog-name, code-selector ;
+code-selector = ":", ":", ( code-name | family-name ) ;
+code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = [ catalog-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
+code-set = catalog-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
@@ -139,7 +138,7 @@ generated-row = literal-table-line | catalog-call
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
-              | "static", "for", family-parameters, "in", ( catalog-name | family-name | family-rows ),
+              | "static", "for", family-parameters, "in", ( catalog-name | family-rows ),
                 NEWLINE, INDENT, generated-rows, DEDENT ;
 (* A caller block supplies rows at the fragment's splice. *)
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
@@ -172,7 +171,7 @@ template-argument = ".." | family-constant | fragment-input | "[", [ static-fami
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-bound = INT | ( code-name | family-name ), [ relative-code ], { ".", ( IDENT | family-name ) }
+family-bound = INT | catalog-name, [ code-selector ], { ".", ( IDENT | family-name ) }
              | BYTE-STRING, ".", IDENT | "(", logical-value, ")" ;
 family-range = [ family-bound ], ( ".." | "..=" ), family-bound ;
 family-rows = family-range | "[", [ family-lines ], "]"
@@ -189,7 +188,7 @@ family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-
 family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
                 ( ":", ":", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
                 | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
-family-constant = family-symbol | relative-code | INT | FLOAT | BYTE-STRING ;
+family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 declaration-integer = signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
 domain-decl = "domain", IDENT, "=", ( declaration-integer, [ ( ".." | "..=" ), declaration-integer ] | "word" | integer-type ) ;
@@ -245,10 +244,7 @@ function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", 
 logical-procedure = function-header, logical-body ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
-logical-body = "=>", logical-body-results, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
-code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*", code-imports ), NEWLINE ;
-code-imports = code-import, { [ "," ], code-import } ;
-code-import = catalog-name, [ ":", ":", "*" ] ;
+logical-body = "=>", logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
 (* A typed header precedes the Core target sections and their closing end. *)
 callable-header = "fn", place-name, procedure-signature | "proc", place-name, frame-contract ;
 assembly-header = "asm", callable-header ;
@@ -300,7 +296,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
+logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
@@ -325,7 +321,7 @@ logical-set-member = logical-bound ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
-          | [ catalog-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
+          | catalog-name, ":", ":", "[", code-name, code-name, { code-name }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
@@ -363,11 +359,11 @@ tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    or every element of a fixed array or byte table, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
-                  ( family-rows | catalog-name | family-name ), "=>", logical-value ;
+                  ( family-rows | catalog-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name, [ frame-type-arguments ]
-              | [ [ catalog-name ], ":", ":" ], computed-word, [ frame-type-arguments ]
-              | atom | code-value | relative-code | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
+              | [ catalog-name, ":", ":" ], computed-word, [ frame-type-arguments ]
+              | atom | code-value | BYTE-STRING | CORE-NAME, [ frame-type-arguments ]
               | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;

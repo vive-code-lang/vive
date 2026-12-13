@@ -28,7 +28,7 @@ private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s
     have suffix := (Syntax.literal colon).seq ((Syntax.literal second).seq (name valid member))
     have path := (name valid family).seq (fields.grammar)
     have book := path.grant (valid.cells "catalog-name" symbol (by simp [values]))
-    have label := book.seq (suffix.grant (valid.cells "relative-code" _ (by simp [values])))
+    have label := book.seq (suffix.grant (valid.cells "code-selector" _ (by simp [values])))
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
     exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right
   · obtain ⟨id | n,_,rfl⟩ := h
