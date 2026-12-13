@@ -20,6 +20,11 @@ structure Context where
   types : TypeScope := {}
   stage : Stage := .original
 
+/-- Expansion moves members to column zero and emits a scope delimiter.
+    Restore one level of indentation to derive the entire declaration. -/
+def scopedText (hd : String) (rest : List String) :=
+  printRows (hd :: rest.dropLast.map ("  " ++ ·))
+
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
   | .original =>
     let normalized := assemblyRows rest (Vive.Surface.Frame.FamilyDirective.assembly hd.toSubstring)
@@ -28,7 +33,9 @@ def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Pro
       NamedAssembly.Scoped sg cg path true #[] (hd :: active true rest)
   | .prepared =>
     let normalized := assemblyRows rest
-    normalized.Valid sg cg path ∧ NamedAssembly.resolved #[] hd ∧ InstructionBlock sg cg path (CoreSections cg) hd normalized.rows
+    ((words false hd).head? = some "namespace" ∧ rest.getLast? = some "end namespace" ∧
+      Grammar.Sentence sg "logical-declaration" path (scopedText hd rest)) ∨
+    (normalized.Valid sg cg path ∧ NamedAssembly.resolved #[] hd ∧ InstructionBlock sg cg path (CoreSections cg) hd normalized.rows)
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     Decidable (Body sg r.rules path hd rest stage) :=
@@ -37,7 +44,8 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     let normalized := assemblyRows rest
     letI := normalized.valid c r.rules path
     letI := instructionBlock c r path (CoreSections r.rules) hd normalized.rows
-    inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+    letI := sentence c "logical-declaration" path (scopedText hd rest) .logical
+    inferInstanceAs (Decidable ((_ ∧ _ ∧ _) ∨ (_ ∧ _ ∧ _)))
   | .original =>
     let normalized := assemblyRows rest (Vive.Surface.Frame.FamilyDirective.assembly hd.toSubstring)
     letI := normalized.valid c r.rules path

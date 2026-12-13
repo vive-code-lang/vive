@@ -18,14 +18,12 @@ private def source (path : String) : IO Vive.Source.Module := do
 
 private def body (m : Vive.Source.Module) := m.declarations.toList.flatMap (fun d => d.body.toList.map (·.words))
 
-private def bodyWords (path : String) : IO (List (List String)) := return body (← source path)
-
 private def peerModule (file family header : String) (injected : Bool) : Except String Vive.Source.Module := do
   let source := s!"family {family}\n  {header}\n"
   let use_ := s!"instantiate {family}\n"
   if injected then
     let families ← Vive.Surface.Frame.declarationFamilies file source
-    Vive.Source.parseCore use_ (some file) {families}
+    Vive.Source.parseCore use_ (some file) {templates := families}
   else Vive.Source.parseCore (source ++ use_) (some file)
 
 -- Supply identical family text and file labels through the source API.
@@ -44,7 +42,7 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
     "      asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
-  for (enabled,result) in [("1","7"),("0","9")] do
+  for (enabled,result) in [("true","7"),("false","9")] do
     let source := choose ++ "instantiate Select " ++ enabled
     discard <| IO.ofExcept (pair.read "select" source)
     let selected ← IO.ofExcept (pair.prepare "select" source)
@@ -54,12 +52,13 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   if (pair.read "select" (choose.replace "| movq $9" "|> movq ${x}")).isOk then
     throw <| IO.userError "assembly loop binding escaped into the other declaration"
 
-private def checkMethod (reference : CoreSyntax.Ebnf.Reference md) : IO Unit := do
+private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
-  discard <| IO.ofExcept (reference.readOriginal text)
-  let m ← IO.ofExcept (CoreSyntax.File.certify text (some pair))
-  let heads := m.val.declarations
+  discard <| IO.ofExcept (r.read pair text)
+  let reference := r.storage
+  discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load pair))
+  let heads := (← IO.ofExcept (Vive.Source.parse text (some pair))).declarations
   let some method := heads.find? (CoreSyntax.Ebnf.methodStart ·.header.words) | throw <| IO.userError "missing method"
   let some binding := heads.find? (·.header.words.head? == some "bind") | throw <| IO.userError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
@@ -67,26 +66,23 @@ private def checkMethod (reference : CoreSyntax.Ebnf.Reference md) : IO Unit := 
 
 run_cmd
   for (decl,client) in [
-    ("private record Row open in edit-row.vive value:word", "fn read(row:&Row) -> value:word = row.value"),
-    ("private pick open in edit-row.vive x:word -> y:word = x", "fn read(x:word) -> y:word\n    call pick x y ?")] do
+    ("pub opaque record Row open in edit-row.vive value:word", "fn read(row:&Row) -> value:word => row.value"),
+    ("fn pick open in edit-row.vive x:word -> y:word => x", "fn read(x:word) -> y:word\n    invoke pick x y ?")] do
     let test := peerAccess decl client
     discard <| IO.ofExcept (test false false)
     if (test true false).isOk then throwError "an injected declaration granted a sibling access"
     if (test false true).isOk then throwError "an injected declaration used the grant"
 
-run_cmd
-  let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
-  let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
-  let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let embedded := "../../core/tests/integration/typed_modules/places.vive"
   discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
-  let comment := "proc run in slot:word ok = err =\n  surface frame {\n    /*\nend\n    */\n    return ok;\n  }\nend\n"
+  let comment := "proc run(slot:word) ok(=) err(=)\n  /*\nend\n  */\n  return ok\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
   let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"
   discard <| IO.ofExcept (Vive.Compiler.fromSource propagate)
   if (Vive.Compiler.fromSource (propagate.replace "eq a a ?" "eq a a -> ?")).isOk then
-    throwError "a malformed branch target became a branch to the source label named else"
-  let requests := "import channel
+    throw <| IO.userError "a malformed branch target became a branch to the source label named else"
+  let requests := "import std.channel
 record Box part:word data:owner
 proc send in box:Box target:owner count?:word @tx ok box target count err box target
   save box.part 73
@@ -102,12 +98,12 @@ end"
   discard <| IO.ofExcept (Vive.Compiler.fromSource requests)
   discard <| IO.ofExcept (pair.read "requests" requests)
   if (pair.read "requests" (requests.replace "save box.part 73" "save box.part 0x49")).isOk then
-    throwError "expected a decimal word or place in a bank operand"
+    throw <| IO.userError "expected a decimal word or place in a bank operand"
   let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
   let worker ← IO.FS.readFile siblings
   discard <| IO.ofExcept (pair.read siblings worker)
   if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
-    throwError "accepted a numeric destination for slice.view"
+    throw <| IO.userError "accepted a numeric destination for slice.view"
   let banks := "static table Banks
   xmm sse2
 static for bank isa in Banks
@@ -122,7 +118,7 @@ static for bank isa in Banks
   discard <| IO.ofExcept (pair.prepare "banks" banks)
   for wrong in [banks.replace "clear_{i}" "clear_{other}", banks.replace "[0..2]" "[2..0]"] do
     if (pair.read "banks" wrong).isOk || (pair.prepare "banks" wrong).isOk then
-      throwError "accepted an unbound worker name or invalid clobber range"
+      throw <| IO.userError "accepted an unbound worker name or invalid clobber range"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
@@ -133,15 +129,15 @@ static for bank isa in Banks
   table labels_{name} u{bits}
     cell
   end
-  private fn mask_{name}(edit sample)
+  fn mask_{name}(edit sample:word)
     sample &= 7
   map apply_{name} u8 u16le mask_{name}"
   discard <| IO.ofExcept (pair.read "tables" sourceTemplate)
   unless @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" sourceTemplate) do
-    throwError "the emitted storage declarations must derive on the same trees as their templates"
+    throw <| IO.userError "the emitted storage declarations must derive on the same trees as their templates"
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
-    throwError "the second substitution produces a table entry outside the Core grammar"
+    throw <| IO.userError "the second substitution produces a table entry outside the Core grammar"
   for name in ["float_to_int", "byte_translate", "int32_rows"] do
     let path := s!"../../core/std/native/{name}.vive"
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
@@ -153,7 +149,7 @@ static for bank isa in Banks
     let actual ← IO.ofExcept (pair.prepare path source imports.templates (codes := imports.codes))
     let cached := files.preparedFrames.getD path {}
     unless actual.out.map (·.source) == cached.expansion.map (·.source) do
-      throwError "different expansion of {name}"
+      throw <| IO.userError s!"different expansion of {name}"
   for (name,old,bad) in [("lanes","{instruction}","{absent}"),
                           ("memory_inputs","static for i in","static for in")] do
     let path := "../../core/tests/integration/native_assembly/" ++ name ++ ".vive"
@@ -161,20 +157,26 @@ static for bank isa in Banks
     discard <| IO.ofExcept (pair.read path raw)
     discard <| IO.ofExcept (pair.prepare path raw)
     if (pair.read path (raw.replace old bad)).isOk then
-      throwError "accepted malformed assembly template in {name}"
+      throw <| IO.userError s!"accepted malformed assembly template in {name}"
   checkAssemblyChoice pair
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
   let expanded ← IO.ofExcept (pair.prepare sha original)
-  if expanded.out.isNone then throwError "expected expansion of the round constants"
+  if expanded.out.isNone then throw <| IO.userError "expected expansion of the round constants"
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
-  if (pair.read sha broken).isOk then throwError "clobber before the first target"
-  let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
-  let imports := "imports b ../a b\nimport sibling.vive\npub imports a detail/b.vive\npub import detail/step.vive\n"
+  if (pair.read sha broken).isOk then throw <| IO.userError "clobber before the first target"
+
+run_cmd
+  let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
+  let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  checkTemplates pair
+  let reference := pair.storage
+  let imports := "import b.vive\nimport ../a.vive\nimport detail/step.vive as step\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))
-  discard <| IO.ofExcept (pair.read "group" (imports ++ "fn run()\n  return\n"))
-  if (reference.readDocument "imports no.path\n").isOk then throwError "expected file names or paths"
+  discard <| IO.ofExcept (pair.read "group" "pub import b (start, stop)\nimport \"../a.vive\" as a\nimport detail.step as step\nfn run()\n  return\n")
+  if (reference.readDocument "import no.path\n").isOk then throwError "expected file names or paths"
   let orders := "../../core/std/byte_layouts.vive"
   let declared ← IO.FS.readFile orders
   discard <| IO.ofExcept (pair.read orders declared)
@@ -206,8 +208,15 @@ static for bank isa in Banks
   discard <| IO.ofExcept (reference.readLimit op (args.takeWhile CoreSyntax.Decode.operand))
   let ordinary := fun (path : String) => do
     let text ← IO.FS.readFile path
-    discard <| IO.ofExcept (reference.readDocument text)
-    return (← IO.ofExcept (CoreSyntax.File.certify text (some path))).val
+    discard <| IO.ofExcept (pair.read path text)
+    let m ← IO.ofExcept (Vive.Source.parse text (some path))
+    -- The Core grammar sees the resolved protocol or file edge at each import.
+    let mut rows := (text.splitOn "\n").toArray
+    for d in m.declarations do
+      if d.words.head? == some "import" then
+        rows := rows.set! (d.header.number-1) (String.intercalate " " d.words)
+    discard <| IO.ofExcept (reference.readDocument ("\n".intercalate rows.toList))
+    return m
   let split ← ordinary "../../core/examples/split-view.vive"
   let lines := body split
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
@@ -215,7 +224,7 @@ static for bank isa in Banks
     | throwError "split-view instruction does not derive from the Core EBNF"
   let servicePath := "../../core/examples/service.vive"
   let service ← ordinary servicePath
-  discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
+  discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load servicePath))
   let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
   let mut procedures := 0
   let mut system := 0
@@ -226,7 +235,7 @@ static for bank isa in Banks
     let files ← Vive.Source.load ("../../core/" ++ path)
     discard <| IO.ofExcept (CoreSyntax.Dispatch.Selection.fromFiles files)
   let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
-  discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
+  discard <| IO.ofExcept (reference.readOriginal tail)
   discard <| IO.ofExcept (reference.readDocument tail)
   for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do
     for d in m.declarations do
@@ -250,15 +259,16 @@ static for bank isa in Banks
     let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") line
       | throwError "protocol instruction does not derive from the Core EBNF: {line}"
   let path := "../../core/spec/examples/projected-owned-value.vive"
-  let packed ← bodyWords path
+  let packed := body (← IO.ofExcept (Vive.Source.parse (← IO.FS.readFile path) (some path)))
   let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
   for word in slots do
     discard <| IO.ofExcept (reference.readSlot {} [] path word)
   let point := "../../core/spec/examples/host.vive"
-  let nominal ← IO.ofExcept (reference.readOriginal (← IO.FS.readFile point))
-  let held := "private record Held dispose via release id:word\n" ++
-    "private proc release in id:word ok = err =\n  return ok\nend\n"
-  discard <| IO.ofExcept (reference.readOriginal held)
+  let nominal ← IO.ofExcept (reference.readSnapshot (← Vive.Source.load point))
+  let held := "pub opaque record Held dispose via release id:word\n" ++
+    "proc release in id:word ok = err =\n  return ok\nend\n"
+  discard <| IO.ofExcept (pair.read "held" held)
+  discard <| IO.ofExcept (Vive.Compiler.fromSource held)
   if (Vive.Compiler.fromSource (held.replace "via release" "c via:release")).isOk then
     throwError "a C disposer cannot name an encoded worker"
   let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
@@ -266,7 +276,7 @@ static for bank isa in Banks
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   for path in [schema,"../../core/spec/examples/structural-frame-cleanup.vive"] do
-    discard <| IO.ofExcept (reference.readDocument (← IO.FS.readFile path))
+    discard <| ordinary path
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
   let file := "../../core/tests/integration/native_assembly/main.vive"
   let asm ← source file
@@ -275,7 +285,7 @@ static for bank isa in Banks
     {d.header with content := .text (Vive.Source.sourceHeader d.header.words)}
   let locate := Vive.Frontend.locatedLine file
   discard <| IO.ofExcept (reference.readAssembly (locate (authored d)) (d.body.map locate))
-  let owner := "private record Page address via:word\ntype Handle = ref<Page>\n"
+  let owner := "pub opaque record Page address via:word\ntype Handle = ref<Page>\n"
   let logical := "pub extern region fn window(edit p:Page) -> data:mutbytes@p = address via"
   let shared := "extern region fn rows(p:Handle) -> data:slice<bytes>@p = address via"
   for decl in [logical,shared] do
@@ -298,5 +308,5 @@ static for bank isa in Banks
   if providers == 0 then throwError "missing provider headers"
   for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
     discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
-  checkMethod reference
+  checkMethod pair
   IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {examples.length + 3} complete ordinary documents, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

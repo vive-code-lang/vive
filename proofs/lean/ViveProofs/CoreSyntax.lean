@@ -751,7 +751,8 @@ from the typed provider under the native target’s name condition.
 `Composition.link` links both maintained grammars. `Reference.read`
 tries the original Surface profile and then the composition of logical
 Surface declarations with physical Core intervals. An interval starts
-at a column-zero header. It can contain an immediate provider, method,
+at a column-zero header. Each function starts its own interval.
+Visibility stays on the original header. An interval can contain a provider, method,
 binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
 or a single-line static header with an indented physical frame.
@@ -768,7 +769,9 @@ retain their original lexical text, layout and angle witnesses.
 `Composition.Reference.prepare_iff` checks the input produced by the
 compiler’s family and fragment passes. `Prepared.actual` identifies
 its exact expansion in a successful `Source.prepareFrame` result
-using the same imports. At this stage `Assembly.original` derives
+using the same imports. A prepared namespace ends at the emitted
+`end namespace` row. `scopedText` restores one indentation level
+to check the complete Surface declaration. `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 

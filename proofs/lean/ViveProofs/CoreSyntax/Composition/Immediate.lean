@@ -24,10 +24,10 @@ def provider (r : Reference md) (ws) : Decidable (Provider r.rules ws) := by
   exact ⟨fun ⟨a,b,read,v⟩ => ⟨b,(r.providerRules.declaration_iff line).mp ⟨a,read,v⟩⟩,
     fun ⟨b,h⟩ => let ⟨a,read,v⟩ := (r.providerRules.declaration_iff line).mpr h; ⟨a,b,read,v⟩⟩
 
-def Method (g : Grammar.Rules) (ws : List String) := ∃ p n, Ebnf.MethodRules.Checked g ws p n
+def Method (g : Grammar.Rules) (ws : List String) := ∃ p n, Ebnf.MethodRules.Checked g (Vive.Source.visibleHeader ws) p n
 
 def method (r : Reference md) (ws) : Decidable (Method r.rules ws) := by
-  let d := header ws
+  let d := header (Vive.Source.visibleHeader ws)
   let next (p : Vive.Source.Procedure) := ∃ n, declaredProc p.name = .ok n
   letI := found d.parseProcedure next (fun _ => existsOk _)
   refine decidable_of_iff (methodStart d.header.words ∧ ∃ p, d.parseProcedure = .ok p ∧ next p) ?_

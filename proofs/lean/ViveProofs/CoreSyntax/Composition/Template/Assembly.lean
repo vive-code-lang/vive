@@ -72,10 +72,10 @@ open Parser.Family.Assembly (formals)
 open Vive.Surface
 
 private def selector? (path heading : String) (outer : Bool) : Option (String × Array String) := do
-  match words false heading with
+  match kindWords heading with
   | "family"::_ =>
     guard outer
-    let (_,params) ← (readLine (header false) path heading 1).toOption
+    let (_,params) ← (readLine (accept "pub" *> header false) path heading 1).toOption
     return ("family-header", params.map (·.key))
   | "static"::"for"::_ =>
     let tokens ← (lex path heading 1).toOption

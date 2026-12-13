@@ -3099,7 +3099,7 @@ typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", role-type ;
 family-header = [ "pub" ], "family", template-head ;
-literal-table = [ "pub" ], "static", "table", IDENT,
+literal-table = [ "pub" ], "static", "table", ( IDENT | family-name ),
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;
@@ -3261,7 +3261,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values | destin
 destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
-logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
+logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;

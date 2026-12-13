@@ -177,13 +177,13 @@ def assemblyRows (rows : List String) (supplied := false) : InstructionRows := I
     roles of its caller. Only its original rows may use this reading.
     A fragment declaring its own assembly layout keeps that layout. -/
 def fragmentRows (hd : String) (src normalized : List String) : List String :=
-  if (words false hd).take 2 == ["asm","fragment"] && !src.any layoutRow then
+  if (kindWords hd).take 2 == ["asm","fragment"] && !src.any layoutRow then
     (assemblyRows ("instructions" :: src)).rows.tail
   else normalized
 
 def Fragment (sg cg : Rules) (path hd : String) (src xs : List String) :=
   Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
-    if (words false hd).head? == some "asm" then Staged.Payload sg cg path src xs
+    if (kindWords hd).head? == some "asm" then Staged.Payload sg cg path src xs
     else Indented (active true xs) ∧ active true xs ≠ [] ∧ ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v
 
 def fragment (c : Closed sg) (cg : Rules) (path hd src xs) : Decidable (Fragment sg cg path hd src xs) := by

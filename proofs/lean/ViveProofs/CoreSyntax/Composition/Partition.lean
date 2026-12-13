@@ -5,29 +5,36 @@ import ViveProofs.CoreSyntax.Composition.Rows
 /-! A column-zero physical header delimits an interval of original
     rows. Immediate headers occupy one row, explicit blocks continue
     through their first closing marker, and an indented template ends
-    at the next column-zero row of code after its table. Other rows form maximal
-    stretches interpreted by the Surface grammar. -/
+    at the next column-zero row of code after its table. A top-level
+    function starts its own stretch of Surface declarations. -/
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_
+  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_ | namespace_ | function
   deriving Repr, DecidableEq
+
+/-- Choose the interval by its declaration kind. Grammar derivations
+    still consume the complete row, including its visibility. -/
+def kindWords (s : String) := match words false s with
+  | "pub" :: ws => ws
+  | ws => ws
 
 def classify (s : String) : Kind :=
   if s.trimLeft ≠ s then .logical
-  else match words false s with
+  else match kindWords s with
     | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
-    | "proc"::_ | "pub"::"proc"::_ | "pub"::"policy"::"proc"::_ => .procedure
-    | "table"::_ | "pub"::"table"::_ => .table
-    | "map"::_ | "pub"::"map"::_ => .immediate
+    | "proc"::_ | "policy"::"proc"::_ => .procedure
+    | "table"::_ => .table
+    | "map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ | "asm"::"fragment"::_ => .fragment
     | "family"::_ => .family
     | "static"::"for"::_ => .static_
-    | "pub"::"extern"::_ | "extern"::_ =>
+    | "namespace"::_ => .namespace_
+    | "fn"::_ | "policy"::"fn"::_ => .function
+    | "extern"::_ =>
       if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
-    | "pub"::"method"::_ | "method"::_
-    | "bind"::_ | "bytefields"::_ | "opaque"::_ | "host"::_ => .immediate
+    | "method"::_ | "bind"::_ | "bytefields"::_ | "opaque"::_ | "host"::_ => .immediate
     | _ => .logical
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
@@ -36,10 +43,12 @@ def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["e
 
 def width (kind : Kind) (rest : List String) :=
   match kind with
-  | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
+  | .logical | .function => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
   | .assembly | .table | .frame | .procedure => throughEnd rest
   | .fragment | .family | .static_ => (rest.takeWhile interior).length
+  | .namespace_ =>
+    if let some i := rest.findIdx? (· == "end namespace") then i+1 else (rest.takeWhile interior).length
 
 structure Part where
   head : String
