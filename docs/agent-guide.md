@@ -151,7 +151,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Quote a colliding declaration, as in `` `max`(a,b) ``. Selections keep the common type. Nested literals inherit operand widths. For `b:u8`, `max(b,255) +% 1` yields 0. Negative literals default to i64. `~0 == (-2 + 1)` holds.
+`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Selections keep the common type. Nested literals inherit operand widths. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
@@ -1187,7 +1187,7 @@ Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit
 
 ### Specialize an algorithm by type
 
-`fn first<T>(rows:T[]) -> item:&T@rows` infers T from arguments or destinations. Supply T with `first<u8>(rows)?`. T shadows types in its scope and binds free type names. For `type Cell<T> = T`, `Cell<u8>.max` is 255. Space before `<` selects comparison. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `fn advance<T:integer>(x:T):T => x + 2` refuses outside `T.min..=T.max`. Widen before arithmetic. `x.bits & T.bit_mask` keeps the low `T.bit_width` bits. Unrestricted integers support `~x` and `T.from_bits(bits)`. Other bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
+`fn first<T>(rows:T[]) -> item:&T@rows` infers T from arguments or destinations. Supply T with `first<u8>(rows)?`. T shadows types in its scope and binds free type names. For `type Cell<T> = T`, `Cell<u8>.max` is 255. Space before `<` selects comparison. `fn advance<T:integer>(x:T):T => x + 2` refuses outside `T.min..=T.max`. Widen before arithmetic. `x.bits & T.bit_mask` keeps the low `T.bit_width` bits. Unrestricted integers support `~x` and `T.from_bits(bits)`. Other bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
 
 `weight.vive`
 
