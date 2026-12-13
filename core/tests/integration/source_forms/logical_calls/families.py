@@ -460,7 +460,7 @@ family Profile tag=0 T=word
 instantiate Profile Method::wrapping
 arithmetic wrapping
 pub family Following
-  fn captured(n):word => n - 1
+  fn captured(n:word):word => n - 1
 """)
         fn = self.export("""import lexical (Following, fallback)
 places: word
