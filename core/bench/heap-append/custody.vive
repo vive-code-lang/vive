@@ -1,112 +1,47 @@
 import std.binary_heap (BinaryHeap, heap_append, heap_init, heap_into_vector, heap_len, heap_pop, heap_push)
 
 pub opaque record HeapTask rank:word data:owner
+type Tasks = BinaryHeap<HeapTask>
+places: word
+arithmetic wrapping
 
-proc fill(heap:BinaryHeap<HeapTask>, n:word, side:word) ok = err =
-  locals i:word id:word check:word rank:word data:owner task:HeapTask
-  set i 0
-again:
-  lt i n else done
-  add id i i
-  add id id side
-  xor check id 90
-  owner.from data id check else refused
-  and rank id 3
-  pack task rank data
-  call heap_push<HeapTask> heap task else broken_0
-  add i i 1
-  jump again
-done:
-  return ok
-refused:
-  return err
-broken_0:
-  fault
-end
+fn fill edit heap:Tasks, n side
+  for i in ..n
+    id := 2 * i + side
+    check := id ^ 90
+    let data:owner
+    owner.from data id check ?
+    task := HeapTask(id & 3, move data)
+    if !try heap_push(edit heap, move task) then fault()
 
-proc settle(heap:BinaryHeap<HeapTask>, hash:word) ok hash err =
-  locals task:HeapTask data:owner rank:word id:word check:word cells:buffer<HeapTask>
-again:
-  call heap_pop<HeapTask> heap task else empty
-  unpack task rank data
-  owner.load id data 0 else broken_0
-  owner.load check data 1 else broken_1
-  drop data
-  mul hash hash 33
-  add hash hash rank
-  mul hash hash 33
-  add hash hash id
-  mul hash hash 33
-  add hash hash check
-  jump again
-empty:
-  call heap_into_vector<HeapTask> heap cells else broken_2
-  buffer.release_empty cells else broken_3
-  return ok
-broken_0:
-  fault
-broken_1:
-  fault
-broken_2:
-  fault
-broken_3:
-  fault
-end
+fn settle take heap:Tasks edit h
+  while try invoke heap_pop(edit heap, task)
+    unpack task rank data
+    using data
+    on fail fault()
+    h = ((h * 33 + rank) * 33 + data[0]) * 33 + data[1]
+  if !try invoke heap_into_vector(move heap, cells) then fault()
+  if !try buffer.release_empty cells then fault()
 
-pub proc heap_append_trace(n:word, m:word, reserve:word, retry:word, result?:word) ok = result err =
-  locals a:BinaryHeap<HeapTask> b:BinaryHeap<HeapTask> ca:word cb:word total:word flag:word side:word na:word nb:word
-  set ca n
-  set cb m
-  add total n m
-  and flag reserve 1
-  select.eq ca flag 1 total ca
-  and flag reserve 2
-  select.eq cb flag 2 total cb
-  call heap_init<HeapTask> a ca else refused
-  call heap_init<HeapTask> b cb else release_a
-  set side 0
-  call fill a n side else partial
-  set side 1
-  call fill b m side else partial
-  call heap_append<HeapTask> a b -> appended unchanged
-appended:
-  set result 7
-  jump finish
-unchanged:
-  eq retry 0 -> keep again
-again:
-  set result 11
-  call heap_append<HeapTask> a b -> finish broken_0
-keep:
-  set result 13
-  jump finish
-partial:
-  set result 37
-finish:
-  call heap_len<HeapTask> a na else broken_1
-  call heap_len<HeapTask> b nb else broken_2
-  mul result result 33
-  add result result na
-  mul result result 33
-  add result result nb
-  call settle a result else broken_3
-  call settle b result else broken_4
-  return ok
-release_a:
-  set total 0
-  call settle a total else broken_5
-refused:
-  return err
-broken_0:
-  fault
-broken_1:
-  fault
-broken_2:
-  fault
-broken_3:
-  fault
-broken_4:
-  fault
-broken_5:
-  fault
-end
+fn append_status edit a b:Tasks, n m retry -> code
+  if !try fill(edit a, n, 0) return 37
+  if !try fill(edit b, m, 1) return 37
+  if try heap_append(edit a, edit b) return 7
+  if retry == 0 return 13
+  if !try heap_append(edit a, edit b) then fault()
+  return 11
+
+pub fn heap_append_trace n m reserve retry -> result
+  total := n + m
+  a := heap_init<HeapTask>(if reserve & 1 != 0 then total else n)?
+  cap := if reserve & 2 != 0 then total else m
+  let b:Tasks
+  if !try invoke heap_init(b, cap)
+    h := 0
+    settle(move a, edit h)
+    fail
+  h := append_status(edit a, edit b, n, m, retry)
+  h = (h * 33 + heap_len(&a)) * 33 + heap_len(&b)
+  settle(move a, edit h)
+  settle(move b, edit h)
+  return h

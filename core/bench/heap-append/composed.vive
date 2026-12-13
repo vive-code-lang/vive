@@ -1,13 +1,6 @@
 import std.binary_heap (BinaryHeap, heap_pop, heap_push)
 
-# A client built from the earlier public operations on successful allocations.
-pub proc merge_heaps<T:key>(a:BinaryHeap<T>, b:BinaryHeap<T>) ok = err =
-  locals item:T
-again:
-  call heap_pop<T> b item else done
-  call heap_push<T> a item -> again failed
-done:
-  return ok
-failed:
-  fault
-end
+# Compare append with repeated transfers under successful allocation.
+pub fn merge_heaps<T:key> edit a b:BinaryHeap<T>
+  while try invoke heap_pop(edit b, item)
+    if !try heap_push(edit a, move item) then fault()

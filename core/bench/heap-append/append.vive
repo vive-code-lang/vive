@@ -1,8 +1,4 @@
 import std.binary_heap (BinaryHeap, heap_append)
 
-pub proc merge_heaps<T:key>(a:BinaryHeap<T>, b:BinaryHeap<T>) ok = err =
-  call heap_append<T> a b else refused
-  return ok
-refused:
-  return err
-end
+pub fn merge_heaps<T:key> edit a b:BinaryHeap<T>
+  heap_append(edit a, edit b)?

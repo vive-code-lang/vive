@@ -1,13 +1,57 @@
-# Mode 0 splits evenly, 1 has a small donor, and 2/3 have a small receiver.
-# Mode 3 reserves the combined size in the receiver before filling it.
-pub proc append_split(n:word, mode:word, split:word, cap:word) ok = err =
-  shr split n 1
-  eq mode 0 -> capacity asym
-asym:
-  shr split n 6
-  eq mode 1 else capacity
-  sub split n split
-capacity:
-  select.eq cap mode 3 n split
-  return ok
-end
+import std.owned_vector (Vector)
+import std.binary_heap (BinaryHeap, heap_from_vector, heap_len, heap_pop)
+import "append.vive" (merge_heaps)
+
+places: word
+arithmetic wrapping
+
+# Split evenly, use a small donor or use a small receiver.
+# Mode 3 also reserves the combined size in the receiver.
+pub fn append_split n mode edit split cap
+  match mode
+    0 => split = n >> 1
+    1 => split = n - (n >> 6)
+    _ => split = n >> 6
+  cap = if mode == 3 then n else split
+
+pub family Append kind Item owned
+  places: word
+  arithmetic wrapping
+
+  fn fill edit vec:Vector<Item>, mask first last
+    for i in first..last
+      rank := (i * 2654435761 + 109) & mask
+      static if owned
+        let item:owner
+        other := rank ^ 90
+        owner.from item rank other ?
+        if !try buffer.put vec item then fault()
+      static else
+        if !try buffer.put vec rank then fault()
+
+  pub fn append_{kind}_run n mode -> result
+    split, cap := 0, 0
+    append_split(n, mode, edit split, edit cap)?
+    rest := n - split
+    let x y:Vector<Item>, a b:BinaryHeap<Item>
+    buffer.init x cap ?
+    using on fail x
+      buffer.init y rest ?
+      using on fail y
+      fill(edit x, n - 1, 0, split)?
+      fill(edit y, n - 1, split, n)?
+      a = heap_from_vector(move x)?
+    if !try invoke heap_from_vector(move y, b) then fault()
+    using a
+    using b
+    on fail fault()
+    merge_heaps(edit a, edit b)?
+    h := heap_len(&b)
+    for i in ..16
+      if !try invoke heap_pop(edit a, item) break
+      using item
+      static if owned
+        h = (h * 33 + item[0]) * 33 + item[1]
+      static else
+        h = h * 33 + item
+    return h
