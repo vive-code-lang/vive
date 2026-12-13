@@ -5712,7 +5712,7 @@ In the [two-job example](../../core/std/tests/sync/results.vive), the parent cal
 | `err(e), err(f)` | `e:Rejected`, `f:Rejected` |
 | `unstarted` | `a:Job`, `b:Job` |
 
-A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
+A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries in reverse order. If an input has no implicit disposer, bind it first and pass it with `move` so the `unstarted` arm can settle it. If preparing the right call fails, the left call's [computed owners](../../core/tests/integration/source_forms/logical_calls/results.py) also unwind. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
 
 For explicit frame destinations, `invoke parallel left(frame) | right(frame) -> both, first, second, neither, refused` uses the table's row order. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
 
