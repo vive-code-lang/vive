@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Physical.Bytes.Collection
+import ViveProofs.Text.Qualified
 
 /-! A qualified byte access names a layout and a field. Lookup
     selects the first matching declaration in source order. The
@@ -53,11 +54,6 @@ theorem ByteDeclaration.member_name (h : ByteDeclaration words l) (mem : f ∈ l
   obtain ⟨_,_,spell⟩ := rows.entries.right mem
   exact spell.1
 
-theorem Pair.contains (p : Pair text sep a b) : text.contains sep := by
-  rw [Text.contains_iff,p.1]
-  change sep ∈ (a.toList ++ [sep]) ++ b.toList
-  simp
-
 theorem plain (h : Name s) : '.' ∉ s.toList :=
   h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
 
@@ -65,48 +61,38 @@ theorem qualify (a : Name name) (b : Name field) : Pair (name ++ "." ++ field) '
   ⟨rfl,plain a,plain b⟩
 
 inductive Address (ls : List ByteFields) (text : String) : Option ByteField → Prop
-  | ordinary (h : ¬∃ a b, Pair text '.' a b) : Address ls text none
-  | field (p : Pair text '.' a b) (layout : Layout ls a l) (place : Place l.fields b f) : Address ls text (some f)
+  | ordinary (h : '.' ∉ text.toList) : Address ls text none
+  | field (parts : text = a ++ "." ++ b ∧ '.' ∉ b.toList)
+      (layout : Layout ls a l) (place : Place l.fields b f) : Address ls text (some f)
 
 theorem Address.read (h : Address ls text out) : ByteFields.field? ls text = .ok out := by
   cases h with
-  | ordinary no =>
-    by_cases mark : text.contains '.'
-    · simp only [ByteFields.field?,mark,↓reduceIte,pure_bind]
-      split
-      · rename_i a b parts
-        exact (no ⟨a,b,pair_iff.mp parts⟩).elim
-      · rfl
-    · simp [ByteFields.field?,mark]; rfl
-  | field p l f =>
-    have hit := pair_iff.mpr p
-    have parts : text.splitOn "." = _ := hit
-    simp [ByteFields.field?,p.contains,parts,named_iff.mpr l,found_iff.mpr f,bind,Except.bind,pure,Except.pure]
+  | ordinary no => simp [ByteFields.field?,Text.unqualified no]; rfl
+  | field parts l f =>
+    simp [ByteFields.field?,Text.qualified_iff.mpr parts,named_iff.mpr l,found_iff.mpr f,bind,Except.bind,pure,Except.pure]
 
 theorem address (h : ByteFields.field? ls text = .ok out) : Address ls text out := by
-  by_cases mark : text.contains '.'
-  · simp only [ByteFields.field?,mark,↓reduceIte,pure_bind] at h
-    split at h
-    · rename_i a b parts
-      obtain ⟨layout,known,tail⟩ := bind_iff.mp h
-      try dsimp only at tail
-      split at tail
-      · rename_i f hit
-        cases tail
-        exact .field (pair_iff.mp parts) (named_iff.mp known) (found_iff.mp hit)
-      · cases tail
-    · rename_i no
-      cases h
-      exact .ordinary (fun ⟨a,b,parts⟩ => no a b (pair_iff.mpr parts))
-  · simp [ByteFields.field?,mark] at h
+  unfold ByteFields.field? at h
+  split at h
+  · rename_i a b parts
+    obtain ⟨layout,known,tail⟩ := bind_iff.mp h
+    try dsimp only at tail
+    split at tail
+    · rename_i f hit
+      cases tail
+      exact .field (Text.qualified_iff.mp parts) (named_iff.mp known) (found_iff.mp hit)
+    · cases tail
+  · rename_i no
     cases h
-    exact .ordinary (fun ⟨_,_,p⟩ => mark p.contains)
+    cases found : Vive.Identifier.qualified text with
+    | none => exact .ordinary (Text.unqualified_iff.mp found)
+    | some pair => exact (no pair.1 pair.2 found).elim
 
 theorem address_iff : ByteFields.field? ls text = .ok out ↔ Address ls text out := ⟨address,Address.read⟩
 
 theorem Collection.address (h : Collection rows ls) (m : l ∈ ls) (field : f ∈ l.fields) :
     Address ls (l.name ++ "." ++ f.name) (some f) := by
   obtain ⟨_,_,d⟩ := h.member.mp m
-  exact .field (qualify d.key (d.member_name field)) (h.layout m) (d.place field)
+  exact .field ⟨rfl,plain (d.member_name field)⟩ (h.layout m) (d.place field)
 
 end ViveProofs.CoreSyntax.Physical.Bytes

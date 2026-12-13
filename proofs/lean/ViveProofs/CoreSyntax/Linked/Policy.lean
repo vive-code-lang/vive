@@ -25,11 +25,11 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
   grouped : FrameArgs ms (m.file.getD "") d args terms
   call_ : (Vive.Source.statement revised.words).2 = op :: target :: terms
   previous : Reader
-  prefix_ : Body.scan v.types.resolve v.records v.fields (start (Body.header p))
+  prefix_ : Body.scan v.types.resolve v.records (v.byteFields w.input) (start (Body.header p))
     ((locatedBody w.input.path w.declaration).toList.take i) = .ok previous
   scope : Body.header (atLine previous) = Body.header p
   words : List String
-  resolved : Expanded v.fields (atLine previous) revised.content target terms words
+  resolved : Expanded (v.byteFields w.input) (atLine previous) revised.content target terms words
   slots : List Input
   copies : Groups words slots
   policy : List Vive.Core.Effects.Permit

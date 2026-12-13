@@ -30,7 +30,7 @@ theorem Origin.location {s : Policy.Binding.Worker ms ds g m d} {p : Published d
 theorem original {i : Nat} (src : Policy.Binding.Worker ms ds g m d)
     (p : Published ds.program g src.source) (hit : d.body[i]? = some ln)
     (ws : (statement ln.words).2 = "parallel" :: w.words) (lay : Layout w.words w)
-    (unchanged : Unchanged src.vocabulary.fields w) :
+    (unchanged : Unchanged (src.vocabulary.byteFields src.authored.input) w) :
     ∃ gate, ∀ pos : Position, Nonempty (Origin src p ln i (gate+pos.index) (pos.input w)) := by
   obtain ⟨row,u,ix,_,form,rev⟩ := revise src.authored hit ws lay
   obtain ⟨gate,all⟩ := read_pair src.authored ix form (rev.layout lay) (rev.unchanged unchanged)
@@ -42,7 +42,7 @@ theorem original {i : Nat} (src : Policy.Binding.Worker ms ds g m d)
 theorem selected (src : Policy.Binding.Worker ms ds g m d) (single : Single src.source) :
     ∃ p : Published ds.program g src.source, ∀ (i : Nat) (ln : Vive.Source.Line) (w : Pair),
       d.body[i]? = some ln → (statement ln.words).2 = "parallel" :: w.words → Layout w.words w →
-      Unchanged src.vocabulary.fields w →
+      Unchanged (src.vocabulary.byteFields src.authored.input) w →
       ∃ gate, ∀ pos : Position, Nonempty (Origin src p ln i (gate+pos.index) (pos.input w)) := by
   obtain ⟨p⟩ := src.selected single
   exact ⟨p,fun _ _ _ => original src p⟩

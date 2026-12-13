@@ -155,8 +155,9 @@ def readSlot (r : Reference md) (scope : TypeScope) (params : List String) (loca
 /-- Recover the physical words and their packed EBNF field derivations,
     with the bounds and separation guaranteed by the production parser. -/
 def readByteFields (r : Reference md) (source : String) :
-    Result {out : ByteFields // ∃ words, Unicode.Sentence source.toList words ∧ ByteRules.Checked r.rules words out} :=
-  match h : ByteFields.parse (Vive.Source.tokens source) with
+    Result {out : ByteFields // ∃ words, Unicode.Sentence source.toList words ∧
+      ByteRules.Checked r.rules (Vive.Source.nominalHeader words).2 out} :=
+  match h : ByteFields.parse (Vive.Source.nominalHeader (Vive.Source.tokens source)).2 with
   | .error msg => .error msg
   | .ok out => .ok ⟨out,_,(Unicode.tokens_iff source).mp rfl,(r.bytes.bytefields_iff).mp h⟩
 

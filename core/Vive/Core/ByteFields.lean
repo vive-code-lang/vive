@@ -5,6 +5,7 @@ import Vive.Core.ByteLayout
 import Vive.Core.IR.Declarations
 import Vive.Core.WordLiteral
 import Vive.Core.SourceScope
+import Vive.Identifier.Qualified
 
 /-! Named offsets and endian widths for existing reads and writes through byte views. -/
 namespace Vive.Core
@@ -48,13 +49,18 @@ def register (layouts : List ByteFields) (ln : Line) : Result (List ByteFields) 
 def collect (lines : List Line) : Result (List ByteFields) := do
   return (← lines.foldlM register []).reverse
 
+/-- The linker retains layouts by identity. An instruction names a layout
+    by one of the labels selected in its defining file. -/
+def visible (layouts : List ByteFields) (names : List (String × String)) : List ByteFields :=
+  let byKey := Std.HashMap.ofList (layouts.map fun d => (d.name,d))
+  names.filterMap fun (name,key) => byKey[key]?.map fun d => {d with name}
+
 def named (layouts : List ByteFields) (name : String) : Result ByteFields := do
   let some layout := layouts.find? (·.name == name) | throw s!"unknown byte layout '{name}'"
   return layout
 
 def field? (layouts : List ByteFields) (token : String) : Result (Option ByteField) := do
-  unless token.contains '.' do return none
-  let [name, field] := token.splitOn "." | return none
+  let some (name,field) := Identifier.qualified token | return none
   let layout ← named layouts name
   let some f := layout.fields.find? (·.name == field) | throw s!"unknown byte field '{token}'"
   return some f
@@ -64,7 +70,7 @@ def isExtent (token : String) : Bool :=
 
 def extentWord (layouts : List ByteFields) (recordReceiver : String → Bool) (token : String) : Result String := do
   if isExtent token then
-    if let [name, "extent"] := token.splitOn "." then
+    if let some (name,"extent") := Identifier.qualified token then
       if recordReceiver name then
         if layouts.any (·.name == name) then
           throw s!"'{token}' is ambiguous between a record field and a byte-layout extent. Rename the local record or use ref.field"

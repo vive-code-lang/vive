@@ -110,6 +110,8 @@ structure Module where
   file : Option String
   declarations : Array Declaration := #[]
   dependencies : List String := []
+  /-- Wire layout labels visible in this file's physical operands. -/
+  byteNames? : Option (List (String × String)) := none
   deriving Inhabited
 
 def Module.imports (m : Module) : List String :=

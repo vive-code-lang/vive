@@ -80,7 +80,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
     ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
-    (exports : Array (String × List String)) (frontend? : Option Surface.Frontend := none) : Except String Json := do
+    (exports : Members) (frontend? : Option Surface.Frontend := none) : Except String Json := do
   let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
   let ts ← tokens path source
   let own := checked.procs.filter fun p =>
@@ -94,10 +94,11 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
 def report (root : String) (libraries : List String) : IO Json := do
   let snapshot ← Source.Snapshot.capture [root] [] {} {frontends? := some {}} (libraries.map System.FilePath.mk)
   let files ← IO.ofExcept snapshot.toFiles.bindFrameImports
-  let checked ← IO.ofExcept <| Compiler.fromFiles files
+  let modules ← IO.ofExcept files.modules
+  let checked ← IO.ofExcept <| Compiler.check modules
   let (path,source) := files.texts.head!
   let frontend? := snapshot.frontends?.bind (·[path]?)
-  let exports := fileNames files (checked.procs.map (·.decl)) id
+  let exports := fileNames files modules (checked.procs.map (·.decl)) id
   let report ← IO.ofExcept (fileReport files checked path source path exports frontend?)
   let providers := frontend?.map (·.providers.toList) |>.getD []
   let plans := providers.map fun (name,p) =>
@@ -161,7 +162,7 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
 
 open Compiler.Package in
 private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked)
-    (exports : Array (String × List String)) : IO Json := do
+    (exports : Members) : IO Json := do
   let root := System.FilePath.mk r.directory
   let mut paths := input.files.sourceTexts.map Prod.fst
   for disk in r.logicalFiles do
@@ -199,7 +200,8 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
     let label := fun (file : String) => r.identity ++ file.drop r.directory.length
-    let exports := fileNames input.files (result.product.image.members.map (·.signature)) label
+    let exports := fileNames input.files (input.modules ++ units.flatMap (·.headers))
+      (result.product.image.members.map (·.signature)) label
     let home := r.identity ++ "/"
     let members := input.modules.flatMap fun m => m.declarations.toList.filterMap fun d => do
       let file ← m.file
@@ -209,7 +211,7 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
       guard (d.sourceName?.getD name == name)
       return (r.directory ++ "/" ++ file.drop home.length,name)
     let catalog := Json.mkObj [("members",toJson members), ("columns",toJson (fileColumns input.files)),
-      ("exports",toJson exports), ("edges",toJson input.files.publicEdges.toList)]
+      ("exports",toJson exports.names), ("edges",toJson input.files.publicEdges.toList)]
     catalogs := catalogs.insert r.identity catalog
     unless bundled do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)

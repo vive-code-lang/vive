@@ -63,7 +63,7 @@ theorem Typed.labels (typed : Typed v f d src p) :
     let rows := locatedBody f.path d
     p.body ≠ #[] ∧ (∀ x ∈ p.labels, x.2 < p.body.size) ∧ (Body.names rows.toList).Nodup ∧
       ∀ name pc, (name,pc) ∈ Body.visible p.labels ↔
-        Body.Position v.types.resolve v.records v.fields (start (Body.header p)) rows.toList name pc := by
+        Body.Position v.types.resolve v.records (v.byteFields f) (start (Body.header p)) rows.toList name pc := by
   obtain ⟨n,h,frame,read,eq⟩ := typed.header
   have lower := Body.finished read
   exact ⟨lower.nonempty,lower.bounds,lower.unique,fun name pc => by

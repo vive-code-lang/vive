@@ -69,7 +69,7 @@ def expandNotation (ty : String) : String := Id.run do
   return explicitType value.length value ++ ty.drop value.length
 
 /-- Nominal declarations after lowering packed headers. -/
-abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque"]
+abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque","bytefields"]
 
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
@@ -206,7 +206,7 @@ def signature (env : TypeNames) (frame : Source.Signature) :=
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with
-  | "type","packed" :: _ => tail
+  | "type","packed" :: _ | "bytefields",_ => tail
   | "type",["=",rhs] => ["=",ty rhs]
   | "record",["dynamic",spec] => ["dynamic",call spec]
   | _,"anchored" :: root :: fields => "anchored" :: ty root :: fields.map (mapSlot ty)

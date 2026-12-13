@@ -12,7 +12,7 @@ open Vive.Frontend (Vocabulary Inputs locatedLine)
 open Vive.Frontend.Body (start)
 
 def AtPC (v : Vocabulary) (f : Inputs) (d : Declaration) (p : Proc) (i pc : Nat) (row : Line) :=
-  Body.Assigned v.types.resolve v.records v.fields (start (Body.header p)) (locatedBody f.path d).toList i pc row
+  Body.Assigned v.types.resolve v.records (v.byteFields f) (start (Body.header p)) (locatedBody f.path d).toList i pc row
 
 theorem Typed.pc_iff (typed : Typed v f d src p) : p.body[pc]? = some row ↔ ∃ i, AtPC v f d p i pc row := by
   obtain ⟨_,_,frame,run,head⟩ := typed.header

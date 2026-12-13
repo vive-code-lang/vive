@@ -60,20 +60,33 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
     if Source.RowHead.begins row.slice ["layouts"] then seen.insert (Source.lineTokens row.slice)[1]!
     else seen) names).toList
 
-/-- Draft maps receive concrete names only after layout specialization. -/
-def fileNames (files : Source.Files) (procs : List Core.Proc) (label : String → String) :
-    Array (String × List String) := Id.run do
+structure Members where
+  names : Array (String × List String)
+  layouts : Std.HashSet String
+
+/-- Draft maps get concrete names at specialization. Named byte fields
+    disappear into offsets and literals before the body reaches Core. -/
+def fileNames (files : Source.Files) (modules : List Source.Module)
+    (procs : List Core.Proc) (label : String → String) : Members := Id.run do
   let available := files.availableFamilies.toOption.getD {}
-  let mut maps : Std.HashMap String (List String) := {}
+  let mut extra : Std.HashMap String (List String) := {}
+  let mut layouts := {}
+  for m in modules do
+    for d in m.declarations do
+      if let "bytefields" :: name :: _ := d.words then
+        let file := m.file.getD ""
+        extra := extra.insert file (name :: extra.getD file [])
+        layouts := layouts.insert name
   for p in procs do
-    if p.byteMap.isSome && !p.isPrivate then maps := maps.insert p.origin (p.sourceName :: maps.getD p.origin [])
-  return files.texts.toArray.map fun (file,src) =>
-    (file,maps.getD (label file) [] ++ sourceNames files available file src)
+    if p.byteMap.isSome && !p.isPrivate then extra := extra.insert p.origin (p.sourceName :: extra.getD p.origin [])
+  let names := files.texts.toArray.map fun (file,src) =>
+    (file,extra.getD (label file) [] ++ sourceNames files available file src)
+  return {names,layouts}
 
 /-- The expanded rows include generic members that do not yet have a
     closed instance. Checked targets include methods and implicit calls. -/
 def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String)
-    (exports : Array (String × List String)) : Json := Id.run do
+    (exports : Members) : Json := Id.run do
   let frame := files.preparedFrames.getD path {}
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
   let mut used : Std.HashSet String := {}
@@ -101,7 +114,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         used := used.insert target
     if env.calls.contains name || (env.calls.firstMember? name).isSome || (env.codes.group? name).isSome ||
         (env.codes.namedRows? name).isSome || (env.templates.lookup? name).isSome ||
-        env.knowsType name || lexical.contains name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
+        env.knowsType name || lexical.contains name || exports.layouts.contains name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
       used := used.insert name
   for alias in frame.localNames.aliases do used := used.insert alias.target
   let origins := used.toList.filterMap fun name => do
@@ -109,7 +122,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       (env.templates.lookup? name).map (·.file) <|>
       (env.inputTemplates.lookup? (".." ++ name)).map (·.file)
     return (name,origin)
-  return Json.mkObj [("exports",toJson exports), ("reexports",toJson files.publicEdges.toList),
+  return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("origins",toJson origins),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]
 

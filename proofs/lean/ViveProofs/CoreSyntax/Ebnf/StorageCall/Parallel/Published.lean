@@ -20,7 +20,7 @@ theorem generated (h : Schemas.Groups.Generated name_) : ¬Call.grant name_ := b
 theorem prepared (w : AuthoredWorker ms v m d p) : Physical p := fun _ hit => generated (w.argumentName hit)
 
 theorem read_pair {i : Nat} (h : AuthoredWorker ms v m d p) (hit : h.declaration.body[i]? = some ln)
-    (ws : (Vive.Source.statement ln.words).2 = "parallel" :: w.words) (lay : Layout w.words w) (same : Unchanged v.fields w) :
+    (ws : (Vive.Source.statement ln.words).2 = "parallel" :: w.words) (lay : Layout w.words w) (same : Unchanged (v.byteFields h.input) w) :
     ∃ gate, ∀ pos : Position, ∃ row, h.assigned i (gate+pos.index) row ∧
       p.body[gate+pos.index]? = some row ∧ Given row (pos.input w) := by
   obtain ⟨_,_,_,r,hdr⟩ := h.typed.header
@@ -48,7 +48,7 @@ theorem Given.issued (given : Given line w) {pc : Nat} (p : Published raw g proc
 theorem published {i : Nat} (src : Policy.Binding.Worker ms ds g m d)
     (single : Single src.source) (hit : src.authored.declaration.body[i]? = some ln)
     (ws : (Vive.Source.statement ln.words).2 = "parallel" :: w.words) (lay : Layout w.words w)
-    (same : Unchanged src.vocabulary.fields w) :
+    (same : Unchanged (src.vocabulary.byteFields src.authored.input) w) :
     ∃ p : Published ds.program g src.source, ∃ gate, ∀ pos : Position, ∃ row,
       src.authored.assigned i (gate+pos.index) row ∧ src.source.body[gate+pos.index]? = some row ∧
       Nonempty (Issued p row (pos.input w)) := by

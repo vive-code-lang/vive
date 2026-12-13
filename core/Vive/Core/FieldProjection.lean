@@ -61,6 +61,6 @@ theorem declaredSlot?_eq (d : Proc) (name : String) :
   cases d.args.find? (fun s => s.name == name) <;> rfl
 
 def recordReceiver (p : Proc) (name : String) : Bool :=
-  (declaredSlot? p name).any fun slot => acceptsReceiver slot.ty
+  (declaredSlot? p (name.takeWhile (· != '.'))).any fun slot => acceptsReceiver slot.ty
 
 end Vive.Core.FieldProjection

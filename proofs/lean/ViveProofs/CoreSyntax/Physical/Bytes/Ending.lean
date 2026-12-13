@@ -2,15 +2,15 @@
 import ViveProofs.CoreSyntax.Physical.Bytes.Field
 import ViveProofs.Text.Suffix
 import ViveProofs.Text.Join
+import ViveProofs.Text.Qualified
 
-/-! An extent candidate has a nonempty receiver followed by .extent.
-    Its qualified form contains exactly one dot. -/
+/-! An extent candidate has a nonempty receiver followed by .extent. -/
 namespace ViveProofs.CoreSyntax.Physical.Bytes
 open Vive.Core (ByteFields)
 open Text (width)
 
 def Ending (s : String) := ∃ n : String, n.toList ≠ [] ∧ s = n ++ "." ++ "extent"
-def Owner (s name : String) := Ending s ∧ Pair s '.' name "extent"
+def Owner (s name : String) := Ending s ∧ s = name ++ "." ++ "extent"
 
 private theorem size {s : String} (h : s.toList = cs ++ ".extent".toList) : s.utf8ByteSize = width cs + 7 := by
   change width s.toList = _
@@ -46,11 +46,11 @@ theorem Pair.last_field (p : Pair s '.' n k) (e : Ending s) : k = "extent" := by
   simpa using congrArg List.getLast? same
 
 theorem Owner.unique (a : Owner s n) (b : Owner s m) : n = m := by
-  have eq := (pair_iff.mpr a.2).symm.trans (pair_iff.mpr b.2)
-  simpa using eq
+  have eq := (Text.qualified_iff.mpr ⟨a.2,by decide⟩).symm.trans (Text.qualified_iff.mpr ⟨b.2,by decide⟩)
+  exact congrArg Prod.fst (Option.some.inj eq)
 
-theorem owner_iff : ByteFields.isExtent text ∧ text.splitOn "." = [n,"extent"] ↔ Owner text n := by
-  change _ ∧ text.splitOn (String.singleton '.') = _ ↔ _
-  rw [ending_iff,pair_iff]; rfl
+theorem owner_iff : ByteFields.isExtent text ∧ Vive.Identifier.qualified text = some (n,"extent") ↔ Owner text n := by
+  rw [ending_iff,Text.qualified_iff]
+  simp [Owner]
 
 end ViveProofs.CoreSyntax.Physical.Bytes

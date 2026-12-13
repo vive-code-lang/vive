@@ -145,8 +145,12 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
   let peers ← callablePeers files
   return {types,records,fields,peers}
 
+def Vocabulary.byteFields (v : Vocabulary) (f : Inputs) :=
+  f.byteNames?.elim v.fields (ByteFields.visible v.fields)
+
 def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) :=
-  f.procs.toList.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
+  let fields := v.byteFields f
+  f.procs.toList.mapM fun d => procedure v.types.resolve v.records fields f.path f.imports (v.scoped f.path d)
 
 /-- Check a default against the resolved type, including aliases, before
     publishing a source header. The checked record carries only its layout. -/

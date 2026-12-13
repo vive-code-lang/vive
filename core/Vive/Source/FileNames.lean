@@ -122,7 +122,9 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
 
 def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
   let declarations ← unit.declarations.mapM (names.linkDeclaration calls)
-  return {unit with declarations}
+  let byteNames := names.nominals.fold (init := []) fun out label key =>
+    if (calls.typeOrigins.getD key []).any (·.words.head? == some "bytefields") then (label,key) :: out else out
+  return {unit with declarations,byteNames? := some byteNames}
 
 end FileNames
 end Vive.Source

@@ -56,9 +56,10 @@ def Notation (count : String) (groups : List (List String)) (out : ByteFields) :
   Header.Name out.name ∧ Numeral count out.extent.toNat ∧ groups ≠ [] ∧ Each Field groups out.fields
 
 theorem notation_iff (link : ByteRules g) : Accepts g (ref "storage-bytefields") ts ↔
-    ∃ count groups out, ts = terminals out.name count groups ∧ Notation count groups out := by
-  rw [reference link.decl,byteFields,keyword]
-  simp only [name_first]
+    ∃ marker count groups out, ts = marker ++ terminals out.name count groups ∧
+      (marker = [] ∨ marker = ["pub"]) ∧ Notation count groups out := by
+  rw [reference link.decl,byteFields,sequence]
+  simp only [optional,literal_iff,keyword,name_first]
   have rhs {r} : Accepts g (token "WORD-LITERAL" ⋅ ref "byte-field" ⋅ many (ref "byte-field") ⋅ token "NL") r ↔
       ∃ count size groups fs, Numeral count (UInt64.toNat size) ∧ groups ≠ [] ∧ Each Field groups fs ∧
         r = count :: (groups.flatten ++ ["\n"]) := by
@@ -69,10 +70,10 @@ theorem notation_iff (link : ByteRules g) : Accepts g (ref "storage-bytefields")
     · rintro ⟨count,_,_,_,sz,ne,fields,rfl⟩; exact ⟨[count],_,rfl,⟨_,_,rfl,sz⟩,_,_,ne,fields,rfl⟩
   simp only [rhs]
   constructor
-  · rintro ⟨_,rfl,n,_,rfl,valid,lit,size,groups,fs,sz,ne,entries,rfl⟩
-    exact ⟨lit,groups,⟨n,size,fs⟩,rfl,valid,sz,ne,entries⟩
-  · rintro ⟨lit,gs,out,rfl,valid,sz,ne,entries⟩
-    exact ⟨_,rfl,out.name,_,rfl,valid,lit,out.extent,gs,_,sz,ne,entries,rfl⟩
+  · rintro ⟨marker,_,rfl,vis,_,rfl,n,_,rfl,valid,lit,size,groups,fs,sz,ne,entries,rfl⟩
+    exact ⟨marker,lit,groups,⟨n,size,fs⟩,rfl,vis,valid,sz,ne,entries⟩
+  · rintro ⟨marker,lit,gs,out,rfl,vis,valid,sz,ne,entries⟩
+    exact ⟨marker,_,rfl,vis,_,rfl,out.name,_,rfl,valid,lit,out.extent,gs,_,sz,ne,entries,rfl⟩
 
 private theorem splitFields (h : Each Physical.Bytes.Entry ws fs) :
     ∃ gs, gs.map pack = ws ∧ Each Field gs fs := by
@@ -101,7 +102,7 @@ theorem bytefields_iff (link : ByteRules g) : ByteFields.parse source = .ok out 
   · rintro ⟨lit,_,rfl,key,num,ne,⟨fs,fits,sep⟩⟩
     obtain ⟨gs,rfl,slots⟩ := splitFields fs
     have note : Notation lit gs out := ⟨key,num,by simpa using ne,slots⟩
-    exact ⟨lit,gs,rfl,note,(notation_iff link).mpr ⟨lit,gs,out,rfl,note⟩,fits,sep⟩
+    exact ⟨lit,gs,rfl,note,(notation_iff link).mpr ⟨[],lit,gs,out,rfl,.inl rfl,note⟩,fits,sep⟩
   · rintro ⟨lit,gs,rfl,⟨key,num,ne,fs⟩,_,fits,sep⟩
     exact ⟨lit,gs.map pack,rfl,key,num,by simp [ne],⟨packedFields fs,fits,sep⟩⟩
 

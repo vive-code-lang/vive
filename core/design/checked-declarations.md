@@ -1340,7 +1340,7 @@ each retain textual order within a module.
 | `procedures[]` | `name`, ordered type `params`, `keyParams`, `orderParams` and ordered `formals`. Optional fields describe finite type domains, methods, requirements and deadlock policy. |
 | `formals[]` | `ty` is resolved, with distinct type parameters and nominals and recursively encoded type arguments. `entry`, `ok` and `err` give occupancy. `loanFrom` identifies one parent, `loanFromAny` lists alternative parents and `pairedFrom` identifies a pair. |
 | `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
-| `byteLayouts[]` | Named byte layouts in declaration order, including imports. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
+| `byteLayouts[]` | Published `bytefields` declarations, including re-exports. Use `--within` to include local and selected names. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 
 In Lean, import [`Vive.Core.Declarations.Reader`](../Vive/Core/Declarations/Reader.lean)
 to read a saved row. In the `Vive.Core.Declarations` namespace,
@@ -1352,7 +1352,7 @@ such as `domain Tag = u8` has `"storage":"u8"`. A declaration such as
 `domain Offset = -5..=9` has `"bounds":[-5,9]` with inclusive endpoints.
 An interval has no declared bit width.
 
-For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
+For example, `pub bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
 needs a valid view and checks that the field fits. The layout describes
 positions. Use `ofSource` to retain byte layouts when querying loaded

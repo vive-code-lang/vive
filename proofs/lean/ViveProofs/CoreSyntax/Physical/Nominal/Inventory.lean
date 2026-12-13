@@ -45,7 +45,7 @@ def get (f : Inputs) := f.records.toList
 private def collect : Projection RecordHeader where
   view := get
   item := fun i => if let .record l := i then some l else none
-  empty_ _ _ := rfl
+  empty_ _ _ _ := rfl
   append_ _ _ i := by cases i <;> simp [Inputs.append,get]
 
 def pick (path : String) (d : Declaration) :=

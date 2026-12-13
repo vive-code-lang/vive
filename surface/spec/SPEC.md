@@ -2785,6 +2785,11 @@ its meaning when its name matches a packed member. A module that
 imports the declaration can use the layout in its own view parameters.
 [Named layouts](../SYNTAX.md#read-or-edit-packed-fields-in-place)
 
+For instruction operands, a [`bytefields` declaration](../../core/spec/SPEC.md#packed-reads-and-named-byte-fields)
+specifies a fixed extent and disjoint unsigned fields. Use `pub bytefields`
+to share the layout. An imported alias such as `Packet` gives
+`bytes.read value src Packet.kind ?` the declared offset and byte order.
+
 In `data[start()?,count][i] += delta`, Vive opens the window once,
 then reads and updates cell `i` inside it. Evaluate a separate read
 of the parent before opening an exclusive window, or give the window

@@ -25,7 +25,7 @@ def declarations(tokens):
         first = i
         while i < len(rows) and rows[i][0].column > row[0].column:
             i += 1
-        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "codes", "table", "layouts"}:
+        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "bytefields", "codes", "table", "layouts"}:
             yield row, k, rows[first:i]
 
 

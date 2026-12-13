@@ -44,7 +44,7 @@ def entry (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (hea
   {p with args := Vive.Frontend.Header.resultOrigins src.frame p.args}
 
 def BodyRead (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (head result : Proc) :=
-  Vive.Frontend.Body.read v.types.resolve v.records v.fields (locatedLine f.path d.header).location
+  Vive.Frontend.Body.read v.types.resolve v.records (v.byteFields f) (locatedLine f.path d.header).location
     (entry v f d src head) (locatedBody f.path d) = .ok result
 
 def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=

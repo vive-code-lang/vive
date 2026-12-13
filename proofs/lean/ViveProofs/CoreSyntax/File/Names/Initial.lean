@@ -60,7 +60,7 @@ private theorem nominal_words (before : Modifiers flags) (word : kind ∈ TypeNa
     (expected : Stable k) :
     headOf (flags ++ kind :: tail) ≠ some k := by
   simp only [Modifiers,TypeNames.dataKinds,List.mem_cons,List.not_mem_nil,or_false] at before word
-  rcases before with rfl | rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases before with rfl | rfl | rfl | rfl | rfl | rfl <;> rcases word with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [headOf] <;> intro eq <;> simp_all [Stable,TypeNames.dataKinds]
 
 private theorem named_tail (layout : recordModifiers ws = (v,m,kind::name::args))

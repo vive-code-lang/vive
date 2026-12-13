@@ -1028,7 +1028,9 @@ uses the existing checked cell offset. Exposing that view keeps the
 permissions and origin of the original descriptor. [Named packed
 views](../../surface/spec/SPEC.md#read-and-write-packed-fields)
 
-A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, `bytefields Header 8 kind:u8@0 length:u32be@1` gives `Header.extent` the word value 8. A read using `Header.kind` expands to offset 0 and layout `u8`. A write using `Header.length` expands to offset 1 and layout `u32be`. Across a source and its imports, each layout name is unique. Each field has a distinct name, and `extent` is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.
+A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, `pub bytefields Header 8 kind:u8@0 length:u32be@1` gives `Header.extent` the word value 8. A read using `Header.kind` expands to offset 0 and layout `u8`. A write using `Header.length` expands to offset 1 and layout `u32be`. Each field has a distinct name, and `extent` is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.
+
+Omit `pub` to keep the layout local. After `import "wire.vive" (Header as Packet)`, use `Packet.kind` or `wire.Header.kind`. The same rule applies to `extent`. Use `pub import` to re-export the selected name. Two providers can define different layouts named `Header`. Each procedure uses the names in its own file.
 
 Each named access checks only the bytes it reads or writes. A one-byte view can supply `Header.kind`. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require `mutbytes`. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. [Executable field example](examples/named-byte-fields.vive)
 
@@ -1773,7 +1775,7 @@ storage-table = table-header, NL, { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
 packed-layout = byte-layout | "f32le" | "f32be" | "f64le" | "f64be" ;
-storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
+storage-bytefields = [ "pub" ], "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 storage-map = [ "pub" ], "map", NAME, [ "reverse" ],
               ( byte-layout, byte-layout | "inplace", byte-layout ),

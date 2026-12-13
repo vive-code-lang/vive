@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Names
+import Vive.Compiler.Diagnostic
 import Vive.Frontend
 
 namespace Vive.Core.Declarations
@@ -22,7 +23,7 @@ private def combine (roots : List String) (input : Source.Files) : Result Source
 /-- Project the host-visible declarations of the linked source. -/
 def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none)
     (roots : List String := input.texts.head?.toList.map Prod.fst) : Result Interface := do
-  let parsed ← Vive.Frontend.fromFiles input
+  let parsed ← (Vive.Frontend.fromFiles input).mapError (Compiler.Diagnostic.file input)
   let members ← match callerOrigin with
     | none => combine roots input
     | some origin => pure (input.names.getD origin {}).toFileExports

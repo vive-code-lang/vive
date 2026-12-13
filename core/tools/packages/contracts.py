@@ -86,7 +86,7 @@ def vocabulary_name(row):
     words = row[1]
     if words[:2] == ["static", "table"]:
         return words[2]
-    if words[0] in ("codes", "table", "type", "domain"):
+    if words[0] in ("codes", "table", "type", "domain", "bytefields"):
         return declaration_name(words[1])
 
 

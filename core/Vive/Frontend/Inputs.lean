@@ -16,6 +16,7 @@ structure RecordHeader extends Line where
 structure Inputs where
   path : String
   dependencies : List String := []
+  byteNames? : Option (List (String × String)) := none
   started : Bool := false
   imports : List Vive.Std.Library := []
   aliases : Array Line := #[]
@@ -135,6 +136,7 @@ def add (doc : Inputs) (d : Vive.Source.Declaration) : Result Inputs := do
 
 end Inputs
 
-def parseModule (m : Vive.Source.Module) : Result Inputs := m.declarations.foldlM Inputs.add {path := m.file.getD "", dependencies := m.dependencies}
+def parseModule (m : Vive.Source.Module) : Result Inputs :=
+  m.declarations.foldlM Inputs.add {path := m.file.getD "", dependencies := m.dependencies,byteNames? := m.byteNames?}
 
 end Vive.Frontend

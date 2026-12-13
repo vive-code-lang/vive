@@ -75,7 +75,7 @@ theorem owner_of_name (valid : Name s) : Owner (s ++ ".extent") s := by
     exact valid
   have eq : s ++ ".extent" = s ++ "." ++ "extent" := by rw [String.append_assoc]; rfl
   rw [eq]
-  exact ⟨⟨_,ne,rfl⟩,⟨rfl,plain valid,by decide⟩⟩
+  exact ⟨⟨_,ne,rfl⟩,rfl⟩
 
 theorem Collection.owner (h : Collection rows ls) (m : l ∈ ls) : Owner (l.name ++ ".extent") l.name :=
   let ⟨_,_,decl⟩ := h.member.mp m
