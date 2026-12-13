@@ -21,7 +21,7 @@ structure OpenFile where
 structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
-  provider : ValueProvider
+  library? : Option FilePath
   project : Option Project := none
 
 def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
@@ -37,7 +37,7 @@ def Server.publication (s : Server) (uri : String) (diagnostics : Array Json) : 
 def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
     if let some idx := s.project.bind (·.index? doc) then return idx
-    return ← physical doc files s.provider.library?
+    return ← physical doc files s.library?
   catch e => return {doc,error := some e.toString}
 
 def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
@@ -129,7 +129,7 @@ def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDo
   return (arg,f)
 
 private def Server.holeSources (s : Server) : Holes.Sources :=
-  ⟨s.texts,s.project,s.provider.library?⟩
+  ⟨s.texts,s.project,s.library?⟩
 
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
@@ -159,7 +159,7 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
   return toJson (← inspect f.index.doc s.texts s.project name selector
-    (trials.getD []) (shorten.getD false) s.provider.library?)
+    (trials.getD []) (shorten.getD false) s.library?)
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
@@ -169,8 +169,7 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let text ← IO.ofExcept (params.getObjValAs? String "text")
   let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
   let doc := f.index.doc
-  let openLine ← IO.ofExcept (Surface.Authoring.fragmentBoundary doc.path text)
-  let text := doc.replacement range text openLine
+  IO.ofExcept (Surface.Authoring.fragment doc.path text)
   let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
@@ -242,8 +241,7 @@ partial_fixpoint
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  let session ← Core.Declarations.Session.create
-  listen input out {provider := ⟨provider,session⟩,project} false
+  listen input out {library? := provider,project} false
 
 def command : List String → IO UInt32
   | "--holes" :: args => Holes.command args

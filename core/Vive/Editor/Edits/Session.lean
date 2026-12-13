@@ -11,18 +11,16 @@ open Surface.Authoring (Definition)
 private structure Member where
   proc : Core.CheckedProc
   source : Option Source.Declaration
-  site : Site
 
 private def index (input : Program) : Except String (Json × Array Member) := do
   let graph := input.checked
-  let mut spans := input.authored.ranges
+  let mut spans : Std.HashMap Site Definition := {}
   let mut starts : Std.HashMap String (Array Nat) := {}
   for (key,doc) in input.docs do
     let src := doc.map.source
     let chars := Surface.Authoring.Document.ofString src
     starts := starts.insert key chars.starts
-    let ranges := if Surface.Preamble.present src then chars.frameRanges doc.rows
-                  else chars.lineRanges doc.rows
+    let ranges := chars.lineRanges doc.rows
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
   let sites := input.declarations
   let methods := Analysis.Associations.ofList graph.methods
@@ -43,7 +41,7 @@ private def index (input : Program) : Except String (Json × Array Member) := do
     if let some choice := methods.lookup p.name then
       calls := calls ++ choice.implementations
     if let some target := graph.residentEdits.lookup p.name then calls := target.target :: calls
-    members := members.push ⟨q,d,site⟩
+    members := members.push ⟨q,d⟩
     rows := rows.push <| Json.mkObj [
       ("symbol",toJson p.name),("name",toJson p.sourceName),("file",toJson physical),("origin",toJson p.origin),
       ("range",toJson span),("arithmetic",toJson (d.bind (·.wordArithmetic))),
@@ -52,20 +50,6 @@ private def index (input : Program) : Except String (Json × Array Member) := do
   let report := Json.mkObj [("procedures",toJson rows),("interfaces",toJson input.authored.interfaces),
                      ("files",Json.mkObj docs),("paths",toJson input.paths)]
   return (report,members)
-
-private def Value.contract (v : Value) : Json :=
-  let f := v.fn
-  let types := v.types
-  let args := match f.decl.value with
-    | .function fn => f.params.zipWith (fun (arg : String × Surface.Ty) (param : Surface.ParamDecl) =>
-      Json.arr #[toJson arg.1,toJson param.mode.spelling,toJson arg.2.spelling]) fn.params
-    | _ => #[]
-  let effects := (types.signatures[f.decl.name.text]?.map (·.effects)).getD f.effects
-  let domains := ((f.params.map (·.2)).push f.result).filterMap fun t =>
-    (types.domain t).map fun domain => (t.spelling,toJson (domain.lower,domain.upper))
-  Json.mkObj [("params",toJson args),("result",toJson f.result.spelling),
-    ("public",toJson v.isPublic),("effects",toJson effects),
-    ("domains",Json.mkObj domains.toList)]
 
 private def contracts (input : Program) (members : Array Member) (names : Option (Array String)) :
     Except String Json := do
@@ -76,9 +60,8 @@ private def contracts (input : Program) (members : Array Member) (names : Option
   let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none⟩
   let effects ← Compiler.Inspect.Effects.ofChecked graph
   let selected := names.map Std.HashSet.ofArray
-  let mut instances : Std.HashMap Site (Array String) := {}
   let mut rows := #[]
-  for ⟨q,d,site⟩ in members do
+  for ⟨q,d⟩ in members do
     let p := q.decl
     if let some wanted := selected then
       unless wanted.contains p.name do continue
@@ -92,14 +75,8 @@ private def contracts (input : Program) (members : Array Member) (names : Option
     if let some f := d.bind (·.procedure) then
       let shape := input.authored.shared.getD p.name (Compiler.Package.Promises.sourceShape f.frame)
       facts := ("logical",shape) :: facts
-    if let some values := input.authored.values[site]? then
-      if values.size == 1 then facts := ("value",values[0]!.contract) :: facts
-      else instances := instances.alter site fun names => some ((names.getD #[]).push p.name)
     rows := rows.push (p.name,(toJson api).mergeObj (Json.mkObj facts))
-  -- Each worker at a template site shares the ordered list of demanded instances.
-  let groups := instances.toList.map fun (site,symbols) =>
-    (symbols,input.authored.values[site]!.map Value.contract)
-  return Json.mkObj [("workers",toJson rows),("instances",toJson groups)]
+  return Json.mkObj [("workers",toJson rows)]
 
 private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
   let abi ← Compiler.HostCall.prepare input.checked name args

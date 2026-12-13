@@ -28,14 +28,14 @@ def prepare(args, stage, selection):
     graph = export_groups.ExportSource(args.source, (args.core_library,) if args.core_library else ())
     roots = graph.providers
     if not roots:
-        plan = selection.prepare(graph, args.calls, output_dir=stage)
+        plan = selection.prepare(graph, output_dir=stage)
         return plan, plan, None, None
     lake = args.lake
     engine = provider_engine(args.core_query, lake)
     with query_batch(engine=engine) as queries:
         provider = stage_provider(roots[0], stage / 'provider', additional=roots[1:],
                                   source_root=graph.entry.parent, lake=lake, engine=engine, batch=queries)
-    original = selection.prepare(graph, args.calls, library=provider.original, output_dir=stage)
+    original = selection.prepare(graph, library=provider.original, output_dir=stage)
     # An authored relative import can reach the same file as --core-library.
     # Keep their relative placement and give that file one physical identity.
     source_root = provider.source_root
@@ -49,7 +49,7 @@ def prepare(args, stage, selection):
         with target.open('x') as destination:
             destination.write(text)
     entry = source_root / graph.entry.name
-    staged = selection.prepare(entry, args.calls, library=provider.staged, output_dir=stage)
+    staged = selection.prepare(entry, library=provider.staged, output_dir=stage)
     if provider.library_root is not None:
         staged['library_root'] = provider.library_root
     if (original['bindings'] != staged['bindings'] or
@@ -122,7 +122,7 @@ def build(args):
         files.update({'libvive.so': library, 'VIVE-LICENSE.txt': notices / 'LICENSE',
                       'VIVE-NOTICE.txt': notices / 'NOTICE'})
         manifest = dict(schema_version=1, library=library.name, **description,
-            calls=args.calls, optimization=args.opt, source_revision=plan['manifest']['revision'],
+            optimization=args.opt, source_revision=plan['manifest']['revision'],
             files={name: dict(bytes=path.stat().st_size,
                               sha256=hashlib.sha256(path.read_bytes()).hexdigest())
                    for name, path in files.items()})

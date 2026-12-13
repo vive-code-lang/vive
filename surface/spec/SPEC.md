@@ -2872,7 +2872,7 @@ The [draft scalar profile](https://github.com/vive-code-lang/vive/blob/909abda2d
 <a id="s-lex-001"></a>
 **S-LEX-001 - Tokens.** Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. `#` and `//` comments end at the next newline. `/*` comments end at the next `*/` and do not nest. The lexer chooses the longest token.
 
-A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit after the underscore. At end of input `0xa_` yields `0xa`, `_` and the end marker at column 5. Adding one space moves the end marker to column 6. [Lexer regression](../../core/tests/unit/SurfaceInference.lean) · [Token span proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Spans.lean)
+A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit after the underscore. At end of input `0xa_` yields `0xa`, `_` and the end marker at column 5. Adding one space moves the end marker to column 6. [Lexer regression](../../core/tests/unit/SurfaceLexer.lean) · [Token span proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Spans.lean)
 
 `INT` is a decimal, `0x` hexadecimal or `0b` binary integer. Underscores may occur only between digits. A leading minus is a separate operator. `FLOAT` contains a decimal point with digits on both sides, or an exponent `e`/`E` with optional sign and digits. The token includes the exponent. Two consecutive dots start a range. `STRING` uses double quotes, valid Unicode scalars and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, `\u{hex}`. Invalid escapes, surrogates and values above `0x10FFFF` are errors. There is no implicit Unicode normalization.
 
@@ -4047,7 +4047,7 @@ as in `return match`. The expression has the same type, evaluation order,
 effects and ownership obligations as the explicit return. A public function
 still declares `-> Type`. A private helper may [infer a copyable result](#s-infer-004).
 An effect annotation precedes either body. The marker `=` keeps its meaning
-for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/DefinitionBody.lean)
+for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean)
 
 In a value function, `if test then a else b` evaluates the `Bool` test
 once. Only the selected arm runs. The checker requires the same type
@@ -5578,7 +5578,7 @@ For example, the method can borrow `left.box.data` while its caller uses
 
 `./surface/vive core-api FILE` uses the running Surface compiler to obtain Core’s public [checked declaration query](../../core/spec/SPEC.md#declaration-queries). Standard names and paths follow the same project and bundled library lookup as `signature`. Use `./std/` to require a local file. Add `--within` for the entry file’s lexical view. Repeat `--select NAME` to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. [Query examples and toolchain options](../tests/interfaces/README.md#query-adapter)
 
-Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` to inspect proofs and assumptions for one entry. For a resolved graph and selected input-preservation plan, Core's typing decision succeeds exactly when its rules admit a derivation. The Surface decision covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. For an unfinished expression, the editor can report its type and exit duties using a typed hole. Executable builds require the completed body. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) · [Core typing decision](../../core/design/explicit-typing.md) · [Surface decision](../../surface/design/inference-proof.md) · [Typed holes](../../editors/vive/README.md#typed-holes)
+Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` to inspect proofs and assumptions for one entry. For a resolved graph and selected input-preservation plan, Core's typing decision succeeds exactly when its rules admit a derivation. The Surface decision covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. For an unfinished expression, the editor can report its type and exit duties using a typed hole. Executable builds require the completed body. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) · [Core typing decision](../../core/design/explicit-typing.md) · [Retained frame](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Replay.lean) · [Typed holes](../../editors/vive/README.md#typed-holes)
 
 Core identifies a borrowed host declaration in checked nominal metadata with `hostView: true`. Surface query and selection tools MUST preserve the marker and the complete reachable schema. Host admission requires explicit metadata, including when reading output from an older tool. Record shape, packing visibility and use sites are insufficient evidence. A host connector needs its own checked ownership contract and ABI qualification. [Core classification rule](../../core/spec/SPEC.md#vc-012)
 
@@ -6262,13 +6262,11 @@ The provider profile covers ordinary word calls, scalar results and named outcom
 <a id="s-build-005"></a>
 **S-BUILD-005 - Shared providers for a group.** With `--entries`, stage one provider graph and one Surface graph for the entire selection. Reject empty selections, duplicate or invalid identifiers, case collisions and conflicting flags before querying the providers. Compare every staged `(entry, canonical API)` pair with its original in selection order and compare all binding plans. Every entry uses the staged files. Changes to import resolution, including a new project override for a bundled module, invalidate the build before manifest publication. The group manifest includes provider provenance. [Bundled providers and C caller](../tests/build/library-provider-group/README.md#build-with-bundled-providers) · [Explicit provider cases](../tests/build/library-provider-group/CONTRACT.md) · [Earlier refusal and adoption](../tests/build/library-provider-group/ADOPTION.json)
 
-#### Choose how calls are lowered
+#### Lower calls
 
 <a id="s-build-006"></a>
 <a id="s-build-007"></a>
-**S-BUILD-006 through S-BUILD-007 - Call planning.** With `--calls shared`, the compiler emits shared procedures. The default `inline` strategy switches to sharing for reachable recursion or large expansions. In a large acyclic graph, `auto` can also inline eligible single-use leaves. All strategies preserve argument evaluation order, ordinary refusal, ownership duties, result staging and authored call locations.
-
-The planner counts one expansion for the procedure itself plus the expansions at each call site, saturating at 129. More than 128 expansions, 256 logical slots or 8,192 body lines selects sharing. These thresholds govern the choice of strategy. Automatic planning and inline fallback report the selected strategy and its reason. [Planner](../../core/Vive/Surface/CallPlan.lean) · [Planning cases](../tests/component/test_call_planning.py) · [Earlier rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-build-006)
+**S-BUILD-006 through S-BUILD-007 - Calls in exported procedures.** The logical reader preserves calls to the selected helpers in the checked Core graph. A group can expose several roots from that graph. Arguments and exits follow the selected declaration, including returned loans and error payloads. [Inspect a callable export](../CALL_SHARING.md)
 
 #### Choose the ELF layout
 

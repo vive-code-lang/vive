@@ -290,19 +290,7 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
   return (call.frame.member.map (·.name)).getD target
 
 private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap String Lean.Lsp.Location := Id.run do
-  let braced := Surface.Preamble.present doc.map.source
-  let header := Id.run do
-    let mut tokens := #[]
-    for line in [after.line:doc.rows.size+1] do
-      for t in doc.row line do
-        if line == after.line && t.column ≤ after.column then
-          if t.text == ";" || t.text == "}" then tokens := #[]
-          else tokens := tokens.push t
-        else
-          if t.text == "{" || t.text == ";" then return tokens
-          tokens := tokens.push t
-      unless braced do break
-    return tokens
+  let header := doc.row after.line
   let stop := (Surface.Frame.Logical.bodyMarker? header).getD header.size
   let mut sites : Spellings := {}
   for i in [:stop] do
@@ -388,54 +376,40 @@ def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
     -- Instances of one generated declaration share the whole body.
     bounds := if s.range.start == bounds.start then bounds else ⟨s.range.start,bounds.start⟩
-    unless idx.bodies.contains p.sourceName do
-      -- A slot may repeat the procedure name. Its scope and declaration
-      -- search both begin after the authored name.
-      let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
-      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
+    -- A slot may repeat the procedure name. Its scope and declaration
+    -- search both begin after the authored name.
+    let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
+    idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
   return idx
 
-/-- A frame-only implementation has no retained value declarations.
-    Read its name and imports from the document's located tokens. -/
-def Document.frameHeader? (doc : Document) : Option (Surface.Token × Array Surface.ImportDecl) :=
-  let read : Surface.Parse (Surface.Token × Array Surface.ImportDecl) := do
-    discard (Surface.accept "frame")
-    Surface.expect "module"
-    let name ← Surface.reference
-    Surface.expect ";"
-    let (imports,_) ← Surface.Parser.readImports none true
-    return (name,imports)
-  let eof := doc.map.site doc.map.source.endPos
-  let tokens := doc.rows.flatten.push (eof.token "<eof>")
-  (read.finish {path := doc.path,tokens}).toOption.map Prod.fst
-
-def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array Surface.ImportDecl :=
+def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array (Surface.Token × String) :=
   imports.filterMap fun entry => do
     let alias ← entry.alias
     let path ← doc.findName entry.name entry.line 1
-    let qualifier := (doc.findName alias entry.line (path.column+path.text.length)).getD {path with text := alias}
-    return ⟨path,qualifier⟩
+    return (path,alias)
 
-def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array Binding :=
-  entries.foldl (init := idx.locals) fun bindings entry =>
-    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == entry.alias.text) with
-    | some b => bindings.push ⟨{b.symbol with name := entry.path.text},idx.doc.span (entry.path,entry.path)⟩
+def Index.importSites (idx : Index) (entries : Array (Surface.Token × String)) : Array Binding :=
+  entries.foldl (init := idx.locals) fun bindings (path,alias) =>
+    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == alias) with
+    | some b => bindings.push ⟨{b.symbol with name := path.text},idx.doc.span (path,path)⟩
     | none => bindings
 
-/-- Flat Core and frame-only modules delegate their named imports to
-    the file loader. Follow its resolved paths when binding qualifiers. -/
-def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
-    (document? : String → Option Document) (braced : Bool) : Array Binding := Id.run do
+/-- Bind each qualifier to its captured file and, when present, the
+    declared module name. A file without a module opens at its start. -/
+def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document) :
+    Array Binding := Id.run do
+  let edges := input.importsAt doc.path doc.map.source
   let mut idx : Index := {doc}
-  let header := if braced then doc.frameHeader? else none
-  if let some (name,_) := header then idx := idx.bind (doc.moduleSymbol name) (doc.span (name,name))
   for (entry,path) in edges do
     let some alias := entry.alias | continue
-    let some other := document? path | continue
-    let some (name,_) := other.frameHeader? | continue
+    let some other := docs[path]? | continue
+    let name? : Option Surface.Token := do
+      let owner ← input.preambles[path]?.bind (·.owner?)
+      let row ← other.rows.find? (fun row => row[0]?.any (·.text == "module"))
+      other.findName owner row[0]!.line 1
+    let name := name?.getD ((Surface.Site.atPosition 1 1).token "")
     idx := idx.qualifier alias (some (other.moduleSymbol name))
-  let imports := (header.map Prod.snd).getD (doc.coreImports (edges.map Prod.fst))
-  return idx.importSites imports
+  return idx.importSites (doc.coreImports (edges.map Prod.fst))
 
 def physical (doc : Document) (files : Std.HashMap String String)
     (library? : Option _root_.System.FilePath := none) : IO Index := do
@@ -445,7 +419,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
   let locals := if !names.imports.isEmpty then
-    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) false else #[]
+    fileModules doc input docs else #[]
   let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input calls

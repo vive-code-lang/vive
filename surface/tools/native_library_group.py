@@ -27,8 +27,8 @@ class Selection:
             raise export_groups.ExportGroupError('S_EXPORT_GROUP', 'native group header names must be distinct ignoring case')
         return cls(args.entries, ['vive_' + entry for entry in args.entries], True)
 
-    def prepare(self, source, calls, *, library=None, output_dir=None):
-        return export_groups.prepare(source, self.entries, calls=calls, bundle=self.grouped,
+    def prepare(self, source, *, library=None, output_dir=None):
+        return export_groups.prepare(source, self.entries, bundle=self.grouped,
                                      library=library, allow_provider=library is not None, output_dir=output_dir,
                                      source_maps=False)
 
@@ -44,8 +44,6 @@ class Selection:
             files[header.name], files[api.name] = header, api
             entry = dict(entry=product['entry'], symbol=symbol, header=header.name,
                          api=api.name, fingerprint=product['api']['fingerprint'])
-            if 'call_selection' in product:
-                entry['call_selection'] = product['call_selection']
             entries.append(entry)
         if self.grouped:
             umbrella = exports / 'vive.h'

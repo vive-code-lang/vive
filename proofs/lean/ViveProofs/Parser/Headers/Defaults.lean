@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Groups
 import ViveProofs.Grammar.Lexer.Scanning
-import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Except
 import Std.Data.HashMap.Lemmas
 
 /-! Named type declarations extend a lexical scope. A descendant can
@@ -11,7 +11,6 @@ open Vive.Surface (Cursor Token lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
-open Declarations (except_bind_ok)
 open Std (HashMap)
 
 abbrev Table := HashMap String String
@@ -120,7 +119,7 @@ def Defaults (path : String) (line : Nat) (text : String) (known result : PlaceT
   ∃ ts t, Scanned path line text ts ∧ Places known {path,tokens := ts} result t
 
 theorem defaults_iff : placeTypes path line text known = .ok result ↔ Defaults path line text known result := by
-  simp only [placeTypes,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Prod.exists,finish_iff,
+  simp only [placeTypes,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Prod.exists,finish_iff,
     pure,Except.pure,Except.ok.injEq,places_iff,Defaults,Scanned,exists_and_right,exists_and_left,exists_eq_right]
 
 theorem shadow_keeps {n : String} (known : PlaceTypes) (xs : List Parameter)

@@ -10,7 +10,7 @@ open Frame
 def fileTypeNames (files : Source.Files) (scope : Callables) : TypeNames := Id.run do
   let mut names := sourceTypeNames scope
   for (file,local_) in files.names do
-    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
+    let some owner := files.preambles[file]?.bind (·.owner?) | continue
     for (name,id) in local_.types.bindings do
       if names.bindings.contains id then continue
       if (scope.typeOrigins.getD id []).any (·.file == some file) then
@@ -22,10 +22,8 @@ def fileTypeNames (files : Source.Files) (scope : Callables) : TypeNames := Id.r
 private def linkedNames (files : Source.Files) : Std.HashSet String := Id.run do
   let mut out := {}
   for (path,names) in files.names do
-    let some unit := files.declaredModule? path | continue
-    for d in unit.declarations do
-      let some p := d.procedure | continue
-      let name := Source.Targets.name p.name
+    let some unit := files.preparedFrames[path]? | continue
+    for (name,_) in unit.scope.calls.own do
       let symbol := names.symbol name
       if symbol != name then out := out.insert symbol
   return out

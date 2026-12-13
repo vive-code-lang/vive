@@ -4,6 +4,8 @@ These pilots exercise possible improvements to Core and Surface. The early studi
 
 ## Replay a pilot
 
+Use the revision named in each pilot. The [draft-491 checkout](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42) contains the retired owner and lookup probes with their matching frontend.
+
 From the repository root, use the [pinned Core toolchain](../../../core/README.md#try-it), Python 3.11 or newer, and a host Clang with its C headers and linker on `PATH`. The native controls below were developed on x86-64 Linux. Build the Lean imports once.
 
 ```sh

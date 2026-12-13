@@ -44,8 +44,6 @@ theorem kept {f : α → Index → Id (ForInStep Index)} {xs : List α}
 
 @[simp] theorem bound (idx : Index) : (idx.bind sym scope).doc = idx.doc := rfl
 
-@[simp] theorem noted (idx : Index) : (idx.noteBody raw).doc = idx.doc := by
-  unfold Index.noteBody; repeat' first | rfl | split
 
 theorem retained {f : α → Index → Id (ForInStep Index)} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.doc = s.doc)

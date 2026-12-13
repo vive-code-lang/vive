@@ -10,7 +10,7 @@ namespace Capture
 open Vive.Source
 open Returned
 
-open ViveProofs.Diagnostics.Captured (Reads Textual)
+open ViveProofs.Diagnostics.Captured (Textual)
 
 def Unique (docs : Texts) := (docs.map Prod.fst).Nodup
 
@@ -20,24 +20,20 @@ theorem Unique.same (h : Unique docs) (a : (key,left) ∈ docs) (b : (key,right)
   have y : (Std.HashMap.ofList docs)[key]? = some right := Std.HashMap.getElem?_ofList_of_mem (k' := key) (by simp) keys b
   exact Option.some.inj (x.symm.trans y)
 
-theorem Metadata.reads (h : Metadata frames out) {key : String} (unused : frames[key]? = none) : Reads out key := by
-  exact ⟨(h.mapped key).trans unused⟩
-
 /-- A loaded file in the physical Core profile has its original
     source body even when other units use framed declarations. -/
-theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts choices frames seed name types) u files v)
-    (absent : frames[key]? = none) (member : (key,text) ∈ files.texts) (raw : CoreSyntax.File.standalone text) :
+theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v)
+    (member : (key,text) ∈ files.texts) (raw : CoreSyntax.File.standalone text) :
     Textual files key text := by
   obtain ⟨first,_,load,finish⟩ := then_.mp ok
   have bind_ := (lifted.mp finish).1
   rw [Captured.bound bind_] at member
   obtain ⟨_,_,_,ready,meta⟩ := capture_all load
-  have reader := meta.reads absent
   have direct : Captured.native first.texts key := by
     intro t seen
     rw [Unique.same ready.unique seen member]
     exact (Bool.and_eq_true_iff.mp raw).2
-  exact Captured.binding_preserves direct reader (by simp [meta.prepared,CoreSyntax.File.Original.none]) raw bind_
+  exact Captured.binding_preserves direct (by simp [meta,CoreSyntax.File.Original.none]) raw bind_
 
 end Capture
 

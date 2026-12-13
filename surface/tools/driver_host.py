@@ -39,7 +39,6 @@ def main(argv):
             parser.add_argument('--entries', nargs='+')
             parser.add_argument('-o', '--output', metavar='DIR', type=Path, help='new library directory (required)')
             parser.add_argument('--export-name')
-            parser.add_argument('--calls', choices=('inline', 'shared', 'auto'), default='inline')
             parser.add_argument('--opt', choices=('0', '2', 's'), default='2')
             parser.add_argument('--link-layout', choices=('compact',))
             parser.add_argument('--core-library')
@@ -52,8 +51,6 @@ def main(argv):
             flag = unused[0]
             if flag == '--export-name':
                 raise ValueError('--export-name is supported only by emit-core-export or build-lib')
-            if flag == '--calls':
-                raise ValueError('use --calls with emit-core-export, emit-core-exports or build-lib')
             if flag in ('--entries', '--link-layout'):
                 raise ValueError(f'{flag} requires build-lib')
             if flag in ('--select', '--within'):

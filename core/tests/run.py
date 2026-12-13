@@ -154,7 +154,7 @@ SUITES = {
     ],
     'core-formal': [
         python(ROOT / 'scripts/check_lean.py', 'Vive', args=('--with-core',)),
-        unit('SurfaceInference'), *CORRESPONDENCE,
+        unit('SurfaceLexer'), *CORRESPONDENCE,
         lean(CORE / 'bench/declarations/Visibility.lean', run=False),
         lean(CORE / 'examples/check-service.lean', run=False),
         lean(CORE / 'examples/check-interleaving.lean', run=False),
@@ -204,7 +204,7 @@ SUITES = {
         python('optimizer_replay.py', 'vive', replay=INTEGRATION / 'optimizer_tools.py'),
     ],
     'core-source-forms': [
-        unit('SurfaceInference'),
+        unit('SurfaceLexer'),
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),
         python('typed_modules/packages.py', 'vive', 'packageCore'),
         python('callable/check.py', 'vive', 'nativeC', REFERENCE_CASES),

@@ -18,15 +18,15 @@ Standalone modules, package members and framed procedures now share the Lean
 frontend. Extend it rather than restoring the retired Python compiler or adding
 a competing semantic graph.
 
-[CallPlan](../../core/Vive/Surface/Provider/Model.lean) retains full physical
+[CallPlan](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Provider/Model.lean) retains full physical
 formals, authored-to-physical indices, both output edges, singletons and stored
-variants. [Inquiry](../../core/Vive/Surface/Provider/Inquiry.lean) serializes those
+variants. [Inquiry](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Provider/Inquiry.lean) serializes those
 facts; its `bind` action currently handles word outcomes, not general owning
 signatures. The ownership-aware binder in
-[Prepare](../../core/Vive/Surface/Provider/Prepare.lean) checks exact carriers,
+[Prepare](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Provider/Prepare.lean) checks exact carriers,
 access, loans, variants and custody. Reuse it rather than copying those rules.
 
-[Source forwarding](../../core/Vive/Surface/Resolve/Contracts.lean) already has
+[Source forwarding](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Resolve/Contracts.lean) already has
 bounded, memoized signature synthesis, immediate target calls and distinct
 generated argument identities. Package integration now lives in
 `core/Vive/Surface/Package/`, replacing the historical ModuleContract paths.

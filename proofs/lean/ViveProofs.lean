@@ -8,9 +8,10 @@ import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
+import ViveProofs.Effects.Package
+import ViveProofs.Surface.Emission.Groups
 import ViveProofs.Divergence.Caller
 import ViveProofs.Domains
-import ViveProofs.Effects
 import ViveProofs.Examples
 import ViveProofs.Execution.Domains.Host
 import ViveProofs.Exports
@@ -21,7 +22,6 @@ import ViveProofs.HostEntry.Lexical
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules
 import ViveProofs.Imports
-import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization

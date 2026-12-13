@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Parser.Headers.Preparation
 import ViveProofs.Parser.Headers.Finished
 import ViveProofs.Parser.Headers.Substitution
@@ -12,7 +13,6 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Header Signatures parseTokens header)
-open Declarations (except_bind_ok)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[]) :=
@@ -22,7 +22,7 @@ def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Si
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared = .ok result ↔
     Tokens path file ts table defaults qualifier result shared := by
-  simp only [parseTokens,except_bind_ok,Prod.exists,finish_iff,prepare_iff,substituted_iff,
+  simp only [parseTokens,except_bind_ok_iff,Prod.exists,finish_iff,prepare_iff,substituted_iff,
     parseHeader_iff,finished_iff,Tokens,exported]
 
 theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared) :
@@ -59,7 +59,7 @@ def Source (path : String) (file : Option String) (line : Nat) (text : String) (
 
 theorem header_iff : header path file line text table defaults qualifier = .ok h ↔
     Source path file line text table defaults qualifier h := by
-  simp only [header,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,parseTokens_iff,Source,Scanned]
+  simp only [header,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,parseTokens_iff,Source,Scanned]
 
 theorem Source.checked (h : Source path file line text table defaults qualifier out) : Checked defaults out :=
   let ⟨_,_,tokens⟩ := h; tokens.checked

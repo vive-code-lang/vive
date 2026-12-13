@@ -18,7 +18,7 @@ def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   let (files,_) ← capture path text r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
-  let name := Frame.moduleName path.toString text
+  let name := moduleName files path
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
@@ -75,7 +75,7 @@ private def exportName (target : Source.Declaration) (alias : String) : Except S
 
 private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
   if i.providers.isEmpty then #[] else
-    let paths := i.providers.map fun (path : String) => Program.relativeImport path out
+    let paths := i.providers.map fun (path : String) => Source.relativeImport path out
     #[{header := ⟨1,"providers" :: paths,i.root.file,1⟩}]
 
 /-- Imported identities are relative to the generated file. Use the root's
@@ -93,7 +93,7 @@ private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := 
   return types
 
 private def Input.rootPath (i : Input) (out : FilePath) :=
-  Program.relativeImport (FilePath.mk i.root.file.get!) out
+  Source.relativeImport (FilePath.mk i.root.file.get!) out
 
 /-- A generated main needs file-local protocol imports for its launch grants. -/
 private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declaration) (p : Core.Proc) :
@@ -120,7 +120,7 @@ private def relocated (i : Input) (out : FilePath) (decls : Array Source.Declara
   for (d,index) in imports, (dep,path) in i.files.importsAt file src do
     let alias := dep.alias.elim [] fun name => ["as",name]
     let directive := if dep.kind == .provider then "providers" else "import"
-    let header := {d.header with content := [directive,Program.relativeImport path out] ++ alias}
+    let header := {d.header with content := [directive,Source.relativeImport path out] ++ alias}
     ds := ds.set! index {d with header}
   return selectedProviders i out ++ ds
 
@@ -175,12 +175,10 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
 private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
   let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
   let product := fun written =>
-    {entry,declarations := ds,write := fun (out : Export.Document) => out.declarations (portable i written) : Export.Product}
+    {entry,declarations := portable i written : Export.Product}
   unless ds.any hasColumns do return product ds
   let path := i.files.texts.head!.1
-  let scope ← match i.files.declaredModule? path with
-    | some m => Source.FrameInterface.ofModule m
-    | none => pure i.files.preparedFrames[path]!.localScope
+  let scope := i.files.preparedFrames[path]!.localScope
   let mut generated : Std.HashSet String := {}
   let mut written := #[]
   for d in ds do
@@ -257,14 +255,13 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
       .ok (Export.render "main" ((i.launchImports out root d).push wrapper))
     else render i "main" (relocated i out captured))
 
-private def graph (i : Input) : IO Json := do
-  let sources := i.sources
+/-- Body inspection also works before a faulty body has been repaired. -/
+private def graph (path : FilePath) (text : String) (r : Json) : IO Json := do
+  let (files,providers) ← capture path text r
+  let sources := capturedSources files providers
   let libraries ← ModuleGraph.libraries
-  let functions := i.root.declarations.filterMap fun d => d.procedure.map fun p =>
-    json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
-          ("public",toJson (!d.isPrivate)),("body",.null)]
-  let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
-  return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),("limits",json []),
+  let outline ← IO.ofExcept (Authoring.outline path.toString text)
+  return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),
                ("capture",toJson sources.capture)]
 
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
@@ -299,9 +296,9 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
     describe (productJson p mapped) n pos
 
 def handle (path : String) (source : String) (op : String) (r : Json) (mapped : Bool) : IO Json := do
+  if op == "authoring-graph" then return ← graph path source r
   let i ← load path source r
   match op with
-  | "authoring-graph" => graph i
   | "export-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
     let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false

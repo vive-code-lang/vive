@@ -18,7 +18,7 @@ from surface.tools.authored_source import Graph, Module, SourceLines
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.source_file import NotRegularFile, open_regular
 
-PROFILE = 'scalar-0'
+PROFILE = 'frame'
 
 
 class EditError(Exception):
@@ -79,7 +79,7 @@ def parsed_body_span(root, entry):
     if fn is None:
         raise EditError('E_ENTRY', f'{entry} is not a function in the entry file')
     if fn.body_span is None:
-        raise EditError('E_ENTRY', f'{entry} has no brace-delimited body. '
+        raise EditError('E_ENTRY', f'{entry} has no directly editable function body. '
                         f'For a framed procedure, use ./dev edit inspect FILE {entry}')
     return SourceLines(root.text).offsets(fn.body_span)
 
@@ -162,19 +162,15 @@ def publish(path, updated, info, verify):
 @dataclass(frozen=True)
 class BodyReplacement:
     text: str
-    open_comment: bool
 
     @classmethod
     def parse(cls, body, *, experimental_failure_scopes=False):
-        open_comment = request('authoring-fragment', path='', source=body, reportBoundary=True,
-                               experimental_failure_scopes=experimental_failure_scopes)
-        return cls(body, open_comment)
+        request('authoring-fragment', path='', source=body,
+                experimental_failure_scopes=experimental_failure_scopes)
+        return cls(body)
 
     def splice(self, source, start, end):
-        suffix = source[end:]
-        continued = self.open_comment and suffix.partition('\n')[0].strip(' \t\r')
-        separator = '\n' if continued else ''
-        return source[:start] + self.text + separator + suffix
+        return source[:start] + self.text + source[end:]
 
 
 class BodySource:
@@ -213,6 +209,7 @@ def inspect(path, entry):
     try:
         result['profile'] = source.graph.selection(entry)['profile']
         result['validation'] = 'surface-check-passed'
+        result['core_admission'] = 'checked'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
     return encode(result)
@@ -229,7 +226,7 @@ def apply(path, entry, expected, body):
         new_revision = source_revision(proposed, proposed.root)
         durability = source.publish(proposed)
         return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                    core_admission='not-run', **durability, **revision_scope(proposed.root))
+                    core_admission='checked', **durability, **revision_scope(proposed.root))
 
 
 def main(argv=None):

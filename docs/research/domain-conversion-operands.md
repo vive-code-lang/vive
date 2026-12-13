@@ -9,11 +9,11 @@ refuse before the Byte conversion. This follows the current intermediate-check
 and nominal-domain rules; it does not establish a missing context-propagation
 bug. [Numeric rules](../../surface/spec/SPEC.md#s-numeric-001)
 
-The [elaborator](../../core/Vive/Surface/Elaboration/Expressions.lean) checks a
+The [elaborator](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Elaboration/Expressions.lean) checks a
 conversion operand without replacing a known source domain. Binary unification
-anchors the fresh literal to the known operand; [defaulting](../../core/Vive/Surface/Elaboration.lean)
+anchors the fresh literal to the known operand; [defaulting](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Elaboration.lean)
 only fills unresolved types. A typed destination unifies rather than implicitly
-converts a Count operand. [Lowering](../../core/Vive/Surface/Lowering/Numeric.lean)
+converts a Count operand. [Lowering](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Lowering/Numeric.lean)
 preserves the earlier operation guard before the later conversion.
 
 During phase qualification, the original limits0/1/2 produced success0, trap,
@@ -37,7 +37,7 @@ constant-only expressions, casts after intermediates and effect/guard order.
 Use equally factored Core controls before claiming agent/task token gains.
 
 Existing machine inspection with `observations=true` exposes resolved expression
-types and sites through the [interface](../../core/Vive/Surface/Driver/Interface.lean).
+types and sites through the [interface](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Driver/Interface.lean).
 Start with explaining that evidence rather than adding a new mandatory query.
 An always-impossible-range advisory would need a sound lower-bound argument;
 current arithmetic lowering mainly propagates upper bounds. Hard rejection

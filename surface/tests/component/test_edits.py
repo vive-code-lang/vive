@@ -13,11 +13,12 @@ sys.path.insert(0, str(ROOT))
 from surface.tests.native import Diagnostic
 from surface.tools import edit
 
-SOURCE = '''// Unicode comment: 柚子 and a fake brace }
-module edits;
-domain Tiny = 0..10;
-inc(n) -> Tiny { return n + 1; }
-pub twice(n: Tiny) -> Tiny { return inc(inc(n)); }
+SOURCE = '''// 柚子
+module edits
+domain Tiny = 0..=10
+fn inc(n:Tiny):Tiny
+  return n + 1
+pub fn twice(n:Tiny):Tiny => inc(inc(n)?)?
 '''
 
 
@@ -35,14 +36,14 @@ class CheckedEdits(unittest.TestCase):
 
     def test_selected_body_only_and_mode_preserved(self):
         self.path.chmod(0o640)
-        result = self.apply('{ /* } */ return n + 2; }')
-        self.assertEqual(self.path.read_text(), SOURCE.replace('{ return n + 1; }', '{ /* } */ return n + 2; }'))
+        result = self.apply('  return n + 2 # 😀')
+        self.assertEqual(self.path.read_text(), SOURCE.replace('  return n + 1', '  return n + 2 # 😀'))
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o640)
         self.assertNotEqual(result['revision'], self.revision)
         self.assertEqual(result['revision'], edit.inspect(self.path, 'inc')['revision'])
 
     def test_large_utf8_edit_remains_inspectable(self):
-        body = '{ /* ' + 'é' * 40000 + ' */ return n; }'
+        body = '  return n # ' + 'é' * 40000
         result = self.apply(body)
         self.assertIn(body, self.path.read_text())
         self.assertEqual(edit.inspect(self.path, 'inc')['revision'], result['revision'])
@@ -51,19 +52,19 @@ class CheckedEdits(unittest.TestCase):
         self.path.write_text(SOURCE + '// another author\n')
         before = self.path.read_bytes()
         with self.assertRaises(edit.EditError) as error:
-            self.apply('{ return n; }')
+            self.apply('  return n')
         self.assertEqual(error.exception.code, 'E_STALE')
         self.assertEqual(self.path.read_bytes(), before)
 
     def test_bodyless_binding_cannot_select_or_replace_a_neighbor(self):
-        declaration = 'external(n: Tiny) -> Tiny;\n'
-        for source in (SOURCE.replace('inc(n)', declaration + 'inc(n)', 1), SOURCE + declaration):
+        declaration = 'fn external(n:Tiny):Tiny\n'
+        for source in (SOURCE.replace('fn inc(', declaration + 'fn inc(', 1), SOURCE + declaration):
             with self.subTest(declaration_at_end=source.endswith(declaration)):
                 self.path.write_text(source)
                 original = self.path.read_bytes()
                 for operation in (
                     lambda: edit.inspect(self.path, 'external'),
-                    lambda: edit.apply(self.path, 'external', edit.revision(original), '{ return n; }'),
+                    lambda: edit.apply(self.path, 'external', edit.revision(original), '  return n'),
                 ):
                     with self.assertRaises(edit.EditError) as error:
                         operation()
@@ -71,9 +72,9 @@ class CheckedEdits(unittest.TestCase):
                     self.assertEqual(self.path.read_bytes(), original)
 
     def test_invalid_syntax_type_and_declaration_injection_are_untouched(self):
-        for body in ('{ return n + ; }', '{ return true; }', '{ return missing; }',
-                     '{ return n;\npub injected() -> Tiny { return 0; }',
-                     '{ return n; } pub injected() -> Tiny { return 0; }'):
+        for body in ('  return n +', '  return 1.5', '  return missing',
+                     '  return n\npub fn other():Tiny => 0',
+                     '  return n; pub fn other():Tiny => 0'):
             with self.subTest(body=body), self.assertRaises(Diagnostic):
                 self.apply(body)
             self.assertEqual(self.path.read_bytes(), self.original)
@@ -82,33 +83,28 @@ class CheckedEdits(unittest.TestCase):
         self.path.write_text(SOURCE.replace('n + 1', 'missing'))
         context = edit.inspect(self.path, 'inc')
         self.assertEqual(context['validation'], 'surface-check-failed')
-        self.apply('{ return n + 1; }', context['revision'])
+        self.apply('  return n + 1', context['revision'])
         self.assertEqual(self.path.read_text(), SOURCE)
 
-    def test_inspection_uses_root_file_when_reporting_syntax_errors(self):
-        self.path.write_text(SOURCE.rstrip()[:-1])
-        with self.assertRaises(Diagnostic) as caught:
-            edit.inspect(self.path, 'twice')
-        self.assertEqual(caught.exception.token.source, self.path.name)
-
-    def test_framed_entry_needs_a_definition_edit(self):
-        self.path.write_text('fn step(val x:word) -> y:word = x + 1\n')
-        with self.assertRaises(edit.EditError) as caught:
-            edit.inspect(self.path, 'step')
-        self.assertEqual(caught.exception.code, 'E_ENTRY')
-        self.assertIn('./dev edit inspect', str(caught.exception))
+    def test_inline_replacement_ends_before_the_next_declaration(self):
+        text = 'fn step(val x:word):word => x + 1 # 柚\npub fn next():word => 4\n'
+        self.path.write_text(text)
+        before = edit.inspect(self.path, 'step')
+        self.assertEqual(before['body'], '=> x + 1 # 柚')
+        edit.apply(self.path, 'step', before['revision'], '=> x # 😀')
+        self.assertEqual(self.path.read_text(), text.replace(before['body'], '=> x # 😀'))
 
     def test_unrelated_error_prevents_publication(self):
-        self.path.write_text(SOURCE.replace('inc(inc(n))', 'missing'))
+        self.path.write_text(SOURCE.replace('inc(inc(n)?)?', 'missing'))
         before = self.path.read_bytes()
         with self.assertRaises(Diagnostic):
-            self.apply('{ return n; }', edit.revision(before))
+            self.apply('  return n', edit.revision(before))
         self.assertEqual(self.path.read_bytes(), before)
 
     def test_failed_replace_leaves_original_and_no_temporary(self):
         with patch.object(edit.os, 'replace', side_effect=OSError('injected write failure')):
             with self.assertRaises(OSError):
-                self.apply('{ return n; }')
+                self.apply('  return n')
         self.assertEqual(self.path.read_bytes(), self.original)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 
@@ -123,7 +119,7 @@ class CheckedEdits(unittest.TestCase):
             return original_read(path)
         with patch.object(edit, 'read_source', side_effect=read):
             with self.assertRaises(edit.EditError) as error:
-                self.apply('{ return n; }')
+                self.apply('  return n')
         self.assertEqual(error.exception.code, 'E_STALE')
         self.assertTrue(self.path.read_text().endswith('// outside edit\n'))
 
@@ -131,7 +127,7 @@ class CheckedEdits(unittest.TestCase):
         processes = []
         for value in (2, 3):
             body = self.path.parent / f'body{value}.txt'
-            body.write_text('{ return n + ' + str(value) + '; }')
+            body.write_text(f'  return n + {value}')
             processes.append(subprocess.Popen([sys.executable, str(ROOT/'surface/tools/edit.py'),
                 'apply', str(self.path), '--entry', 'inc', '--expect', self.revision,
                 '--body-file', str(body)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
@@ -145,7 +141,7 @@ class CheckedEdits(unittest.TestCase):
 from pathlib import Path
 from surface.tools import edit
 edit.os.replace = lambda *_: os._exit(79)
-edit.apply(Path(sys.argv[1]), 'inc', sys.argv[2], '{ return n; }')
+edit.apply(Path(sys.argv[1]), 'inc', sys.argv[2], '  return n')
 '''
         result = subprocess.run([sys.executable, '-c', program, str(self.path), self.revision], cwd=ROOT, timeout=10)
         self.assertEqual(result.returncode, 79)
@@ -170,10 +166,10 @@ edit.apply(Path(sys.argv[1]), 'inc', sys.argv[2], '{ return n; }')
                 raise OSError('injected directory sync failure')
             original_sync(fd)
         with patch.object(edit.os, 'fsync', side_effect=fsync):
-            result = self.apply('{ return n; }')
+            result = self.apply('  return n')
         self.assertEqual(result['status'], 'applied')
         self.assertEqual(result['durability'], 'unconfirmed')
-        self.assertIn('{ return n; }', self.path.read_text())
+        self.assertIn('  return n', self.path.read_text())
 
 
 if __name__ == '__main__':

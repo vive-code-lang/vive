@@ -4,6 +4,7 @@ import Vive.Identifier.Qualified
 import Vive.Editor.Document
 import Vive.Editor.Properties
 import Vive.Surface.Syntax
+import Vive.Surface.Authoring.Definition
 import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
@@ -56,7 +57,6 @@ structure Index where
   doc : Document
   files : Std.HashMap String String := {}
   globals : Symbols := {}
-  bodies : Std.HashMap String Range := {}
   fields : Std.HashMap String Symbols := {}
   properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
@@ -76,6 +76,12 @@ def Index.add (i : Index) (name : String) (s : Symbol) : Index :=
 
 def Index.bind (i : Index) (s : Symbol) (scope : Range) : Index :=
   {i with locals := i.locals.push ⟨s,scope⟩}
+
+/-- Compute replacement ranges only for a body edit. Ordinary navigation
+    needs no additional pass over the source. -/
+def Index.bodies (i : Index) : Std.HashMap String Range :=
+  let doc := Surface.Authoring.Document.ofString i.doc.map.source
+  (doc.bodies i.doc.rows).fold (fun out _ (name,_,body) => out.insert name.text (i.doc.span body)) {}
 
 def Document.fileScope (d : Document) : Range := ⟨⟨0,0⟩,⟨d.rows.size,0⟩⟩
 

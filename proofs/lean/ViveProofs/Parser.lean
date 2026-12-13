@@ -20,7 +20,6 @@ import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
 import ViveProofs.Parser.Layout.Emission.InlineSyntax
 import ViveProofs.Parser.Layout.Emission.Update
-import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Frames.Indented
 import ViveProofs.Parser.Operands
 
@@ -97,7 +96,7 @@ the condition and statement at the selected boundary.
 when normalizing call operands before static substitution.
 `Layout.Conditional.boundary_iff` locates the first outer delimiter
 through nested conditional values. `Body.physical_sites` traces every
-braced token to a token in the input scalar scan. `Body.inline_sites`
+layout token to a token in the original scan. `Body.inline_sites`
 does the same for the original expression in an inline header.
 `Layout.inline_iff` proves the attached physical interval contains
 only complete whitespace and comment spans. `extra_after_inline`

@@ -4,8 +4,6 @@ import Vive.Core.DeferredIndex
 import Vive.Source.FileNames
 import Vive.Source.FrameSource
 import Vive.Surface.Frame.Family.Collection
-import Vive.Surface.Frame.Heads
-import Vive.Surface.Frame.Pending
 import Vive.ControlFlow.Forest
 
 /-! A snapshot retains physical files, lexical dependencies and their original
@@ -28,7 +26,6 @@ structure Files where
   aliases : Array (String × String) := #[]
   /-- All physical imports name sibling files directly. -/
   localImports : Bool := true
-  frames : Std.HashMap String Surface.Frame.Pending := {}
   names : Std.HashMap String FileNames := {}
   preambles : Std.HashMap String ImportHeader := {}
   owners : Symbols := {}
@@ -44,9 +41,6 @@ structure Files where
   readerInputs? : Option ReaderInputs := none
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
-
-def Files.declaredModule? (files : Files) (path : String) : Option Module :=
-  files.frames[path]?.map (·.unit)
 
 abbrev Files.sourceTexts := Files.texts
 
@@ -73,17 +67,8 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
   if deps.isEmpty then #[] else
   let rows := match files.preambles[file]? with
     | some head => head.items
-    | none => fileImports src (files.declaredModule? file)
+    | none => fileImports src none
   importBindings rows deps
-
-/-- Parsed declarations and the headers of a logical file supply the
-    same nominal vocabulary. Only unparsed inputs need the text. -/
-def Files.typeInventory (files : Files) (file : String) (text : Thunk String) : LocalNames.Inventory :=
-  if let some m := files.declaredModule? file then
-    m.declarations.foldl (fun out d => out.add d.header d.exported) {}
-  else
-    let src := text.get
-    LocalNames.inventory src (Comments.hidden src)
 
 /-- Manifest units can share an owner. A standalone file owns its own scope. -/
 def Files.owner (files : Files) (file : String) := files.owners.getD file file
@@ -155,7 +140,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     Revisit generated declarations after expanding the source templates. -/
 def Files.dataExports (files : Files) (symbol : String → String → String)
     (file src : String) : FileExports × FileExports := Id.run do
-  let declared := files.typeInventory file (Thunk.pure src)
+  let declared := LocalNames.inventory src (Comments.hidden src)
   let key := files.symbolFor symbol file
   let localKey := if !files.owners.contains file then key else
     let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."

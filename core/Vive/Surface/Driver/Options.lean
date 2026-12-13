@@ -4,7 +4,7 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--debug | --debug-info] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--debug | --debug-info] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -15,7 +15,6 @@ structure Options where
   exportName : Option String := none
   provider : Option String := none
   inputs : Array Json := #[]
-  calls : String := "inline"
   opt : String := "2"
   debug : Bool := false
   debugInfo : Bool := false
@@ -43,9 +42,6 @@ private partial def flags (o : Options) : List String → Except String Options
       | "--map" => pure {o with sourceMap := some ⟨v⟩}
       | "--export-name" => pure {o with exportName := some v}
       | "--core-library" => pure {o with provider := some v}
-      | "--calls" => do
-        unless ["inline","shared","auto"].contains v do throw "expected --calls inline, shared or auto"
-        pure {o with calls := v}
       | "--opt" => do
         unless ["0","2","s"].contains v do throw "expected --opt 0, 2 or s"
         pure {o with opt := v}
@@ -67,8 +63,6 @@ def options (args : List String) : Except String Options := do
     throw "--export-name is supported only by emit-core-export or build-lib"
   if o.lake.isSome && o.provider.isNone then throw "--lake requires core-api, build-lib or --core-library"
   if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
-  if o.calls != "inline" && op != "emit-core-export" then
-    throw "use --calls with emit-core-export, emit-core-exports or build-lib"
   if (o.debug || o.debugInfo) && op != "build" then throw "--debug and --debug-info require build"
   if op == "build" && o.output.isNone then throw "build requires --output"
   if o.provider.isSome && ["emit-core-export","emit-core-unit"].contains op && o.output.isNone then
@@ -81,7 +75,7 @@ def Options.request (o : Options) : Json :=
   let dir := o.output.map fun f => (f.parent.getD ".").toString
   let options := [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),("outputDir",dir)]
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),
-    ("inputs",toJson o.inputs),("calls",toJson o.calls),
+    ("inputs",toJson o.inputs),
     ("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
     ("observationOnly",toJson o.sourceMap.isNone),("includeMap",toJson o.sourceMap.isSome)] ++
     options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))

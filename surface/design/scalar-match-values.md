@@ -19,7 +19,7 @@ The word lowering reserves a vacant result slot, evaluates `probe(n)` once
 and branches on its tag. Each arm checks its result against `Positive` before
 writing the slot and jumping to the common continuation. With `mode = 1`,
 the `Err` arm traps before reaching that continuation. The `Ok` arm can still
-succeed because its path skips the division. [Lowering in `Aggregate.matchValue`](../../core/Vive/Surface/Aggregate.lean) · [Recorded executions](../tests/scalar-match-value/QUALIFIED.md)
+succeed because its path skips the division. [Lowering in `Aggregate.matchValue`](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Aggregate.lean) · [Recorded executions](../tests/scalar-match-value/QUALIFIED.md)
 
 The annotation supplies a known result type before the arms are checked.
 It can be omitted here because the declared payload of `Ok` already has type

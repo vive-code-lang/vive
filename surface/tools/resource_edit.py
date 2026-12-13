@@ -77,7 +77,8 @@ def _check_inspection(graph, root, span, entry, captured, *, include_context=Fal
     checked_source_profile = None
     try:
         checked = graph.selection(entry, captured, include_context=include_context)
-        checked_source_profile = checked['source_profile']
+        checked_source_profile = checked['profile']
+        result['core_admission'] = 'checked'
         result['validation'] = 'surface-check-passed'
         result['profile'] = checked['profile']
         if include_context:
@@ -120,5 +121,6 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         durability = source.publish(proposed, recheck_provider=recheck_provider)
         metadata = boundary(captured)
         metadata['profile'] = checked['profile']
+        metadata['core_admission'] = 'checked'
         return dict(status='applied', revision=next_revision, validation='surface-check-passed',
                     **metadata, **durability)

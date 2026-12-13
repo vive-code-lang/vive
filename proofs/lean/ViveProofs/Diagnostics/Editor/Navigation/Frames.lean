@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Navigation.Merge
-import ViveProofs.Diagnostics.Editor.Navigation.Scalar
 import ViveProofs.Diagnostics.Editor.Snapshot.Roots
 import ViveProofs.Diagnostics.Editor.State.Frames
 
-/-! Typed uses in a mixed frame index come from the value frontend actually selected by frame lowering. -/
+/-! Frame and type indexing preserve the recorded uses. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -12,7 +11,6 @@ namespace Navigation
 open Vive.Editor
 
 open Returned
-open Vive.Surface (Frontend)
 
 @[simp] theorem header_uses (i : Index) : (i.headers docs names visibleCalls).uses = i.uses :=
   congrArg State.Anchors.uses (State.headers_anchors i)
@@ -24,8 +22,6 @@ open Vive.Surface (Frontend)
   congrArg State.Anchors.uses (State.types_anchors i)
 
 @[simp] theorem method_uses (i : Index) : (i.methodUses units orig).uses = i.uses := rfl
-
-def program (f : Frontend) : Vive.Surface.Program := {toFrontend := f}
 
 theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files library?) u idx v) :
     idx.uses = {} := by

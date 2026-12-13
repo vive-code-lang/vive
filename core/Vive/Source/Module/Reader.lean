@@ -7,30 +7,6 @@ import Vive.Source.Module.Frame
     file. Collect errors and modules in source order. -/
 namespace Vive.Source
 
-private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
-    Except String (Module × Surface.Frame.Callables) := do
-  let unit := p.unit.bindCounts imports.calls.nominals
-  let env := imports.includeProvider (← FrameInterface.ofModule unit)
-  let calls := env.calls
-  let mut declarations := #[]
-  let mut helpers : Surface.GeneratedHelpers := {}
-  for d in unit.declarations do
-    let body? := p.body? d
-    let group ← match body? with
-      | none =>
-        if d.words.head? == some "codes" then do
-          let d ← Surface.Frame.CodeColumns.qualify d id
-          Surface.Frame.CodeColumns.elaborate env.codes d id
-        else if NumericTables.starts d.words then NumericTables.expand d
-        else Surface.Frame.elaborateDeclaration env.calls env.shapes d
-      | some body =>
-        Surface.Frame.lower path p.unit.file d body
-          (shapes := env.shapes) (calls := calls) (tables := env.tables)
-    let (seen,group) := if body?.isSome then helpers.collect group else (helpers,group)
-    helpers := seen
-    declarations := declarations ++ group
-  return ({p.unit with declarations},calls)
-
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
@@ -73,20 +49,11 @@ def parse (source : String) (file : Option String := none) : Except String Modul
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
-  let (m,lowered) ← match files.frames[path]? with
-    | some frame => do
-      let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
-      pure (m,some calls)
-    | none => do
-      let m ← if let some imports := files.frameImports[path]? then
-          parseCore text (some path) imports files.preparedFrames[path]?
-        else parse text (some path)
-      pure (m,none)
-  let calls := match lowered with
-    | some calls => calls
-    | none =>
-      let env := (files.frameImports.getD path {}).calls
-      (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
+  let m ← if let some imports := files.frameImports[path]? then
+      parseCore text (some path) imports files.preparedFrames[path]?
+    else parse text (some path)
+  let env := (files.frameImports.getD path {}).calls
+  let calls := (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
   let m ← (files.names[path]?).elim (pure m) (·.link m calls)
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some name := origin | return m

@@ -260,7 +260,7 @@ Some frames need their defining file. For example, [`slice_match.vive`](../core/
 
 For a [private duty](tests/operations/retire/README.md) or [operation](tests/operations/split/README.md#private-source-forwarding), `emit-core-unit --entry NAME --map FILE` records `surface_NAME` in `core_entry`. Use that name to inspect the generated procedure. It stays private to its module.
 
-For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
+For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. See [call sharing](CALL_SHARING.md) for an example.
 
 A module can export both value and place procedures. Select a replacement for the bundled providers with `--core-library FILE`. In both `emit-core-exports` and `build-lib`, `--core-library std/utf8` looks for `std/utf8.vive` in the current directory before selecting the installed Core file. Use `./std/utf8.vive` to require the local file. The exported Core refers to the selected files by paths relative to the output directory. A bundle also refers to the original module. Keep these sources available when compiling the exports.
 

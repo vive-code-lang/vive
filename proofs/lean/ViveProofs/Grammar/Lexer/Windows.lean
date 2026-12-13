@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexer.ParserInput
 import ViveProofs.Grammar.Lexer.Locations
 
 /-! Two tokens in stream order delimit one exact window of the original
@@ -57,9 +56,6 @@ theorem Scan.windows (h : Scan mode path site src result) :
       · exact .cons (fun _ mem real => first tail.locations mem real) keep
       · exact keep
 
-theorem ParserInput.windows (h : ParserInput path text mode ts) : Ordered (.atPosition 1 1) text.toList ts.toList := by
-  rcases h with scan | ⟨_,scan,_⟩ <;> exact scan.windows
-
 theorem Ordered.window {ts : Array Token} (h : Ordered site src ts.toList) {i j : Nat} (lt : i < j)
     (first : ts[i]? = some a) (last : ts[j]? = some b) (real : b.text ≠ "<eof>") :
     Window site src a b := by
@@ -67,9 +63,5 @@ theorem Ordered.window {ts : Array Token} (h : Ordered site src ts.toList) {i j 
   obtain ⟨l,rfl⟩ := List.getElem?_eq_some_iff.mp first
   obtain ⟨r,rfl⟩ := List.getElem?_eq_some_iff.mp last
   exact List.pairwise_iff_getElem.mp h _ _ l r lt real
-
-theorem ParserInput.window (h : ParserInput path text mode ts) {i j : Nat} (lt : i < j)
-    (first : ts[i]? = some a) (last : ts[j]? = some b) (real : b.text ≠ "<eof>") :
-    Window (.atPosition 1 1) text.toList a b := h.windows.window lt first last real
 
 end ViveProofs.Grammar.Lexer

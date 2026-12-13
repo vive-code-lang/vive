@@ -3,7 +3,6 @@ import Vive.Surface.Frame.Logical.Parameters
 import ViveProofs.Grammar.Identifier
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Declarations.Collect
-import ViveProofs.Parser.Declarations.Domain
 
 /-! A group shares one mode and optional type annotation. An explicit
     annotation overrides the named and ambient type defaults for each

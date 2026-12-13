@@ -1,16 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Tables
 import Vive.Editor.Holes.Match
-import Vive.Surface.Authoring.Sites
 
 namespace Vive.Editor.Holes
 open Core
 open Compiler.Inspect (Effects)
 open Lean (Json toJson)
 open Identifier (short)
-
-private def headSite (d : Source.Declaration) :=
-  (d.header.file.getD "",d.header.number,d.header.column)
 
 /-- Resolve source spellings against the same imports and implementations as
     ordinary navigation. An unrelated private helper is never a candidate. -/
@@ -46,13 +42,9 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
     if same then local_ := local_.insert q.decl.name d
     -- A declared empty value is reachable by type, including across imports.
     let empty := d.emptyValue?.isSome
-    let value := p.authored.values[headSite d]?.bind fun values => do
-      if values.size == 1 then return values[0]!
-      values.find? (·.fn.decl.name.text == q.decl.name)
-    let spelling? := if same || empty then some name else
-      (value.bind fun v => p.authored.names?.bind (·.lookup? v.fn.decl.name.text)) <|> names[(physical,line,name)]?
+    let spelling? := if same || empty then some name else names[(physical,line,name)]?
     let some spelling := spelling? | continue
-    peers := peers.insert q.decl.name ⟨spelling,q,c,value,empty⟩
+    peers := peers.insert q.decl.name ⟨spelling,q,c,empty⟩
   return (peers,local_)
 
 private def constraints (ctx : Context) (q : CheckedProc) :=
@@ -89,51 +81,31 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
         let params := requirements.procs[n]!.decl.params
         generic := (n,Requirements.Call.mk q.decl.name q.decl.location (params.zip types)) :: generic
     let some decl := decls[q.decl.name]? | continue
-    if marks.contains (short q.decl.sourceName) then
-      unfinished := q.decl.name :: unfinished
-      continue
     let mut sites := #[]
     for (name,pc) in q.decl.labels do
-      if let some h := marks[name]? then sites := sites.push (pc,h,none)
-    for (op,pc) in q.code.zipIdx do
-      let .step (.call n ..) .. := op | continue
-      let some target := peers[n]? | continue
-      if let some h := marks[target.spelling]? then sites := sites.push (pc,h,some target)
+      if let some h := marks[name]? then sites := sites.push (pc,h)
     if sites.isEmpty then continue
     -- All unfinished procedures and their callers are ineligible, even
     -- when the editor asks for completions at a single marker.
     unfinished := q.decl.name :: unfinished
     if let some cursor := cursor? then
-      sites := sites.filter (fun (_,h,_) => h.marker == cursor.marker)
+      sites := sites.filter (fun (_,h) => h.marker == cursor.marker)
       if sites.isEmpty then continue
     points := points.push (q,decl,sites.toList)
   let dependent := Std.HashSet.ofList (← Core.dependents edges unfinished)
   let eligible := peers.toList.filterMap fun (name,target) =>
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
-  let lookup? := match input.authored.names? with
-    | some names => names.lookup?
-    | none =>
-      let names := (idx?.map (·.typeNames)).getD {}
-      fun n => names[n]?
-  let display := (idx?.map Index.valueSpelling).getD (Surface.Driver.valueTypeSpelling lookup?)
   let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
-    lookup?,display,Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
+    Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)
-    let targets := sites.filterMap fun (_,_,target) => (target.bind (·.value?)).map (·.fn.decl.name.text)
-    let scopes := (peers[q.decl.name]?.bind (·.value?)).map fun v =>
-      Surface.Authoring.callScopes v.fn (.ofList targets)
     let procedure := Thunk.mk fun _ =>
       [("entry",toJson q.decl.sourceName),("grants",toJson (Compiler.Inspect.grantReport q)),
        ("requirements",toJson (constraints ctx q))]
-    for ((_,hole,target),snapshot) in sites.zip states do
-      let reply ← if let some callee := target then do
-        let some v := callee.value? | throw s!"{hole.name}: missing Surface type"
-        let some visible := scopes.bind (·[v.fn.decl.name.text]?) | throw s!"{hole.name}: missing expression site"
-        pure (valueReply ctx visible v)
-      else frameReply ctx q decl hole snapshot
+    for ((_,hole),snapshot) in sites.zip states do
+      let reply ← frameReply ctx q decl hole snapshot
       let fields := Thunk.mk fun _ =>
         let state := (snapshot.stateFields p.records).map fun (key,value) => (key,toJson value)
         [("name",toJson hole.name),("range",toJson hole.range)] ++ procedure.get ++ state ++ reply.fields.get

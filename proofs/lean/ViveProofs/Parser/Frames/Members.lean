@@ -11,7 +11,7 @@ import ViveProofs.CoreSyntax.Header.Distinct
     exactly the declared associated types and sibling identities. -/
 namespace ViveProofs.Parser.Frames.Interfaces
 open Vive.Surface (Parse Cursor Token)
-open Vive.Surface.Frame hiding name Declaration
+open Vive.Surface.Frame
 open Vive.Source (Declaration)
 open Declarations (Series manyWhile_iff)
 

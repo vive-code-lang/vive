@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import ViveProofs.Parser.Headers.Substitution
 import ViveProofs.Parser.Headers.Defaults
 
@@ -8,7 +9,6 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor validName lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Header Signatures readSignature checkSignature signature signatureTokens)
-open Declarations (except_bind_ok)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
@@ -17,7 +17,7 @@ def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h 
   ∃ t, Procedure false none defaults {path,tokens := ts} h t ∧ t.pos = t.tokens.size
 
 theorem readSignature_iff : readSignature path ts defaults = .ok h ↔ SignatureOnly path defaults ts h := by
-  simp only [readSignature,SignatureOnly,except_bind_ok,Prod.exists,finish_iff,parseHeader_iff]
+  simp only [readSignature,SignatureOnly,except_bind_ok_iff,Prod.exists,finish_iff,parseHeader_iff]
   constructor
   · rintro ⟨a,t,read,result⟩
     by_cases last : t.pos = t.tokens.size
@@ -69,7 +69,7 @@ private theorem template_iff :
 
 theorem reusable_iff :
     signature path line text defaults table = .ok out ↔ Reusable path line text defaults table out := by
-  simp only [signature, signatureTokens, except_bind_ok, lexFrame, Grammar.Lexer.lexMixed_ok_iff,
+  simp only [signature, signatureTokens, except_bind_ok_iff, lexFrame, Grammar.Lexer.lexMixed_ok_iff,
     Reusable, Scanned, grouped_iff, template_iff]
 
 theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
@@ -92,8 +92,8 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts = .ok ou
   unfold Vive.Surface.Frame.Logical.signatureScope Vive.Surface.Frame.Logical.isDefaults ScopeUpdate
   simp only [Bool.or_eq_true,Bool.and_eq_true,Direct.word_test]
   split
-  · simp [except_bind_ok,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
-  · simp [signatureTokens,except_bind_ok,Prod.exists,template_iff,grouped_iff,and_assoc,exists_and_left]
+  · simp [except_bind_ok_iff,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
+  · simp [signatureTokens,except_bind_ok_iff,Prod.exists,template_iff,grouped_iff,and_assoc,exists_and_left]
     refine exists_congr fun expanded => and_congr_right fun _ => exists_congr fun name =>
       exists_congr fun sig => and_congr_right fun _ => ?_
     cases eq : s.signatures.contains name <;> simp [Vive.Surface.failAt,pure,Except.pure,Functor.map,Except.map]
@@ -120,6 +120,6 @@ def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolv
 theorem publishInputs_iff : publishInputs path ts defaults resolve = .ok out ↔ Published path ts defaults resolve out := by
   unfold publishInputs Published parametersOf
   cases eligible (ts.extract 2 (ts.size - 1)) <;>
-    simp [except_bind_ok,readSignature_iff,checkedInputs_iff,Vive.Surface.failAt]
+    simp [except_bind_ok_iff,readSignature_iff,checkedInputs_iff,Vive.Surface.failAt]
 
 end ViveProofs.Parser.Headers

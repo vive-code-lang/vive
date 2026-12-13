@@ -106,27 +106,30 @@ private def admitted (files : Source.Files) (result : Except String α) : IO α 
     if (diagnostic? why).isSome then why
     else (CoreRejection.admission files.sourcePaths.toList why).compress
 
+def moduleName (files : Source.Files) (path : FilePath) : String :=
+  (files.preambles[files.texts.head!.1]?.bind (·.owner?)).getD (path.fileStem.getD path.toString)
+
 def load (path : FilePath) (source : String) (r : Json) : IO Input := do
   let (files,providers) ← capture path source r
   let modules ← admitted files files.modules
   let program := (← admitted files (Frontend.declarations modules)).program
   let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨Frame.moduleName path.toString source,root,modules.tail,files,providers,checked,
+  return ⟨moduleName files path,root,modules.tail,files,providers,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ => physicalModule root program)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/
-def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
-  let root := FilePath.mk i.root.file.get!
+def capturedSources (files : Source.Files) (providers : List String) : Authoring.CapturedSources := Id.run do
+  let root := FilePath.mk files.texts.head!.1
   let dir := root.parent.getD "."
   let label := root.fileName.getD ""
   let mut links := #[(label,root.toString)]
   let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
-  for (path,src) in i.files.texts do
-    let imports := i.files.importsAt path src
-    let owner := i.files.frames[path]?.bind (·.sourceModule)
+  for (path,src) in files.texts do
+    let imports := files.importsAt path src
+    let owner := files.preambles[path]?.bind (·.owner?)
     for (dep,target) in imports do
       let (name,requested) := Source.importPath path owner dep
       let logical := Source.relativeImport requested dir
@@ -134,9 +137,9 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
       if ModuleGraph.standardLabel name then
         lookups := lookups.insert (logical,target) ⟨name,!dep.relative,none⟩
     if path == root.toString then
-      for target in i.providers do
+      for target in providers do
         links := links.push (Source.relativeImport target dir,target)
-  return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,lookups⟩
+  return ⟨⟨label,links⟩,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name)),lookups⟩
 
 end FrameRequest
 end Vive.Surface.Driver

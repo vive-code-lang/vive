@@ -40,6 +40,6 @@ The word lowering reserves one vacant slot per leaf in the record. Each
 selected arm computes and checks the complete record in its own lexical
 scope, then writes the leaves before continuing. A copyable result can also
 be computed while a resource is live if its required cleanup is the same
-on each path reaching the join. [Join implementation](../../core/Vive/Surface/Aggregate.lean) · [Record beside a live resource](../tests/resources/record-match-sites/QUALIFIED.md) · [Tagged results](../tests/outcome-match-value/QUALIFIED.md)
+on each path reaching the join. [Join implementation](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Aggregate.lean) · [Record beside a live resource](../tests/resources/record-match-sites/QUALIFIED.md) · [Tagged results](../tests/outcome-match-value/QUALIFIED.md)
 
 [Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/record-match-values.md)

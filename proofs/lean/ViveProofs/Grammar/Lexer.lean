@@ -2,7 +2,7 @@
 import ViveProofs.Grammar.Lexer.Spans
 import ViveProofs.Grammar.Lexer.Classes
 import ViveProofs.Grammar.Lexer.Bytes
-import ViveProofs.Grammar.Lexer.ParserInput
+import ViveProofs.Grammar.Lexer.Programs
 
 /-!
 # Surface lexical semantics

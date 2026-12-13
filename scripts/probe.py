@@ -20,7 +20,6 @@ def parse_probe(prog, args, argv):
     parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
     export = parser.add_argument_group('source mapping', 'Each option requests a mapped source export.')
     export.add_argument('--surface', action='store_true', help='retain the lowered Core and source map')
-    export.add_argument('--calls', choices=('inline', 'shared', 'auto'), help='Surface helper lowering')
     export.add_argument('--core-library', help='Core provider for the Surface entry')
     export.add_argument('--out-dir', type=Path, help='parent directory for the probe artifacts')
     export.add_argument('--line', type=int, help='show Core instructions mapped to this source line')
@@ -34,7 +33,7 @@ def parse_probe(prog, args, argv):
     args.words.extend(argv[delimiter + 1:])
     args.replace_inputs = bool(args.words) or delimiter < len(argv)
     args.surface = args.surface or args.assembly or any(
-        value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))
+        value is not None for value in (args.core_library, args.out_dir, args.line))
     if args.root is None and (args.surface or not args.file.endswith('.vir')):
         parser.error('source probes require the authored file and a procedure name')
 
@@ -89,10 +88,10 @@ def surface_probe(root, binary, args, env):
     snapshot = args.save_case.resolve() if args.save_case else directory/'entry.vir'
     c_file = directory/'entry.c'
     report = dict(source=str(source), entry=args.root, inputs=args.words, core=str(core),
-                  sourceMap=str(mapping), snapshot=str(snapshot), c=str(c_file), calls=args.calls or 'inline', disabled=args.without)
+                  sourceMap=str(mapping), snapshot=str(snapshot), c=str(c_file), disabled=args.without)
     if 'expect' in vars(args):
         report['expected'] = args.expect
-    options = ['--calls', report['calls']]
+    options = []
     if args.core_library:
         report['provider'] = str(entry_path(args.core_library, cwd).resolve())
         options.extend(['--core-library', report['provider']])
@@ -116,8 +115,6 @@ def surface_probe(root, binary, args, env):
         run('surface', command)
         report['surfaceExportProcessNs'] = time.perf_counter_ns() - start
         mapped = json.loads(mapping.read_text())
-        if 'call_selection' in mapped:
-            report['callSelection'] = mapped['call_selection']
         if args.line is not None:
             lines = core.read_text().splitlines()
             # Value exports use a short name or omit it. Frames use the full path.

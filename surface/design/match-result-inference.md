@@ -32,6 +32,6 @@ leaves the result open. It reads the selected alternative's payload types
 before consulting outer names, so a payload can shadow a local. A failed
 scan with no known arm reports `S_INFERENCE`. Once the result type is
 chosen, ordinary checking verifies all arms, including exhaustiveness and
-each requested numeric instance. [Elaboration](../../core/Vive/Surface/Elaboration/Expressions.lean)
+each requested numeric instance. [Elaboration](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Elaboration/Expressions.lean)
 
 [Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/match-result-inference.md)

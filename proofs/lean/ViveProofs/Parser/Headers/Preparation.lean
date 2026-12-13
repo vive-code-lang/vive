@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Region
-import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Except
 
 /-! Preparation maps an external declaration to a logical function
     and its native target, or retains a local function's mode and site. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame.Logical (Provider Prepared readPeer readProvider prepareHeader providerHead? progressAt argumentStart)
-open Declarations (except_bind_ok)
 open Direct (word word_test)
 
 def Introducer (ts : Array Token) (start : Nat) :=
@@ -44,7 +43,7 @@ theorem binding_iff : readProvider path ts = .ok out ↔ Binding path ts out := 
       | none => simp [native_,mark,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
       | some i =>
         by_cases region : ts[1]!.text = "region" <;>
-          simp [native_,mark,region,except_bind_ok,Prod.exists,finish_iff,External.region_iff,External.target_iff,
+          simp [native_,mark,region,except_bind_ok_iff,Prod.exists,finish_iff,External.region_iff,External.target_iff,
             externalTokens,pure,Except.pure,and_assoc]
   · simp [native_,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
 
@@ -67,7 +66,7 @@ theorem prepare_iff : prepareHeader path ts = .ok out ↔ Preparation path ts ou
   simp only [word_test]
   generalize (if word ts 0 = some "pub" then ts.extract 1 ts.size else ts) = raw
   by_cases ext : word raw 0 = some "extern" <;>
-    simp [ext,except_bind_ok,Prod.exists,binding_iff,Direct.arithmetic_iff,pure,Except.pure]
+    simp [ext,except_bind_ok_iff,Prod.exists,binding_iff,Direct.arithmetic_iff,pure,Except.pure]
 
 theorem Preparation.provider (h : Preparation path ts out) (ext : out.provider = some p) :
     word (spelling ts) 0 = some "extern" ∧ Binding path (spelling ts) (out.tokens,p) :=

@@ -10,14 +10,7 @@ open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 open ViveProofs.Grammar
 open Vive.JsonOutput (Value encode object)
 
-private def names (profile : Profile) : String :=
-  match profile with
-  | .value => "value"
-  | .mixed => "mixed"
-  | .logical => "logical"
-
 private def sentence (input : Coverage.FileInput) (catalog : Catalog) (ebnf text : String) : Value := Id.run do
-  let profile := Profile.ofText text
   let mut retained := 0
   let mut raw := 0
   let mut unknown := 0
@@ -27,14 +20,14 @@ private def sentence (input : Coverage.FileInput) (catalog : Catalog) (ebnf text
     | .ok (some _) => retained := retained + 1
     | .ok none => raw := raw + 1
     | .error _ => unknown := unknown + 1
-  let fields := [("profile",encode (names profile)),("retained",encode retained),
+  let fields := [("profile",encode "logical"),("retained",encode retained),
                  ("rawCore",encode raw),("unknown",encode unknown)]
-  if (profile matches .logical) && retained == 0 && unknown == 0 then
+  if retained == 0 && unknown == 0 then
     return object (fields ++ [("status",encode (if raw == 0 then "no bodies" else "raw Core"))])
   let verdict := match readEdition ebnf with
     | .error why => [("status",encode "invalid edition"),("reason",encode why)]
     | .ok edition =>
-      match recognize edition.rules "program" input.root text profile with
+      match recognize edition.rules "program" input.root text with
       | .ok _ => [("status",encode "recognized")]
       | .error why => [("status",encode "unrecognized"),("reason",encode why)]
   return object (fields ++ verdict)

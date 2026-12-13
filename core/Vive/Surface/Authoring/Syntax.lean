@@ -1,39 +1,39 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.SyntaxJson
+import Vive.Surface.Authoring.Definition
+import Vive.Source.Imports
+import Vive.Surface.Lexer
 
 namespace Vive.Surface.Authoring
 open Lean
 
 open SyntaxJson (token span)
 
-def functionDecl (decl : Decl) : Option Json := Id.run do
-  let fn ← match decl.value with
-    | .function f => pure f
-    | .implements .. => pure ({ bodySpan := decl.bodySpan } : FunctionDecl)
-    | _ => return none
-  return some <| Json.mkObj [("name",token decl.name), ("public",toJson decl.isPublic),
-    ("declaration",span decl.span), ("body",(fn.bodySpan.map span).getD Json.null)]
+def definitions (path source : String) : Except String (Std.HashMap (Nat × Nat) (Token × Bool × (Token × Token))) := do
+  let doc := Document.ofString source
+  let mut rows := Array.replicate doc.starts.size #[]
+  for t in ← lexFrame path source 1 do
+    unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
+  return doc.bodies rows
 
-def importsJson (m : ParsedModule) : Json :=
-  .arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]
+/-- Locate handwritten bodies without requiring unrelated declarations to type check. -/
+def outline (path source : String) : Except String Json := do
+  let header ← Source.ImportHeader.read path source
+  let bodies ← definitions path source
+  let functions := bodies.toList.mergeSort (fun x y => x.1.1 < y.1.1)
+  return Json.mkObj [
+    ("module", toJson (header.owner?.getD ((_root_.System.FilePath.mk path).fileStem.getD path))),
+    ("imports", toJson (header.items.map (·.name))),
+    ("functions", toJson (functions.map fun (_,name,pub,body) =>
+      Json.mkObj [("name",token name),("public",toJson pub),("body",span body)]))]
 
-/-- The parsed source outline is available even when type checking subsequently refuses. -/
-def outline (m : ParsedModule) : Json := Json.mkObj [
-  ("module", toJson m.name.text),
-  ("imports", importsJson m),
-  ("functions", Json.arr <| m.declarations.filterMap functionDecl)]
-
-/-- Parse one complete value body and report whether its last lexical span is
-    a line comment that would continue into a same-line suffix. -/
-def fragmentBoundary (path source : String) : Except String Bool := do
-  let finish := fun last tokens => (tokens,Lexer.lineComment source false last (Lexer.byteAt source last))
-  let (tokens,comment) ← Lexer.scanWith source path false finish 0 1 1 #[]
-  let p : Parse Unit := do discard Parser.valueBody; expect "<eof>"
-  discard <| Pass.finish p {path, tokens, recordHeads := true}
-  return comment
-
-/-- An editor replacement must be exactly one syntactically complete body. -/
+/-- A replacement can start with an inline marker or indented statements.
+    Admission of the resulting file checks its syntax, types and obligations. -/
 def fragment (path source : String) : Except String Unit := do
-  discard <| fragmentBoundary path source
+  let tokens ← lexFrame path source 1
+  for t in tokens do
+    if t.text == "<eof>" then break
+    if t.column == 1 && !(t.line == 1 && t.text == "=>") then
+      failAt path t.toSite "S_SYNTAX" "indent the replacement body or start an inline body with '=>'"
 
 end Vive.Surface.Authoring

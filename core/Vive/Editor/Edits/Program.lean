@@ -17,22 +17,9 @@ structure Input where
 
 abbrev Site := String × Nat × Nat
 
-structure Value where
-  fn : Surface.CheckedFunction
-  types : Surface.TypeEnv
-  isPublic : Bool
-  deriving Inhabited
-
-def Value.domain? (v : Value) : Option Surface.NumericDomain :=
-  v.types.domain v.fn.result
-
 structure Syntax where
-  names? : Option Surface.Driver.ValueNames := none
-  ranges : Std.HashMap Site Definition := {}
-  values : Std.HashMap Site (Array Value) := {}
   interfaces : Array Json := #[]
   shared : Std.HashMap String Json := {}
-  publicValues : Std.HashSet Site := {}
 
 inductive Admission where
   | file (checked : Core.Checked) (files : Source.Files)
@@ -101,7 +88,7 @@ def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
   | .project linked => linked.images.findSome? fun (_,img) =>
     (img.docs.toList.find? (·.2.path == path)).map Prod.fst
 
-/-- Recover editable body ranges and value contracts from the admitted sources. -/
+/-- Recover the source documents and shared signatures from the admission. -/
 def Snapshot.program (s : Snapshot) : IO Program := do
   match s.admission with
   | .file _ files =>

@@ -163,12 +163,4 @@ def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   return (Source.Targets.indices body).contains (body.length-1) &&
     body.getLast? == some (d.before (d.stop t)).1
 
-/-- Keep text after the replaced block outside any trailing line comment. -/
-def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=
-  if openLine then
-    let stop : String.Pos := ⟨(doc.map.origin (range.end.line+1)).byte⟩
-    let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
-    if rest.trim.isEmpty then text else text ++ "\n"
-  else text
-
 end Vive.Editor

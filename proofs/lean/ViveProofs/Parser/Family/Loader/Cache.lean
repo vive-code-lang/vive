@@ -1,126 +1,62 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Binding
-import ViveProofs.Parser.Family.Loader.Header
-import ViveProofs.Parser.Family.Loader.Interface
+import ViveProofs.Parser.Family.Scope.Order
 
-/-! The provider pass retains the last applicable physical source
-    for each file name. A declared Surface module supplies its
-    interface directly. Preparing a physical file uses its captured
-    template imports and the local nominal type bindings. -/
-namespace ViveProofs.Parser.Family
-open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
-open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
+/-! Every cached frame comes from the last successful header read for
+    its file, under that file's bindings in the loader's source plan. -/
+namespace ViveProofs.Parser.Family.Loader
+open Vive.Source
 open Vive.Core.Result (bind_ok)
-namespace Loader
+open Vive.Surface.Frame (Callables)
 open Scope (Last Prefer)
 open Std (HashMap)
 
 abbrev Frames := HashMap String FrameSource
-abbrev Types := String → TypeNames
 
 def callers (f : Files) (focus : Option String) (seed : Callables) :=
-  let values := f.texts.length > 1 || !seed.own.isEmpty
+  let includeAll := !f.owners.isEmpty || f.texts.length > 1 || !seed.own.isEmpty
   f.texts.filterMap fun (file,src) =>
-    if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src then some file else none
+    if includeAll || focus == some file || needsFrameImports src then some file else none
 
-private def expansions (f : Files) (env : FamilyMap) :=
-  let index := Thunk.mk fun _ => f.declarationIndex {} {} env
-  f.expansions (fun path => f.importedFamilies env path) (fun path => f.declarationCodes {} path index)
+def Candidate (plan : HeaderPlan) (key : String) (i : ExpandedSource) (p : FrameSource) :=
+  i.file = key ∧ i.headers false (plan.bindings key) = .ok p
 
-def plans (f : Files) (env : FamilyMap) (base : Types) : Except String Vive.Source.HeaderScopes :=
-  let sources := expansions f env
-  let types := f.headerTypes base (f.dimensions sources {})
-  f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
+def Cached (plan : HeaderPlan) (cache : Frames) :=
+  ∀ key p, cache[key]? = some p → ∃ i ∈ plan.sources, Candidate plan key i p
 
-def bindings (f : Files) (env : FamilyMap) (base : Types) :=
-  (plans f env base).toOption.getD (fun _ => {})
-
-def Candidate (f : Files) (env : FamilyMap) (types : Vive.Source.HeaderScopes) (key : String) (item : String × String) (p : FrameSource) :=
-  item.1 = key ∧ f.declaredModule? key = none ∧
-    Ready item.2 (some key) (f.importedFamilies env key) false (types key) p (f.declarationCodes {} key)
-
-def Prepared (f : Files) (env : FamilyMap) (types : Vive.Source.HeaderScopes) (key : String) (p : FrameSource) :=
-  Last (Candidate f env types key) f.texts p
-
-def Cached (files : Files) (env : FamilyMap) (types : Vive.Source.HeaderScopes) (cache : Frames) :=
-  ∀ k v, cache[k]? = some v ↔ Prepared files env types k v
-
-private theorem insert {f : Files} {ty : Vive.Source.HeaderScopes} (notDeclared : f.declaredModule? file = none)
-    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (ty file) (f.declarationCodes {} file) = .ok loaded) (cache : Frames) :
-    (cache.insert file loaded)[key]? = some p ↔ Prefer (Candidate f env ty key (file,src)) (cache[key]? = some ·) p := by
-  by_cases self : file = key
-  · subst file; simp [Candidate,Prefer,Scope.Empty,notDeclared,←prepare_iff,hit]
+private theorem insert {plan : HeaderPlan} {i : ExpandedSource}
+    (read : i.headers false (plan.bindings i.file) = .ok frame) (cache : Frames) :
+    (cache.insert i.file frame)[key]? = some p ↔ Prefer (Candidate plan key i) (cache[key]? = some ·) p := by
+  by_cases self : i.file = key
+  · subst key
+    simp [Candidate,Prefer,Scope.Empty,read]
   · simp [Candidate,Prefer,Scope.Empty,self,HashMap.getElem?_insert]
 
-private theorem skip {f : Files} (declared : f.declaredModule? file = some m) (cache : Frames) :
-    cache[key]? = some p ↔ Prefer (Candidate f env ty key (file,src)) (cache[key]? = some ·) p := by
-  by_cases self : file = key
-  · subst file; simp [Candidate,Prefer,Scope.Empty,declared]
-  · simp [Candidate,Prefer,Scope.Empty,self]
-
-private theorem completed {f : Files} (loaded : f.availableFamilies = .ok env)
-    (built : f.readProviders calls symbol env (expansions f env) scopes = .ok providers) :
-    Cached f env scopes providers.preparedFrames := by
+theorem prepared {files : Files} {plan : HeaderPlan}
+    (built : files.readProviders seed symbol plan.sources plan.bindings = .ok providers) :
+    providers.preparedFrames[key]? = some p ↔ Last (Candidate plan key) plan.sources p := by
   unfold Files.readProviders at built
-  obtain ⟨⟨pub,pending⟩,rows,h⟩ := bind_ok built
-  cases Except.ok.inj h
-  simp only [expansions,Files.expansions,List.foldlM_map] at rows
-  intro key val
-  have run := Scope.foldM (pick:=Candidate f env scopes key)
-    (lookup:=fun s v => s.1.preparedFrames[key]? = some v) (v:=val) (by
-      rintro ⟨out,_⟩ ⟨file,src⟩ after_ step v
+  have run := Scope.foldM (pick := Candidate plan key)
+    (lookup := fun s v => s.preparedFrames[key]? = some v) (v := p) (by
+      intro before i after_ step v
       dsimp only at step
-      cases kind : f.declaredModule? file <;> simp only [kind,pure_bind] at step
-      · obtain ⟨p,hit,eq⟩ := bind_ok step
-        cases Except.ok.inj eq
-        have inventory : f.availableFamilies.toOption.getD {} = env := by rw [loaded]; rfl
-        have same : f.declarationCodes {} file (Thunk.mk fun _ => f.declarationIndex {} {} env) =
-            f.declarationCodes {} file := by rw [inventory]
-        rw [same] at hit
-        exact insert kind hit out.preparedFrames
-      · obtain ⟨_,_,eq⟩ := bind_ok step
-        cases Except.ok.inj eq
-        exact skip kind out.preparedFrames) rows
+      obtain ⟨frame,read,step⟩ := bind_ok step
+      repeat' obtain ⟨_,_,step⟩ := bind_ok step
+      cases Except.ok.inj step
+      exact insert read before.preparedFrames) built
   exact run.trans (Scope.Search.no_initial (by simp [Scope.Empty]))
 
-private theorem provided {files : Files}
-    (read : files.readProviders calls symbol env (expansions files env) scopes = .ok p) :
-    Provides files env p.headers := by
-  unfold Files.readProviders at read
-  obtain ⟨⟨pub,pending⟩,rows,h⟩ := bind_ok read
-  cases Except.ok.inj h
-  intro key
-  simp only [expansions,Files.expansions,List.foldlM_map] at rows
-  have setup := assign rows (name:=Prod.fst) (key:=key) (want:=env.getD key {})
-    (seen:=fun s => s.1.headers[key]?.map FrameInterface.families) (by
-      rintro ⟨file,src⟩ ⟨s,_⟩ after_ step
-      dsimp only at step
-      cases kind : files.declaredModule? file <;> simp only [kind,pure_bind] at step
-      all_goals
-        obtain ⟨_,_,step⟩ := bind_ok step
-        cases Except.ok.inj step
-        exact assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl)
-  simpa using setup
+theorem completed {files : Files} {plan : HeaderPlan}
+    (built : files.readProviders seed symbol plan.sources plan.bindings = .ok providers) :
+    Cached plan providers.preparedFrames :=
+  fun _ _ hit => ((prepared built).mp hit).hit
 
-private theorem imports_visible {files : Files} {plan : Vive.Source.HeaderPlan} {p : Vive.Source.HeaderProviders}
-    (providers : Provides files env p.headers) (loaded : files.availableFamilies = .ok env)
-    (public_ : plan.published = files.publishedTemplates env) :
-    Visible files (plan.scopes.map Prod.fst) (p.imports files plan seed symbol) := by
-  intro key
-  unfold Vive.Source.HeaderProviders.imports
-  dsimp only
-  apply assignPure (items:=plan.scopes) (name:=Prod.fst) (key:=key) (start:={})
-    (seen:=fun table : Scope.Headers => table[key]?.map view) (by simp)
-  rintro ⟨file,paths⟩ table
-  apply assigned (project:=view) (value:=Scope.Visible files)
-  rw [public_]
-  exact imported (providers.aligned loaded) loaded
-
-theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol types = .ok result) :
-    ∃ f, start.bindFileNames = .ok f ∧
+theorem bound {start : Files}
+    (bind_ : start.bindFrameImports focus seed symbol types codes templates retain = .ok result) :
+    ∃ f, start.bindFileNames symbol = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
-       (callers f focus seed ≠ [] ∧ ∃ env, f.availableFamilies = .ok env ∧
-          Cached f env (bindings f env types) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
+       (callers f focus seed ≠ [] ∧ ∃ plan, f.planHeaders (callers f focus seed) templates codes types symbol = .ok plan ∧
+          Cached plan result.preparedFrames)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
   unfold Files.bindHeaders at h
@@ -132,29 +68,12 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     exact .inl ⟨List.isEmpty_iff.mp no,(Except.ok.inj h).symm⟩
   · rename_i any_
     change ¬(callers linked focus seed).isEmpty = true at any_
-    refine .inr ⟨mt List.isEmpty_iff.mpr any_,?_⟩
     obtain ⟨_,_,h⟩ := bind_ok h
-    obtain ⟨env,loaded,h⟩ := bind_ok h
-    obtain ⟨prepared,build,h⟩ := bind_ok h
-    unfold Files.planHeaders at build
-    obtain ⟨scopes,plan,ready⟩ := bind_ok build
-    cases Except.ok.inj ready
-    change plans linked env types = .ok scopes at plan
+    obtain ⟨plan,planned,h⟩ := bind_ok h
     obtain ⟨p,read,h⟩ := bind_ok h
+    obtain ⟨_,_,h⟩ := bind_ok h
+    obtain ⟨_,_,h⟩ := bind_ok h
     cases Except.ok.inj h
-    refine ⟨env,loaded,?_,?_⟩
-    · unfold bindings
-      rw [plan]
-      exact completed loaded read
-    · let keys := callers linked focus seed
-      let bindPath := fun file => (file,Vive.Source.importsFor linked.dependencies file)
-      have proj : (keys.map bindPath).map Prod.fst = keys := by
-        rw [List.map_map]
-        exact List.map_id keys
-      change Visible linked keys _
-      rw [←proj]
-      exact imports_visible (provided read) loaded rfl
+    exact .inr ⟨mt List.isEmpty_iff.mpr any_,plan,planned,completed (providers := p) read⟩
 
-end Loader
-
-end ViveProofs.Parser.Family
+end ViveProofs.Parser.Family.Loader

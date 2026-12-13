@@ -58,18 +58,24 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨valid,.refl _,(valid.index _).mp already⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
+  obtain ⟨_,_,_,run⟩ := then_.mp run
   obtain ⟨out,_,steps,run⟩ := then_.mp run
   cases (given.mp run).1
   rw [←Array.forIn_toList] at steps
   refine loop steps (After tab prior path.toString) ?_ ?_
-  · exact After.added valid missing ⟨_,_,_,fetch⟩ ⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩
+  · exact After.added valid missing ⟨_,_,_,fetch⟩ ⟨⟨rfl,rfl⟩,.unchanged rfl rfl⟩
   · intro dep state a move b prev step
+    split at step
+    · cases (given.mp step).1
+      exact ⟨prev.valid.copy ⟨rfl,rfl⟩,⟨prev.extends_.added,prev.extends_.prepared⟩,prev.present⟩
+    split at step
     obtain ⟨selector,_,_,step⟩ := then_.mp step
-    obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
-    obtain ⟨next,_,call,done⟩ := then_.mp step
-    cases (given.mp done).1
-    have same := resolved sel
-    exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
+    all_goals
+      obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
+      obtain ⟨next,_,call,done⟩ := then_.mp step
+      cases (given.mp done).1
+      have same := resolved sel
+      exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z :=

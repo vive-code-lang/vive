@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Headers.InputGroups
 import ViveProofs.Parser.Headers.Procedure
 import ViveProofs.Parser.Headers.Arithmetic
-import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Except
 
 /-! Replacing a named signature preserves its exits and the body's
     source sites. Qualification changes only the declared name. -/
@@ -10,7 +10,6 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame.Logical (Signatures groupTokens? signatureAt namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
 open Direct (word word_test)
-open Declarations (except_bind_ok)
 
 theorem namedBody_at : (namedBody ts)[j]? = ts[j]?.map
     (fun t => if j = 0 ∧ t.text = "=>" then { t with text := "<body>" } else t) := by
@@ -88,6 +87,6 @@ def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface
   ∃ raw, Replaced table defaults ts (argumentStart ts) raw ∧ ∃ expanded, Grouped table defaults raw expanded ∧ Qualified expanded (nameIndex ts) q out
 
 theorem substituted_iff : substitute path ts table defaults q = .ok out ↔ Substituted ts table defaults q out := by
-  simp only [substitute,except_bind_ok,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]
+  simp only [substitute,except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]
 
 end ViveProofs.Parser.Headers

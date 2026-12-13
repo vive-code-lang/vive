@@ -32,18 +32,13 @@ private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSo
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
 def request (operation : String) (obj : Json) : IO Json := do
-  if operation == "authoring-operations" then
-    let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
-    for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
-      discard <| IO.ofExcept (Operations.project provider name)
-    return Json.null
   if operation != "authoring-context" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
-  let options ← IO.ofExcept (Driver.moduleOptions obj)
-  let text ← Source.Snapshot.fetch path (options.source.elim options.files (options.files.insert path)) none
+  let supplied ← IO.ofExcept (fileOverrides obj)
+  let text ← Source.Snapshot.fetch path ((Driver.string? obj "source").elim supplied (supplied.insert path)) none
   let q ← IO.ofExcept (query obj)
   let input ← Driver.FrameRequest.load path text obj
-  let files := input.sources
+  let files := Driver.FrameRequest.capturedSources input.files input.providers
   let value ← reply (frameContext input files q)
   let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports

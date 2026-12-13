@@ -52,9 +52,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   if prior.seen.contains path.toString then return prior
   let source ← Snapshot.fetch path supplied context.site
   let key := path.toString
-  let preamble ← match prior.frames[key]? with
-    | some p => pure {owner? := p.sourceModule,items := fileImports source (some p.unit)}
-    | none => IO.ofExcept (ImportHeader.read key source)
+  let preamble ← IO.ofExcept (ImportHeader.read key source)
   let imports := preamble.items ++ providerImports context.providers
   let mut input := {prior with
     seen := prior.seen.insert key, texts := (key,source) :: prior.texts,
@@ -86,17 +84,17 @@ def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices 
   return {snapshot with texts := snapshot.texts.reverse}
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
-    (frames : Std.HashMap String Surface.Frame.Pending := {}) (modules : ExportIndex := {})
+    (modules : ExportIndex := {})
     (owners : Symbols := {}) (interfaces : Std.HashSet String := {}) : IO Files := do
   let moduleExports := owners.fold (fun index _ owner => index.insertIfNew owner {}) modules
-  return (← Snapshot.capture paths supplied choices {frames,moduleExports,owners,interfaces}).toFiles
+  return (← Snapshot.capture paths supplied choices {moduleExports,owners,interfaces}).toFiles
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})
-    (frames : Std.HashMap String Surface.Frame.Pending := {}) (seed : Surface.Frame.Callables := {})
+    (seed : Surface.Frame.Callables := {})
     (symbol : String → String → String := fun _ n => n)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) : IO Files := do
-  let files ← captureRoots paths supplied choices frames
+  let files ← captureRoots paths supplied choices
   IO.ofExcept (files.bindFrameImports none seed symbol types)
 
 /-- File commands and the editor share a capture, including explicit provider roots. -/

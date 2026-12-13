@@ -101,11 +101,9 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
   sources.foldlM (init := {calls := seed}) fun out input => do
     let file := input.file
     let names := plans file
-    let (provider,preparedFrames) ← match files.declaredModule? file with
-      | some m => pure (← FrameInterface.ofModule (m.bindCounts names.types) true, out.preparedFrames)
-      | none => do
-        let p ← input.headers false names
-        pure (p.scope,out.preparedFrames.insert file p)
+    let frame ← input.headers false names
+    let provider := frame.scope
+    let preparedFrames := out.preparedFrames.insert file frame
     let ns := files.names.getD file {}
     let key := files.symbolFor symbol file
     let mut own := ns.own
@@ -115,9 +113,8 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       let target := if private_ && !files.interfaces.contains file then n else key n
       own := own.withCall n target c
       unless private_ do public_ := public_.withCall n target c
-    let local_ := preparedFrames.getD file {}
     let mut tables := out.tables
-    let numeric := provider.tables.insertMany local_.privateTables
+    let numeric := provider.tables.insertMany frame.privateTables
     for (n,kind) in numeric do
       let id ← match own.tables[n]? with
         | some id => pure id
@@ -136,7 +133,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     let calls := out.calls.publish {provider.calls with associated := {}} (fun n => own.procedures.getD n n)
     return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
             own := out.own.insert file own,public_ := out.public_.insert file public_,
-            codes := (out.codes.includeDirect provider.codes).includeDirect local_.privateCases,
+            codes := (out.codes.includeDirect provider.codes).includeDirect frame.privateCases,
             shapes := out.shapes.insertMany provider.shapes.direct}
 
 /-- An explicit procedure parameter can be supplied by another root.
@@ -243,9 +240,9 @@ def Files.bindHeaders (files : Files) (focus : Option String)
     (types : String → Surface.Frame.TypeNames) (codes : Surface.Frame.Codes)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) :
     Except String Files := do
-  let includeValues := !files.owners.isEmpty || files.texts.length > 1 || !seed.own.isEmpty
+  let includeAll := !files.owners.isEmpty || files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
-    if includeValues || focus == some file || files.frames.contains file || needsFrameImports src then some file else none
+    if includeAll || focus == some file || needsFrameImports src then some file else none
   if callers.isEmpty then return files
   let plan ← files.planHeaders callers templates codes types symbol
   let files := plan.files
@@ -277,9 +274,7 @@ def Files.authoringScope (files : Files) (path : String) : Except String FrameIn
   let files ← if files.frameImports.contains path then pure files
     else files.bindFrameImports (some path)
   let imports := files.frameImports.getD path {}
-  let declared ← match files.declaredModule? path with
-    | some m => FrameInterface.ofModule m
-    | none => pure files.preparedFrames[path]!.scope
+  let declared := files.preparedFrames[path]!.scope
   return {imports with calls := imports.calls.withLocals declared.calls,
                        templates := imports.templates.extend (files.families.getD path {})}
 

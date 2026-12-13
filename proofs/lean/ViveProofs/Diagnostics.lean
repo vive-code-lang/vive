@@ -1,20 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Diagnostics.Editor.Navigation.Delivered
 import ViveProofs.Diagnostics.Editor.Navigation.Receiver
-import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
 import ViveProofs.Diagnostics.Editor.Projects.Globals.Receipts
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
 import ViveProofs.Diagnostics.Editor.Projects.Message
 import ViveProofs.Packages.Loader.Checked
 import ViveProofs.Packages.Loader.Files
-import ViveProofs.Diagnostics.Editor.Navigation.Supply
-import ViveProofs.Inference.Origins.Published
 import ViveProofs.Packages.Loader.Product
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
-import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -110,83 +106,11 @@ validated by a versioned body replacement.
 each live cursor. `Navigation.definition` follows that response to
 the protocol stream, and `requested_index` recovers validation of
 the live index under its own URI and version. `selected_iff` identifies
-the complete source token under the cursor. An indexed use takes
-priority. `Navigation.before_exact` gives the complete qualifier before
+the complete source token under the cursor. `Navigation.before_exact` gives the complete qualifier before
 the cursor and its starting position. Named lookup
 considers the last visible local and then globals, and follows the
-declared record fields of a place. `checked_definition` traces each
-typed use to the binding token and type in its actual checked worker.
-`Navigation.Supplies` identifies the direct module, the mixed value
-frontend, or the admitted project image and source member that supplied
-that worker. `Navigation.named` locates the full, single-line spelling
+declared record fields of a place. `Navigation.named` locates the full, single-line spelling
 of a selected frame name.
-
-`Inference.Origins.frontend_origin` traces every binding recorded
-in an admitted Surface worker to its actual input formals or its own
-statement syntax. `Origins.Expression` and `Origins.Block` resolve
-each reference to the nearest same-named declaration in that lexical
-scope. They include outcome patterns, loops, task launches, nested
-blocks and declarations preceding a use. `Origins.generated` derives
-the scope judgment from the production solver. `Generated.edges`
-carries it through specialization, effect publication and finishing.
-`Origins.frontend_worker` identifies the declaration providing the
-initial parameter tokens. Registration selects the last matching
-authored header. A freshly generated instance uses its own header.
-For any restored graph, `restored_origin` derives the complete lexical
-path starting from the checked declaration's own parameter tokens.
-`Origins.restored_at` traces each indexed site to a declaration in
-the original graph. Its binding path holds before template substitution,
-projection expansion, import renaming and forwarder synthesis.
-`Navigation.source_definition` connects that original syntax tree,
-parsed from the exact client buffer, to the location returned in an
-actual definition reply using the scalar file reader.
-`Navigation.buffer_definition` gives this guarantee for every checked
-variable selected in a standalone protocol transcript, including
-mixed graphs and finite prefixes of a live session. The initial state
-can include a Core provider. `Origins.Mixed.original` proves the
-module's extended names are distinct after physical frame projection,
-and traces the binding back to the original declaration. The reader
-retains each physical companion from its own parse.
-`Navigation.go_to_definition` takes the actual cursor and typed index
-lookup in a standalone client transcript. It identifies both the
-selected token and its binder as maximal, same-spelled identifiers
-from the identical input lexer stream. The reply writes the document
-URI and the full binder range measured in UTF-16 units. Source
-membership follows from `Origins.Tokens.document_pair` over the
-complete original syntax. `Position.Scanned.identifier` relates the
-editor’s token selection to the parser’s occurrence at that position,
-including rows recovered after a lexical failure.
-`Bound.separate` excludes synthetic parameters attached to the
-callable’s own site. Forwarding parameters use generated ordinals.
-`Origins.forward` and `Origins.frame_signature` characterize the sites
-introduced by those transformations.
-
-`Editor.Projects.document_key` relates a captured file's qualified
-diagnostic key to its package-relative path. `addressed` follows the
-selected address through canonical path lookup, and `presented` joins
-that result to the original code, range and open document version.
-The path recognition uses the longest valid label in the known files.
-
-`Editor.Projects.Refresh.delivered` traces a configured language server's
-published diagnostic to the validation of its owning document. For an
-owner assigned to the project, a provider-first manifest identifies
-the issuing package check against the current overlay.
-`origin_iff` and `Lineage.split` place that check in the actual
-manifest traversal, between its exact IO prefix and suffix. Every
-consumer propagating the message did so through its first failed
-dependency. `Complaint.address` follows a recognized label to its
-canonical path. `Published.visible` identifies the open target URI,
-version, source text, reported code and UTF-16 region for the longest
-recognized absolute label. Manifest ordering, OS path resolution and
-stream writes cross the external adapter boundary.
-
-`Navigation.Headers.procedure` starts with the actual frame lexer and
-a successful braced procedure read at any cursor. It derives the
-displayed site of the full declared name. `ordered_rows` and `aligned`
-recover the exact suffix after that keyword in the row index, including
-headers sharing a line. `opening` recovers the declaration's lexical
-parts across generic names and placement hints. No registration or
-binding premise is needed for this header result.
 
 `Navigation.Headers.span_iff` and `after_iff` characterize the
 consecutive frame-word parts immediately following a procedure keyword.
@@ -228,22 +152,11 @@ the supplied text. `Capture.physical` recovers a successful public
 `Compiler.fromFiles` check on that actual snapshot from a successful
 physical editor validation. `Accepted.buffer` identifies the open
 text in the snapshot. `Capture.validate` distinguishes a package
-index, a checked Surface program and physical Core admission.
+index from physical Core admission.
 `Capture.proposal` applies this result to the draft used to validate
 an edit. Its target uses the replacement and other open physical
 inputs use their current buffers when captured. Path selection uses
 the actual results of filesystem canonicalization.
-
-`Editor.Lexical.loaded` covers the Surface filesystem traversal.
-It reconstructs a finite sequence of actual reader steps and the
-resolve, read and parse actions behind every unit. Physical paths and
-module names are unique, and each recorded logical label has a unit.
-`Loaded.first` identifies the explicit entry text. `Loaded.preferred`
-and `.buffer` describe supplied imports, whose lookup checks the
-virtual label, full logical path and canonical path in that order.
-An imported open buffer supplies the parser text, with no disk copy
-in the freshness table. `Lexical.document` and `.edit` connect these
-results to the graph used in successful lexical editor validation.
 
 `Editor.bodyEdit_iff` characterizes a successful versioned proposal.
 The compiler parses the replacement fragment, refreshes the project

@@ -19,7 +19,7 @@ local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Erro
 def projectIndex (s : Server) (doc : Document) := s.project.bind (·.index? doc)
 inductive Route (s : Server) (doc : Document) (tab : Table) (u v : IO.RealWorld) (idx : Index) : Prop
   | project (loaded : projectIndex s doc = some idx)
-  | core (standalone : projectIndex s doc = none) (accepted : Accepted doc tab s.provider.library?)
+  | core (standalone : projectIndex s doc = none) (accepted : Accepted doc tab s.library?)
 
 theorem validate (run : Returned (Vive.Editor.validate doc tab s) u idx v) (ok : idx.error = none) : Route s doc tab u v idx := by
   unfold Vive.Editor.validate at run
@@ -40,7 +40,7 @@ theorem validate (run : Returned (Vive.Editor.validate doc tab s) u idx v) (ok :
     contradiction
 
 theorem Route.physical (r : Route s doc tab u v idx) (open_ : projectIndex s doc = none) :
-    Nonempty (Accepted doc tab s.provider.library?) := by
+    Nonempty (Accepted doc tab s.library?) := by
   cases r with
   | project mine => rw [open_] at mine; contradiction
   | core _ accepted => exact ⟨accepted⟩

@@ -6,7 +6,7 @@ import ViveProofs.Parser.Operands.Reader
     the following rows. A dynamic declaration emits an open descriptor. -/
 namespace ViveProofs.Parser.Frames.Interfaces
 open Vive.Surface (Parse Cursor Token)
-open Vive.Surface.Frame hiding name Declaration
+open Vive.Surface.Frame
 open Vive.Source (Declaration Line)
 open Operands (Operand TypeOperand)
 open Data (declarationLine)

@@ -8,24 +8,16 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Site Token)
 
-/-- The mixed lexer supplies both braced frame and logical modules. -/
-def mixed : Profile → Bool
-  | .value => false
-  | .mixed | .logical => true
-
 theorem profile_iff (profile : Profile) :
-    profile.lex path text = .ok ts ↔ Scan (mixed profile) path (.atPosition 1 1) text.toList (.ok ts.toList) := by
-  cases profile
-  · exact lex_ok_iff
-  · exact lexMixed_ok_iff
-  · exact lexMixed_ok_iff
+    profile.lex path text = .ok ts ↔ Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) :=
+  lexMixed_ok_iff
 
 def eof (text : String) : Token := (advance (.atPosition 1 1) text.toList).token "<eof>"
 
 /-- A sentence has a complete derivation over the maximal lexemes read
     from the original Unicode source. Only the final marker is removed. -/
-def Syntax (g : Rules) (rule path text : String) (profile := Profile.ofText text) : Prop :=
-  ∃ body, Scan (mixed profile) path (.atPosition 1 1) text.toList (.ok (body ++ [eof text])) ∧
+def Syntax (g : Rules) (rule path text : String) (profile := Profile.logical) : Prop :=
+  ∃ body, Scan true path (.atPosition 1 1) text.toList (.ok (body ++ [eof text])) ∧
     profile.Derivation g (.ref rule) body
 
 theorem sentence_iff :

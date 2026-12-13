@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Export
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Compiler.Native
-import Vive.Compiler.Service
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
@@ -12,49 +11,15 @@ private def mappingJson (row : Export.Mapping) : Json :=
   let fields := [("core_line",toJson row.coreLine),("line",toJson row.site.line),("column",toJson row.site.column)]
   json (row.file.elim fields (fun f => ("source",toJson f) :: fields))
 
-def documentJson (entry : String) (d : Export.Document) (selection : Option Json := none) : Json := json <|
-  [("core",toJson d.text),("core_entry",toJson entry)] ++
-  (if d.mapped then [("mappings",.arr (d.mappings.map mappingJson))] else []) ++
-  selection.toList.map (fun x => ("call_selection",x))
-
 def productJson (prod : Export.Product) (mapped := true) : Json :=
-  documentJson prod.entry (prod.write {mapped}) prod.selection
+  let doc := ({mapped} : Export.Document).declarations prod.declarations
+  json <| [("core",toJson doc.text),("core_entry",toJson prod.entry)] ++
+    if mapped then [("mappings",.arr (doc.mappings.map mappingJson))] else []
 
 def executionJson (r : Json) (product : Export.Product) (observation : Json) : Json :=
   if (r.getObjValAs? Bool "observationOnly").toOption.getD false then
     json [("observation",observation)]
   else (productJson product).setObjVal! "observation" observation
-
-/-- Generated calls use a virtual root. Its imports resolve from the working
-    directory, while disk dependencies retain their canonical identities. -/
-def checkProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO Core.Checked := do
-  let path : FilePath := "<generated>"
-  let selector := fun (d : Source.Declaration) => d.words.head? == some "providers"
-  let (groups,declarations) := if p.declarations.any selector then p.declarations.partition selector else (#[],p.declarations)
-  let providers ← ModuleGraph.providerPaths (groups.toList.flatMap fun d => d.words.tail.map FilePath.mk) buffers
-  let root : Source.Module := {file := some path.toString,declarations}
-  unless !providers.isEmpty || root.declarations.any (·.words.head? == some "import") do
-    return ← IO.ofExcept (Compiler.check [root])
-  -- Headers belong to the generated unit for import visibility. Keep the
-  -- authored body locations and the already tokenized import paths.
-  let declarations := root.declarations.map fun d => {d with header := {d.header with file := root.file}}
-  let unit : Frame.Pending := {unit := {root with declarations}}
-  let frames := Std.HashMap.ofList [(path.toString,unit)]
-  let overlay := buffers.insert path.toString ""
-  let snapshot ← Source.Snapshot.visit path {frames} overlay {} {providers}
-  let files := {snapshot.toFiles with texts := snapshot.texts.reverse}
-  Compiler.checkFiles (← IO.ofExcept files.bindFrameImports)
-
-def checkExecutableProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO Core.Checked := do
-  let graph ← checkProduct p buffers
-  IO.ofExcept <| Compiler.checkExecutable graph
-  return graph
-
-def runCore (graph : Core.Checked) (types : TypeEnv) (result : Ty) : Except String Json := do
-  Compiler.Service.runWith (← graph.reachable "main") {} fun _ ok x _ =>
-    let words := x.1.1.filterMap fun row =>
-      if let .word w := row.val then some w.toNat else none
-    observeScalar types result ok words
 
 private def command (cmd : String) (args : Array String) : IO String := do
   let output ← IO.Process.output {cmd,args}

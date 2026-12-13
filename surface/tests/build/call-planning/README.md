@@ -1,6 +1,6 @@
-# Bounded automatic call planning
+# Repeated helper calls
 
-Use `deep8` to inspect how the compiler emits repeated scalar helper calls. Compare the plan and the emitted procedures with the [current call-sharing rules](../../../CALL_SHARING.md). The original scalar experiment had its own expansion budget and retry policy. Consult the pinned study when reproducing those decisions.
+Use `deep8` to inspect how an [export](../../../CALL_SHARING.md) preserves its helper calls. The current fixture reproduces the six independent histories.
 
 ## Inspect the emitted procedure
 
@@ -9,7 +9,7 @@ From the repository root after [building the tools](../../../BUILDING.md), write
 ```sh
 scratch=$(mktemp -d)
 ./surface/vive emit-core-export surface/tests/build/call-planning/source.vive \
-  --entry deep8 --calls auto --output "$scratch/export.vive" --map "$scratch/map.json"
+  --entry deep8 --output "$scratch/export.vive" --map "$scratch/map.json"
 core/.lake/build/bin/vive check "$scratch/export.vive"
 python3 -m unittest surface.tests.component.test_call_planning
 ```

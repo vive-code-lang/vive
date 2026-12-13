@@ -39,10 +39,10 @@ def parseRequest (op : String) (obj : Json) : IO Json := do
   let path ← Driver.stringField obj "path"
   match op with
   | "authoring-fragment" =>
-    let openLine ← IO.ofExcept <| fragmentBoundary path (← Driver.stringField obj "source")
-    return if (obj.getObjValAs? Bool "reportBoundary").toOption.getD false then .bool openLine else Json.null
+    IO.ofExcept <| fragment path (← Driver.stringField obj "source")
+    return .null
   | "authoring-parse" =>
-    return outline (← IO.ofExcept <| parseModule path (← Driver.stringField obj "source"))
+    return ← IO.ofExcept <| outline path (← Driver.stringField obj "source")
   | _ => throw <| IO.userError s!"unknown authoring request {op}"
 
 end Vive.Surface.Authoring

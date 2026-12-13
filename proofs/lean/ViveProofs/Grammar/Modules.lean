@@ -1,58 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Heads
-import ViveProofs.Grammar.ParserTokens
+import Vive.Surface.Lexer
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Layout
 import ViveProofs.Grammar.MixedSearch
 
-/-! Surface token streams of value, physical frame and indented logical forms.
-    The named production is interpreted over the original lexer tokens with
-    the layout and type-closing conventions of the selected profile. -/
-
+/-! Complete source files include layout. Individual grammar productions can
+    consume the same tokens directly, including grouped type closers. -/
 namespace ViveProofs.Grammar
-open Vive.Surface (Token lex)
+open Vive.Surface (Token)
 
 inductive Profile where
-  | value
   | mixed
   | logical
 
-/-- Follow the same header classification as the production source reader.
-    In the last case, only the logical forms of the physical sources have
-    productions in Surface S0. -/
-def Profile.ofText (text : String) : Profile :=
-  if Vive.Surface.Frame.isModule text then .mixed
-  else if Vive.Surface.Preamble.value text then .value
-  else .logical
-
-def Profile.lex (profile : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=
-  match profile with
-  | .value => Vive.Surface.lex path text firstLine
-  | .mixed | .logical => Vive.Surface.lexMixed path text firstLine
+def Profile.lex (_ : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=
+  Vive.Surface.lexFrame path text firstLine
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
-  | .value => Derives g Lexical.vocabulary rule xs
   | .mixed => Angles.Derives g Lexical.vocabulary rule xs
   | .logical => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g Layout.vocabulary rule ys
 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
     A captured payload starts at its opening source line. -/
-def Sentence (g : Rules) (rule path text : String) (profile := Profile.ofText text) (firstLine : Nat := 1) : Prop :=
+def Sentence (g : Rules) (rule path text : String) (profile := Profile.logical) (firstLine : Nat := 1) : Prop :=
   ∃ ts, profile.lex path text firstLine = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     profile.Derivation g (.ref rule) ts.toList.dropLast
-
-/-- The relation includes exactly the token streams with a finite tree that
-    the checker consumes in full. -/
-theorem sentence_iff (h : lex path text 1 = .ok ts) (eof : ts.back?.map (·.text) = some "<eof>") :
-    Sentence g rule path text .value ↔
-      ∃ tree, check g Lexical.vocabulary (.ref rule) ts.toList.dropLast tree := by
-  constructor
-  · rintro ⟨_, same, _, d⟩
-    cases Except.ok.inj (same.symm.trans h)
-    exact derives_iff.mp d
-  · intro valid
-    exact ⟨ts, h, eof, derives_iff.mpr valid⟩
 
 private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List Token) :
     Option (PLift (Angles.Derives g v rule xs)) := do
@@ -61,8 +34,6 @@ private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List T
 
 private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
     (profile : Profile) → Option (PLift (profile.Derivation g rule xs))
-  | .value =>
-    if d : Derives g Lexical.vocabulary rule xs then some ⟨d⟩ else none
   | .mixed => angles g Lexical.vocabulary rule xs
   | .logical => do
     let placed ← (Layout.read xs).toOption
@@ -77,7 +48,6 @@ private theorem angles_complete (closed : Closed g) (d : Angles.Derives g v (.re
 private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
     (d : profile.Derivation g (.ref name) xs) : (profile.derive g (.ref name) xs).isSome := by
   cases profile with
-  | value => simp [derive, Derivation] at *; exact d
   | mixed => exact angles_complete closed d
   | logical =>
     obtain ⟨ys,valid,tree⟩ := d
@@ -92,7 +62,7 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
 
 /-- Decide whether the source has a grammar derivation, including angle
     and layout constraints when relevant. -/
-def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText text) (firstLine : Nat := 1) :
+def recognize (g : Rules) (rule path text : String) (profile := Profile.logical) (firstLine : Nat := 1) :
     Except String (PLift (Sentence g rule path text profile firstLine)) := do
   match h : profile.lex path text firstLine with
   | .error reason => throw reason
@@ -105,7 +75,7 @@ def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText t
 
 /-- For a closed grammar, every successful tokenization ending in the
     required marker is recognized exactly when the chosen production has
-    a derivation over that stream. This covers all three profiles. -/
+    a derivation over that stream. -/
 theorem recognize_iff (closed : Closed g) (profile : Profile) (firstLine : Nat := 1) :
     (recognize g rule path text profile firstLine).isOk ↔ Sentence g rule path text profile firstLine := by
   constructor

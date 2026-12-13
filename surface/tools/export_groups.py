@@ -50,11 +50,9 @@ class ExportSource(Graph):
         return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
 
 
-def prepare(source, entries, *, calls='inline', bundle=False, library=None,
+def prepare(source, entries, *, bundle=False, library=None,
             allow_provider=False, output_dir=None, source_maps=True):
     validate_entries(entries)
-    if calls not in ('inline', 'shared', 'auto'):
-        raise ExportGroupError('S_EXPORT_GROUP', 'unknown export call strategy')
     if not isinstance(bundle, bool):
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
@@ -71,7 +69,7 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
     if graph.infers_frame_providers and graph.inferred_providers == tuple(map(Path, roots)):
         provider = {}
     response = request('export-group', path=str(logical), files=graph.physical_files(),
-                       entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
+                       entries=entries, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
     files, products = {}, []
     for index, product in enumerate(response['entries']):
@@ -84,11 +82,9 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
             item['source_map'] = mapping
             files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']), indent=2) + '\n'
         item.update(core_entry=product['core_entry'], api=product['api'])
-        if 'call_selection' in product:
-            item['call_selection'] = product['call_selection']
         products.append(item)
     manifest = dict(schema_version=1,status='emitted-core-exports',profile=response.get("profile",PROFILE),
-                    source=logical.name,revision=source_revision(graph,graph.root),calls=calls,
+                    source=logical.name,revision=source_revision(graph,graph.root),
                     core_admission=response.get('core_admission','not-run'),entries=products,**revision_scope(graph.root))
     if bundle:
         manifest['core_module'] = 'exports.vive'
@@ -164,7 +160,6 @@ def main(argv=None):
     parser.add_argument('source')
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
-    parser.add_argument('--calls',choices=('inline','shared','auto'),default='inline')
     parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
     parser.add_argument('--core-library', help='use a checked Core provider for the group')
     args=parser.parse_args(argv)
@@ -176,7 +171,7 @@ def main(argv=None):
         graph = ExportSource(args.source, (args.core_library,) if args.core_library else ())
         roots = graph.providers
         provider = capture(*roots, engine='surface') if roots else None
-        plan = prepare(graph, args.entry, calls=args.calls, bundle=args.bundle, output_dir=args.output_dir,
+        plan = prepare(graph, args.entry, bundle=args.bundle, output_dir=args.output_dir,
                        library=provider, allow_provider=provider is not None)
         print(json.dumps(publish(plan, args.output_dir)))
         return 0

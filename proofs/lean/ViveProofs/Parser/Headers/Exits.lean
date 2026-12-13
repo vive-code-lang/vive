@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Except
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Logical.Exits
 import ViveProofs.Parser.Headers.Source
@@ -10,7 +11,6 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (LogicalExits PlaceBinding)
 open Vive.Surface.Frame.Logical (Header Parameter Schema)
 open Vive.Source (ArithmeticMode)
-open Declarations (except_bind_ok)
 
 def FloatParameter (name : String) (param : Option String) :=
   if name.contains ':' then ∃ d, CoreSyntax.Types.Declaration name d ∧ (if d.floatFamily then d.params.head? else none) = param
@@ -33,7 +33,7 @@ theorem exits_iff : Header.exits h m q = .ok out ↔ Exits h m q out := by
   unfold Header.exits Exits FloatParameter completion release
   dsimp only
   by_cases named : h.declaration.procedure.get!.name.contains ':' <;>
-    simp only [named,Bool.false_eq_true,↓reduceIte,except_bind_ok,CoreSyntax.Types.declaredProc_iff,pure,Except.pure,Except.ok.injEq]
+    simp only [named,Bool.false_eq_true,↓reduceIte,except_bind_ok_iff,CoreSyntax.Types.declaredProc_iff,pure,Except.pure,Except.ok.injEq]
   constructor
   · rintro ⟨a,parsed,p,value,e⟩; exact ⟨p,⟨a,parsed,value⟩,e⟩
   · rintro ⟨p,⟨a,parsed,value⟩,e⟩; exact ⟨a,parsed,p,value,e⟩

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Selection
+import ViveProofs.Parser.Declarations.Domain
 
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)

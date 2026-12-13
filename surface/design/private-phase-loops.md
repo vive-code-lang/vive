@@ -12,7 +12,7 @@ A writer's type tells the caller what it can safely do next. Opening yields a `W
 
 ## Keep source custody separate from frame transport
 
-Both calls take their Surface argument. `queue` maps alternatives to separate Core exits. On refusal the physical input place can remain occupied, and the client uses the new binding `returned`. `flush_outcome` consumes the input place and supplies one stored variant. Matching it opens the active fields. In both cases, follow the selected provider's checked mapping from exit to Surface binding. [Core fixture](../tests/resources/iteration-local-phases/provider-native.vive) · [Provider exit mapping](../../core/Vive/Surface/Provider/Signatures.lean)
+Both calls take their Surface argument. `queue` maps alternatives to separate Core exits. On refusal the physical input place can remain occupied, and the client uses the new binding `returned`. `flush_outcome` consumes the input place and supplies one stored variant. Matching it opens the active fields. In both cases, follow the selected provider's checked mapping from exit to Surface binding. [Core fixture](../tests/resources/iteration-local-phases/provider-native.vive) · [Provider exit mapping](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Provider/Signatures.lean)
 
 ## Nominals remain distinct
 

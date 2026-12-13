@@ -65,38 +65,25 @@ private theorem publish (recorded : Recorded tab s) (every : Roots choices dir p
 
 def lookup (supplied : Texts) := Std.HashMap.ofList supplied.reverse
 
-abbrev Frames := Std.HashMap String Vive.Surface.Frame.Pending
-
-structure Metadata (frames : Frames) (out : Files) : Prop where
-  prepared : out.preparedFrames = ∅
-  mapped : ∀ key, slots out key = frames[key]?
-
-private theorem original {frames : Frames} (h : Extends {frames} s) :
-    Metadata frames {s.toFiles with texts := s.texts.reverse} := by
-  refine ⟨h.prepared,?_⟩
-  intro key
-  change slots s.toFiles key = frames[key]?
-  simpa [slots] using h.module_ key
-
 /-- Every requested root is present with the selected canonical or
     implementation path. A supplied text takes precedence wherever
     its physical path enters the recursive Core import traversal. -/
-theorem capture_all (ok : Returned (captureRoots paths supplied_ choices frames) u out v) :
-    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts ∧ Metadata frames out := by
+theorem capture_all (ok : Returned (captureRoots paths supplied_ choices) u out v) :
+    ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts ∧ out.preparedFrames = ∅ := by
   obtain ⟨snapshot,_,captured,ret⟩ := then_.mp ok
   cases (given.mp ret).1
   obtain ⟨dir,_,read,ok⟩ := then_.mp captured
   obtain ⟨s,_,scan,ok⟩ := then_.mp ok
   cases (given.mp ok).1
   obtain ⟨valid,extension,all⟩ := walk scan (Recorded.empty rfl rfl)
-  exact ⟨_,_,read,publish valid all,original extension⟩
+  exact ⟨_,_,read,publish valid all,extension.prepared⟩
 
-theorem capture (ok : Returned (captureRoots paths supplied_ choices frames) u out v) :
+theorem capture (ok : Returned (captureRoots paths supplied_ choices) u out v) :
     ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts := by
   obtain ⟨dir,start,located,loaded,_⟩ := capture_all ok
   exact ⟨dir,start,located,loaded⟩
 
-theorem loadRoots (ok : Returned (Vive.Source.loadRoots ps texts choices frames seed name types) u files v) :
+theorem loadRoots (ok : Returned (Vive.Source.loadRoots ps texts choices seed name types) u files v) :
     ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) choices dir ps files.texts := by
   obtain ⟨base,_,roots,finish⟩ := then_.mp ok
   obtain ⟨dir,start,directory,inputs⟩ := capture roots

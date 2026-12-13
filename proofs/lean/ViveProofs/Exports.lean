@@ -20,15 +20,11 @@ import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Exports.Target
 
 /-! Guarantees for a public C export of one concrete Vive procedure.
-    `Exports.emission` traces every successful export. On scalar
-    definitions `Exports.certify` also proves observable equivalence
-    with the expanded source at the public result pointer.
+    `Exports.emission` traces every successful export.
     `Exports.Axis.exported` gives the minimum allocation and first
     offset for a signed row stride, with refusal on span overflow.
     `Exports.BytePrefix.exported` gives the padded word at an admitted
     index and refusal without publication at or past the end.
-    `Exports.Document` establishes the same result for the independent
-    lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
     caller store of public bfloat16 conversions on every input word.
     `Exports.Conversion.integer_to_f32` gives the binary32 encoding of

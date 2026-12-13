@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Header
-import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Except
 import ViveProofs.Parser.Headers.Normalize
 
 namespace ViveProofs.Parser.Headers
@@ -9,7 +9,6 @@ open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Signatures argumentStart groupTokens? signaturePath)
 open Vive.Surface.Frame.Logical.InputGroup
 open Vive.Surface.Frame.Logical.Direct (nesting)
-open Declarations (except_bind_ok)
 
 private abbrev target (name : Token) (ts : List Token) := (signaturePath name ts).1
 private abbrev afterName (name : Token) (ts : List Token) := ts.drop (signaturePath name ts).2
@@ -118,14 +117,14 @@ theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : In
     have more := Bool.eq_false_iff.mpr stop
     by_cases plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table defaults ts
     · rw [literal_scan more plain] at run
-      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq] at run
+      simp only [except_bind_ok_iff,pure,Except.pure,Except.ok.injEq] at run
       obtain ⟨_,tail,rfl⟩ := run
       exact .literal more plain (inputRows_of_scan tail)
     have site : b && t.text == ".." := Classical.byContradiction fun no => plain fun h => (no h).elim
     by_cases group : QualifiedInput table defaults ts
     · obtain ⟨root,colon,name,rest,rfl,sep,known⟩ := group
       rw [qualified_scan site sep known] at run
-      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,item_iff] at run
+      simp only [except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,item_iff] at run
       obtain ⟨_,reads,_,tail,rfl⟩ := run
       exact .qualified site sep reads (inputRows_of_scan tail)
     have op : opening table defaults ts = false := Bool.eq_false_iff.mpr fun h => plain fun _ => ⟨h,group⟩
@@ -133,7 +132,7 @@ theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : In
     | nil => rw [scan] at run; simp [more,site,op,Vive.Surface.failAt,pure,Except.pure,Bind.bind,Except.bind] at run
     | cons name rest =>
       rw [named_scan site op] at run
-      simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,item_iff] at run
+      simp only [except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,item_iff] at run
       obtain ⟨_,reads,_,tail,rfl⟩ := run
       exact .named site op reads (inputRows_of_scan tail)
 termination_by ts.length
@@ -157,6 +156,6 @@ theorem grouped_iff : expand path table defaults ts = .ok out ↔ Grouped table 
   unfold expand Spliced
   dsimp only
   split <;> simp_all only [Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,
-    except_bind_ok,pure,Except.pure,Except.ok.injEq,exists_const,true_and,inputRows_iff]
+    except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,exists_const,true_and,inputRows_iff]
 
 end ViveProofs.Parser.Headers

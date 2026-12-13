@@ -19,16 +19,16 @@ checks; neither should be moved or credited to provider-result materialization.
 
 The source path is explicit:
 
-- [Ownership/Lower.lean](../../core/Vive/Surface/Ownership/Lower.lean): `sourceCall`
+- [Ownership/Lower.lean](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Ownership/Lower.lean): `sourceCall`
   returns the successful stored output place without a payload match; `bindField`
   tracks physical owning carriers and uses `guardPayload` only for noncarrier
   fields. `openMatch` consumes the envelope; `matchOwner` binds each selected
   payload through `bindField`. In the writer's NoReceipt arm, the Uncertain owner
   is tracked before the Code field is guarded.
-- [Provider/Emit.lean](../../core/Vive/Surface/Provider/Emit.lean): `emitCall` likewise
+- [Provider/Emit.lean](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Provider/Emit.lean): `emitCall` likewise
   returns an ownerTypes-mapped stored result directly. Its copyable stored-result
   decoding path is different and must not be generalized to owning carriers.
-- [Lowering/Numeric.lean](../../core/Vive/Surface/Lowering/Numeric.lean):
+- [Lowering/Numeric.lean](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/Vive/Surface/Lowering/Numeric.lean):
   `guardScalar` checks the selected Code domain using the current refusal route.
   Existing selected-owner cleanup therefore protects refusal at that match.
 

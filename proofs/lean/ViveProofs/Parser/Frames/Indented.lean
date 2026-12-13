@@ -8,7 +8,6 @@ namespace ViveProofs.Parser.Frames.Indented
 open Vive.Surface
 open Frame.Interface (indented)
 open Vive.Source (Declaration)
-open Declarations (except_bind_ok)
 
 def visibility (s : Cursor) := (token s).text != "pub"
 def head (s : Cursor) := if visibility s then s else advance s
@@ -35,7 +34,7 @@ def Source (scope : Frame.HeaderScope) (file : Option String) (text : String) (f
 mixed scanner, delimited into logical rows, have an
 interface, implementation or dynamic binding derivation. -/
 theorem indented_iff : indented file text first scope = .ok ds ↔ Source scope file text first ds := by
-  simp only [Source,indented_eq,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Headers.Scanned,
+  simp only [Source,indented_eq,except_bind_ok_iff,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Headers.Scanned,
     Prod.exists,finish_iff,pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,
     exists_eq_right,read_iff]
 

@@ -79,14 +79,7 @@ stepping mode. `--debug-info` keeps the normal call and optimization choices.
 Both use the resolved source paths in the native line tables. In a JSON
 build request, set `"debug":true` or `"debugInfo":true`, respectively.
 
-For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. The [value converter](../core/Vive/Surface/Driver/Values.lean) packs record fields in declaration order and zeroes the inactive words of an outcome input. On success it decodes the active result using the same field offsets and tag ordinals.
-
-For a call such as `first(data[lo..hi])`, the [value expression lowerer](../core/Vive/Surface/Lowering/Expressions.lean)
-evaluates the endpoints in order. Both ordinary and provider calls
-[check the window](../core/Vive/Surface/Lowering/Views.lean) before evaluating
-the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
-units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
-and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+Use [typed inputs](BUILDING.md#pass-inputs-to-an-entry) with `run --entry`. The [call reader](../core/Vive/Compiler/HostCall/Typed.lean) binds the declared arguments, runs the checked procedure and returns its typed result or error. For mutable byte views, inspect the edits on both exits.
 
 For an indented procedure, the [call evaluator](../core/Vive/Surface/Frame/Expressions/Calls.lean)
 reads each input and captures window coordinates in order. It checks the
@@ -155,12 +148,10 @@ carrier with the type the resource's finalizer consumes.
 When a scalar is a singleton, it can stand alone or accompany one owner
 without a word slot. A successful call with no resource input that
 returns just one owner may also leave one unused status word.
-[Proof of the slot mapping](../proofs/lean/ViveProofs/Surface/ProviderOutputs.lean)
+[Logical exits](../core/Vive/Surface/Frame/Logical/Exits.lean) · [Origin of each retained declaration](../proofs/lean/ViveProofs/Parser/Layout/Retained/Capture.lean)
 
-An immediate `using` or `?` can follow the provider's two exits without
-constructing an owning variant when neither exit needs to copy and release
-a temporary word. See the [vector acquisitions](tests/records/field-scopes/source.vive)
-and the [proof about temporary slots](../core/Vive/Surface/Ownership/Physical.lean).
+Use `match try` to handle the success and refusal exits of a provider separately.
+Inspect the [read example](../core/tests/integration/packages/mixed/policy.vive) and [shared signature](../core/tests/integration/packages/mixed/interface.vive).
 
 A stored variant can declare its constructors in a different order.
 Match their names and keep the payload fields in order. A misspelled
@@ -246,7 +237,7 @@ Choose a case where losing the source contract would change something the caller
 | Owners and finalizers | Record who owns each value before the call and on each exit. A source-level transfer can return the same physical slot on refusal. Follow that slot to the actual producer and the finalizer of its declared type. | [Custody](spec/SPEC.md#vc-004) · [composed resource calls](tests/modules/composition/entry.vive) |
 | Returned loans | Follow the result back to the actual input or field that supplies its storage. Trace the point where the last loan ends and the owner becomes available for editing or cleanup. | [Loan rule](spec/SPEC.md#vc-005) · [resident lookup](tests/modules/composition/resident.vive) |
 | Visibility, effects or host bindings | Surface reads the checked public declarations of the providers selected by bundled value modules. An explicit `--core-library FILE` replaces that selection and must supply all required bindings. The linked client then needs Core admission and its final host must supply the required capabilities. | [Provider selection](std/README.md#choose-a-module-and-provider) · [declaration query cases](tests/interfaces/README.md) · [host admission](spec/SPEC.md#vc-013) |
-| Diagnostics | Trace the reported site back to the originating source operation. If a resource selects a missing Core finalizer, look at the target in the declaring module. | [Binding sites](../core/Vive/Surface/Provider/Carriers.lean) · [Diagnostic contract](spec/SPEC.md#vc-018) · [lowering](../core/Vive/Surface/Body.lean) |
+| Diagnostics | Follow the reported site to the source declaration and the operation under its lexical scope. | [Binding](../core/Vive/Source/Module/Binding.lean) · [diagnostic contract](spec/SPEC.md#vc-018) · [lowering](../core/Vive/Surface/Frame/Statements.lean) |
 
 For a signature or rule change, start with the paired specifications and identify the affected rule ID. Keep an independent expected result for each affected exit. Use the normal file or package loader to exercise the call, then inspect the generated worker if the change affects native behavior. `./dev check source` covers source forms, `./dev check packages` covers mixed packages, and `make test-surface-exports` follows scalar exports through Core Reference and a Rust caller. [Spec maintenance](../docs/spec/README.md) · [test selection and prerequisites](TESTING.md) · [independent package oracle](../core/tests/integration/packages/mixed_oracle.py)
 

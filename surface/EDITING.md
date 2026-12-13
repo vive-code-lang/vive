@@ -152,13 +152,13 @@ The reply in `applied.json` has `status: applied` and proof coverage for both pr
 
 | Operation | Replacement |
 | --- | --- |
-| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or `=>`, or closing `end` shown there. Parameter and result defaults belong to the header. |
-| `header` | A header including any visibility modifier and its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
+| `body` | One body in the form shown by `expect.body`. Keep the indentation or the leading `=>` shown there. Parameter and result defaults belong to the header. |
+| `header` | A header including any visibility modifier and its separator from the body. May accompany `body`. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |
 
-For `fn count x:word -> n:word, flags:word=u8.max => x`, set `body` to
+For `fn count(x:word) -> n:word, flags:word=u8.max => x`, set `body` to
 `=> x + 1` to change the first result. The default for `flags` remains 255.
 
 To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
@@ -183,7 +183,7 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 ## Strict single-file body edits
 
-Use `./vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+Use `./vive edit` to replace one handwritten function body in the entry file. Preserve the indentation shown by `inspect`. For an inline body, include the leading `=>`. For an imported function, edit the file that defines it.
 
 If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
 
@@ -193,28 +193,27 @@ This example repairs a module whose body refers to an unknown name. Inspection c
 ```sh
 d=$(mktemp -d)
 cat > "$d/echo.vive" <<'VIVE'
-module echo;
-domain N = 0..10;
-pub echo(n: N) -> N { return missing; }
+module echo
+pub fn echo(n:word):word => missing
 VIVE
 ./vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
 revision=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["revision"])' < "$d/inspection.json")
-printf '=> n;' > "$d/body.txt"
+printf '=> n' > "$d/body.txt"
 ./vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
 ./vive run "$d/echo.vive" --entry echo --inputs 7
 ```
 
 ```json
-{"value":7,"status":"ok"}
+{"status":"ok","result":7}
 ```
 
-Compare `inspection.json` with `applied.json` under `$d`. The inspection exits 0 with `validation: surface-check-failed` and an `S_NAME` diagnostic. The application reports `status: applied`, `validation: surface-check-passed` and a new revision. Reusing the old revision now yields `E_STALE`.
+Compare `inspection.json` with `applied.json`. Inspection reports the unknown name. Applying the repaired body returns the new revision. Reusing the old revision yields `E_STALE`.
 
 ## What a successful edit means
 
 For the single-body command, `validation: surface-check-passed` covers the entire resulting Surface graph. A malformed fragment, an extra declaration, a stale source or a remaining semantic error prevents replacement. Only the selected body changes. The writer preserves the surrounding text and file permissions.
 
-The response reports `core_admission: not-run`. Follow the edit with an [execution check](TESTING.md) for the intended behavior. The one-body command and the [batch command](#edit-several-definitions-together) have different revision formats and different checks.
+A successful edit reports `core_admission: checked`. Follow it with an [execution check](TESTING.md) of the intended result. The [batch command](#edit-several-definitions-together) uses a separate revision format.
 
 | Single-body selection | What `--expect` covers |
 | --- | --- |

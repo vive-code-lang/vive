@@ -3,7 +3,6 @@ import Lean.Data.Json.FromToJson
 import Vive.Source.LineLexer
 import Vive.Surface.Document
 import Vive.Surface.Frame.Logical.Header
-import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface.Authoring
 
@@ -19,11 +18,6 @@ structure Definition where
 private def offset (doc : Document) (t : Token) :=
   doc.starts[t.line-1]! + t.column-1
 
-def Document.valueRange (doc : Document) (d : Surface.Decl) : Definition :=
-  let stop := offset doc d.span.2 + d.span.2.text.length
-  {name := d.name.text, start := offset doc d.span.1,
-   body := (d.bodySpan.map fun b => offset doc b.1).getD stop, stop}
-
 private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token × Token × Token) := do
   let row := tokens.extract start (start+4)
   let first ← row[0]?
@@ -34,30 +28,6 @@ private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token
 def inlineMarker? (tokens : Array Token) : Option Token := do
   let i ← Frame.Logical.bodyMarker? tokens
   tokens[i]?
-
-/-- For a braced frame keep visibility modifiers, which precede the
-    physical header's site. The opening brace takes precedence over defaults. -/
-def Document.frameRanges (chars : Document) (rows : Array (Array Token)) :
-    Std.HashMap (Nat × Nat) Definition := Id.run do
-  let tokens := rows.flatten
-  let mut start := 0
-  let mut depth := 0
-  let mut block := none
-  let mut ranges := {}
-  for (t,i) in tokens.zipIdx do
-    if depth == 0 && t.text == "{" then block := some t
-    if t.text == "{" then depth := depth + 1
-    if t.text == "}" then depth := depth - 1
-    unless depth == 0 && (t.text == "}" || t.text == ";") do continue
-    if let some (first,tag,name) := declarationHead tokens start then
-      if ["fn","proc"].contains tag.text then
-        if let some body := block <|> inlineMarker? (tokens.extract start i) then
-          ranges := ranges.insert (tag.line,tag.column) {
-            name := name.text, start := offset chars first, body := offset chars body,
-            stop := offset chars t + 1 }
-    start := i+1
-    block := none
-  return ranges
 
 def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     Std.HashMap (Nat × Nat) Definition := Id.run do
@@ -91,5 +61,21 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
       let site := if structured && t.text == "pub" then row[1]! else t
       ranges := ranges.insert (i+1,site.column) {name := name.text,start := chars.starts[i]!,body,stop}
   return ranges
+
+/-- Empty endpoint tokens encode a half-open interval in the source document. -/
+private def Document.endpoint (doc : Document) (i : Nat) : Token :=
+  let line := Analysis.partitionPoint doc.starts (· ≤ i)
+  (Site.atPosition line (i - doc.starts[line-1]! + 1)).token ""
+
+/-- A generated declaration or a raw instruction sequence has no typed edit body. -/
+def Document.bodies (doc : Document) (rows : Array (Array Token)) :
+    Std.HashMap (Nat × Nat) (Token × Bool × (Token × Token)) := Id.run do
+  let mut out := {}
+  for ((line,col),d) in doc.lineRanges rows do
+    let row := rows[line-1]!
+    let some (first,head,name) := declarationHead row 0 | continue
+    unless head.text == "fn" || (head.text == "implements" && row[2]?.any (·.text == "(")) do continue
+    out := out.insert (line,col) (name,first.text == "pub",doc.endpoint d.body,doc.endpoint d.stop)
+  return out
 
 end Vive.Surface.Authoring

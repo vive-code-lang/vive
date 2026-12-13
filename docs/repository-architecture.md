@@ -41,9 +41,9 @@ The Surface implementation is under `core/Vive/Surface/`. The top-level `surface
 
 | Change | Implementation | What crosses the boundary |
 | --- | --- | --- |
-| Parse syntax or report a source location | [Surface syntax](../core/Vive/Surface/Syntax.lean), [declarations](../core/Vive/Surface/Declarations.lean) | Located syntax enters the resolver. |
+| Parse syntax or report a source location | [Expressions](../core/Vive/Surface/Syntax.lean) and [declaration headers](../core/Vive/Source/Headers.lean) | Tokens retain their path, line and column. |
 | Change file imports or the names visible in a procedure | [File loader](../core/Vive/Source/Module.lean), [captured files](../core/Vive/Source/Module/Files.lean), [header binding](../core/Vive/Source/Module/Binding.lean) | Each file retains its ordered import paths and local aliases. The [module reader](../core/Vive/Source/Module/Reader.lean) uses those scopes both at first load and on replay. |
-| Resolve a name, infer a type or check a source obligation | [Frontend](../core/Vive/Surface/Frontend.lean), [unit checks](../core/Vive/Surface/Pipeline.lean) | [Checked functions and plans](../core/Vive/Surface/Pipeline/Model.lean) feed [lowering](../core/Vive/Surface/Pipeline/Lower.lean) and authoring queries. |
+| Resolve a name, infer a type or check a source obligation | [File scope](../core/Vive/Source/Module/Binding.lean), [frame lowering](../core/Vive/Surface/Frame/Statements.lean) and [Core checking](../core/Vive/Compiler/Check.lean) | All source tools share the same declarations and call targets. |
 | Lower a body or adapt a signature | [body reader](../core/Vive/Source/Bodies.lean), [logical declarations](../core/Vive/Surface/Frame/Logical.lean), [frame expressions](../core/Vive/Surface/Frame/Expressions/Lower.lean), [exports](../core/Vive/Surface/Export.lean) | Value and call emitters lower each framed expression into the caller’s places. An explicit export renders the selected entry and its helpers with a source map. |
 | Change the representation of an instruction | [Source declarations](../core/Vive/Core/IR/Declarations.lean), [resolved operations](../core/Vive/Core/IR/Operation.lean), [checked program](../core/Vive/Core/IR/Program.lean) | Each checked procedure retains the source declaration alongside instructions that refer to slot indices. Reference and native planning share this representation. |
 | Check loans, grants or the state on return | [Linked declarations](../core/Vive/Frontend/Linked.lean), [checker](../core/Vive/Core/Check.lean), [loader](../core/Vive/Compiler/Load.lean) | The checker admits a graph with actual slots for each call and obligations on success and refusal. |
@@ -77,7 +77,7 @@ The [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a dis
 
 ### Keep a compiler edit local
 
-Import the Lean module that defines the type or operation you need. Lake rebuilds downstream importers even if they use only a small part of the changed module. For example, the editor uses the [Surface preamble](../core/Vive/Surface/Preamble.lean) to recognize a module before the rest of its source parses. Path operations live in [Source.Paths](../core/Vive/Source/Paths.lean). Neither task needs the full file loader.
+Import the Lean module that defines the type or operation you need. Lake rebuilds downstream importers even if they use only a small part of the changed module. The [header reader](../core/Vive/Source/Imports.lean) discovers imports and the declared module name. [Source.Paths](../core/Vive/Source/Paths.lean) contains path operations.
 
 [Package.Manifest](../core/Vive/Surface/Package/Manifest.lean) collects source paths and records which module owns each file. [Package.Sources](../core/Vive/Surface/Package/Sources.lean) binds each implementation to a declaration in its own module.
 

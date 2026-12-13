@@ -365,9 +365,6 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
 
 end Logical
 
-def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
-  return (← Frame.lower path file {header := d.header, procedure := some d.procedure} {tokens := d.body, logical := default})[0]!
-
 /-- The declaring module supplies the empty value through an ordinary checked constructor. -/
 def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :
     Except String (Array Source.Declaration) := do

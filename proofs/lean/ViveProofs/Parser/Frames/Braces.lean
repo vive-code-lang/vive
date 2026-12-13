@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Declaration
 import ViveProofs.Parser.Frames.Stream
-import ViveProofs.Parser.Declarations.Operations
 
 /-! Exact extent of a retained braced body. Reading stops after the
     matching close. The appended marker has the next token's site. -/
@@ -83,11 +82,6 @@ theorem Body.span (h : Body s ts t) : Span s t := Span.advance.trans h.2.1.span
 
 theorem Body.live (h : Body s ts t) (live : Live s) : Live t := h.2.1.live (live.take (by simp [h.1]))
 
-open Declarations (Limit Group level)
-
-private theorem update : step d text = level "{" "}" text d := by
-  by_cases l : text = "{" <;> by_cases r : text = "}" <;> simp_all [step,level]
-
 private theorem Region.stopped (h : Region d s t) (zero : d = 0) : t = s := by
   subst d
   cases h with
@@ -101,28 +95,6 @@ private theorem closing (positive : d > 0) (zero : step d word = 0) : word = "}"
   · split at zero
     · rename_i same; exact beq_iff_eq.mp same
     · omega
-
-theorem Region.limit (h : Region d s t) (live : Live s) (positive : d > 0) :
-    Limit "{" "}" s.tokens s.pos d t.pos := by
-  induction h with
-  | stop => omega
-  | @read d s t pos notEof rest ih =>
-    have inside := live.inside
-    have mark : s.tokens[s.pos].text = (token s).text := by simp [token,inside]
-    by_cases zero : step d (token s).text = 0
-    · rw [rest.stopped zero]
-      exact .close inside (mark.trans (closing pos zero)) (by rwa [mark,←update])
-    · have next := ih (live.take notEof) (by omega)
-      refine .next inside (.inr (by rwa [mark,←update])) (by rwa [mark]) ?_
-      rwa [mark,←update]
-
-theorem Body.group (h : Body s tokens t) (live : Live s) : Group "{" "}" s t := by
-  obtain ⟨open_,rest,_⟩ := h
-  refine ⟨open_,t.pos,?_,rest.position.symm⟩
-  have mark : s.tokens[s.pos]'live.inside = token s := by simp [token,live.inside]
-  have next := rest.limit (live.take (by simp [open_])) (by decide)
-  refine .next live.inside (.inl (by simp [mark,open_])) (by simp [mark,open_]) ?_
-  simpa [mark,open_,level,advance] using next
 
 theorem Body.tokens (h : Body s body t) : body = (s.tokens.extract s.pos t.pos).push ((token t).toSite.token "<eof>") :=
   h.2.2.symm.trans (by rw [slice,h.span.tokens])
