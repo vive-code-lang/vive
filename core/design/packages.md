@@ -3575,10 +3575,10 @@ The [queue client](../tests/integration/packages/queue/notes.vive)
 reads a value and then removes it.
 
 ```vive
-private fn consume_note(edit notes:slots<word>)
+fn consume_note(edit notes:slots<word>)
   slots.take notes 0 item ?
 
-fn take_note(edit notes:slots<word>) -> out:word
+pub fn take_note(edit notes:slots<word>) -> out:word
   note := notes[0]
   consume_note(edit notes)?
   return note
@@ -3621,10 +3621,10 @@ the [image client](../tests/integration/packages/queue/image.vive)
 uses an inline entry to lend pixels without copying them.
 
 ```vive
-private fn plane(store:ref<slots<Image>>, index:word) -> pixels:ref<buffer<u32>>@store
+fn plane(store:&slots<Image>, index:word) -> pixels:&buffer<u32>@store
   pixels = &store[index].pixels
 
-fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
+pub fn project(store:&slots<Image>, first count:word) -> part:u32[]@store
   pixels := plane(store, 0)?
   slice.open part pixels first count ?
 ```
