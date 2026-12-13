@@ -4976,6 +4976,8 @@ Declare a product with `record Pair<T> left right:T` and alternatives with `vari
 
 A tag selects the active payload and its duties. Do not read an inactive payload through a host binding. For an interface that always returns the same number of words, [match the value and return a word for each output](../tests/fixtures/match_results.vive). This adapter writes zero for a missing field. A refusal publishes no fresh output through a status-and-pointer export. [Compound payloads](#s-outcome-008) · [Record bindings](#s-record-001)
 
+A [typed match](examples/record-match-value.vive) names its result type. [The same expressions with inferred local types](examples/match-result-inference.vive) select the same nested fields. Both evaluate the selector once and then only the chosen arm. In `run_effect`, a refusal while constructing the first field skips the second field and the statement after the match. The [native observer](../tests/component/test_record_match_value.py) checks the order and number of calls to `stamp`.
+
 A match can run [with an owner live](examples/unchanged-scalar-match.vive), [inside a generic helper](examples/independent-scalar-match.vive) or [after the owner has been settled](examples/scalar-match-after-settlement.vive). In the first example, the arm name `held` refers to a scalar only in that arm. The outer `held` still refers to the resource. The [provider](examples/support/repack.vive) moves the same handle to a fresh output and consumes it in `finish`.
 
 #### Generic arguments and interfaces

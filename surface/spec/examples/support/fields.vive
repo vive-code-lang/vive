@@ -1,0 +1,30 @@
+import "stamp.vive" (stamp)
+
+pub domain Gate = 0..=1
+pub domain Positive = 2..=9
+pub domain Code = 0
+pub domain Score = 0..=9999
+pub record Pair left right:Positive derive copy forget
+pub record Nest pair:Pair tail:Positive derive copy forget
+
+pub fn probe(gate:Gate) -> value:Positive ! issue:Code
+  if gate == 0
+    return 2
+  fail 0
+
+pub fn probe_nested(gate:Gate) -> value:Nest ! issue:Code
+  if gate == 0
+    return Nest(Pair(2, 7), 3)
+  fail 0
+
+pub fn checked(value:Positive, reject:Gate):Positive
+  guard reject == 0
+  return value
+
+pub fn mark(tag:word)
+  invoke stamp tag data either
+  guard data == 0
+
+pub fn tagged(tag:word, value:Positive, reject:Gate=0):Positive
+  mark(tag)?
+  return checked(value, reject)?
