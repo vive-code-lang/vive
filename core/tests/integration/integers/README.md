@@ -18,6 +18,11 @@ at the declaration. In an integer return such as `return total`, an
 unknown name gives `S_NAME` at `total`. A local introduced with `:=`
 inside an `if` is visible only in that branch.
 
+An explicit `invoke` resolves computed inputs in the caller’s scope.
+For example, [`shrink_bytes`](../../../std/native/once_bytes.vive) passes
+`max(size 1)` to `resize_payload`. The call requests at least one byte,
+even when the requested size is zero.
+
 Pass Boolean arguments as JSON `true` or `false`. Equal flags give
 a successful `false` result. The `status` field distinguishes that
 answer from a refused comparison.

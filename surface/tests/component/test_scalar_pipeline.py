@@ -67,6 +67,15 @@ pub fn f(a k:word):word
         for a, k, value in [(1, 0, 7), (15, 0, 46), (1, 1, 3)]:
             self.assertEqual(run(source, a, k), ("ok", value))
 
+    def test_prepared_call_resolves_nested_extrema(self):
+        source = """fn pair(a b:word):word => a + b
+pub fn f(n:word):word
+  if try invoke pair(6, max(n 1), result) then return result
+  fail
+"""
+        self.assertEqual(run(source, 0), ("ok", 7))
+        self.assertEqual(run(source, 5), ("ok", 11))
+
     def test_domain_endpoints_and_explicit_conversions(self):
         self.assertEqual(run("pub domain Big = 0..=4294967296\npub fn f():Big => Big.max"),
                          ("ok", 4294967296))

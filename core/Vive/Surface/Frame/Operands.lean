@@ -191,14 +191,13 @@ def frameActual (operand : List String → Parse String) : Parse FrameActual := 
 abbrev readCallOperands (operand : List String → Parse String) :=
   parseOperands FrameActual.place (frameActual operand)
 
-/-- Resolve member paths in the explicit index and window suffixes.
-    Their initial place has already passed through the operand reader. -/
+/-- Resolve computed frame inputs and subscript expressions in the
+    same lexical scope as ordinary values. Initial places have already
+    passed through the operand reader. -/
 def scopedCallOperands (operand : List String → Parse String) : Parse (List FrameActual) := do
   let site := (← Surface.peek).toSite
   let args ← readCallOperands operand
-  let some names := (← get).values? | return args
-  if names.selected?.isNone then return args
-  let symbols : ValueNames := {selected? := names.selected?}
+  let some symbols := (← get).values? | return args
   let project := fun e => resolveSymbols symbols e
   let indexed? := fun n => (memberPath? (some symbols) n site).filter (fun p => (fieldPath p).1 matches .index ..)
   args.mapM fun arg => do
