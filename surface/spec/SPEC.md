@@ -391,6 +391,9 @@ A known named collection contributes its
 `rows`. Declaration-level static initializers appear in `bindings`
 in their scope. The reader evaluates neither the branches nor the
 workers for this report.
+For a scalar code read such as `Book::{label}`, fixed syntax defaults
+and known rows supply the catalog and label. Columns of the same
+row stay together. A bare label after `::` remains literal.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax

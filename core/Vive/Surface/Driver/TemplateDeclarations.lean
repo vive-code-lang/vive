@@ -14,7 +14,7 @@ structure Scope where
   selector : String := ""
   rows? : Option (Array (Array String)) := none
   definitions : Array String := #[]
-  columns : Std.HashMap String (List String) := {}
+  loops : List Frame.Family := []
   deriving Inhabited
 
 structure Scopes where
@@ -22,6 +22,49 @@ structure Scopes where
   sites : Array Nat := #[]
 
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
+
+def placeholders (f : Frame.DeclarationFamily) : Frame.Substitution.Bindings :=
+  .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
+
+def Scope.column? (s : Scope) (name : String) : Option (List String) :=
+  s.loops.findSome? fun loop => do
+    let i ← loop.names.findIdx? (fun key => Frame.Family.unbraced key == name)
+    return loop.rows.toList.filterMap (·[i]?)
+
+private def codePairs (ts : Array Token) : List (Nat × Nat × String) := Id.run do
+  let mut out := []
+  for i in [1:ts.size-1] do
+    unless ts[i]!.text == "::" do continue
+    let a := ts[i-1]!
+    let b := ts[i+1]!
+    out := (a.column-1,b.endColumn-1,a.text ++ "::" ++ b.text) :: out
+  return out
+
+/-- A role can contain both a literal `Book::label` and an interpolated
+    `Book::{label}`. Recover their spelling before selecting a row. -/
+def Scope.codeTypes (g : Scope) (f : Frame.DeclarationFamily) (site : Nat)
+    (types : List String) (nominal : Bool) : List String := Id.run do
+  unless types.any (·.contains ':') do return types
+  let end_ := if nominal then Frame.FamilyBody.nextStart f.body
+      (fun s => Frame.FamilyBody.content s && Frame.FamilyBody.padding s ≤ g.indent) (site+1)
+    else Frame.FamilyBody.groupEnd f.body site
+  let raw := "\n".intercalate (f.body.extract site end_).toList
+  if !raw.contains '{' then return types
+  let .ok ts := lex f.file raw (site+1) | return types
+  let head := ts.extract 0 ((Frame.Logical.bodyMarker? ts).getD ts.size)
+  let pairs := (codePairs (Frame.rowTemplate head)).map (·.2.2)
+  unless pairs.any (·.contains '{') do return types
+  let original := pairs.map fun key => (Frame.Substitution.text key g.bindings,key)
+  return types.flatMap fun ty => Id.run do
+    let .ok tokens := lex f.file ty 1 | return [ty]
+    let mut forms := [ty]
+    for (lo,hi,key) in codePairs tokens do
+      let names := original.filterMap fun (bound,name) => if key == bound then some name else none
+      let n :: rest := names.eraseDups | continue
+      let splice := fun (n t : String) => t.take lo ++ n ++ t.drop hi
+      -- Each scalar contributes separately, even when several reads share a spelling.
+      forms := forms.map (splice n) ++ rest.map fun alt => splice alt forms.head!
+    return forms
 
 private def expression (tokens : Array Token) : String := Id.run do
   let mut out := ""
@@ -34,7 +77,7 @@ private def expression (tokens : Array Token) : String := Id.run do
   return out
 
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
-    (catalog : String → Option (Frame.Codes × String)) (needed : Bool) : Option Scope := do
+    (catalog : String → Option (Frame.Codes × String)) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
   let arity := b.fields.size
   let literal? := (Pass.finish (Frame.Family.literal arity <* expect "<eof>") c).toOption.map (·.1)
@@ -50,22 +93,15 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
     let (codes,name) ← catalog key.text
     (({codes} : Frame.Family.Scope).rows name (b.tuple || arity > 1) arity).toOption
-  let mut bindings := g.bindings
-  for key in Frame.Family.boundNames true b.names.toList do
-    let name := Frame.Family.unbraced key
-    bindings := bindings.insert name name
-  let mut columns := g.columns
-  if needed then
-    let rows := (rows? <|> literal?).getD #[]
-    for i in [:arity] do
-      let name := Frame.Family.unbraced b.fields[i]!
-      if name != "_" then columns := columns.insert name (rows.toList.filterMap (·[i]?))
-  return {g with selector,bindings,columns,rows?}
+  let loop := b.family ((rows? <|> literal?).getD #[])
+  let bindings := loop.names.foldl (init := g.bindings) fun args n =>
+    if n == "_" then args else args.insert n (Frame.Family.unbraced n)
+  return {g with selector,bindings,loops := loop :: g.loops,rows?}
 
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
-    (needed : Bool) (catalog : String → Option (Frame.Codes × String)) : Scopes := Id.run do
+    (catalog : String → Option (Frame.Codes × String)) : Scopes := Id.run do
   if f.statements || !f.body.any (fun s => Frame.FamilyDirective.starts (s.toSubstring.drop f.indent) "static") then
     return {}
   let mut groups : Array Scope := #[{indent := f.indent,bindings := identity.get}]
@@ -91,8 +127,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     unless indent > g.indent do continue
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
-    let scope : Scope := {parent,indent,selector,bindings := g.bindings,columns := g.columns}
-    let some scope := if op == "for" then scope.loop f.file tokens catalog needed else some scope | continue
+    let scope : Scope := {parent,indent,selector,bindings := g.bindings,loops := g.loops}
+    let some scope := if op == "for" then scope.loop f.file tokens catalog else some scope | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     groups := groups.push scope
   return {groups,sites}

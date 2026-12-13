@@ -4179,6 +4179,9 @@ Removing `A` from a private `Keys` changes these rows and can break
 an existing call to `calcA` after `instantiate Build calc`.
 The report expands shared member types and numbers code labels.
 Writing `x y:word` as `x:word y:word` leaves the declaration unchanged.
+For a row `Left First` bound to `Book label`, the size in
+`word[Book::{label}]` contributes `Left::First` to `constants`.
+Writing `word[Book::label]` instead selects the literal member `label`.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.

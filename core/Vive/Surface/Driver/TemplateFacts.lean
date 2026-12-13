@@ -110,11 +110,54 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     local_ := local_.insert p.key (passed.getD p.key fallback)
   return local_
 
+/-- Select only code-bearing operands. Columns in one row stay together,
+    including a catalog and the interpolated label selected from it. -/
+private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known : Thunk Captured)
+    (loops : List Frame.Family) (term : String) : List (Array Token × Int) := Id.run do
+  unless term.contains ':' || term.contains '.' do return []
+  let read := fun (args : Thunk Captured) (text : String) =>
+    let text := if !text.contains '{' then text else
+      let keys := args.get.toList.filterMap fun (k,a) =>
+        a.map fun v => ("{" ++ Frame.Family.unbraced k ++ "}",v.text)
+      Frame.Substitution.text text (.ofList keys)
+    codeReads b origin text args
+  if loops.isEmpty then return read known term
+  let mut terms := Std.HashSet.ofList [term]
+  let mut known := known
+  for loop in loops do
+    if loop.rows.isEmpty then
+      known := .pure (loop.names.foldl (init := known.get) fun args name => args.insert name none)
+      continue
+    let mut next := {}
+    for row in loop.rows do
+      let bindings := Frame.Substitution.environment loop.names row
+      for item in terms do next := next.insert (Frame.Substitution.text item bindings)
+    terms := next
+  return terms.toList.flatMap (read known)
+
+private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (known : Thunk Captured) (r : Reads) : List (Array Token × Int) := Id.run do
+  let collect := selectedCodes b f.definitionId known
+  let root := Thunk.mk fun _ => ({indent := f.indent,bindings := placeholders f} : TemplateDeclarations.Scope)
+  let fields := fun (site : Nat) (types : List String) (nominal : Bool) =>
+    if !types.any (fun t => t.contains ':' || t.contains '.') then [] else
+    let g := (r.scopes.at? site).getD root.get
+    (g.codeTypes f site types nominal).flatMap (collect g.loops)
+  let mut out := []
+  for g in r.scopes.groups do
+    let parent := r.scopes.groups[g.parent]!.loops
+    let cells := (g.rows?.getD #[]).toList.flatMap (·.toList)
+    out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
+  for d in r.data do out := fields (d.header.number-1) (dataTypes d).2 true ++ out
+  for (site,_,_,h) in r.headers do
+    out := fields site (h.declaration.procedure.get!.frame.formals.filterMap (·.type)) false ++ out
+  return out
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (passed : Captured := {}) (omitted? : Option (List String) := none)
-    (annotations : List String := []) : List (String × Json) := Id.run do
+    (decls? : Option Reads := none) : List (String × Json) := Id.run do
   let scope := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size
-  let mut reads := annotations.flatMap fun ty => codeReads b f.definitionId ty scope
+  let mut reads := decls?.elim [] (declarationCodes f b scope)
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
     if omitted?.isNone then
@@ -179,7 +222,7 @@ private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNam
   let roots := typeRoots types
   let some scope := selected? | return roots.flatMap resolve
   return roots.flatMap fun n =>
-    match scope.columns[n]? with
+    match scope.column? n with
     | none => resolve n
     | some choices => (typeRoots (choices.map Frame.TypeNames.expandNotation)).flatMap resolve
 
@@ -215,8 +258,8 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let mut local_ := fixedInputs f b passed f.parameters.size
-  let identity := Thunk.mk fun _ => Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
-  let selected := scopes f identity needed fun key => do
+  let identity := Thunk.mk fun _ => placeholders f
+  let selected := scopes f identity fun key => do
     let arg ← fixedName f.definitionId local_ key
     return (b.books arg.site.1,arg.text)
   unless selected.sites.isEmpty do modify fun r => {r with scopes := selected}
@@ -356,11 +399,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
       row := reads.scopes.report row f.body (display?.getD {}) reads.headers reads.data
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let annotations := reads.headers.toList.flatMap fun (_,_,_,h) =>
-        h.declaration.procedure.get!.frame.formals.filterMap (·.type)
-      let fields := reads.data.toList.flatMap fun d => (dataTypes d).2
-      let tests := reads.scopes.groups.toList.flatMap fun g => g.selector :: g.definitions.toList
-      let constants := templateConstants f bindings (annotations := tests ++ fields ++ annotations)
+      let constants := templateConstants f bindings (decls? := some reads)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

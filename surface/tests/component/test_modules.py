@@ -797,6 +797,26 @@ pub family Build name
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
+        source = """codes Left = First=1 Second=9 label=7
+codes Right = First=3 Second=2
+pub family Build name
+  static for suffix Book label in [A Left First, B Right Second]
+    pub fn {name}{suffix}(data:word[Book::{label}]):word => data[0]
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc\n'
+                    'pub fn answer():word => calcA([300])?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 300)
+        args['files']['data.vive'] = source.replace('Second=9 label=7', 'Second=4 label=6')
+        self.assertEqual(before, request('api', **query)['fingerprint'])
+        args['files']['data.vive'] = source.replace('First=1', 'First=2')
+        self.assertNotEqual(before, request('api', **query)['fingerprint'])
+        with self.assertRaises(Diagnostic):
+            request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)

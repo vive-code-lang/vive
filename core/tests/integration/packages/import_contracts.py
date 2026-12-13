@@ -561,6 +561,14 @@ pub family Make name enabled=1
     assert capture(grouped)["templates"] == old
     for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
         assert capture(selected.replace(*edit))["templates"] != old
+    field = """codes Size = Cells=1 count=5
+pub family Make name count=Cells
+  pub record {name} derive copy forget
+    data:word[Size::{count}]
+"""
+    old = capture(field)["templates"]
+    assert capture(field.replace("count=5", "count=4"))["templates"] == old
+    assert capture(field.replace("Cells=1", "Cells=2"))["templates"] != old
     leaves = """pub family Build name
   asm fn {name}Native n:word -> y:word
     target x86_64
