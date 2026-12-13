@@ -1,7 +1,19 @@
 --- a/core/Vive/Surface/Frame/Operations.lean
 +++ b/core/Vive/Surface/Frame/Operations.lean
-@@ -196,8 +196,22 @@
+@@ -2,2 +2,3 @@
+ import Vive.Surface.Frame.CallScope.Arguments
++import Vive.Source.StorageOps
+ import Vive.Surface.Frame.Forwarding
+@@ -196,8 +197,36 @@
  
++def primitive491 (name : String) :=
++  Source.StorageOp.isVerb name || (Source.LayoutQuery.fromOp? name).isSome ||
++    ["save","restore","copy","views","cleanup","edit.call","split.call","ranges.call",
++     "channel.send","channel.recv","channel.try-send","channel.try-recv","channel.close-tx",
++     "channel.close-rx","channel.peer-closed","publication.publish","publication.acquire",
++     "publication.read","transaction.poll-cancel","transaction.submit","transaction.reconcile",
++     "transaction.abandon","transaction.finish-applied","transaction.finish-unapplied"].contains name
++
  private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
 +  let cursor := (← get).cursor
    let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
@@ -21,6 +33,12 @@
 +  if op == "call" || op.startsWith "call." then
 +    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,start.line,start.column),Lean.toJson op]
 +    dbg_trace ("VIVE491 " ++ event.compress)
++  if primitive491 op then
++    for t in cursor.tokens.extract cursor.pos (← get).cursor.pos do
++      if t.text.front == '`' then
++        let site := (cursor.path,t.line,t.column)
++        let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson site,Lean.toJson (t.text,symbolText t)]
++        dbg_trace ("VIVE491 " ++ event.compress)
    let raw ← primitiveOperands start op (← arguments)
    let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
 --- a/core/Vive/Surface/Frame/Expressions/Store.lean
@@ -67,4 +85,19 @@
 +        let info := Lean.Json.arr #[Lean.toJson "receiver_defaults",Lean.toJson site,Lean.toJson values]
 +        dbg_trace ("VIVE491 " ++ info.compress)
    discard <| evaluator.callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
+   return true
+--- a/core/Vive/Surface/Frame/Statements.lean
++++ b/core/Vive/Surface/Frame/Statements.lean
+@@ -151,5 +151,11 @@
+   else if ← role.physical then operation
+   else
+-    invokeExpression (← syntaxP valueExpression)
++    let expr ← syntaxP valueExpression
++    let inner := match expr with | .propagate _ e => e | _ => expr
++    if let .call t _ := inner then
++      if primitive491 t.tagName && head.text.front != '`' then
++        let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson (s.cursor.path,head.line,head.column),Lean.toJson (head.text,"`" ++ head.text ++ "`")]
++        dbg_trace ("VIVE491 " ++ event.compress)
++    invokeExpression expr
+     expect ";"
    return true

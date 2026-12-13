@@ -70,6 +70,7 @@ OUTCOMES = {
     "slice_transfer": 431,
     "slice_separators": 7915,
     "static_binders": 31,
+    "instruction_names": 84,
     "structural_reads": 285,
     "templates": 307,
     "tuple_choices": 537214,
