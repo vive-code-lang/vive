@@ -48,7 +48,7 @@ private def scan (src : String) (requests : Bool)
     let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice)
     let variant := header && Frame.variantHead r.slice
     let generates := !requests && !info.generates && header &&
-      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice)
+      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice || Bodies.isNamespace r.slice)
     -- Compute the file-wide comment mask only if this row can change the index or section.
     if (next != section_ || owner || group || defaults || variant || generates) && !hidden.get.contains r.number then
       section_ := next
@@ -61,7 +61,7 @@ private def scan (src : String) (requests : Bool)
     if !requests then continue
     if header && !selects then selects := owner || RowHead.begins r.slice ["types"]
     if let some read := replacement then
-      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice ||
+      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice || Bodies.isNamespace r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
         if let some dims := read () then return dims
         replacement := none

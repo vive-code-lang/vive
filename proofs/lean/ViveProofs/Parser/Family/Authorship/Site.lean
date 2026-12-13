@@ -23,7 +23,8 @@ def Mapped (raw : String) (r : ExpandedRow) :=
   ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
 
 def Generated (path src : String) (r : ExpandedRow) :=
-  (∃ mode, r = marker r.origin.number mode) ∨ (∃ lines rows, Input src lines ∧
+  ((∃ mode, r = marker r.origin.number mode) ∨ r = Vive.Surface.Frame.FamilyOutput.dedent r.origin.number) ∨
+    (∃ lines rows, Input src lines ∧
     Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []) ∨
     (r.origin.changes = [] ∧ ∃ lines start prev fs books index stop ys, Input src lines ∧
       Projection.Expansion path lines start prev fs books index stop ys ∧ r ∈ ys)
@@ -68,7 +69,8 @@ theorem imported {files : Files} (load : files.availableFamilies = .ok inventory
   exact ((Parser.Family.Scope.imported_iff load).mp hit).source.2
 
 theorem changes (h : Generated path src r) : r.origin.changes = [] := by
-  rcases h with ⟨_,eq⟩ | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
+  rcases h with (⟨_,eq⟩|eq) | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
+  · rw [eq]; rfl
   · rw [eq]; rfl
   · exact result
   · exact ok

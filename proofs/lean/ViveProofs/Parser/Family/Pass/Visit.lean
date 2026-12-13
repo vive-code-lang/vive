@@ -36,7 +36,7 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
   | iteration at_ index family body made =>
     rw [at_]; dsimp only
     unfold copy at family
-    simp only [index,Projection.selected_iff.mpr family,Body.read_iff.mpr body,bind,Except.bind,masked_eq ok,Composed.built_iff.mpr made]
+    simp only [index,iteration_iff.mpr family,Body.read_iff.mpr body,bind,Except.bind,masked_eq ok,Composed.built_iff.mpr made]
     rfl
   | selection at_ block plain emit state =>
     have made := Output.selected_iff.mpr ⟨_,emit,state⟩
@@ -96,7 +96,7 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     obtain ⟨buf,made,eq⟩ := bind_ok h
     cases eq
     rw [masked_eq ok] at made
-    exact ⟨_,.iteration at_ index (Projection.selected_iff.mp family) (Body.read_iff.mp read) (Composed.built_iff.mp made)⟩
+    exact ⟨_,.iteration at_ index (iteration_iff.mp family) (Body.read_iff.mp read) (Composed.built_iff.mp made)⟩
   case selection =>
     obtain ⟨u,call,pass⟩ := bind_ok h
     have block := (Block.read_iff live).mp call

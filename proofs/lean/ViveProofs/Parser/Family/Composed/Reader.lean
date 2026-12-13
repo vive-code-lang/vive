@@ -57,13 +57,18 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
           have child := nested_iff.mp read
           have bounds := child.smaller (chosen.progress live)
           obtain ⟨_,allowed,more⟩ := bind_ok more
+          obtain ⟨_,begin_,more⟩ := bind_ok more
+          obtain ⟨_,opening,pre⟩ := begin_iff.mp begin_
           obtain ⟨p,one,remaining⟩ := bind_ok more
           let n := r.writer.site.getD (line body i)
-          have switch := Output.switch_flow p n s.arithmetic
+          let group := grouped body r.writer.mask i
+          have switch := Output.switch_flow (endBlock group n p) n s.arithmetic
           obtain ⟨_,part,left⟩ := explain _ one
+          have inside := left.append (close_flow p group n)
           obtain ⟨_,tail,right⟩ := explain _ remaining
           rw [Output.switch_mode] at tail
-          exact ⟨_,.nest live chosen child (r.check.mp allowed) part left.2 tail,(left.append switch).append right⟩
+          exact ⟨_,.nest live chosen child (r.check.mp allowed) opening pre.2 part inside.2 tail,
+            ((pre.append inside).append switch).append right⟩
     · have done := Nat.le_of_not_gt live
       rw [end_eq done] at h
       cases h; exact ⟨[],.end_ done,Output.flow_iff.mp rfl⟩

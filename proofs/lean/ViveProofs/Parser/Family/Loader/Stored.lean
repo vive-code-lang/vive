@@ -74,7 +74,7 @@ theorem fresh {files : Files} {key : String} (binding : files.bindFrameImports f
   · rw [empty] at kept; cases kept
   · exact taken
 
-private theorem needs (req : Directive.Requested src) : Vive.Source.needsFrameImports src flag := by
+private theorem needs (req : Directive.Requested src) : Vive.Source.needsFrameImports src := by
   obtain ⟨rs,pos,doc⟩ := CoreSyntax.File.Document.exists src
   unfold Vive.Source.needsFrameImports
   obtain ⟨r,mem,hit⟩ := doc.any_iff.mp (Directive.requested_iff.mpr req)

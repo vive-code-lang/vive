@@ -18,7 +18,7 @@ namespace Bodies
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
 def isHeaderDirective (s : Substring) :=
-  isNamespace s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
+  isNamespace s || isNamespaceEnd s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
     LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header

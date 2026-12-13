@@ -29,7 +29,8 @@ def provider? (file source : String) (types : Frame.TypeNames) (expansion : Opti
   let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
-    if places || Bodies.isSignatureDeclaration r.slice then rows.push (places,r) else rows
+    if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
+      rows.push (places,r) else rows
   let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
   for (places,r) in Rows.foldHeaders source hidden select #[] do
@@ -71,9 +72,14 @@ private def dependencies (file : String) (imports : Frame.TemplateScope) (ts : A
 def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan) : Except String (Array Plan) := do
   let mut plans := plans
   let mut defaults : Frame.PlaceTypes := {groups := InputTemplates.reader {imports}}
+  let mut parents := []
   let mut signatures : Frame.Logical.Signatures := {}
   for (places,ts) in p.directives do
-    if places then
+    if ts[0]!.text == "namespace" then parents := defaults :: parents
+    else if ts[0]!.text == "end" then
+      defaults := parents.head!
+      parents := parents.tail!
+    else if places then
       defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts}).1
     else if Frame.Logical.isDefaults ts then
       defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts}).1
