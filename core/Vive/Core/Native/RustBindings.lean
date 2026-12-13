@@ -34,8 +34,7 @@ private def argument : Input → Argument
   | .span i => view i "u64" false
   | .bytes i writable => view i "u8" writable
 
-/-- The private FFI receives the pointer and extent of each Rust borrow. Only
-    fresh words leave this call, including when the checked worker refuses. -/
+/-- Lend each Rust input and return the fields selected by the checked exit. -/
 def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
   let args := shape.inputs.map argument
   let joined := String.intercalate ", "
