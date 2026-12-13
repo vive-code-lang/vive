@@ -52,23 +52,25 @@ def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope
 def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
 
+private def InstanceScope.authored? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
+    (site : Site) : Option LocalKey :=
+  let src := lines[site.sourceLine-1]!
+  let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
+  let part := Substitution.step src s.values start .bare
+  if part.value?.isSome then s.keys.find? (src.extract start part.stop)
+  else some {modules := [(0,owner)]}
+
 def InstanceScope.input? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
     (argument? : Option String) (value : String) (site : Site) : Option LocalKey :=
-  let column := site.sourceColumn-1
   if let some name := argument? then
-    (s.keys.find? name).map (·.slice column value.length)
-  else
-    let src := lines[site.sourceLine-1]!
-    let start := (src.toSubstring.drop column).startPos
-    let part := Substitution.step src s.values start .bare
-    if part.value?.isSome then s.keys.find? (src.extract start part.stop)
-    else some {modules := [(0,owner)]}
+    (s.keys.find? name).map (·.slice (site.sourceColumn-1) value.length)
+  else s.authored? owner lines site
 
 /-- Identify the owner of each selector before substituting its name. -/
 def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
   {codes with definition? := fun site => do
     let (owner,lines) ← env.source?
-    let role ← env.input? owner lines site
+    let role ← env.authored? owner lines site
     let src ← role.modules.lookup 0
     codes.declaration? src.file}
 
