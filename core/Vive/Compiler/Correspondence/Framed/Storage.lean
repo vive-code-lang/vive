@@ -32,8 +32,9 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
   let index ← pos.coordinateInput
   let ready ← checkpoint pos.term.site
-  let published ← publishCell site step row index out borrowed
+  let (published,opened?) ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
+  let ready := opened?.getD ready
   let coord := Windows.Coordinate.mk pos.term scope index index before ready ready
   let query := Indexed.Cells.Query.mk base site coord step.content first row out snapshot published
   return ⟨query,rfl,rfl⟩

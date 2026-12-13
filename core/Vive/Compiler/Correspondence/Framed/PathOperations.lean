@@ -20,25 +20,28 @@ private def borrowCell (site : Site) (step : Subscript) (place index : String)
   effect site (Surface.Frame.residentBorrow step.kind) [loan,place,index] .propagate
   return (loan,none)
 
+private def copyCell (site : Site) (step : Subscript) (place index dst : String)
+    (fields : List String) : Read (String × Option String) := do
+  let (loan,ready?) ← borrowCell site step place index
+  let key ← checkpoint site
+  if fields.isEmpty then effect site "dup" [dst,loan]
+  else effect site "read.place" ([dst,loan] ++ fields)
+  effect site "drop" [loan]
+  return (key,ready?)
+
 /-- Copy the selected cell. A slice of byte views lends the descriptor
     itself, whereas a storage element needs a short-lived reference. -/
-def publishCell (site : Site) (step : Subscript) (place index dst : String) (borrowed : Bool) : Read String := do
+def publishCell (site : Site) (step : Subscript) (place index dst : String) (borrowed : Bool) :
+    Read (String × Option String) := do
   match step.content with
-  | .view =>
+  | .view | .descriptor =>
     let key ← checkpoint site
-    effect site "view.read" [dst,place,index] .propagate
-    return key
-  | .descriptor =>
-    let key ← checkpoint site
-    effect site "slice.get" [dst,place,index] .propagate
-    return key
+    effect site (if step.content == .view then "view.read" else "slice.get") [dst,place,index] .propagate
+    return (key,none)
   | .resident =>
-    let (loan,_) ← borrowCell site step place index
-    let key ← checkpoint site
-    effect site "dup" [dst,loan]
-    effect site "drop" [loan]
+    let loaded ← copyCell site step place index dst []
     if borrowed then effect site "drop" [place]
-    return key
+    return loaded
 
 def cell (site : Site) (step : Subscript) (place index dst : String)
     (borrowed := false) : Read Unit := do
@@ -120,13 +123,7 @@ private def Access.finish (op : Access) (site : Site) (step : Subscript) (ty roo
     let key ← viewAction site write dst child.place "0"
     child.release site
     return (key,none)
-  | .resident dst =>
-    let (loan,ready?) ← borrowCell site step root i
-    let key ← checkpoint site
-    if step.fields.isEmpty then effect site "dup" [dst,loan]
-    else effect site "read.place" ([dst,loan] ++ step.fields)
-    effect site "drop" [loan]
-    return (key,ready?)
+  | .resident dst => copyCell site step root i dst step.fields
 
 /-- Opening an exclusive child follows index evaluation and precedes
     the cell loan. The coordinate is consumed by the loan. -/

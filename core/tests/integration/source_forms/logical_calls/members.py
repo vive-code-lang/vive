@@ -60,6 +60,7 @@ pub fn step(x:word):word => x + 7
             row, = json.loads(subprocess.check_output([VIVE, "coverage", self.source, name]))["exports"]
             assert row["sourceName"] == "swap" and file in row["location"]
             assert row["proofs"]["sourceProgram"]["status"] == "proved"
+            assert row["proofs"]["sourceFramed"]["status"] == "proved"
 
     def test_opaque_payload_of_sealed_reply(self):
         (self.work / "provider.vive").write_text("""pub fn query(x:word) -> reply:Reply => Reply.Found(Alias<word>(x))

@@ -19,6 +19,11 @@ abbrev PointsTo (p : Frame.Order.Program) (root : Nat) (fields : List String) (s
 def openChild (dst : Nat) (window : ChildWindow) : Op :=
   .openSlice dst 0 (.reg window.first) (.reg window.count)
 
+def childSlot (p : Frame.Order.Program) (ready : Nat) (window : ChildWindow) : Result Nat := do
+  let some (.step (.openSlice dst src first count) ..) := p.read (ready - 1) | throw "missing exclusive child view"
+  unless Op.openSlice dst src first count == openChild dst window do throw "different exclusive child bounds"
+  return dst
+
 inductive Origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (first : Nat) : Nat → Prop
   | child (named : p.script.childBounds? q.decl x.receiver = some window)
       (opened : Operations.Held p q lo first dst (openChild dst window) (fun n => decide (n ≤ lo ∨ first < n))) :
@@ -49,7 +54,7 @@ def origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Site
       | none => .error "missing resident receiver"
       | some window => do
         let lo := first - 1
-        let some (.step (.openSlice dst ..) ..) := p.read lo | throw "missing exclusive child view"
+        let dst ← childSlot p first window
         let opened ← Operations.hold p q table lo first dst (openChild dst window) (fun n => decide (n ≤ lo ∨ first < n))
         return ⟨dst,.child named opened.down⟩
 

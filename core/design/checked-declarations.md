@@ -620,9 +620,9 @@ checks that the first three arguments are the owner and both coordinates
 of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
 keeps the remaining inputs and results in their physical positions.
 
-For `right[i].count += n`,
-`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
-It follows the same bounds, saved index and replacement through the
+For `value := right[i]`, `sourceFramed` checks that the [cell loan](../Vive/Compiler/Correspondence/Framed/Indexed/Cells/Layout.lean)
+uses the view opened with `right`’s bounds after evaluating `i`.
+For `right[i].count += n` it follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
