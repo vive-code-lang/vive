@@ -125,9 +125,10 @@ theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope text
     rintro body env i mode xs capture live ⟨r,copy,rfl⟩ x hit
     rw [List.mem_singleton.mp hit]
     obtain ⟨raw,ps,pos,len,no,_,map⟩ := capture.copy live copy
-    have stamped : Output.Located src body.rows[i] {number:=line body i,file:=some u.family.file}
-        (Composed.recorded u.family.file r) :=
-      ⟨raw,ps,pos,len,no,rfl,⟨map.fragment,map.source,map.output,map.column⟩⟩
+    let out := env.record u.family.file body.rows[i]! r
+    have stamped : Output.Located src body.rows[i]
+        {number:=line body i, file:=some u.family.file, fragment:=out.origin.fragment} out :=
+      ⟨raw,ps,pos,len,no,rfl,⟨rfl,map.source,map.output,map.column⟩⟩
     exact located stamped (Nat.zero_lt_succ _) rfl at_
   exact ((marks home site _ _).append center).append (marks home site _ _)
 

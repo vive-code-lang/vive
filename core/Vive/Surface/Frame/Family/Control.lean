@@ -7,7 +7,7 @@ namespace Vive.Surface.Frame
 
 /-- Look up a selector in the enclosing row before introducing the next row’s binders. -/
 def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.Scope :=
-  {codes, collection := fun k => env.getD k k}
+  {codes, bindings? := some env}
 
 namespace FamilyDirective
 
@@ -37,8 +37,7 @@ def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array 
   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
   let ts := selectionTokens env tokens c.pos
   let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
-  let (rows,_) ← Pass.finish (Family.selection (some scope) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
-  return b.family rows
+  return (← Pass.finish (b.select (some scope) <* expect "<eof>") {c with tokens := ts}).1
 
 inductive Action
   | binding (name value : String)

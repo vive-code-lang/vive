@@ -89,7 +89,7 @@ theorem loopHead_iff : Reads (Frame.Family.loopHead joined splice) s b t ↔ Loo
   · rintro ⟨u,head,mark,next_⟩; exact ⟨b,u,head,mark,next_,rfl⟩
 
 def capture (scope : Option Frame.Family.Scope) (s : Cursor) :=
-  scope.any (fun env => !env.sites.isEmpty) && (token s).text == "["
+  scope.any (fun env => env.bindings?.isSome || !env.sites.isEmpty) && (token s).text == "["
 
 def HeaderRows (scope : Option Frame.Family.Scope) (tuple : Bool) (n : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -128,7 +128,7 @@ theorem Delivered.value (h : Delivered scope b s t rows f) :
     exact ⟨rfl,rfl⟩
   · subst f; exact ⟨rfl,rfl⟩
 
-private theorem selected_iff (b : Binders) : Reads (b.select scope) s f t ↔
+theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔
     ∃ rows, HeaderRows scope b.tuple b.fields.size s rows t ∧ Delivered scope b s t rows f := by
   unfold Binders.select HeaderRows Delivered
   simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
@@ -149,7 +149,7 @@ def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (
       HeaderRows scope b.tuple b.fields.size (advance v) rows t ∧ Delivered scope b (advance v) t rows f
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
-  simp only [Frame.familyHeader,reads_bind,loopHead_iff,selected_iff,Header,LoopHead]
+  simp only [Frame.familyHeader,reads_bind,loopHead_iff,delivered_iff,Header,LoopHead]
   constructor
   · rintro ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,table,made⟩
     exact ⟨start,loop,b,v,rows,h,mark,table,made⟩

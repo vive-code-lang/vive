@@ -6,12 +6,12 @@ import ViveProofs.Parser.Family.Composed.Trace
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
-open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
+open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 namespace Composed
 open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows directive nested relativeRows enter dedent)
 open Output (Flow current marks)
 
-def beginBlock (r : Rules) (body : FamilyBody) (env : ScopeMap) (i : Nat) (s : Buffer) :=
+def beginBlock (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (s : Buffer) :=
   if grouped body r.writer.mask i then r.writer.put (directive body r.writer.mask i) body env i s else pure s
 
 theorem begin_iff : beginBlock r body env i s = .ok t ↔
@@ -36,7 +36,7 @@ def perform (r : Rules) (task : Task) (s : Buffer) :=
   | .rows body env i prev => selectionRows r.writer body (relativeRows body) env i s prev
 
 theorem all_eq {r : Rules} : selections r.writer b env s = perform r (all b env) s := by
-  rw [selections,←Array.foldlM_toList]
+  rw [selections,←Array.foldlM_toList,Array.toList_zipIdx]
   rfl
 
 theorem cons_eq : perform r (.copies b env (v::vs)) s =

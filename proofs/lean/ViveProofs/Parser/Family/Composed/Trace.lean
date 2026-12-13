@@ -13,7 +13,7 @@ import ViveProofs.Parser.Family.Composed.Binding
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent)
-open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
+open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 namespace Composed
 open Vive.Source (ArithmeticMode)
 open Output (current marks)
@@ -25,18 +25,18 @@ def line (body : FamilyBody) (i : Nat) := body.first+i+1
 structure Rules where
   writer : Writer
   accepts : FamilyBody → Prop
-  piece : FamilyBody → ScopeMap → Nat → ArithmeticMode → List ExpandedRow → Prop
+  piece : FamilyBody → InstanceScope → Nat → ArithmeticMode → List ExpandedRow → Prop
   check : ∀ {body}, writer.check body = .ok () ↔ accepts body
   emit : ∀ {body env i s t}, writer.put (directive body writer.mask i) body env i s = .ok t ↔
     ∃ rows, piece body env i s.arithmetic rows ∧ Output.Flow s rows t
 
 def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
 
-def Action (w : Writer) (body : FamilyBody) (env : ScopeMap) (i : Nat)
+def Action (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat)
     (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
   if grouped body w.mask i then d = some (i+1, .rows once none)
   else (Directive.Starts (margin body w.mask i) "static" ∧
-      Projection.Choice w.codes w.path body.rows (physical body i) env prev d) ∨
+      Projection.Choice w.codes w.path body.rows (physical body i) env.values prev d) ∨
     (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)
 
 theorem action_iff {w : Writer} (live : i < body.rows.size) :
@@ -52,7 +52,7 @@ theorem action_iff {w : Writer} (live : i < body.rows.size) :
     next ordinary => simp [ordinary,eq_comm]
 
 theorem Action.chosen (h : Action w body env i prev (some op)) :
-    op = (i+1,.rows once none) ∨ Projection.Choice w.codes w.path body.rows (physical body i) env prev (some op) := by
+    op = (i+1,.rows once none) ∨ Projection.Choice w.codes w.path body.rows (physical body i) env.values prev (some op) := by
   unfold Action at h
   split at h
   · exact .inl (Option.some.inj h)
@@ -68,7 +68,7 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   | loop _ capture _ => exact (capture.range live).1
   | staged => exact Nat.lt_succ_self _
 
-def Opening (r : Rules) (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode)
+def Opening (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (mode : ArithmeticMode)
     (rows : List ExpandedRow) :=
   if grouped body r.writer.mask i then r.piece body env i mode rows else rows = []
 
@@ -78,11 +78,11 @@ def sibling (body : FamilyBody) (i : Nat) (previous : Option Bool) :=
   previous.filter fun _ => !Vive.Surface.Frame.FamilyBody.content body.rows[i]!
 
 inductive Task where
-  | copies (b : StaticBlock) (env : ScopeMap) (values : List (Array String))
-  | group (body : FamilyBody) (env : ScopeMap) (fresh : Bool)
-  | rows (body : FamilyBody) (env : ScopeMap) (pos : Nat) (previous : Option Bool)
+  | copies (b : StaticBlock) (env : InstanceScope) (values : List (Array String × Nat))
+  | group (body : FamilyBody) (env : InstanceScope) (fresh : Bool)
+  | rows (body : FamilyBody) (env : InstanceScope) (pos : Nat) (previous : Option Bool)
 
-def all (b : StaticBlock) (env : ScopeMap) := Task.copies b env b.family.rows.toList
+def all (b : StaticBlock) (env : InstanceScope) := Task.copies b env b.family.rows.toList.zipIdx
 
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 

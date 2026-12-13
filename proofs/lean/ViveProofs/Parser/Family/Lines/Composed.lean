@@ -11,7 +11,8 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Composed (Task Piece Child all extend)
 
-private theorem added {v : Array String} (env : Environment parent) (values : Written v.toList) : Environment (extend b parent v) := by
+private theorem added {v : Array String × Nat} (env : Environment parent.values) (values : Written v.1.toList) :
+    Environment (extend b parent v).values := by
   apply many env
   rintro ⟨k,x⟩ mem
   obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp (List.mem_filter.mp mem).1
@@ -19,11 +20,11 @@ private theorem added {v : Array String} (env : Environment parent) (values : Wr
   exact values x value
 
 def Supplies : Task → Prop
-  | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
-  | .rows b env _ _ | .group b env _ => Written b.rows.toList ∧ Environment env
+  | .copies b env vs => Written b.body.rows.toList ∧ Environment env.values ∧ ∀ v ∈ vs, Written v.1.toList
+  | .rows b env _ _ | .group b env _ => Written b.rows.toList ∧ Environment env.values
 
 private theorem values (read : Composed.Action w b env i prev (some (first,d)))
-    (scope : Environment env) (books : Projection.Books w.codes) : DirectiveValues d := by
+    (scope : Environment env.values) (books : Projection.Books w.codes) : DirectiveValues d := by
   rcases read.chosen with group | choice
   · cases group
     simp [DirectiveValues,Vive.Surface.Frame.FamilyOutput.once,Written]
@@ -31,8 +32,15 @@ private theorem values (read : Composed.Action w b env i prev (some (first,d)))
   | loop _ _ use_ => exact Projection.selected use_ books scope
   | staged _ use_ => exact directiveValues use_ scope (by intro xs eq; cases eq; exact books)
 
+theorem indexedRows {xs : List (Array String)} (valid : ∀ x ∈ xs, Written x.toList) :
+    ∀ x ∈ xs.zipIdx, Written x.1.toList := by
+  rintro ⟨v,i⟩ mem
+  obtain ⟨_,_,eq⟩ := List.mem_zipIdx mem
+  rw [eq]
+  exact valid _ (List.getElem_mem _)
+
 private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
-    (scope : Environment env) (valid : DirectiveValues (.rows f test)) : Supplies (all sub env) := by
+    (scope : Environment env.values) (valid : DirectiveValues (.rows f test)) : Supplies (all sub env) := by
   refine ⟨?_,scope,?_⟩
   · intro s mem
     obtain ⟨j,idx,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp mem)
@@ -40,7 +48,7 @@ private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
     rw [eq]
     exact kept (input _ (Array.mem_toList_iff.mpr (Array.getElem_mem _)))
   · obtain ⟨_,_,rfl⟩ := h
-    exact valid
+    exact indexedRows valid
 
 theorem dedent (n : Nat) : OutputRows [Vive.Surface.Frame.FamilyOutput.dedent n] := by
   intro r hit
@@ -49,7 +57,7 @@ theorem dedent (n : Nat) : OutputRows [Vive.Surface.Frame.FamilyOutput.dedent n]
 
 private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.Books r.writer.codes)
     (input : Supplies task) (written : ∀ {body env i prior xs}, r.piece body env i prior xs →
-      Single body.rows[i]! → Environment env → OutputRows xs) : OutputRows rows := by
+      Single body.rows[i]! → Environment env.values → OutputRows xs) : OutputRows rows := by
   induction h with
   | empty | end_ => simp [OutputRows]
   | unmarked _ _ ih => exact ih input
@@ -112,7 +120,7 @@ theorem instances (src : Block path lines start b) (input : Written lines.toList
     (books : Projection.Books codes) (plan : Composed.Plan codes path fs mask b mode rows) : OutputRows rows := by
   have values := block src
   obtain ⟨_,_,_,part⟩ := src
-  exact composed plan defs books ⟨body input part,by intro k v eq; simp at eq,values⟩
+  exact composed plan defs books ⟨body input part,by intro k v eq; simp at eq,indexedRows values⟩
 
 end Lines
 

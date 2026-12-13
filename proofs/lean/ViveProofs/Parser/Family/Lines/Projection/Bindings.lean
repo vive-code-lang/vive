@@ -119,7 +119,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     | unsigned w => exact operand valid ⟨name_,field,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,field,.floating p⟩ got
 
-theorem byName (h : ByName { codes, collection } pair n s rows t)
+theorem byName (h : ByName { codes, bindings? } pair n s rows t)
     (books : Books codes) (positive : 0 < n) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
   obtain ⟨_,_,_,bound⟩ := h

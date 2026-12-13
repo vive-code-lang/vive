@@ -23,8 +23,11 @@ namespace Family
 structure Scope where
   codes : Codes := {}
   fields? : String → Option (List (String × String)) := fun _ => none
-  collection : String → String := id
+  bindings? : Option Substitution.Bindings := none
   sites : Array RowOrigin := #[]
+
+def Scope.collection (s : Scope) (name : String) :=
+  s.bindings?.elim name (·.getD name name)
 
 def Scope.privateRoots (s : Scope) (line : Nat) :=
   s.sites[line-1]?.map RowOrigin.privateRoots |>.getD (.pure {})
@@ -160,7 +163,7 @@ end Family
 
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
   let first ← peek
-  if scope.any (fun s => !s.sites.isEmpty) && first.text == "[" then
+  if scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty) && first.text == "[" then
     return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.family rows

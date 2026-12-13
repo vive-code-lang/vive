@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Scope.Order
     shadows inherited names without reinterpreting the values. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (Buffer)
+open Vive.Surface.Frame.FamilyOutput (Buffer InstanceScope)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Std (HashMap)
@@ -16,13 +16,14 @@ open Std (HashMap)
 def fields (b : StaticBlock) (row : Array String) :=
   (b.family.names.toList.zip row.toList).filter (·.1 != "_")
 
-def extend (b : StaticBlock) (parent : ScopeMap) (row : Array String) :=
-  parent.insertMany (fields b row)
+def extend (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) :=
+  parent.select b row
 
-theorem lookup (b : StaticBlock) (parent : ScopeMap) (row : Array String) (key value : String) :
-    (extend b parent row)[key]? = some value ↔ Scope.Search (fun item v => item = (key,v)) (fields b row)
-      (parent[key]? = some ·) value := by
-  rw [extend,Vive.Analysis.insertMany_foldl]
+theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) (key value : String) :
+    (extend b parent row).values[key]? = some value ↔ Scope.Search (fun item v => item = (key,v)) (fields b row.1)
+      (parent.values[key]? = some ·) value := by
+  change (parent.values.insertMany (fields b row.1))[key]? = some value ↔ _
+  rw [Vive.Analysis.insertMany_foldl]
   apply Scope.fold (lookup:=fun h : ScopeMap => fun v => h[key]? = some v)
   intro s x v
   obtain ⟨k,w⟩ := x

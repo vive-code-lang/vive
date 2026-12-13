@@ -2243,6 +2243,11 @@ instantiate Steps([(left, 2), (right, 5)])
 ```
 
 Pass a visible table name to use the same rows at several instances.
+If a family selects operations with `static for op in [Read callback]`,
+it looks up `Read` in its own file and `callback` where that argument
+was written. An inner loop can pass `op` to another template without
+changing which name it denotes.
+[Imported examples](../core/tests/integration/packages/import_templates.py)
 
 A row can pair a comparison with an arithmetic operation. Write the
 operator on its own in the table. Use its name between operands or

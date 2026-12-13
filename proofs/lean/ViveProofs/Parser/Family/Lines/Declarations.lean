@@ -42,7 +42,7 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
       · exact Projection.selected family books empty
     dsimp only
     rw [(Output.switch_flow ..).1,Pass.enclose_rows]
-    have content := composed built.1 defs books ⟨body input part,empty,values⟩
+    have content := composed built.1 defs books ⟨body input part,empty,indexedRows values⟩
     apply OutputRows.append _ (marks _ _ _)
     split
     · exact ((copied input _).append content).append (dedent _)

@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Composed.Named
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody TemplateScope ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
-open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
+open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 namespace Composed
 open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame.FamilyOutput (emit directive named namedSelection needsCollections instances)
@@ -27,7 +27,7 @@ def Invoked (path : String) (fs : TemplateScope) (body : FamilyBody) (i : Nat) (
   Declared.Document (Declared.Application (Declared.origin r) fs false) path r.text (line body i) u
 
 inductive Piece (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
-    (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode) : List ExpandedRow → Prop
+    (body : FamilyBody) (env : InstanceScope) (i : Nat) (mode : ArithmeticMode) : List ExpandedRow → Prop
   | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece codes path fs mask body env i mode [r]
   | named (yes : Apply body mask i) (copy : Copy path body env i r) (app : Invoked path fs body i r u)
       (made : Applied codes u (line body i) mode rows) : Piece codes path fs mask body env i mode rows

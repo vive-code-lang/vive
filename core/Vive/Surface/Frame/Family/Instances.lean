@@ -38,6 +38,42 @@ def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
     first := body.first+part.first,stop := body.first+part.stop,indent,
     rows := (body.rows.extract part.first part.stop).map (FamilyBody.visible indent)}⟩
 
+/-- The next selector reads the enclosing bindings in these physical
+    rows. A literal name belongs to its provider. A substituted name
+    inherits the lexical origin of the operand, even if spelled alike. -/
+structure InstanceScope where
+  values : Substitution.Bindings := {}
+  keys : LocalKeys := {}
+  source? : Option (String × Array String) := none
+
+def InstanceScope.ofUse (u : DeclarationFamily.Use) : InstanceScope :=
+  ⟨u.bindings,u.keys,some (u.family.file,u.family.body)⟩
+
+def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
+  {s with values := s.values.insert key value, keys := s.keys.erase key}
+
+def InstanceScope.input? (s : InstanceScope) (file : String) (lines : Array String) (site : Site) : Option LocalKey :=
+  let src := lines[site.sourceLine-1]!.drop (site.sourceColumn-1)
+  match (Substitution.step src s.values 0 .bare).value? with
+  | some (width,_) => s.keys.find? (src.take width)
+  | none => some {modules := [(0,file)]}
+
+def InstanceScope.select (s : InstanceScope) (b : StaticBlock) (row : Array String × Nat) : InstanceScope :=
+  let terms := Substitution.columns b.family.names row.1
+  let values := s.values.insertMany terms
+  let keys := if let some (file,lines) := s.source? then
+    let sites := b.family.origins row.2
+    terms.foldl (fun keys (k,_) =>
+      match sites[k]?.bind (s.input? file lines) with
+      | some role => keys.insert k role
+      | none => keys.erase k) s.keys
+    else s.keys
+  ⟨values,keys,s.source?.map fun (file,_) => (file,b.body.rows)⟩
+
+def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
+  let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
+  {r with origin := {r.origin with file := some path, fragment}}
+
 /-- Declaration loops share collection lookup and binder shadowing. At module
     scope a row may instantiate a named family. Inside the family each rendered
     declaration belongs to the defining source and can contain further loops. -/
@@ -45,7 +81,7 @@ structure Writer where
   codes : Codes
   path : String
   mask : Nat → Bool
-  put : Substring → FamilyBody → Substitution.Bindings → Nat → Buffer → Except String Buffer
+  put : Substring → FamilyBody → InstanceScope → Nat → Buffer → Except String Buffer
   check : FamilyBody → Except String Unit := fun _ => pure ()
   site : Option Nat := none
 
@@ -65,38 +101,38 @@ def Writer.groupSite? (w : Writer) (body : FamilyBody) (fresh : Bool) :=
 
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
-def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Substitution.Bindings)
+def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : InstanceScope)
     (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
   if Source.Bodies.isNamespace head then .ok (some (i+1, .rows once none))
   else if FamilyDirective.starts head "static" then
     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
-    (CodeProjection.action w.codes w.path body.rows row env previous).mapError
+    (CodeProjection.action w.codes w.path body.rows row env.values previous).mapError
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 
-def Writer.assembly (w : Writer) (body : FamilyBody) (env : Substitution.Bindings) (i stop : Nat) :=
-  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
+def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
+  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values
 
 mutual
   def copyRows (w : Writer) (body : FamilyBody) (lines : Thunk (Array String))
-      (env : Substitution.Bindings) (site? : Option Nat) (out : Buffer) : Except String Buffer := do
+      (env : InstanceScope) (site? : Option Nat) (out : Buffer) : Except String Buffer := do
     let some n := site? | selectionRows w body lines env 0 out none
     let rows ← selectionRows w body lines env 0 (out.add (enter n)) none
     return (rows.add (dedent n)).selectMode n out.arithmetic
   partial_fixpoint
 
   def selections (w : Writer)
-      (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
+      (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
     let lines := relativeRows b.body
     let site? := w.groupSite? b.body (!b.family.names.isEmpty)
-    b.family.rows.foldlM (init := out) fun s row =>
-      let env := parent.insertMany (Substitution.columns b.family.names row)
+    b.family.rows.zipIdx.foldlM (init := out) fun s row =>
+      let env := parent.select b row
       copyRows w b.body lines env site? s
   partial_fixpoint
 
   def selectionRows (w : Writer)
-      (body : FamilyBody) (lines : Thunk (Array String)) (env : Substitution.Bindings) (i : Nat) (out : Buffer)
+      (body : FamilyBody) (lines : Thunk (Array String)) (env : InstanceScope) (i : Nat) (out : Buffer)
       (previous : Option Bool) : Except String Buffer := do
     if i ≥ body.rows.size then return out
     let head := directive body w.mask i
@@ -138,15 +174,15 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
   let writer : Writer := {
     codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
     put := fun _ body env i s => do
-      let row ← body.expandRow f.file i env
-      return s.add {row with origin := {row.origin with file := some f.file}}}
-  let result ← copyRows writer body (relativeRows body) u.bindings (writer.groupSite? body true)
+      let row ← body.expandRow f.file i env.values
+      return s.add (env.record f.file body.rows[i]! row)}
+  let result ← copyRows writer body (relativeRows body) (InstanceScope.ofUse u) (writer.groupSite? body true)
     (out.selectMode line u.family.arithmetic)
   return result.selectMode line out.arithmetic
 
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
-    (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer) : Except String Buffer := do
-  let row ← body.expandRow path i env
+    (body : FamilyBody) (env : InstanceScope) (i : Nat) (out : Buffer) : Except String Buffer := do
+  let row ← body.expandRow path i env.values
   if FamilyDirective.applies head then
     let number := body.first+i+1
     let use ← (DeclarationFamily.invoke path row fs false).mapError
@@ -155,7 +191,7 @@ def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
   else return out.add row
 
 def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
-    (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
+    (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
   selections {codes,path,mask,put := emit codes path fs} b parent out
 
 end Vive.Surface.Frame.FamilyOutput

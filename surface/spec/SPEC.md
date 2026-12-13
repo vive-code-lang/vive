@@ -2227,7 +2227,8 @@ In a procedure body, code members and static row selectors follow
 the same rule. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
-Forwarding a name or selecting it from an inline list preserves its origin.
+Forwarding a name or selecting it from an inline list preserves its origin
+in fragments and declaration families, including nested loops.
 For example, in `static for task in [read callback]` each iteration
 of `task(x)` uses the binding of its own cell. The template can use
 a private `read` even if its client supplies a different `read` for

@@ -27,19 +27,20 @@ theorem selectionScope_iff : selectionScope books env name computed = .ok scope 
 def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) :=
   ∃ b t codes rows last, LoopHead true false {path,tokens:=ts} b t ∧
     Supply books env (selectionTokens env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens env ts t.pos) t.pos) codes ∧
-    SelectRows (some (Frame.Family.Scope.inRows codes env)) b.tuple b.fields.size
-      {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧
-    b.family rows = f
+    let scope := some (Frame.Family.Scope.inRows codes env)
+    let start := {t with tokens:=selectionTokens env ts t.pos}
+    HeaderRows scope b.tuple b.fields.size start rows last ∧ (token last).text = "<eof>" ∧
+      Delivered scope b start last rows f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
   unfold Frame.FamilyDirective.loop Loop
-  simp only [Layout.bind_result,Prod.exists,selectionScope_iff,end_check,selectRows_iff]
+  simp only [Layout.bind_result,Prod.exists,selectionScope_iff,end_check,delivered_iff]
   simp only [finish_iff,loopHead_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
   constructor
-  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,rows,_,⟨u,tail,eof,_⟩,eq⟩
-    exact ⟨b,t,head,codes,ok,rows,u,tail,eof,eq⟩
-  · rintro ⟨b,t,head,codes,ok,rows,u,tail,eof,eq⟩
-    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,rows,_,⟨u,tail,eof,rfl⟩,eq⟩
+  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,_,_,⟨u,⟨rows,tail,delivery⟩,eof,_⟩,rfl⟩
+    exact ⟨b,t,head,codes,ok,rows,u,tail,eof,delivery⟩
+  · rintro ⟨b,t,head,codes,ok,rows,u,tail,eof,delivery⟩
+    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,f,_,⟨u,⟨rows,tail,delivery⟩,eof,rfl⟩,rfl⟩
 
 def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}

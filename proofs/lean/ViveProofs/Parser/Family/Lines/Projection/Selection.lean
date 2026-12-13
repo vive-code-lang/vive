@@ -94,9 +94,10 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
 
 theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  obtain ⟨b,t,codes,_,_,⟨_,_,_,head,_⟩,supply,rows,_,rfl⟩ := h
+  obtain ⟨b,t,codes,_,_,⟨_,_,_,head,_⟩,supply,rows,_,delivered⟩ := h
+  rw [delivered.value.2]
   apply positions b
-  rcases rows with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
+  rcases rows.kind with limit | lit | ⟨_,same,sel⟩
   · exact counted limit
   · exact literal lit head.fields ⟨(selector scan bounds t.pos).safe⟩
   · cases same; exact byName sel (supplied supply available) head.fields

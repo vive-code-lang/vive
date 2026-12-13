@@ -78,13 +78,22 @@ fragment Increment(place dst)
   dst = step(dst)?
 fn step(n:word) -> answer:word
   return n +% 1
+pub family Steps(callback, fallback=Increment)
+  static for label operation in [literal Increment, supplied callback, omitted fallback]
+    static for apply in [operation]
+      fn step_{label}():word
+        n := 0
+        expand apply n
+        return n
 """)
     app = package(work, "ledger", """import counter
 fragment Increment(place dst)
   dst = step(dst)?
 fn step(n:word) -> answer:word
   return n +% 10
+instantiate counter.Steps(Increment)
 pub fn main() -> result:word
+  guard step_literal()? == 1, step_supplied()? == 10, step_omitted()? == 1
   total := 0
   expand counter.Update(total)
   expand counter.Update(total, Increment)
