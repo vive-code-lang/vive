@@ -36,7 +36,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   rank : StructuralKeys.Related .order p cmp.proc key
   lower : Seek.Layout p low.proc key
   upper : Upper.Layout p high.proc key true
-  count : Length.Layout p len.proc
+  count : Body len.proc Length.code 1
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let a ← target p q 1
@@ -45,7 +45,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   let e ← target p q 10
   return ⟨a,b,d,e,(← body? q (code a.name b.name d.name e.name) 5).down,
     (← StructuralKeys.relate p a.proc .order key).down,← Seek.inspect p b.proc key,← Upper.inspect p d.proc key true,
-    ← Length.inspect p e.proc⟩
+    (← body? e.proc Length.code 1).down⟩
 
 def args (l h : Mark v) (x : Interval) (s : Option Paths) :=
   #[ref v.object,ref l.needle,word l.strict,ref h.needle,word h.strict,result v x s]

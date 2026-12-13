@@ -289,7 +289,10 @@ advance(.., clock.tick)?
 
 Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
-physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
+physical places, including destinations. `invoke step()?` supplies no
+places. If `step` declares a storage group `%State`, pass it with
+`invoke step(%State)?` or forward it with `invoke step(..)?`.
+[Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
 
 For a call you have already written,
@@ -584,6 +587,25 @@ If the count is wrong, the diagnostic shows the expected parameter list.
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
+
+### Place an output between inputs
+
+A `fn` allocates fresh results after the inputs. Use `proc` to choose
+a slot explicitly or to name a Core frame state such as `%Deque.empty`.
+
+```vive
+signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+```
+
+`invoke exchange(dst, value, step) else refused` supplies all three
+physical slots. At entry `dst` is vacant. With `value = 9` and
+`step = 5`, the call writes 14 to `dst` and returns 9 in `value`.
+For a zero step the refusal leaves `dst` vacant and returns `value`.
+The logical arguments are `move value, step` in that order.
+[Runnable caller](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 ### Return one value
 
@@ -902,10 +924,10 @@ This constructs two independent stores. It allocates no payload and
 does not construct any of their elements. If a later expression refuses,
 the constructor drops fresh owned fields in reverse order. A named
 `move` still transfers its input only when the whole record is ready.
-A private record can define what empty means for callers.
+An opaque record can define what empty means for callers.
 
 ```vive
-private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+pub opaque mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
 fn new_index() -> index:Index<word> = ..0
 ```
 
@@ -936,7 +958,7 @@ worker keeps `view`. Their caller waits for both workers to finish.
 
 A variant can share a type within a case. The
 [binary tree](../examples/benchmarks-game/binary-trees.vive) declares
-`private variant Node = Leaf | Branch left right:Box<Node>`.
+`opaque variant Node = Leaf | Branch left right:Box<Node>`.
 `Branch(move left, move right)` takes both boxes in that order.
 In a braced module, write `Branch(left right:Box<Node>)`. A comma
 ends a group, so `Shift(first last:word, word)` has two named fields
@@ -1605,7 +1627,7 @@ implement the rest. In `row.vive`, name that file on each declaration
 it needs.
 
 ```vive
-private record Row open in edit-row.vive value:word
+pub opaque record Row open in edit-row.vive value:word
 private adjust open in edit-row.vive x:word -> y:word = x +% 1
 ```
 
@@ -1650,7 +1672,7 @@ Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-thei
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
-makes only `x` and `y` readable outside a private record's module.
+makes only `x` and `y` readable outside the defining module of an opaque record.
 A client can write `rows[i].x` or `row.x` to read the field, including
 when each row has a generic type. Importing the declaration from
 another file or a compiled package gives the same read access.
@@ -3474,8 +3496,8 @@ Index zero names the item. For example, a recursive tree can store a child
 only on branches that have one.
 
 ```vive
-private variant Branch = End | Next child:cell<Node>
-private record Node visits:word child:Branch
+opaque variant Branch = End | Next child:cell<Node>
+opaque record Node visits:word child:Branch
 
 private fn visit(edit node:Node)
   node.visits += 1

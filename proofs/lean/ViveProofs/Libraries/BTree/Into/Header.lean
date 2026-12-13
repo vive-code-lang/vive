@@ -16,10 +16,10 @@ open Resident.Stable (Indices)
 
 open FrameOccupancy.Composition
 
-inductive Method where | init | length | readLen | open_ | count | front | back | free | reuse | drop | clear | clearReuse
+inductive Method where | init | length | open_ | count | front | back | free | reuse | drop | clear | clearReuse
   deriving DecidableEq
 
-def methods : List Method := [.init,.length,.readLen,.open_,.count,.front,.back,.free,.reuse,.drop,.clear,.clearReuse]
+def methods : List Method := [.init,.length,.open_,.count,.front,.back,.free,.reuse,.drop,.clear,.clearReuse]
 
 theorem Method.listed (m : Method) : m ∈ methods := by cases m <;> simp [methods]
 
@@ -28,7 +28,6 @@ namespace Method
 def name : Method → String
   | .init => "btree_init"
   | .length => "btree_len"
-  | .readLen => "btree_read_len"
   | .open_ => "btree_into_iter"
   | .count => "btree_into_len"
   | .front => "btree_into_next"
@@ -42,7 +41,6 @@ def name : Method → String
 def Impl (p : Checked) (q : CheckedProc) : Method → Type
   | .init => Vacancy.Init.Layout p q
   | .length => PLift (Body q Length.code 1)
-  | .readLen => Length.Layout p q
   | .open_ => PLift (Body q Open.code 12)
   | .count => PLift (Body q Length.code 1)
   | .front => Reader.Layout p q false
@@ -56,7 +54,6 @@ def Impl (p : Checked) (q : CheckedProc) : Method → Type
 def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op)
   | .init => Vacancy.Init.inspect p q
   | .length => body? q Length.code 1
-  | .readLen => Length.inspect p q
   | .open_ => body? q Open.code 12
   | .count => body? q Length.code 1
   | .front => Reader.inspect p q false
@@ -82,7 +79,7 @@ def fromMap (rs : List Record) (map iter : Ty) : Option Ty := do
 
 def signature (rs : List Record) : Method → List Ty → Option Ty
   | .init,[map,.word] => element rs map true
-  | .length,[.ref map,.word] | .readLen,[.ref map,.word] => element rs map true
+  | .length,[.ref map,.word] => element rs map true
   | .open_,[map,iter] | .reuse,[iter,map] => fromMap rs map iter
   | .count,[.ref iter,.word] => element rs iter false
   | .front,[iter,pair] | .back,[iter,pair] => if element rs iter false == some pair then some pair else none

@@ -6,7 +6,6 @@ import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
-import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists

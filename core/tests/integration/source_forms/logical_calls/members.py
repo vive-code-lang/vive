@@ -33,7 +33,7 @@ static codes Tags =
   static for key in State
     {key}
 pub fn caller(n:word) -> tag a b:word
-  let choices:word[State.len] = [3 5]
+  choices:word[State.len] := [3 5]
   s := State.Up(n, 9)
   match s
     Down => return Tags::Down, choices[0], 0

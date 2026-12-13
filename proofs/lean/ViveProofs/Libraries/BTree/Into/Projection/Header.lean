@@ -40,7 +40,7 @@ def signature (rs : List Record) : Method → List Ty → Option Ty
     guard (item == if mode.values_ then v else k)
     return whole
   | .makeSet,[set,.word] | .clearSet,[set] | .reuseSet,[set] => pair rs set true
-  | .lenSet,[.ref set,.word] | .readSet,[.ref set,.word] | .empty_ true,[.ref set,.word] => pair rs set true
+  | .lenSet,[.ref set,.word] | .empty_ true,[.ref set,.word] => pair rs set true
   | .empty_ false,[.ref map,.word] => element rs map true
   | _,_ => none
 

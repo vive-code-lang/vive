@@ -3,6 +3,7 @@ import Vive.Analysis.Tables
 import Vive.Editor.Surface
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Source.Comments
+import Vive.Source.Headers.Render
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
 
@@ -240,14 +241,14 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
         let some ts := aliasSite? doc d.header | continue
-        let s := doc.symbolAt visible ts .struct (String.intercalate " " d.header.words)
+        let s := doc.symbolAt visible ts .struct (String.intercalate " " d.nominalWords)
         if inScope then idx := {idx with globals := presentType idx.globals visible s}
         idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
       let some t := doc.findName sourceName d.header.number d.header.column | continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
-        let label := String.intercalate " " ("packed" :: visible :: cells)
+        let label := String.intercalate " " (Surface.Frame.TypeNames.declaration idx.typeNames d).nominalWords
         let s := {doc.symbol t .struct label with typeName := id.val}
         if inScope then idx := {idx with globals := presentType idx.globals visible s}
         idx := idx.declaredFields doc id.val (packetSymbols doc t entries)
@@ -256,7 +257,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         continue
       if inScope then
         let shown := Surface.Frame.TypeNames.declaration idx.typeNames d
-        let s := doc.symbol t .struct (String.intercalate " " shown.header.words)
+        let s := doc.symbol t .struct (String.intercalate " " shown.nominalWords)
         idx := {idx with globals := presentType idx.globals visible s}
       let some r := records[name]? | continue
       let tokens := fieldTokens doc t

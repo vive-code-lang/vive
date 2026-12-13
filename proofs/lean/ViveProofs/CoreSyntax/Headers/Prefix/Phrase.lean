@@ -43,11 +43,16 @@ theorem copied (row : String) : begins row.toSubstring words ↔ Phrase row.toLi
   rw [←sub,begins_iff src]
 
 def Logical (raw : List Char) :=
-  ∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["asm","fn"]],
-    Phrase raw phrase
+  (∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["asm","fn"]],
+    Phrase raw phrase) ∨
+  ((∃ phrase ∈ Vive.Source.procHeads, Phrase raw phrase) ∧
+    Vive.Source.structuredSlots (Vive.Source.tokens (String.mk raw)))
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
-  simp [logicalHead,functionHead,privateHead,Vive.Source.Bodies.assemblyWords,Logical,row_iff h,or_assoc]
+  have tokens : Vive.Source.lineTokens row.slice = Vive.Source.tokens row.slice.toString :=
+    (h.words _).mpr ((Unicode.tokens_iff _).mp rfl)
+  simp [logicalHead,functionHead,privateHead,Vive.Source.Bodies.assemblyWords,Logical,Vive.Source.structuredProc,
+    Vive.Source.procHeads,row_iff h,tokens,or_assoc,or_left_comm,or_comm]
 
 theorem keyword_iff : Phrase raw [key] ↔ ∃ c rest, raw = key.toList ++ c :: rest ∧ c.isWhitespace := by
   simp only [Phrase,Word,and_true]
