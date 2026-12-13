@@ -204,10 +204,15 @@ overflow check after reading the 16-bit field. The [worker proof](../../../../pr
 recovers that branch’s destination. The stored value still has to fit
 in 16 bits.
 
-In [`window_method`](access.vive), `packets[1..][row].u16(42)?[0]`
+In [`window_method`](access.vive), `packets[1..][row].u16(delta)?[0]`
 calls the edited packet’s method and reads its first result element.
 `packets[1..][row].tags.u16(order)[0]` reads an ordered pair of bytes.
-The receiver type selects the meaning in both cases.
+The receiver type selects the meaning in both cases. The
+[worker proof](../../../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)
+covers the checked increment of the 16-bit packet ID. The top two
+bits of the new ID select a tag for the first element of the returned
+copy. Overflow leaves the packet unchanged. An invalid tag index or a
+later failed packed write leaves the increment visible.
 
 In [`window_fields`](access.vive), `packets[lo..hi][row].tags[..1]`
 lends a byte from row `lo + row`. The next call edits a suffix

@@ -6,6 +6,16 @@ namespace Vive.C.Objects.Locals
 open Machine (Code)
 open Scalar (Tokens Expr)
 
+structure Member where
+  base : Scalar.Place
+  name : String
+  home : Source
+  rep : Core.IntRep
+  writing : Bool
+  deriving DecidableEq, Repr
+
+def Member.place (x : Member) : Scalar.Place := .field x.base x.name
+
 inductive Block where
   | sequence (action : Arrays.Action)
   | flagField (owner offset : Nat) (value : Bool) (next : String)
@@ -14,6 +24,7 @@ inductive Block where
   | copy (dst : Nat) (from_ : Source) (width : Nat) (numeric : Option Storage) (yes : String)
   | borrow (dst : Nat) (from_ : Source) (width : Nat) (yes : String)
   | cell (dst : Nat) (from_ : Source) (index : Expr) (length width : Nat) (yes no : String)
+  | integer (field : Member) (body : Scalar.Fragment)
   deriving DecidableEq, Repr
 
 def Block.needs : Block → Option Nat
@@ -23,7 +34,7 @@ def Block.needs : Block → Option Nat
 def Block.gives (ok : Bool) : Block → Option Nat
   | .sequence (.window dst ..) | .sequence (.item dst ..) => if ok then some dst else none
   | .sequence (.exchange ..) | .sequence (.octets ..) => none
-  | .copy .. | .build .. | .flag .. | .flagField .. => none
+  | .copy .. | .build .. | .flag .. | .flagField .. | .integer .. => none
   | .borrow dst .. => some dst
   | .cell dst .. => if ok then some dst else none
 
@@ -99,6 +110,32 @@ private def flag (c : Code) (ts : Tokens) : Option Block := do
   let (i,v) ← home c dst
   guard (!v.constant && v.ty == "bool")
   return .flag i (b == "true") (← jump rest)
+
+/-- Identify the member written by an assignment or read by a cast,
+    including a checked cast through a temporary. -/
+private def numeric (c : Code) (dst : Scalar.Place) (rhs : Expr) (body : List Scalar.Action) : Option Member := do
+  let (base,key,writing) ← match dst,rhs with
+    | .field base key,_ => some (base,key,true)
+    | _,.cast _ (.cast _ (.load (.outer (.field base key)))) => some (base,key,false)
+    | _,.load (.temp i) => body.findSome? fun
+        | .assign (.temp j) (.cast _ (.load (.outer (.field base key)))) =>
+          if i == j then some (base,key,false) else none
+        | _ => none
+    | _,_ => none
+  let x ← source c (.field base key)
+  let parent ← c.worker.vars[x.slot]?
+  guard (!x.indirect && !(writing && parent.constant))
+  let some (.integer r) := Storage.named x.ty | none
+  return ⟨base,key,x,r,writing⟩
+
+def integer? (c : Code) : Machine.Block → Option Block
+  | .assign dst rhs y => do
+    let x ← numeric c dst rhs []
+    return .integer x ⟨[],[.assign (.outer dst) rhs],y⟩
+  | .fragment f => do
+    let some (.assign (.outer dst) rhs) := f.body.getLast? | none
+    return .integer (← numeric c dst rhs f.body) f
+  | _ => none
 
 def parse (c : Code) (ts : Tokens) :=
   indexed c ts <|> assign c ts <|> flag c ts <|> record c ts <|> fill c ts

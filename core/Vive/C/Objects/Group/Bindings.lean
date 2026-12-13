@@ -24,6 +24,11 @@ def Exits (c : Code) (pc : String) : Statement → Prop
   | .call site true => ∃ raw dst, c.worker.fetch pc = some raw ∧ signedCall c raw = some (site,dst) ∧ Ending c dst
   | _ => True
 
+private def decoded (c : Code) (b : Machine.Block) : Statement :=
+  (Locals.Parser.integer? c b).elim (.atom b) .local_
+
+@[simp] private theorem decoded_jump : decoded c (.jump l) = .atom (.jump l) := rfl
+
 private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
   match read : c.worker.fetch pc with
   | none => none
@@ -33,7 +38,7 @@ private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
     | some (.jump next) =>
       if starts : aborts c next then return ⟨.fault,next,.inr hit,abort_path starts⟩
       return ⟨.atom (.jump next),trivial⟩
-    | some b => return ⟨.atom b,trivial⟩
+    | some b => return ⟨decoded c b,by unfold decoded; cases Locals.Parser.integer? c b <;> trivial⟩
     | none =>
       if end_ : negative c raw then return ⟨.fault,pc,.inl rfl,raw,read,negative_path end_⟩
       match parsed : guarded c raw with
@@ -52,7 +57,7 @@ def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
 def ordinary (w : Code) (ts : Scalar.Tokens) (b : Option Machine.Block) : Option Statement :=
   match Locals.Parser.parse w ts with
   | some op => some (.local_ op)
-  | none => b.map .atom
+  | none => b.map (decoded w)
 
 theorem lookup_ordinary {w : Code} (normal : ∀ l, aborts w l = false)
     (raw : w.worker.fetch l = some ts) (hit : ordinary w ts (w.fetch l) = some op) :

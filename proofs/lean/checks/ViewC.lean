@@ -444,13 +444,19 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  -- A padded copy and a folded overflow check use the object worker.
-  for name in ["copy_frames","cut_store"] do
+  for name in ["copy_frames","cut_store","window_method"] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
     let raw ← IO.ofExcept (r.emit input name)
     let read := ObjectExports.readArtifact graph worker.lowering name r.symbol
     discard <| IO.ofExcept (read (.ok raw))
+    if name == "window_method" then
+      for (a,b) in [(".field_id = value;", ".field_id = (uint8_t)value;"),
+                    ("(uint64_t)(((uint16_t)((*a0).field_id))", "(uint64_t)(((uint8_t)((*a0).field_id))"),
+                    ("(*a0).field_tags.data", "(*a0).field_data.data")] do
+        let definitions := raw.unit.definitions.map (·.replace a b)
+        if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+          throwError "accepted a changed packet field access: {b}"
     if name == "cut_store" then
       let some q := graph.findProc? name | throwError "missing cut_store"
       let mut definitions := raw.unit.definitions

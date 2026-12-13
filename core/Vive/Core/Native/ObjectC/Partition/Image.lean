@@ -5,46 +5,37 @@ namespace Vive.Core.Native.ObjectC.Partition
 open Reference Reference.ObjectCodec
 open Machine (Scope Match Cells Packed)
 
-open C.Objects.Locals (patch)
+open C.Objects (memcpy encode)
 variable {i j : Nat} {bytes : ByteArray}
 
-private theorem singleton : (ObjectShape.scalar Ty.boolean).layout.size = 1 := by rw [ObjectShape.layout]
+theorem flagWidth : (ObjectShape.scalar Ty.boolean).layout.size = 1 := by rw [ObjectShape.layout]
 def word (b : Bool) : UInt64 := if b then 1 else 0
 def flag (b : Bool) := Value.word (word b)
 
-@[simp] theorem size_patch (a : ByteArray) (i : Nat) (b : Bool) : (patch a i b).size = a.size := by
-  simp [patch,ByteArray.set!,ByteArray.size]
-
-private theorem leaf (b : Bool) : Machine.Leaf .boolean (flag b) (word b) := by
+theorem bit (b : Bool) : Machine.Leaf .boolean (flag b) (word b) := by
   refine ⟨.word,?_⟩
   intro k st
   cases Option.some.inj st
   cases b <;> decide
 
-private theorem bit (bound : i < bytes.size) :
-    Update Machine.Leaf (.scalar .boolean) i (flag v) bytes (patch bytes i v) := by
-  refine ⟨.scalar (leaf v) ?_,?_⟩
+private theorem write (leaf : Machine.Leaf t value raw) (bound : off+(ObjectShape.scalar t).layout.size ≤ bytes.size) :
+    let n := (ObjectShape.scalar t).layout.size
+    Update Machine.Leaf (.scalar t) off value bytes (memcpy (encode n raw) bytes 0 off n) := by
+  refine ⟨.scalar leaf ?_,?_⟩
   · intro j hj
-    rw [singleton] at hj
-    have eq : j = 0 := by omega
-    subst j
-    change i < bytes.data.size at bound
-    cases v <;> simp [fetch,patch,ByteArray.set!,bound,lane,word]
+    rw [fetch,C.Objects.memcpy_in hj (by simpa [encode]) (by omega),Nat.zero_add]
+    exact C.Objects.buffer_byte hj
   · intro j ne
-    have part : i ≠ j := by
-      intro e
-      subst j
-      exact ne (.scalar (by omega) (by rw [singleton]; omega))
-    exact Array.getElem?_setIfInBounds_ne part
+    exact C.Objects.memcpy_out (fun h => ne (.scalar h.1 h.2))
 
 theorem image (ok : aligned shape) (data : Packed bytes shape 0 (.record vals)) (fit : bytes.size = shape.layout.size)
-    (child : (parts shape)[i]? = some (.scalar .boolean,off)) :
-    off < bytes.size ∧ Update Machine.Leaf shape 0 (.record (vals.set i (flag v))) bytes (patch bytes off v) := by
-  let path : Path shape [i] (.scalar .boolean) off := .step child .root
-  have bound := (path.form ok).2
-  rw [singleton] at bound
-  have room : off < bytes.size := by omega
-  obtain ⟨_,change,updated⟩ := path.edit ok data (fresh := flag v) (right := patch bytes off v) (by simpa using bit (v := v) room)
+    (child : (parts shape)[i]? = some (.scalar t,off)) (val : Machine.Leaf t value raw) :
+    let width := (ObjectShape.scalar t).layout.size
+    off + width ≤ bytes.size ∧ Update Machine.Leaf shape 0 (.record (vals.set i value)) bytes
+      (memcpy (encode width raw) bytes 0 off width) := by
+  let path : Path shape [i] (.scalar t) off := .step child .root
+  have room := fit.symm ▸ (path.form ok).2
+  obtain ⟨_,change,updated⟩ := path.edit ok data (fresh := value) (by simpa using write val room)
   obtain ⟨_,_,eq,pos,_⟩ := data.part child
   cases eq
   simp only [Reference.ObjectCodec.replace,pos,bind,Option.bind,pure,Option.pure_def] at change

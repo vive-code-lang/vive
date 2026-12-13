@@ -5,16 +5,37 @@ import Vive.C.Objects.Arrays.Execution
 namespace Vive.C.Objects.Locals
 open Machine (Slots Datum Loan Frame Bases Code)
 
-def patch (data : ByteArray) (off : Nat) (v : Bool) := data.set! off (if v then 1 else 0)
-
-def flagBytes (s : Slots) (owner off : Nat) (value : Bool) : Option ByteArray := do
+def memberBytes (s : Slots) (owner off width : Nat) (raw : UInt64) : Option ByteArray := do
   let .inline data ← s[owner]?.join | none
-  guard (off < data.size)
-  return patch data off value
+  guard (off + width ≤ data.size)
+  return memcpy (encode width raw) data 0 off width
+
+/-- Reserve one scalar cell immediately after the worker variables
+    for the named field. An unknown place never resolves to that cell. -/
+def Member.address (x : Member) (vs : Machine.Vars) (p : Scalar.Place) :=
+  if p = x.place then vs.length else (Machine.index vs p).getD (vs.length+1)
+
+def Member.old (x : Member) (s : Slots) : Option Int := do
+  let .inline data ← s[x.home.slot]?.join | none
+  let width := x.rep.bits/8
+  guard (x.home.offset + width ≤ data.size)
+  return (Scalar.CType.fixed x.rep).convert (load data x.home.offset width).toNat
+
+def Member.store (x : Member) (vs : Machine.Vars) (s : Slots) :=
+  Scalar.put (Machine.project vs s) vs.length ⟨.fixed x.rep,x.old s,x.writing⟩
+
+def Member.commit (x : Member) (vs : Machine.Vars) (s : Slots) (m : Memory) (out : Scalar.Exit) : Option Frame := do
+  let slots := Machine.restore s out.store
+  if x.writing then
+    let n ← (out.store vs.length).bind Scalar.Cell.contents
+    let bytes ← memberBytes slots x.home.slot x.home.offset (x.rep.bits/8) (Core.intWord n)
+    write slots m x.home.slot (.inline bytes) out.label
+  else return ⟨out.label,slots,m⟩
 
 def Block.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Bases) (m : Memory) : Block → Option Frame
   | .sequence a => a.eval vars s outer base m
-  | .flagField owner off val y => do write s m owner (.inline (← flagBytes s owner off val)) y
+  | .integer x f => (f.exec (x.address vars) (x.store vars s)).bind (x.commit vars s m)
+  | .flagField owner off val y => do write s m owner (.inline (← memberBytes s owner off 1 (if val then 1 else 0))) y
   | .flag dst val y => write s m dst (.number (if val then 1 else 0)) y
   | .build dst width ps y => do write s m dst (.inline (← assemble s ps (blank width))) y
   | .copy dst src width k y => do
@@ -30,6 +51,14 @@ def Block.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Ba
 theorem Block.heap {b : Block} (h : b.eval vars s outer base m = some f) : f.heap = m := by
   cases b with
   | sequence a => exact a.heap h
+  | integer =>
+    obtain ⟨_,_,done_⟩ := Option.bind_eq_some.mp h
+    unfold Member.commit at done_
+    dsimp only at done_
+    split at done_ <;> try { cases done_; rfl }
+    obtain ⟨_,_,data⟩ := Option.bind_eq_some.mp done_
+    obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp data
+    exact write_kept put
   | flag => exact write_kept h
   | copy | borrow | build | flagField =>
     obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp h

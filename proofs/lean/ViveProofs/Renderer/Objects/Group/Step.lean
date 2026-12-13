@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Objects.Group.Calls
 import ViveProofs.Renderer.Objects.Group.Unwind
 import ViveProofs.Renderer.Objects.Group.Access
 import ViveProofs.Renderer.Objects.Group.Division
-import Vive.Core.Native.ObjectC.Partition.Transfer
+import ViveProofs.Renderer.Objects.Member
 import Vive.Core.Native.ObjectC.Arrays.Transfer
 import ViveProofs.Renderer.Objects.Locals.Progress
 import ViveProofs.Renderer.Objects.Progress
@@ -97,6 +97,22 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     obtain ⟨next,_,go,entered,act⟩ := call typed edge pos safe known cur st
     refine ⟨next,go,?_⟩
     simpa only [entered,Option.getD_some] using act
+  | fieldCell row hit elem dst idx pin keep =>
+    obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
+    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Partition.cell cur.store (hit ▸ cur.fields) elem dst idx ran
+    have pass := cur.frozen.update edit pin.1 (ObjectC.Locals.retained _) signal
+    exact indexed cur st pos ran mem next read kept (pass.extend (pin.2 out.ok))
+      (ObjectC.Partition.carry cur.fields keep ran edit)
+  | numeric row slot hit site args action =>
+    obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
+    rcases site with ⟨rfl,dest,keep⟩ | ⟨src,flow⟩
+    · obtain ⟨mem,vals,stored,pending,pins,read⟩ := Objects.Member.transfer cur.store (hit ▸ cur.fields)
+        cur.frozen dest args action ran
+      exact indexed cur st pos ran mem next read stored (pins.extend (keep out.ok)) pending
+    · obtain ⟨mem,vals,stored,edit,read⟩ := Objects.Member.convert cur.store (hit ▸ cur.fields) src args action ran
+      refine indexed cur st pos ran mem next read stored ?_ (ObjectC.Partition.carry cur.fields flow.2 ran edit)
+      apply ObjectC.Locals.Frozen.extend _ (flow.1.2 out.ok)
+      exact cur.frozen.update edit flow.1.1 (ObjectC.Locals.retained _) (ObjectC.Locals.silent rfl)
   | @field op y stmt n form keep =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (Locals.editing form) typed cur.typed pos im
     obtain ⟨yes,mem,vals,stored,pending,pins,did⟩ := ObjectC.Partition.transfer (resolve := C.Objects.Machine.parse u)

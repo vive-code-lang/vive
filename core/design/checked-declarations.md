@@ -1152,6 +1152,16 @@ gives that destination on every visit. The [object worker proof](../../proofs/le
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 
+Try the same command with `window_method`. Core unpacks the packet
+into field slots. The C worker keeps the fields in place, increments
+the ID and copies the tags. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)
+checks the increment and the conversion of the updated ID to `word` at
+the declared field offset. Overflow preserves the original bytes. The
+[array proof](../Vive/Core/Native/ObjectC/Partition/Transfer.lean)
+matches the tag copy and indexed read to the separate Core slot. The
+element pointer is backed by the packet. A bad index leaves the earlier
+ID write visible.
+
 `renderedObjects`, the callback reports and the synchronization reports
 can include a `stage` field. `export` means the public C translation
 unit. `lowering` means worker code rendered before public export.

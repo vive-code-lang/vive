@@ -35,11 +35,35 @@ theorem card (im : Machine.Packed d (.array n t) off val) : ∃ vs, val = .recor
   cases im with
   | fields _ len _ => exact ⟨_,rfl,by simpa [ObjectCodec.parts] using len⟩
 
-private theorem logical (read : readArg s idx = .ok j) (live : liveAt s src.slot = .ok (wrapped src.indirect (.record vs))) :
-    runOp policy s m (.borrowCell dst src.slot idx) = .ok
+private theorem logical (read : readArg s idx = .ok j) (live : liveAt s slot = .ok (wrapped indirect (.record vs))) :
+    runOp policy s m (.borrowCell dst slot idx) = .ok
       (match vs[j.toNat]? with | some v => ⟨true,s.set! dst (some (.reference v)),m⟩ | none => ⟨false,s,m⟩) := by
-  cases h : vs[j.toNat]? <;> cases p : src.indirect <;>
+  cases h : vs[j.toNat]? <;> cases p : indirect <;>
     simp [runOp,read,live,wrapped,p,h,bind,Except.bind,pure,Except.pure]
+
+/-- The C address can designate an array in its own slot or a
+    member of another object. Pin the physical owner on success. -/
+theorem cell (st : Match ctx base m s c) (dst : ctx.kind d = .reference elem) (idx : ctx.words.arg i = some term)
+    (live : liveAt s slot = .ok (wrapped indirect (.record vs))) (len : vs.length = count)
+    (get : ∀ j, j < count → ∃ q v, vs[j]? = some v ∧
+      src.locate c outer (j*elem.layout.size) elem.layout.size = some q ∧ Holds ctx c outer (src.slot::pins) q elem v)
+    (ran : runOp policy s m (.borrowCell d slot i) = .ok out) :
+    Follows ctx base m c outer pins (.borrowCell d src.slot i) (.cell d src term count elem.layout.size y n) out y n := by
+  obtain ⟨j,read,_⟩ := Result.bind_ok ran
+  have ref := (logical read live).symm.trans ran
+  have target_ := Machine.Eval.word (base := base) (st.arg read idx)
+  have bound := Scope.named dst
+  by_cases small : j.toNat < count
+  · obtain ⟨_,_,hit,pos,valid⟩ := get _ small
+    rw [hit] at ref
+    cases ref
+    refine ⟨_,rfl,?_,loaned dst st bound valid⟩
+    simp [Block.eval,C.Objects.Locals.write,st.size,target_,Nat.not_le.mpr small,pos,bound]
+  · have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
+    rw [getElem?_neg vs j.toNat tooFar] at ref
+    cases ref
+    refine ⟨c,rfl,?_,st,silent rfl,.same⟩
+    simp [Block.eval,target_,Nat.le_of_not_gt small]
 
 theorem numeric : Machine.introduced none i (C.Objects.Locals.copy k p w) := by cases k <;> trivial
 
@@ -124,21 +148,12 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
     obtain ⟨p,item,at_,eq,old⟩ := owner st sig_ parent live
     obtain ⟨vs,rfl,len⟩ := card old.fields
     rw [eq] at live
-    have ref := (logical read live).symm.trans ran
-    have target_ := Machine.Eval.word (base := base) (st.arg read idx)
-    by_cases small : j.toNat < count
-    · have path : ObjectCodec.Path (.array count elem) [j.toNat] elem (x.offset+j.toNat*elem.layout.size) := by
-        simp only [start,Nat.zero_add]
-        exact ObjectCodec.Path.item small
-      obtain ⟨q,v,fields,pos,valid⟩ := child at_ old path parent.2
-      rw [selected vs fields] at ref
-      cases ref
-      refine ⟨_,rfl,?_,loaned dst st bound valid⟩
-      simp [Block.eval,C.Objects.Locals.write,st.size,target_,Nat.not_le.mpr small,pos,bound]
-    · have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
-      rw [getElem?_neg vs j.toNat tooFar] at ref
-      cases ref
-      refine ⟨c,rfl,?_,st,silent rfl,.same⟩
-      simp [Block.eval,target_,Nat.le_of_not_gt small]
+    apply cell st dst idx live len _ ran
+    intro k small
+    have path : ObjectCodec.Path (.array count elem) [k] elem (x.offset+k*elem.layout.size) := by
+      simp only [start,Nat.zero_add]
+      exact ObjectCodec.Path.item small
+    obtain ⟨q,v,fields,pos,valid⟩ := child at_ old path parent.2
+    exact ⟨q,v,selected vs fields,pos,valid⟩
 
 end Vive.Core.Native.ObjectC.Locals

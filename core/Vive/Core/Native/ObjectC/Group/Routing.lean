@@ -34,7 +34,8 @@ def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Inde
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
       let decl ← (Machine.types p.records q w).mapError (·.reason)
-      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,Partition.discover q (Machine.scope q p.records w),ok.2.1,ok.2.2⟩
+      let aliases := Partition.discover q (Machine.scope q p.records w)
+      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q aliases,aliases,ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
