@@ -1065,7 +1065,7 @@ Bind `map_edit_value<Args,State,Value>` to a nominal Args **defined here**. An i
 import std.btree (BTreeMap, btree_bound, btree_init, btree_try_insert)
 
 fn latest<V>(events:&BTreeMap<word,V>, val t:word) -> item:&V@events
-  pair := btree_bound(edit events, &t, 0, 1)?
+  pair := btree_bound(events, &t, 0, 1)?
   return &pair.value
 
 pub fn find(t:word): word
