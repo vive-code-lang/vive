@@ -131,3 +131,11 @@ pub fn paint_jobs(edit bytes:mutbytes, cut:word):word !{spawn}
   return 0
   denied:
   return word(color.code) +% 2
+
+# Overflow can refuse during caller preparation or after launching a worker.
+fn increment(n:u16):word
+  return word(n + 1)
+
+pub fn joined_steps(n:u16):word !{spawn}
+  invoke parallel increment(n + 1, left) | increment(1, right) ?
+  return left +% right

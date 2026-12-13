@@ -55,7 +55,10 @@ abbrev Row := Array Cell
 
 def tokens (a : Row) := a.toList.filterMap Cell.token
 
+def Scalar.integer (d : IntDomain) : Scalar := if d == .octet then .octet else .word
+
 def Scalar.ofType : Ty → Option Scalar
+  | .integer d => some (.integer d.storage)
   | .word | .boolean => some .word
   | .octet => some .octet
   | _ => none

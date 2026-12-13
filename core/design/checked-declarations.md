@@ -915,7 +915,10 @@ Some queries establish stronger or more specific results.
 - `parallelExecution` proves that every modeled step can run and
   preserves worker ownership and backing. `dispatchEntry` checks
   setup through the first launch. `interleaving` records all five
-  outcomes at each site. `scheduledReturn` tracks caller obligations
+  outcomes at each site. Both checks use [the same scalar rules](../Vive/Core/Reference/Interleaving/Scalars.lean).
+  For example, [`joined_steps`](../std/tests/sync/results.vive) can refuse
+  a checked addition before launch or inside a worker. A refused addition
+  leaves its frame unchanged. `scheduledReturn` tracks caller obligations
   through the join. These individual readers can decline a program
   covered by the more general ownership proof.
 - `scheduler` covers the [common protocol machine](../Vive/Language.lean)

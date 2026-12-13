@@ -1,31 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Frame
+import Vive.Core.Reference.Interleaving.Scalars
 
 namespace Vive.Core.Reference.Interleaving
 
 abbrev Edges := List (Bool × Row)
 
-def WordArg (s : Row) : Arg → Prop
-  | .lit _ => True
-  | .reg i => s[i]! = .scalar .word
-
-instance (s : Row) (a : Arg) : Decidable (WordArg s a) := by
-  cases a <;> unfold WordArg <;> infer_instance
+abbrev WordArg (a : Row) (x : Arg) := Scalar.operand (fun i => a[i]!.scalar?) x = some .word
 
 private theorem read (held : s[i]! = some x) : liveAt s i = .ok x := by
   simp only [liveAt,← CallInventory.value_eq_join,held]
-
-private theorem Realizes.word (h : Realizes args a s) (valid : WordArg a operand) :
-    ∃ n, readArg s operand = .ok n := by
-  cases operand with
-  | lit n => exact ⟨n,rfl⟩
-  | reg i =>
-    have value := h.slot i
-    rw [show a[i]! = _ from valid] at value
-    obtain ⟨v,slot,inside⟩ := value
-    cases v <;> try contradiction
-    rename_i n
-    exact ⟨n,by simp [readArg,read slot,bind,Except.bind,pure,Except.pure]⟩
 
 private theorem Realizes.view (h : Realizes args a s) (kind : a[i]!.view? = some root) :
     ∃ v, args[root]! = some (.byteView v) ∧ readByteView s i = .ok v := by
@@ -80,11 +63,9 @@ private theorem Realizes.data (h : Realizes args a s) (shape : a[i]!.data? = som
   cases eq : a[i]! <;> rw [eq] at cell shape <;> cases shape
   all_goals obtain ⟨_,hv,ok⟩ := cell; exact ⟨_,read hv,ok⟩
 
-private theorem Realizes.fields {xs : List Nat} (h : Realizes args a s)
-    (valid : xs.mapM (fun i => a[i]!.scalar?) = some ks) :
-    ∃ vs, xs.mapM (liveAt s) = .ok vs ∧ Entry.Values ks vs := by
-  apply Entry.Values.collect valid
+private theorem Realizes.scalars (h : Realizes args a s) : Scalar.Readable (fun i => a[i]!.scalar?) s := by
   intro i k head
+  change a[i]!.scalar? = some k at head
   have data : a[i]!.data? = some (.scalar k) := by
     cases eq : a[i]! <;> rw [eq] at head <;> cases head; rfl
   exact h.data data
@@ -124,7 +105,8 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
   | bin (hx : WordArg a x) (hy : WordArg a y) :
       Rule entry a (.bin f d x y) [(true,a.set! d (.scalar .word))]
   | cmp (hx : WordArg a x) (hy : WordArg a y) : Rule entry a (.cmp f x y) [(true,a),(false,a)]
-  | copy (h : a[i]! = .scalar k) : Rule entry a (.scalar d (.copy i)) [(true,a.set! d (.scalar k))]
+  | scalar (h : Scalar.result? (fun i => a[i]!.scalar?) op = some k) :
+      Rule entry a (.scalar d op) [(true,a.set! d (.scalar k)),(false,a)]
   | project (h : a[i]!.fields? = some fields) (readable : fields.lookup path = some k) :
       Rule entry a (.scalar d (.project i ⟨true,path⟩)) [(true,a.set! d (.scalar k))]
   | cell (h : a[i]! = .slice j fields) (idx : WordArg a x) :
@@ -137,10 +119,6 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
       Rule entry a (.unpack i dst) [(true,expose (a.set! i .empty) dst ks)]
   | release (h : a[i]!.localValue) : Rule entry a (.drop i) [(true,a.set! i .empty)]
   | expire : Rule entry a (.endLoans xs) [(true,vacate a xs)]
-  | narrow (h : WordArg a x) :
-      Rule entry a (.scalar d (.octetOfWord x)) [(true,a.set! d (.scalar .octet)),(false,a)]
-  | widen (h : a[i]! = .scalar .octet) :
-      Rule entry a (.scalar d (.wordOfOctet i)) [(true,a.set! d (.scalar .word))]
   | move (h : a[i]!.present = true) :
       Rule entry a (.move i d) [(true,(a.set! i .empty).set! d a[i]!)]
   | clear : Rule entry a (.clear i) [(true,a.set! i .empty)]
@@ -161,8 +139,6 @@ def classify (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a o
   | .set _ x => if h : WordArg a x then some ⟨_,.set h⟩ else none
   | .bin _ _ x y => if h : WordArg a x ∧ WordArg a y then some ⟨_,.bin h.1 h.2⟩ else none
   | .cmp _ x y => if h : WordArg a x ∧ WordArg a y then some ⟨_,.cmp h.1 h.2⟩ else none
-  | .scalar _ (.copy i) =>
-    match h : a[i]! with | .scalar _ => some ⟨_,.copy h⟩ | _ => none
   | .scalar _ (.project i ⟨true,path⟩) =>
     match h : a[i]!.fields? with
     | some fields =>
@@ -179,8 +155,9 @@ def classify (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a o
     | none => none
   | .drop i => if h : a[i]!.localValue then some ⟨_,.release h⟩ else none
   | .endLoans _ => some ⟨_,.expire⟩
-  | .scalar _ (.octetOfWord x) => if h : WordArg a x then some ⟨_,.narrow h⟩ else none
-  | .scalar _ (.wordOfOctet i) => if h : a[i]! = .scalar .octet then some ⟨_,.widen h⟩ else none
+  | .scalar _ op => match h : Scalar.result? (fun i => a[i]!.scalar?) op with
+    | some _ => some ⟨_,.scalar h⟩
+    | none => none
   | .move i _ => if h : a[i]!.present then some ⟨_,.move h⟩ else none
   | .clear _ => some ⟨_,.clear⟩
   | .unpack i dst => match h : a[i]! with
@@ -246,24 +223,22 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
   have unchanged (b : Bool) : (b,a) ∈ [(true,a),(false,a)] := by cases b <;> simp
   cases rule with
   | @set x d hx =>
-    obtain ⟨w,hw⟩ := h.word hx
+    obtain ⟨w,hw⟩ := h.scalars.word hx
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,hw,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put d ⟨.word w,rfl,True.intro⟩,.refl⟩
   | @bin x y f d hx hy =>
-    obtain ⟨u,hu⟩ := h.word hx
-    obtain ⟨v,hv⟩ := h.word hy
+    obtain ⟨u,hu⟩ := h.scalars.word hx
+    obtain ⟨v,hv⟩ := h.scalars.word hy
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,hu,hv,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put d ⟨.word (f.eval u v),rfl,True.intro⟩,.refl⟩
   | @cmp x y f hx hy =>
-    obtain ⟨u,hu⟩ := h.word hx
-    obtain ⟨v,hv⟩ := h.word hy
+    obtain ⟨u,hu⟩ := h.scalars.word hx
+    obtain ⟨v,hv⟩ := h.scalars.word hy
     exact ⟨⟨f.eval u v,s,m⟩,a,by simp [runOp,hu,hv,bind,Except.bind,pure,Except.pure],unchanged _,h,.refl⟩
-  | @copy i d k kind =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,loc,ok⟩ := cell
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,read loc,bind,Except.bind,pure,Except.pure] <;> rfl,
-      List.mem_cons_self,h.put d ⟨v,rfl,ok⟩,.refl⟩
+  | @scalar op k d kind =>
+    rcases h.scalars.execute (d := d) (m := m) (policy := policy) kind with ⟨v,run,ok⟩ | refused
+    · exact ⟨_,_,run,List.mem_cons_self,h.put d ⟨v,rfl,ok⟩,.refl⟩
+    · exact ⟨_,a,refused,by simp,h,.refl⟩
   | project kind readable =>
     obtain ⟨_,loc,shape⟩ := h.target kind
     obtain ⟨value,loaded,ok⟩ := descend (target loc) (shape _ _ readable)
@@ -274,7 +249,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     have cell := h.slot i
     rw [kind] at cell
     obtain ⟨xs,lo,hi,root,same,elements⟩ := cell
-    obtain ⟨n,hn⟩ := h.word idx
+    obtain ⟨n,hn⟩ := h.scalars.word idx
     have atSlot := read (same.trans root)
     cases found : (xs.toSubarray lo hi)[n.toNat]? with
     | none =>
@@ -291,7 +266,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,Entry.target loc,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put _ ⟨v,rfl,Entry.Data.canRead valid⟩,.refl⟩
   | create shape =>
-    obtain ⟨vs,loc,typed⟩ := h.fields shape
+    obtain ⟨vs,loc,typed⟩ := Entry.Values.collect shape h.scalars
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,(h.vacate _).put _ ⟨vs,rfl,typed⟩,.refl⟩
   | @openProduct i _ _ shape _ =>
@@ -300,21 +275,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     obtain ⟨vs,loc,typed⟩ := cell
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,read loc,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,(h.put i (cell := .empty) rfl).expose typed _,.refl⟩
-  | narrow arg =>
-    obtain ⟨w,hw⟩ := h.word arg
-    by_cases ok : w.toNat < 256
-    · exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure] <;> rfl,
-        List.mem_cons_self,h.put _ ⟨.octet w.toUInt8,rfl,True.intro⟩,.refl⟩
-    · exact ⟨⟨false,s,m⟩,a,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
   | expire => exact ⟨_,_,rfl,List.mem_cons_self,h.vacate _,.refl⟩
-  | @widen i d kind =>
-    have cell := h.slot i
-    rw [kind] at cell
-    obtain ⟨v,loc,ok⟩ := cell
-    cases v <;> try contradiction
-    rename_i n
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,read loc,bind,Except.bind,pure,Except.pure] <;> rfl,
-      List.mem_cons_self,h.put d ⟨.word n.toUInt64,rfl,True.intro⟩,.refl⟩
   | @move i d live =>
     obtain ⟨v,loc⟩ := Option.isSome_iff_exists.mp ((Cell.occupation (h.slot i)).trans live)
     have atInput := h.slot i
@@ -340,22 +301,22 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
       List.mem_cons_self,h.put d ⟨.word n.toUInt64,rfl,True.intro⟩,.refl⟩
   | @words i x d j kind idx =>
     obtain ⟨v,_,hv,_⟩ := h.words kind
-    obtain ⟨n,hn⟩ := h.word idx
+    obtain ⟨n,hn⟩ := h.scalars.word idx
     cases atIndex : v[n.toNat]? with
     | none => exact ⟨⟨false,s,m⟩,a,by simp [runOp,hv,hn,atIndex,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     | some value => exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,atIndex,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word value,rfl,True.intro⟩,.refl⟩
   | @load i j x d l kind idx =>
     obtain ⟨v,_,hv⟩ := h.view kind
-    obtain ⟨n,hn⟩ := h.word idx
+    obtain ⟨n,hn⟩ := h.scalars.word idx
     by_cases bad : n.toNat + l.bytes > v.length
     · exact ⟨⟨false,s,m⟩,a,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     · exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word (v.wordAt m n.toNat l),rfl,True.intro⟩,.refl⟩
   | @store i j x y l kind right idx val =>
     obtain ⟨v,desc,hv⟩ := h.view (i := i) (root := j) (by rw [kind]; rfl)
-    obtain ⟨_,hx⟩ := h.word idx
-    obtain ⟨_,hy⟩ := h.word val
+    obtain ⟨_,hx⟩ := h.scalars.word idx
+    obtain ⟨_,hy⟩ := h.scalars.word val
     obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv (held j v desc) hx hy
     exact ⟨_,a,ran,unchanged _,h,.write kind right desc allowed⟩
 

@@ -360,7 +360,8 @@ pub fn enclosing() -> n !{spawn}
 
 def joined_workers():
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
-    for name in ("outcomes", "sum_byte", "sum_point"):
+    assert jobs["split_marks"]["interleaving"]["status"] == "proved", jobs["split_marks"]
+    for name in ("outcomes", "sum_byte", "sum_point", "joined_steps"):
         assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]

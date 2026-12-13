@@ -223,31 +223,17 @@ private def Shape.scalar? : Shape → Option Scalar
   | .value (.scalar k) => some k
   | _ => none
 
-def word (a : Shapes) : Arg → Bool
-  | .lit _ => true
-  | .reg i => a[i]! == .value (.scalar .word)
+def word (a : Shapes) (x : Arg) := Scalar.operand (fun i => a[i]!.scalar?) x == some .word
 
 private def cleared (a : Shapes) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
 
 private theorem Fit.clear (h : Fit o a s) (xs : List Nat) : Fit o (cleared a xs) (moveArgs s xs) :=
   SlotRelation.clear h xs Shape.empty none rfl
 
-theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v := by
-  cases x with
-  | lit v => exact ⟨v,rfl⟩
-  | reg i =>
-    have ok := h.slot i
-    rw [show a[i]! = _ from eq_of_beq valid] at ok
-    obtain ⟨v,found,typed⟩ := ok
-    cases v <;> try contradiction
-    rename_i n
-    exact ⟨n,by simp [readArg,liveAt_iff.mpr found,bind,Except.bind,pure,Except.pure]⟩
-
-private theorem Fit.fields {xs : List Nat} (h : Fit o a s) (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
-    ∃ vs, xs.mapM (liveAt s) = .ok vs ∧ Values ks vs := by
-  apply Values.collect valid
+private theorem Fit.scalars (h : Fit o a s) : Scalar.Readable (fun i => a[i]!.scalar?) s := by
   intro i k head
   have value := h.slot i
+  change a[i]!.scalar? = some k at head
   have held : a[i]! = .value (.scalar k) := by
     unfold Shape.scalar? at head
     split at head <;> cases head
@@ -256,6 +242,9 @@ private theorem Fit.fields {xs : List Nat} (h : Fit o a s) (valid : xs.mapM (fun
   obtain ⟨x,seen,typed⟩ := value
   exact ⟨x,liveAt_iff.mpr seen,typed⟩
 
+theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v :=
+  h.scalars.word (eq_of_beq valid)
+
 /-- Straight-line caller instructions before a first dispatch. Refusable
     conversions keep the unmodified frame on their early exit. -/
 inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
@@ -263,9 +252,8 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
   | bin (left : word a x) (right : word a y) :
       Setup a (.bin op d x y) (a.set! d (.value (.scalar .word))) false
   | length (kind : a[i]! = .bytes j w) : Setup a (.len d i) (a.set! d (.value (.scalar .word))) false
-  | octet (arg : word a x) :
-      Setup a (.scalar d (.octetOfWord x)) (a.set! d (.value (.scalar .octet))) (ScalarInstr.canTakeFailure (.octetOfWord x))
-  | copy (found : a[i]! = .value (.scalar k)) : Setup a (.scalar d (.copy i)) (a.set! d (.value (.scalar k))) false
+  | scalar (kind : Scalar.result? (fun i => a[i]!.scalar?) op = some k) :
+      Setup a (.scalar d op) (a.set! d (.value (.scalar k))) (ScalarInstr.canTakeFailure op)
   | borrow (found : a[i]! = .value t) : Setup a (.borrow d i ⟨false,[]⟩) (a.set! d (.reference t)) false
   | pack (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
       Setup a (.pack d xs) ((cleared a xs).set! d (.value (.product ks))) false
@@ -276,13 +264,9 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
   | .len d i => match h : a[i]! with
     | .bytes .. => some ⟨(a.set! d (.value (.scalar .word)),false),.length h⟩
     | _ => none
-  | .scalar d (.octetOfWord x) =>
-    if h : word a x then
-      some ⟨(a.set! d (.value (.scalar .octet)), ScalarInstr.canTakeFailure (.octetOfWord x)), .octet h⟩
-    else none
-  | .scalar d (.copy i) => match h : a[i]! with
-    | .value (.scalar k) => some ⟨(a.set! d (.value (.scalar k)),false),.copy h⟩
-    | _ => none
+  | .scalar d op => match h : Scalar.result? (fun i => a[i]!.scalar?) op with
+    | some k => some ⟨(a.set! d (.value (.scalar k)),ScalarInstr.canTakeFailure op),.scalar h⟩
+    | none => none
   | .borrow d i ⟨false,[]⟩ => match h : a[i]! with
     | .value t => some ⟨(a.set! d (.reference t),false),.borrow h⟩
     | _ => none
@@ -310,26 +294,17 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     obtain ⟨v,hv,_⟩ := cell
     exact .inl ⟨_,by simp [runOp,readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put _ ⟨.word v.length.toUInt64,rfl,True.intro⟩⟩
-  | @octet x d arg =>
-    obtain ⟨w,hw⟩ := h.word arg
-    by_cases ok : w.toNat < 256
-    · exact .inl ⟨_,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure] <;> rfl,
-        h.put _ ⟨.octet w.toUInt8,rfl,True.intro⟩⟩
-    · have refused : runOp policy s m (.scalar d (.octetOfWord x)) = .ok ⟨false,s,m⟩ := by
-        simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure]
-      exact .inr ⟨(runOp_outcome refused).resolve_left (by simp), refused⟩
-  | @copy i _ _ found =>
-    have item := h.slot i
-    rw [found] at item
-    obtain ⟨x,held,ok⟩ := item
-    exact .inl ⟨_,by simp [runOp,scalarResult,liveAt_iff.mpr held,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
+  | @scalar op k d kind =>
+    rcases h.scalars.execute (d := d) (m := m) (policy := policy) kind with ⟨v,run,ok⟩ | refused
+    · exact .inl ⟨_,run,h.put d ⟨v,rfl,ok⟩⟩
+    · exact .inr ⟨(runOp_outcome refused).resolve_left (by simp),refused⟩
   | @borrow i _ _ found =>
     have item := h.slot i
     rw [found] at item
     obtain ⟨x,held,ok⟩ := item
     exact .inl ⟨_,by simp [runOp,target (liveAt_iff.mpr held),bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
   | pack valid =>
-    obtain ⟨vs,read,typed⟩ := h.fields valid
+    obtain ⟨vs,read,typed⟩ := Values.collect valid h.scalars
     exact .inl ⟨_,by simp [runOp,read,bind,Except.bind,pure,Except.pure] <;> rfl,(h.clear _).put _ ⟨.record vs,rfl,typed⟩⟩
 
 end Vive.Core.Reference.Interleaving.Entry
