@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-imports std/bitmap
+import std.bitmap (bitmap_exchange)
 places: word
 
-struct Key shard generation:word
-struct Job key:Key cost:word
+pub record Key repr C shard generation:word derive copy forget
+pub record Job repr C key:Key cost:word derive copy forget
 
-fn collect jobs:Job[] wanted:&Key edit hits:mutview<word> -> total ! total
+pub fn collect jobs:Job[] wanted:&Key edit hits:mutview<word> -> total ! total
   total = 0
   for i, place job in jobs where job.key == wanted
-    if !bitmap_exchange(edit hits, i, 1)? then total += job.cost
+    if bitmap_exchange(edit hits, i, 1)? == 0 then total += job.cost
 
-fn demo() =>
-  let jobs:Job[65] = ..0
+pub fn demo():word
+  jobs:Job[65] := ..0
   target := Key(2 7)
   jobs[0] = Job(target 8)
   jobs[63] = Job(target 10)
