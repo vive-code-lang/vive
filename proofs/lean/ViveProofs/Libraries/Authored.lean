@@ -492,7 +492,7 @@ The opened view can use the same scalar-boundary and substring
 theorems as borrowed bytes. `ByteCopy` also proves ordinary
 buffer copying, byte-vector copying and zero initialization,
 including the current `BufferRepeat.Zeroed` worker and its
-constant bound of 395 Reference instructions.
+constant bound of 394 Reference instructions.
 
 `TextViews.borrowed` connects UTF-8 validation to the shared
 view returned from arbitrary bytes. `TextViews.certify` also

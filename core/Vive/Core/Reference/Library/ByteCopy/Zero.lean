@@ -14,7 +14,7 @@ private theorem out (r : Request) : Mode.zero.out r=BufferRepeat.full r.count (.
   change Value.buffer r.len (pack (fun _ => 0) r.len)=_
   simp [zeros,BufferRepeat.full,BufferRepeat.buffer]
 def repeated (c : Zeroed p q) : Adapter.Implementation (spec .zero) p q where
-  cost := ⟨395,0⟩
+  cost := ⟨394,0⟩
   executes r := by
     have h := c.bounded (n:=r.count) (dst:=none) (m:=r.mem) (policy:=r.policy)
     rw [r.size] at h

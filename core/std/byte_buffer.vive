@@ -3,9 +3,8 @@ places: word
 places data:buffer<u8>
 
 # Allocate and initialize the complete range in one construction.
-pub fn byte_buffer_zeroed val size:word -> data
-  let zero:u8
-  u8.from_word zero 0 ?
+pub fn byte_buffer_zeroed size:word -> data
+  zero := u8(0)
   buffer.repeat data size zero ?
 
 pub fn byte_buffer_copy src:bytes -> data

@@ -227,14 +227,15 @@ resident while it reads the source resident.
 ## Copy bytes into a fresh buffer
 
 Import [byte_buffer.vive](byte_buffer.vive), or add `byte_buffer` to the
-standard modules in your package. Use `data = byte_buffer_copy(src)?`
+standard modules in your package. Use `data := byte_buffer_copy(src)?`
 for a whole byte view. To copy a window, write
-`byte_buffer_copy(src[offset,count], data)?`. The result owns its
+`data := byte_buffer_copy(src[offset,count])?`. The result owns its
 storage and has length and capacity equal to the number of bytes copied.
 It stays valid after the source loan ends.
 
-Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
-`buffer.repeat`. If you already have the bytes, copying them directly
+Use `data := byte_buffer_zeroed(size)?` to allocate and initialize
+`size` bytes with `buffer.repeat`. The function reads `size` without
+changing it. If you already have the bytes, copying them directly
 avoids initializing the buffer twice.
 
 For a large, sparsely used buffer, check the native build flags.
