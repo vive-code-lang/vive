@@ -1,0 +1,8 @@
+import "signature_provider.vive"
+signature Args(x:word=7)
+instantiate Build
+
+fn main():word
+  let total:word
+  expand Extra total
+  return total * 10 + pick()?

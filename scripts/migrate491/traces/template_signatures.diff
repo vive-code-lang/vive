@@ -1,0 +1,46 @@
+--- a/core/Vive/Surface/Frame/Logical/Header.lean
++++ b/core/Vive/Surface/Frame/Logical/Header.lean
+@@ -72,12 +72,18 @@
+ def namedBody (tail : Array Token) : Array Token :=
+   tail.modify 0 fun t => if t.text == "=>" then { t with text := "=" } else t
+ 
++private def draftSignature (path : String) (site : Token) (table : Signatures) : String :=
++  let root := table[site.text]?.bind fun ts => ts[0]?.map fun t => (t.line,t.column)
++  let binding := Lean.Json.arr #[.str path,.str site.text,Lean.toJson root]
++  "VIVE491 " ++ (Lean.Json.arr #[.str "signature_read",Lean.toJson (path,site.line,site.column),binding]).compress
++
+ def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
+   unless tokens[i]?.any (·.text == ":") do return tokens
+   let site := tokens[i+1]!
+   let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
+   if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
+     failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
++  dbg_trace (draftSignature path site table)
+   return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2) tokens.size)
+ 
+ namespace InputGroup
+@@ -100,6 +106,7 @@
+   let some sig := groupTokens? table defaults name | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+   unless eligible sig do
+     failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
++  dbg_trace (draftSignature path name table)
+   return sig
+ 
+ /-- Splice whole input groups. The closing parenthesis and everything
+--- a/core/Vive/Surface/Frame/Family/Named.lean
++++ b/core/Vive/Surface/Frame/Family/Named.lean
+@@ -95,7 +95,13 @@
+       (Logical.readTypePolicy path name.line (Substitution.text row.trim bindings)).toOption.map Prod.fst
+     let site := Lean.Json.arr #[Lean.toJson name.line, Lean.toJson col, Lean.toJson m.text, Lean.toJson ty?]
+     dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "policies", Lean.toJson path, site]).compress)
+-  return bound name.text family args origin mode families
++  let u := bound name.text family args origin mode families
++  unless statements do
++    let (owner,header,_) := family.declarationSite
++    let path := (origin.bind (·.file)).getD (← get).path
++    let use := Lean.toJson (name.line,owner,header,u.bindings.toList)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "family_use",.str path,use]).compress)
++  return u
+ 
+ def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
+   readLine (call families statements) path line number

@@ -1,7 +1,7 @@
 """Expose the places and syntax shared by checked draft fragment expansions."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from itertools import groupby
+from itertools import chain, groupby
 from pathlib import Path
 import re
 
@@ -51,7 +51,8 @@ def _expose(fragment, src, row, rows, gaps):
     for name in sorted(fragment.conflicts):
         src.review(row[0].start, f"the draft selected the caller's place {name}. "
                    f"Rename the fragment input {name} and pass the caller's place separately.")
-    first = next(i for i, t in enumerate(row) if t.text == "fragment") + 2
+    first = next(i for i, t in enumerate(row) if t.text in ("fragment", "family")) + 2
+    family = row[first - 2].text == "family"
     end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
     if fragment.scratch:
         has_locals = end < len(row) and [t.text for t in row[end+1:]] != [".."]
@@ -67,7 +68,7 @@ def _expose(fragment, src, row, rows, gaps):
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
-    inputs = [("syntax " if name in fragment.syntax else "place ") + name for name in names]
+    inputs = names if family else [("syntax " if n in fragment.syntax else "place ") + n for n in names]
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
@@ -75,8 +76,8 @@ def _expose(fragment, src, row, rows, gaps):
             last = args[-2] if args[-1].text == ")" else args[-1]
             if last.column == gaps[site]:
                 continue
-        first = 2 if args[0].text == "expand" else 1
-        insert_inputs(caller, args, first, names if front or site in gaps else [".."], front)
+        first = {"expand": 2, "instantiate": 2, "defaults": 3}.get(args[0].text, 1)
+        insert_inputs(caller, args, first, names if family or front or site in gaps else [".."], front)
 
 
 def operands(op):
@@ -199,7 +200,8 @@ def _syntax_reads(files, owner, words):
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
-        for call, (provider, (line, bindings)) in src.trace("fragment_use"):
+        uses = chain(src.trace("fragment_use"), src.trace("family_use"))
+        for call, (provider, (line, bindings)) in uses:
             path = Path(src.locate(provider))
             if path not in files:
                 continue
@@ -212,7 +214,7 @@ def rewrite(files, sdk=()):
     if not fragments:
         return
 
-    rows, owner, words, gaps = {}, {}, {}, {}
+    rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
     for src in files.values():
         active = None
@@ -221,9 +223,12 @@ def rewrite(files, sdk=()):
             site = f"{src.path}:{line}"
             rows[site] = src, row
             if active and row[0].column > margin:
-                owner[site] = active
                 labels = [t.text for t in row]
                 words[site] = set(labels)
+                if family:
+                    families[site] = active
+                    continue
+                owner[site] = active
                 editor = labels[0] == "edit" and "->" in labels
                 if len(labels) == 2 and labels[1] == ":":
                     active.labels[labels[0]] = row[0]
@@ -237,8 +242,9 @@ def rewrite(files, sdk=()):
                             typed = i+1 < end and row[i+1].text == ":"
                             active.declared[name] = token if typed else None
                             active.bound.add(name)
-            elif site in fragments and any(t.text == "fragment" for t in row[:2]):
+            elif site in fragments and any(t.text in ("fragment", "family") for t in row[:2]):
                 active, margin = fragments[site], row[0].column
+                family = any(t.text == "family" for t in row[:2])
             else:
                 active = None
         for line, col, _, required, optional in src.trace("template_ranges"):
@@ -283,12 +289,27 @@ def rewrite(files, sdk=()):
                     fragment.observe(outer, called, words[site], forwarded[site])
 
     _syntax_reads(files, owner, words)
+    for src in files.values():
+        for pos, (path, name, declaration) in src.trace("signature_read"):
+            line, _ = src.position(pos)
+            site = f"{src.path}:{line}"
+            template = owner.get(site) or families.get(site)
+            if not template or name not in words[site]:
+                continue
+            # Local contracts retain their declaration site. Imported groups
+            # come from the file in which the draft expanded the template.
+            scope, start = (src.authored(path, *declaration)[:2] if declaration
+                            else (Path(src.locate(path)), 0))
+            if scope != src.path or start > line:
+                template.share({name})
     _locals(files, fragments.values(), owner)
     # A nested call also needs any caller bindings forwarded implicitly.
     pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
         for site in inner.callers:
+            if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], inner.inputs):
+                pending.append(family)
             if (outer := owner.get(site)) and outer.observe(
                     inner.slots, inner.syntax, words[site], forwarded[site] | inner.inputs):
                 pending.append(outer)

@@ -242,9 +242,9 @@ def observe_project(path: Path, draft: Path, features=()):
             continue
         if home.is_relative_to(draft):
             continue
-        if name == "fragment_use":
+        if name in ("fragment_use", "family_use"):
             payload[1][0] = locate(payload[1][0], home)
-        if name == "syntax_read":
+        if name in ("syntax_read", "signature_read"):
             payload[0] = locate(payload[0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
