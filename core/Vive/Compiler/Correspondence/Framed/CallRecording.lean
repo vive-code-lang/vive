@@ -134,10 +134,15 @@ theorem window_recorded {op : Operation} {ctx : Context}
     (source : op.windows? = some terms)
     (explicit : op.invokes = true)
     (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
+    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ ctx.targetAt op.callee = .ok p.target ∧ p.args.written = terms := by
   rw [perform_run] at read_
   unfold performIn at read_
-  simp [explicit,source] at read_
-  exact invoke_window source read_
+  simp only [explicit,↓reduceIte,bind_pure] at read_
+  cases hit : ctx.targetAt op.callee with
+  | error msg => rw [hit] at read_; contradiction
+  | ok target =>
+    rw [hit] at read_
+    obtain ⟨p,member,op_,rfl,args⟩ := invoke_window source read_
+    exact ⟨p,member,op_,rfl,args⟩
 
 end Vive.Compiler.Correspondence.Framed

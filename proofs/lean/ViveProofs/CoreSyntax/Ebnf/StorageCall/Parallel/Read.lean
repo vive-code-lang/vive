@@ -13,22 +13,22 @@ open Vive.Core.Result (bind_ok)
 open Header (Split splitClause_iff)
 namespace Parallel
 
-private def read (resolve : Resolve) (params : List String) (ln : Line) (content : Instruction) : Result Line :=
-  let row := {ln with content}
-  match content with
+private def read (resolve : Resolve) (params : List String) (ln : Line) (x : Instruction × Nat) : Result Line :=
+  let row := {ln.forTarget (if x.2 < 2 then 0 else 1) with content := x.1}
+  match x.1 with
   | .invoke call => resolveCall resolve params row call.target
   | _ => .ok row
 
 private theorem read_iff : read resolve params ln ws = .ok row ↔ Resolved resolve params ln ws row := by
-  unfold read Resolved
-  split
-  · exact Children.resolve_iff
-  · simp [eq_comm]
+  obtain ⟨ins,i⟩ := ws
+  cases ins
+  case invoke => exact Children.resolve_iff
+  all_goals simp [read,Resolved,eq_comm]
 
 private theorem materialized (h : Layout args w) :
     appendParallel resolve p ln args =
       let q := plan p ln w
-      (do return q.emitted (← (q.steps ln.totalFork).mapM (read resolve q.proc.params ln))) := by
+      (do return q.emitted (← (q.steps ln.totalFork).zipIdx.mapM (read resolve q.proc.params ln))) := by
   obtain ⟨_,left,right⟩ := h
   unfold appendParallel
   rw [splitClause_iff.mpr left]
@@ -62,7 +62,7 @@ theorem append_iff : appendParallel resolve p ln args = .ok q ↔ ∃ w, Layout 
   · rintro ⟨_,lay,h⟩
     exact (result_iff lay).mpr h
 
-private theorem Resolved.content (h : Resolved resolve params ln ws row) : row.content = ws := by
+private theorem Resolved.content (h : Resolved resolve params ln ws row) : row.content = ws.1 := by
   unfold Resolved at h
   dsimp only at h
   split at h
@@ -72,12 +72,12 @@ private theorem Resolved.content (h : Resolved resolve params ln ws row) : row.c
 theorem Produced.content (h : Produced resolve ln p out) :
     out.body.toList.map Line.content = p.proc.body.toList.map Line.content ++ p.steps ln.totalFork ∧
       out.labels = p.labels.reverse ++ p.proc.labels := by
-  have route {ws rows} (r : Types.Each (Resolved resolve p.proc.params ln) ws rows) : rows.map Line.content = ws := by
+  have route {ws rows} (r : Types.Each (Resolved resolve p.proc.params ln) ws rows) : rows.map Line.content = ws.map Prod.fst := by
     induction r with
     | nil => rfl
-    | cons head _ ih => rw [List.map_cons,Resolved.content head,ih]
+    | cons head _ ih => rw [List.map_cons,Resolved.content head,ih,List.map_cons]
   obtain ⟨_,ready,rfl⟩ := h
-  simp [Plan.emitted,route ready]
+  simp [Plan.emitted,route ready,List.zipIdx_map_fst]
 
 theorem Produced.words (h : Produced resolve ln p out) :
     out.body.toList.map Line.words = p.proc.body.toList.map Line.words ++ p.routes ln.totalFork ∧

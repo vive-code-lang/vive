@@ -65,7 +65,7 @@ deriving instance ToJson, FromJson for Core.Effects.Flow
 
 instance : ToJson Core.Line where
   toJson x := Json.mkObj <|
-    Json.opt "issuedIn" x.issuedIn ++
+    (if x.issuers.isEmpty then [] else [("issuers",toJson x.issuers)]) ++
     Json.opt "resolvedCall" x.resolvedCall ++
     Json.opt "literalTable" x.literalTable ++
     Json.opt "grantCut" x.grantCut ++
@@ -83,7 +83,7 @@ instance : FromJson Core.Line where
       content := .text (← j.getObjValAs? (List String) "words"),
       keySnapshot := (← j.getObjValAs? (Option Bool) "keySnapshot").getD false,
       requiresSpawn := (← j.getObjValAs? (Option Bool) "requiresSpawn").getD false,
-      issuedIn := ← j.getObjValAs? _ "issuedIn",
+      issuers := (← j.getObjValAs? (Option (Array (Option String))) "issuers").getD #[],
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",

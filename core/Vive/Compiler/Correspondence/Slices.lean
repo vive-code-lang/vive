@@ -74,7 +74,7 @@ private def Projection.authored (p : Projection) (line : Line) : Line := Id.run 
   let content := match line.content with
     | .invoke c => .invoke {c with target := name}
     | _ => Vive.Source.Instruction.ofWords (op :: name :: args)
-  return {line with content, issuedIn := some d.origin}
+  return {line with content, issuers := #[some d.origin]}
 
 def Projection.specialize (p : Projection) (types : List Ty) :=
   Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
@@ -101,7 +101,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     let "call" :: target :: args := line.words | return line
     let callee ← p.scope.resolveAt d.layoutSite line.issuedIn (Vive.Source.Targets.name target)
     let ts := instantiate (line.resolvedCall.getD [])
-    return {line with issuedIn := none, content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
+    return {line with issuers := #[], content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 
 end Vive.Compiler.Correspondence.Slices

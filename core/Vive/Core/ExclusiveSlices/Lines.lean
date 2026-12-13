@@ -82,7 +82,7 @@ def forward (get : String → Result Child) (root target : String) (caller calle
     | _, _ => throw s!"exclusive children of '{inv.target}' must come from one split or a live child parameter"
   let effectLimit ← line.effectLimit.mapM fun ps => ps.filterMapM (physicalPermit? cs.length)
   let binding := {inv.binding with operands := some lowered}
-  return {line with issuedIn := none, content := .invoke {inv with target, binding}, effectLimit}
+  return {line with issuers := #[], content := .invoke {inv with target, binding}, effectLimit}
 
 /-- Both pair operations can lend from the backing owner or a live child. -/
 inductive PairKind where
@@ -115,7 +115,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     let (name,_) ← nameArg target
     let callee ← scope.resolveAt d.layoutSite line.issuedIn name
     let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
-    let line := {line with issuedIn := none}
+    let line := {line with issuers := #[]}
     if kind != .child then
       return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
     let c ← get parent
@@ -158,7 +158,7 @@ where
       return line
     -- The authored target is resolved. The fresh worker can be a package alias.
     let some kind := pair | forward get n.root (calleeName target internal) d callee line
-    let line := {line with issuedIn := none}
+    let line := {line with issuers := #[]}
     match kind, children callee, args with
     | .split, [_,_], parent :: rest@(_ :: _)
     | .ranges, [_,_], parent :: rest@(_ :: _ :: _ :: _ :: _) =>

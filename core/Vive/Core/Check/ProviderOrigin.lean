@@ -72,13 +72,6 @@ theorem parallel_origins (done : parallelProviders p headers = .ok q) :
   split at done <;> try {cases done; exact input}
   obtain ⟨_,base,done⟩ := bind_ok done
   obtain ⟨scope,extended,done⟩ := bind_ok done
-  have selected (origin n) (callee : Proc) (found : (scope.resolve origin n).toOption = some callee) :
-      ∃ d ∈ p.procs ++ headers, callee = {d with name := callee.name} := by
-    cases hit : scope.resolve origin n <;> simp [hit, Except.toOption] at found
-    cases found
-    cases (ProcedureScope.resolve_iff base extended).mp hit with
-    | here local_ => exact ⟨_,List.mem_append_left _ local_.1,ProcedureScope.installed_shape base local_.1⟩
-    | exported _ public_ => exact ⟨_,public_.1,rfl⟩
   obtain ⟨⟨names, old, extra⟩, loop, done⟩ := bind_ok done
   cases done
   rw [Array.toList_append]
@@ -108,7 +101,7 @@ theorem parallel_origins (done : parallelProviders p headers = .ok q) :
     split at step <;> try {cases step; exact inv}
     rename_i native
     have replace_ (name) : Retargeted (retargetWorker name d.body[n]!) := .call _ (by assumption)
-    obtain ⟨d, member, shape⟩ := selected _ _ _ found
+    obtain ⟨d, member, shape⟩ := ProcedureScope.resolveAt_shape base extended found
     have size (l) : (state.1.set! n l).size = state.1.size := by simp [Array.set!_eq_setIfInBounds]
     split at step
     · cases step; exact ⟨inv.1.update (replace_ _),(size _).trans inv.2.1,inv.2.2⟩

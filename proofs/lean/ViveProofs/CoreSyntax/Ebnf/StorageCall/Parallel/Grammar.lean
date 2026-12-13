@@ -17,7 +17,7 @@ open Header (Split splitClause_iff)
 namespace Parallel
 open Forms (Linked Inputs)
 
-private theorem Resolved.target (linked : Linked g) (ok : Resolved resolve params ln (.invoke ⟨name,binding,edge⟩) row) :
+private theorem Resolved.target (linked : Linked g) (ok : Resolved resolve params ln (.invoke ⟨name,binding,edge⟩,i) row) :
     Written g Forms.target [name] := by
   obtain ⟨_,⟨_,_,target,_⟩,_⟩ := ok
   exact linked.target target

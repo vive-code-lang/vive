@@ -59,13 +59,14 @@ theorem appendParallel_emits (h : appendParallel resolve p line args = .ok q) : 
   have after := parallelInputs_emits (parallelInputs p [] xs line).1 xs ys line
   have sites : ∀ row ∈ lines.toArray.toList, Stamp line row := by
     intro row mem
-    obtain ⟨ins,heads,run⟩ := ((Linked.mapped _ _ mapped).2 row).mp mem
+    obtain ⟨⟨ins,i⟩,heads,run⟩ := ((Linked.mapped _ _ mapped).2 row).mp mem
+    have heads := List.fst_mem_of_mem_zipIdx heads
     have ne : ins.words ≠ ["fault"] := by
       simp only [List.mem_cons,List.not_mem_nil,or_false] at heads
       rcases heads with rfl | rfl | rfl | rfl
       · exact different "parallel dispatch" (by decide)
       all_goals exact different "call" (by decide)
-    have stamp : Stamp line {line with content := ins} := .generated rfl ne
+    have stamp : Stamp line {line.forTarget (if i < 2 then 0 else 1) with content := ins} := .generated rfl ne
     split at run
     · exact stamp.trans (resolve_stamp run)
     · cases run; exact stamp

@@ -88,6 +88,60 @@ pub fn plus(x:word):word => enabled()? +% x
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
+def typed_worker_origins(work):
+    (work / "middle.vive").write_text("""fn right(x:word):word => x +% 2
+pub fragment Join(syntax callback, place input)
+  let a b:word
+  invoke parallel right(input, a) | callback(input, b)?
+  return a +% b
+""")
+    (work / "firm.vive").write_text("""import middle
+method operation<T> in x:word y?:word ok = y err =
+fn right(x:word):word => x +% 1
+extern c threadsafe fn trusted(x:word):word = increment
+pub family Both Key callback
+  pub fn leaf(x:word):word !{spawn}
+    invoke parallel trusted(x,a) | callback(x,b)?
+    return a +% b
+  bind operation<Key> callback
+  pub fn picked(x:word):word => operation<Key>(x)?
+  pub fn paired(x:word):word !{spawn}
+    invoke parallel right(x,a) | callback(x,b)?
+    return a +% b
+  pub fn serial(x:word):word
+    invoke right(x,a)?
+    invoke callback(x,b)?
+    return a +% b
+  pub fn crossed(x:word):word !{spawn}
+    expand middle.Join(right,x)
+  pub proc indexed in x:word y ok x:word y:word err -
+    dispatch x in callback right callback with x y -> done failed missed
+  done:
+    return ok
+  failed:
+    return err
+  missed:
+    set y 999
+    return ok
+  end
+""")
+    (work / "ordered.vive").write_text("""import firm (Both)
+method operation<T> in x:word y?:word ok = y err =
+fn right(x:word):word => x +% 17
+pub record Box data:word derive copy forget
+instantiate Both Box right
+""")
+    client = work / "ordered.vive"
+    for entry, expected in [("paired", 102), ("crossed", 87), ("serial", 102)]:
+        run_native_and_reference(work, client, entry, [(42, expected)])
+    for entry in ("paired", "crossed", "serial", "leaf"):
+        report = subprocess.check_output([BIN / "vive", "coverage", client, entry])
+        proof = json.loads(report)["exports"][0]["proofs"]["sourceFramed"]
+        assert proof["status"] == "proved", proof["firstUnsupported"]
+    run_native_and_reference(work, client, "indexed", [(0, 17), (1, 2), (2, 19), (3, 999)])
+    run_native_and_reference(work, client, "picked", [(42, 59)])
+
+
 def typed_linked_names(work):
     (work / "firm.vive").write_text("""type Secret = u16
 record Inner raw:word derive copy forget
@@ -800,6 +854,7 @@ if __name__ == '__main__':
         indexed_imports(work)
         value_imports(work)
         selected_providers(work)
+        typed_worker_origins(work)
         typed_linked_names(work)
         typed_path_scopes(work)
         typed_template_paths(work)

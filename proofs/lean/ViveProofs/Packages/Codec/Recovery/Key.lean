@@ -11,9 +11,14 @@ open scoped Vive.Compiler.Package.WordCodec
 private theorem plain_row (l : Line) : readRow (InputKey.line l) = .ok (text l) := by
   unfold InputKey.line
   split
-  · rename_i row
-    change (do return {location := "", content := .text (← fromJson? (toJson row.words)) : Line}) = _
-    rw [Roundtrip.restored]; rfl
+  · rename_i row grants
+    split
+    · rename_i empty
+      have no : grants = #[] := Array.isEmpty_iff.mp empty
+      subst grants
+      change (do return {location := "", content := .text (← fromJson? (toJson row.words)) : Line}) = _
+      rw [Roundtrip.restored]; rfl
+    · exact read_text _
   · exact read_text l
 
 private theorem plain_slot (s : Slot) : readSlot (InputKey.slot s) = .ok s := by

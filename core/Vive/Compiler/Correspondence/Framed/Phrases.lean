@@ -43,11 +43,13 @@ def rangeFields (scope? : Option RangeScope) (fields : List String) : List Strin
 
 structure Operation where
   policy : Frame.CallPrefix
-  target : String
+  callee : Token
   operands : List String
   selections? : Option (List Frame.CallOperand)
   range? : Option RangeScope := none
   first? : Option Token := none
+
+def Operation.target (op : Operation) := op.callee.text
 
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
@@ -97,7 +99,7 @@ structure SyntaxContext where
   fieldNames : Surface.NamedPlaces := {}
   exits : Frame.LogicalExits
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
-  callable? : String → Option Frame.Callable := fun _ => none
+  callable? : Token → Option Frame.Callable := fun _ => none
   views : Frame.Callables.InputViews := {}
   enclosingExit? : Option Frame.LogicalExits := none
 
@@ -233,9 +235,9 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
   if policy matches .primitive then
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
-    return ⟨policy,target.text,args,none,rangeScope? ctx.views.calls tokens,tokens.head?⟩
-  let (args, selections?) ← callArguments ctx site (ctx.callable? target.text)
-  return ⟨policy,target.text,args,selections?,none,none⟩
+    return ⟨policy,target,args,none,rangeScope? ctx.views.calls tokens,tokens.head?⟩
+  let (args, selections?) ← callArguments ctx site (ctx.callable? target)
+  return ⟨policy,target,args,selections?,none,none⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

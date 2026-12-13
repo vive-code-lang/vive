@@ -94,7 +94,8 @@ theorem read_text : Reconstruct text := by
   intro x
   unfold text
   restore_fields
-  cases h : x.keySnapshot <;> cases g : x.requiresSpawn <;> simp [read_optional,h,g] <;> rfl
+  by_cases absent : x.issuers = #[] <;> cases h : x.keySnapshot <;> cases g : x.requiresSpawn <;>
+    simp [List.lookup_cons,Roundtrip.restored,read_optional,h,g,absent] <;> rfl
 
 theorem text_stable (x : Vive.Core.Line) : text (text x) = text x := rfl
 theorem text_call {x : Vive.Core.Line} (h : x.content = Vive.Source.Instruction.ofWords ws) :

@@ -453,6 +453,6 @@ def syntaxContext : Read SyntaxContext := do
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
-    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s, none⟩
+    fun t => ((c.targetAt t).bind c.calls.lookup).toOption.join, inputViews c s, none⟩
 
 end Vive.Compiler.Correspondence.Framed

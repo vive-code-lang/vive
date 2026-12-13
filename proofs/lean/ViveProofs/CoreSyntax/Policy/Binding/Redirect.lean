@@ -49,7 +49,17 @@ theorem Rekey.direct (r : Rekey a b) (plain : Direct a) : Direct b := by
     | text eq => obtain ⟨_,prior⟩ := text key eq; exact .text prior
     | call eq => exact .call (structured eq)
 
-theorem Rekey.sameLine (r : Rekey a b) : metadata b = metadata a := by cases r <;> rfl
+/-- A redirected launch is local. Its adapter carries the exact private
+    grants, so together they reconstruct every item of source metadata. -/
+theorem redirected (key name : String) (leaf caller : Proc) (a : Line) :
+    let launch := retargetWorker key a
+    let worker := providerWorker key name leaf caller a
+    launch.issuers = #[] ∧
+      worker.body[0]?.map (fun call => metadata {launch with issuers := call.issuers}) = some (metadata a) :=
+  ⟨rfl,rfl⟩
+
+theorem Rekey.sameLine (r : Rekey a b) : metadata {b with issuers := a.issuers} = metadata a := by
+  cases r <;> rfl
 
 theorem called (ok : ln.content.call? = .ok (some inv)) : Direct ln := by
   cases h : ln.content with

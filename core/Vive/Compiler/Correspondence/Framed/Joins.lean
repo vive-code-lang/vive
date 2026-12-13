@@ -85,7 +85,7 @@ private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
     let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
     let words ← workerSlots site p.callee.target.text frame.signature frame.row
     return (⟨words,some (args,frame)⟩,next)
-  let target := resolveTarget (← read) op.target
+  let target ← liftM ((← read).targetAt op.callee)
   let args ← actuals site op target
   return (⟨workerCut target args.places,none⟩,cuts)
 

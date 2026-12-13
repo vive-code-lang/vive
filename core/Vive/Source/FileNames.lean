@@ -83,6 +83,22 @@ def privateTarget? (calls : Surface.Frame.Callables) (name : String) : Option (S
   let worker := id.takeWhile (· != '@')
   return (worker,id.drop (worker.length+1))
 
+/-- Keep empty positions in an issued row. Its operands can have
+    the same spelling while denoting different private workers. -/
+def grants (calls : Surface.Frame.Callables) (targets : List String) :=
+  let files := targets.map fun n => (privateTarget? calls n).map Prod.snd
+  if files.any Option.isSome then files.toArray else #[]
+
+/-- Record grants before the linked operands lose their private identities. -/
+def issuedRows (calls : Surface.Frame.Callables) (d : Declaration) := Id.run do
+  let mut callSites := d.callSites
+  unless calls.privateCalls.isEmpty && calls.tables.privateOrigins.isEmpty do
+    let rows := if d.words.head? == some "bind" then #[{d.header with content := .text d.words}] else d.body
+    for h : i in [:rows.size] do
+      let files := grants calls (Targets.ofInstruction rows[i].content)
+      unless files.isEmpty do callSites := callSites.push (i,files)
+  return callSites
+
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
@@ -105,17 +121,8 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
       | ty => ty
     let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     return {d with header := {d.header with content := .text words},tableType?,sourceName?}
+  let callSites := issuedRows calls d
   let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
-  let mut callSites := d.callSites
-  unless calls.privateCalls.isEmpty && calls.tables.privateOrigins.isEmpty do
-    if d.words.head? == some "bind" then
-      for i in Targets.indices d.words do
-        let some operand := d.words[i]? | continue
-        let some (_,file) := privateTarget? calls (Targets.name operand) | continue
-        callSites := callSites.push (i,file)
-    for h : i in [0:d.body.size] do
-      let some (_,file) := (Targets.ofInstruction d.body[i].content).findSome? (privateTarget? calls) | continue
-      callSites := callSites.push (i,file)
   let d := {d with callSites}
   let body ← d.body.mapM rename
   if let some p ← d.procedure? then

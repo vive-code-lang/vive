@@ -22,11 +22,11 @@ def labels (pc : Nat) : Vive.Source.Dispatch.Transfer → String × String × St
   | .tail bad => (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
 
 /-- Read the targets and continuations of a dispatch. Targets are
-    resolved in the caller's scope and must share one frame. -/
+    resolved at their own sites and must share one frame. -/
 def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
     Result (Array (Block line.location)) := do
   let some request ← Vive.Source.Dispatch.parse? line.words | return #[]
-  let original ← scope.resolveCall p.layoutSite request.first
+  let original ← scope.resolveAt p.layoutSite line.issuedIn request.first
   let arms := request.targets
   let (ok,no,bad) := labels pc request.transfer
   let binding := request.transfer.binding
@@ -34,12 +34,13 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
   let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
   let mut blocks := #[]
   for (target,i) in arms.zipIdx do
-    let callee ← scope.resolveCall p.layoutSite target
+    let row := line.forTarget i
+    let callee ← scope.resolveAt p.layoutSite row.issuedIn target
     unless Methods.sameFrame original [] callee do throw ("dispatch target " ++ Methods.frameMismatch original [] callee)
     let arm := s!"dispatch {pc} arm {i}"
     let next := if i+1 == arms.length then bad else name (i+1)
     let test := {line with content := ["eq",request.tag,toString i,"->",arm,next]}
-    let call := {line with content := .invoke ⟨target,binding,.branch ok no⟩, grantCut := ← cut, tailCall := request.transfer.isTail}
+    let call := {row with content := .invoke ⟨target,binding,.branch ok no⟩, grantCut := ← cut, tailCall := request.transfer.isTail}
     blocks := (blocks.push ⟨name i,test,rfl⟩).push ⟨arm,call,rfl⟩
   if request.transfer.isTail then
     blocks := blocks.push ⟨ok,{line with content := ["return","ok"]},rfl⟩
@@ -75,13 +76,16 @@ def providerWorker (name target : String) (callee : Proc) (caller : Proc) (line 
   let emit := fun words => ({location := line.location,content := .text words} : Line)
   let binding : Vive.Source.Call := ⟨some (callee.args.map (·.name)),[]⟩
   let call := Vive.Source.Instruction.invoke ⟨target,binding,.branch "ok" "err"⟩
-  { name, location := line.location, origin := caller.origin, isPrivate := true,
+  { name, location := line.location, origin := caller.origin, issuedIn := caller.issuedIn, isPrivate := true,
     params := callee.params, args := callee.args, yes := callee.yes, no := callee.no, locals := [],
+    requiredReadOnly := callee.requiredReadOnly,
     labels := [("ok",1),("err",2)], body := #[
-      {location := line.location,content := call,resolvedCall := some (callee.params.map Ty.var)},emit ["return","ok"], emit ["return","err"]] }
+      {location := line.location,issuers := line.issuers,content := call,resolvedCall := some (callee.params.map Ty.var)},emit ["return","ok"], emit ["return","err"]] }
 
+/-- Only the adapter's inner call needs the grant. The launch names
+    a fresh worker local to the original caller. -/
 def retargetWorker (name : String) (line : Line) :=
-  {line with content := Id.run (Vive.Source.Targets.mapInstruction line.content (fun _ => pure name))}
+  {line with issuers := #[], content := Id.run (Vive.Source.Targets.mapInstruction line.content (fun _ => pure name))}
 
 /-- A private forwarding declaration is shared within the lexical scope
     that can call the leaf. Ordinary calls retain their original targets. -/
@@ -106,11 +110,11 @@ def parallelProviders (p : Program) (headers : List Proc) : Result Program := do
         let line := d.body[n]!
         let "call" :: spelling :: _ := line.words | continue
         let target := spelling.takeWhile (· != '<')
-        let some callee := (scope.resolve d.origin target).toOption | continue
+        let .ok callee := scope.resolveAt d.layoutSite line.issuedIn target | continue
         unless callee.nativeLeaf.isSome do continue
-        let key := (d.origin,target)
+        let key := (d.origin,callee.name)
         unless names.contains key do
-          let privateName := Identifier.fresh scope.names '_' s!"(joined {target})"
+          let privateName := Identifier.fresh scope.names '_' s!"(joined {callee.name})"
           workers := workers.push (providerWorker privateName target callee d line)
           names := names.insert key privateName
         body := body.set! n (retargetWorker names[key]! line)

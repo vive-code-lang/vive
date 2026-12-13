@@ -29,9 +29,15 @@ structure Line where
   tailCall : Bool := false
   /-- Preserve the input home of a key snapshot during worker rechecking. -/
   keySnapshot : Bool := false
-  /-- Author of a declaration or of a private call in an expanded template. -/
-  issuedIn : Option String := none
+  /-- Declaration owner, or the issuers of private workers in target
+      order. Ordinary calls have no grant. -/
+  issuers : Array (Option String) := #[]
   deriving Repr, Inhabited
+
+def Line.issuedIn (ln : Line) := ln.issuers[0]?.join
+
+/-- Expanding a multi-target row must retain only the selected grant. -/
+def Line.forTarget (ln : Line) (i : Nat) := {ln with issuers := ln.issuers[i]?.toArray}
 
 def Line.words (ln : Line) := ln.content.words
 

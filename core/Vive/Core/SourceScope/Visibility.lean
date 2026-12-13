@@ -346,4 +346,24 @@ theorem Lexical.resolvesBinding (lex : Lexical scope raw)
     · exact lex.resolves own
     · exact linked.1
 
+/-- Issuing, sibling and archive grants all select a retained declaration. -/
+theorem resolveAt_shape (base : bind ps stable = .ok b) (ext : b.addImports hs = .ok scope)
+    (hit : scope.resolveAt site issuer n = .ok q) : ∃ d ∈ ps ++ hs, q = {d with name := q.name} := by
+  have ordinary {file} (h : scope.resolve file n = .ok q) : ∃ d ∈ ps ++ hs, q = {d with name := q.name} := by
+    cases (resolve_iff base ext).mp h with
+    | here local_ => exact ⟨_,List.mem_append_left _ local_.1,installed_shape base local_.1⟩
+    | exported _ public_ => exact ⟨_,public_.1,rfl⟩
+  cases issuer with
+  | none =>
+    obtain ⟨_,source⟩ := resolveCall_origin hit
+    exact ordinary source
+  | some file =>
+    rcases (resolveAt_private hit).2.2 with own | ⟨mem,_⟩
+    · exact ordinary own
+    rw [(imports_wellNamed (bind_wellNamed base) ext).1,(bind_lexical base).ordered] at mem
+    rcases List.mem_append.mp mem with here | dep
+    · obtain ⟨d,src,rfl⟩ := List.mem_map.mp here
+      exact ⟨d,List.mem_append_left _ src,installed_shape base src⟩
+    · exact ⟨q,List.mem_append_right _ dep,rfl⟩
+
 end Vive.Core.ProcedureScope

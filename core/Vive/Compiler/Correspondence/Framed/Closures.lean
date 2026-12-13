@@ -123,7 +123,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
       request cap.actual cap.mode (done_.editor?.any fun e => !e.localMoves.contains cap.name)
     let args := args ++ captures.map (·.actual)
     let edge := sel.failure?.elim Continuation.propagate .otherwise
-    perform b.key.toSite ⟨.primitive,op,args,none,none,none⟩ edge
+    perform b.key.toSite ⟨.primitive,{b.key with text := op},args,none,none,none⟩ edge
     if let some r := result? then routeResult b.key.toSite names.getLast! r
     return ctx
   match recv with

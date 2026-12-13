@@ -79,14 +79,14 @@ def emitted (p : Plan) (rows : List Line) : Proc :=
 
 end Plan
 
-def Resolved (resolve : Resolve) (params : List String) (ln : Line) (content : Instruction) (line : Line) :=
-  let row := {ln with content}
-  match content with
+def Resolved (resolve : Resolve) (params : List String) (ln : Line) (x : Instruction × Nat) (line : Line) :=
+  let row := {ln.forTarget (if x.2 < 2 then 0 else 1) with content := x.1}
+  match x.1 with
   | .invoke call => ∃ tys, Children.Typed resolve params call.target tys ∧ line = {row with resolvedCall := some tys}
   | _ => line = row
 
 def Produced (resolve : Resolve) (ln : Line) (p : Plan) (out : Proc) :=
-  ∃ rows, Types.Each (Resolved resolve p.proc.params ln) (p.steps ln.totalFork) rows ∧ out = p.emitted rows
+  ∃ rows, Types.Each (Resolved resolve p.proc.params ln) (p.steps ln.totalFork).zipIdx rows ∧ out = p.emitted rows
 
 end Parallel
 

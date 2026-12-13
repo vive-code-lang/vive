@@ -21,7 +21,7 @@ def written (bs : List (String × Ty)) (line : Line) (content : Instruction) : L
         line.resolvedCall.map fun ts => ts.map (·.subst bs)
       else none
     | _ => none
-  {line with content,resolvedCall,issuedIn := none}
+  {line with content,resolvedCall,issuers := #[]}
 
 def segment (bs : List (String × Ty)) (line : Line) (instructions : List Instruction) (extra : Option (Slot × String)) :=
   extra.toList.map (snapshot line) ++ instructions.map (written bs line)

@@ -122,21 +122,15 @@ theorem joined (linked : (names : FileNames).link m calls = .ok out)
   obtain ⟨renamed,got,read⟩ := Vive.Core.Result.bind_ok read
   have direct (ok : renamed.header.words = ["import",lib.name]) : Reference (some names) lib raw.header.words := by
     rw [callback got ok]; exact .direct
+  obtain ⟨body,_,read⟩ := Vive.Core.Result.bind_ok read
+  obtain ⟨frame,_,read⟩ := Vive.Core.Result.bind_ok read
   split at read
-  case' isFalse =>
-    split at read
-    case' isTrue => obtain ⟨sites,_,read⟩ := Vive.Core.Result.bind_ok read
-    all_goals obtain ⟨sites,_,read⟩ := Vive.Core.Result.bind_ok read
-  all_goals
-    obtain ⟨body,_,read⟩ := Vive.Core.Result.bind_ok read
-    obtain ⟨frame,_,read⟩ := Vive.Core.Result.bind_ok read
-    split at read
-    · split at read <;> cases read
-      · exact direct hit
-      · exact direct (procedure hit)
-    · obtain ⟨site,bound,read⟩ := Vive.Core.Result.bind_ok read
-      cases read
-      exact direct (targets bound hit)
+  · split at read <;> cases read
+    · exact direct hit
+    · exact direct (procedure hit)
+  · obtain ⟨site,bound,read⟩ := Vive.Core.Result.bind_ok read
+    cases read
+    exact direct (targets bound hit)
 
 theorem relinked {scope : Option FileNames}
     (linked : scope.elim (.ok m) (·.link m calls) = .ok out)

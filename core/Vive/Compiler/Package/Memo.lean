@@ -71,7 +71,7 @@ def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
 /-- Normalized lines without attributes need only their words. The array and
     attributed object forms are distinct. -/
 def InputKey.line : Core.Line → Json
-  | {location := "", content} => toJson content.words
+  | row@{location := "", content, issuers} => if issuers.isEmpty then toJson content.words else toJson row
   | row => toJson row
 
 def InputKey.slot : Core.Slot → Json

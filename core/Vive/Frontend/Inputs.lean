@@ -38,14 +38,14 @@ def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
   { location := Vive.Source.lineLocation (some (ln.file.getD path)) ln.number, content := ln.content }
 
 def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
-  {locatedLine path d.header with issuedIn := d.issuedIn path}
+  {locatedLine path d.header with issuers := ((d.issuedIn path).map some).toArray}
 
 def locatedRecord (path : String) (d : Vive.Source.Declaration) : RecordHeader :=
   {toLine := locatedHeader path d, emptyValue? := d.emptyValue?.map Prod.snd}
 
 def locatedBinding (path : String) (d : Vive.Source.Declaration) : BindingHeader :=
-  let issuer? := fun i => d.callSites.findSome? fun (j,file) => if i == j then some file else none
-  {toLine := locatedLine path d.header,methodIssuer? := issuer? 1,targetIssuer? := issuer? 2}
+  let issuer? := fun (i : Nat) => d.callSites.back?.bind fun (_,files) => files[i]?.join
+  {toLine := locatedLine path d.header,methodIssuer? := issuer? 0,targetIssuer? := issuer? 1}
 
 namespace Inputs
 
@@ -68,8 +68,8 @@ def sourceSlots (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : List
     qualified ++ d.sourceSlots.filter (fun x => (paths.lookup x.1).isNone)
 
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
-  let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,file) =>
-    lines.modify i fun l => {l with issuedIn := some file}
+  let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,issuers) =>
+    lines.modify i fun l => {l with issuers}
   {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := sourceSlots d p,
    sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body}
 

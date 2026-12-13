@@ -128,42 +128,36 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
   simp only [pure_bind] at run
   obtain ⟨q,updated,run⟩ := Result.bind_ok run
   obtain ⟨form,original,file,number,name,sig⟩ := callback updated
+  obtain ⟨lines,bound,run⟩ := Result.bind_ok run
+  have kept : Matches Row d.body.toList lines.toList := by
+    rw [←original]
+    exact Matches.array (fun _ _ h => rewriteRow h) bound
+  obtain ⟨frame,read,run⟩ := Result.bind_ok run
   split at run
-  case' isFalse =>
-    split at run
-    case' isTrue => obtain ⟨_,_,run⟩ := Result.bind_ok run
-    all_goals obtain ⟨sites,_,run⟩ := Result.bind_ok run
-  all_goals
-    obtain ⟨lines,bound,run⟩ := Result.bind_ok run
-    have kept : Matches Row d.body.toList lines.toList := by
-      rw [←original]
-      exact Matches.array (fun _ _ h => rewriteRow h) bound
-    obtain ⟨frame,read,run⟩ := Result.bind_ok run
-    split at run
-    · rename_i p picked
-      split at run <;> cases run
-      · exact ⟨fun _ => form,number,file,kept,fun _ => SameName.read name sig,congrArg _ sig⟩
-      · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_⟩
-        · intro _
-          cases parsed : q.procedure with
-          | none => intro n h; simp [Name,Declaration.renameProcedure,parsed] at h
-          | some old =>
-            simp [Declaration.procedure?,parsed] at read
-            cases read
-            exact SameName.renamed (sig ▸ parsed) (by simp [name])
-        · simp [Declaration.renameProcedure,←sig,Option.map_map,Function.comp_def]
-    · rename_i missing
-      obtain ⟨site,moved,run⟩ := Result.bind_ok run
-      cases run
-      have absent : q.procedure = none := by
+  · rename_i p picked
+    split at run <;> cases run
+    · exact ⟨fun _ => form,number,file,kept,fun _ => SameName.read name sig,congrArg _ sig⟩
+    · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_⟩
+      · intro _
         cases parsed : q.procedure with
-        | none => rfl
+        | none => intro n h; simp [Name,Declaration.renameProcedure,parsed] at h
         | some old =>
-          simp only [Declaration.procedure?,parsed] at read
-          exact (missing old (Except.ok.inj read).symm).elim
-      have at_ := rewriteRow moved
-      exact ⟨fun bad => by simp [absent] at bad,at_.number.trans number,at_.file.trans file,kept,
-        fun _ => SameName.read name sig,congrArg _ sig⟩
+          simp [Declaration.procedure?,parsed] at read
+          cases read
+          exact SameName.renamed (sig ▸ parsed) (by simp [name])
+      · simp [Declaration.renameProcedure,←sig,Option.map_map,Function.comp_def]
+  · rename_i missing
+    obtain ⟨site,moved,run⟩ := Result.bind_ok run
+    cases run
+    have absent : q.procedure = none := by
+      cases parsed : q.procedure with
+      | none => rfl
+      | some old =>
+        simp only [Declaration.procedure?,parsed] at read
+        exact (missing old (Except.ok.inj read).symm).elim
+    have at_ := rewriteRow moved
+    exact ⟨fun bad => by simp [absent] at bad,at_.number.trans number,at_.file.trans file,kept,
+      fun _ => SameName.read name sig,congrArg _ sig⟩
 
 structure Linked (before after_ : Module) : Prop where
   file : after_.file = before.file

@@ -87,8 +87,8 @@ def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List Stri
     .invoke ⟨l, left, .branch (hidden "left yes") (hidden "left no")⟩,
     .invoke ⟨r, right, .branch both leftOnly⟩,
     .invoke ⟨r, right, .branch rightOnly neither⟩]
-  let lines ← calls.mapM fun content => do
-    let line := {ln with content}
+  let lines ← calls.zipIdx.mapM fun (content,i) => do
+    let line := {ln.forTarget (if i < 2 then 0 else 1) with content}
     match content with
     | .invoke call => resolveCall resolve p.params line call.target
     | _ => pure line

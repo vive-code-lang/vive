@@ -29,7 +29,7 @@ def invocation (d : Dispatch) (pc : Nat) (target : String) : Vive.Source.Invocat
   ⟨target,d.transfer.binding,.branch yes no⟩
 
 def arm (d : Dispatch) (pc : Nat) (site : Line) (cut : Grant) (name : String) (i : Nat) : Block site.location :=
-  ⟨armName pc i,{site with content := .invoke (invocation d pc name),grantCut := cut,tailCall := d.transfer.isTail},rfl⟩
+  ⟨armName pc i,{site.forTarget i with content := .invoke (invocation d pc name),grantCut := cut,tailCall := d.transfer.isTail},rfl⟩
 
 def casesOf (d : Dispatch) (pc : Nat) (site : Line) (cut : Grant) (arms : List (String × Nat)) :=
   arms.flatMap (fun (name,i) => [test d pc site i, arm d pc site cut name i])
@@ -49,13 +49,13 @@ theorem granted_iff : grantCut? p.imports d.transfer.binding.grants = .ok c ↔ 
   apply Protocol.cut_iff
   cases d.transfer <;> unfold Dispatch.Transfer.binding <;> exact Protocol.binding_only (Call.parse_iff.mp rfl)
 
-def Compatible (scope : ProcedureScope) (p original : Proc) (name : String) :=
-  ∃ worker, scope.resolveCall p.layoutSite name = .ok worker ∧
+def Compatible (scope : ProcedureScope) (p original : Proc) (site : Line) (pos : String × Nat) :=
+  ∃ worker, scope.resolveAt p.layoutSite (site.forTarget pos.2).issuedIn pos.1 = .ok worker ∧
     Methods.formals original [] = Methods.formals worker [] ∧ original.capabilities = worker.capabilities
 
-def Ready (scope : ProcedureScope) (p : Proc) (d : Dispatch) (c : Grant) :=
-  Granted p d c ∧ ∃ original, scope.resolveCall p.layoutSite d.first = .ok original ∧
-    ∀ name ∈ d.targets, Compatible scope p original name
+def Ready (scope : ProcedureScope) (p : Proc) (site : Line) (d : Dispatch) (c : Grant) :=
+  Granted p d c ∧ ∃ original, scope.resolveAt p.layoutSite site.issuedIn d.first = .ok original ∧
+    ∀ pos ∈ d.targets.zipIdx, Compatible scope p original site pos
 
 private def finish (d : Dispatch) (pc : Nat) (site : Line) (blocks : Array (Block site.location)) : Array (Block site.location) :=
   let (ok,no,_) := labels pc d.transfer
@@ -69,14 +69,14 @@ private theorem finished (d pc site bs) : (finish d pc site bs).toList = bs.toLi
 
 private def step (scope : ProcedureScope) (p original : Proc) (d : Dispatch) (pc : Nat) (site : Line)
     (pos : String × Nat) (blocks : Array (Block site.location)) : Result (ForInStep (Array (Block site.location))) := do
-  let worker ← scope.resolveCall p.layoutSite pos.1
+  let worker ← scope.resolveAt p.layoutSite (site.forTarget pos.2).issuedIn pos.1
   unless Methods.sameFrame original [] worker do throw ("dispatch target " ++ Methods.frameMismatch original [] worker)
   let cut ← grantCut? p.imports d.transfer.binding.grants
   return .yield ((blocks.push (test d pc site pos.2)).push (arm d pc site cut pos.1 pos.2))
 
 private theorem program (found : Reads site.words d) :
     expand scope p pc site = (do
-      let original ← scope.resolveCall p.layoutSite d.first
+      let original ← scope.resolveAt p.layoutSite site.issuedIn d.first
       let blocks ← forIn d.targets.zipIdx #[] (step scope p original d pc site)
       return finish d pc site blocks) := by
   rw [expand,parse_iff.mpr found]
@@ -89,11 +89,11 @@ private theorem program (found : Reads site.words d) :
 
 private theorem advance :
     step scope p original d pc site pos bs = .ok out ↔
-      ∃ cut, Granted p d cut ∧ Compatible scope p original pos.1 ∧
+      ∃ cut, Granted p d cut ∧ Compatible scope p original site pos ∧
         out = .yield ((bs.push (test d pc site pos.2)).push (arm d pc site cut pos.1 pos.2)) := by
   simp only [Compatible,←Packages.Resolution.frame_iff,←granted_iff]
   unfold step
-  cases h : scope.resolveCall p.layoutSite pos.1 with
+  cases h : scope.resolveAt p.layoutSite (site.forTarget pos.2).issuedIn pos.1 with
   | error _ => simp [h,bind,Except.bind]
   | ok worker =>
     cases eq : Methods.sameFrame original [] worker <;>
@@ -102,7 +102,7 @@ private theorem advance :
 
 private theorem gather {site : Line} {bs out : Array (Block site.location)} (grant : Granted p d cut) :
     forIn (xs : List (String × Nat)) bs (step scope p original d pc site) = Except.ok out ↔
-      (∀ x ∈ xs, Compatible scope p original x.1) ∧
+      (∀ x ∈ xs, Compatible scope p original site x) ∧
         out.toList = bs.toList ++ casesOf d pc site cut xs := by
   induction xs generalizing bs with
   | nil => simp [casesOf,eq_comm,pure,Except.pure]
@@ -125,13 +125,8 @@ private theorem start {site : Line} {bs out : Array (Block site.location)} (h : 
   obtain ⟨c,g,_⟩ := advance.mp read
   exact ⟨c,g⟩
 
-private theorem numbered {P : α → Prop} {xs : List α} :
-    (∀ x ∈ xs.zipIdx, P x.1) ↔ ∀ x ∈ xs, P x := by
-  have project (ys : List (α × Nat)) : (∀ x ∈ ys, P x.1) ↔ ∀ x ∈ ys.map Prod.fst, P x := by simp
-  rw [project,List.zipIdx_map_fst]
-
 theorem expand_iff (found : Reads site.words d) :
-    expand scope p pc site = .ok out ↔ ∃ cut, Ready scope p d cut ∧ out.toList = rows d pc site cut := by
+    expand scope p pc site = .ok out ↔ ∃ cut, Ready scope p site d cut ∧ out.toList = rows d pc site cut := by
   rw [program found,bind_iff]
   constructor
   · rintro ⟨original,first,run⟩
@@ -139,16 +134,16 @@ theorem expand_iff (found : Reads site.words d) :
     cases done
     obtain ⟨c,grant⟩ := start walk
     obtain ⟨names,layout⟩ := (gather grant).mp walk
-    exact ⟨c,⟨grant,_,first,numbered.mp names⟩,by simp [finished,layout,rows]⟩
+    exact ⟨c,⟨grant,_,first,names⟩,by simp [finished,layout,rows]⟩
   · rintro ⟨c,⟨grant,original,first,names⟩,layout⟩
     let bs := (casesOf d pc site c d.targets.zipIdx).toArray
-    refine ⟨_,first,bind_iff.mpr ⟨bs,(gather grant).mpr ⟨numbered.mpr names,rfl⟩,?_⟩⟩
+    refine ⟨_,first,bind_iff.mpr ⟨bs,(gather grant).mpr ⟨names,rfl⟩,?_⟩⟩
     apply congrArg Except.ok
     apply Array.toList_inj.mp
     simp [finished,layout,rows,bs]
 
 theorem expanded_iff (h : Indexed site.words) :
-    expand scope p pc site = .ok out ↔ ∃ d cut, Reads site.words d ∧ Ready scope p d cut ∧ out.toList = rows d pc site cut := by
+    expand scope p pc site = .ok out ↔ ∃ d cut, Reads site.words d ∧ Ready scope p site d cut ∧ out.toList = rows d pc site cut := by
   constructor
   · intro done
     have read := done

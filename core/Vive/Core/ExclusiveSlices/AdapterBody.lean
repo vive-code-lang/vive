@@ -11,7 +11,7 @@ def liveSlot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
 /-- Preserve structured operands even for formals named `with` or `else`. -/
 def wrapperCall (d : Proc) (target : String) (args : List String) (edge : Check.Continuation) : Line :=
   {location := d.location, content := .invoke ⟨target,⟨some args,[]⟩,edge⟩,
-   issuedIn := if d.isPrivate then some d.origin else none, resolvedCall := some (d.params.map Ty.var)}
+   issuers := if d.isPrivate then #[some d.origin] else #[], resolvedCall := some (d.params.map Ty.var)}
 
 namespace AdapterBody
 

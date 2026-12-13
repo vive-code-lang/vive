@@ -104,24 +104,18 @@ private theorem preserved {names : FileNames} (run : names.linkDeclaration calls
   apply bad
   apply callback cb
   clear bad
+  obtain ⟨body,_,run⟩ := Result.bind_ok run
+  obtain ⟨candidate,_,run⟩ := Result.bind_ok run
   split at run
-  case' isFalse =>
-    split at run
-    case' isTrue => obtain ⟨sites,_,run⟩ := Result.bind_ok run
-    all_goals obtain ⟨sites,_,run⟩ := Result.bind_ok run
-  all_goals
-    obtain ⟨body,_,run⟩ := Result.bind_ok run
-    obtain ⟨candidate,_,run⟩ := Result.bind_ok run
-    split at run
-    · split at run
-      · cases Except.ok.inj run
-        exact schema
-      · cases Except.ok.inj run
-        exact renamed mapped schema
-    · obtain ⟨header,ok,run⟩ := Result.bind_ok run
-      cases Except.ok.inj run
-      change Framed header.words at schema
-      exact fixed ok schema
+  · split at run
+    · cases Except.ok.inj run
+      exact schema
+    · cases Except.ok.inj run
+      exact renamed mapped schema
+  · obtain ⟨header,ok,run⟩ := Result.bind_ok run
+    cases Except.ok.inj run
+    change Framed header.words at schema
+    exact fixed ok schema
 
 /-- Every admitted schema in the linked module is the entire original declaration. -/
 theorem member {names : FileNames} (linked : names.link m calls = .ok out)

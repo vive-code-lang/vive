@@ -111,23 +111,32 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (targets : 
   let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
   return {t with text := w.take offset ++ ty}
 
-def Context.bindFields (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
   if ctx.sites.isEmpty then return line
   let calls := Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites
-  let some decl := current | return ← Headers.physicalHeader calls.typeName? row line
-  let some p := decl.procedure | return line
+  if current.isNone && line.words.head? != some "bind" then
+    return ← Headers.physicalHeader calls.typeName? row line
+  if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
   let targets := Targets.indices (op :: args)
   let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
   unless typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
-  let route := if typed then calls.typeName?.map (Headers.withParameters · p.name) else none
+  let name := ((current.bind (·.procedure)).map (·.name)).getD ""
+  let route := if typed then calls.typeName?.map (Headers.withParameters · name) else none
   let head := if label.isSome then 2 else 1
   let tokens := Headers.wordTokens row line.words
   let mut words := #[]
   for t in tokens.toList.drop head, i in [1:args.length+1] do
     let t ← route.elim (pure t) (bindType · ctx.path op targets i t)
-    words := words.push {t with text := ← calls.extentAt t}
+    if targets.contains i then
+      let n := Targets.name t.text
+      let target ← match calls.definitionTarget? "" {t with text := n} with
+        | .ok key => pure (key.getD n)
+        | .error why => line.problem why
+      words := words.push {t with text := target ++ t.text.drop n.length}
+    else
+      words := words.push {t with text := ← calls.extentAt t}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 
@@ -145,7 +154,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     return (state,extent)
   | none =>
     ctx.requirePlain row.number row.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindFields row state.blocks.current)
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindOperands row state.blocks.current)
     return ({state with blocks},{})
   | some (.instructions decl) => ctx.instructions row state decl
   | some .metadata => return (state,{})

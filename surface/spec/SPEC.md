@@ -103,6 +103,12 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. An identifier resembling a generated worker or type name cannot capture an import or select a private declaration. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
+In an imported family, `invoke parallel right(x,a) | callback(x,b)?`
+can start two different workers named `right`. The first comes from
+the definition. If the caller supplied `right` for `callback`, the
+second comes from the caller. Each worker keeps its own visibility
+also in [nested expansions and indexed calls](../../core/tests/integration/typed_modules/check.py).
+
 When several manifest keys name the same provider, importing through any
 of them selects the same declarations. A qualified import that denotes
 two different dependency modules is ambiguous. Rename one manifest key

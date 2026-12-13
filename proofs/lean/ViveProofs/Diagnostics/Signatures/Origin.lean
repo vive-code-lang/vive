@@ -11,7 +11,7 @@ open SourceRows (All)
 /-- Specialization resolves call type arguments and private targets.
     Compare every other field of the fault row, including its full
     instruction and original source location. -/
-def lexical (line : Line) := {line with resolvedCall := none, issuedIn := none}
+def lexical (line : Line) := {line with resolvedCall := none, issuers := #[]}
 
 def Match (base : Proc) (line : Line) :=
   ∃ (i : Nat) (source : Line), base.body[i]? = some source ∧ lexical source = lexical line

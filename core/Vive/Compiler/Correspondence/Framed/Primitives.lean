@@ -215,8 +215,11 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
   | _ => throw "expected destination, count and seed for buffer.repeat"
 
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  if op.invokes then
+    return ← match c.targetAt op.callee with
+      | .ok target => op.invoke site target edge
+      | .error why => throw why
   let target := resolveTarget c op.target
-  if op.invokes then return ← op.invoke site target edge
   if target = "edit.call" then return ← op.issueEditor c site edge
   if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
   if target = "split.call" then return ← op.issuePair true c site edge
@@ -262,7 +265,7 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
     (worker := false) : Read (Option FrameInputs) := do
   unless op.invokes do return none
   if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
-  let some c ← callee? (site.token op.target) | return none
+  let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
   let some fs := c.signature.layout.slots? | return none
   let written := op.selections?.getD (op.operands.map .place)
