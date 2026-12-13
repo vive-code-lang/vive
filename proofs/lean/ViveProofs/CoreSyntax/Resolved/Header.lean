@@ -97,7 +97,7 @@ theorem formals :
 
 theorem argument {i : Nat} (at_ : s.formals[i]? = some f) :
     ∃ a, p.args[i]? = some a ∧ a.name = f.name ∧ a.live = f.live ∧ a.brand = f.brand ∧
-      a.binding = binding f ∧ ∀ n ∈ a.roots, Header.Name n := by
+      a.binding = binding f ∧ ∀ n ∈ a.roots, Lender n := by
   obtain ⟨a,at_,arg⟩ := h.inputs.atIndex at_
   obtain ⟨name,live,brand,mode,_⟩ := arg.roles
   exact ⟨a,at_,name,live,brand,mode,arg.origins⟩

@@ -181,13 +181,9 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
           · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
           · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
         · split
-          · split
-            · exact ⟨_,mem,_,rfl⟩
-            · exact next
+          · exact next
           · exact ⟨_,mem,_,rfl⟩
-      · split
-        · exact ⟨_,mem,_,rfl⟩
-        · exact next
+      · exact next
     · exact next
   · exact Traced.finish nonempty prior
 termination_by ts.size-i

@@ -8,17 +8,30 @@ import ViveProofs.CoreSyntax.Header.Fields
 namespace ViveProofs.CoreSyntax.Resolved
 open Vive.Core
 open ViveProofs.Text
-open Vive.SourceSlots (identifier)
-open Vive.Frontend.Header (annotation)
+open Vive.Frontend.Header (annotation lender)
 open CoreSyntax.Header (Name bind_iff identifier_iff)
 
-private theorem names_iff : (names : List String).mapM identifier = .ok xs ↔
-    names = xs ∧ ∀ n ∈ names, Name n := by
+/-- Origins can name a local, a marked lexical slot, or an authored
+    path of ordinary names in a Core instruction body. -/
+def Lender (n : String) :=
+  Name n ∨ Vive.Identifier.privateName n ∨ (n.contains '.' ∧ ∀ part ∈ n.splitOn ".", Name part)
+
+theorem lender_iff : lender text = .ok name ↔ Lender text ∧ name = text := by
+  unfold lender
+  split <;> rename_i h <;>
+    simp only [Bool.or_eq_true,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
+  · have allowed : Lender text := .inr h
+    simp only [allowed,true_and,Except.ok.injEq,eq_comm]
+  · rw [identifier_iff]
+    simp only [Lender,Name,h,or_false]
+
+private theorem names_iff : (names : List String).mapM lender = .ok xs ↔
+    names = xs ∧ ∀ n ∈ names, Lender n := by
   induction names generalizing xs with
   | nil => simp [pure, Except.pure]
   | cons head tail ih =>
     rw [List.mapM_cons]
-    simp only [bind_iff, identifier_iff, ih, pure, Except.pure, Except.ok.injEq, List.forall_mem_cons]
+    simp only [bind_iff, lender_iff, ih, pure, Except.pure, Except.ok.injEq, List.forall_mem_cons]
     constructor
     · rintro ⟨_,⟨h,rfl⟩,_,⟨rfl,t⟩,rfl⟩
       exact ⟨rfl,h,t⟩
@@ -28,10 +41,10 @@ private theorem names_iff : (names : List String).mapM identifier = .ok xs ↔
 inductive Annotation (raw : String) : String → Option (LoanOrigin String) → Prop where
   | plain (source : Delimited '@' raw.toList [ty]) : Annotation raw ty none
   | choices {roots names : String} (source : Delimited '@' raw.toList [ty,roots]) (single : Delimited '&' roots.toList [names])
-      (ordered : Delimited '|' names.toList (first :: rest)) (valid : ∀ n ∈ first :: rest, Name n) :
+      (ordered : Delimited '|' names.toList (first :: rest)) (valid : ∀ n ∈ first :: rest, Lender n) :
       Annotation raw ty (some (LoanOrigin.choices first rest ()))
   | pair {roots : String} (source : Delimited '@' raw.toList [ty,roots]) (paired : Delimited '&' roots.toList [a,b])
-      (first : Name a) (second : Name b) : Annotation raw ty (some (.product a b))
+      (first : Lender a) (second : Lender b) : Annotation raw ty (some (.product a b))
 
 theorem annotation_iff : annotation name raw = .ok (ty,origins) ↔ Annotation raw ty origins := by
   constructor
@@ -53,7 +66,7 @@ theorem annotation_iff : annotation name raw = .ok (ty,origins) ↔ Annotation r
           exact .choices ((splitOn_iff raw '@').mp spelling) ((splitOn_iff roots '&').mp one)
             ((splitOn_iff names '|').mp full) (full ▸ valid)
       · rename_i a b pair
-        simp only [bind_iff, identifier_iff, pure, Except.pure, Except.ok.injEq] at parsed
+        simp only [bind_iff, lender_iff, pure, Except.pure, Except.ok.injEq] at parsed
         obtain ⟨_,⟨va,rfl⟩,_,⟨vb,rfl⟩,eq⟩ := parsed
         cases eq
         exact .pair ((splitOn_iff raw '@').mp spelling) ((splitOn_iff roots '&').mp pair) va vb
@@ -73,11 +86,11 @@ theorem annotation_iff : annotation name raw = .ok (ty,origins) ↔ Annotation r
     | @pair _ _ roots spelling paired a b =>
       have src : raw.splitOn "@" = [_,roots] := (splitOn_iff raw '@').mpr spelling
       have pair : roots.splitOn "&" = _ := (splitOn_iff roots '&').mpr paired
-      simp [annotation, src, pair, identifier_iff.mpr ⟨a,rfl⟩, identifier_iff.mpr ⟨b,rfl⟩,
+      simp [annotation, src, pair, lender_iff.mpr ⟨a,rfl⟩, lender_iff.mpr ⟨b,rfl⟩,
         bind, Except.bind, pure, Except.pure]
 
 theorem Annotation.names (h : Annotation raw ty (some origins)) :
-    ∀ n ∈ origins.roots, Name n := by
+    ∀ n ∈ origins.roots, Lender n := by
   generalize e : some origins = value at h
   cases h with
   | plain _ => contradiction

@@ -47,7 +47,7 @@ theorem Argument.roles (a : Argument resolve params loc s f slot) :
   exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 theorem Argument.origins (a : Argument resolve params loc s f slot) :
-    ∀ n ∈ slot.roots, Header.Name n := by
+    ∀ n ∈ slot.roots, Lender n := by
   obtain ⟨_,_,origins,ann,_,_,rfl⟩ := a
   cases origins with
   | none => simp [Slot.roots]
