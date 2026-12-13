@@ -1,26 +1,23 @@
-module explicit_toggle_control;
-pub domain Count = 0..9;
-pub domain Byte = 0..255;
-domain Secret = 0..9;
-count_choice(a:Count,b:Count,flag:Bool)->Count {
-    if flag { if a<b { return b; } return a; }
-    if a<b { return a; }
-    return b;
-}
-byte_choice(a:Byte,b:Byte,flag:Bool)->Byte {
-    if flag { if a<b { return b; } return a; }
-    if a<b { return a; }
-    return b;
-}
-private_choice(a:Secret,b:Secret,flag:Bool)->Secret {
-    if flag { if a<b { return b; } return a; }
-    if a<b { return a; }
-    return b;
-}
-pub run_count(a:Count,b:Count)->Count { return count_choice(a,b,a%2==0); }
-pub run_byte(a:Byte,b:Byte)->Byte { return byte_choice(a,b,a%2==0); }
-pub run_private(a:Count,b:Count)->Count {
-    left:Secret := Secret(a);
-    right:Secret := Secret(b);
-    return Count(private_choice(left,right,a%2==0));
-}
+module explicit_control
+
+pub domain Count = 0..=9
+pub domain Byte = 0..=255
+domain Secret = 0..=9
+
+fn count_choice(a b:Count, flag:bool):Count
+  if a < b then return if flag then b else a
+  return if flag then a else b
+
+pub fn run_count(a b:Count):Count => count_choice(a, b, a % 2 == 0)?
+
+fn byte_choice(a b:Byte, flag:bool):Byte
+  if a < b then return if flag then b else a
+  return if flag then a else b
+
+pub fn run_byte(a b:Byte):Byte => byte_choice(a, b, a % 2 == 0)?
+
+fn private_choice(a b:Secret, flag:bool):Secret
+  if a < b then return if flag then b else a
+  return if flag then a else b
+
+pub fn run_private(a b:Count):Count => Count(private_choice(Secret(a), Secret(b), a % 2 == 0)?)

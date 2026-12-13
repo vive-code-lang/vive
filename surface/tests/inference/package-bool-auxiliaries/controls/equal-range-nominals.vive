@@ -1,5 +1,6 @@
-module client;
-import bool_scheme_library.extrema as e;
-pub domain Count = 0..9;
-domain Other = 0..9;
-pub run(a:Count,b:Count)->Count { return e.extreme(a,Other(b),true); }
+module client
+import bool_scheme_library.extrema as e
+
+pub domain Count = 0..=9
+domain Other = 0..=9
+pub fn run(a b:Count):Count => e.extreme(a, Other(b), true)?

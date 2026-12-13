@@ -1,19 +1,15 @@
-module source_toggle_control;
-pub domain Count = 0..9;
-pub domain Byte = 0..255;
-domain Secret = 0..9;
-pub extreme[T](a:T,b:T,prefer_max:Bool)->T {
-    if prefer_max {
-        if a<b { return b; }
-        return a;
-    }
-    if a<b { return a; }
-    return b;
-}
-pub run_count(a:Count,b:Count)->Count { return extreme(a,b,a%2==0); }
-pub run_byte(a:Byte,b:Byte)->Byte { return extreme(a,b,a%2==0); }
-pub run_private(a:Count,b:Count)->Count {
-    left:Secret := Secret(a);
-    right:Secret := Secret(b);
-    return Count(extreme(left,right,a%2==0));
-}
+module source_scheme_control
+
+pub domain Count = 0..=9
+pub domain Byte = 0..=255
+domain Secret = 0..=9
+
+pub fn extreme<T:integer>(a b:T, prefer_max:bool) -> result:T
+  if prefer_max then return if a < b then b else a
+  return if a < b then a else b
+
+pub fn run_count(a b:Count):Count => extreme(a, b, a % 2 == 0)?
+
+pub fn run_byte(a b:Byte):Byte => extreme(a, b, a % 2 == 0)?
+
+pub fn run_private(a b:Count):Count => Count(extreme(Secret(a), Secret(b), a % 2 == 0)?)

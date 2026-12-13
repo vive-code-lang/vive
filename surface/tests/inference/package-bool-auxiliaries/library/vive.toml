@@ -1,6 +1,7 @@
 [package]
+language="1"
 name="bool_scheme_library"
 version="1"
 [[module]]
 name="extrema"
-surface=["source.vive"]
+sources=["source.vive"]

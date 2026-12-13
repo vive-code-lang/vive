@@ -1,4 +1,5 @@
-"""Fixed Bool auxiliaries reuse numeric template checking across artifacts."""
+"""A fixed Boolean argument keeps its role in an archived integer function."""
+import ctypes as c
 import json
 import shutil
 import unittest
@@ -9,65 +10,94 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from surface.tests.fixtures.packages import ROOT, PackageCase, workspace
+from surface.tests.native import Diagnostic, request
 
 PACKET = ROOT / 'surface/tests/inference/package-bool-auxiliaries'
+CASES = json.loads((PACKET / 'EXPECTED.json').read_text())['ordinary_contexts']
 
 
 class PackageBoolAuxiliaries(PackageCase):
-    def test_zero_demand_Bool_header_and_source_absent_exact_clients(self):
+    def test_standalone_generic_and_explicit_calls(self):
+        for program in ('explicit', 'source-scheme'):
+            for case in CASES:
+                with self.subTest(program=program, case=case['id']):
+                    args = dict(path=PACKET / 'controls' / (program + '.vive'),
+                                entry=case['source_entry'], inputs=case['inputs'])
+                    if case['outer']:
+                        self.assertEqual(request('run', **args)['observation']['result'], case['words'][0])
+                    else:
+                        with self.assertRaises(Diagnostic) as caught:
+                            request('run', **args)
+                        self.assertEqual(caught.exception.code, 'S_INPUT')
+
+    def test_offline_generic_specialization(self):
         with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
-            self.invoke(root, 'check', root / 'library')
-            signature = self.invoke(root, 'signature', root / 'library', '--entry', 'extrema.extreme')
+            archive = root / 'bool-scheme-library.vpkg'
+            self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', archive)
+            shutil.rmtree(root / 'library')
+            signature = self.invoke(root, 'signature', archive, '--entry', 'extrema.extreme')
             row, = signature['signatures']
             self.assertEqual(row['type_params'], ['T'])
-            self.assertEqual([x['type'] for x in row['parameters']], ['T', 'T', 'Bool'])
+            self.assertEqual([x['type'] for x in row['parameters']], ['T', 'T', 'bool'])
             self.assertEqual(row['success'], [{'name': 'result', 'type': 'T'}])
-            self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', root / 'bool-scheme-library.vpkg')
-            shutil.rmtree(root / 'library')
-            for case in json.loads((PACKET / 'EXPECTED.json').read_text())['ordinary_contexts']:
+            native = {}
+            for name in ('client_count', 'client_byte'):
+                target = root / (name + '.so')
+                self.invoke(root, 'build', root / name, '-o', target)
+                native[name] = c.CDLL(str(target))
+            for case in CASES:
                 with self.subTest(case=case['id']):
+                    symbol = 'vive_toggle_' + case['source_entry'].removeprefix('run_')
+                    call = getattr(native[case['package']], symbol)
+                    call.restype = c.c_bool
+                    slots = (c.c_uint64 * 3)(123, 999, 456)
+                    ok = call(*map(c.c_uint64, case['inputs']), c.byref(slots, c.sizeof(c.c_uint64)))
+                    self.assertEqual(ok, case['outer'])
+                    self.assertEqual(list(slots), [123, case['words'][0] if ok else 999, 456])
                     actual = self.invoke(root, 'run', root / case['package'], '--entry', case['entry'],
-                        '--inputs', *map(str, case['inputs']))
-                    self.assertEqual(actual, {'status': 'ok' if case['outer'] else 'err',
-                        'result': case['words'][0] if case['outer'] else None})
+                                         '--inputs', *map(str, case['inputs']), expected=0 if ok else 1)
+                    if ok:
+                        self.assertEqual(actual, {'status': 'ok', 'result': case['words'][0]})
+                    else:
+                        self.assertIn('S_INPUT', actual)
 
-    def test_old_Bool_exclusion_is_adopted_but_other_closed_contracts_stay_refused(self):
-        with workspace(PACKET, 'library') as root:
+    def test_archive_type_and_mode_changes_reject_the_original_client(self):
+        with workspace(PACKET, 'library', 'client_count') as root:
             source = root / 'library/source.vive'
-            old = ROOT / 'surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive'
-            source.write_bytes(old.read_bytes())
-            self.invoke(root, 'check', source.parent)
-            for name in ('closed-domain-aux', 'aux-mode'):
+            for name, reason in (('closed-domain-aux', 'Flag'), ('aux-mode', 'edit flag'),
+                                 ('result-widening', 'bool')):
                 with self.subTest(name=name):
                     source.write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
-                    self.invoke(root, 'check', source.parent, expected=1)
+                    self.invoke(root, 'pack', source.parent, '-o', root / 'bool-scheme-library.vpkg')
+                    self.assertIn(reason, self.invoke(root, 'check', root / 'client_count', expected=1))
 
     def test_lexical_Bool_binder_retains_numeric_priority(self):
         with workspace(PACKET, 'library', 'client_count') as root:
-            (root / 'library/source.vive').write_text('module extrema;\n'
-                'pub extreme[Bool](a:Bool,b:Bool,prefer_max:Bool)->Bool { return a; }\n')
+            (root / 'library/source.vive').write_text('module extrema\n'
+                'pub fn extreme<Bool:integer>(a b prefer_max:Bool):Bool => a\n')
             self.invoke(root, 'pack', root / 'library', '--no-summaries',
                 '-o', root / 'bool-scheme-library.vpkg')
             shutil.rmtree(root / 'library')
             client = root / 'client_count/source.vive'
-            client.write_text('module client; import bool_scheme_library.extrema as e;\n'
-                'pub domain Count = 0..9;\n'
-                'pub run(a:Count,b:Count)->Count { return e.extreme(a,b,a); }\n'
-                'pub run_private(a:Count,b:Count)->Count { return a; }\n')
+            client.write_text('module client\nimport bool_scheme_library.extrema as e\n'
+                'pub domain Count = 0..=9\n'
+                'pub fn run(a b:Count):Count => e.extreme(a,b,a)?\n'
+                'pub fn run_private(a b:Count):Count => a\n')
             self.assertEqual(self.invoke(root, 'run', client.parent, '--entry', 'client.run',
                 '--inputs', '2', '5'), {'status': 'ok', 'result': 2})
             client.write_text(client.read_text().replace('e.extreme(a,b,a)',
                 'e.extreme(a,b,true)'))
-            self.assertIn('S_TYPE', self.invoke(root, 'check', client.parent, expected=1))
+            self.assertIn('bool', self.invoke(root, 'check', client.parent, expected=1))
 
     def test_Bool_cannot_select_numeric_identity_or_merge_equal_ranges(self):
         with workspace(PACKET, 'library', 'client_count') as root:
             self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', root / 'bool-scheme-library.vpkg')
             self.invoke(root, 'check', root / 'client_count')
-            for name in ('numeric-for-bool', 'bool-for-numeric', 'equal-range-nominals'):
+            for name, reason in (('numeric-for-bool', 'bool'), ('bool-for-numeric', 'bool'),
+                                 ('equal-range-nominals', 'Other')):
                 with self.subTest(name=name):
                     (root / 'client_count/source.vive').write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
-                    self.invoke(root, 'check', root / 'client_count', expected=1)
+                    self.assertIn(reason, self.invoke(root, 'check', root / 'client_count', expected=1))
 
 
 if __name__ == '__main__':

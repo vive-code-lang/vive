@@ -1,17 +1,26 @@
-# Intrinsic Bool auxiliaries in package definitions
+# Pass a Boolean argument to a generic integer function
 
-This packet predates the artifact-gate change. Existing Source/private template
-checking already supports fixed intrinsic Bool parameters. This extension reuses
-that checking and payload schema; it does not add declared-domain/helper/type
-closures, modes, effects, owner/view transport, a native generic entry or an
-instance key based on Bool values.
+The [library](library/source.vive) chooses the larger integer when
+`prefer_max` is true and the smaller one otherwise. The two integers
+must have the same type. The last argument always has type `bool`.
+The [count client](client_count/source.vive) makes separate calls
+with `Count` and `Secret`. Mixing them in a single call fails even
+though both types admit exactly the same values.
 
-The six manual histories in EXPECTED.json choose maximum for an even first
-input, minimum otherwise, with exact Count/Byte/private nominal instances and
-one raw Count refusal. All exported wrappers have two scalar arguments; the Bool
-is derived in Source. Use actual generated headers and preserve output sentinel
-and canaries. Source-scheme and explicit monomorphic controls precede permission.
+Run the [component test](../../component/test_package_bool_auxiliaries.py)
+from the repository root with a built compiler.
 
-Existing all-T fixtures remain frozen. Adopt their formerly refused Bool actor
-with an explicit additive note; unrelated unsupported auxiliary types/modes and
-result contracts stay refused. No runtime or performance result is claimed yet.
+```sh
+python3 -m unittest surface.tests.component.test_package_bool_auxiliaries
+```
+
+The test packs the generic function without summaries, removes the
+library source, then checks both clients against the six independent
+[histories](EXPECTED.json). The value 10 is outside `Count`. The
+package runner reports `S_INPUT` and the native export returns false
+without overwriting the destination. The same histories also exercise
+[explicit](controls/explicit.vive) and
+[generic](controls/source-scheme.vive) standalone functions.
+
+See the [original qualification](QUALIFIED.md) for the earlier
+compiler, packet revisions and replay procedure.

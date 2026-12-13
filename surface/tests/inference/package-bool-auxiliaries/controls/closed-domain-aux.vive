@@ -1,3 +1,3 @@
-module extrema;
-pub domain Flag = 0..1;
-pub extreme[T](a:T,b:T,flag:Flag)->T { return a; }
+module extrema
+pub domain Flag = 0..=1
+pub fn extreme<T:integer>(a b:T, flag:Flag):T => a

@@ -1,9 +1,5 @@
-module extrema;
-pub extreme[T](a:T,b:T,prefer_max:Bool)->T {
-    if prefer_max {
-        if a<b { return b; }
-        return a;
-    }
-    if a<b { return a; }
-    return b;
-}
+module extrema
+
+pub fn extreme<T:integer>(a b:T, prefer_max:bool) -> result:T
+  if prefer_max then return if a < b then b else a
+  return if a < b then a else b

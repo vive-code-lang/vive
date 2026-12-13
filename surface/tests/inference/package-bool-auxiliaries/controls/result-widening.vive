@@ -1,2 +1,2 @@
-module extrema;
-pub extreme[T](a:T,b:T,flag:Bool)->Bool { return flag; }
+module extrema
+pub fn extreme<T:integer>(a b:T, flag:bool):bool => flag
