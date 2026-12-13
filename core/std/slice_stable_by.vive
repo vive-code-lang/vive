@@ -17,40 +17,32 @@ namespace stable
   fn bound<P,T> edit child policy val first end pivot upper -> cut
     let order
     lo, hi := first, end
-    next:
-    guard lo < hi else done
-    mid := lo +% (hi -% lo >> 1)
-    invoke slice_order_code_at .. mid pivot order ?
-    if order != 0
-      guard order == 1, upper == 1 else before
-    drop(order)
-    lo = mid +% 1
-    goto next
-    before:
-    drop(order)
-    hi = mid
-    goto next
-    done:
-    cut = lo
+    while lo < hi
+      mid := lo +% (hi -% lo >> 1)
+      invoke slice_order_code_at .. mid pivot order ?
+      if order == 0 || (order == 1 && upper == 1)
+        drop(order)
+        lo = mid +% 1
+        continue
+      drop(order)
+      hi = mid
+    return lo
 
   fn reverse_run<T> edit child val first end
     lo, hi := first, end
-    next:
-    guard lo < hi else done
-    hi -%= 1
-    guard lo < hi else done
-    slice.swap child lo hi ?
-    lo +%= 1
-    goto next
+    while lo < hi
+      hi -%= 1
+      guard lo < hi else done
+      slice.swap child lo hi ?
+      lo +%= 1
     done:
 
   # Rotating two adjacent blocks preserves the order of members within either block.
   fn rotate_runs<T> edit child val first middle end
-    guard first != middle, middle != end else done
-    reverse_run .. middle ?
-    reverse_run .. middle end ?
-    reverse_run(..)?
-    done:
+    if first != middle && middle != end
+      reverse_run .. middle ?
+      reverse_run .. middle end ?
+      reverse_run(..)?
 
   fn merge_runs<P,T> edit child policy val first middle end
     guard first != middle, middle != end else done
@@ -69,16 +61,15 @@ namespace stable
       rotate_runs(..)?
       return
     drop(order)
-    let count cut_left cut_right:word
+    let count cut_left cut_right
     if right < left
       count = left >> 1
       cut_left = first +% count
       invoke bound .. middle end cut_left 0 cut_right ?
-      goto rotate
-    count = right >> 1
-    cut_right = middle +% count
-    invoke bound .. middle cut_right 1 cut_left ?
-    rotate:
+    else
+      count = right >> 1
+      cut_right = middle +% count
+      invoke bound .. middle cut_right 1 cut_left ?
     rotate_runs .. cut_left middle cut_right ?
     count = cut_right -% middle
     boundary := cut_left +% count
@@ -112,7 +103,7 @@ namespace stable
   fn run_end<P,T> edit data policy val first end -> stop backward
     let order
     i := first + 1
-    let prior:word
+    let prior
     if end > i
       invoke slice_view_order_code_at .. first i order ?
       if order != 2
@@ -144,10 +135,9 @@ namespace stable
   # left input first. No element moves while comparison can still refuse.
   fn merge_indices<P,T> edit data policy edit src dst:owner val first middle end
     let order
-    let i j out:word
-    i, j, out = first, middle, first
+    i, j, out := first, middle, first
     next:
-    let left right:word
+    let left right
     if i < middle
       if j < end
         left = src[i]?
@@ -191,7 +181,7 @@ namespace stable
     width := 1
     pass:
     first := 0
-    let room:word
+    let room
     while first < n
       room = n - first
       middle := min(width, room)
@@ -235,7 +225,6 @@ namespace
     if cut == n
       drop(data)
       guard left_back != 0 else done
-      reverse:
       slice.reverse child ?
       return
     invoke stable_run_end .. cut n stop right_back else bad_view
@@ -247,9 +236,8 @@ namespace
       invoke stable_run_indices p cut n right_back else bad_plan
       invoke stable_merge_indices .. p q 0 cut n else bad_plan
       expand Swap p q tmp
-      goto apply
-    invoke stable_index_plan(..) else bad_plan
-    apply:
+    else
+      invoke stable_index_plan(..) else bad_plan
     drop q, data
     invoke stable_apply(..) else bad_apply
     drop(p)
@@ -315,9 +303,8 @@ namespace
     invoke vector_key_run_direction keys direction?
     if direction == 2
       invoke vector_key_permutation keys indices?
-      goto ready
-    owner.new indices 0 ?
-    ready:
+    else
+      owner.new indices 0 ?
     pack plan direction indices
 
   fn apply_cached_plan<T> edit child take plan
@@ -325,7 +312,6 @@ namespace
     if direction != 2
       drop(indices)
       guard direction != 0 else done
-      reverse:
       slice.reverse child ?
       return
     n := child.len
@@ -423,23 +409,23 @@ namespace cached_word
   fn indices edit keys -> p
     let key index
     n := keys.len
-    guard n <= 9223372036854775679 else refused
+    guard n <= 9223372036854775679
     bins := n + n
     size := bins + 256
     seed := at(.., 0)?
     owner.new p size ?
     i variation := ..0
     on fail goto release
-    let differing:word
+    let differing
     while i < n
-      owner.store p i i ?
+      p[i] = i
       invoke at .. key ?
       differing = key ^ seed
       drop(key)
       variation |= differing
       i++
     src, dst, shift := 0, n, 0
-    let digit shifted bucket count prefix at:word
+    let digit shifted bucket count prefix at
     while shift < 64
       shifted = variation >> shift
       digit = shifted & 255
@@ -447,7 +433,7 @@ namespace cached_word
         digit = 0
         repeat
           bucket = bins + digit
-          owner.store p bucket 0 ?
+          p[bucket] = 0
           digit++
         until digit >= 256
         i = 0
@@ -457,32 +443,32 @@ namespace cached_word
           drop(key)
           digit &= 255
           bucket = bins + digit
-          owner.load count p bucket ?
+          count = p[bucket]?
           count++
-          owner.store p bucket count ?
+          p[bucket] = count
           i++
         prefix = digit = 0
         repeat
           bucket = bins + digit
-          owner.load count p bucket ?
-          owner.store p bucket prefix ?
+          count = p[bucket]?
+          p[bucket] = prefix
           prefix += count
           digit++
         until digit >= 256
         i = 0
         while i < n
           at = src + i
-          owner.load index p at ?
+          index = p[at]?
           invoke at keys index key?
           digit = key >> shift
           drop(key)
           digit &= 255
           bucket = bins + digit
-          owner.load prefix p bucket ?
+          prefix = p[bucket]?
           at = dst + prefix
-          owner.store p at index ?
+          p[at] = index
           prefix++
-          owner.store p bucket prefix ?
+          p[bucket] = prefix
           i++
         at, dst = dst, src
         src = at
@@ -491,13 +477,12 @@ namespace cached_word
       i = 0
       while i < n
         at = src + i
-        owner.load index p at ?
-        owner.store p i index ?
+        index = p[at]?
+        p[i] = index
         i++
     return
     release:
     drop(p)
-    refused:
     fail
 
   # A descending run must be strict so equal projected keys keep input order.
@@ -532,27 +517,28 @@ namespace cached
   fn merge_word_runs edit keys val middle n left_reverse right_reverse -> p
     let a b
     owner.new p n ?
+    on fail goto failed
     i j at := ..0
     end_left := middle - 1
     end_right := n - 1
     width := n - middle
-    let left right:word
+    let left right
     while at < n
       left = if left_reverse == 0 then i else end_left - i
       right = if right_reverse == 0 then middle + j else end_right - j
       if i != middle
         guard j != width else take_left
-        invoke word_at keys left a else failed
-        invoke word_at keys right b else failed
+        invoke word_at keys left a ?
+        invoke word_at keys right b ?
         if a <= b
           drop a, b
           goto take_left
         drop a, b
-      owner.store p at right else failed
+      p[at] = right
       j++
       goto stored
       take_left:
-      owner.store p at left else failed
+      p[at] = left
       i++
       stored:
       at++
@@ -572,8 +558,8 @@ namespace cached
         invoke merge_word_runs .. indices ?
         goto ready
       invoke word_indices keys indices?
-      goto ready
-    owner.new indices 0 ?
+    else
+      owner.new indices 0 ?
     ready:
     pack plan direction indices
 
