@@ -1,0 +1,6 @@
+packed Header code:u16be
+pub type Packet = bytes<Header>
+pub table labels u8 offsets bounds u8
+  "OK"
+  ""
+  b"\xff"

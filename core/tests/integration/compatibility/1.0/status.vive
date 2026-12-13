@@ -1,0 +1,8 @@
+import status_api (Wire, text)
+
+pub fn checksum(packet:Wire):word
+  code := packet.code[0]
+  sum := 0
+  for byte in text.rows[code]
+    sum += byte
+  return sum

@@ -1,5 +1,5 @@
 """Replay the Vive 1.0 callers against their original outcomes."""
-from ctypes import c_uint64 as Word
+from ctypes import c_size_t, c_uint64 as Word, c_void_p
 import os
 from pathlib import Path
 import sys
@@ -39,6 +39,10 @@ if __name__ == "__main__":
         Probe("even_digit", [Word], Word, [(0, 1), (7, 0), (8, 1), (10, None)], HERE / "complement.vive"),
         # Refusal edits once. A false value reaches the second call and edits twice.
         Probe("poll", [Word], Word, [(0, 1), (1, 2), (5, 7)], HERE / "poll.vive"),
+        # A private big-endian layout selects a row through a renamed table.
+        Probe("checksum", [c_void_p, c_size_t], Word,
+              [(b"\0\0", 154), (b"\0\x01", 0), (b"\0\x02", 255), (b"\x01\0", None), (b"\0", None)],
+              HERE / "status.vive"),
         *(Probe(name, [Word], Word, [(0, 100), (1, 101), (2, 2)], HERE / "ticket.vive")
           for name in ("redeem", "redeem_match")),
     ])
