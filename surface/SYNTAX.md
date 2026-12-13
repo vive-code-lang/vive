@@ -3131,9 +3131,9 @@ Without a receiving type, `delta := -4` and `low := i64.min` bind an
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
 the first input keeps its original value because `Tick` can change it.
-If a visible procedure uses a type’s name, the procedure takes precedence
-in a call. Both logical `fn` and physical `proc` expressions support
-`word(x)` and `Word(x)`. Use the unbound spelling for the conversion.
+Use `word(x)` for an unsigned 64-bit conversion. A transparent alias
+such as `type Count = word` gives `Count(x)` the same conversion.
+The name `Word` refers to your own declaration.
 
 You can widen both the arguments and the result of a call.
 
