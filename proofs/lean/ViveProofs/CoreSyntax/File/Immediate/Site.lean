@@ -110,7 +110,7 @@ theorem Here.signature (pos : Here text file d r) (external : External d) :
   exact ⟨sig,rfl,grammar⟩
 
 /-- A stable kind emitted directly as a header with no signature. -/
-def StableTag (k : String) := Names.Stable k ∧ k ∉ ["method","foreign"]
+def StableTag (k : String) := Names.Stable k ∧ k ∉ ["method","extern"]
 
 theorem Published.stable (pub : Published env line d) (ok : StableTag k) (tag : d.words.head? = some k) :
     d = File.header line := by

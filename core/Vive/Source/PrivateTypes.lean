@@ -439,7 +439,7 @@ private def constraints (path : String) (spans : Comments.Spans) (decls : Declar
     if words.isEmpty then continue
     let raw := unmarked words
     if top text then
-      if fileGroupDirective row || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·) then
+      if fileGroupDirective row || ["import","include"].contains words.head! || raw.head? == some "extern" then
         let ts ← lexFrame path text line
         failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
       if Bodies.functionHead row then

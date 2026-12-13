@@ -2003,14 +2003,14 @@ static inline int unpack_code(const void *src, uint64_t n, uint64_t *value) {
 `foreign/lib.vive`
 
 ```vive
-extern c read_code(channel:word) -> code:word = device_code value
-extern c reader_address() -> addr:word = device_reader value
-extern c noescape indirect(fp x:word) -> code:word = *fp(_) value
-extern c noescape decode(src:bytes, n:word) -> code:word = unpack_code(data:const void*, _, out:uint64_t*) zero
+extern c fn read_code(channel:word) -> code:word = device_code value
+extern c fn reader_address() -> addr:word = device_reader value
+extern c noescape fn indirect(fp x:word) -> code:word = *fp(_) value
+extern c noescape fn decode(src:bytes, n:word) -> code:word = unpack_code(data:const void*, _, out:uint64_t*) zero
 
-fn channel(src:bytes): word = decode(src, src.len)?
+fn channel(src:bytes):word => decode(src, src.len)?
 
-fn test_codes()
+pub fn test_codes()
   guard read_code(16)? == 0
   guard read_code(19)? == 3
   fp := reader_address()?

@@ -12,8 +12,8 @@ open Vive.Core Reference Interleaving
 open ViveProofs.Concurrency
 open Scheduler (Task World)
 
-private def source := "extern c threadsafe acquire id:word wait:word = lock_acquire effect lock.acquire@id:wait
-extern c threadsafe release id:word = lock_release effect lock.release@id
+private def source := "extern c threadsafe fn acquire id:word wait:word = lock_acquire effect lock.acquire@id:wait
+extern c threadsafe fn release id:word = lock_release effect lock.release@id
 
 private proc job in id:word ok = err =
   locals wait:word

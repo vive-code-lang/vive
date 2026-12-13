@@ -33,7 +33,14 @@ theorem Grant.positions (g : Grant files id_ name) :
       ∃ last : Row, g.rows[last.number-1]? = some last ∧ File.written last = ["end"] ∧ g.clause.number < last.number := by
   obtain ⟨header,last,member,end_,body⟩ := g.site.positions g.document
   obtain ⟨source,begin_,stop⟩ := body _ g.within
-  exact ⟨header,source,begin_,last,member,end_,stop⟩
+  obtain ⟨r,index,auth,hd⟩ := header
+  have kind : g.declaration.words.head? = some "frame" := by
+    rcases g.header with head | head <;> simp [Declaration.words,head]
+  have normalized : g.declaration.header.words = Vive.Source.visibleHeader (File.written r) := congrArg Line.words hd
+  have same := Header.stable_words normalized kind (by decide)
+  refine ⟨⟨r,index,auth,?_⟩,source,begin_,last,member,end_,stop⟩
+  rw [hd,File.headerAt,←normalized,same]
+  rfl
 
 private theorem marked_word (h : Schemas.Spells w f) (tag : f.kind = .word) : w = f.name ++ ":word" := by
   rcases h.2 with ⟨_,k⟩ | k

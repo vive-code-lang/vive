@@ -111,7 +111,7 @@ def qualify(issuer, out):
     for line in program.splitlines():
         if line.startswith("import "):
             program = program.replace(line, "import "+os.path.relpath(HERE/line[7:], out))
-        elif line.startswith("private foreign trusted nounwind proc phase "):
+        elif line.startswith("extern c proc phase "):
             program = program.replace(line, "private proc phase in point:word ok = err =\n  return ok\nend")
     plain.write_text(program)
     stats["reference"] = check_sorts(issuer, plain, out, refs)

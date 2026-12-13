@@ -39,7 +39,7 @@ def check_runtime_names(work, native, run):
     roots = HERE / "sqrt.vive"
     ambient = work / "ambient-sqrt.vive"
     ambient.write_text(
-        "places: word\nprivate ambient square_root f64.sqrt\nfn evaluate raw -> out\n"
+        "places: word\nambient fn square_root = f64.sqrt\nfn evaluate raw -> out\n"
         "  let x y:f64\n  fp.from_bits x raw\n  invoke square_root x y ?\n  return y.bits\n")
     ambient_args = ["export-local", ambient, "evaluate", "vive_ambient", "--trust-foreign-module", ambient]
     ambient_code = run("ambient-root", [native, *ambient_args]).stdout
@@ -47,7 +47,7 @@ def check_runtime_names(work, native, run):
     for symbol in ("sqrt", "sqrtf", "fixture_sqrt"):
         provider = work / f"provider-{symbol}.vive"
         provider.write_text(
-            f"private foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
+            f"extern c proc raw = {symbol} in n:word ok = err =\n"
             "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
             "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
             "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")

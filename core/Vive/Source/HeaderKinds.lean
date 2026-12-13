@@ -19,7 +19,7 @@ def Bodies.isPlaceDeclaration (s : Substring) :=
 def Bodies.isSignatureDeclaration (s : Substring) :=
   RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
 
-def Bodies.assemblyWords := ["private","asm","fn"]
+def Bodies.assemblyWords := ["asm","fn"]
 
 /-- Source visibility is explicit. Internal declarations carry a marker
     on private members so generated and authored workers link alike. -/
@@ -45,7 +45,7 @@ namespace Headers
 
 def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["foreign"],["private","foreign"],["table"],["private","table"],
+   ["asm","proc"],["ambient","fn"],["table"],["private","table"],
    ["frame"],["method"],["pub","method"],["import","proc"]]
 
 def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
@@ -78,7 +78,7 @@ end Vive.Surface.Frame
 
 namespace Vive.Source.Bodies
 
-def ambientWords := ["private","ambient"]
+def ambientWords := ["ambient","fn"]
 
 def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 

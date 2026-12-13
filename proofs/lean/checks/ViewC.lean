@@ -623,7 +623,7 @@ run_cmd do
   -- stream feed a reduction with a captured floating parameter.
   let sample := "places: word
 arithmetic wrapping
-private ambient dot f64.region_expr x0 + x1*x2 - x3
+ambient fn dot = f64.region_expr x0 + x1*x2 - x3
 private fn shifted src:bytes start stop, bias:f64 -> out
   let acc x y next:f64
   fp.from_bits acc 0

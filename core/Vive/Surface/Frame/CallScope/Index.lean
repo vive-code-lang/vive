@@ -209,9 +209,9 @@ def privateReason? (s : Callables) (name : String) : Option String := do
   let origin ← s.hidden? stem
   if s.contains stem then none else
     let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
-    if origin.words.head? == some "extern" then
+    if let "private" :: "extern" :: kind :: _ := origin.words then
       some (Source.privateMemberMessage "procedure" stem location
-        s!"Use 'pub extern {origin.words[1]!}' to export the binding or expose a public wrapper in the declaring module.")
+        s!"Use 'pub extern {kind}' to export the binding or expose a public wrapper in the declaring module.")
     else some (Source.privateMemberMessage "procedure" stem location)
 
 def memberTarget? (s : Callables) (name : String) : Option String := do

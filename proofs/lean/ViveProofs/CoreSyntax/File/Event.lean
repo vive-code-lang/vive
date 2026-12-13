@@ -22,7 +22,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   let h := Logical.headerAt ctx r
   if h.declaration.isTypedAssembly then
     ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
-  else if h.declaration.words.head? = some "foreign" then
+  else if h.declaration.words.head? = some "extern" then
     ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
   else Logical.Lowered ctx s text r t skip
 
