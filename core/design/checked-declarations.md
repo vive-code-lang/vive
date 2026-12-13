@@ -608,6 +608,11 @@ for reading expressions. The [contract reader](../Vive/Compiler/Correspondence/F
 uses the linked declaration scope to resolve ports and type arguments.
 Package diagnostics use the package’s file labels.
 
+In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
+When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its
+current slot before binding `chars`. The origin recorded by `sourceFramed`
+thus follows the local borrow.
+
 For a [task scope](../../surface/spec/examples/tasks.vive),
 `sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)
 each worker’s inputs, the five ways a join can finish, the denial handler

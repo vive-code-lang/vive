@@ -93,6 +93,9 @@ def provider_clients():
         for key in ("selectedLink", "sourceProgram", "sourceContract", "sourceOwnership"):
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
+    row, = query("coverage", "std/utf8_view.vive", "utf8_string_remove")["exports"]
+    assert row["proofs"]["sourceFramed"]["status"] == "proved", row["proofs"]["sourceFramed"]
+
     row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
     for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):
         assert row["proofs"][key]["status"] == "proved", row["proofs"][key]

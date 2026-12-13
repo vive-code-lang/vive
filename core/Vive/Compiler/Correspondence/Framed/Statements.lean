@@ -94,13 +94,19 @@ private def bindInitial (key : Surface.Token) (ty : Option String) (input : Expr
   shareInitial key slot ty rest
   return slot
 
+/-- An authored origin refers to the place in scope before the binding. -/
+def localType (raw : String) : Read String := do
+  let ty := (← read).calls.nominals.annotation raw
+  if ty.contains '@' then return Surface.Frame.mapAnchors ty (← get).scope.names.place
+  return ty
+
 private def localPlace (x : Surface.Frame.LocalGroup) : Read Unit := do
   let ctx ← read
-  let ty := x.ty?.map ctx.calls.nominals.annotation
+  let ty ← x.ty?.mapM localType
   match x.initial? with
   | none =>
     for n in x.first :: x.rest do
-      let expected := ty <|> (ctx.source.defaults.lookup n.text).map ctx.calls.nominals.annotation
+      let expected := ty <|> (← (ctx.source.defaults.lookup n.text).mapM localType)
       discard <| introduce n.text (expected.getD "word")
   | some input => discard <| bindInitial x.first ty input x.rest
 
@@ -292,7 +298,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     let token := item.first
     let owner ← match item.initial? with
       | some e =>
-        if fresh then bindInitial token (item.ty?.map (← read).calls.nominals.annotation) e
+        if fresh then bindInitial token (← item.ty?.mapM localType) e
         else Framed.assign token false e *> name token.text
       | none => name token.text
     resume

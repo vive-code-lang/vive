@@ -85,7 +85,7 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   let (key,rest,ty,fresh) ← liftM (Phrase.read parser (subject.take i) Surface.Frame.matchDestination)
   unless fresh do return ← intoSlots site cases #[key] #[some (← writablePlace key.text)] false
   if let some raw := ty then
-    let ty := (← read).calls.nominals.annotation raw
+    let ty ← localType raw
     let dst ← temporary ty
     intoSlots site cases #[key] #[some dst] true
     shareInitial key dst ty rest
