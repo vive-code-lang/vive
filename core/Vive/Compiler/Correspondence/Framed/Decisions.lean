@@ -45,25 +45,25 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
     let target := (← dst.mapM floatPlace?).join
     if explicit then
       if let some ty := target then return ← x.eval (some (← temporary ty))
-    let peer ← other.typeHint true
+    let peer ← other.numberType
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
   if let some n := Surface.Frame.negatedInteger? x.term then
     if (← fixedDestination? dst).isSome ||
-        (!Surface.Frame.integerAtom other.term && (← fixed (← other.typeHint true))) then
+        (!Surface.Frame.integerAtom other.term && (← fixed (← other.numberType))) then
       return "-" ++ toString n
     return ← if dst.isSome then x.wordInput else x.word
   if !Surface.Frame.integerAtom x.term && Surface.Frame.contextualInteger x.term then
     let ty ← if dst.isSome && Surface.Frame.contextualInteger other.term then pure (← dst.mapM typeOf).join
-      else pure (some (← other.typeHint true))
+      else pure (some (← other.numberType))
     if let some t := ty.filter (← read).source.environment.shapes.fixedInteger then
       return ← x.eval (some (← temporary t))
-  x.word
+  x.numberInput
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     (mixed := false) (shifted := false) : Read (String × String) := do
   if shifted then
     let held ← holdBefore a.term (← a.number a dst) b.term
-    let count ← b.word
+    let count ← b.numberInput
     consumes [held]
     return (held.saved, count)
   if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then

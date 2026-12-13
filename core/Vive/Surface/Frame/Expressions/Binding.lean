@@ -124,10 +124,15 @@ def contextualFloat : Expr → Compile Bool
     return (decimalAtom? a).isSome && (← contextualFloat b)
   | _ => pure false
 
+private def numberHint (hint : Compile String) : Compile String := do
+  let ty ← hint
+  let s ← get
+  return s.shapes.numberType s.calls.storageType? ty
+
 def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
   for arg in args do
     unless ← contextualFloat arg do
-      if let some ty ← floatName? (← hint arg) then return ty
+      if let some ty ← floatName? (← numberHint (hint arg)) then return ty
   return "f64"
 
 def numericConstructor? (t : Token) : Compile (Option String) := do
@@ -223,10 +228,10 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
-    if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
+    if (IntegerOp.shift? op.text).isSome then return ← numberHint (bindingHint true x)
     let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
-    let left ← operand x
-    let right ← operand y
+    let left ← numberHint (operand x)
+    let right ← numberHint (operand y)
     let shapes := (← get).shapes
     if extremum op.text then return (shapes.selectionType? x y left right).getD "word"
     if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
@@ -235,7 +240,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
+      let s ← get
+      return s.shapes.choiceType s.calls.storageType? a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
     let target ← callAt t
     let resolved := {t with text := target}
@@ -270,13 +276,16 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return ← (← resolvePlace op arg).borrowType op
     if negativeAtom e then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
-    if op.text == "~" then return ← bindingHint true arg
-    if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg
+    if op.text == "~" || op.text == "-" then return ← numberHint (bindingHint true arg)
+    if projecting && op.text == "edit" then return ← bindingType arg
   | _ => pure ()
   return "word"
 
+def numberType (e : Expr) : Compile String :=
+  numberHint (bindingHint true e)
+
 def canBeNegative (e : Expr) : Compile Bool :=
-  return (← get).shapes.canBeNegative (← bindingHint true e)
+  return (← get).shapes.canBeNegative (← numberType e)
 
 end Expressions
 

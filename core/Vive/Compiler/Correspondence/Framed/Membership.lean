@@ -121,10 +121,10 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
   record ⟨token,x,.bytes layout,first,yes,miss⟩
 
 private def canBeNegative (x : Input) : Read Bool :=
-  return (← read).source.environment.shapes.canBeNegative (← x.typeHint true)
+  return (← read).source.environment.shapes.canBeNegative (← x.numberType)
 
 private def memberWord (subject : Input) : Read String := do
-  let x ← if Surface.Frame.negativeAtom subject.term then subject.word else subject.wordInput
+  let x ← subject.numberInput (expected := if Surface.Frame.negativeAtom subject.term then none else some "word")
   if (← typeOf x).any (← read).source.environment.shapes.fixedInteger then
     let out ← temporary
     effect subject.term.site "int.bits" [out,x]
@@ -132,8 +132,8 @@ private def memberWord (subject : Input) : Read String := do
   return x
 
 private def inputs (subject : Input) (list : List Int) : Read (Bool × String × List String) := do
-  let signed := (← read).source.environment.shapes.signedInteger (← subject.typeHint true)
-  let x ← if signed then subject.word else memberWord subject
+  let signed := (← read).source.environment.shapes.signedInteger (← subject.numberType)
+  let x ← if signed then subject.numberInput else memberWord subject
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
   return (signed,x,list.map toString)
 
@@ -148,10 +148,10 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
     equalMember site signed x last (.branch yes no)
   | .bounds low high inclusive =>
     let shapes := (← read).source.environment.shapes
-    let types ← #[subject,low,high].mapM (·.typeHint true)
+    let types ← #[subject,low,high].mapM Input.numberType
     let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
     let capture := fun (v : Input) => do
-      let dst ← temporary (Surface.Frame.intervalType peer? v.term (← v.typeHint true))
+      let dst ← temporary (Surface.Frame.intervalType peer? v.term (← v.numberType))
       discard <| v.readAs (some dst)
       return dst
     let x ← if peer?.isNone && shapes.fixedInteger types[0]! then memberWord subject else capture subject

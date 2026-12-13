@@ -147,11 +147,16 @@ where
     | [] => true
     | a :: args => ((Surface.Frame.decimalAtom? a).isSome || contextualFloat ctx a) && all args
 
+def numberHint (hint : Read String) : Read String := do
+  let ty ← hint
+  let ctx ← read
+  return ctx.source.environment.shapes.numberType ctx.calls.storageType? ty
+
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
   if Surface.Frame.predicateSyntax (.binary op a b) then return "bool"
-  if (Surface.IntegerOp.shift? op.text).isSome then return ← lhs
-  let left ← lhs
-  let right ← rhs
+  if (Surface.IntegerOp.shift? op.text).isSome then return ← numberHint lhs
+  let left ← numberHint lhs
+  let right ← numberHint rhs
   let shapes := (← read).source.environment.shapes
   if Surface.Frame.extremum op.text then return (shapes.selectionType? a b left right).getD "word"
   if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
@@ -186,7 +191,7 @@ def typeFor : Expr → Read String
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
-    if op.text == "-" || op.text == "~" then return ← typeFor arg
+    if op.text == "-" || op.text == "~" then return ← numberHint (typeFor arg)
     return "word"
   | .name n => do
     if n.isDecimal then return "f64"
@@ -217,7 +222,7 @@ def typeFor : Expr → Read String
     if t.text == "if word" then
       let [_,a,b] := args | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
-      return shapes.choiceType a b (← typeFor a) (← typeFor b)
+      return shapes.choiceType (← read).calls.storageType? a b (← typeFor a) (← typeFor b)
     let ctx ← read
     if staticFloat ctx t then return "f64"
     let target ← liftM (ctx.targetAt t)
@@ -242,7 +247,7 @@ where
     | [] => pure "f64"
     | a :: args => do
       unless contextualFloat (← read) a do
-        if let some ty ← floatName? (← typeFor a) then return ty
+        if let some ty ← floatName? (← numberHint (typeFor a)) then return ty
       floatFor args
 
 def boolPlace (place : String) : Read Bool := do

@@ -160,7 +160,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
   if x.term matches .name .. | .field .. | .index .. then
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
-      if shapes.isInteger ty || shapes.boolean ty then
+      if (shapes.scalar? ty).isSome then
         let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
         if r.implicit then
           let out ← result dst ty
@@ -170,6 +170,22 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some app := x.produce? then return ← app expected
   x.eval dst
 
+def Input.numberType (x : Input) : Read String :=
+  numberHint (x.typeHint true)
+
+def Input.numberInput (x : Input) (promoteBool := true)
+    (expected : Option String := none) : Read String := do
+  let src ← if expected.isSome then x.readAs none expected else x.eval none
+  let some ty ← typeOf src | return src
+  if ty == "word" then return src
+  let ctx ← read
+  let shapes := ctx.source.environment.shapes
+  if let some elem := (ctx.calls.storageType? ty).bind shapes.scalarReferent? then
+    let out ← temporary elem
+    effect x.term.site "dup" [out,src]
+    return ← if promoteBool && shapes.boolean elem then boolWord x.term.site out else pure out
+  if promoteBool && shapes.boolean ty then boolWord x.term.site src else pure src
+
 def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
     (dst expected : Option String) (convert := castInto) : Read String := do
   unless (← read).source.environment.shapes.checkedPayload ty arg.term do
@@ -177,7 +193,7 @@ def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == ty then return ← arg.readAs dst expected
   let hint := if (arg.term matches .call .. | .propagate ..) && !Surface.Frame.predicateSyntax arg.term then some ty else none
-  let src ← arg.readAs none hint
+  let src ← arg.numberInput false hint
   if dst.isNone && expected.getD ty == ty && (← typeOf src) == some ty then return src
   receiveNumber site ty dst expected fun out => convert site out src
 

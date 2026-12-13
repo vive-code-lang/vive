@@ -84,13 +84,16 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
 
-/-- A scalar receiver reads a shared integer or Boolean through its
-    declared element type. Reference receivers keep the original loan. -/
-private def RecordShapes.integerReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option String := do
+/-- Numeric operators read a shared scalar at the referent's own
+    width. Other uses of its name can still select the descriptor. -/
+def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option String := do
   let .ref elem := ty | none
-  if let .var n := elem then guard (shapes.integerParam n)
-  else guard ((elem matches .boolean) || elem.intDomain?.isSome)
+  if let .var n := elem then guard (shapes.integerParam n || shapes.floatParam n)
+  else guard elem.isScalar
   return elem.spelling
+
+def RecordShapes.numberType (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
+  if ty == "word" then ty else ((resolve ty).bind shapes.scalarReferent?).getD ty
 
 structure IntegerRead where
   fit : IntegerFit
@@ -100,7 +103,7 @@ def RecordShapes.integerRead (shapes : RecordShapes) (resolve : String → Optio
     (source target : Option String) (explicit := false) : IntegerRead := Id.run do
   let fit := shapes.integerFit source target explicit
   if fit matches .checked then
-    if let some ty := (source.bind resolve).bind shapes.integerReferent? then
+    if let some ty := (source.bind resolve).bind shapes.scalarReferent? then
       return ⟨shapes.integerFit (some ty) target explicit, some ty⟩
   return {fit}
 
@@ -292,7 +295,7 @@ inductive MatchKey where
 def RecordShapes.matchKey (shapes : RecordShapes) (ty : String) (resolve : String → Option Core.Ty) :
     MatchKey := Id.run do
   let scalar := fun t => (shapes.scalar? t).map (t, ·)
-  let some (ty,t) := scalar ty <|> ((resolve ty).bind shapes.integerReferent?).bind scalar | return .word
+  let some (ty,t) := scalar ty <|> ((resolve ty).bind shapes.scalarReferent?).bind scalar | return .word
   return match t with
   | .boolean => .boolean
   | .integer i =>

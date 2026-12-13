@@ -3693,14 +3693,17 @@ Assigning to a scalar value parameter changes the helper's copy. The scalar brid
 
 Use `pair:&WordPair` to lend a record for reading. For a generic type, borrow the whole value with `&PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
-To copy a shared scalar, give the destination its value type.
+Use a shared scalar directly in arithmetic, comparisons and membership
+tests. For `x:&i8`, `next := x +% 1` gives an `i8` and wraps 127 to
+−128. Use `total += x` to add the current value to an editable total.
+To copy the scalar by itself, give the destination its value type.
 For `src:&i16`, write `value:i16 := src` or return the value directly
-with `fn read(src:&i16): i16 = src`. The reference stays live.
+with `fn read(src:&i16): i16 => src`. The reference stays live.
 An ordinary input can lend its value to that helper.
-For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
+For example, `fn copy(n:i16): i16 => read(&n)?` keeps `n` read-only.
 An integer local, result or read-only argument can also receive a wider
-value. For example, `fn widen(src:&i16): i32 = src` preserves the sign.
-To narrow a value, write `fn narrow(src:&u16): u8 = u8(src)?`.
+value. For example, `fn widen(src:&i16): i32 => src` preserves the sign.
+To narrow a value, write `fn narrow(src:&u16): u8 => u8(src)?`.
 
 Suppose `get(&box)?` returns an `&i16` on success. Write
 `r := get(&box)?` to keep the loan or `x:i32 := get(&box)?` to copy

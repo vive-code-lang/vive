@@ -1740,6 +1740,13 @@ An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
 procedures. A place can still use such a name. In `u8(u8)?` the argument
 is the value of the place named `u8`.
+An arithmetic operator, comparison or membership test reads each shared
+scalar operand at its own type. For example, with `x:&i8`, `x +% 1`
+wraps at eight bits even when an `i16` receives the result. A shift
+takes its width from the data operand. A numeric conversion checks or
+converts the value read through the loan. With `x:&i8`, the
+conditional `if b then x else -1` also has type `i8`.
+Only the selected arm is read.
 A reference parameter receives the original loan.
 An ordinary scalar input `n:i16` can lend `&n` to `read`.
 Creating the shared reference preserves the value of `n`.

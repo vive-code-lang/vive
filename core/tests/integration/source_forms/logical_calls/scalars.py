@@ -121,6 +121,39 @@ pub fn caller() -> low sign wide:word
         self.source.write_text(source.replace("static n := word(1)", "static for i in ..floor\n    fail"))
         self.assert_rejected([VIVE, "check", self.source], "negative static range bound")
 
+    def test_shared_integer_operands(self):
+        fn = self.export("""fn add<T:integer>(edit total:T, d:&T)
+  total += d
+fn widen(step:&i8, k:&u8):i16
+  next := (1 +% step) >>% k
+  if step in -128..=-1 return next
+  return i16(1000) + next
+pub fn caller(n:i8,k:u8) -> shifted total ok:word
+  shifted = widen(&n, &k)?.bits
+  x:i8 := 1
+  if try add(edit x, &n)
+    return shifted, x.bits, 1
+  return shifted, x.bits, 0
+""", [c.c_int8, c.c_uint8])
+        assert observe(fn, -128, 9) == (WORD(-64).value, WORD(-127).value, 1)
+        assert observe(fn, 127, 9) == (936, 1, 0)
+        self.check_framed()
+
+    def test_shared_float_and_boolean_operands(self):
+        fn = self.export("""fn choose<T:float>(a:&T):T
+  c := a + 0.5
+  return max(c, a)
+fn choose_bool(x:&bool):bool => x ^ true
+pub fn caller(bits:word, flag:bool) -> sum flipped before:word
+  x := f32.from_bits(bits)?
+  before = x.bits
+  sum = choose(&x)?.bits
+  flipped = choose_bool(&flag)?
+""", [WORD, c.c_bool])
+        assert observe(fn, 0x3f800000, True) == (0x3fc00000, 0, 0x3f800000)
+        assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
+        self.check_framed()
+
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
 pub fn caller(x k:u8) -> mask stride wrapped:word

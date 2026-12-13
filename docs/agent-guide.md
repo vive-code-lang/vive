@@ -75,7 +75,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 | `val x:word` | `x` | Callee edits its own copy. |
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
-| `x:&T` | `&item` or an existing reference | Shared borrow. The owner stays live. |
+| `x:&T` | `&item` or an existing reference | Shared borrow. Scalar operators read at the declared width. The owner stays live. |
 | `out?:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |
@@ -1004,9 +1004,7 @@ import std.owned_hash_map (HashMap, map_copy, map_init, map_merge, map_merge_val
 opaque record LowerOnly
 
 fn lower(old:&word, edit offer:word)
-  let previous:word
-  dup previous old
-  guard offer <= previous
+  guard offer <= old
 
 bind map_merge_values<LowerOnly,word> lower
 

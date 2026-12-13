@@ -92,7 +92,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
       if n != 0 && dest.isNone && expected.isNone then
         return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
-    let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.value arg
+    let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.numberInput arg false
     let context := (← dest.mapM placeType).join <|> expected
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
@@ -121,7 +121,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   -- into a call the next time the package is checked.
   unless t.isIntrinsic do discard <| hasCall (← callTarget t.text)
   let target := (← dest.mapM placeType).join <|> expected
-  if let some ty := s.shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) target then
+  if let some ty := s.shapes.selectionType? a b (← numberType a) (← numberType b) target then
     let pick := fun x y out => do
       let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
@@ -149,8 +149,8 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
   if op.text == "^" && ((← isBoolean dest) || (← bindingType e) == "bool") then
     return ← scalarResult op.toSite "bool" dest expected fun out => do
       let (x,y) ← Observe.group do
-        let x ← holdBefore lhs (← eval.input lhs (some "bool")) rhs
-        return (x,← eval.input rhs (some "bool"))
+        let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
+        return (x,← eval.input rhs (some "bool") (some "bool"))
       emit op.toSite ["bool-xor",out,x,y]
   let mixed := commonArithmetic op.text
   let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
@@ -171,7 +171,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let shapes := (← get).shapes
     let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
-      if let some ty := shapes.selectionType? yes no (← bindingHint true yes) (← bindingHint true no) then
+      if let some ty := shapes.selectionType? yes no (← numberType yes) (← numberType no) then
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
@@ -230,7 +230,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if ← isFloatType ty then
       return ← scalarResult t.toSite ty dest expected fun dst => do
         if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
-        else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
+        else discard <| toFloat t.toSite ty (← eval.numberInput a) (some dst)
     return ← eval.convertInteger t.toSite a ty dest expected castNumber
   if let some result ← eval.callResult? t args context dest checked then return result
   requireVisibleCall t
@@ -280,7 +280,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     let target := (← dest.mapM placeType).join <|> expected
     if let some ty := target then
       let shapes := (← get).shapes
-      if shapes.isInteger ty || shapes.boolean ty then
+      if (shapes.scalar? ty).isSome then
         let from_ ← match e with
           | .name n => do
             let ty ← operandType n

@@ -54,6 +54,23 @@ def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := 
   castInto e.site dst src
   return dst
 
+/-- Read a scalar loan at its own width before choosing the
+    operation. A Boolean still supplies the word zero or one. -/
+def Evaluator.numberInput (eval : Evaluator) (e : Expr) (promoteBool := true)
+    (expected : Option String := none) : Compile String := do
+  let src ← eval.value e none expected
+  let some ty ← placeType src | return src
+  if ty == "word" then return src
+  let s ← get
+  match s.shapes.scalar? ty with
+  | some .boolean => if promoteBool then boolWord e.site src else pure src
+  | some _ => return src
+  | none =>
+    let some elem := (s.calls.storageType? ty).bind s.shapes.scalarReferent? | return src
+    let out ← freshSlot elem
+    emit e.site ["dup",out,src]
+    if promoteBool && s.shapes.boolean elem then boolWord e.site out else pure out
+
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
   -- A place already fixes the common width of a widening literal.
   -- Keep the immediate operand instead of allocating two cast slots.
@@ -71,33 +88,33 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
         return place
   if e matches .boolean .. then
     let ty ← if contextualInteger other || (other matches .boolean ..) then pure (← dest.mapM placeType).join
-      else pure (some (← bindingHint true other))
+      else pure (some (← numberType other))
     return ← eval.word e none ty
   let explicit ← contextualFloat e
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
     if explicit then
       if let some ty := ty then return ← eval.value e (some (← freshSlot ty))
-    let peer ← bindingHint true other
+    let peer ← numberType other
     if let some peer := (← get).shapes.floatName? peer then
       return ← eval.value e (some (← freshSlot (ty.getD peer)))
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
-        (!integerAtom other && (← isFixedInteger (← bindingHint true other))) then
+        (!integerAtom other && (← isFixedInteger (← numberType other))) then
       return "-" ++ toString n
     return ← eval.word e none (dest.map fun _ => "word")
   if !(integerAtom e) && contextualInteger e then
     let ty ← if dest.isSome && contextualInteger other then pure (← dest.mapM placeType).join
-      else pure (some (← bindingHint true other))
+      else pure (some (← numberType other))
     if let some t := ty.filter (← get).shapes.fixedInteger then
       return ← eval.value e (some (← freshSlot t))
-  eval.word e
+  eval.numberInput e
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
     (mixed := false) (shifted := false) : Compile (String × String) := Observe.group do
   if shifted then
     let l ← holdBefore lhs (← eval.intOperand lhs lhs dest) rhs
-    return (l, ← eval.word rhs)
+    return (l, ← eval.numberInput rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
   if (compared || dest.isNone) && signedLiterals lhs rhs then
@@ -127,7 +144,7 @@ def Evaluator.operands (eval : Evaluator) (args : Array Expr)
 /-- Interpret a set subject's canonical encoding after evaluating it in
     its own type. Sign extension puts negative values above all bytes. -/
 def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String := do
-  let x ← if negativeAtom subject then eval.word subject else eval.wordInput subject
+  let x ← eval.numberInput subject (expected := if negativeAtom subject then none else some "word")
   if (← placeType x).any (← get).shapes.fixedInteger then return ← promoteInteger subject.site x "word" .word
   return x
 
@@ -135,8 +152,8 @@ def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String :=
     before testing it in the subject's signed or unsigned domain. -/
 def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
   let subject := args[0]!
-  let signed := (← get).shapes.signedInteger (← bindingHint true subject)
-  let x ← if signed then eval.word subject else eval.memberWord subject
+  let signed := (← get).shapes.signedInteger (← numberType subject)
+  let x ← if signed then eval.numberInput subject else eval.memberWord subject
   let path := (← get).cursor.path
   let members ← (args.extract 1 args.size).mapM fun e => do
     let v ← StaticWord.setMember path e
@@ -158,7 +175,7 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       compareMembers t.toSite signed subject members.pop yes
       return ← memberTest t.toSite signed subject last ["->",yes,no]
     if let some inclusive := inclusiveRange? t.text then
-      let types ← args.mapM (bindingHint true)
+      let types ← args.mapM numberType
       let shapes := (← get).shapes
       let peer? := shapes.intervalPeer? args types
       let capture := fun (i : Nat) => do
@@ -283,7 +300,7 @@ def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : S
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == ty then return ← eval.value e dest expected
   let hint := if (e matches .call .. | .propagate ..) && !predicateSyntax e then some ty else none
-  let src ← eval.value e none hint
+  let src ← eval.numberInput e false hint
   if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
   scalarResult site ty dest expected fun dst => convert site dst src
 

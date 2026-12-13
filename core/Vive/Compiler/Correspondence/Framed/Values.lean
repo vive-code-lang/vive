@@ -14,7 +14,7 @@ open Surface.Frame (clipped)
 private def floatInputType (args : List Input) : Read String := do
   for arg in args do
     unless contextualFloat (← read) arg.term do
-      if let some ty ← floatName? (← arg.typeHint true) then return ty
+      if let some ty ← floatName? (← arg.numberType) then return ty
   return "f64"
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
@@ -90,7 +90,7 @@ def Term.callInput (arg : Term) : Read Input := do
 
 private def complement (e : Expr) (t : Token) (input : Term) : Term :=
   let value := contextualScalar e fun expected dst => do
-    let a ← if Surface.Frame.contextualInteger input.term then input.toInput.number input.toInput dst else input.eval none
+    let a ← if Surface.Frame.contextualInteger input.term then input.toInput.number input.toInput dst else input.toInput.numberInput false
     let context := (← dst.mapM typeOf).join <|> expected
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
@@ -105,7 +105,7 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
     let xor := {t with text := "^"}
     if shapes.isWord ty then arithmetic xor a ones dst
     else calculate xor a ones dst (expected := expected)
-  {value with hint? := some fun _ => input.toInput.typeHint true}
+  {value with hint? := some fun _ => input.toInput.numberType}
 
 private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term :=
   if t.text == Surface.Frame.Logical.Updates.checkedField then
@@ -173,7 +173,7 @@ private def signedConversion (site : Site) (raw out : String) : Read String := d
 
 private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Option String) : Read String := do
   if (Surface.Frame.decimalAtom? arg.term).isSome then return ← arg.readAs dst (some ty)
-  let x ← arg.word
+  let x ← arg.numberInput
   let host := (← get).scope.ambient
   let source := (← typeOf x).getD "word"
   if let some source := (← read).source.environment.shapes.floatName? source then
@@ -405,13 +405,13 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       if let some ty ← heldDescriptor? e then return ty.spelling
       let [_,a,b] := inputs | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
-      return shapes.choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
+      return shapes.choiceType (← read).calls.storageType? a.term b.term (← a.typeHint true) (← b.typeHint true)
     let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       let context := (← dst.mapM typeOf).join <|> expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
-        if let some ty := shapes.selectionType? yes.term no.term (← yes.toInput.typeHint true) (← no.toInput.typeHint true) then
+        if let some ty := shapes.selectionType? yes.term no.term (← yes.toInput.numberType) (← no.toInput.numberType) then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
@@ -439,7 +439,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
   let target := token.text
   let args := [a,b]
   let receiver := (← dst.mapM typeOf).join <|> expected
-  if let some ty := ctx.source.environment.shapes.selectionType? a.term b.term (← a.typeHint true) (← b.typeHint true) receiver then
+  if let some ty := ctx.source.environment.shapes.selectionType? a.term b.term (← a.numberType) (← b.numberType) receiver then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
@@ -467,8 +467,8 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
       let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)
       if t.text == "^" && ((← dst.mapM boolPlace) == some true || (← ty) == "bool") then
         return ← receiveNumber t.toSite "bool" dst expected fun out => do
-          let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" none) rhs.term
-          let b ← rhs.toInput.pass "bool" none
+          let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" (some "bool")) rhs.term
+          let b ← rhs.toInput.pass "bool" (some "bool")
           consumes [a]
           effect t.toSite "bool-xor" [out, a.saved, b]
       calculateTerms t lhs rhs dst expected
