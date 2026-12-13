@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Family.Lookup
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
-import Vive.Source.LocalNames
+import Vive.Source.Headers.Nominal
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -14,21 +14,11 @@ structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
   names : TypeNames := {}
-  own : Std.HashSet String := {}
   types : ColumnTypes := {}
   region : Source.Rows.Section := .declarations
   typePrefix : String := ""
 
-/-- Derive the vocabulary from the current groups so later declarations
-    participate in short-name selection and ambiguity checks. -/
-def Prefix.codes (p : Prefix) :=
-  let provider? := fun name => if p.own.contains name then some name else p.groups.nominal? name
-  Logical.CodeScope.withTypes p.groups {p.names with provider?}
-
-private def selectName (names : TypeNames) (key target : String) :=
-  if key != "*" then names.insert key target
-  else if names.prefixes.contains target then names
-  else {names with prefixes := target :: names.prefixes}
+def Prefix.codes (p : Prefix) := Logical.CodeScope.withTypes p.groups p.names
 
 /-- A staged loop can use either spelling of an earlier declaration. -/
 def localCode (codes : Codes) (stem name : String) := Id.run do
@@ -50,11 +40,11 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     if !header then continue
     if let some stem := Source.LocalNames.typeNamespace? row.toSubstring then
       if (Source.LocalNames.owned expanded.source hidden).start == i+1 then
-        next := {next with typePrefix := stem,names := selectName next.names "*" stem}
+        next := {next with typePrefix := stem}
       continue
     if Source.RowHead.begins row.toSubstring ["types"] then
       let aliases ← Source.LocalNames.parse (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)
-      let names := aliases.foldl (fun env a => selectName env a.name a.target) next.names
+      let names := aliases.foldl (fun env a => env.insert a.name a.target) next.names
       next := {next with names}
       continue
     if Source.staticTable row.toSubstring then
@@ -65,16 +55,14 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
       continue
     if variantHead row.toSubstring then
-      let words := Source.tokens row
-      let name := ((Source.recordModifiers words).2.2[1]!.splitOn "<").head!
-      let updated := next.groups.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
+      let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
+      let text := String.intercalate "\n" (lines.extract i stop).toList
+      let d ← (Source.Headers.indentedProduct path text (i+1) none).mapError (expanded.locateError (some path))
+      let name := (TypeNames.declared? d).get!
+      let updated := next.groups.includeVariant (expanded.locate d.header) (next.typePrefix ++ ·)
       next := {next with groups := localCode updated next.typePrefix name}
       continue
-    unless Source.RowHead.begins row.toSubstring ["codes"] do
-      let name := Source.LocalNames.nominal? ⟨i+1,Source.tokens row,some path,1⟩
-      let own := name.elim next.own (fun k => next.own.insert (next.typePrefix ++ k))
-      next := {next with own}
-      continue
+    unless Source.RowHead.begins row.toSubstring ["codes"] do continue
     let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate (Source.LocalNames.nameCodes (next.typePrefix ++ ·) header), body := d.body.map expanded.locate} id

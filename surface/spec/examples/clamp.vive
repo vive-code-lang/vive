@@ -1,0 +1,5 @@
+pub fn clamp(x low high:word):word
+  guard low <= high
+  return min(
+    max(x, low),
+    high)

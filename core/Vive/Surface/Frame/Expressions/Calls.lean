@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Expressions.Evaluator
@@ -68,13 +67,13 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     let s ← get
     if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
-  | .forwarded token | .bind token false => bindLocal token ty
+  | .bind token false => writablePlace token
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name | .word name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
-  | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
+  | .bind t false => nameType t.text
 
 private structure Residents where
   rows : Array ResidentRow := #[]
@@ -448,13 +447,10 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
   let success := callee.successResults
-  if let some test := test? then
+  if test?.isSome then
     for owner in owners do
       if success.any (·.name == owner.formal) then
         problem (owner.site.token owner.formal) s!"bind '{owner.formal}' before this test and pass it with 'move' to recover it on success"
-    for (key,n) in test.outputs do names := names.insert key n
-    declareCallOutputs t callee formals (formals.map fun f => names.get! f.name)
-  let start := (← get).locals.size
   let mut destinations := #[]
   let mut bound : Std.HashMap String String := {}
   let calls := (← get).calls
@@ -469,29 +465,18 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       destinations := destinations.push n
   let env ← get
   let targets := destinations.toList
-  -- In a loop, named forwarding can install results in fresh locals.
-  -- An explicit tuple assignment stages its values before publication.
-  let freshTuple := !env.singleVisit && env.recoveryLabel.isNone && env.retryLabel.isNone &&
-    dests.any (fun ds => ds.all (· matches .forwarded _)) &&
-    freshScalarTuple success targets (env.locals.size - start) (fun f => env.isScalar (storage f).ty)
-  let reuse := if env.singleVisit then Callables.freshResults targets declared env.newlyDeclared
-    else ⟨fun _ => freshTuple⟩
+  let reuse := Callables.freshResults targets declared env.newlyDeclared
   let mut actuals := #[]
   let mut fresh := #[]
   for f in formals do
     if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
-    else if test?.isSome then actuals := actuals.push (← resolveArgument (names.get! f.name))
     else
       let place := storage f
       let st ← get
       let dst := bound[f.name]?.filter fun n =>
         let target := st.shapes.placeType? st.types n
-        place.directTo callee st.shapes target || (reuse.get n && target.any (calls.inlineResult place.ty))
-      let tmp ← match dst with
-        | some n => do
-          if freshTuple then beginResult t.toSite n place.ty
-          pure n
-        | none => resultSlot t.toSite place.ty (scratch := dests.isNone)
+        place.directTo callee st.shapes target || (env.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
+      let tmp ← dst.elim (resultSlot t.toSite place.ty (scratch := dests.isNone)) pure
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
       actuals := actuals.push tmp
@@ -539,7 +524,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       let keep := (enclosing.head?.map (·.id)).getD 0
       pure (.branch test.accepted (← recoveryTarget ⟨test.refused,keep⟩))
   let refused := fresh.filter fun (f,_) => failure.contains f.name
-  if refused.isEmpty then prepared.enter t edge
+  if test?.isSome || refused.isEmpty then prepared.enter t edge
   else
     let ok ← freshLabel
     let err ← freshLabel
@@ -606,7 +591,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
   for a in args, f in formals do
     if let some mark := a.mode? then
       let declared := c.mode f
-      unless mark.text == declared.argument || mark.text == declared.parameter do
+      unless mark.text == declared.argument do
         problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
   if projections.isEmpty && args.all (fun a => a.value matches .place _) then
     return ← eval.opaqueFrame target args

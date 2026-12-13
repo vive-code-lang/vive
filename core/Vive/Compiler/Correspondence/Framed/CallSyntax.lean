@@ -169,6 +169,7 @@ structure Arguments where
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
+  untilEntry : List Surface.Frame.Close := []
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :

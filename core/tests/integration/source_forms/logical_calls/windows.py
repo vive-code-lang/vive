@@ -354,7 +354,7 @@ private append(edit values:buffer<word>, prior:&word) =>
   ref.word n prior
   buffer.reserve values 1 ?
   buffer.put values n ?
-  values[0]
+  return values[0]
 
 private observe(edit count:word, edit row:&Row)
   count += row.count

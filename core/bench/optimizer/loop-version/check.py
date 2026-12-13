@@ -225,7 +225,7 @@ def verify_frame(path):
         if s: cases.append((n, s, d, *payload[:-1]))
     for words in cases:
         check_frame_call(fn, words, frame_result(words))
-    configure = lib.vive_config
+    configure = lib.vv_rt_config
     configure.argtypes, configure.restype = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)], ctypes.c_bool
     for bank in (0, 2, 3):
         flags = (ctypes.c_char_p * 4)(b"probe", b"--deny", str(bank).encode(), b"0")

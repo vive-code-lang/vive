@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "objects"
 version = "1"
 sources = ["extension.vive"]

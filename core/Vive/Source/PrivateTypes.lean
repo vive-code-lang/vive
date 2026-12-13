@@ -20,10 +20,8 @@ open Surface
 open Surface.Frame.Logical (placeToken)
 
 private def unmarked : List String → List String
-  | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
+  | "pub" :: "policy" :: rest | "pub" :: rest => rest
   | words => words
-
-local instance [Inhabited α] : Inhabited (Thunk α) := ⟨.pure default⟩
 
 private structure Header where
   name : Token
@@ -35,7 +33,6 @@ private structure Header where
   holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
   groups : InputGroups
-  places : Thunk (Std.HashSet String)
   wordsOnly : Bool
   deriving Inhabited
 
@@ -96,7 +93,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   let index := Frame.Logical.nameIndex tokens
   let start := Frame.Logical.argumentStart tokens
   if tokens[start+1]?.any (·.text == "%") then return none
-  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
+  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types (!inferInputs)) {path,tokens}).map Prod.fst
   if tokens[index+1]?.any (·.text == "<") then return ← (read defaults).map fun _ => none
   let name := tokens[index]!
   let unknown ← if !inferInputs || defaults.defaultType.isSome then pure #[] else
@@ -132,14 +129,8 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  let groups := checked.inputGroups
-  -- A relay can make many marked calls using the same lexical scope.
-  let places := Thunk.mk fun _ =>
-    let names : Std.HashSet String := .emptyWithCapacity (positions.size + groups.widths.size)
-    let names := positions.fold (fun acc name _ => acc.insert name) names
-    groups.widths.fold (fun acc name _ => acc.insert name) names
   let wordsOnly := types.all (·.all (· == "word"))
-  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups,places,wordsOnly}
+  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups := checked.inputGroups,wordsOnly}
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -166,9 +157,8 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := unmarked words
-    let short := Bodies.shortHead text.toSubstring
-    if short || ["fn","proc"].contains (raw.head!) then
-      if let some name := raw[if short then 0 else 1]? then
+    if ["fn","proc"].contains (raw.head!) then
+      if let some name := raw[1]? then
         let bare := ((name.splitOn "<").head!.splitOn ":").head!
         let bare := Frame.symbolText ((Site.atPosition line 1).token bare)
         if names.contains bare then ambiguous := ambiguous.insert bare
@@ -356,15 +346,14 @@ private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   let name ← groups.members[".".intercalate (root.text :: fields)]?
   return {root with text := name}
 
-private def directCall (path : String) (tokens : Array Token) (caller : Header) :
+private def directCall (path : String) (tokens : Array Token) :
     Except String (Token × Array Expr) := do
   let parse : Parse Expr := do
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let placeNames := if tokens.any (fun t => transferWord t.text) then caller.places.get else {}
   let pos := if tokens[0]!.text == "return" then 1 else (Frame.Logical.Calls.testHead? tokens 0).getD 0
-  let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
+  let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
@@ -380,7 +369,7 @@ private def namedInputs (h : Header) (args : Array Expr) : Except String (List (
 private def connect (path : String) (hs : Array Header) (byName : Std.HashMap String Nat)
     (caller : Header) (from_ : Option Nat) (sites : CallSites) (out : Array Equality)
     (hidden : Shadows := []) : Except String (Array Equality) := do
-  let (target,args) ← directCall path sites.tokens caller
+  let (target,args) ← directCall path sites.tokens
   let some which := byName[Frame.symbolText target]? |
     failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
   let callee := hs[which]!

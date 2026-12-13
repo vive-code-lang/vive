@@ -60,7 +60,7 @@ def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x :
   ∃ ts raw, Scanned p x.caller.text x.caller.origin.number ts ∧
     Whole (Declared.Application (Declared.origin x.caller) fs.families true) p ts raw ∧
     x.use = scopedIn fs raw x.caller.origin.number a ∧
-    Derives g vocabulary (.ref (Form.invocationName true (Declared.short true {path:=p,tokens:=ts}))) ts.toList.dropLast
+    Derives g vocabulary (.ref (Form.useName true)) ts.toList.dropLast
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
   obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1
@@ -87,7 +87,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
     let d := x.use.family
     ∃ source lines ts name written, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
       name.text = x.use.name ∧ Scanned d.file lines[d.firstLine-2]! (d.firstLine-1) ts ∧
-      Whole (Declared.Definition true d.assembly) d.file ts (name,d.parameters,written) ∧
+      Whole (Declared.Definition true d.assembly d.exported) d.file ts (name,d.parameters,written) ∧
       d.locals? = Vive.Surface.Frame.FragmentLocals.resolve d.parameters d.body written ∧
       Derives g vocabulary (.ref "fragment-header") ts.toList.dropLast := by
   obtain ⟨_,tag,source,stored,origin,_⟩ := h

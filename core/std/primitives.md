@@ -32,8 +32,8 @@ Each width supplies a type name such as `LE{width}` and the codec
 | Expression | Interpretation |
 | --- | --- |
 | `data.LEF32[2]` | Read the third binary32 value, starting at byte 8. |
-| `data.BE24[2]` | Read the third three-byte cell, starting at byte 6. |
-| `data.u24be[2]` | Read three bytes starting at byte 2. |
+| `data.BE24[2]` or `data.u24be[2]` | Read the third three-byte cell, starting at byte 6. |
+| `data.BE24[@2]` or `data.u24be[@2]` | Read three bytes starting at byte 2. |
 | `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |
 
 The same selector works on contiguous octets in a fixed array, a
@@ -663,7 +663,7 @@ imports std/compact_float_bits
 
 fn widen_row edit output:mutbytes input:bytes n width bias extend:word
   expand DecodeFP8Cells n i [input bits] width bias extend
-    output.u32le[4 * i] = bits
+    output.u32le[i] = bits
 ```
 
 Use `fp8_decode_table` to obtain the entire alphabet for one format.

@@ -107,10 +107,6 @@ def member : Parse (List String) := do
 def dataWords (kind : String) (groups : List (List String)) :=
   if kind == "variant" && !groups.isEmpty then "=" :: List.intercalate ["|"] groups else groups.flatten
 
-/-- Request the ordinary C layout and both value permissions at record admission. -/
-def structWords (modifier : List String) (name : String) (fields : List String) :=
-  modifier ++ ["record",name,"repr","C"] ++ fields ++ ["derive","copy","forget"]
-
 def packedWords (name : String) (fields : List String) := "type" :: name :: "packed" :: fields
 
 def members (kind : String) : Parse (List String) := do
@@ -128,9 +124,6 @@ def alias (name : String) : Parse (List String) := do
 def definition (kind name : String) (modifier : List String) : Parse (List String) := do
   if kind == "type" then return ← alias name
   if kind == "packed" then return packedWords name (← members kind)
-  if kind == "struct" then
-    let alignment ← setting "align"
-    return structWords modifier name (alignment ++ (← members kind))
   let words ← settings kind name modifier
   let traits ← derives
   return words ++ (← members kind) ++ traits
@@ -200,10 +193,11 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
       let rest := flags.erase "zero"
       let tokens := words.take (words.length - flags.length) ++ if rest == ["derive"] then [] else rest
       return {header := build tokens, emptyValue? := some (raw,[])}
-  if kind != "record" || !tail.any (fun w => emptyMarker w || w.contains '=') then return {header := build words}
+  unless (kind == "record" || kind == "resource") && tail.any (fun w => emptyMarker w || w.contains '=') do
+    return {header := build words}
   let members := Source.recordMembers tail
   let (empty, derives) ← readEmpty header members.derives
-  if empty.isSome && (!opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+  if empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
     header.problem "derive zero needs a private owned product"
   let defaults ← members.productFields.filterMapM (initializer header)
   let settings := words.take (words.length - members.fields.length - members.derives.length)

@@ -142,10 +142,11 @@ private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
   return x.bits
 
 private fn record_value(input, detail=0) =>
-  input +% detail
+  return input +% detail
 
+methods offset
 private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
-  x +% (delta.bits & 255) +% word(high) +% word(low)
+  return x +% (delta.bits & 255) +% word(high) +% word(low)
 
 fn caller(input) -> a b c
   guard sample(input == 2, -0.5)? == 0xbf000000
@@ -156,16 +157,17 @@ fn caller(input) -> a b c
   last = input.offset(-2, 0)?
   return first second last
 """, [WORD])
-        assert observe(fn, 2) == (22, 768, 511)
+        assert observe(fn, 2) == (13, 768, 511)
         self.check_framed()
 
     def test_named_call_inputs(self):
-        source = """defaults word wrapping
+        source = """places: word
+arithmetic wrapping
 private fn next(edit n) =>
   n += 1
   return n
 private fn price(seed, fee=7, scale=2) =>
-  seed * 100 + fee * 10 + scale
+  return seed * 100 + fee * 10 + scale
 fn caller(val seed) -> plain forwarded visits
   fee = seed
   plain = price(seed, scale: next(n: edit seed)?)?
@@ -174,20 +176,23 @@ fn caller(val seed) -> plain forwarded visits
 """
         fn = self.export(source, [WORD])
         self.check_framed()
-        assert observe(fn, 3) == (374, 434, 4)
+        assert observe(fn, 3) == (374, 474, 4)
         rejected = self.work / "missing.vive"
         rejected.write_text(source.replace("price(seed, scale:", "price(scale:"))
         self.assert_rejected([VIVE, "check", rejected], "missing required input 'seed'")
 
     def test_forwarded_defaults(self):
-        (self.work / "rates.vive").write_text("""defaults word wrapping
+        (self.work / "rates.vive").write_text("""places: word
+arithmetic wrapping
 fn price(x, delta:i16=-1, fee=7) =>
-  100 * x + (delta.bits & 255) + fee
+  return 100 * x + (delta.bits & 255) + fee
 fn bound(x, size=7) -> left right
   return x size
 """)
         fn = self.export("""imports rates
-defaults word wrapping
+places: word
+arithmetic wrapping
+methods price
 struct Adjustment delta:i16
 private fn next edit x -> current
   x += 1
@@ -196,8 +201,8 @@ private fn next edit x -> current
 fn caller seed -> a b c
   x = seed
   first = price(.., next(edit x)?)?
-  ..adjustment := Adjustment(2)
-  second = x.price(.. fee: 5)?
+  adjustment := Adjustment(2)
+  second = x.price(..adjustment, fee: 5)?
   bound(..)?
   return first second, left + right
 """, [WORD])
@@ -216,21 +221,31 @@ fn caller ..p:Input -> positional scoped custom
         assert observe(fn, 3) == (562, 562, 560)
         self.check_framed()
 
+        fn = self.export("""record Input x:word derive copy forget
+record Quote x:word fee:word=7 derive copy forget
+fn charge(x:word, fee:word=7):word => x +% fee
+pub fn caller(x:word) -> local projected override:word
+  let fee:word
+  row := Input(x)
+  quote := Quote(..row)
+  local = charge(..)?
+  projected = charge(..row)?
+  fee = 4
+  override = charge(..quote, fee: fee)?
+""", [WORD])
+        assert observe(fn, 10) == (17, 17, 14)
+        self.check_framed()
+
         bad = self.work / "bad.vive"
         for body, reason in [
-            ("x =>\n  let fee:word\n  return cost(..)?", "not definitely live"),
-            ("x =>\n  fee := x\n  amount := move fee\n  return cost(..)?", "not definitely live"),
-            ("x =>\n  fee := Box(x)\n  return cost(..)?", "expected word, found Box"),
             ("x =>\n  row := Bad(x, Box(x))\n  return cost(..row)?", "expected word, found Box"),
-            ("x =>\n  p := Box(x)\n  return cost(..p)?", "has no field 'fee'"),
-            ("x =>\n  p := Box(x)\n  return cost(..p ..)?", "no visible place 'fee'"),
             ("..p:Fee => cost(..p)?", "has no member 'x'"),
             ("..p:Inputs => cost(..p fees: 1)?", "outside the forwarded range"),
             ("..p:Invalid => cost(..p)?", "expected word, found Box"),
-            ("x ..p:Fee =>\n  fee = 2\n  return cost(x, ..p ..)?", "ambiguous 'fee'"),
             ("fee => cost(..)?", "no visible place 'x'"),
         ]:
-            bad.write_text("""defaults word wrapping
+            bad.write_text("""places: word
+arithmetic wrapping
 struct Box x
 struct Bad x:word fee:Box
 signature Inputs x
@@ -322,6 +337,7 @@ fn caller(n:word) -> narrow wide original:word
 
     def test_indexed_receiver_arguments(self):
         fn = self.export("""struct Pair<A,B> left:A right:B
+methods first
 private fn first<A,B>(left:A, right:B):A = left
 fn caller(word:word):word
   row:u16[2] := .(13,word)?
@@ -467,7 +483,7 @@ fn caller ready -> code fallback tail
   view := Pair(row.a row.c)
   first := digits(.. row)?
   second := digits(.. b: row.c c: 9)?
-  return first second, digits(row.a ..)? + digits(..view .. c: c)?
+  return first second, digits(row.a ..)? + digits(..view, b: b, c: c)?
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 1) == (134, 349, 200)
@@ -492,7 +508,7 @@ fn caller(left right:word) -> a b c:word
   place packet.bounds
   span := Span(1, ..bounds, 3)
   base := advance(..packet.bounds, 2)?
-  total := price(..packet ..)?
+  total := price(..packet, base)?
   return span.low, span.high, total + word(span.scale)
 """
         fn = self.export(source, [WORD, WORD])
@@ -501,9 +517,9 @@ fn caller(left right:word) -> a b c:word
         bad = self.work / "bad.vive"
         for example, why in [
             (source.replace("1, ..bounds", "1, ..packet"), "has no field 'low'"),
-            (source.replace("price(..packet ..)", "price(..packet .., base: advance(..bounds, 1)?)"),
+            (source.replace("price(..packet, base)", "price(..packet, base: advance(..bounds, 1)?)"),
              "overlaps a live loan"),
-            (source.replace("price(..packet ..)", "price(..packet .., ..bounds)"), "expected one forwarded"),
+            (source.replace("price(..packet, base)", "price(..packet, ..bounds)"), "expected one forwarded"),
             (source.replace("price(..bounds:&Pair", "price(take ..bounds:Pair"), "Pass 'move"),
             (source.replace("  base := advance(..packet.bounds", "  held := &packet.bounds\n  base := advance(..held"),
              "may write back"),
@@ -635,7 +651,7 @@ private fn read(src:&Delta): i32 = src
 private fn add(x y:i32): i32 = x + y
 fn caller(low:&Delta, high:&u16) -> a b c:word
   x := read(low)?
-  y := add(low high)?
+  y := add(low, i32(high))?
   z := u8(high)?
   return x.bits y.bits z
 """

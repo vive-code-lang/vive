@@ -43,7 +43,7 @@ private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e 
 /-- A literal has one-byte stride. Its length counts decoded bytes,
     including raw hexadecimal escapes and multibyte UTF-8 characters. -/
 def ByteProperty (base : Expr) (key : String) (n : Nat) :=
-  ∃ t bytes, base = .name t ∧ t.text.front = '"' ∧ (key = "len" ∨ key = "stride") ∧
+  ∃ t bytes, base = .name t ∧ Vive.Core.ByteLiterals.quoted t.text ∧ (key = "len" ∨ key = "stride") ∧
     Grammar.ByteLiterals.Literal t.text bytes ∧ n = if key = "len" then bytes.length else 1
 
 theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) ↔ ByteProperty base key n := by
@@ -52,7 +52,7 @@ theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) �
     unfold Frame.byteLiteralProperty? at h
     split at h
     · rename_i t
-      by_cases prop : t.text.front = '"' ∧ (key = "len" ∨ key = "stride")
+      by_cases prop : Vive.Core.ByteLiterals.quoted t.text ∧ (key = "len" ∨ key = "stride")
       · simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,if_pos prop,pure_bind] at h
         obtain ⟨bs,read,eq⟩ := Vive.Core.Result.bind_ok h
         refine ⟨t,_,rfl,prop.1,prop.2,Grammar.ByteLiterals.decode_iff.mp read,?_⟩

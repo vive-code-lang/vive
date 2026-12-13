@@ -84,7 +84,7 @@ private def invoke (dest : String) (ts : Tokens) := do
   return (n,← consume ")" rest)
 
 private def test (dest bank : String) (ts : Tokens) : Option (Nat × Bool × Tokens) := do
-  if let some rest := consume ("vive_allocation_allowed(" ++ bank ++ ",") ts then
+  if let some rest := consume ("vv_rt_allocation_allowed(" ++ bank ++ ",") ts then
     let (w,rest) ← word rest
     let (n,rest) ← invoke dest (← consume (") && " ++ bank ++ "->next != UINT64_MAX &&") rest)
     guard (w == n)

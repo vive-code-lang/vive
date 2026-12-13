@@ -96,7 +96,7 @@ def Emitter.forkCall (e : Emitter) (s : Parallel.Site) (right : Bool)
   let symbol := e.toModule.symbol arm.name
   let call := fun target params => target ++ "(" ++ String.intercalate ", " params ++ ")"
   if e.frames.forkCount s == 0 then call symbol args else
-    let claim := "vive_pair_first(&" ++ pair ++ ")"
+    let claim := "vv_rt_pair_first(&" ++ pair ++ ")"
     if e.frames.forkLocals arm.name == 0 then "(" ++ claim ++ ", " ++ call symbol args ++ ")" else
       let first := if right then claim ++ " + " ++ toString (e.frames.forkLocals s.left.name) else claim
       call (symbol ++ "_reserved") (first :: args)

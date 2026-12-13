@@ -193,7 +193,7 @@ def name_lookup(work):
     steps, caller, cache = work/"steps", work/"lane", work/"lane-cache"
     for pkg in (steps, caller):
         pkg.mkdir()
-        (pkg/"vive.toml").write_text(f'[package]\nname="{pkg.name}"\nversion="1"\n')
+        (pkg/"vive.toml").write_text(f'[package]\nlanguage="1"\nname="{pkg.name}"\nversion="1"\n')
     with (caller/"vive.toml").open("a") as f:
         f.write('[dependencies]\nsteps={path="../steps"}\n')
     (caller/"lib.vive").write_text("""places: word
@@ -250,8 +250,8 @@ def policies(work):
     provider, app = work/"effects", work/"checked"
     provider.mkdir()
     app.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="effects"\nversion="1"\n[native]\ntrust=["effects@1/lib.vive"]\n')
-    (app/"vive.toml").write_text('[package]\nname="checked"\nversion="1"\n[dependencies]\neffects={artifact="../effects.vpkg"}\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="effects"\nversion="1"\n[native]\ntrust=["effects@1/lib.vive"]\n')
+    (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="checked"\nversion="1"\n[dependencies]\neffects={artifact="../effects.vpkg"}\n')
     original = """record Pair fd:word peer:word
 extern c threadsafe flush(id:word) = external_flush effect sync@id
 extern c threadsafe acquire(id:word) = external_lock effect lock.acquire@id
@@ -292,7 +292,7 @@ fn caller [deadlock_free](id:word)
 fn network [deadlock_free]()
   invoke open(a)?
   invoke open(b)?
-  parallel sender(a,b) | peer(b,a) either
+  invoke parallel sender(a,b) | peer(b,a) either
 """)
     cache = work/"resource-cache"
     def pack(body):
@@ -315,8 +315,8 @@ def shared_banks(work):
     provider, app = work/"banked", work/"windows"
     provider.mkdir()
     app.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="banked"\nversion="1"\n')
-    (app/"vive.toml").write_text('[package]\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="banked"\nversion="1"\n')
+    (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
     (app/"lib.vive").write_text("""record Choice
 bind deliver<Choice> split
 proc client in x:mutbytes scratch:bytes ok = err =
@@ -352,7 +352,7 @@ end
 def reordered_records(work):
     app, cache = work/"sizes", work/"size-cache"
     app.mkdir()
-    (app/"vive.toml").write_text('[package]\nname="sizes"\nversion="1"\n')
+    (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="sizes"\nversion="1"\n')
     src = app/"lib.vive"
     item = "record Item id:word derive copy forget\n"
     wrapper = "record Box<T> value:word derive copy forget\n"
@@ -370,8 +370,8 @@ def propagated_effect(work):
     leaf, client = work/"leaf", work/"forwarder"
     leaf.mkdir()
     client.mkdir()
-    (leaf/"vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n')
-    (client/"vive.toml").write_text('[package]\nname="forwarder"\nversion="1"\n[dependencies]\nleaf={path="../leaf"}\n')
+    (leaf/"vive.toml").write_text('[package]\nlanguage="1"\nname="leaf"\nversion="1"\n')
+    (client/"vive.toml").write_text('[package]\nlanguage="1"\nname="forwarder"\nversion="1"\n[dependencies]\nleaf={path="../leaf"}\n')
     source = leaf/"lib.vive"
     source.write_text("proc touch in data:mutbytes lookup:bytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp lookup idx ?\n  bytes.load tmp data idx ?\n  return ok\nend\n")
     (client/"lib.vive").write_text("proc forward in data:mutbytes lookup:bytes idx:word ok = err =\n  call touch data lookup idx ?\n  return ok\nend\n")
@@ -405,10 +405,10 @@ def receiver_methods(work):
     provider.mkdir()
     client.mkdir()
     shutil.copyfile(ROOT/"core/bench/static-methods/receiver.vive", provider/"lib.vive")
-    (provider/"vive.toml").write_text('[package]\nname="policies"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="policies"\nversion="1"\n')
     shutil.copyfile(HERE/"receiver-client.vive", client/"lib.vive")
     manifest = client/"vive.toml"
-    manifest.write_text('[package]\nname="client"\nversion="1"\n[dependencies]\npolicies={path="../policies"}\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n[dependencies]\npolicies={path="../policies"}\n'
                         '[exports]\nuse_receiver="vive_use_receiver"\n')
 
     def observe(output):

@@ -25,7 +25,7 @@ insert:
   call payload tag key else bad_map
   add tag rank 700
   call payload tag value else bad_key
-  call map_insert<owner,owner> map key value fresh else bad_pair
+  call map_insert_if_absent<owner,owner> map key value fresh else bad_pair
   drop fresh
   add i i 1
   jump next

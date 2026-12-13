@@ -35,7 +35,7 @@ structure Callable where
     Core resolves the nominal receiver and checks the complete tuple. -/
 inductive AssociatedTypes where
   | named (bindings : List (String × String)) (params : List String := [])
-  | ordered (types : List String) (params : List String := [])
+  | ordered (types : List String) (params : List String := []) (bound : Bool := false)
   deriving Inhabited
 
 inductive AssociationKey where
@@ -43,21 +43,19 @@ inductive AssociationKey where
   | method (origin : Option String) (protocol name receiver : String)
   deriving BEq, Hashable, Inhabited
 
-/-- The forward map infers type arguments. The reverse index gives a
-    receiver only its own protocols, even when many declare the same method. -/
+/-- Implementations supply type arguments. A dynamic descriptor or typed closure
+    also designates one interface for receiver calls. -/
 structure Associations where
   entries : Std.HashMap AssociationKey AssociatedTypes := {}
-  protocols : Std.HashMap String (Std.HashSet String) := {}
+  bound : Std.HashMap String AssociationKey := {}
   deriving Inhabited
 
-def AssociationKey.domain : AssociationKey → String × String
-  | .group name r => (r,(name.splitOn ".").getLast!)
-  | .method _ name _ r => (r,name)
+def AssociationKey.receiver : AssociationKey → String
+  | .group _ receiver | .method _ _ _ receiver => receiver
 
 def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes) : Associations :=
-  let d := key.domain
-  let protocols := a.protocols.alter d.1 fun prior => some ((prior.getD {}).insert d.2)
-  ⟨a.entries.insert key types, protocols⟩
+  let bound := if types matches .ordered _ _ true then a.bound.insert key.receiver key else a.bound
+  ⟨a.entries.insert key types, bound⟩
 
 def Associations.combine (a more : Associations) : Associations :=
   more.entries.fold (fun acc k v => acc.insert k v) a
@@ -183,7 +181,7 @@ private def associated? (c : Callable) (associations : Associations) (receiver :
   let some impl := find receiver.spelling <|> find name | return none
   let (types,params) := match impl with
     | .named fields params => (c.typeParams.tail!.map (fun n => (fields.lookup n).getD n),params)
-    | .ordered fields params => (fields,params)
+    | .ordered fields params _ => (fields,params)
   let sub := params.zip (args.map Core.Ty.spelling)
   return some (receiver.spelling :: (← types.mapM (specializeType sub)))
 

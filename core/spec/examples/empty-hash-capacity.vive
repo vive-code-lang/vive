@@ -6,12 +6,12 @@ proc main in total?:word ok total err -
   set reserve 0
   call map_init map reserve ?
   ref.local map_view map
-  call map_capacity_ref map_view pairs else release_map
+  call map_capacity map_view pairs else release_map
   drop map_view
   call map_drop map ?
   call set_init keys reserve ?
   ref.local keys_view keys
-  call set_capacity_ref keys_view members else release_set
+  call set_capacity keys_view members else release_set
   drop keys_view
   call set_drop keys ?
   add total pairs members

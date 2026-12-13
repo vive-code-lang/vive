@@ -83,6 +83,14 @@ private def readRequirement (j : Json) : Except String Requirements.Use := do
     requirementFields j ["kind","type"]
     let ty ← requirementType (← j.getObjVal? "type")
     return .mk (.bytePlain ty) location origin none
+  if ["integerWidth","integerOperand","integerValue"].contains kind then
+    requirementFields j (if kind == "integerWidth" then ["kind","type"] else ["kind","type","value"])
+    let ty ← requirementType (← j.getObjVal? "type")
+    let limit ← match kind with
+      | "integerWidth" => pure Requirements.IntegerLimit.unrestricted
+      | "integerOperand" => .operand <$> field j "value"
+      | _ => .stored <$> field j "value"
+    return .mk (.integerLimit ty limit) location origin none
   let some property := Requirements.Property.ofName? kind
     | throw s!"unsupported checked Core requirement kind '{kind}'"
   requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])
@@ -116,6 +124,7 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
     | some _ => field j "requirements"
   let requirements <- rawRequirements.mapM readRequirement
   let receivers : Option (List Json) ← opt j "methodReceiverBindings"
+  let effects : List String := (← opt j "effects").getD []
   let family : Option String ← match optionalField j "finiteDomains" with
     | none => pure none
     | some v => do
@@ -136,6 +145,7 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
     interfaceMember? := ← (← opt j "interface").mapM readMember
     defaultOverrides := (← typeTuples j "defaultOverrides").getD []
     deadlockFree := (← opt j "deadlockFree").getD false
+    spawn := effects.contains "spawn"
     floatParam? := family }
 
 private def readAllocator (j : Json) : Except String StorageAllocator := do

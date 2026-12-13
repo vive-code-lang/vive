@@ -28,9 +28,7 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
     (edge : Core.Check.Continuation) : Read Bool := do
   let some c ← callee? (site.token op.target) | return false
   let fs := c.signature.frame.formals
-  let explicit := (op.policy matches .invoke) ||
-    (args.length == fs.length && fs.any (!·.live) && !op.operands.contains "..")
-  unless explicit && c.receiver.isNone do return false
+  unless c.receiver.isNone do return false
   let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
   let calls := (← read).calls
   unless fs.length == xs.length do return false
@@ -46,43 +44,26 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
     else
       let .place key := x | throw "expected a result place"
       outputs := outputs.push (f.name,key)
-  issueFrame c site inputs.toList edge outputs.toList
+  issueFrame c site inputs.toList edge (some outputs.toList)
   return true
 
 /-- A clipped slice or typed view gives the worker a locally opened
     descriptor. Its supplied coordinates and grant belong to the
     positional invocation, including when the caller tests its exit. -/
-def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
-  let explicit := (op.policy matches .invoke) && op.selections?.isNone &&
-    op.operands.any (fun key => key != ".." && key.contains '.')
-  let some written := op.windows? <|> (if explicit then some (op.operands.map .place) else none) | return false
-  let scope ← syntaxContext
-  unless scope.logical && (op.policy matches .invoke | .infer) do return false
-  if ← positionalWindow site op written edge then return true
-  unless op.policy matches .infer do return false
-  let .ok expr := tokens.read scope Surface.Frame.valueExpression | return false
-  let some (token,terms) := invocation expr | return false
-  let some callee ← callee? token terms[0]? | return false
-  let formals := callee.signature.frame.formals
-  let calls := (← read).calls
-  unless formals.any (localWindow calls) && formals.all (·.live) do return false
-  let inputs ← callee.writtenInputs (terms.toList.map term)
-  let expanded := (← liftM (callee.arguments inputs)).actuals
-  unless (formals.zip expanded).any (fun (f,x) => x.window?.isSome && localWindow calls f) do return false
-  issueFrame callee site inputs edge
-  return true
+def localWindowCall? (site : Surface.Site) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
+  unless (op.policy matches .invoke) && (← syntaxContext).logical do return false
+  let fields := op.selections?.isNone && op.operands.any (fun key => key != ".." && key.contains '.')
+  let some written := op.windows? <|> (if fields then some (op.operands.map .place) else none) | return false
+  positionalWindow site op written edge
 
-private def receiverBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
-  let some (t,args,next) := Surface.Frame.testedMethod? (tokens.cursor ctx) | return false
-  unless next.pos == tokens.length do return false
-  let some c ← callee? t args[0]? | return false
-  if c.receiver.isNone && t.indexedMethod?.isNone then return false
-  let (xs,outputs) ← liftM (c.signature.testedInputs args)
+private def logicalBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
+  let .ok (.call t xs) := tokens.read ctx Surface.Frame.valueExpression | return false
+  let some c ← callee? t xs[0]? | return false
   let inputs ← c.writtenInputs (xs.toList.map term)
   let expanded := (← liftM (c.arguments inputs)).actuals
   if ← expanded.anyM residentOperand then
-    discard <| c.resident inputs none none (some edge) (some outputs)
-  else issueFrame c t.toSite inputs edge outputs
+    discard <| c.resident inputs none none (some edge)
+  else issueFrame c t.toSite inputs edge
   return true
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do
@@ -96,10 +77,10 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
     | _ => (tokens,yes,no)
   if let t :: tail := test then
     if t.val.text == "try" then
-      if ← receiverBranch? ctx tail (.branch accepted refused) then return
+      if ← logicalBranch? ctx tail (.branch accepted refused) then return
       match ← liftM (Statement.parse ctx tail) with
       | .operation op (.edge .next) =>
-        if ← localWindowCall? t.val.toSite tail op (.branch accepted refused) then return
+        if ← localWindowCall? t.val.toSite op (.branch accepted refused) then return
         return ← perform t.val.toSite op (.branch accepted refused)
       | .join left right (.group (.edge .next)) =>
         return ← joined t.val.toSite left right (.group (.edge (.branch accepted refused)))
@@ -139,11 +120,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
   let fail ← route
   if !negated || target.isSome then
     if ← literalGuard? arg fail negated then return
-  let x ← wordInput e
-  if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
-    let (_,zero,_) ← operands e.site ⟨.eq,false,false⟩ x "0"
-    predicate "!=" x "0" (.branch none (some fail))
-    return ← effect e.site "eq" [zero,"0"] (.otherwise fail)
+  let x ← (term e).toInput.conditionInput
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 

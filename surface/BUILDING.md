@@ -387,8 +387,9 @@ bundled `bits_expand_msb8` returns `1` when only the high bit is set.
 ```
 
 Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
-published input groups, declaration families and fragments in `templates`. You can
-query a library before instantiating anything.
+input groups, declaration families and fragments in `templates`. Each template's
+`public` field says whether its declaration carries `pub`. You can query a library
+before instantiating anything.
 
 ```sh
 ./vive signature core/std/fold.vive --entry ViewFold

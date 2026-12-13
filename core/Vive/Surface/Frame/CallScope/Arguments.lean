@@ -2,6 +2,7 @@
 import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Scalar
@@ -36,6 +37,14 @@ def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : 
   let fs := c.frame.formals
   if fs.length != args.length || c.frame.entry.length != fs.length then return args
   (fs.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
+
+/-- The anonymous return slot belongs only to the success exit. A named
+    binding can receive the callee's partial result before refusal. -/
+def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
+
+/-- A failing window leaves the call's fresh slots vacant. A callee
+    that enters and refuses may instead leave a partial result live. -/
+def refusalDiscard (window : Bool) : String := if window then "clear" else "drop"
 
 namespace Callable
 
@@ -98,9 +107,9 @@ def computedInput : Expr → Bool
     formal. The value reader applies it only to contextual expressions. -/
 def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
   let declared := f.type.getD "word"
-  let target := hint.getD declared
-  if target == declared || (shapes.floatPrecision? target).isSome then target
-  else if (integerAtom e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
+  let target := hint.getD (if booleanSyntax e then "bool" else declared)
+  if target == declared || shapes.boolean target || (shapes.floatPrecision? target).isSome then target
+  else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
   else declared
 
 def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool
@@ -108,7 +117,7 @@ def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.For
   | .propagate _ e => c.needsContext shapes f e
   | e =>
     let numeric := (decimalAtom? e).isSome || (e matches .binary .. | .unary {text := "-", ..} _)
-    integerAtom e || (computedInput e && c.mode f == .take) ||
+    contextualInteger e || (computedInput e && c.mode f == .take) ||
       (numeric && (c.inputHint f).all fun ty => (shapes.floatPrecision? ty).isSome)
 
 namespace Callables

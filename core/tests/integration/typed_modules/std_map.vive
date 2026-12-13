@@ -9,7 +9,7 @@ pub fn run(val x:word) -> result:word {
   invoke table.init(0,map)?;
   owner.from(data,x) else empty;
   row = Row(move data);
-  invoke table.put_text(map,"\xff",row) -> unexpected, retained;
+  invoke table.put_text(map,b"\xff",row) -> unexpected, retained;
 retained:
   invoke table.put_text(map,"café",row) else invalid;
   invoke utf8_string_from_bytes("café",query) else empty;
@@ -37,11 +37,11 @@ pub fn copy(val x:word) -> result:word {
   let map:table.Map<PackedBytes,word>;
   invoke table.init(0,map)?;
   offered = x;
-  invoke table.put_bytes(map,"bytes\x00",offered) else empty;
+  invoke table.put_bytes(map,b"bytes\x00",offered) else empty;
   view = &map;
   invoke table.get_bytes(view,"bytes",prefix) -> empty, exact;
 exact:
-  invoke table.get_bytes(view,"bytes\x00",saved) else empty;
+  invoke table.get_bytes(view,b"bytes\x00",saved) else empty;
   drop(map);
   return saved;
 empty:

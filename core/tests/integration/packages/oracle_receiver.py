@@ -31,7 +31,7 @@ end
     (p/'cast.vive').write_text(cast)
     entries={r['entry'] for r in doc['runtime_cases']}
     qualify=lambda n: ('casts.' if n=='nominal_cast' else 'probe.')+n
-    main='[package]\nname="receiver"\nversion="1"\n'
+    main='[package]\nlanguage="1"\nname="receiver"\nversion="1"\n'
     modules=(module('p',interface='p.vive')+module('q',interface='q.vive')+
              module('casts',surface=['cast.vive'])+module('probe',interface='api.vive',core=['poke.vive'],surface=['policy.vive']))
     (p/'vive.toml').write_text(main+modules+'[exports]\n'+''.join(f'"{qualify(n)}"="vive_{n}"\n' for n in sorted(entries)))

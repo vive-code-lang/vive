@@ -6,7 +6,6 @@ import Vive.Surface.Frame.Expressions.Capture
 namespace Vive.Surface.Frame.Expressions
 
 structure TestedCall where
-  outputs : List (String × String)
   accepted : String
   refused : String
 
@@ -15,37 +14,49 @@ inductive Destination where
   | place (name : String)
   | word (name : String)
   | bind (token : Token) (lexical : Bool)
-  | forwarded (token : Token)
 
 /-- Lowering a value can invoke a procedure. Its operands can themselves
     be values or calls. These two callbacks tie the recursion in Lower. -/
 structure Evaluator where
   value (e : Expr) (dest : Option String := none) (expected : Option String := none)
-    (checked := false) (test := false) : Compile String
+    (checked := false) : Compile String
   callResults (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String)
 
-/-- Keep typed carriers when projecting or forwarding an argument. Convert a
-    bool at the use that needs its zero-or-one word representation. -/
+private def boolWord (site : Site) (src : String) : Compile String := do
+  let dst ← freshWord
+  emit site ["bool-word",dst,src]
+  return dst
+
 def Evaluator.word (eval : Evaluator) (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
   let result ← eval.value e dest expected
   if dest.isSome || !(← isBoolean (some result)) then return result
-  let dst ← freshWord
-  emit e.site ["bool-word",dst,result]
-  return dst
+  boolWord e.site result
 
 /-- Word inputs take the completed value. Keep each operation in
     its operand domain, then widen if every value fits. -/
 def Evaluator.wordInput (eval : Evaluator) (e : Expr) : Compile String :=
   eval.word e none (some "word")
 
+/-- A predicate can produce a word directly. Other inputs must supply a
+    Boolean value, including the result of a specialized call. -/
+def Evaluator.conditionInput (eval : Evaluator) (e : Expr) : Compile String := do
+  if booleanSyntax e then return ← eval.wordInput e
+  let src ← eval.value e none (some "bool")
+  let ty := (← placeType src).getD "word"
+  let shapes := (← get).shapes
+  unless shapes.boolean ty do
+    let hint := if shapes.isInteger ty then " Compare it with zero using != 0 or == 0." else ""
+    syntaxP <| parseError (e.site.token src) "S_TYPE" s!"Expected a bool condition, found {ty}.{hint}"
+  boolWord e.site src
+
 /-- A storage coordinate can be signed. Evaluate the entire index
     before requiring a nonnegative word for the access. -/
 def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := do
   let src ← eval.wordInput e
-  unless (← placeType src).any (← get).shapes.canBeNegative do return src
+  unless (← placeType src).any (← get).shapes.fixedInteger do return src
   let dst ← freshWord
-  integerInto e.site none dst src
+  castInto e.site dst src
   return dst
 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
@@ -61,18 +72,26 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
     let ty := (← dest.mapM floatType?).join
     if explicit then
       if let some ty := ty then return ← eval.value e (some (← freshSlot ty))
-    let peer ← bindingType other
+    let peer ← bindingHint true other
     if let some peer := (← get).shapes.floatName? peer then
       return ← eval.value e (some (← freshSlot (ty.getD peer)))
   if let some n := negatedInteger? e then
     if (← dest.mapM integerType?).join.isSome ||
         (!integerAtom other && (← isFixedInteger (← bindingHint true other))) then
       return "-" ++ toString n
-    return ← eval.wordInput e
+    return ← eval.word e none (dest.map fun _ => "word")
+  if !(integerAtom e) && contextualInteger e then
+    let ty ← if contextualInteger other then pure (← dest.mapM placeType).join
+      else pure (some (← bindingHint true other))
+    if let some t := ty.filter (← get).shapes.fixedInteger then
+      return ← eval.value e (some (← freshSlot t))
   eval.word e
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
-    (mixed := false) : Compile (String × String) := Observe.group do
+    (mixed := false) (shifted := false) : Compile (String × String) := Observe.group do
+  if shifted then
+    let l ← holdBefore lhs (← eval.intOperand lhs lhs dest) rhs
+    return (l, ← eval.word rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
   if (compared || dest.isNone) && signedLiterals lhs rhs && (← get).logical.isSome then
@@ -163,10 +182,9 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
       return
   | _ => pure ()
-  let x ← if e matches .binary .. then eval.value e (test := true) else eval.wordInput e
-  let (l,r) ← zeroOperands e.site x
+  let x ← eval.conditionInput e
   Observe.condition "!=" x "0" route
-  emit e.site ["eq",l,r,"->",no,yes]
+  emit e.site ["eq",x,"0","->",no,yes]
 
 def Evaluator.materialize (eval : Evaluator) (e : Expr) (dest : Option String) : Compile String := do
   let dst ← resultPlace dest
@@ -197,7 +215,7 @@ private def selectFrom (slot : Expr) : Expr → Expr
     refer to its extent or address. Reuse any existing result place. -/
 def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
   let value ← eval.value e
-  if value.startsWith "\"" then return ← assignSlot e.site (some (← freshSlot "bytes")) value
+  if Core.ByteLiterals.quoted value then return ← assignSlot e.site (some (← freshSlot "bytes")) value
   return value
 
 /-- Lower the producer once, at its usual operand position. Every
@@ -220,14 +238,10 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
 
 /-- Resolve and evaluate a scalar before converting its result. A choice
     supplies its selected arm's value and a call retains the receiver hint. -/
-partial def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
+def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
   if !checked then return ← eval.value e (some dst)
   let some target ← placeType dst | return ← eval.value e (some dst)
   unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
-  if let .call {text := "if word", ..} #[test, yes, no] := e then
-    if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
-    choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
-    return dst
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == target then return ← eval.value e (some dst)
   let hint := if e matches .call .. | .propagate .. then some target else none

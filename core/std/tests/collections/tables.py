@@ -117,7 +117,7 @@ def tables(programs):
     assert check(programs, 'set', membership(root)) > 1
     assert check(programs, 'group-churn', group_churn(root)) == 1
     assert check(programs, 'full-probe-cycle', full_probe_cycle(root)) == 1
-    for name in ('map_update', 'buckets'):
+    for name in ('map_update', 'buckets', 'insertion'):
         check(programs, name, (HERE / (name + '.vive')).read_text())
     print('Map and set traces, failed growth and initialization, displaced groups and bounded misses passed')
 

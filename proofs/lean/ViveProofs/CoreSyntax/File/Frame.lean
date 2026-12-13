@@ -10,7 +10,7 @@ open Rows (Row)
 
 def FrameSite (file : Option String) (rows : List Row) (d : Declaration) :=
   ∃ pre head body last rest, rows = pre ++ head :: (body ++ last :: rest) ∧
-    Unfinished body ∧ written last = ["end"] ∧ d = addRows (header (lineAt file head)) file body
+    Unfinished body ∧ written last = ["end"] ∧ d = addRows (header (headerAt file head)) file body
 
 theorem Region.frame (region : Region types file rows d) (kind : FrameBlock d) : FrameSite file rows d := by
   obtain ⟨pre,head,body,last,rest,first,span,start,inside,marker,rfl⟩ := region

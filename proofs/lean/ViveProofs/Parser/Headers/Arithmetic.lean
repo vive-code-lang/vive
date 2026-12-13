@@ -40,7 +40,9 @@ theorem Progress.sublist (h : Progress ts i out) : out.toList.Sublist ts.toList 
   · exact .refl _
 
 def Select (ts : Array Token) (i : Nat) (m : ArithmeticMode) :=
-  ((word ts (i+1) = some "checked" ∧ m.word = .checked) ∨ (word ts (i+1) = some "wrapping" ∧ m.word = .wrapping)) ∧
+  ((word ts (i+1) = some "checked" ∧ m.word = .checked) ∨
+   (word ts (i+1) = some "wrapping" ∧ m.word = .wrapping) ∨
+   (word ts (i+1) = some "trap" ∧ m.word = .trap)) ∧
   ((word ts (i+2) = some "]" ∧ m.ambient = false) ∨
    (word ts (i+2) = some "ambient" ∧ word ts (i+3) = some "]" ∧ m.ambient = true))
 

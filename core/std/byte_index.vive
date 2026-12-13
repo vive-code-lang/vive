@@ -25,7 +25,7 @@ namespace byte_index
 
 fn init<P> reserve -> index:ByteIndex<P>
   let cells:slots<ByteSlot<word,P>>
-  AllocateBuckets buckets
+  expand AllocateBuckets buckets
   pack index ..
 
 fragment ReadOrdinal

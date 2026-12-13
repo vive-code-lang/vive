@@ -54,7 +54,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     literal token so zero, quotes and arbitrary bytes survive substitution. -/
 def byteToken (hex : String) : String :=
   let (s,_) := hex.foldl (fun (s,first) c =>
-    ((if first then s ++ "\\x" else s).push c,!first)) ("\"",true)
+    ((if first then s ++ "\\x" else s).push c,!first)) ("b\"",true)
   s.push '"'
 
 /-- A misplaced label survives completion as an extra cell. -/
@@ -106,7 +106,7 @@ def joinedColumn (codes : Codes) (label : String) : Except String String := do
     A quoted piece and the current member spelling pass through. -/
 def projectedPiece (codes : Codes) (token : String) : Except String String := do
   if token.startsWith ".." && token != ".." then return ← joinedColumn codes (token.drop 2)
-  if token.front == '"' then return token
+  if Core.ByteLiterals.quoted token then return token
   let some key := CodeLabel.joined? token codes | return token
   let .column col := key.read | return token
   let table := col.table

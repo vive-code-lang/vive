@@ -58,6 +58,6 @@ def Libraries.call (libs : Libraries) (target args : String) : String :=
 
 def Libraries.fork (libs : Libraries) : String :=
   if libs.linked.contains .channel then "vive_channel_fork"
-  else if libs.linked.contains .publication then "vive_blocking_fork" else "vive_fork"
+  else if libs.linked.contains .publication then "vv_rt_blocking_fork" else "vv_rt_fork"
 
 end Vive.Std.Native

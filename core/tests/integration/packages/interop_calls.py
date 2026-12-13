@@ -9,6 +9,7 @@ def renamed_edit(tmp):
     p = tmp/'renamed'
     p.mkdir()
     manifest = '''[package]
+language = "1"
 name = "cursor"
 version = "1"
 [[module]]
@@ -33,7 +34,14 @@ miss:
   return err
 end
 ''')
-    invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so', error="edit input 'pos'")
+    invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so')
+    step = ctypes.CDLL(str(tmp/'cursor.so')).vive_step
+    word = ctypes.c_uint64
+    step.argtypes, step.restype = [word, word, ctypes.POINTER(word), ctypes.POINTER(word)], ctypes.c_bool
+    pos, old = word(9), word(77)
+    assert not step(3, 2, pos, pos) and pos.value == 9
+    assert not step(3, 2, pos, old) and (pos.value, old.value) == (10, 77)
+    assert step(2, 2, pos, old) and (pos.value, old.value) == (10, 10)
 
     # An internal caller can observe the edited word. Link the archived
     # worker using its published slots and object code.
@@ -41,7 +49,7 @@ end
     invoke(p, tmp/'cache', 'pack', '-o', tmp/'cursor.vpkg')
     caller = tmp/'caller'
     caller.mkdir()
-    (caller/'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+    (caller/'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
         '[[module]]\nname="probe"\ncore=["lib.vive"]\n[dependencies]\n'
         'cursor={artifact="../cursor.vpkg"}\n[exports]\n"probe.observe"="vive_observe"\n')
     (caller/'lib.vive').write_text("""import cursor as c
@@ -54,7 +62,6 @@ fn observe(n:word): word
     lib = tmp/'caller.so'
     invoke(caller, tmp/'cache', 'build', '-o', lib)
     observe = ctypes.CDLL(str(lib)).vive_observe
-    word = ctypes.c_uint64
     observe.argtypes, observe.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
     for n, expected in [(2, 18), (3, 10)]:
         result = word()
@@ -64,7 +71,7 @@ fn observe(n:word): word
 def qualified_sum(tmp):
     p = tmp / 'choices'
     p.mkdir()
-    (p/'vive.toml').write_text('[package]\nname="choices"\nversion="1"\n'
+    (p/'vive.toml').write_text('[package]\nlanguage="1"\nname="choices"\nversion="1"\n'
         '[[module]]\nname="remote"\nsurface=["remote.vive"]\n'
         '[[module]]\nname="client"\nsurface=["client.vive"]\n')
     (p/'remote.vive').write_text('module remote; pub domain N=0..9; '
@@ -86,6 +93,7 @@ def package_recursion(tmp):
     project = tmp / 'recursive'
     project.mkdir()
     (project / 'vive.toml').write_text("""[package]
+language="1"
 name="counts"
 version="1"
 [[module]]
@@ -118,7 +126,7 @@ def package_spawn_permission(tmp):
     """Recheck a parallel worker when its shared interface drops spawn permission."""
     project = tmp / 'parallel'
     project.mkdir()
-    (project / 'vive.toml').write_text('[package]\nname="parallel"\nversion="1"\n'
+    (project / 'vive.toml').write_text('[package]\nlanguage="1"\nname="parallel"\nversion="1"\n'
         '[[module]]\nname="workers"\ninterface="api.vive"\ncore=["body.vive"]\n')
     interface = project / 'api.vive'
     interface.write_text('module workers; pub domain W = 0..18446744073709551615; pub run(x:W) -> W !{spawn};')
@@ -136,7 +144,7 @@ def package_framed_peer(tmp):
     """Resolve a framed call in its local module before assigning package link names."""
     project = tmp / 'physical'
     project.mkdir()
-    (project / 'vive.toml').write_text('[package]\nname="physical"\nversion="1"\n'
+    (project / 'vive.toml').write_text('[package]\nlanguage="1"\nname="physical"\nversion="1"\n'
         '[[module]]\nname="math"\ncore=["math.vive"]\n[exports]\n"math.inc"="vive_inc"\n')
     (project / 'math.vive').write_text(
         'proc identity in val x:word result?:word ok = result err =\n'
@@ -150,7 +158,7 @@ def package_framed_peer(tmp):
 def package_generated_peer(tmp):
     project = tmp / 'generated'
     project.mkdir()
-    (project/'vive.toml').write_text('[package]\nname="neighbors"\nversion="1"\n'
+    (project/'vive.toml').write_text('[package]\nlanguage="1"\nname="neighbors"\nversion="1"\n'
         '[[module]]\nname="math"\ncore=["ops.vive"]\n'
         '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
     provider = project/'family.vive'
@@ -217,7 +225,7 @@ def signed_domain_calls(tmp):
     """Each branch proves one interval of the sign-extended input word."""
     p = tmp / 'signed'
     p.mkdir()
-    (p / 'vive.toml').write_text('[package]\nname="pair"\nversion="1"\n'
+    (p / 'vive.toml').write_text('[package]\nlanguage="1"\nname="pair"\nversion="1"\n'
         '[[module]]\nname="units"\nsurface=["units.vive"]\n'
         '[[module]]\nname="reader"\ncore=["body.vive"]\n')
     (p / 'units.vive').write_text("module units; pub domain Item = -8..7; pub id(x:Item) -> Item => x;")

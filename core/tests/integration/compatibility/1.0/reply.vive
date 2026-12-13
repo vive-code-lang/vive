@@ -1,0 +1,13 @@
+variant Reply = Ok value:word | Err code:word derive copy forget
+
+fn decide(n:word) -> result:Reply
+  guard n != 0
+  if n < 4
+    return Reply.Err(4 - n)
+  return Reply.Ok(n)
+
+pub fn answer(n:word):word
+  reply := decide(n)?
+  match reply
+    Ok(value) => return value
+    Err(code) => return 100 + code

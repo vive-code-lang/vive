@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.Host
@@ -23,22 +24,17 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let calls := (← get).calls
-  let observe (receiver : Core.Ty) (method : String) : Compile Unit :=
-    modify fun s => {s with memberLookups := s.memberLookups.insert (receiver,method)}
-  let findCall (name : String) : Compile (Option String) := do
-    let target ← callTarget name
-    return if ← hasCall (Source.Targets.name target) then some target else none
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
     let some path ← indexedPath? place | return none
-    let some target ← calls.methodTarget? (← get).cursor.path t.toSite path.ty method true findCall observe | return none
+    let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite path.ty method
     let token := {t with text := target}
     return (← lookupCall token).map fun c =>
       let mode := calls.receiverMode c path.ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
-  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType findCall observe | return none
+  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType | return none
   let token := {t with text := target}
   return (← lookupCall token).map fun c =>
     let (recv,mode) := calls.receiverInput c receiver
@@ -85,6 +81,22 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   return args
 
 namespace Expressions
+
+def observation (op : Token) (arg : Expr) : Compile Observation := do
+  let .name name := arg | problem op "await requires a scoped task name"
+  let st ← get
+  let some obs := st.observations[st.path name.text]?
+    | problem name s!"'{name.text}' is not a task observation in this scope"
+  return obs
+
+def consumeObservation (obs : Observation) (op : Token) : Compile (List String) := do
+  emit op.toSite ["unpack",obs.ticket]
+  return obs.results
+
+def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
+  let obs ← observation op arg
+  let [result] := obs.results | problem op "bind all task results together"
+  return (obs.ticket, result)
 
 def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -157,7 +169,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   return some (field.toSite,.field value field,start,width)
 
 private def isProducer : Expr → Bool
-  | .propagate _ (.call ..) => true
+  | .awaitTask .. | .propagate _ (.call ..) => true
   | .propagate _ arg => isProducer arg
   | e@(.call ..) => (PackedLayout.access? e).isNone
   | _ => false
@@ -178,6 +190,7 @@ def extremumOperands (t : Token) (args : Array Expr) : Array Expr :=
     #[left,args.back!]
 
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
+  if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
   if let some selected ← fixedPacket? e then return ← bindingType selected
@@ -185,6 +198,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if (← bitField? bindingType e).isSome then return "word"
   if let some ty ← hostType? e then return ty
   match e with
+  | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then
@@ -206,7 +220,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
-    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
+    if let some (_,ty) ← indexedBytes? base then
+      return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
     if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
@@ -217,14 +232,18 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
-    if (comparison? op.text).isNone then
-      let operand := bindingHint (projecting || commonArithmetic op.text)
-      return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
+    if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
+    let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
+    let left ← operand x
+    let right ← operand y
+    let shapes := (← get).shapes
+    if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
+    return shapes.operandType x y left right (commonArithmetic op.text)
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
+      return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
@@ -268,12 +287,5 @@ def canBeNegative (e : Expr) : Compile Bool :=
 end Expressions
 
 def bindingType := bindingHint false
-
-/-- An implicit assignment can give a slot its type even when an earlier
-    raw instruction writes it. Core checks occupancy at each use. -/
-def assignmentPlace (n : Token) (e : Expr) : Compile String := do
-  let s ← get
-  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
-  else writablePlace n
 
 end Vive.Surface.Frame

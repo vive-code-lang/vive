@@ -6,34 +6,8 @@ namespace ViveProofs.Grammar.Lexical
 
 open Vive.Core.ByteLiterals (hex)
 
-private inductive Mode where
-  | text
-  | code (value : Option Nat)
-
-private def stringBody : Mode → List Char → Bool
-  | .text, ['"'] => true
-  | .text, '\\' :: 'u' :: '{' :: rest => stringBody (.code none) rest
-  | .text, '\\' :: c :: rest =>
-      ['\\', '"', 'n', 'r', 't', '0'].contains c && stringBody .text rest
-  | .text, c :: rest => c != '"' && c != '\n' && c != '\\' && stringBody .text rest
-  | .code (some n), '}' :: rest => decide n.isValidChar && stringBody .text rest
-  | .code n, c :: rest =>
-      match hex c with
-      | some d => stringBody (.code (some (n.getD 0 * 16 + d))) rest
-      | none => false
-  | _, [] => false
-
-/-- Surface strings use Unicode scalar escapes. Each raw Lean character
-already carries a proof that it is a scalar. -/
-def stringLiteral (text : String) : Bool :=
-  match text.toList with
-  | '"' :: rest => stringBody .text rest
-  | _ => false
-
-/-- The natural value of a sequence of hexadecimal digits in source order. -/
-def hexCode : List Char → Nat → Option Nat
-  | [], n => some n
-  | c :: cs, n => (hex c).bind fun d => hexCode cs (n * 16 + d)
+/-- Text must start with a quote and decode to UTF-8. -/
+def stringLiteral (text : String) := text.front == '"' && (Vive.Core.ByteLiterals.decode text).isOk
 
 /-- Every raw scalar is preserved. Escapes each emit one scalar, with
     Unicode escapes written as one or more hexadecimal digits inside braces. -/
@@ -49,106 +23,11 @@ inductive TextBody : List Char → List Char → Prop
 
 def TextLiteral (text contents : String) := ∃ rest, text.toList = '"' :: rest ∧ TextBody rest contents.toList
 
-private theorem escape (c : Char) :
-    ['\\', '"', 'n', 'r', 't', '0'].contains c ↔ ∃ byte, ByteLiterals.Short c byte := by
-  simp [ByteLiterals.Short, exists_or, or_left_comm]
-
-private theorem short_not_u (b : ByteLiterals.Short c byte) : c ≠ 'u' := by
-  intro eq
-  cases eq
-  simp [ByteLiterals.Short] at b
-
 private theorem digit_not_end (d : hex c = some n) : c ≠ '}' := by
   rintro rfl
   have no : hex '}' = none := by decide
   rw [no] at d
   contradiction
-
-private theorem code_result (has : ds ≠ [] ∨ (acc : Option Nat).isSome)
-    (val : hexCode ds (acc.getD 0) = some n) :
-    stringBody (.code acc) (ds ++ '}' :: rest) = (decide n.isValidChar && stringBody .text rest) := by
-  induction ds generalizing acc with
-  | nil =>
-    cases acc with
-    | none => simp at has
-    | some a => cases Option.some.inj val; rw [List.nil_append, stringBody.eq_5]; rfl
-  | cons c cs ih =>
-    obtain ⟨digit,hit,restVal⟩ := Option.bind_eq_some.mp val
-    have ne := digit_not_end hit
-    rw [List.cons_append, stringBody.eq_6 _ _ _ (fun _ _ e => ne e), hit]
-    exact ih (.inr rfl) restVal
-
-/-- A Unicode escape containing only hex digits forms a string exactly
-when it is nonempty and denotes a scalar outside the surrogate interval. -/
-theorem unicode_escape (s : List Char) (h : hexCode s 0 = some n) :
-    stringLiteral (String.mk (['"', '\\', 'u', '{'] ++ s ++ ['}', '"'])) = true ↔
-      s ≠ [] ∧ n.isValidChar := by
-  by_cases empty : s = []
-  · simp [empty, stringLiteral, stringBody, hex]
-  · change stringBody (.code none) (s ++ ['}', '"']) = true ↔ _
-    rw [code_result (acc := none) (.inl empty) h]
-    simp [stringBody, empty]
-
-private theorem TextBody.check (h : TextBody cs xs) : stringBody .text cs := by
-  induction h with
-  | close => rfl
-  | raw mark line slash _ ih => simp [stringBody, mark, line, slash, ih]
-  | short esc _ ih =>
-    have ne := short_not_u esc
-    rw [stringBody.eq_3 _ _ (fun _ h _ => ne h), Bool.and_eq_true]
-    exact ⟨(escape _).mpr ⟨_,esc⟩,ih⟩
-  | unicode live value valid _ ih =>
-    rw [stringBody.eq_2, code_result (acc := none) (.inl live) value, Bool.and_eq_true]
-    exact ⟨decide_eq_true valid,ih⟩
-
-private def Parsed : Mode → List Char → Prop
-  | .text, cs => ∃ xs, TextBody cs xs
-  | .code acc, cs => ∃ ds tail n xs, cs = ds ++ '}' :: tail ∧ (ds ≠ [] ∨ acc.isSome) ∧
-      hexCode ds (acc.getD 0) = some n ∧ n.isValidChar ∧ TextBody tail xs
-
-private theorem of_check (ok : stringBody mode cs) : Parsed mode cs := by
-  fun_induction stringBody mode cs with
-  | case1 => exact ⟨_, .close⟩
-  | case2 rest ih =>
-    rw [stringBody.eq_2] at ok
-    obtain ⟨_,_,_,_,rfl,has,value,valid,tail⟩ := ih ok
-    exact ⟨_,.unicode (has.resolve_right (by decide)) value valid tail⟩
-  | case3 c rest notU ih =>
-    rw [stringBody.eq_3 _ _ notU, Bool.and_eq_true, escape] at ok
-    obtain ⟨⟨_,esc⟩,yes⟩ := ok
-    obtain ⟨_,tail⟩ := ih yes
-    exact ⟨_,.short esc tail⟩
-  | case4 c rest notEnd notU notSlash ih =>
-    rw [stringBody.eq_4 _ _ notEnd notU notSlash] at ok
-    simp only [Bool.and_eq_true, bne_iff_ne] at ok
-    obtain ⟨⟨⟨mark,line⟩,slash⟩,yes⟩ := ok
-    obtain ⟨_,tail⟩ := ih yes
-    exact ⟨_,.raw mark line slash tail⟩
-  | case5 n rest ih =>
-    rw [stringBody.eq_5, Bool.and_eq_true, decide_eq_true_eq] at ok
-    obtain ⟨_,tail⟩ := ih ok.2
-    exact ⟨[],rest,n,_,rfl,.inr rfl,rfl,ok.1,tail⟩
-  | case6 acc c rest notEnd digit hit ih =>
-    rw [stringBody.eq_6 _ _ _ notEnd,hit] at ok
-    obtain ⟨ds,_,_,_,rfl,_,val,valid,tail⟩ := ih ok
-    exact ⟨c :: ds,_,_,_,rfl,.inl (by simp),by rw [hexCode,hit]; exact val,valid,tail⟩
-  | case7 acc c rest notEnd miss =>
-    rw [stringBody.eq_6 _ _ _ notEnd,miss] at ok
-    contradiction
-  | case8 => rw [stringBody.eq_7] at ok; contradiction
-
-theorem text_literal_iff (text : String) : stringLiteral text ↔ ∃ contents, TextLiteral text contents := by
-  unfold stringLiteral
-  constructor
-  · intro h
-    split at h
-    · rename_i rest eq
-      obtain ⟨xs,valid⟩ := of_check h
-      exact ⟨String.mk xs,rest,eq,valid⟩
-    · contradiction
-  · rintro ⟨_,_,eq,body⟩
-    rw [eq]
-    exact body.check
 
 private theorem code_split (left : hexCode xs a = some n) (right : hexCode ys b = some m)
     (eq : xs ++ '}' :: after = ys ++ '}' :: rest) : xs = ys ∧ after = rest := by
@@ -179,11 +58,11 @@ private theorem short_utf8 (v : ByteLiterals.Short c byte) :
 
 private theorem unicode_inv (h : TextBody ('\\' :: 'u' :: '{' :: rest) ys) :
     ∃ ds tail n xs, rest = ds ++ '}' :: tail ∧ ys = Char.ofNat n :: xs ∧
-      hexCode ds 0 = some n ∧ TextBody tail xs := by
+      ds ≠ [] ∧ n.isValidChar ∧ hexCode ds 0 = some n ∧ TextBody tail xs := by
   cases h with
   | raw _ _ slash _ => contradiction
-  | short esc _ => exact (short_not_u esc rfl).elim
-  | unicode _ code _ tail => exact ⟨_,_,_,_,rfl,rfl,code,tail⟩
+  | short esc _ => exact (esc.not_unicode rfl).elim
+  | unicode live code valid tail => exact ⟨_,_,_,_,rfl,rfl,live,valid,code,tail⟩
 
 private theorem TextBody.same (x : TextBody input xs) (y : TextBody input ys) : xs = ys := by
   induction x generalizing ys with
@@ -195,31 +74,13 @@ private theorem TextBody.same (x : TextBody input xs) (y : TextBody input ys) : 
   | short esc _ ih =>
     cases y with
     | raw => contradiction
-    | unicode => exact (short_not_u esc rfl).elim
+    | unicode => exact (esc.not_unicode rfl).elim
     | short esc' tail => rw [short_same esc esc', ih tail]
   | unicode _ code _ tail ih =>
-    obtain ⟨_,_,_,_,source,rfl,val,more⟩ := unicode_inv y
+    obtain ⟨_,_,_,_,source,rfl,_,_,val,more⟩ := unicode_inv y
     obtain ⟨rfl,rfl⟩ := code_split code val source
     rw [code] at val
     rw [Option.some.inj val, ih more]
-
-private theorem TextBody.bytes (x : TextBody input xs) (y : ByteLiterals.Body input ys) :
-    xs.flatMap String.utf8EncodeChar = ys := by
-  induction x generalizing ys with
-  | close => cases y <;> first | rfl | contradiction
-  | raw mark line slash _ ih =>
-    cases y with
-    | endMark | escaped | hex => contradiction
-    | raw _ _ tail => rw [List.flatMap_cons, ih tail]
-  | short esc _ ih =>
-    cases y with
-    | raw => contradiction
-    | hex => exact (esc.not_hex rfl).elim
-    | escaped esc' tail => rw [List.flatMap_cons, short_utf8 esc, short_same esc esc', ih tail]; rfl
-  | unicode =>
-    cases y with
-    | raw => contradiction
-    | escaped esc _ => exact (short_not_u esc rfl).elim
 
 theorem TextLiteral.unique (x : TextLiteral text a) (y : TextLiteral text b) : a = b := by
   obtain ⟨_,eq,body⟩ := x
@@ -227,39 +88,72 @@ theorem TextLiteral.unique (x : TextLiteral text a) (y : TextLiteral text b) : a
   cases (List.cons.inj (eq.symm.trans r)).2
   exact String.ext (body.same other)
 
-/-- If a spelling is usable both as text and as a physical operand,
-    its decoded bytes are the UTF-8 encoding of its scalar contents. -/
+theorem TextBody.encoded (x : TextBody input xs) :
+    ByteLiterals.Body false input (xs.flatMap String.utf8EncodeChar) := by
+  induction x with
+  | close => exact .endMark
+  | raw mark line slash _ ih => exact .raw mark slash line ih
+  | short esc _ ih =>
+    rw [List.flatMap_cons,short_utf8 esc]
+    exact .escaped esc ih
+  | unicode live value valid _ ih => exact .unicode live value valid ih
+
+theorem TextBody.quoted (b : TextBody input xs) : Lexer.ThroughQuote '"' input := b.encoded.quoted
+
+private theorem of_encoded (h : ByteLiterals.Body mode input bytes) (text : mode = false) :
+    ∃ xs, TextBody input xs := by
+  induction h with
+  | endMark => exact ⟨_,.close⟩
+  | raw mark slash line _ ih => obtain ⟨_,tail⟩ := ih text; exact ⟨_,.raw mark line slash tail⟩
+  | escaped esc _ ih => obtain ⟨_,tail⟩ := ih text; exact ⟨_,.short esc tail⟩
+  | hex => contradiction
+  | unicode live value valid _ ih => obtain ⟨_,tail⟩ := ih rfl; exact ⟨_,.unicode live value valid tail⟩
+
+theorem TextLiteral.encoded (x : TextLiteral text value) :
+    Vive.Core.ByteLiterals.decode text = .ok value.toUTF8.data := by
+  obtain ⟨_,eq,body⟩ := x
+  exact ByteLiterals.decode_iff.mpr (.text eq body.encoded)
+
+/-- The bytes of any text spelling are the UTF-8 encoding of its
+    scalar contents, including embedded zeroes. -/
 theorem TextLiteral.bytes (x : TextLiteral text value) (y : ByteLiterals.Literal text payload) :
     value.toUTF8.data.toList = payload := by
-  obtain ⟨_,eq,body⟩ := x
-  obtain ⟨_,r,other⟩ := y
-  cases (List.cons.inj (eq.symm.trans r)).2
-  exact body.bytes other
+  have hit := (ByteLiterals.decode_iff (bytes := payload.toArray)).mpr y
+  rw [x.encoded] at hit
+  exact congrArg Array.toList (Except.ok.inj hit)
 
-private theorem hex_other (h : hex c = some d) (unknown : hex a = none) : c ≠ a := by
-  rintro rfl
-  rw [unknown] at h
-  contradiction
+theorem text_literal_iff (text : String) : stringLiteral text ↔ ∃ contents, TextLiteral text contents := by
+  unfold stringLiteral
+  rw [Bool.and_eq_true,beq_iff_eq,ByteLiterals.text_iff]
+  constructor
+  · rintro ⟨⟨_,head⟩,valid⟩
+    cases hit : Vive.Core.ByteLiterals.decode text with
+    | error => rw [hit] at valid; contradiction
+    | ok bytes =>
+      cases ByteLiterals.decode_iff.mp hit with
+      | text mark body =>
+        obtain ⟨xs,ok⟩ := of_encoded body rfl
+        exact ⟨String.mk xs,_,mark,ok⟩
+      | binary mark _ => rw [head] at mark; simp at mark
+  · rintro ⟨_,lit⟩
+    rw [lit.encoded]
+    obtain ⟨_,mark,_⟩ := lit
+    exact ⟨⟨_,mark⟩,rfl⟩
 
-private theorem code_quoted (val : hexCode ds start = some n) (tail : Lexer.ThroughQuote '"' rest) :
-    Lexer.ThroughQuote '"' (ds ++ rest) := by
-  induction ds generalizing start with
-  | nil => exact tail
-  | cons c ds ih =>
-    obtain ⟨_,digit,more⟩ := Option.bind_eq_some.mp val
-    exact .plain (hex_other digit (by decide)) (hex_other digit (by decide)) (hex_other digit (by decide)) (ih more)
-
-private theorem short_line (h : ByteLiterals.Short c byte) : c ≠ '\n' := by
-  rintro rfl
-  simp [ByteLiterals.Short] at h
-
-theorem TextBody.quoted (b : TextBody input xs) : Lexer.ThroughQuote '"' input := by
-  induction b with
-  | close => exact .close
-  | raw mark line slash _ ih => exact .plain line mark slash ih
-  | short esc _ ih => exact .slash (.escaped (short_line esc) ih)
-  | unicode _ code _ _ ih =>
-    have inside := code_quoted code (rest := '}' :: _) (.plain (by decide) (by decide) (by decide) ih)
-    exact .slash (.escaped (by decide) (.plain (by decide) (by decide) (by decide) inside))
+/-- A hexadecimal Unicode escape requires at least one digit and a
+    scalar value outside the surrogate interval. -/
+theorem unicode_escape (s : List Char) (h : hexCode s 0 = some n) :
+    stringLiteral (String.mk (['"', '\\', 'u', '{'] ++ s ++ ['}', '"'])) = true ↔
+      s ≠ [] ∧ n.isValidChar := by
+  rw [text_literal_iff]
+  constructor
+  · rintro ⟨_,rest,eq,body⟩
+    cases (List.cons.inj eq).2
+    obtain ⟨ds,_,v,_,src,_,live,valid,val,_⟩ := unicode_inv body
+    obtain ⟨rfl,_⟩ := code_split h val src
+    rw [h] at val
+    exact ⟨live,Option.some.inj val ▸ valid⟩
+  · rintro ⟨live,valid⟩
+    exact ⟨String.mk [Char.ofNat n],_,rfl,.unicode live h valid .close⟩
 
 end ViveProofs.Grammar.Lexical

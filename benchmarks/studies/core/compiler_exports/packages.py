@@ -63,7 +63,7 @@ def motion_project(src):
     for name in ("me_cmp/pixels.vive", "hpel/rows.vive"):
         (src/name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(MOTION/name, src/name)
-    (src/"vive.toml").write_text('[package]\nname="motion"\nversion="1"\n'
+    (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="motion"\nversion="1"\n'
                                  'sources=["me_cmp/pixels.vive"]\n[exports]\nme_sad="vive_me_sad"\n')
     return src
 

@@ -43,24 +43,24 @@ private theorem prepend (xs rev tail : List Token) :
 
 /-- The prefix is stored in reverse order. The proof that it extends
 any valid suffix is erased, so every recursive call is a tail call. -/
-private def rows {p : List Token → Prop} (prev : Token) (levels : List Nat) (table : Bool) (xs rev : List Token)
-    (finish : ∀ ys, Rows prev levels table xs ys → p (rev.reverseAux ys)) : Except String {ys // p ys} := do
+private def rows {p : List Token → Prop} (prev : Token) (levels : List Nat) (mode : Mode) (xs rev : List Token)
+    (finish : ∀ ys, Rows prev levels mode xs ys → p (rev.reverseAux ys)) : Except String {ys // p ys} := do
   match xs with
   | [] => return ⟨rev.reverseAux (newline prev :: List.replicate (levels.length - 1) (dedent prev)),finish _ .done⟩
   | t :: rest =>
     let ok ← plain t
     if same : prev.line = t.line then
-      rows t levels (within table t) rest (t :: rev) (fun _ h => finish _ (.same ok.down same h))
+      rows t levels (within levels mode t) rest (t :: rev) (fun _ h => finish _ (.same ok.down same h))
     else if later : prev.line < t.line then
-      if inside : table = true then
-        rows t levels (within table t) rest (t :: (boundary prev t).reverseAux rev) (fun _ h => by
-          rw [List.reverseAux,prepend]
-          exact finish _ (.continued ok.down later inside h))
-      else
+      if outside : mode = .row 0 then
         let s ← shift t levels
-        rows t s.val.2 (tableStart t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
+        rows t s.val.2 (enter s.val.2 t rest) rest (t :: s.val.1.reverseAux (newline prev :: rev)) (fun ys h => by
           rw [List.reverseAux,prepend]
-          exact finish _ (.next ok.down later (Bool.eq_false_iff.mpr inside) s.property h))
+          exact finish _ (.next ok.down later outside s.property h))
+      else
+        rows t levels (within levels mode t) rest (t :: (gap mode prev t).reverseAux rev) (fun _ h => by
+          rw [List.reverseAux,prepend]
+          exact finish _ (.continued ok.down later outside h))
     else throw s!"out-of-order token at line {t.line}"
 
 /-- Insert the markers justified by the located tokens of a logical module.
@@ -71,7 +71,7 @@ def read (raw : List Token) : Except String {ts // Valid raw ts} := do
   | t :: rest =>
     let ok ← plain t
     let s ← shift t [1]
-    rows t s.val.2 (tableStart t rest) rest (t :: s.val.1.reverseAux []) (fun ys h => by
+    rows t s.val.2 (enter s.val.2 t rest) rest (t :: s.val.1.reverseAux []) (fun ys h => by
       rw [List.reverseAux,prepend]
       exact .start ok.down s.property h)
 
@@ -96,15 +96,14 @@ private theorem shift_complete (h : Shift t levels marks next) :
     | here => simp [shift, popped, bind, Except.bind, pure, Except.pure]
     | pop lower _ => simp [shift, Nat.not_lt.mpr (Nat.le_of_lt lower), popped, bind, Except.bind, pure, Except.pure]
 
-private theorem rows_complete {p : List Token → Prop} (h : Rows prev levels table ts ys) (rev : List Token)
-    (finish : ∀ tail, Rows prev levels table ts tail → p (rev.reverseAux tail)) :
-    rows prev levels table ts rev finish = .ok ⟨rev.reverseAux ys,finish _ h⟩ := by
+private theorem rows_complete {p : List Token → Prop} (h : Rows prev levels mode ts ys) (rev : List Token)
+    (finish : ∀ tail, Rows prev levels mode ts tail → p (rev.reverseAux tail)) :
+    rows prev levels mode ts rev finish = .ok ⟨rev.reverseAux ys,finish _ h⟩ := by
   induction h generalizing rev with
   | done => rfl
   | same ok eq _ ih => simp [rows,plain,ok,eq,ih,bind,Except.bind,List.reverseAux]
   | continued ok later inside _ ih =>
-    cases inside
-    simp [rows,plain,ok,later,Nat.ne_of_lt later,ih,bind,Except.bind,List.reverseAux,prepend]
+    simp [rows,plain,ok,later,inside,Nat.ne_of_lt later,ih,bind,Except.bind,List.reverseAux,prepend]
   | next ok later outside step _ ih =>
     simp [rows,plain,ok,later,outside,Nat.ne_of_lt later,shift_complete step,ih,bind,Except.bind,List.reverseAux,prepend]
 

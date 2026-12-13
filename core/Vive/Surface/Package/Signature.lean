@@ -6,6 +6,20 @@ import Vive.Surface.Driver.ValueParameter
 namespace Vive.Surface.Package
 open Lean
 
+/-- One public spelling and the checked definition it selects, including reexports. -/
+structure ExportedName where
+  source : Interface
+  localName : String
+  symbol : String
+
+def ExportedName.name (e : ExportedName) : String :=
+  if e.source.name.isEmpty then e.localName else e.source.name ++ "." ++ e.localName
+
+def exportedNames (identity : String) (modules : List Interface)
+    (select : Interface → Std.HashMap String String := Interface.core) : List ExportedName :=
+  (modules.filter (·.package == identity)).flatMap fun m =>
+    (select m).toList.map fun (label,symbol) => ⟨m,label,symbol⟩
+
 /-- Stored frames use canonical worker types. Recover source names from
     the admitted nominal bindings, preserving nested types and place anchors. -/
 def frameTypeNames (scope : Scope) (here : Interface) : Frame.TypeNames := Id.run do
