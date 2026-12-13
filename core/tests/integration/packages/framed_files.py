@@ -10,7 +10,7 @@ def framed_calls(tmp):
     """Cross a real file import on both exits, including caller-visible retained words."""
     source = tmp/'ops.vive'
     source.write_text('pub fn checked(x:word):word\n  guard x <= 9\n  return x\n')
-    (tmp/'words.vive').write_text('''import ops.vive
+    (tmp/'words.vive').write_text('''import ops (checked)
 fn mix(edit x:word, mask:word)
   if mask == 0
     fail
@@ -36,7 +36,7 @@ end
     source.write_text('pub proc adjust in x:word out?:word ok = out err =\n'
                       '  add x x 1\n  set out x\n  return ok\nend\n')
     entry = tmp/'entry.vive'
-    entry.write_text('import ops.vive\npub fn score(x:word):word\n'
+    entry.write_text('import ops (adjust)\npub fn score(x:word):word\n'
                      '  y := x\n  invoke adjust(y, z)?\n  return z +% x\n')
     result = subprocess.check_output([bin, 'run', entry, 'score', '7'], text=True)
     assert json.loads(result) == {'status':'ok','result':15}
