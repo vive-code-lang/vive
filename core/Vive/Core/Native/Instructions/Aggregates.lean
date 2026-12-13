@@ -44,7 +44,7 @@ def Emitter.variantStep (e : Emitter) (edges : Edges) (slot tag : Nat) (fields :
     (action : VariantStep) : Result Statement := do
   let ty ← e.typeAt slot
   let .named name args := ty.referent | throw "expected variant"
-  let some variant := e.graph.records.find? (·.name == name) | throw s!"unknown variant '{name}'"
+  let some variant := e.graph.findRecord? name | throw s!"unknown variant '{name}'"
   let place := e.storagePlace slot ty
   let copies := fun (transfer : Ty → String → String → String) =>
     let labels := e.layout.labels ty

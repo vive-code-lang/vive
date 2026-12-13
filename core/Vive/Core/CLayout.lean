@@ -32,7 +32,7 @@ private def Layout.memberNames (l : Layout) (p : Checked) (sources : Std.HashSet
       if let some item := productLabels[elem]? then
         productLabels := productLabels.insert t (.array item)
     | .named n args =>
-      let some r := l.products[n]? <|> (if productLabels.isEmpty then none else findDecl? p.records Record.name n)
+      let some r := l.products[n]? <|> (if productLabels.isEmpty then none else p.findRecord? n)
         | continue
       let fields := (r.fieldsAt args).toArray
       let source := sources.contains r.origin
@@ -104,7 +104,7 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false)
   let .named n args := t | throw "expected nominal type"
   if let some record := l.products[n]? then
     return ← objectDeclaration p l sizes t (header && record.vtable.isEmpty)
-  let some record := findDecl? p.records Record.name n | throw s!"unknown type '{n}'"
+  let some record := p.findRecord? n | throw s!"unknown type '{n}'"
   if !record.cases.isEmpty then
     let arms := (record.casesAt args).filterMap fun (_,arm) =>
       let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
@@ -125,7 +125,7 @@ private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
 private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (t : Ty) : Result String := do
   if let some plan := ps.find? (·.ty == t) then
     return dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }"
-  let record? : Option Record := match t with | .named n _ => p.records.find? (·.name == n) | _ => none
+  let record? : Option Record := match t with | .named n _ => p.findRecord? n | _ => none
   let param := (record?.bind (·.disposer)).elim "p" (foreignLocalPrefix ∘ StorageProvider.symbol)
   let body ← match t with
     | .named n args => do
@@ -209,7 +209,7 @@ def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | .array n elem =>
       pure ((C.Objects.Declarations.Form.array (worker.ctype elem) n).declaration name true)
     | .named n args => do
-      let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
+      let some record := p.findRecord? n | throw s!"unknown type '{n}'"
       let fields := (record.fieldsAt args).map fun f => worker.ctype f.ty
       let shape := if record.cases.isEmpty then [toString (record.alignment.getD 1)] else
         ["variant", toString record.cases.length] ++ record.cases.map (fun (_,count) => toString count)

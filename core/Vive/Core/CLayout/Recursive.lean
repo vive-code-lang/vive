@@ -25,7 +25,7 @@ private def store : Ty → Option (Kind × Ty)
   | _ => none
 
 private def structuralRecord (p : Checked) (name : String) : Option Record :=
-  (p.records.find? (·.name == name)).filter fun r => !r.isHostOwned && r.disposer.isNone
+  (p.findRecord? name).filter fun r => !r.isHostOwned && r.disposer.isNone
 
 /-- Only ownership edges can introduce a recursive destructor call. -/
 private def children (p : Checked) (t : Ty) : List Ty :=

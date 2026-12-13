@@ -50,13 +50,11 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
   "#[repr(C)] pub struct " ++ name ++ " { pub state: *const core::ffi::c_void, pub vtable: *const " ++ table ++ " }"
 
 private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
-  if let .named n _ := t then
-    if let some r := p.records.find? (·.name == n) then
-      if !r.vtable.isEmpty then return rustInterface p.records t r.vtable
   let (repr,fields) ← match t with
     | .array n elem => pure ("C", [s!"pub data: [{rustType elem}; {n}],"])
     | .named name args => do
-      let some r := p.records.find? (·.name == name) | throw s!"unknown product {name}"
+      let some r := p.findRecord? name | throw s!"unknown product {name}"
+      if !r.vtable.isEmpty then return rustInterface p.records t r.vtable
       let align := r.alignment.elim "" fun a => s!", align({a})"
       let fields := (r.fieldsAt args).map fun f =>
         let label := if Identifier.valid f.name then f.name else Identifier.component f.name
@@ -118,7 +116,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
     | .named n _ => do
-      let some r := p.records.find? (·.name == n) | typeDependencies p t
+      let some r := p.findRecord? n | typeDependencies p t
       if r.vtable.isEmpty then return ← typeDependencies p t
       -- A loan needs only a tag. A transfer names the owner's inline fields.
       return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>

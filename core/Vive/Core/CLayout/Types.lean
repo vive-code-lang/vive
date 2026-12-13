@@ -11,7 +11,7 @@ namespace Vive.Core.Native
 
 def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
   let .named name args := t | throw "expected a concrete record instance"
-  let some r := p.records.find? (·.name == name) | throw ("unknown value record: " ++ name)
+  let some r := p.findRecord? name | throw ("unknown value record: " ++ name)
   if r.isHostOwned then throw s!"opaque host type '{name}' has no concrete fields"
   return r.fieldsAt args
 
@@ -27,7 +27,7 @@ def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   | .arrayPrefix n e => return [.array n e]
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
-    let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+    let some record := p.findRecord? name | throw s!"unknown record '{name}'"
     if record.isHostOwned then
       unless record.hostBinding.isSome do throw s!"opaque host type '{name}' needs an explicit host grant"
       return []
@@ -119,7 +119,7 @@ def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
 theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : reachableTypes p roots = reachableTypes q roots := by
   have children : typeDependencies p = typeDependencies q := by
     funext t
-    unfold typeDependencies
+    unfold typeDependencies Checked.findRecord?
     rw [same]
   unfold reachableTypes
   rw [children]
@@ -143,7 +143,7 @@ private def alignedTypes (p : Checked) (types : List Ty) : Std.HashSet Ty := Id.
     match t with
     | .array _ elem | .arrayPrefix _ elem => if aligned.contains elem then aligned := aligned.insert t
     | .named name args =>
-      if let some r := p.records.find? (·.name == name) then
+      if let some r := p.findRecord? name then
         if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
           aligned := aligned.insert t
     | _ => pure ()
@@ -290,7 +290,7 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
       scalar ty ("(" ++ left ++ ")." ++ name) ("(" ++ right ++ ")." ++ name)
   match t with
   | .named n _ =>
-    if (p.records.find? (·.name == n)).any (!·.cases.isEmpty) then
+    if (p.findRecord? n).any (!·.cases.isEmpty) then
       return scalar (l.ctype t) left right
     let changed := (← concreteFields p t).zipIdx.filter fun (_,i) => !unchanged.contains i
     let fields ← changed.mapM fun (f,i) =>

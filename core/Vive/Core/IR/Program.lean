@@ -55,6 +55,13 @@ structure Checked where
   coEntries : List String := []
   deriving Repr, Inhabited
 
+def Checked.findRecord? (p : Checked) (name : String) :=
+  findDecl? p.records Record.name name
+
+@[simp] theorem Checked.findRecord?_eq (p : Checked) (name : String) :
+    p.findRecord? name = p.records.find? (·.name == name) :=
+  findDecl?_eq _ _ _
+
 /-- The first procedure with this name in declaration order. -/
 def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
   findDecl? p.procs (·.decl.name) name

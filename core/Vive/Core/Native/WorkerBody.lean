@@ -59,7 +59,7 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
 private partial def zeroProduct? (l : Layout) (g : Checked) (t : Ty) (field : String) : Option String := do
   if t.isScalar then return field ++ " == 0"
   let .named name args := t | none
-  let r ← g.records.find? (·.name == name)
+  let r ← g.findRecord? name
   guard (!r.isHostOwned && !r.isHostView && r.cases.isEmpty && r.vtable.isEmpty)
   let fields ← (r.fieldsAt args).zipIdx.mapM fun (f,i) =>
     zeroProduct? l g f.ty (field ++ "." ++ l.field t i)

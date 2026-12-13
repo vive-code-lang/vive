@@ -106,7 +106,7 @@ partial def validate (l : Layout) (p : Checked) (t : Ty) (x refuse : String) (de
     let i := s!"i{depth}"
     return Object.elementChecks i (toString n) (validate l p elem s!"{x}.data[{i}]" refuse (depth+1))
   let .named name args := t | return []
-  let r := (p.records.find? (·.name == name)).get!
+  let r := (p.findRecord? name).get!
   let check := fun ((f,i) : Field × Nat) => validate l p f.ty s!"{x}.{l.field t i}" refuse depth
   if r.cases.isEmpty then return (r.fieldsAt args).zipIdx.flatMap check
   let cases := (r.casesAt args).zipIdx.filterMap fun ((_,fields),ordinal) =>
