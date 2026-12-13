@@ -919,6 +919,9 @@ observed portable label execution. `faultProfiles` counts terminal
 faults (exit 2). `pendingProfiles` counts representatives still live after the
 [100,000-tick stock budget](../Vive/Compiler/Service/Launch.lean).
 A pending worker may be spinning. Use `--waits` to inspect deadlock.
+Across [C targets](../Vive/Compiler/Service/Worker/Targets.lean),
+the reader reuses a parsed worker only with the same observation mode,
+selected declarations and worker text. It checks the caller under each target.
 
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and the parsed worker share [launch domains](../Vive/Compiler/Service/Scope.lean).

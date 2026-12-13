@@ -56,25 +56,61 @@ structure Evidence (c : Product p trusted opts) (target : Profile)
 abbrev Selected (c : Product p trusted opts) (key : Selection) :=
   Pair c (fromSelection c.unit key) key.definitions
 
-/-- Cache the proof by the exact selected declarations, definitions
-and disclosure mode. Equal inputs produce the same parsed workers. -/
-abbrev Cache (c : Product p trusted opts) := List ((key : Selection) × Selected c key)
+open C.Service.Body (Definitions)
+open C.Service.Body.Parser (catalogOf selectedFamily linkWorkers)
 
-private def find (key : Selection) : Cache c → Option (Selected c key)
-  | [] => none
-  | ⟨origin,proof⟩::more => if h : origin = key then some (h ▸ proof) else find key more
+private abbrev Header := Bool × List String
+private def rowsOf (catalog : C.Storage.Catalog) (text : String) :=
+  (selectedFamily catalog text).getD []
+
+private abbrev Workers (catalog : C.Storage.Catalog) :=
+  Std.DHashMap String fun text => {rows : Definitions // rows = rowsOf catalog text}
+
+/-- Reassemble the original list in order. Each hit includes a proof that it
+    equals a fresh parse of that worker under this catalog. -/
+private def workers (catalog : C.Storage.Catalog) (seen : Workers catalog) : (texts : List String) →
+    {ds : Definitions // ds = texts.flatMap (rowsOf catalog)} × Workers catalog
+  | [] => (⟨[],rfl⟩,seen)
+  | text::ts =>
+    let (head,seen) := match seen.get? text with
+      | some found => (found,seen)
+      | none =>
+        let fresh : {ds // ds = rowsOf catalog text} := ⟨_,rfl⟩
+        (fresh,seen.insert text fresh)
+    let (tail,seen) := workers catalog seen ts
+    (⟨head.val ++ tail.val,by rw [List.flatMap_cons,head.property,tail.property]⟩,seen)
+
+/-- Each preprocessed declaration set and disclosure mode have a fixed type
+    environment. Targets can share a worker even when another worker differs. -/
+private structure Sources (c : Product p trusted opts) (h : Header) where
+  catalog : C.Storage.Catalog
+  source : catalog = catalogOf c.unit ⟨h.1,h.2,[]⟩
+  parsed : Workers catalog := {}
+  checked : Std.DHashMap (List String) fun texts => Selected c ⟨h.1,h.2,texts⟩ := {}
+
+private abbrev Cache (c : Product p trusted opts) := Std.DHashMap Header (Sources c)
 
 private def cached (c : Product p trusted opts) (answers : Responses c.graph) (key : Selection) (cache : Cache c) :
     Result (Selected c key × Cache c) := do
-  if let some hit := find key cache then return (hit,cache)
-  let m := fromSelection c.unit key
+  let h := (key.observe,key.declarations)
+  let src : Sources c h := match cache.get? h with
+    | some found => found
+    | none => {catalog := catalogOf c.unit key,source := rfl}
+  if let some hit := src.checked.get? key.definitions then return (hit,cache)
+  let (ds,parsed) := workers src.catalog src.parsed key.definitions
+  let m : Backend := ⟨key.observe,linkWorkers c.unit key src.catalog ds.val⟩
+  have same : m = fromSelection c.unit key := by
+    have fromUnit : src.catalog = catalogOf c.unit key := src.source
+    simp only [m,ds.property,fromUnit]
+    rfl
   let labels ← Worker.checkOrders c m {} answers
   let main := labels.image.body
   let pthreads := Threads.inspection m.defs main key.definitions
   let protocols := (Channel.inspection m.defs main).zip (Transaction.inspection m.defs main)
   let (effects,creation,threads,fifo,txn) ← Worker.checkEffects c m labels.image (pthreads.zip protocols) answers
-  let checked := Pair.mk labels effects creation threads fifo txn
-  return (checked,⟨key,checked⟩::cache)
+  let pair := Pair.mk labels effects creation threads fifo txn
+  let checked := cast (congrArg (fun b => Pair c b key.definitions) same) pair
+  return (checked,cache.insert h {src with parsed, checked := src.checked.insert key.definitions checked})
 
 /-- Normalize the worker sources and the caller once. Every valid
     caller image names the sole entry in the unit. -/
@@ -111,7 +147,7 @@ private def each (c : Product p trusted opts) (input : Input c.unit c.graph) (se
 def certify (c : Product p trusted opts) : Result (Family c) := do
   let main := (Wrapper.entries c.unit).head?.bind C.Preprocessor.sourceLines
   let input : Input c.unit c.graph := ⟨Selection.prepare c.unit,responses c.graph,main,rfl⟩
-  let all ← each c input [] Profile.all
+  let all ← each c input {} Profile.all
   return fun k => all k k.listed
 
 theorem Evidence.invocation {target : Profile} (ev : Evidence c target) (kind : Granularity)

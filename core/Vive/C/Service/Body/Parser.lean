@@ -110,13 +110,18 @@ def catalogOf (u : C.TranslationUnit) (src : Selection) : Storage.Catalog :=
 
 def catalogOfUnit (u : C.TranslationUnit) (profile : Vive.C.Service.Profile := {}) := catalogOf u (select u profile)
 
-def compileWith (u : C.TranslationUnit) (src : Selection) (typed : Bool) : Definitions :=
-  let context := catalogOf u src
-  let workers := src.definitions.flatMap (fun text => (familyWith context text typed).getD [])
+/-- Attach the generated destructor walker after parsing the workers. -/
+def linkWorkers (u : C.TranslationUnit) (src : Selection) (context : Storage.Catalog)
+    (workers : Definitions) : Definitions :=
   if hasWalker u then
     let extra := src.declarations.flatMap (fun text => (tokens text).elim [] (Recursive.helpers context))
     (workers++extra).map Recursive.link
   else workers
+
+def compileWith (u : C.TranslationUnit) (src : Selection) (typed : Bool) : Definitions :=
+  let context := catalogOf u src
+  let workers := src.definitions.flatMap (fun text => (familyWith context text typed).getD [])
+  linkWorkers u src context workers
 
 def compile (u : C.TranslationUnit) (src : Selection) := compileWith u src false
 
