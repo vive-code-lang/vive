@@ -1232,7 +1232,11 @@ the index and value of each successful word access alongside
 If a store writes a computed constant, the checker can reuse that value
 after the register changes, as long as the owner and index still refer
 to the same cell. Reloading a word into its own register preserves
-equalities with earlier copies.
+equalities with earlier copies. In
+[`stored_member`](../tests/integration/checked_optimizer/accesses.vive),
+`u16le` names a field of type `owner`. The reader traces the borrowed
+field back to the owner. The mask uses the updated word at that index.
+Try `./vive coverage core/tests/integration/checked_optimizer/accesses.vive stored_member`.
 
 The target can retain a refusal block that the source can never enter.
 The [graph check](../Vive/Compiler/Optimization/Reader.lean) can omit

@@ -205,11 +205,32 @@ private theorem carried (prior : Holds state s) (test : ∀ i, live i = true →
     Holds (carry live state) t :=
   ⟨Homes.kept prior.words test, FieldWords.kept prior.fields test, Cells.kept prior.cells test⟩
 
+/-- A word read through a whole loan can use a saved access to its
+    owner. A completed read establishes that the loan refers to an owner. -/
+private def readBack (loans : Thunk Loans.Facts) (state : State) (op : Op) :=
+  match op,state.cells with
+  | .load dst i a,_::_ => match Loans.whole loans.get i with
+    | some root => Cells.rewrite (Thunk.pure state.cells) (Thunk.pure state.words) (.load dst root a)
+    | _ => op
+  | _,_ => op
+
+private theorem observed (places : Loans.Holds loans.get s) (known : Holds state s)
+    (raw : runOp policy s m op = .ok out) : runOp policy s m (readBack loans state op) = .ok out := by
+  unfold readBack
+  split <;> try exact raw
+  split <;> try exact raw
+  rename_i root hit
+  obtain ⟨v,via,base⟩ := Loans.backing places hit
+  rw [Cells.matchesAccess (cells := Thunk.pure state.cells) (aliases := Thunk.pure state.words) known.cells known.words]
+  obtain ⟨_,read,_⟩ := Result.bind_ok raw
+  simp only [readWords,via] at read
+  cases v <;> first | contradiction | simpa only [runOp,readWords,via,base,bind,Except.bind] using raw
+
 private def fold (loans : Thunk Loans.Facts) (state : State) (op : Op) :=
   let projection := FieldWords.rewrite (Thunk.pure state.fields) loans op
   let direct := Loans.toCopy loans projection
   let forwarded := Cells.rewrite (Thunk.pure state.cells) (Thunk.pure state.words) direct
-  reduce (substitute (Homes.original state.words) forwarded)
+  reduce (substitute (Homes.original state.words) (readBack loans state forwarded))
 
 /-- A folded load or arithmetic operation can write the same word back
     to its carrier. Equalities involving that carrier still hold. -/
@@ -260,7 +281,7 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (v
     have direct := (Loans.toCopy_eq places).trans field
     have forwarded := (Cells.matchesAccess (cells := Thunk.pure facts.cells) (aliases := Thunk.pure facts.words)
       valid.2.cells valid.2.words).trans direct
-    have reduced := reduce_raw ((substituted valid.2.words).trans forwarded)
+    have reduced := reduce_raw ((substituted valid.2.words).trans (observed places valid.2 forwarded))
     have next : Holds (update eligible point plan s.size facts op folded out.ok) out.slots := by
       unfold update
       split

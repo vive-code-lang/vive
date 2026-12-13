@@ -74,6 +74,12 @@ restore:
   return err
 end
 
+record Counters u16le:owner
+
+pub fn stored_member(edit row:Counters, index delta:word):word
+  row.u16le[index] += delta
+  return row.u16le[index] & 0xffff
+
 pub proc reloaded_copy in data:owner out?:word ok = out err =
   locals seen:word saved:word
   load seen data 0 ?

@@ -60,4 +60,19 @@ theorem resolved (ok : Holds fs s) (followValue := false) :
 theorem direct (s : Slots) (i : Nat) : readPlace s i {} = liveAt s i := by
   simp only [readPlace,readRoot,readFields,List.reverse_nil,List.foldlM_nil,Bool.false_eq_true,↓reduceIte,bind_pure]
 
+/-- A reference to the entire current value of another slot. -/
+def whole (fs : Facts) (i : Nat) : Option Nat :=
+  match get fs i with
+  | some ⟨root,false,[]⟩ => some root
+  | _ => none
+
+theorem backing (known : Holds fs s) (hit : whole fs i = some j) :
+    ∃ v, liveAt s i = .ok (.reference v) ∧ liveAt s j = .ok v := by
+  unfold whole at hit
+  split at hit <;> try contradiction
+  rename_i root h
+  cases hit
+  obtain ⟨v,ref,here⟩ := find known h
+  exact ⟨v,ref,by simpa only [value,direct] using here⟩
+
 end Vive.Compiler.Optimization.Loans

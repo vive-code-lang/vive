@@ -145,7 +145,7 @@ def BoundsTests.decisions (path : String) : IO Unit := do
   let source ← Vive.Compiler.checkFiles files
   let resolve := Vive.Compiler.Entries.inspectFile source files files.texts.head!.1
   predicates source
-  for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do
+  for name in ["stored_member", "reloaded_copy", "stored_zero", "retained_refusal"] do
     certified (← IO.ofExcept (lowerKeys source name)) name
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),

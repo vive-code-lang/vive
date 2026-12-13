@@ -40,29 +40,20 @@ private def storage : Layout → Bool
 private theorem typedStorage (typed : Shaped rs k v) (ok : storage k) : stored v := by
   cases typed <;> first | rfl | contradiction
 
-private def whole (facts : Point) (i : Nat) : Option Nat := do
-  let loc ← Loans.get facts.loans.get i
-  guard (loc.path = {} && facts.shape.get[loc.base]!.kind.any storage)
-  return loc.base
+private def whole (facts : Point) (i : Nat) :=
+  (Loans.whole facts.loans.get i).filter fun root => facts.shape.get[root]!.kind.any storage
 
 private theorem shared (known : Holds facts s) (hit : whole facts i = some j) :
     ∃ v, liveAt s i = .ok (.reference v) ∧ liveAt s j = .ok v ∧ stored v := by
-  unfold whole at hit
-  obtain ⟨loc,get,done⟩ := Option.bind_eq_some.mp hit
-  simp only [guard] at done
-  split at done <;> try contradiction
-  rename_i ok
-  simp only [Bool.and_eq_true,decide_eq_true_eq] at ok
-  cases done
-  obtain ⟨v,ref,base⟩ := Loans.find known.places get
-  rw [Loans.value,ok.1,Loans.direct] at base
-  cases tag : facts.shape.get[loc.base]!.kind with
+  obtain ⟨root,ok⟩ := Option.filter_eq_some.mp hit
+  obtain ⟨v,ref,base⟩ := Loans.backing known.places root
+  cases tag : facts.shape.get[j]!.kind with
   | none => simp [tag] at ok
   | some k =>
     obtain ⟨_,row⟩ := known.typed
     obtain ⟨v',live,typed⟩ := row.operand (.inr tag)
     cases Except.ok.inj (live.symm.trans base)
-    exact ⟨v,ref,base,typedStorage typed (by simpa [tag] using ok.2)⟩
+    exact ⟨v,ref,base,typedStorage typed (by simpa [tag] using ok)⟩
 
 private theorem observedStorage (known : Holds facts s) (rep : Core.Borrows.observeStorage (whole facts) op = some replacement) :
     runOp policy s mem replacement = runOp policy s mem op := by
@@ -82,7 +73,7 @@ private def projected (facts : Point) : Op → Op
     .borrow d loc.base loc.path
   | .scalar d (.project i path) => projectValue facts d (Loans.resolve facts.loans.get i path)
   | .scalar d (.copy i) => projectValue facts d ⟨i,{}⟩
-  | op => (Core.Borrows.observeStorage (whole facts) op).getD op
+  | op => ((Core.Borrows.observeStorage (whole facts) op).map (Cells.rewrite facts.cells facts.copies)).getD op
 
 private theorem projected_raw (known : Holds facts s) : runOp policy s mem (projected facts op) = runOp policy s mem op := by
   have at_ (i path followValue) := Loans.resolved (i := i) (path := path) known.places followValue
@@ -96,7 +87,7 @@ private theorem projected_raw (known : Holds facts s) : runOp policy s mem (proj
     simp only [runOp,scalarResult,Loans.direct]
   · cases h : Core.Borrows.observeStorage (whole facts) op with
     | none => rfl
-    | some r => exact observedStorage known h
+    | some r => exact (Cells.matchesAccess known.cells known.words).trans (observedStorage known h)
 
 private def projectPlaces (facts : Point) : Instr → Instr
   | .step op y n =>

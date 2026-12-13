@@ -148,7 +148,7 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
         let (saved,dest) ← holdArray row
         pure (.field saved tag,none,some dest)
       | _ => pure (base,none,none)
-    let owner ← if order.isSome then pure false else ownerField base
+    let owner ← ownerField base
     let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
     let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)
     let index_ ← coordinateInput offset
