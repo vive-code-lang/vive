@@ -17,7 +17,7 @@ construction, packing, field access or host execution.
 ## Independent query controls
 
 The [authored facts](../../surface/tests/interfaces/host-kinds.json) and
-[fixtures](../../core/bench/declarations/host-kinds/definitions.vive) include
+[original fixtures](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/declarations/host-kinds/definitions.vive) include
 empty and scalar-only unused hosts, a shape-identical ordinary record, a private
 ordinary record, a resource and an opaque host-owned record. A second module
 imports these declarations without using their host types.

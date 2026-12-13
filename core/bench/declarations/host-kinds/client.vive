@@ -1,6 +1,6 @@
-import ./definitions.vive
+pub import definitions (Empty, Flat, Hidden, Plain, Lease, Handle, keep)
 
-proc root in x:word ok x err x
+pub proc root in x:word ok x err x
   call keep x ?
   return ok
 end

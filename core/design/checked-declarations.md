@@ -1467,9 +1467,11 @@ to identify a host view. Missing metadata from an older query is unknown.
 The marker describes the schema. Construction, lifetime, execution and
 field access still follow Core admission rules. Even a public host schema
 with `constructible: true` cannot be packed or stored as a borrowed value.
-Core rejects `private host` declarations. In an indented file, write
-`host Row id:word`. In an ordinary braced module, write
-`pub host Row { id:word; }` because unmarked declarations are private.
+Write `host Row id:word` for a local name or `pub host Row id:word`
+to let callers select it. A re-export keeps the host marker. To compare
+public, lexical and snapshot queries from both declaration engines, run
+`python3 surface/tests/interfaces/check_host_kinds.py` from the repository root
+with the pinned Lean toolchain on `PATH`.
 
 `resource` classifies a declaration. An ordinary record with
 `resource: false` can contain a live cursor that requires explicit cleanup.

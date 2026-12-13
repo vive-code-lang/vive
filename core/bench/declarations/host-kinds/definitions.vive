@@ -1,10 +1,10 @@
-host Empty
-host Flat value:word
-private record Hidden secret:word
-record Plain value:word
-resource Lease value:word
-opaque Handle
+pub host Empty
+pub host Flat value:word
+pub opaque record Hidden secret:word
+pub record Plain value:word
+pub resource Lease value:word
+pub opaque Handle
 
-proc keep in x:word ok x err x
+pub proc keep in x:word ok x err x
   return ok
 end
