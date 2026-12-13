@@ -249,7 +249,7 @@ def check_std_import(work):
     work.mkdir()
     cli = [sys.executable, "-I", "-m", "vive"]
     draft = work / "translate.vive"
-    draft.write_text("import std.byte_translate (byte_lookup_rows)\npub fn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
+    draft.write_text("import std.byte_translate (byte_lookup_rows)\npub fn convert(dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
     def signature(file, name, section="signatures"):
         args = [*cli, "signature", file, "--entry", name]
@@ -305,7 +305,7 @@ pub fn decode src table:bytes shape:&Grid dst:mutbytes
     line = "byte_lookup_rows(src, table, ..shape, dst)?"
     assert shorten()["shorter"]["trial"]["line"].strip() == line
     # The same edit would typecheck but read the wrong pitch.
-    draft.write_text(draft.read_text().replace("&Grid edit", "&Grid pitch edit")
+    draft.write_text(draft.read_text().replace("shape:&Grid", "shape:&Grid pitch:word")
                      .replace("shape.pitch,", "pitch,"))
     other = shorten().get("shorter")
     assert other is None or other["trial"]["line"].strip() != line
@@ -600,7 +600,7 @@ def stage_native(work, package, trial, src):
     override = work / "rounding.vive"
     override.symlink_to(rounded)
     rows.write_text("""import "rounding.vive" (narrow_row)
-pub fn convert(edit dst:mutbytes, src:bytes)
+pub fn convert(dst:mutbytes, src:bytes)
   narrow_row(dst, src)?
 """)
     stage("rows", rows, "convert=vive_convert")
