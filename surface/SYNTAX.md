@@ -2760,6 +2760,12 @@ byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
 `row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
 The extent check also applies inside a wrapping function.
 
+For a runtime byte order, write `data.u16(order)[i]` or
+`data.u16(order)[@offset]`. Zero selects little endian, any other
+value selects big endian. In `data[start..].u16(order)[i] += delta`,
+both the read and the write use the order and index selected before
+`delta` runs.
+
 You can name a layout for the values your program works with.
 
 ```vive
@@ -2894,6 +2900,26 @@ operand's bits on a tie or unordered comparison. For example, `min(-0.0,0.0)`
 yields negative zero. If either operand is NaN, the result is the first
 operand, including its sign and payload. The comparison observes the native
 floating environment and requires the module's ambient grant.
+
+### Give an integer its own type
+
+Use `domain` for values that callers must distinguish even when their
+representations are identical. Use `type` for another name for the same type.
+
+```vive
+pub domain Octet = u8
+pub fn invert(x:Octet):Octet => ~x
+```
+
+`invert` returns 255 at zero. `Octet` inherits eight-bit arithmetic from
+`u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
+
+Use an interval to give each value a checked range. `domain Count = 0..20`
+ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
+built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`
+accepts only zero. Read the first and last legal values as `Count.min`
+and `Count.max`. Choose an explicit representation before using bits,
+shifts or wrapping arithmetic on an interval, for example `u8(count) << 2`.
 
 ### Widen a value and keep the original arithmetic
 
@@ -3694,9 +3720,9 @@ For example, in `static for suffix in [lt le]`, the first copy of
 `{group}::{member}` when the loop selects both names. Keep the pieces
 of each name adjacent.
 
-Use these fragments in an `fn` or a `surface frame` block. In a
-physical `proc`, put the call inside `surface frame { … }` and declare
-its private scratch place with `let {at}:word` in the fragment.
+Use an indented procedure body when a fragment declares private places
+such as `let {at}:word`. A raw instruction operand has no lexical scope
+for the generated name.
 
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields

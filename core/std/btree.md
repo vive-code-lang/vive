@@ -21,7 +21,7 @@ A word, word owner, or structurally ordered record can be a key. Mark fields wit
 
 `btree_get_key_value` lends a resident pair, `btree_get` lends its value and `btree_set_get` lends a key. Each takes a shared tree view and a separate shared query of the key type. The returned reference is tied to the tree view. Release the query immediately, keep the tree view until the result’s last use, and end both loans before editing the tree. Lookup allocates no storage and leaves the binding in its slot. A miss leaves the output vacant. [Owned queries and resource values](../bench/ordered/custody.vive)
 
-For a membership flag, call `btree_contains` or `btree_set_contains`. Use `btree_copy(&tree, &query)?` for a copyable value that must outlive a tree edit. Each preserves the query on either exit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. [Bounded lookup client](../bench/btree-bounds/bounds.vive)
+For a membership flag, call `btree_contains(&tree, &query)?` or `btree_set_contains(&set, &query)?`. Both work while you hold a view of a resident. Use `btree_copy(&tree, &query)?` for a copyable value that must outlive a tree edit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. [Bounded lookup client](../bench/btree-bounds/bounds.vive)
 
 ## Shared iteration
 

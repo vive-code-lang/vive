@@ -102,7 +102,7 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   -- Sibling binary imports may carry the same transitive type header.
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
-  let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
+  let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
   return {s with aliases,hostNames,typeOrigins}
 

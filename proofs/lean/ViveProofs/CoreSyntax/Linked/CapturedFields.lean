@@ -24,13 +24,13 @@ theorem parseAt_original (input : Textual files path text) (parse : Captured.par
     ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m := by
   unfold Captured.parseAt at parse
   cases hit : files.frameImports[path]? <;> simp only [hit] at parse
-  · rw [File.parse_standalone input.format] at parse
+  · rw [Vive.Source.parse] at parse
     exact ⟨_,none,File.Original.none,parse⟩
   · exact ⟨_,_,input.cache.resolve_left (by simp [hit]),parse⟩
 
 theorem parseAt_local (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) : LocalFields path m := by
   obtain ⟨_,_,cache,read⟩ := parseAt_original input parse
-  exact local_ (Bool.and_eq_true_iff.mp input.format).2 cache read
+  exact local_ input.format cache read
 
 theorem local_linked (h : LocalFields path m) (link : Captured.Linked m unit) : LocalFields path unit := by
   refine ⟨link.file.trans h.1,?_⟩

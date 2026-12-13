@@ -9,37 +9,29 @@ def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
 places: word
-fn select_pair(val x) -> low high ! low
+pub fn select_pair(val x) -> low high ! low
   low high = split(x)?
 """)
     frame = work/'consumer.vive'
-    frame.write_text("""frame module consumer;
-import "bridge.vive";
-proc consume(val x:word, out?:word) ok(=,out) err(=) {
-  let low:word, high:word;
-  invoke select_pair(..) -> both, one;
-both:
-  return ok(out = high -% low);
-one:
-  return ok(out = low);
-}
+    frame.write_text("""import bridge.vive
+pub fn consume(x:word):word
+  if try invoke select_pair(x, low, high)
+    return high -% low
+  else
+    return low
 """)
     inline = work/'inline.vive'
     inline.write_text("""import consumer.vive
 proc observe in val x:word out?:word ok = out err =
-  surface frame {
-    invoke consume(..) ?;
-    return ok;
-  }
+  call consume x out ?
+  return ok
 end
 """)
     value = work/'value.vive'
     value.write_text("""import inline.vive
-proc apply in val x:word out?:word ok = out err =
-  surface {
-    return observe(x);
-  }
-end
+pub fn apply(x:word):word
+  invoke observe(x, out)?
+  return out
 """)
     run_cases(value, apply=CASES)
     snapshot = work/'split.vir'

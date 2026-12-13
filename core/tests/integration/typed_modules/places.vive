@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import store as db
 
-private fn nested<T>(row:ref<db.Item<T>>) -> payload:ref<T>@row
+fn nested<T>(row:ref<db.Item<T>>) -> payload:ref<T>@row
   payload = &row.payload
 
 proc run in val x:word answer?:word ok = answer err =
-  surface {
-    return project(x);
-  }
+  call project x answer ?
+  return ok
 end
 
 private proc project in val x:word answer?:word ok x answer err x

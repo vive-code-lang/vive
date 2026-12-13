@@ -87,9 +87,10 @@ private theorem plain_scalar (plain : (ObjectShape.scalar t).bytePlain) (w : UIn
   case word => simp [decode,Ty.intDomain?,IntDomain.word,full,guard]
   case octet => simp [decode,Ty.intDomain?,IntDomain.octet,full,guard]
   case integer d =>
-    have eq : d = IntDomain.full d.rep := beq_iff_eq.mp plain
+    have eq : d.storage = IntDomain.full d.storage.rep := beq_iff_eq.mp plain
+    simp only [decode,Ty.intDomain?]
     rw [eq]
-    simp [decode,Ty.intDomain?,full,guard]
+    simp [full,guard]
 
 private theorem all_decoded (ps : List (ObjectShape × Nat))
     (each : ∀ t k, (t,k) ∈ ps → (readObject t data (offset+k)).isSome) :

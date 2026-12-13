@@ -8,6 +8,7 @@ import Vive.Surface.Syntax.Scope
 namespace Vive.Surface.Frame
 
 def encodingWidth? : Core.Ty → Option Nat
+  | .integer (.interval ..) => none
   | .fp p => some p.width
   | ty => ty.intDomain?.map (·.rep.bits)
 
@@ -21,6 +22,7 @@ def scalarMember? (resolve : String → Option Core.Ty)
     guard (selected matches .infinity | .nan | .lower | .upper)
     pure (ty.dropRight (key.length + 1), selected)
   let scalar ← resolve ty
+  if raw then guard (encodingWidth? scalar).isSome
   match member with
   | .width => return .integer (← encodingWidth? scalar)
   | .bitMask => return .integer (2 ^ (← encodingWidth? scalar) - 1)
@@ -56,7 +58,7 @@ def integerConstant? (raw : String) : Except String (Option Int) := do
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/
 def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) := do
-  if part matches .bits then return (0,64)
+  if part matches .bits && ty matches .var _ then return (0,64)
   let width ← encodingWidth? ty
   let half := width / 2
   return match part with

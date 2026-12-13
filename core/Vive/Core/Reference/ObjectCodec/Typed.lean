@@ -119,10 +119,10 @@ private theorem total [Resources] {t : Ty} (universal : full t) (typed : Shaped 
   case octet => cases typed; exact ⟨_, unsigned rfl _⟩
   case fp => cases typed; exact ⟨_, .fp _⟩
   case integer d =>
-    by_cases byte : d = .octet
-    · subst d
+    by_cases byte : d.storage = .octet
+    · simp [layout, Layout.integer, byte] at typed
       cases typed
-      exact ⟨_, unsigned rfl _⟩
+      exact ⟨_, unsigned (by simp [Ty.intDomain?,byte]) _⟩
     · simp [full, byte] at universal
       simp [layout, Layout.integer, byte] at typed
       cases typed

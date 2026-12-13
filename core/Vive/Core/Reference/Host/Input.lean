@@ -22,7 +22,7 @@ def HostInput.bindAtom (input : HostInput) (ty : Ty)
     return (integerValue d n,regions)
   match ty, input with
   | .word, .word n => return (.word n,regions)
-  | .integer d, .word n => integer d n
+  | .integer d, .word n => integer d.storage n
   | .octet, .word n => integer .octet n
   | .span, .span words => return (.span words,regions)
   | .bytes, .bytes data | .packedBytes false _, .bytes data

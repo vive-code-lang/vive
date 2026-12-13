@@ -33,6 +33,7 @@ if __name__ == "__main__":
     check_probes(HERE / "quote.vive", [
         # The first fee defaults to 7. The order supplies the caller's fee.
         Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
+        Probe("rejoin", [Word], Word, [(0, 7), (37, 37)], HERE / "slots.vive"),
         Probe("answer", [Word], Word, [(0, None), (1, 103), (5, 5)], HERE / "reply.vive"),
         *(Probe(name, [Word], Word, [(0, 100), (1, 101), (2, 2)], HERE / "ticket.vive")
           for name in ("redeem", "redeem_match")),

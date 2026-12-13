@@ -3,7 +3,7 @@ import ViveProofs.Parser.Column
 import ViveProofs.Parser.Arguments.Order
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
-import ViveProofs.Parser.Layout.Retained.Physical
+import ViveProofs.Parser.Layout.Retained.Replay
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Layout.SetList
@@ -111,7 +111,7 @@ lowerer with the selected header and exit names.
 The `Layout.Retained.file_frame` and `package_frame` theorems
 trace every framed catalog entry to its checked procedure. A window
 adapter with no original body retains its projection. Other entries
-identify a captured logical header, an embedded physical frame, or
+identify a captured logical header or
 a prepared mixed-module declaration at the exact source site. A
 lifted worker, including a resident buffer edit, is a helper from
 elaborating that parent with the same tokens and enclosing signature.
@@ -230,8 +230,5 @@ interval. `AuthoredAt.step` shows that a forward loader with the same
 header and expansion sites uses the tokens in the retained catalog.
 The last visible arithmetic and namespace directives determine
 its exit metadata. `AuthoredAt.lower` reuses that metadata during
-forward lowering in the same ambient scope. `Embedded.authored` recovers
-the earlier Core procedure header and the later `surface frame`
-directive, with both indexed rows, the matched braced interval and
-the mixed scalar scan before applying the captured private names.
+forward lowering in the same ambient scope.
 -/
