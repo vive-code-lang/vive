@@ -107,20 +107,22 @@ instantiate Total(Span::Last.stop)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
-static for i in Level::B..Level.len
+static for i in Level::B..=Level::C
   fn param_{i} -> out:word = i
 static codes Items =
-  static for i in ..(Level.len + 1)
+  static for i in ..=Level.len
     Item{i}=i
 fn pair(x y:word) -> out:word = x *% 10 +% y
 fn caller -> count pairValue total:word
   static n := 4
-  acc := 0
+  acc := 1
+  static for i in u64.max..=u64.max
+    acc +%= i
   static for n in ..(if n > 0 then n - 1 else 1 / 0)
     acc +%= n
   static for k in Level.len..(2 + n)
     acc +%= k
-  result := pair(static for k in (Level.len - 1)..n => k)?
+  result := pair(static for k in (Level.len - 1)..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
 """, [])
         assert observe(fn) == (3, 23, 17)

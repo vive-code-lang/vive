@@ -107,12 +107,14 @@ private theorem bound (valid : StaticSchema g) (src : RangeBound none s n) : Syn
 
 theorem count (valid : StaticSchema g) (src : Counted n s rows t) : Syntax g (ref "family-rows") s t := by
   obtain ⟨_,_,dots,_,lo,hi,rfl,_⟩ := src
-  have begin : Syntax g (optional (ref "family-bound")) s dots ∧ (token dots).text = ".." := by
+  have begin : Syntax g (optional (ref "family-bound")) s dots ∧ RangeMark (token dots) := by
     unfold RangeStart at lo
     split at lo
     · rw [←lo.2]; exact ⟨.absent,by assumption⟩
     · rw [←lo.2.2]; exact ⟨(bound valid lo.2.1).present,lo.1.1⟩
-  let seq := begin.1.seq ((Syntax.literal begin.2).seq (bound valid hi))
+  have op : Syntax g rangeOp dots (advance dots) :=
+    begin.2.elim (fun h => (Syntax.literal h).left) (fun h => (Syntax.literal h).right)
+  let seq := begin.1.seq (op.seq (bound valid hi))
   let range := seq.grant (valid.rules "family-range" counted (by simp [staticShapes]))
   exact range.grant (valid.rules _ _ (by simp [staticShapes]))
 
