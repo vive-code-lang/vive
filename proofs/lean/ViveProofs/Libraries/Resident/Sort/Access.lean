@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Region
+import ViveProofs.Libraries.IndexedSort.Mutable
 
 namespace ViveProofs.Libraries.Resident
 
@@ -18,42 +19,26 @@ theorem resumeData {w : Window} (target : Target p) (site : q.code[pc]? = some (
   exact At.call target site (·.set 0 (w.root ys)) ran passed
     (restore_set (received ys)) (next ok ys done)
 
-namespace Region
+def Window.receiver (w : Window) := Mutable.Receiver.slice w.first w.n w.policy
 
-variable {w : Window} (v : Region w)
+def Window.mutable (w : Window) (m : Memory) : Mutable.Range Value Storage :=
+  ⟨w.root,fun _ => m,0,w.n,w.sized,w.order,w.read,w.Valid,w.mayRefuse⟩
 
-theorem index (i : Nat) : (v.pos 0).toUInt64 + i.toUInt64 = (v.pos i).toUInt64 := by simp [pos,UInt64.add_comm]
+def Region.mutable (v : Region w) (m : Memory) : Mutable.Range Value Storage :=
+  ⟨w.root,fun _ => m,v.base,v.n,v.limit,w.order,v.read,v.ready,w.mayRefuse⟩
 
-variable {v} {n : Nat}
+theorem Region.access (v : Region w) {e : Engine p} (a : e.Accepts w) :
+    Mutable.Access (v.mutable m) w.receiver e.compareAt e.swapAt pol := by
+  constructor
+  · intro q s P xs n pc yes no i j x y d site valid left right passed received pass fail
+    exact a.compare site valid.1 (v.member left) (v.member right) passed received pass fail
+  · intro q s P xs n pc yes no i j x y site valid left right passed received pass fail
+    refine e.exchange site valid.1 (v.member left) (v.member right) passed received ?_
+    intro ys live changed
+    obtain ⟨ready,edit⟩ := v.exchanged valid live changed
+    exact pass ys ready edit
 
-abbrev Access (e : Engine p) (_v : Region w) := e.Accepts w
-
-theorem Access.compare {e : Engine p} (accepts : Access e v)
-    (site : q.code[pc]? = some (.step (.call e.compareAt.name [] [0,1,2,3,x,y,d] []) yes no))
-    (valid : v.ready xs) (left : i < v.n) (right : j < v.n)
-    (passed : ([0,1,2,3,x,y,d].map fun k => (packed n s)[k]!).toArray = w.cmpArgs xs (v.pos i) (v.pos j) none)
-    (received : ∀ r : Option UInt64, ([0,1,2,3,x,y,d].map fun k =>
-      (packed n (s.set d (r.map Value.word)))[k]!).toArray = w.cmpArgs xs (v.pos i) (v.pos j) r)
-    (pass : ∀ r, Three w.order (v.read xs i) (v.read xs j) r → At p pol q n yes m (s.put d r) P)
-    (fail : w.mayRefuse → At p pol q n no m (s.set d none) P) : At p pol q n pc m s P :=
-  Engine.Accepts.compare accepts site valid.1 (v.member left) (v.member right) passed received pass fail
-
-theorem exchange (v : Region w) (e : Engine p)
-    (site : q.code[pc]? = some (.step (.call e.swapAt.name [] [0,1,2,x,y] []) yes no))
-    (valid : v.ready xs) (left : i < v.n) (right : j < v.n)
-    (passed : ([0,1,2,x,y].map fun k => (packed n s)[k]!).toArray = w.swapArgs xs (v.pos i) (v.pos j))
-    (received : ∀ ys, ([0,1,2,x,y].map fun k => (packed n (s.set 0 (w.root ys)))[k]!).toArray =
-      w.swapArgs ys (v.pos i) (v.pos j))
-    (pass : ∀ ys, v.ready ys → v.read ys = swap (v.read xs) i j →
-      At p pol q n yes m (s.set 0 (w.root ys)) P) : At p pol q n pc m s P := by
-  refine e.exchange site valid.1 (v.member left) (v.member right) passed received ?_
-  intro ys live change_
-  obtain ⟨ready,edit⟩ := v.exchanged valid live change_
-  exact pass ys ready edit
-
-def exit (v : Region w) (m : Memory) (fields : Storage → Slots) (rule : Bool → Sequence Value → Prop) : Post :=
+def Region.exit (v : Region w) (m : Memory) (fields : Storage → Slots) (rule : Bool → Sequence Value → Prop) : Post :=
   output m fields fun ok ys => v.ready ys ∧ (ok = false → w.mayRefuse) ∧ rule ok (v.read ys)
-
-end Region
 
 end ViveProofs.Libraries.Resident

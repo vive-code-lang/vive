@@ -29,12 +29,7 @@ theorem testLE (site : q.code[pc]? = some (.step (.cmp .le x y) yes no)) (hi : i
   refine At.branch site (i ≤ j) ?_ pass (fun h => fail (by omega))
   simp [runOp,left,right,bind,pure,Except.bind,Except.pure,Library.cmp_le hi hj]
 
-theorem restore_three {out : Slots} {args : List Nat} {i j k n : Nat} {s : Bank} {a b c : Option Value}
-    (received : gatherArgs (packed n (((Bank.set s i a).set j b).set k c)) args = out)
-    (fst : i ∈ args := by simp) (snd : j ∈ args := by simp) (thd : k ∈ args := by simp) :
-    Restoration (packed n s) args out (packed n (((Bank.set s i a).set j b).set k c)) :=
-  restore_bank received fun t absent => by
-    simp only [Bank.set_away fst absent,Bank.set_away snd absent,Bank.set_away thd absent]
+export IndexedSort (restore_three)
 
 theorem selectMin (site : q.code[pc]? = some (.step (.select .lt i a b a b) y z))
     (low : left < UInt64.size) (high : right < UInt64.size)

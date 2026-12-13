@@ -84,12 +84,12 @@ def heapBody (args storage : List Nat) (sift exchange : String) : List Instr :=
   let stop := base + 1
   let count := base + 2
   let pivot := base + 3
-  let zero := base + 4
+  let zeroSlot := base + 4
   let remaining := base + 5
   let last := base + 6
   [.step (.bin .sub count (.reg stop) (.reg base)) 1 1,
    .step (.bin .shr pivot (.reg count) (.lit 1)) 2 2,
-   .step (.set zero (.lit 0)) 3 3,
+   .step (.set zeroSlot (.lit 0)) 3 3,
    .step (.cmp .eq (.reg pivot) (.lit 0)) 7 4,
    .step (.bin .sub pivot (.reg pivot) (.lit 1)) 5 5,
    .step (.call sift [] (args ++ [base, pivot, count]) []) 6 15,
@@ -99,7 +99,7 @@ def heapBody (args storage : List Nat) (sift exchange : String) : List Instr :=
    .step (.bin .sub remaining (.reg remaining) (.lit 1)) 10 10,
    .step (.bin .add last (.reg base) (.reg remaining)) 11 11,
    .step (.call exchange [] (storage ++ [base, last]) []) 12 15,
-   .step (.call sift [] (args ++ [base, zero, remaining]) []) 13 15,
+   .step (.call sift [] (args ++ [base, zeroSlot, remaining]) []) 13 15,
    .jump 8,
    .ret true,
    .ret false]
@@ -117,8 +117,8 @@ def quickBody (args : List Nat) (leaf partition quick insertion heap : String) :
   let width := base + 9
   let left := base + 10
   let right := base + 11
-  let zero := base + 12
-  [.step (.set zero (.lit 0)) 1 1,
+  let zeroSlot := base + 12
+  [.step (.set zeroSlot (.lit 0)) 1 1,
    .step (.set lo (.reg base)) 2 2,
    .step (.set hi (.reg stop)) 3 3,
    .step (.set depth (.reg limit)) 4 4,
@@ -140,7 +140,7 @@ def quickBody (args : List Nat) (leaf partition quick insertion heap : String) :
    .step (.drop low) 20 20,
    .step (.drop high) 21 21,
    .jump 4,
-   .step (.call insertion [] (args ++ [lo, hi, zero, complete]) []) 23 26,
+   .step (.call insertion [] (args ++ [lo, hi, zeroSlot, complete]) []) 23 26,
    .ret true,
    .step (.call heap [] (args ++ [lo, hi]) []) 25 26,
    .ret true,

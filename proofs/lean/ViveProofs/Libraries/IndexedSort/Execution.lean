@@ -178,6 +178,13 @@ theorem restore_set {args : List Nat}
   restore_bank received fun i absent => by
     simp only [Bank.set_away member absent]
 
+theorem restore_three {out : Slots} {args : List Nat} {i j k n : Nat} {s : Bank} {a b c : Option Value}
+    (received : gatherArgs (packed n (((Bank.set s i a).set j b).set k c)) args = out)
+    (fst : i ∈ args := by simp) (snd : j ∈ args := by simp) (thd : k ∈ args := by simp) :
+    Restoration (packed n s) args out (packed n (((Bank.set s i a).set j b).set k c)) :=
+  restore_bank received fun t absent => by
+    simp only [Bank.set_away fst absent,Bank.set_away snd absent,Bank.set_away thd absent]
+
 theorem restore_pair {s : Bank} {args : List Nat}
     (received : gatherArgs (packed n ((s.set i first).set j second)) args = fields)
     (a : i ∈ args := by simp) (b : j ∈ args := by simp) :
