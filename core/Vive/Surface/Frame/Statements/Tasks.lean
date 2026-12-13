@@ -107,34 +107,49 @@ private def window? (slot : Source.Formal × String) : Option Window := do
 /-- Core can split a dynamic prefix and suffix at one shared cut. To
     split more windows, lend a prefix up to the next cut, then split that
     prefix in the next frame. All window checks precede the first launch. -/
-private def splitPrefix (arm : Arm) (ty : String) (a b c : Window) : List (Source.Formal × String) × List String :=
+private def splitPrefix (arm : Arm) (ty : String) (front next : List Window) (c : Window) :
+    List (Source.Formal × String) × List String := Id.run do
+  let a := front.head!
+  let b := next.head!
   let cut := b.name ++ "_cut"
-  let width := b.name ++ "_width"
-  let inner := arm.slots.map fun (f,_) =>
-    if f.name == a.name then s!"{a.name}[0,{cut}]"
-    else if f.name == b.name then s!"{a.name}[{cut},{width}]"
-    else f.name
   let word := fun n => ({name := n,type := some "word",live := true} : Source.Formal)
-  let slots := arm.slots.flatMap fun (f,x) =>
-    if f.name == a.name then
-      [({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.first}]")]
-    else if f.name == b.name then [(word cut,b.first),(word width,b.width)]
-    else [(f,x)]
-  (slots, inner ++ ["denied"])
+  let mut slots := #[]
+  let mut inner := #[]
+  for (f,x) in arm.slots do
+    if front.any (·.name == f.name) then
+      if f.name == a.name then
+        slots := slots.push ({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.first}]")
+      inner := inner.push s!"{a.name}[0,{cut}]"
+    else if let some w := next.find? (·.name == f.name) then
+      let width := w.name ++ "_width"
+      if w.name == b.name then slots := slots.push (word cut,b.first)
+      slots := slots.push (word width,w.width)
+      inner := inner.push s!"{a.name}[{cut},{width}]"
+    else
+      slots := slots.push (f,x)
+      inner := inner.push f.name
+  return (slots.toList, (inner.push "denied").toList)
 
 def splitWindows [Monad m] (arm : Arm)
     (wrap : List Source.Formal → String → List String → m String) : m Arm := do
   let windows := arm.slots.filterMap window?
-  let roots := (windows.filterMap fun w => w.edit?.map (w.root,·)).eraseDups
+  let mut roots : Std.HashSet String := {}
   let mut result := arm
-  for (root,ty) in roots do
-    let ws := (windows.filter (·.root == root)).toArray
-    if ws.size < 3 || ws.all (fun w => w.first.toNat?.isSome && w.width.toNat?.isSome) then continue
-    let ws := if ws[0]!.first == "0" then ws else ws.reverse
-    let a := ws[0]!
-    if a.first != "0" || a.width != ws[1]!.first then continue
-    for i in [1:ws.size-1] do
-      let (slots,inner) := splitPrefix result ty a ws[i]! ws[i+1]!
+  for w in windows do
+    let some ty := w.edit? | continue
+    if roots.contains w.root then continue
+    roots := roots.insert w.root
+    let ws := windows.filter (·.root == w.root)
+    if ws.length < 3 || ws.all (fun r => r.first.toNat?.isSome && r.width.toNat?.isSome) then continue
+    let ws := if ws.head!.first == "0" then ws else ws.reverse
+    -- Readers starting at the same cut can overlap. Lend them together
+    -- and check each width against the next cut.
+    let cuts := (ws.splitBy fun a b => a.edit?.isNone && b.edit?.isNone && a.first == b.first).toArray
+    if cuts.size < 3 then continue
+    let front := cuts[0]!
+    if front.head!.first != "0" || front.any (·.width != cuts[1]!.head!.first) then continue
+    for i in [1:cuts.size-1] do
+      let (slots,inner) := splitPrefix result ty front cuts[i]! cuts[i+1]!.head!
       let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
       result := ⟨target,slots,true⟩
   return result

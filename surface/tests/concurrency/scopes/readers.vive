@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn count(xs:bytes<u16be>):word => xs.len
+fn paint(edit xs:mutbytes<u16be>):word
+  for i in 0..xs.len
+    xs[i] = 3
+  return xs.len
+pub fn run(edit data:mutbytes<u16be> low high:word) -> tag value:word !{spawn}
+  scope
+    first := spawn count(data[..low])?
+    second := spawn count(data[..low])?
+    third := spawn count(data[low..high])?
+    fourth := spawn count(data[low..high])?
+    rest := foreground paint(edit data[high..])?
+    a := await first
+    b := await second
+    c := await third
+    d := await fourth
+    return 0,a*10000 + b*1000 + c*100 + d*10 + rest
+  else
+    return 1,0

@@ -138,17 +138,35 @@ pub fn run():word !{spawn}
             ]
             self.native(form, rows, '-DPARTITION')
         packed = source.replace('mutbytes', 'mutbytes<u16be>')
-        self.native(packed, [((0, 1, 2), 'LLLJJJ 70102038 1 0 111'),
-                             ((3, 1, 2), 'LLXJJ 70102008 1 1 0'),
-                             ((0, 1, 4), '70000008 0 99 99')], '-DPARTITION')
-        mixed = 'fn count(xs:bytes<u16be>):word => xs.len\n' + packed.replace(
-            'paint(edit data[..low],1)', 'count(data[..low])')
+        alias = ('type Part = mutbytes<u16be>\n'
+                 'fn tint(edit part:Part n:word):word => paint(edit part,n)?\n')
+        for form in (packed, alias + packed.replace('middle := spawn paint', 'middle := spawn tint')):
+            self.native(form, [((0, 1, 2), 'LLLJJJ 70102038 1 0 111'),
+                               ((3, 1, 2), 'LLXJJ 70102008 1 1 0'),
+                               ((0, 1, 4), '70000008 0 99 99')], '-DPARTITION')
+        readers = 'fn count(xs:bytes<u16be>):word => xs.len\n' + packed
+        mixed = readers.replace('paint(edit data[..low],1)', 'count(data[..low])')
         self.native(mixed, [((0, 1, 2), 'LLLJJJ 70002038 1 0 111')], '-DPARTITION')
+        shared = readers.replace('paint(edit data[low..high],2)', 'count(data[low..])')
+        shared = shared.replace('paint(edit data[high..],3)', 'count(data[low..high])')
+        self.native(shared, [((0, 1, 2), 'LLLJJJ 70100008 1 0 121'),
+                             ((0, 1, 4), '70000008 0 99 99')], '-DPARTITION')
         bounded = 'pub domain Cut = 0..=63\n' + source.replace('low high:word', 'low high:Cut')
         self.native(bounded, [((0, 1, 3), 'LLLJJJ 71223338 1 0 123')], '-DPARTITION')
         self.reject(source.replace('edit data[..low]', 'data[..low]'), "Prefix the window with 'edit'")
         overlap = source.replace('[low..high]', '[low..]')
         self.native(overlap, [((0, 1, 3), '70000008 0 99 99')], '-DPARTITION')
+
+    def test_readers_share_cuts_before_a_foreground_edit(self):
+        source = (CASES / 'readers.vive').read_text()
+        self.native(source, [
+            ((0, 1, 2), 'LLLLJJJJ 70000038 1 0 11111'),
+            ((0, 0, 2), 'LLLLJJJJ 70000038 1 0 221'),
+            ((4, 1, 2), 'LLLXJJJ 70000008 1 1 0'),
+        ], '-DPARTITION')
+        spill = source.replace('fourth := spawn count(data[low..high])',
+                               'fourth := spawn count(data[low..])')
+        self.native(spill, [((0, 1, 2), '70000008 0 99 99')], '-DPARTITION')
 
     def test_lone_child_transfers_a_mandatory_result(self):
         source = """mobile resource Handle serial:word
