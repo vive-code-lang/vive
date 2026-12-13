@@ -250,6 +250,10 @@ def borrowed_results(tmp):
                          ('hex:02cc0201', dict(status='err', result=None, error='hex:02cc0201'))]:
         run = json.loads(opt('probe', source, 'read_cell', '--', data, '0'))
         assert run['match'] and run['native'] == target, run
+    for src, target in [('[5,7]', dict(status='ok', result='hex:0507')),
+                        ('[]', dict(status='err', result=None, error='hex:0507'))]:
+        run = json.loads(opt('probe', source, 'tagged', '--', '[5,7]', src))
+        assert run['match'] and run['native'] == target, run
     raw = tmp/'raw.vive'
     raw.write_text("""pub fn swap(edit xs:f32[2], publish:bool) -> value:f32[2]
   first := xs[0]

@@ -42,10 +42,27 @@ private def observe (entry : Root) (r : Request) : ExceptT String IO ReferencePr
   -- Resolve each returned region to the input array declared in the C caller.
   let mut windows : HostCall.Windows := {}
   if let .returned ok slots := stop then
-    let inputs := (host.proc.decl.args.zipIdx.filter fun (s,_) => s.live && s.ty.isWindow).toArray
+    let live := host.proc.decl.args.zipIdx.filter (·.1.live)
+    let inputs := (live.filter (·.1.ty.isWindow)).toArray
     for (s,i) in (if ok then abi.results.yes else abi.results.no) do
-      if let some (.byteView ⟨.stored region,first,n⟩) := slots[i]! then
-        let (_,input) := inputs[region - host.program.byteData.size]!
+      if let some (.byteView ⟨region,first,n⟩) := slots[i]! then
+        let input? : Option Nat := match region with
+          | .stored id => inputs[id - host.program.byteData.size]?.map (·.2)
+          | .immutable bytes => do
+            -- A complete snapshot of the sole octet lender starts at its base.
+            let [name] := s.roots | none
+            let ((parent,k),arg) ← (live.zip abi.arguments).find? (·.1.1.name == name)
+            let count ← match parent.ty, arg.value with
+              | .slice .octet, .object _ (.slice _ lo hi) => some (hi-lo)
+              | .ref (.array size .octet), _ => some size
+              | _, _ => none
+            guard (count == bytes.size)
+            return k
+        let some input := input? | throw <|
+          "use an external oracle for the address of the window from " ++ " or ".intercalate (s.roots.map abi.label)
+        -- Empty resident slices enter C with a null base.
+        if let .immutable bytes := region then
+          if bytes.isEmpty then continue
         let stride ← liftExcept (HostCall.windowStride host.program.records s.ty)
         windows := windows.insert i ⟨input,first,n,n*stride⟩
   let difference := r.expected.bind fun j => abi.expectedDifference j observed

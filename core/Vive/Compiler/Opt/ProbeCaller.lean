@@ -13,12 +13,16 @@ private structure ArgumentC where
 private def copyBytes (dest initializer size : String) :=
   "memcpy(" ++ dest ++ ", (uint8_t[]){" ++ initializer ++ "}, " ++ size ++ ");"
 
+private def image (shape : Core.ObjectShape) (value : Core.Reference.Value) : List String :=
+  let bytes := Core.Reference.writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value
+  bytes.data.toList.map (toString ·.toNat)
+
 private def region (alignment index : Nat) (ty : Core.Ty) (values : List String) : ArgumentC :=
   let name := s!"data{index}"
   let size := toString values.length
   let initializer := if values.isEmpty then "0" else String.intercalate ", " values
   let (declaration,count) := match ty with
-    | .view _ elt =>
+    | .view _ elt | .slice elt =>
       let t := Core.Native.objectName elt
       let n := s!"{size}/sizeof({t})"
       let decl := s!"{t} {name}[{if values.isEmpty then "1" else n}];\n  "
@@ -42,11 +46,16 @@ private def argument (alignment i : Nat) (s : Core.Slot) (a : Argument) : Argume
   | .bytes data _ => region alignment i s.ty (data.data.toList.map (toString ·.toNat))
   | .span data => region alignment i s.ty (data.toList.map fun n => s!"UINT64_C({n})")
   | .object shape value =>
-    let bytes := Core.Reference.writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value
-    let name := s!"in{i}"
-    let init := String.intercalate "," (bytes.data.toList.map (toString ·.toNat))
-    let decl := s!"  {Core.Native.objectName s.ty} {name}; " ++ copyBytes ("&" ++ name) init (toString bytes.size)
-    ⟨[if s.hostEdit then "&" ++ name else name],some decl,[]⟩
+    match value with
+    | .slice items .. =>
+      if items.isEmpty then {actuals := ["NULL","0"]}
+      else region alignment i s.ty (image (.array items.size shape) (.record items.toList))
+    | _ =>
+      let name := if s.ty matches .ref _ then s!"data{i}" else s!"in{i}"
+      let bytes := image shape value.referent
+      let decl := s!"  _Alignas({alignment}) {Core.Native.objectName s.ty.referent} {name}; " ++
+        copyBytes ("&" ++ name) (String.intercalate "," bytes) (toString bytes.length)
+      ⟨[if (Core.Native.Object.address? s).isSome then "&" ++ name else name],some decl,[]⟩
 
 private def write (x : String) := s!"  printf(\"%\" PRIu64 \"\\n\", (uint64_t){x});"
 

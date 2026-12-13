@@ -331,6 +331,14 @@ Pass a public, copyable `repr C` record or fixed array as one JSON argument, suc
 
 Both results contain `{"ready":true,"score":258}`. The record omits the padding byte `cc`. Index 1 refuses with `"error":"hex:01cc0201"`, including that byte. On a mismatch, `firstDifference.path` follows field names and array indices to the differing value. For other object results, use a wrapper that returns a supported value.
 
+For a scalar or supported C value `T`, pass `&T` as one JSON value and `T[]` as a JSON array. Try two lenders.
+
+```sh
+./dev opt probe surface/spec/examples/observations.vive tagged -- '[5,7]' '[5,7,9]'
+```
+
+Success returns `"hex:050709"` from the second input. Replace the second argument with `'[]'` to get `"error":"hex:0507"` from the first. The probe checks the byte address when Reference retains the complete backing of the result’s sole declared octet lender. If a nested resident slice loses its original offset or several resident inputs can lend the same result, use an external oracle for its address.
+
 Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result

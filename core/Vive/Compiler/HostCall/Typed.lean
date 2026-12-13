@@ -86,8 +86,8 @@ def objectShape (rs : List Record) (t : Ty) (input : Bool) : Result ObjectShape 
 def prepare (p : Checked) (root : String) (inputs : List String)
     (names : String → Option String := fun _ => none) : Result HostCall :=
   prepareWith p root inputs fun s x => do
-    unless s.ty matches .array .. | .named .. do return ← Argument.prepare s x names
-    let shape ← objectShape p.records s.ty true
+    unless s.ty matches .array .. | .named .. | .ref .. | .slice .. do return ← Argument.prepare s x names
+    let shape ← objectShape p.records (snapshotShape s.ty) true
     let json ← (JsonInput.parse x).mapError fun why => s!"{s.name}: {why}"
     let (v,_) ← ofJson p.records names s.name s.ty json #[]
     return ⟨s.name,.object shape v⟩
