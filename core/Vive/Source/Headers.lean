@@ -211,7 +211,7 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let core := coreBody? tokens
   let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size
     else core.elim tokens (·.header tokens)
-  let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier
+  let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier #[] ctx.typeName?
   if assembly then assemblyHeader input h else core.elim (pure h) (·.bind h)
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do

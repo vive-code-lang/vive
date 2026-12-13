@@ -198,15 +198,19 @@ pub fragment Read(place dst, syntax Arg) local cell
   cell:Mark<Arg> := Mark<Arg>(dst)
   dst = step<Arg>(cell)?
   dst = cell.read<Arg>()?
+pub family Declare Arg
+  fn item<Unit>(x:Mark<Unit>):Unit => x.n
+  pub fn extract(x:Mark<Arg>):Arg => item<Arg>(x)?
 """)
     client = work / "mix.vive"
     client.write_text("""import firm (Read)
 type Unit = word
 pub record Mark<T> other:T derive copy forget
+instantiate firm.Declare Unit
 pub fn mix(x:word):word
   n := x
   expand Read(n, Unit)
-  return n
+  return extract(firm.Mark<Unit>(n))?
 """)
     run_native_and_reference(work, client, "mix", [(256, 256)])
 

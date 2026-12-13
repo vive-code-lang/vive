@@ -63,14 +63,17 @@ def declaredWord (stops : List String) := typeOperand <| collectWord stops fun p
   | _ => symbolText t
 
 /-- Bind types before joining tokens can erase the provider of an argument. -/
+def boundWord (start : Cursor) (stop : Nat) (raw : String) (callee := false) : String := Id.run do
+  let some resolve := start.typeName? | return raw
+  if callee && !raw.contains '<' then return raw
+  let tokens := (start.tokens.extract start.pos stop).toList
+  if !callee then return bindTypeNames resolve tokens
+  return raw.takeWhile (· != '<') ++ bindTypeNames resolve (tokens.dropWhile (·.text != "<"))
+
 def typeWord (stops : List String) (callee := false) : Parse String := do
   let start ← get
   let raw ← declaredWord stops
-  let some resolve := start.typeName? | return raw
-  if callee && !raw.contains '<' then return raw
-  let tokens := (start.tokens.extract start.pos (← get).pos).toList
-  if !callee then return bindTypeNames resolve tokens
-  return raw.takeWhile (· != '<') ++ bindTypeNames resolve (tokens.dropWhile (·.text != "<"))
+  return boundWord start (← get).pos raw callee
 
 /-- Locate the initializer of a typed local before expanding a fragment
     or reading a procedure body. A line ending in a colon is a label. -/

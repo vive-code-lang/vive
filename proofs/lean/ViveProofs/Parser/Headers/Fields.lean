@@ -139,10 +139,13 @@ theorem Names.span (h : Names stop part s xs t) : Span s t := by
   cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
-  ∃ raw, Operands.TypeOperand stop s raw t ∧ Vive.Surface.Frame.TypeNames.expandNotation raw = ty
+  ∃ raw, Operands.TypeOperand stop s raw t ∧ Vive.Surface.Frame.TypeNames.expandNotation (Vive.Surface.Frame.boundWord s t.pos raw) = ty
 
 theorem typeWord_iff : Reads (typeWord stop) s ty t ↔ TypeWord stop s ty t := by
-  simp [typeWord,TypeWord,Operands.typeOperand_iff]
+  simp [typeWord,TypeWord,Operands.typeOperand_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨raw,_,ok,rfl,value⟩; exact ⟨raw,ok,value⟩
+  · rintro ⟨raw,ok,value⟩; exact ⟨raw,t,ok,rfl,value⟩
 
 theorem TypeWord.span (h : TypeWord stop s ty t) : Span s t :=
   let ⟨_,read,_⟩ := h; read.span

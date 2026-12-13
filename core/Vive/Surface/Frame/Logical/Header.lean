@@ -233,12 +233,23 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
+/-- Parameters of a generated declaration shadow identically named
+    types in the supplying file. -/
+def headerCursor (path : String) (tokens : Array Token) (typeName? : Option (Site → String → String)) : Cursor :=
+  let typeName? := typeName?.map fun resolve => Id.run do
+    let i := nameIndex tokens
+    unless tokens[i+1]?.any (·.text == "<") do return resolve
+    let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return resolve
+    let .ok fn := Core.declaredProc name | return resolve
+    return fun (site : Site) n => if fn.params.contains n then n else resolve site n
+  {path,tokens,typeName?}
+
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
-    (shared : Array Token := #[]) : Except String Header := do
+    (shared : Array Token := #[]) (typeName? : Option (Site → String → String) := none) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
-  let h := (← Pass.finish (parseHeader file defaults (input[0]?.any (·.text == "pub"))) {path,tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults (input[0]?.any (·.text == "pub"))) (headerCursor path tokens typeName?)).1
   completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
 
 /-- The lexical type pass has already run for published inputs. -/

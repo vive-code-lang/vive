@@ -29,7 +29,11 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     let some p ← (InputGroups.provider? file text (types file) e).mapError locate | continue
     providers := providers.push p
     available := available.insert file p.names
-  if providers.isEmpty && templates.isEmpty then return fun file => {types := types file}
+  let archived := files.templateBindings
+  let scopes := files.names
+  let names : String → Surface.Frame.TypeNames := fun file =>
+    ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
+  if providers.isEmpty && templates.isEmpty then return fun file => {types := types file, providers := names}
   let select := files.templateScopes available templates
   let key := templateKey files
   let mut plans : Array InputGroups.Plan := #[]
@@ -38,7 +42,7 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
   let rows : FamilyMap := available.map fun file defs =>
     defs.map fun name row => {row with inputs? := results[(file,key file name)]?}
   let imports := files.templateScopes rows templates
-  return fun file => {types := types file, inputs? := some ⟨rows.getD file {},imports file⟩}
+  return fun file => {types := types file, providers := names, inputs? := some ⟨rows.getD file {},imports file⟩}
 
 def Files.headerTypes (files : Files)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)

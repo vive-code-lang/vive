@@ -5,6 +5,7 @@ import ViveProofs.Parser.Headers.Origin
     after the optional public marker. On one source line its
     recorded position is the exact Unicode column of that token. -/
 namespace ViveProofs.Parser.Headers
+open Vive.Surface.Frame.Logical (headerCursor)
 open Vive.Source (Line)
 open Vive.Surface (Site Token)
 open Grammar.Lexer (Located Scan advance)
@@ -39,13 +40,13 @@ private theorem kept (h : Preparation path ts prep) (start : (spelling ts)[0]? =
   obtain ⟨_,_,_,_,_,permit,raw,rfl⟩ := h
   exact raw.first (readPeer_first permit start)
 
-theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out) (start : (spelling ts)[0]? = some x) : Keyword x := by
+theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out #[] types?) (start : (spelling ts)[0]? = some x) : Keyword x := by
   by_cases ext : x.text = "extern"
   · simp [Keyword,ext]
   obtain ⟨_,prep,norm,subst,_,_,read,_⟩ := h
-  change Procedure (exported ts) file defaults {path,tokens := norm} _ _ at read
+  change Procedure (exported ts) file defaults (headerCursor path norm types?) _ _ at read
   have some_ : norm[0]? = some x := subst.first (kept prep start ext)
-  simpa [token,some_] using read.keyword
+  simpa [token,headerCursor,some_] using read.keyword
 
 def Spelling (path : String) (n : Nat) (text : String) (col : Nat) :=
   ∃ ts t pre tail, Scanned path n text ts ∧ Initial ts t ∧ Keyword t ∧
@@ -67,7 +68,7 @@ theorem Point.column (h : Point path f n text row) : 0 < row.column ∧ row.colu
   simp only [List.length_append]
   omega
 
-theorem Tokens.point (h : Tokens path file changed table defaults q out) (raw : Scanned path n text ts)
+theorem Tokens.point (h : Tokens path file changed table defaults q out #[] types?) (raw : Scanned path n text ts)
     (one : '\n' ∉ text.toList)
     (same : ∀ x, Initial ts x → ∃ y, Initial changed y ∧ y.toSite = x.toSite ∧ (Keyword y → Keyword x)) :
     Point path file n text out.declaration.header := by

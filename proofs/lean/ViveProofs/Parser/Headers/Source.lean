@@ -12,20 +12,21 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures parseTokens header)
+open Vive.Surface.Frame.Logical (Header Signatures headerCursor parseTokens header)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
-    (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[]) :=
+    (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
+    (types? : Option (Vive.Surface.Site → String → String) := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
-    ∃ h t, Procedure (exported ts) file defaults {path,tokens := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm} h t ∧
+    ∃ h t, Procedure (exported ts) file defaults (headerCursor path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) types?) h t ∧
       Finished prep {h with headers := ⟨table,defaults⟩} out
 
-theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared = .ok result ↔
-    Tokens path file ts table defaults qualifier result shared := by
+theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
+    Tokens path file ts table defaults qualifier result shared types? := by
   simp only [parseTokens,except_bind_ok_iff,Prod.exists,finish_iff,prepare_iff,substituted_iff,
     parseHeader_iff,finished_iff,Tokens,exported]
 
-theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared) :
+theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared types?) :
     out.headers = ⟨table,defaults⟩ := by
   obtain ⟨_,_,_,_,_,_,_,done⟩ := h
   cases done <;> rfl
@@ -33,7 +34,7 @@ theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out sha
 theorem Tokens.unique (a : Tokens path file ts table defaults qualifier x) (b : Tokens path file ts table defaults qualifier y) :
     x = y := Except.ok.inj ((parseTokens_iff.mpr a).symm.trans (parseTokens_iff.mpr b))
 
-theorem Tokens.procedure (h : Tokens path file ts table defaults qualifier out shared) :
+theorem Tokens.procedure (h : Tokens path file ts table defaults qualifier out shared types?) :
     ∃ q, out.declaration.procedure = some q ∧ out.declaration.header.file = file := by
   obtain ⟨_,_,_,_,_,_,proc,posted⟩ := h
   obtain ⟨_,yes,source,_,_⟩ := proc.procedure
@@ -46,7 +47,7 @@ def Checked (defaults : PlaceTypes) (h : Header) :=
         h.inputs = (ps.schema defaults).inputs ∧ h.outputs = ps.outputs ∧ h.failure = ps.failure.map Prod.fst ∧
         q.frame.logical = some (contract ps))
 
-theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out) : Checked defaults out := by
+theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out shared types?) : Checked defaults out := by
   obtain ⟨_,_,_,_,_,_,proc,posted⟩ := h
   obtain ⟨p,i,o,e,expr⟩ := posted.keeps
   unfold Checked

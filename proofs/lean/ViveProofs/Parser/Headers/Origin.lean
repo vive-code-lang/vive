@@ -6,6 +6,7 @@ import ViveProofs.Grammar.Lexer.Programs
 /-! A procedure's reported source position is the first original
     token after the optional public marker, through every rewrite. -/
 namespace ViveProofs.Parser.Headers
+open Vive.Surface.Frame.Logical (headerCursor)
 open Vive.Surface (Token Cursor Site)
 open Declarations (Terminated)
 
@@ -28,13 +29,13 @@ theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[
   · obtain ⟨_,_,_,_,_,permit,raw,rfl⟩ := h
     exact ⟨_,raw.first (readPeer_first permit start),rfl⟩
 
-theorem Tokens.site (h : Tokens path file ts table defaults qualifier out) (start : (spelling ts)[0]? = some x) :
+theorem Tokens.site (h : Tokens path file ts table defaults qualifier out #[] types?) (start : (spelling ts)[0]? = some x) :
     out.declaration.header.file = file ∧ out.declaration.header.number = x.line ∧ out.declaration.header.column = x.column := by
   obtain ⟨_,prep,norm,subst,_,_,read,posted⟩ := h
-  change Procedure (exported ts) file defaults {path,tokens := norm} _ _ at read
+  change Procedure (exported ts) file defaults (headerCursor path norm types?) _ _ at read
   obtain ⟨y,initial,site⟩ := prep.first start
   have some_ : norm[0]? = some y := subst.first initial
-  have head : token {path,tokens := norm} = y := by simp [token,some_]
+  have head : token (headerCursor path norm types?) = y := by simp [token,headerCursor,some_]
   obtain ⟨_,_,where_,row,col⟩ := read.procedure
   rw [head] at row col
   exact ⟨posted.site.1.trans where_, (posted.site.2.1.trans row).trans (congrArg Site.line site),

@@ -17,7 +17,7 @@ def Read (ctx : Context) (s : Scope) (r : Row) (h : LogicalHeader) :=
     let assembly := Vive.Source.Headers.assemblyPrefix ts
     let core := Vive.Source.Headers.coreBody? ts
     let inputs := if assembly then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else core.elim ts (·.header ts)
-    ∃ raw, Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures s.defaults s.qualifier = .ok raw ∧
+    ∃ raw, Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures s.defaults s.qualifier #[] ctx.typeName? = .ok raw ∧
       (if assembly then Vive.Source.Headers.assemblyHeader inputs raw else core.elim (pure raw) (·.bind raw)) = .ok h
 
 theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by

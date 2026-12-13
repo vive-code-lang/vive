@@ -2240,11 +2240,13 @@ of `task(x)` uses the binding of its own cell. The template can use
 a private `read` even if its client supplies a different `read` for
 `callback`. The first component of a generated name supplies its scope.
 For example, `{task}_native` uses the cell's scope and `native_{task}`
-uses the template's. In a fragment body, each type in an annotation
-or application uses the scope of the file that supplied it.
+uses the template's. In a procedure header or body, each type name
+in an annotation or application uses the scope of the file that
+supplied it. A procedure's type parameters shadow named types.
 For example, if a fragment writes `cell:Mark<Arg> := Mark<Arg>(x)`
 and receives `Unit` for `Arg`, the defining file supplies `Mark`
-and the argument's file supplies `Unit`. A literal in a default
+and the argument's file supplies `Unit`. The same rule applies to
+`fn extract(x:Mark<Arg>):Arg` in a family. A literal in a default
 belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.

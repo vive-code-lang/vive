@@ -9,12 +9,20 @@ structure HeaderBindings where
   types : Surface.Frame.TypeNames := {}
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
+  providers : String → Surface.Frame.TypeNames := fun _ => {}
   deriving Inhabited
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
 
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
   {b with sites := e.sites}
+
+/-- Resolve literals and supplied names in the same lexical environment
+    used when reading the corresponding procedure body. -/
+def HeaderBindings.typeName? (b : HeaderBindings) : Option (Surface.Site → String → String) :=
+  if b.sites.isEmpty then none else some fun site name =>
+    let provider := b.sites[site.line-1]?.bind (·.module? site.sourceColumn)
+    provider.elim name fun file => (b.providers file).resolve name
 
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/

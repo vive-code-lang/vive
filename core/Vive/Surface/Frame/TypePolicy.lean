@@ -12,8 +12,10 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 
 namespace Logical
 
-def typeWord (stop : List String) : Parse String :=
-  TypeNames.expandNotation <$> typeOperand (parseWord stop)
+def typeWord (stop : List String) : Parse String := do
+  let start ← get
+  let raw ← typeOperand (parseWord stop)
+  return TypeNames.expandNotation (boundWord start (← get).pos raw)
 
 end Logical
 end Vive.Surface.Frame
