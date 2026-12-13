@@ -4468,15 +4468,13 @@ scalar and borrowed-byte host signatures.
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
 
-A value function declares the type of the value it returns. When that type is `Result[A,E]`, the function can complete normally with either `Ok(a)` or `Err(e)`. A logical procedure declares the places that are live on each of its two ordinary exits. A checked operation can also trap while evaluating a value. The caller handles these events at different points.
+A function can complete on either ordinary exit. Its contract names the places and values the caller receives on that path. A stored variant can itself be one such value.
 
 | Event | What the caller observes |
 | --- | --- |
-| A value function returns `Ok(a)` or `Err(e)` | The caller receives the selected tag and its payload. It can [match or propagate the result](#s-result-001). |
-| A procedure takes its refusal exit | The caller follows the refusal continuation with the places declared live on that edge. A [shared package declaration](#mapping-values-to-core-exits) can map each exit to a constructor. |
-| Evaluation traps | The active cleanup policy runs. No fresh result is published. Who holds a resource at that point depends on [when the argument was transferred](#declaring-and-calling-a-value-function). |
-
-In the [returned-match example](examples/returned-match.vive), `choose(0)` returns `Err(0)`. Its caller enters the `Err` arm and computes a quotient. With `mode = 0` the quotient is 10. With `mode = 1` the denominator is zero, so evaluating the arm traps. A nonzero input selects the `Ok` arm and skips the division.
+| Success | The caller receives the success results. A returned variant can carry any of its declared alternatives, including one called `Err`. |
+| Refusal | The caller receives the refusal results and any visible edits. A call with `?` propagates refusal through the active handler or the caller's refusal exit. |
+| Fault | The machine unwinds the active frames. An ordinary refusal handler does not intercept a fault. [Fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup) |
 
 #### Bind the two exits of a call
 
@@ -4494,22 +4492,16 @@ For `fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job`
 
 A failure while computing an input follows the caller's refusal path. After entry, the selected arm receives exactly the declared exit payload. No tagged object is constructed. For two workers, [match both exits](#join-two-procedures).
 
-#### Declaring and calling a value function
+<a id="declaring-and-calling-a-value-function"></a>
+#### Declaring and calling a function
 
-A value function starts with its name. The `fn` keyword introduces a [logical procedure](#s-frame-002). Ordinary public value functions MUST expose closed parameter and result types. An explicit [numeric scheme](#s-infer-003) closes its dependent types at each requested instance. A private function can use [monomorphic inference](#s-infer-001) when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, [S-INFER-004](#s-infer-004) permits an omitted private result when its copyable type is determined. A declaration without a body must identify an interface requirement, a declared host binding or an explicit [checked library binding](#s-library-001).
+A public declaration exposes a closed signature. Adjacent parameter names share their group's mode, type and any origin. For example, `view left right:bytes, lo hi:word` declares four inputs. A generic signature records the requirements on each type argument. A private function can use [inference](#s-infer-001) when the compiler can determine its contract.
 
-Adjacent parameter names share the group's mode, type and any origin.
-For example, `view left right:Bytes, lo hi:N` declares four inputs in
-that order, with read access to both byte views. A comma ends the group.
-In `x, y:N`, only `y` has an explicit type. The usual inference rules
-apply to each untyped parameter separately. Calls still separate their
-arguments with commas.
+1. Evaluate each argument once in source order. Retain the scalar value read at that point.
+2. Finish preparing the frame, checking storage and argument windows before the callee starts.
+3. Transfer the declared takes on entry. Account for the returned duties on the selected exit.
 
-An argument that transfers ownership changes who must settle the resource. A call proceeds in this order.
-
-1. The caller evaluates the arguments in source order. A nested call may return an owner that the caller holds temporarily while evaluating the remaining arguments.
-2. Before transfer, every taking argument must still refer to a distinct live duty, identified by its lexical binding. The caller handles cleanup if evaluating an argument or checking an access window fails.
-3. At entry, the callee takes custody of the transferred duties, including during its input range checks. A retained loan stays outside implicit cleanup.
+See [call evaluation](#resolved-frame-calls) for edits during preparation and [returned custody](#s-owner-002) for the caller's responsibility if preparation fails.
 
 #### Returning a Result and propagating an error
 
@@ -4518,13 +4510,35 @@ An argument that transfers ownership changes who must settle the resource. A cal
 <a id="s-result-003"></a>
 <a id="s-result-004"></a>
 <a id="s-result-005"></a>
-**S-RESULT-001 through S-RESULT-005 - Results and propagation.** In `Result[A,E]`, `Ok` carries a value of the exact type `A`, and `Err` carries a value of the exact type `E`. A caller can forward a Result with the identical contract, match both constructors, or bind and copy a copyable Result. A scalar Result crosses the value-function boundary as a tag and a payload word. The tag determines the case, including when the payload is zero or false.
+**S-RESULT-001 through S-RESULT-005 - Invocation and stored results.** Postfix `?` responds to the callee's refusal. It leaves a successful result intact, including its tag and payload. To inspect an ordinary exit, write `match try`. To inspect an alternative of a stored value, match the value.
 
-Postfix `?` evaluates its Result operand once. For `Ok(value)`, the enclosing expression continues with `value`. For `Err(error)`, the enclosing function returns the error. Propagation requires identical error types. Each marked owner follows its own cleanup policy. The checker rejects a path that discards an unmarked obligation. [Result cases](../tests/results/README.md)
+<!-- vive:check -->
+```vive
+variant Reply = Ok value:word | Err code:word derive copy forget
 
-[Earlier result rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-result-005)
+fn decide(n:word) -> result:Reply
+  guard n != 0
+  if n < 4
+    return Reply.Err(4 - n)
+  return Reply.Ok(n)
 
-#### Constructing and matching a sum
+pub fn answer(n:word):word
+  reply := decide(n)?
+  match reply
+    Ok(value) => return value
+    Err(code) => return 100 + code
+```
+
+| Input to `answer` | What `decide` does | What the caller returns |
+| --- | --- | --- |
+| 0 | Refuses at the guard | Refusal, with no fresh result |
+| 1 | Succeeds with `Reply.Err(3)` | 103 |
+| 5 | Succeeds with `Reply.Ok(5)` | 5 |
+
+The [runnable caller](../../core/tests/integration/compatibility/1.0/reply.vive) uses an ordinary variant. The outer function never enters the match for input zero.
+
+<a id="constructing-and-matching-a-sum"></a>
+#### Constructing and matching a variant
 
 <a id="s-outcome-001"></a>
 <a id="s-outcome-002"></a>
@@ -4533,15 +4547,7 @@ Postfix `?` evaluates its Result operand once. For `Ok(value)`, the enclosing ex
 <a id="s-outcome-005"></a>
 <a id="s-outcome-006"></a>
 <a id="s-outcome-007"></a>
-**S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives and refutable patterns.** A nominal `sum` declares distinct cases in order and must contain at least one case. Each case declares an ordered payload, which may be empty. The expected type selects a bare tag. A constructor such as `Choice.Item(n)` supplies its own nominal type. For an imported public sum, use the lexical qualifier, as in `r.Choice.Item(n)`. A call such as `r.Item(n)` still selects the declared member of `r`. A helper's name must differ from every alternative of its own result type. Construction evaluates payloads in source order. A trap in any payload prevents publication of the result.
-
-Copying a sum preserves its tag and payload independently of later assignments. A `match` evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use `_` to ignore a copyable field. A refutable binding such as `Ok(n) := helper() else return Err(0);` makes `n` available to the continuation on success. The other path must return or transfer control to an enclosing loop. In a value function, an `if` or `else` branch, a match arm and the `else` of a refutable binding can each use a single explicit return. Its semicolon closes the return, and its scope is the same as a block containing that return.
-
-A refutable binding may take owners from its selected alternative when every other alternative has only copyable fields. Bind each owner by name. Opening a stored owning sum consumes it on either path. The selected owners have the same transfer, cleanup and exit obligations as in an explicit match. A borrowed resident still requires a lexical match arm. If a refusal returns an owner, name it in a match arm as well.
-
-At a value-function export, the tag is the zero-based declaration index. Storage following the tag has room for the widest payload. A sum of nullary cases occupies just the tag. The caller supplies valid active leaves and zero inactive padding. The wrapper stages the output in the same nominal layout. Public inputs require explicit contracts. A private input can use exact [monomorphic inference](#s-infer-002). [Alternative examples](../tests/structured/README.md)
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-001)
+**S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives.** The tag selects one declared case. The order and types of its payload fields come from that case. Use a qualified constructor such as `Reply.Ok(n)`. Matching a value resolves the labels against its type. Handle every possible case or provide a valid fallback.
 
 <a id="s-outcome-008"></a>
 <a id="s-outcome-009"></a>
@@ -4551,11 +4557,7 @@ At a value-function export, the tag is the zero-based declaration index. Storage
 <a id="s-outcome-013"></a>
 <a id="s-outcome-014"></a>
 <a id="s-outcome-015"></a>
-**S-OUTCOME-008 through S-OUTCOME-015 - Compound payloads and returned matches.** A copyable alternative can interleave scalars, booleans, records and other copyable alternatives. Each field binds at its declared type. Every type reachable through a public contract must be public. A Result's error can itself be a copyable record. Active leaves occupy consecutive positions in declaration order. Copies and matches preserve the nominal contract. A failing field guard prevents publication of a partial fresh result.
-
-A match arm can contain a block or a single explicit return. In `return match work { Ok(x) => x; Err(e) => e; };`, the outer return applies to both arms. The match evaluates `work` once, then computes the selected arm's value. Ordinary exhaustiveness, payload binding and return-type checks apply.
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-008)
+**S-OUTCOME-008 through S-OUTCOME-015 - Compound payloads.** Bind or consume the active case's payloads in the chosen arm. A branch that returns must settle or transfer its obligations. Arms that rejoin must leave compatible live states. Empty alternatives carry no payload.
 
 <a id="s-outcome-016"></a>
 <a id="s-outcome-017"></a>
@@ -4575,11 +4577,7 @@ A match arm can contain a block or a single explicit return. In `return match wo
 <a id="s-outcome-031"></a>
 <a id="s-outcome-032"></a>
 <a id="s-outcome-033"></a>
-**S-OUTCOME-016 through S-OUTCOME-033 - Expression matches.** An exhaustive `match` can supply a scalar, record or copyable alternative wherever an expression is required. The expected type or an arm with an independently known type determines the result. Every arm must produce the same nominal type. A constructor payload in an arm is evaluated in that arm's lexical scope, after tag selection. The paths that rejoin must preserve the duties held on entry. Copying the result leaves owners and unrelated loan lifetimes with their existing holders and scopes.
-
-A match can appear alongside live resources, in a marked scope, inside an iteration or while evaluating an argument. A helper can call providers and perform resource operations when its contract and the duties at the join permit them. This rule applies to private callers, public functions and imported helpers. A call closes temporary windows and references before the caller resumes. An arm that returns, traps or propagates a Result follows the cleanup path for that event. [Expression and record cases](../tests/component/test_record_field_scopes.py)
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-016)
+**S-OUTCOME-016 through S-OUTCOME-033 - Control flow.** In a statement match, an arm executes a statement or an indented block. An explicit `return` leaves the enclosing function. Moving a statement onto its own line does not change its destination. See [control flow](#vc-002) for expressions and local result blocks.
 
 #### Constructing, updating and unpacking a record
 
@@ -4588,66 +4586,12 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 <a id="s-record-003"></a>
 <a id="s-record-004"></a>
 <a id="s-record-005"></a>
-**S-RECORD-001 through S-RECORD-005 - Copyable products.** A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.
-
-In a braced module, a value record can use built-in integer and
-Boolean fields. Name the record in a value
-function, as a field of another value record or as a sum payload,
-as in `sum Range { Empty, Limits(Interval) }`. A fresh binding
-such as `r := Interval(lo, hi);` also selects the value layout.
-
-A return, argument or typed binding can supply an outcome type.
-For example, in `mode() -> m.Mode { return Count(true); }`,
-`Count` can be a tag from the imported module. That call leaves
-a physical record named `Count` available to its clients. A call
-in such a position selects a value record on its own only when
-the module has no imports and the constructor name is neither
-a local sum tag nor one of the Result tags `Ok` and `Err`.
-
-Adjacent field names share the type after the colon. In the
-[interval example](examples/value-record.vive), `lo hi:u8;` declares
-`lo:u8; hi:u8;` in that order. All names must be distinct across
-the record. Construct it with `Interval(lo, hi)` and read
-`limits.lo` and `limits.hi`.
-
-A public, unmarked record whose fields all use unshadowed `word`,
-`bool` or integer widths is available to both value and place
-functions. For example, if `types` exports
-`pub record Count { value:word; }`, import it with `import types as t;`
-and construct it with `c := t.Count(n);`. A value function can
-`return c.value;`. A place function can consume `c` with
-`unpack(c, out);`. The place declaration preserves field order and
-has the ordinary record permissions. The rule also applies through
-a package interface. Layout modifiers, field markers and nominal
-field types keep their own contracts.
-
-In a [mixed module](examples/mixed-records.vive), each remaining bare record
-has its own layout. A value use also selects the records reached
-through that record’s fields. Declaration order does not affect
-the choice. Place records with explicit layout markers, type
-parameters or place-only fields retain the [typed layout](#vc-007).
-An unrelated value function leaves a physical record available
-to local place functions and their clients.
-[Record selection proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Mixed.lean)
-
-A field that names a local domain, sum or value record can select
-the value layout in a data-only library. For example, after
-`pub domain Channel = u8;`, the declaration
-`pub record Sample { channel:Channel; reading:u16; }` exports
-a value record. The field name alone cannot select the layout.
-A type name also used for a primitive place type, such as `word`,
-remains ambiguous without a value use.
-
-`(left,ready) := expression;` evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. [Declarations and records](../tests/records/README.md)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-001)
+**S-RECORD-001 through S-RECORD-005 - Products.** Each record has a nominal identity and an ordered list of fields. Constructor operands supply the corresponding fields. A declared initializer can supply an omitted field. An alias preserves the original field types and order. [Declarations and matching](#vc-007)
 
 <a id="s-record-009"></a>
 <a id="s-record-010"></a>
 <a id="s-record-011"></a>
-**S-RECORD-009 through S-RECORD-011 - Field updates.** A copied field can be replaced with an expression of its exact declared type. Evaluate the right side, including its calls, guards and propagation, before replacing the field. Other fields retain their values. Effects of completed calls remain visible. A field update in a marked scope follows the scope's assignment rules for duties and cleanup. [Field cases](../tests/component/test_record_field_scopes.py)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-009)
+**S-RECORD-009 through S-RECORD-011 - Field edits.** Updating a field requires writable access to that place. A projection through a shared borrow grants no permission to replace the field. The caller retains completed edits on ordinary refusal.
 
 <a id="s-record-012"></a>
 <a id="s-record-013"></a>
@@ -4661,59 +4605,24 @@ remains ambiguous without a value use.
 <a id="s-record-021"></a>
 <a id="s-record-022"></a>
 <a id="s-record-023"></a>
-**S-RECORD-012 through S-RECORD-023 - Ownership and nested products.** A by-value record stores scalars, finalized resources, records, named alternatives and Results in declaration order. If any field owns a resource, the whole record is an owner and occupies one Core place. A public record requires publicly accessible field types. Generated alternatives and Results can themselves own records.
-
-Construction transfers the owning fields. A bound record permits reads of copyable metadata. Unpacking moves every field into a distinct lexical binding. Copying, discarding or overwriting an owned field is invalid. A consuming parameter uses `take`. A constructor, an argument of the exact nominal type, a propagated result or a nested call can transfer the record. A helper can return the record it received. Each transferred value must still be live at the point of transfer.
-
-Cleanup opens the active owning fields and settles them in reverse declaration order. This includes fields acquired while evaluating earlier arguments if a later argument fails. Public visibility alone gives no native ABI for an owning record. The optional worker report for a record with one buffer is specific to that adapter. [Composition fixture](../tests/modules/composition/entry.vive)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-012)
+**S-RECORD-012 through S-RECORD-023 - Nested ownership.** Copying a product requires its copy capability. Moving transfers its stored fields and duties. Unpacking transfers them to their respective destinations. An acquired field with a mandatory obligation must be settled or transferred on every path. [Opening and restoring places](#vc-004)
 
 #### Passing a copyable record through a native entry
 
 <a id="s-record-006"></a>
 <a id="s-record-007"></a>
 <a id="s-record-008"></a>
-**S-RECORD-006 through S-RECORD-008 - Record transport.** A value-function native wrapper flattens a copyable record in recursive field order. It checks each scalar's domain and each Boolean's encoding. For an outcome, it uses a declaration-order tag and storage for the widest alternative. Before entry it validates the supplied tag, the active leaves and the zero padding. A trap prevents publication of fresh output. Both lowering strategies use the same layout and nominal identities.
-
-The `native_words` metadata identifies `word-leaves-v1`, logical parameter names, offsets and widths, result width and physical formal names. `record_words` gives each field's relative position once per record. A logical `repr C` record uses its own C object convention. A copyable record parameter in a value function is passed by value without a `view`, `edit` or `take` qualifier. The selected entry determines the ABI, even if another argument borrows bytes or another procedure owns resources. [Record calling convention](../tests/records/native/CONTRACT.md)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-006)
+**S-RECORD-006 through S-RECORD-008 - Native transport.** The selected export determines the parameter and result representation. A `repr C` product has the declared field order and the target's layout and alignment. The caller must supply valid, live storage and meet the borrowing and separation conditions. Use the generated declaration for the selected binding. [Host admission](#vc-013)
 
 #### Mapping values to Core exits
 
-A package module can declare a procedure once and supply an `implements` definition in either language. A Surface call preserves nominal parameter and result types, declared effects, evaluation order and value snapshots. By default, returning either outcome constructor, including `Err`, takes the Core success exit. A shared declaration can instead associate each Core exit with a distinct constructor and its live payload slots. The Surface implementation must establish that no additional checked failure can escape this mapping. An ordinary Core fault follows its unwind path. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
-
-| Core form | Publication rule |
-| --- | --- |
-| `stage results` at the start of a typed producer | The producer can write named success-only scalars as it computes them. Success publishes the values. Refusal publishes its declared results and preserves any earlier writes to mutable inputs. The signature describes both exits. [Core source rule](../../core/spec/SPEC.md#vc-003) |
-| `-> joined` at a call | Both ordinary exits lead to one block. Staged values publish only on success. Core checks the live owners and borrows on each incoming edge. [Core call example](../../core/spec/examples/shared-call-target.vive) |
-| `_` as a typed scalar result argument | The caller discards an unused scalar that is vacant on entry and on refusal. The callee executes and takes its ordinary exit. A Surface call that exports a named result must publish its matching Core value on the declared outcome. [Core call rule](../../core/spec/SPEC.md#vc-003) |
+Logical result order and physical slot order can differ. A fresh result occupies a place that was vacant on entry. A returned take may use the same physical slot as the input. Follow the worker's checked mapping on each exit. A stored variant has a tag and the active payload. Its tag is independent of the worker's ordinary exit. [Core operation rules](../../core/spec/SPEC.md#vc-003)
 
 #### Taking a resource and receiving an owning variant
 
-A provider can return `Result[T,E]` on two physical exits. A direct
-match can consume those payloads without constructing a stored variant.
-If an implemented function, a local binding or a field stores an owning
-result, the compiler declares its private variant.
+Moving a resource into an alternative transfers custody to the resulting value. A consuming match transfers the payload to the chosen arm. A stored value's permissions must cover its possible cases, including any mandatory owner. A direct outcome match instead binds only the roles on the selected exit. [Ticket example](#following-an-owner-through-a-call)
 
-A mixed module can import a value function that constructs such a
-result. When its argument or result needs private storage, the compiler
-lowers the function with the caller's layout. Each independently loaded
-module retains its own private types and construction rights.
-
-An owning provider result can carry an opaque resource or a named alternative. Its storage must be vacant on entry and live only on success. Every visible tag and substituted payload must agree with the checked Core nominal, including concrete type arguments and declared resources. Providers of the same linear Surface type must agree on the stored Core nominal. Construction of a provider-defined opaque variant belongs to its provider. A taking input is consumed on both ordinary exits. Retained views and immutable resource references survive.
-
-A private Core prototype can supply a named Surface sum as one checked, success-only nominal variant. The connector accepts retained word parameters with their exact names and independent Surface snapshots. The standalone consuming profile also accepts one explicit private `take` input of an exact opaque, nongeneric, unanchored ordinary Core type. This profile excludes loans, paired inputs, host-owned inputs and constrained or generic inputs. The provider is scoped to the defining module of each owner. A module-local consumer may expose a copying wrapper. A public source contract exposes the nominal identities of its owner payloads.
-
-| Point in the call | Custody and continuation |
-| --- | --- |
-| Argument evaluation and narrowing | The caller still holds the input's cleanup duty. |
-| Core refusal after transfer | The provider MUST have settled the input. Surface follows the enclosing modeled trap. A second settlement or a synthetic `Err(0)` would violate the contract. |
-| Core success after transfer | The provider MUST have consumed the input and published the owning variant. The caller can match it immediately or store it across other operations. A stored value moves once with its tag, live payload and exact nominal type. |
-| Selected arm | The arm receives its resource bindings and must settle or transfer them on ordinary exit. A guard that traps uses the active arm's declared finalizers. |
-
-The public word ABI carries copyable scalars with their declared tag and payload domains. The consuming profile keeps owning values inside the module and requires explicit settlement on ordinary exits. The buffered-writer qualification exercises six original histories and three separate cleanup controls with a synchronous receipt protocol. Its evidence covers the controlled provider's handoff. OS behavior and asynchronous completion require their own evidence. [Consuming-input contract](../tests/resources/buffered-writer/uncertainty/README.md) · [Runtime qualification](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json) · [Collection and resource examples](../tests/libraries/variant-results/)
+These rules supersede the [draft's value-function result and product conventions](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#vc-003).
 
 #### Inferring a private signature
 
@@ -4933,8 +4842,7 @@ An indented logical call can use `scan(data[at,count])?` for a shared
 byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
 coordinate is a byte count. The caller evaluates both coordinates in
 argument order before lending storage. With one index, `data[at]` still
-reads one element. Ordinary braced Source calls use `data[first..stop]`
-with an exclusive endpoint.
+reads one element. Use `data[first..stop]` for an exclusive endpoint.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
@@ -4957,9 +4865,8 @@ With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.
 The caller evaluates the bounds in argument order, opens each range
-with `slice.open` and takes the call's refusal branch if any range
-is invalid. The slices share the parent's storage and cannot escape
-the call.
+with `slice.open` and propagates refusal before entry if any range
+is invalid. The slices share the parent's storage.
 
 For a complete, visible record, `a == b` compares corresponding fields
 in declaration order. `a != b` negates that result. Both operands MUST
@@ -5081,8 +4988,8 @@ counts complete cells only. Cut `.bytes` to include a partial final
 cell. `[0..cut]` preserves the same cut as `[..cut]` for separation,
 and ordered literal endpoints give a constant length. A shared symbolic
 endpoint alone does not establish disjointness when both starts are nonzero.
-The [braced scalar profile](#s-library-013) checks the entire
-argument range before evaluating the next argument.
+The [call rules](#resolved-frame-calls) distinguish evaluating each
+coordinate from checking the complete set of windows before entry.
 
 In an indented logical procedure, `part := data[first,count]` binds a
 shared region in place. The parent determines its type. Byte views yield
@@ -5155,11 +5062,11 @@ An index or capacity supplied to a storage operation is read-only unless its pla
 
 #### Calling Core storage procedures
 
-The following contracts apply when a frontend or provider uses the named Core operation. The scalar-0 connector retains its scalar call grammar. Direct Surface S0 operations for buffer contraction and splitting mutable children remain outside the admitted profile.
+The following contracts apply when a frontend or provider uses the named Core operation.
 
 | Core operation | Check before entering the operation | What the caller regains |
 | --- | --- | --- |
-| `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. Surface's private forwarding of an entire operation checks the supplied provider's roles and exits. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
+| `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
 | `split.call` | Supply the root, cut and ordinary operands in one call. The cut must fit the initialized extent. | The same owner on either ordinary exit. An invalid cut refuses before callback entry. Forwarding must preserve the two disjoint child roles. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive) |
 | `ranges.call` | Supply four endpoints relative to one parent. The callee receives two checked, disjoint half-open ranges in request order. | The original parent on either ordinary exit. This instruction belongs to the Core storage interface. [Admission and examples](../../core/spec/SPEC.md#validity-and-references) |
 | `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>` or a fixed array. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit. A failed selection drops the inputs consumed on refusal in reverse parameter order. The handler cannot publish fresh values on refusal. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
@@ -5187,29 +5094,25 @@ A synchronous resident handler can visit the first, last or indexed element of a
 <a id="s-loan-007"></a>
 #### S-LOAN-001 through S-LOAN-007 - Borrowing a resident for a match arm
 
-A registered producer can lend an element or iterator in the success arm of a direct match. Its declared result origin identifies the retained parent reference. The binder in the arm stays tied to that lexical binding, even if a nested declaration shadows the parent's name. Refusal creates no resident. The loan prevents editing or taking the parent. Other owners can still be transferred, acquired with a cleanup marker or returned if their duties permit it.
+An arm can receive a loan whose origin is a retained input. The binding is local to the arm. The lifetime of the borrowed storage depends on the declared origin. A caller can return the loan if its own contract admits that origin and the backing stays live.
 
-| Borrowed resident | Operations while the arm is live |
-| --- | --- |
-| A private word cell | Read its `.value` in a numeric context or name the domain at the read. [Checked projections](#s-library-018) A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private. |
-| An anchored iterator such as [`std.deque.Iter`](#s-library-030) | Call a registered operation with the same live parent binding. The operation can edit the local iterator and publish a copied word. The iterator has no `.value` projection. |
+<!-- vive:check -->
+```vive
+fn payload(src:bytes) -> body:bytes@src
+  guard src.len > 0
+  return src[1..]
 
-Both kinds of handle are local to the arm. The checker rejects copying, storing or returning the handle. For an anchored iterator, each producer MUST name a checked provider target that lends the exact instantiated Core type from the designated parent reference. Producers of the same Surface role MUST agree on the Core type and its arguments, the Surface parent type and the parent's parameter position. Matching physical layouts alone cannot satisfy these conditions.
+pub fn omit_tag(src:bytes) -> data:bytes@src
+  match try payload(src)
+    ok(rest) => return rest
+    err => return src
+```
 
-**Passing an iterator to a helper.** In `step(view q:d.Deque, edit it:d.Iter@q)`, `@q` identifies the parent. The parent parameter can precede or follow the iterator. The checker infers it when exactly one view parameter has the required parent type. With two possible parents, name the intended one explicitly. Each call checks the actual binding, including calls made through another helper. Several distinct iterators can share a parent. A helper can advance an `edit` iterator. A `view` iterator can be passed only with shared access. Both modes retain the iterator on success and refusal. [Deque helpers](../tests/modules/composition/deque_helpers.vive)
+For a nonempty input, `rest` starts one byte into `src`. For an empty input the helper refuses, and `omit_tag` returns the original empty view. Both branches meet `data:bytes@src`. Returning bytes from a different input would violate that contract. [Rejected origin](../../core/tests/integration/compatibility/1.0/wrong-backing.vive)
 
-Resolved origins appear in the Surface API and its fingerprint. A package publishes the parent resource for each public iterator and the resolved parent of each iterator parameter. In a separate `implements` body, parameter positions preserve the association across renaming. A public forwarder inherits the origin. A client may acquire an iterator from one package and lend it within the match arm to a helper in another. The same lifetime applies across separately compiled archives. [Source and archive examples](../../core/tests/integration/packages/oracle_owners.py)
+A helper can advance an anchored iterator through an `edit` parameter while the same parent stays live. Distinct iterators can share a parent. Copying or moving a descriptor preserves its original backing. A temporary loan of a local resident cannot escape its backing's lifetime. End any conflicting loans before moving, editing or disposing of the parent.
 
-**Ending the loan.** Release the resident and any parent reference opened by its arm. A borrowed input or an outer arm keeps its own reference. [Nested match and loop exits](../tests/modules/composition/resident.vive)
-
-| Exit from the arm | Order of operations |
-| --- | --- |
-| `break` or `continue` | Close the loans opened since entry to the target loop. Loans enclosing that loop stay live. |
-| `return` | Evaluate the result, snapshot and check any copyable values, close lexical loans in reverse order, then publish the result. |
-| `?` propagates an error | Close lexical loans, then apply the [marked-owner policies](#s-owner-012). Unmarked duties require explicit settlement or transfer. |
-| Modeled trap | Unwind lexical loans, then settle the owners still live at the failing instruction. |
-
-[Earlier loan rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-loan-001)
+On transfer out of a scope, preserve the loans required by the selected continuation and close the others before releasing their backing. A loop transfer leaves loans enclosing the target loop live. [Cleanup order](#s-owner-012) · [Earlier loan profile](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#s-loan-001)
 
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
