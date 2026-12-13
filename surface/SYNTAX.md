@@ -2289,14 +2289,11 @@ static table Utf8Splits
 In `static for name backward in Utf8Splits`, the first copy binds
 `name` to `split` and `backward` to `0`. The next binds them to
 `rsplit` and `1`. The table can come from an imported module.
-The names in its cells resolve where the loop uses them. Put each
-row on its own line or separate rows with commas.
-For a cell named `value`, an enclosing `static value := 3` supplies 3
-whether you visit the table in a block or use it for call arguments.
-If a fragment takes `value` as a parameter, the same cell uses
-the argument supplied to that invocation. A cell such as `item.x`
-can read a field of a record passed as `item`. Use `Span::Last.stop`
-as a cell or template argument to read the `stop` column of `Last`.
+Put each row on its own line or separate rows with commas. A named
+table keeps the spelling of every cell. Even if a fragment has a
+parameter named `split`, the first cell above still supplies `split`.
+To substitute a parameter or a local static binding, write an inline
+list such as `static for value in [item.x, T.max]`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to

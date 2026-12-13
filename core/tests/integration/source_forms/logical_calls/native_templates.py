@@ -22,10 +22,8 @@ fn caller() -> length last blank:word
         assert observe(fn) == (5, 255, 0)
 
     def test_forwarded_table_cells(self):
-        source = """static table Inputs
-  filled items, empty missing
-family Sums items missing
-  static for label values in Inputs
+        source = """family Sums items missing
+  static for label values in [filled items, empty missing]
     fn sum_{label} -> n:word
       x := 0
       static for i in values
@@ -35,8 +33,7 @@ instantiate Sums([2,3], [])
 fn caller -> a b c:word
   return sum_filled()?, sum_empty()?, 0
 """
-        for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
-            assert observe(self.export(variant, [])) == (5, 0, 0)
+        assert observe(self.export(source, [])) == (5, 0, 0)
 
     def test_forwarded_value_cells(self):
         fn = self.export("""family Terms first last
@@ -50,11 +47,9 @@ fn caller(x:word) -> a b c:word
 
     def test_selected_fields(self):
         fn = self.export("""struct Point x y:word
-static table Inputs
-  item.x, T.max
 fragment add_fields(item:Point, sum)
   static for T in [u8]
-    static for value in Inputs
+    static for value in [item.x, T.max]
       sum +%= word(value)
 fn caller(n:word) -> x y total:word
   let p:Point = .(n, 7)
@@ -183,7 +178,7 @@ fn caller(i:word) -> total arguments saved:word
 
     def test_table_cells_in_nested_scopes(self):
         (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
-        fn = self.export("""import rows.vive
+        source = """import rows.vive
 codes Key = value=8 Other=1
 fn pair(x y:word) -> out:word = x *% 10 +% y
 fn caller(value:word) -> total nested outside:word
@@ -196,20 +191,20 @@ fn caller(value:word) -> total nested outside:word
     static for value in [6]
       inner +%= pair(static for _ amount in Entries => amount)?
     static for label in Key
-      sum +%= Key::label
+      sum +%= Key::{label}
   return sum, inner, pair(static for _ amount in Entries => amount)?
-""", [WORD])
-        assert observe(fn, 9) == (16, 64, 94)
+"""
+        assert observe(self.export(source, [WORD]), 9) == (22, 94, 94)
+        inline = source.replace("in Entries", "in [First value, Second 4]")
+        assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_table_cells_in_templates(self):
-        fn = self.export("""static table Entries
-  First item, Second 4
-private fn pair(x y:word) -> out:word = x *% 10 +% y
+        fn = self.export("""private fn pair(x y:word) -> out:word = x *% 10 +% y
 family Maker item
-  fn generated -> out:word = pair(static for _ amount in Entries => amount)?
+  fn generated -> out:word = pair(static for amount in [item, 4] => amount)?
 instantiate Maker 5
 fragment Visit item total
-  static for _ amount in Entries
+  static for amount in [item, 4]
     total +%= amount
 fragment Outer(index:word, dest) local items
   let items:word[2] = [7 9]

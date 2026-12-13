@@ -843,8 +843,9 @@ Within a generated table or declaration family, a nested loop reads
 its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
-spelling. A named static table resolves symbolic cells at each use.
-In `[filled items]`, an argument supplied for `items` occupies one
+spelling. A named static table supplies the same tokens to every client.
+Write an inline list to use the enclosing bindings. In `[filled items]`,
+an argument supplied for `items` occupies one
 cell. It can be a path such as `u8.max`, a grouped expression such
 as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 

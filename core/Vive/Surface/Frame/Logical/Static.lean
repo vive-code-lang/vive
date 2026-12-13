@@ -135,7 +135,7 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template
-        let nested ← expand (tables.withRow selection.names row) path (bound.push tokens.back!)
+        let nested ← expand tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer n) out
       walk tables path tokens body.stop active rows
 partial_fixpoint
