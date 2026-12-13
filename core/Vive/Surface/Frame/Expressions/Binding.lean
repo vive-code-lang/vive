@@ -172,13 +172,13 @@ private def isProducer : Expr → Bool
   | .propagate _ arg => isProducer arg
   | _ => false
 
-/-- The input of a field, index or window may come from a producer call. -/
+/-- Select a field or index from a computed window or a producer's result. -/
 def producer? (e : Expr) : Option (Expr × Expr) :=
   match e with
   | .unary {text := "&", ..} arg => producer? arg
   | .unary {text := "edit", ..} arg => if clipped arg then producer? arg else none
   | .field base _ | .index base .. | .window base .. =>
-    if isProducer base then some (base,e) else producer? base
+    if isProducer base || Callables.projectsWindow e then some (base,e) else producer? base
   | _ => none
 
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do

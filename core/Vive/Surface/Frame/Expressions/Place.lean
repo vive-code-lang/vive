@@ -33,15 +33,6 @@ def placePath (e : Expr) : Option (Token × List String) :=
   | (.name n, fields) => if n.isColumn then none else some (n,fields)
   | _ => none
 
-/-- The first cut takes its permissions from this lexical place. -/
-def wireSource (e : Expr) : Expr :=
-  go e e
-where
-  go (place : Expr) : Expr → Expr
-    | .window parent .. => go parent parent
-    | .field root _ => go place root
-    | _ => place
-
 structure Place where
   root : String
   fields : List String

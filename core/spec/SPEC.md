@@ -917,6 +917,11 @@ A literal split cursor retains the same two ordered roots. Each result borrows o
 
 #### Word spans and slices of unread elements
 
+A [framed window read](../tests/integration/source_forms/logical_calls/windows.py)
+such as `rows[first..stop][i]` opens the checked descriptor before
+evaluating the subscript. The read uses the same relative index and
+loan as it would through a named descriptor.
+
 Core provides read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`. Pass `source[start,count]` to a live `span` parameter to open the same range for a call. Both bounds count words. If the range does not fit, the call takes its refusal edge before entry. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 
 In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>` or a `ref<compact<T>>`. Index zero is the first unread element. The kept prefix and any holes are outside the view. Opening succeeds exactly when `start ≤ unread_length` and `count ≤ unread_length − start`. A zero-length view at the end succeeds. Refusal leaves the destination vacant and the cursor intact. Opening or reading a slice transfers no element. While the view or one of its descendants is live, the checker excludes conflicting cursor advances, keeps, moves and closes. An independent cursor can still advance. [Executable example](examples/compact-unread-slice.vive) · [Rejected close](examples/compact-slice-release.vive)

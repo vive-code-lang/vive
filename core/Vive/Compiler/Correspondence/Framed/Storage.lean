@@ -275,7 +275,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           return ← root.eval (some (← result dst ty.spelling))
       if key.text == "len" || key.text == "stride" then
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
-          if ty.isByteView then return ← extent e.site root ty (key.text == "stride") dst
+          if Surface.Frame.Callables.byteStorage ty then return ← extent e.site root ty (key.text == "stride") dst
     if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then

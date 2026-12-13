@@ -3578,6 +3578,11 @@ To choose between two shared sources, write
 Only the selected arm runs. For an explicit `invoke`, bind the view
 to a local first.
 
+Read a window directly with `rows[first..stop].len` or
+`rows[first..stop][i].key`. The compiler checks the range before
+evaluating `i`. Index zero selects the first row in that range.
+Use `&rows[first..stop][i]` to lend the row without copying it.
+
 In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
 lend a shared slice. For example, `view := right[..]` borrows the whole
 right child. `scan(right[1..3])?` lends its second and third residents.

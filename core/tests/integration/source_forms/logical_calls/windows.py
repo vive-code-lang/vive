@@ -481,6 +481,42 @@ pub fn caller [wrapping] (row:Block, start stop) -> n steps sum
         assert observe(fn, data, 8, 0, 2) == (3, 2, 0)
         self.check_framed()
 
+    def test_typed_window_selection(self):
+        fn = self.export("""pub record Row keys:word[2] stamp:word derive copy forget
+fn step(edit clock:word, v:word):word
+  clock += 1
+  return v
+fn head(row:&Row, keys:view<word>):word => row.stamp +% keys[0]
+
+pub fn caller(lo hi idx:word) -> result calls width:word
+  using rows:buffer<Row> := ..0
+  buffer.reserve rows 4 ?
+  for i in ..4
+    row := Row([i i], 10)
+    buffer.put rows row ?
+  clock := 0
+  on fail goto refused
+  r := &rows[step(edit clock, lo)?..step(edit clock, hi)?][step(edit clock, idx)?]
+  invoke head(r, rows[lo..hi][idx].keys[..1], value)?
+  return value, clock, rows[lo..hi].len
+  refused:
+  return 0, clock, 99
+""", [WORD, WORD, WORD])
+        assert observe(fn, 1, 4, 2) == (13, 3, 3)
+        assert observe(fn, 1, 3, 0) == (11, 3, 2)
+        assert observe(fn, 1, 3, 2) == (0, 3, 99)
+        assert observe(fn, 2, 2, 0) == (0, 3, 99)
+        assert observe(fn, 1, 5, 0) == (0, 2, 99)
+        assert observe(fn, 3, 2, 0) == (0, 2, 99)
+        self.check_framed("typing", "sourceOwnership")
+
+    def test_chosen_window_receivers(self):
+        for ty in ("bytes", "view<word>"):
+            self.source.write_text(f"""pub fn caller(xs:u8[], a b:{ty}, n:word):word
+  return xs[..n].len +% (if n == 0 then a else b)[..1][0]
+""")
+            self.check_framed()
+
     def test_shared_child_windows(self):
         fn = self.export("""fn span_count(a b:word[]):word
   return 10 *% a.len +% b.len

@@ -359,24 +359,26 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
   | _ => pure ()
   return "word"
 
+private def receiver? (e : Expr) (base : Term) : Option (ResultPath Term) :=
+  if Surface.Frame.Callables.projectsWindow e then
+    some ⟨some <$> base.eval none,fun slot => named (base.term.site.token slot),base.toInput.typeHint true⟩
+  else base.path?
+
 /-- A path reads its producer once at the operand position. Selectors
     rebuild the ordinary place reader on that result, including the
     written sites and the original index and bound readers. -/
 private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
   if (PlacePath.parse base.term).isSome then ordinary else
-  match base.path? with
+  match receiver? ordinary.term base with
   | none => ordinary
   | some p =>
     let numeric := match ordinary.term with
       | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
       | _ => false
     let parentType := base.toInput.typeHint true
-    let ordered : Read _ := do
-      if ordinary.term matches .index .. then
-        return ← (← read).calls.orderedLayout? declaredType? base.term
-      return none
+    let direct : Read _ := do (← read).calls.directSelection? declaredType? ordinary.term base.term
     let acquire := do
-      if (← ordered).isSome then return none
+      if (← direct).isSome then return none
       if numeric then
         if (← encodingType? (← parentType)).isSome then return none
       p.acquire
@@ -387,7 +389,7 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       ordinary.eval dst
     let read := scalar ordinary.term eval
     let hint := fun (_ : Bool) => do
-      if let some fmt ← ordered then return fmt.valueType
+      if let some ty ← direct then return ty
       selectionHint ordinary.term (← parentType)
     {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
                    resultPath? := some input, path? := some path}
@@ -683,7 +685,7 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.coordinateInput) := by
   rw [term.eq_def]
   by_cases cut : clipped e = true <;>
-    simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+    simp [extendPath,receiver?,Surface.Frame.Callables.projectsWindow,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit)) : Read Bool := do
   let target := requested origin.target

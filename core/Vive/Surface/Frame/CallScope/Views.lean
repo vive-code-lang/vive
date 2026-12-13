@@ -7,6 +7,15 @@ import Vive.Surface.Frame.PackedLayout
 /-! Select layouts, compare sequences and borrow windows from stored places. -/
 namespace Vive.Surface.Frame
 
+/-- The first cut takes its permissions from this lexical place. -/
+def Expressions.wireSource (e : Expr) : Expr :=
+  go e e
+where
+  go (place : Expr) : Expr → Expr
+    | .window parent .. => go parent parent
+    | .field root _ => go place root
+    | _ => place
+
 namespace Callables
 
 /-- Bare indices and single-item loops over these carriers both read words. -/
@@ -209,6 +218,21 @@ def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option 
   let some p := orderedField? e | return none
   return (← s.byteReceiver? declared p.source).map fun _ => p.layout
 
+def projectsWindow (e : Expr) :=
+  e matches .index (.window ..) .. | .field (.window ..) {text := "len", ..}
+
+/-- Byte access on a lexical place opens the written layout. A computed
+    source must supply the descriptor before that access can run. -/
+def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e base : Expr) : m (Option String) := do
+  if projectsWindow e then
+    if (fieldPath (Expressions.wireSource base)).1 matches .call .. then return none
+    let some (_,ty) ← s.byteReceiver? declared base | return none
+    if e matches .field .. then return some "word"
+    return some (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
+  if e matches .index .. then return (← s.orderedLayout? declared base).map (·.valueType)
+  return none
+
 private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
 
 private def indexedSource? : Expr → Option Expr
@@ -337,10 +361,15 @@ def entireWindow (first count : Expr) :=
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
-/-- The selected descriptor has one common opening after either arm.
-    An argument keeps this loan while later operands run. -/
+/-- Open the selected range once after a conditional or a window
+    lookup. Its loan stays live while later arguments run. -/
 def selectedWindow? (e : Expr) : Option Expr :=
-  if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
+  if (e matches .call {text := "if word", ..} _) || indexed e then some (fullWindow e) else none
+where
+  indexed : Expr → Bool
+    | .index (.window ..) .. => true
+    | .field base _ | .index base .. => indexed base
+    | _ => false
 
 /-- Surface signatures store T[] as slice<T>. Only an alias can hide a
     shared slice behind another constructor. -/

@@ -152,13 +152,12 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
   let sub ← Parser.subscript Surface.expression <* Surface.expect "]"
-  match sub with
-  | .window first count => return .window root first count
-  | .index i =>
-    let parts := root.splitOn "."
-    let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
-      ((← get).placeExpr (start.toSite.token parts.head!))
-    return .resident (← Parser.postfix (.index base start.toSite i))
+  if let .window first count := sub then
+    unless [".","["].contains (← Surface.peek).text do return .window root first count
+  let parts := root.splitOn "."
+  let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
+    ((← get).placeExpr (start.toSite.token parts.head!))
+  return .resident (← Parser.postfix (sub.select base start.toSite))
 
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/

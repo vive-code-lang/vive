@@ -258,8 +258,8 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
 
 private def selectFrom (slot : Expr) : Expr → Expr
   | .unary op arg => .unary op (selectFrom slot arg)
-  | .field base field => .field (selectFrom slot base) field
-  | .index base site index => .index (selectFrom slot base) site index
+  | e@(.field base field) => .field (if Callables.projectsWindow e then slot else selectFrom slot base) field
+  | e@(.index base site index) => .index (if Callables.projectsWindow e then slot else selectFrom slot base) site index
   | .window base site start count => .window (selectFrom slot base) site start count
   | _ => slot
 
@@ -274,8 +274,7 @@ def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
     subsequent projection reads the slot supplied on success. -/
 def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) : Compile Expr := do
   let (producer,first) := source
-  if first matches .index .. then
-    if (← (← get).calls.orderedLayout? declaredByteType? producer).isSome then return e
+  if (← (← get).calls.directSelection? declaredByteType? first producer).isSome then return e
   -- Numeric selectors consume an expression directly. A record field
   -- with the same spelling needs the record's addressable result.
   if let .field _ key := first then

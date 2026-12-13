@@ -5123,7 +5123,8 @@ its refusal edge without entering the callee.
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
 arm runs. It must succeed before `n` is evaluated. Both arms supply
-a compatible shared byte view and keep the backing storage borrowed.
+compatible shared byte views, typed views or slices. The selected
+descriptor keeps its backing storage borrowed.
 An expression call checks the final window after its other arguments.
 
 In a frame, `data[first..stop]` excludes `stop` and has length
@@ -5154,6 +5155,14 @@ as a typed call. An annotation cannot change the units or reinterpret
 a byte view. The parent and bounds are evaluated once in source order.
 An invalid range propagates failure through the procedure's cleanup.
 [Named windows](../../core/tests/integration/packages/record-client.vive)
+
+A read can select the length or an element directly from the window.
+`data[first..stop].len` checks the range before returning its length.
+In `data[first..stop][i]`, the window MUST open before evaluating `i`.
+The index is relative to its start. Fields and shared references follow
+the same rules as they do on a named window. For example,
+`&rows[first..stop][i]` borrows the selected resident.
+[Window selection and evaluation order](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a directly held `buffer<T>`, pass `items` to a `view<T>` input
 or `edit items` to an `edit rows:mutview<T>` input. The call borrows
