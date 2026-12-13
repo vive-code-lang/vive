@@ -99,12 +99,14 @@ def rotate (q : Rotate.Operation) (direction : String) :=
     (scalar 2) q.spec (fun p => Rotate.Public.cases_ p q)
 def contiguous := project (model "Contiguous.spec" "Moves the complete sequence into one contiguous run" always local_)
   (scalar 1) Contiguous.spec Contiguous.paths
-def resize (k : Resize.Kind) (success : String) : Rule :=
+def resize (k : Resize.Kind) (success : String) (α : Type := Reference.Value) [Resident α] : Rule :=
   ⟨model "Resize.Kind.raw" success (if k=.cut then always else alloc)
-    "Preserves the owner's prefix and scalar inputs. Tracks exact allocation effects" "items inserted or removed",
-    _,.counted,k.raw,fun p proc => Resize.raw? p proc k⟩
-def clear := project (model "Resize.Operation.spec" "Removes all items and resets the head" always local_ "input length")
-  (scalar 1) Resize.Operation.clear.spec (fun p => Resize.Public.paths p .clear)
+    "Tracks reservation and releases deleted items in logical order" "items inserted or removed"
+    (if (Resident.scalar? (α:=α)).isSome then ring else residents),
+    _,.counted,k.raw (α:=α),fun p proc => Resize.raw? p proc k α⟩
+def clear := project (model "Resize.Operation.spec" "Releases all items in order and resets the head" always
+    "Preserves capacity" "input length" residents)
+  (scalar 1) (Resize.Operation.clear.spec (α:=Reference.Value)) (fun p => Resize.Public.paths p .clear)
 
 def acquire (q : Acquire.Operation) : Rule :=
   ⟨model "Acquire.Operation.spec" (if q=.iter then "Borrows the whole sequence" else "Borrows the requested half-open interval")
@@ -164,9 +166,6 @@ def base : String → Option Rule
   | "deque_rotate_left" => some (rotate .left "left")
   | "deque_rotate_right" => some (rotate .right "right")
   | "deque_make_contiguous" => some contiguous
-  | "deque_clear" => some clear
-  | "deque_truncate" => some (resize .cut "Keeps at most the requested prefix")
-  | "deque_resize_copy" => some (resize .resize "Truncates to the requested length or extends with the seed word")
   | "deque_iter" => some (acquire .iter)
   | "deque_range" => some (acquire .range)
   | "deque_iter_len" => some (iter .len "Returns the window length")
@@ -186,6 +185,11 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_truncate",[_] => some (resize .cut "Keeps at most the requested prefix")
+  | "deque_clear",[_] => some clear
+  | "deque_resize_copy",[ty] =>
+    let result := "Truncates to the requested length or extends with the supplied value"
+    some (if ty == .word then resize .resize result UInt64 else resize .resize result)
   | "deque_init",[_] => some init
   | "deque_push_front",[_] => some (push (.push .front) 2 "at the front")
   | "deque_push_back",[_] => some (push (.push .back) 2 "at the back")

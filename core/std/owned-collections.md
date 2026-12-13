@@ -66,7 +66,11 @@ The [insertion](../Vive/Core/Reference/Library/WordDeque/Insert/Model.lean),
 [indexed removal](../Vive/Core/Reference/Library/WordDeque/Remove/Model.lean)
 and [pop](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean) models
 track the original resident across transfers. Indexed edits move the shorter
-side of the ring. Native allocation is outside these proofs.
+side of the ring. The [resize model](../Vive/Core/Reference/Library/WordDeque/Resize/Model.lean)
+accounts for each release during truncation and clear, even when the suffix
+wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)?`
+keeps the prefix and fills any new positions with that item. Native
+allocation is outside these proofs.
 
 For a ring you manage yourself, `std.deque_storage` exports three fragments.
 `expand RingAdvance pos cap` advances `pos`. `expand RingPrevious pos head cap`

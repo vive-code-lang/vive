@@ -3,22 +3,23 @@ import Vive.Core.Reference.Library.WordDeque.Index
 
 /-! A gap in a logical interval may straddle the physical boundary.
     Removing or filling its next slot advances an endpoint while
-    the remaining words stay at their original circular positions. -/
+    the remaining residents stay at their original circular positions. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
-variable {v : Ring}
+variable {v : Ring α}
 
-def retain (v : Ring) (n : Nat) := {v with items := v.items.take n}
-@[simp] theorem prefix_len (v : Ring) (n) : (v.retain n).len = min n v.len := List.length_take ..
+def retain (v : Ring α) (n : Nat) := {v with items := v.items.take n}
+@[simp] theorem prefix_len (v : Ring α) (n) : (v.retain n).len = min n v.len := List.length_take ..
 theorem Valid.retain (h : v.Valid) (n) : (v.retain n).Valid :=
   ⟨h.fits,h.head,by rw [prefix_len]; exact Nat.le_trans (Nat.min_le_right ..) h.bound⟩
 theorem whole (h : v.len ≤ n) : v.retain n = v := by unfold retain; rw [List.take_of_length_le h]
 
-def gapAt (v : Ring) (a b : Nat) : Image :=
+def gapAt (v : Ring α) (a b : Nat) : Image α :=
   ⟨v.cap,v.len-(b-a),fun p => if a ≤ v.offset p ∧ v.offset p < b then none else v.image.cell p⟩
 
-@[simp] theorem no_gap (v : Ring) (a) : v.gapAt a a = v.image := by
+@[simp] theorem no_gap (v : Ring α) (a) : v.gapAt a a = v.image := by
   unfold gapAt
   simp only [Nat.sub_self,Nat.sub_zero]
   apply congrArg (Image.mk v.cap v.len); funext p
