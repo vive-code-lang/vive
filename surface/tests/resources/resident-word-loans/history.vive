@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector as v
+import std.slice_match (slice_find, slice_contains)
 import cells (Words, Small, Search, snapshot, scan, count, guarded, pair, envelope, find)
 
 domain Code = 0..=1099511627775
@@ -91,6 +92,11 @@ pub fn search(mode:Mode, key first second:word) -> tag position length observed:
       value = vec[i]
       guard value == key
     Missing => pos = n
+  match slice_find(vec[..], &key)?
+    Some(i) => guard i == pos, pos < n
+    None => guard pos == n
+  guard slice_contains(vec[..], &key)? == word(pos < n)
+  guard v.is_empty(&vec)? == word(n == 0)
   if mode == 7 then push(edit vec, 33)?
   if mode >= 2
     if mode != 6 then guard v.pop(edit vec)? == third

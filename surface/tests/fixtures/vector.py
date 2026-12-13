@@ -10,6 +10,7 @@ from surface.tests.fixtures.core import BIN, collection_rows, provider_interface
 
 STDLIB = Path(__file__).resolve().parents[1] / 'stdlib'
 CLIENT = STDLIB / 'vector/typed.vive'
+SEARCH = STDLIB.parent / 'resources/resident-word-loans/history.vive'
 IMPORTS = 'import std.vector as v\nimport std.owned_vector (vector_read_word, vector_replace_word)\n'
 
 

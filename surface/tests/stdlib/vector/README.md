@@ -23,6 +23,26 @@ The tests also replay [capacity](../vector-capacity/CASES.json),
 and [insertion and removal](../vector-mutations/CASES.json). Copied words
 survive a later edit. A denied insertion returns the offered element.
 
+## Search and missing keys
+
+The [search client](../../resources/resident-word-loans/history.vive)
+compares an element-by-element read with `slice_find`, `slice_contains`
+and `v.is_empty`. The three packets share [eight inputs](../vector-find/CASES.json).
+The tests compare the first matching position, later pops and native
+allocation events.
+
+```sh
+(cd core && lake build nativeC)
+python3 -m unittest surface.tests.component.test_std_vector_find \
+  surface.tests.component.test_std_vector_resident_find \
+  surface.tests.component.test_std_vector_bool_queries
+```
+
+The [paired client](queries.vive) edits both owners after saving a
+position and value. A separate control changes the caller's length
+provider to refuse. Its [four results](../vector-bool-queries/refusal/CASES.json)
+distinguish a failed observation from an empty vector or a missing key.
+
 ## Draft std.vector proposal
 
 
