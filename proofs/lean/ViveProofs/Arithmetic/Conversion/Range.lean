@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Evaluation
+import ViveProofs.Arithmetic.Typed
 import Vive.Compiler.Correspondence.Conversion.Actions
 
 /-! A full-width cast preserves every input bit on success. The symbolic
@@ -7,7 +7,7 @@ guard tests the declared interval after decoding the original signedness. -/
 namespace ViveProofs.Arithmetic.Conversion
 open Vive.Core
 open Vive.Compiler.Correspondence.Lexical
-open Vive.Compiler.Correspondence.Conversion (castTest)
+open Vive.Compiler.Correspondence.Conversion (castTest wordOrder?)
 
 private theorem offset (x lo hi : Int) (low : hi - 2^64 < x) (high : x < lo + 2^64)
     (order : lo ≤ hi) (width : hi < lo + 2^64) :
@@ -61,5 +61,27 @@ theorem bits_wide (src : IntRep) (d : IntDomain) (left : src.width = .u64) (righ
   obtain ⟨s',t'⟩ := r
   cases left; cases right
   rw [full_bits,full_bits]
+
+theorem order_value (op : IntOp) {cmp : IR.Cmp} (order : wordOrder? op = some cmp) (x y : UInt64) :
+    op.dst = .word ∧ op.eval x y = some (if cmp.eval x y then 1 else 0) := by
+  obtain ⟨fn,src,dst⟩ := op
+  unfold wordOrder? at order
+  split at order <;> try contradiction
+  rename_i reps
+  obtain ⟨rfl,rfl⟩ := reps
+  refine ⟨rfl,?_⟩
+  have valid : Representable .word := by unfold Representable; decide
+  have h := eval_eq (IntOp.mk fn IntDomain.word.rep .word) x.toNat y.toNat valid (count_word x).1
+    (by rw [IntOp.rightRep];split <;> exact (count_word y).1)
+  rw [(count_word x).2,(count_word y).2] at h
+  have same : (x.toNat:Int) = y.toNat ↔ x = y := by
+    change Int.ofNat _ = Int.ofNat _ ↔ _
+    simp only [Int.ofNat.injEq,UInt64.toNat_inj]
+  cases fn <;> try contradiction
+  all_goals cases Option.some.inj order
+  all_goals
+    rw [h]
+    simp [meaning,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,same]
+    split <;> rfl
 
 end ViveProofs.Arithmetic.Conversion

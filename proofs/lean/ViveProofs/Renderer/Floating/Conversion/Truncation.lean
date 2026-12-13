@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Conversion.Truncation
-import ViveProofs.Arithmetic.Conversion.Path
-import ViveProofs.Renderer.Floating.Hosted.Optimized
-import ViveProofs.Renderer.Floating.Hosted.Projection
-import Vive.Core.Reference.Provider.Attempt
+import ViveProofs.Renderer.Floating.Conversion.Deterministic
 
 namespace ViveProofs.Renderer.Floating.Conversion.Truncation
 open Vive.Core Reference
 open Vive.Compiler.Correspondence.Conversion
 open Vive.IEEE (Precision Raw)
-open Renderer.Floating.Hosted (OptimizedFile Emitted Environment visible visible_at optimized_bits)
-open Arithmetic.Conversion (Publishes unary supply program arity)
+open Renderer.Floating.Hosted (OptimizedFile Emitted Environment)
+open Arithmetic.Conversion (Publishes unary)
 open Arithmetic.Conversion.Truncation (tree tree_eval schema truncated)
 open Arithmetic (Representable)
 
@@ -44,29 +41,11 @@ theorem emitted {root : String} {f : OptimizedFile files root} (c : Certificate 
     ∃ ok values, Publishes 1 (truncated c.precision c.domain x) ok values ∧ ∀ flag actual after,
       Emitted f.lowering root f.issued.artifact.image.proc.decl platform host (unary (.fp c.precision x)) state flag actual after ↔
         flag = ok ∧ actual = values ∧ after = state := by
-  obtain ⟨p,ty,d,generic,_,valid,raw,form⟩ := c
-  have args : Hosted.Arguments f.issued.proof (unary (.fp p x)) := by
-    refine ⟨supply form.interface rfl (.fp (p:=p)),?_⟩
-    intro i _ _ _ hit
-    have lt := (Array.getElem?_eq_some_iff.mp hit).1
-    change i < 2 at lt
-    have cases_ : i = 0 ∨ i = 1 := by omega
-    rcases cases_ with rfl | rfl <;> simp [unary] at hit
-  obtain ⟨ok,slots,ran,post⟩ := program (extra:=0) (policy:={}) (m:={}) form.program args.toInputs
-  change Publishes 1 ((tree p d generic).eval _) _ _ at post
-  rw [tree_eval valid] at post
-  refine ⟨ok,visible f.issued.proof.original.decl slots,⟨post.1,?_⟩,?_⟩
-  · rw [visible_at (by rw [arity form.interface]; decide)]
-    exact post.2
-  intro flag actual after
-  rw [optimized_bits (m:={}) (policy:={}) f args raw host]
-  constructor
-  · rintro ⟨q,out,found,run,rfl⟩
-    cases Option.some.inj (found.symm.trans f.issued.proof.selected)
-    obtain ⟨ret,_,same⟩ := (Provider.Execution.ordinary_iff ran).mp run
-    cases ret
-    exact ⟨rfl,rfl,same⟩
-  · rintro ⟨rfl,rfl,rfl⟩
-    exact ⟨_,_,f.issued.proof.selected,Provider.Execution.of_exec ran,rfl⟩
+  have args : Hosted.Arguments f.issued.proof (unary (.fp c.precision x)) :=
+    patterns c.form.interface rfl [x] rfl
+  obtain ⟨ok,values,pub,done⟩ := emitted_tree (platform:=platform) c.form c.raw args host state
+  change Publishes 1 ((tree c.precision c.domain c.generic).eval _) _ _ at pub
+  rw [tree_eval c.valid] at pub
+  exact ⟨ok,values,pub,done⟩
 
 end ViveProofs.Renderer.Floating.Conversion.Truncation

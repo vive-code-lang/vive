@@ -86,4 +86,22 @@ theorem supply_words (spec : Interface d s) (carrier : s.input = .word) (xs : Ve
 theorem unary_word (w : UInt64) : inputs (unary (.word w)) 0 = w := rfl
 theorem unary_float (p : Precision) (bits : Raw p) : inputs (unary (.fp p bits)) 0 = bits.toNat.toUInt64 := rfl
 
+def rawInput (p : Precision) (i : Nat) : Vive.Compiler.Correspondence.Lexical.Term :=
+  match p with
+  | .binary32 => .bin .band (.input i) (.lit 0xffffffff)
+  | .binary64 => .input i
+
+theorem raw_input {env : Vive.Compiler.Correspondence.Lexical.Inputs} (p : Precision) (x : Raw p) (read : env i = x.toNat.toUInt64) :
+    (rawInput p i).eval env = x.toNat.toUInt64 := by
+  cases p with
+  | binary64 => exact read
+  | binary32 =>
+    change env i &&& 0xffffffff = x.toNat.toUInt64
+    rw [read]
+    apply UInt64.toNat_inj.mp
+    rw [UInt64.toNat_and, show (0xffffffff : UInt64).toNat = 2^32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    change x.toNat % 2^64 % 2^32 = x.toNat % 2^64
+    have h : x.toNat < 2^32 := x.isLt
+    omega
+
 end ViveProofs.Arithmetic.Conversion

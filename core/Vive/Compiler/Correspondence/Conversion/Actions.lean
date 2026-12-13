@@ -59,8 +59,18 @@ def castTest (src : IntRep) (dst : IntDomain) (x : Term) : Test :=
   if hi < lo then .ofCmp .eq (.lit 0) (.lit 1)
   else .ofCmp .le (.bin .sub x (.lit (intWord lo))) (.lit (intWord (hi-lo)))
 
+def wordOrder? (op : IntOp) : Option IR.Cmp :=
+  if op.src = IntDomain.word.rep ∧ op.dst = .word then
+    match op.fn with
+    | .eq => some .eq | .lt => some .lt | .le => some .le
+    | _ => none
+  else none
+
 def integer? (tbl : Table) (dst : Nat) (op : IntOp) (x y : Arg) : Option Action := do
   let value ← tbl.word? x
+  if let some cmp := wordOrder? op then
+    let other ← tbl.word? y
+    return assign dst (.word (Term.choose (.ofCmp cmp value other) (.lit 1) (.lit 0)))
   if op.src.width = .u64 ∧ y = .lit 0 then
     match op.fn with
     | .bits => if op.dst.rep.width = .u64 then some (assign dst (.word value)) else none

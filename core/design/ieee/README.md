@@ -237,6 +237,14 @@ zero or one through copies, XOR, word conversion and calls. Boolean
 arguments must have those values. The proof concerns the workers.
 Coverage of a public C wrapper is reported separately.
 
+For a two-input Boolean result, the separate
+[comparison certificate](../../../proofs/lean/ViveProofs/Renderer/Floating/Conversion/Order.lean)
+checks the requested predicate, operand order and negation against the selected
+graph. Every pair of input encodings then gives a unique, successful modeled
+C worker result. The [numeric client](../../../proofs/lean/checks/Numeric.lean)
+checks a generic equality and `!(x <= y)`. It rejects the proposed law
+`x > y` for the latter because they differ on NaNs.
+
 Run `./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive f64_as_Count`
 to check a [generic float conversion](../../tests/integration/ieee_bits/float_int_issuer.vive)
 to a named integer domain. The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Integer.lean)

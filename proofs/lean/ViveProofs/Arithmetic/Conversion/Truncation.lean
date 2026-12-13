@@ -35,29 +35,13 @@ private def branch (d : IntDomain) (raw sign frac low pad last : Term) : Tree :=
   let whole := Tree.branch (.ofCmp .lt shift (.lit 64)) signed (finish false d (.lit 0))
   .branch (.ofCmp .le exponent last) whole .reject
 
-private def encoding (p : Precision) :=
-  match p with
-  | .binary32 => Term.bin .band (.input 0) (.lit 0xffffffff)
-  | .binary64 => Term.input 0
-
 def tree (p : Precision) (d : IntDomain) (generic : Bool) : Tree :=
   let s := Term.lit (sign p)
   let frac := Term.lit p.fractionBits.toUInt64
   let low := if generic then Term.bin .sub s (.lit 1) else .lit (sign p - 1)
   let pad := if generic then Term.bin .sub (.lit 63) frac else .lit (63-p.fractionBits).toUInt64
   let last := if generic then Term.bin .add (.lit p.bias.toNat.toUInt64) (.lit 63) else .lit (limit p)
-  branch d (encoding p) s frac low pad last
-
-private theorem enc (p : Precision) (x : Raw p) : (encoding p).eval (inputs (unary (.fp p x))) = x.toNat.toUInt64 := by
-  cases p with
-  | binary64 => rfl
-  | binary32 =>
-    change x.toNat.toUInt64 &&& 0xffffffff = x.toNat.toUInt64
-    apply UInt64.toNat_inj.mp
-    rw [UInt64.toNat_and, show (0xffffffff : UInt64).toNat = 2^32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-    change x.toNat % 2^64 % 2^32 = x.toNat % 2^64
-    have h : x.toNat < 2^32 := x.isLt
-    omega
+  branch d (rawInput p 0) s frac low pad last
 
 private theorem shr (x y : UInt64) : x >>> (y%64) = x >>> y := by
   apply UInt64.toNat_inj.mp
@@ -93,7 +77,7 @@ def truncated (p : Precision) (d : IntDomain) (x : Raw p) :=
 theorem tree_eval (valid : Representable d) (p : Precision) (x : Raw p) (generic : Bool) :
     (tree p d generic).eval (inputs (unary (.fp p x))) = truncated p d x := by
   rw [truncated,←conversion_exact _ x valid,tree]
-  refine computes valid x (enc ..) rfl ?_ rfl ?_ ?_
+  refine computes valid x (raw_input p x (unary_float p x)) rfl ?_ rfl ?_ ?_
   all_goals cases generic <;> cases p <;> try rfl
   all_goals simp [Term.eval,IR.Bin.eval,Precision.fractionBits]
 

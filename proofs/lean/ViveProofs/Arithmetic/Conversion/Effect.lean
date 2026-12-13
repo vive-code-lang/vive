@@ -116,10 +116,20 @@ private theorem integer (read : WordReads vars tbl slots) (step : integer? tbl d
     IntegerWrite a ∧ runOp policy slots m (.scalar d (.integer op x y)) = .ok (effect vars slots a m) := by
   unfold integer? at step
   obtain ⟨v,get,h⟩ := Option.bind_eq_some.mp step
+  have first := entered_word (read get)
+  cases hit : wordOrder? op <;> simp only [hit] at h
+  case some cmp =>
+    obtain ⟨w,got,out⟩ := Option.bind_eq_some.mp h
+    cases Option.some.inj out
+    have second := entered_word (read got)
+    obtain ⟨dst,evaluate⟩ := order_value op hit (v.eval vars) (w.eval vars)
+    refine ⟨True.intro,?_⟩
+    simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,evaluate,
+      integerValue,dst,show IntDomain.word ≠ .octet by decide,Conversion.effect,assign,pass,commit,
+      Expression.eval,Term.eval_choose,Test.holds_cmp,Term.eval]
   split at h <;> try contradiction
   rename_i width
   obtain ⟨full,rfl⟩ := width
-  have first := entered_word (read get)
   have second : readInteger slots (.lit 0) = .ok 0 := rfl
   obtain ⟨fn,src,dst⟩ := op
   cases fn <;> try contradiction

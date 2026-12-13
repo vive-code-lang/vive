@@ -11,6 +11,7 @@ import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Renderer.Floating.Conversion.Truncation
+import ViveProofs.Renderer.Floating.Conversion.Order
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Expressions.Reader
 
@@ -145,6 +146,21 @@ run_cmd do
       let name := prefix_ ++ "_bits_" ++ suffix_
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name {symbol := "vive_" ++ name} spec)
   IO.println "Certified IEEE comparison keys, predicates, number extrema and reversible ranks on sixteen emitted public C functions."
+
+open ViveProofs.Renderer.Floating in
+run_cmd do
+  let generic := "fn same<F:float>(x y:F):bool => x == y\n" ++
+    "pub fn same32(x y:f32):bool => same(x,y)?\n"
+  let eq ← IO.ofExcept (Hosted.optimizedFile {texts := [("same.vive",generic)]} "same32")
+  let some _ := Conversion.Order.certify eq ⟨.eq,false,false⟩
+    | throwError "missing strict equality law for a generic comparison"
+  let fs ← Vive.Source.load "../../core/tests/integration/ieee_bits/order.vive"
+  let neg ← IO.ofExcept (Hosted.optimizedFile fs "f64_not_le")
+  let some _ := Conversion.Order.certify neg ⟨.le,false,true⟩
+    | throwError "missing negated ordering law"
+  if (Conversion.Order.certify neg ⟨.lt,true,false⟩).isSome then
+    throwError "confused !(x <= y) with x > y on unordered inputs"
+  IO.println "Certified all-input typed IEEE equality and negated ordering on emitted C workers."
 
 run_cmd do
   let src := "fn below<F:float>(x y:F, invert:bool):bool => (x < y) ^ invert\n" ++
