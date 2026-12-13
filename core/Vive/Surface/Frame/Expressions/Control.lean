@@ -155,13 +155,7 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
     expressionTo dst (at_ key)
   return some ⟨length,bindItem⟩
 
-private structure Visits where
-  first : String
-  limit : String
-  cursor : String
-  item : Option (RangeItem String)
-  deliver : Compile Unit
-  tables : Option (String × String) := none
+private abbrev Visits := RangeSeed (Compile Unit)
 
 /-- The table workers take absolute payload offsets. An optional visible
     index counts from zero in the selected row. -/
@@ -244,7 +238,8 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
 /-- Count ranges, collections and table rows share the same test,
     continue edge and last-iteration rule. -/
 private def counted (s : Site) (h : Logical.TraversalHead) (body : Compile Unit) : Compile Unit := withScope do
-  let ⟨first,limit,i,item,deliver,tables⟩ ← visits s h
+  let seed ← visits s h
+  let i := seed.cursor
   let test ← freshLabel
   let enter ← freshLabel
   let advance ← freshLabel
@@ -252,15 +247,15 @@ private def counted (s : Site) (h : Logical.TraversalHead) (body : Compile Unit)
   let inclusive := h.extent.inclusive
   if (← get).observed.isSome then
     modify fun st => {st with observed := st.observed.map fun o =>
-      {o with counts := o.counts.push ⟨h.index,first,limit,i,test,some enter,advance,stop,item,tables,inclusive⟩}}
-  if tables.isNone then emit s ["set",i,first]
+      {o with counts := o.counts.push (seed.describe h.index inclusive test enter advance stop)}}
+  if seed.tables.isNone then emit s ["set",i,seed.first]
   mark s test
-  emit s [if inclusive then "le" else "lt",i,limit,"->",enter,stop]
+  emit s [if inclusive then "le" else "lt",i,seed.limit,"->",enter,stop]
   mark s enter
-  deliver
+  seed.deliver
   loopBody stop advance body
   mark s advance
-  if inclusive then emit s ["lt",i,limit,"else",stop]
+  if inclusive then emit s ["lt",i,seed.limit,"else",stop]
   emit s ["add",i,i,"1"]
   jump s test
   mark s stop
