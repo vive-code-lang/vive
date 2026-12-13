@@ -214,19 +214,20 @@ fn read() -> result:word = picked()?
 
 
 def table_dependencies(work):
-    color = """private fn bias(i:word) -> n:word
+    color = """fn bias(i:word) -> n:word
   guard i < {limit}
   return i
-fn shade(i:word) -> n:word = bias(i)?
-fn spare(i:word) -> n:word = i +% {offset}
+pub fn shade(i:word):word => bias(i)?
+pub fn spare(i:word):word => i +% {offset}
 """
     provider = package(work, "shades", color.format(limit=8, offset=1))
-    app = package(work, "paint", """fragment Tint k
+    app = package(work, "paint", """import shades (shade, spare)
+fragment Tint k
   return shade(k)?
-fn paint(i:word) -> n:word
+pub fn paint(i:word) -> n:word
   tabulate 4
   expand Tint i
-fn trim(i:word) -> n:word = spare(i)?
+fn trim(i:word):word => spare(i)?
 """, provider.name)
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('[exports]\npaint="vive_paint"\n')
