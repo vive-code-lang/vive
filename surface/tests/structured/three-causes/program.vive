@@ -1,57 +1,85 @@
-module three_causes;
-domain Mode = 0..7;
-domain Value = 0..7;
-domain Op = 0..3;
-domain First = 0..3;
-domain Second = 0..3;
-domain Done = 0..0;
-sum Report {
-    Clean(Value), Work(Op), FirstFailed(First), SecondFailed(Second),
-    WorkFirst(Op,First), WorkSecond(Op,Second), Closers(First,Second),
-    All(Op,First,Second)
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub domain Mode = 0..=7
+pub domain Value = 0..=7
+pub domain Op = 0..=3
+pub domain First = 0..=3
+pub domain Second = 0..=3
+domain Done = 0
 
-combine(work:Result[Value,Op], first:Result[Done,First], second:Result[Done,Second]) -> Report {
-    match work {
-        Ok(value) => { match first {
-            Ok(_) => { match second { Ok(_) => { return Clean(value); } Err(b) => { return SecondFailed(b); } } }
-            Err(a) => { match second { Ok(_) => { return FirstFailed(a); } Err(b) => { return Closers(a,b); } } }
-        } }
-        Err(error) => { match first {
-            Ok(_) => { match second { Ok(_) => { return Work(error); } Err(b) => { return WorkSecond(error,b); } } }
-            Err(a) => { match second { Ok(_) => { return WorkFirst(error,a); } Err(b) => { return All(error,a,b); } } }
-        } }
-    }
-}
-forward(report) -> Report { return report; }
-replace(report) -> Report { report = Clean(1); return report; }
+pub variant Report
+  Clean value:Value
+  Work op:Op
+  FirstFailed a:First
+  SecondFailed b:Second
+  WorkFirst op:Op a:First
+  WorkSecond op:Op b:Second
+  Closers a:First b:Second
+  All op:Op a:First b:Second
+  derive copy forget
 
-pub run(mode:Mode, error:Op, first:First, second:Second) -> Report {
-    work:Result[Value,Op] := Ok(7);
-    a:Result[Done,First] := Ok(0);
-    b:Result[Done,Second] := Ok(0);
-    if mode >= 4 { work = Err(error); }
-    if mode == 2 || mode == 3 || mode == 6 || mode == 7 { a = Err(first); }
-    if mode == 1 || mode == 3 || mode == 5 || mode == 7 { b = Err(second); }
-    return combine(work,a,b);
-}
-pub copied(error:Op, first:First, second:Second) -> Report {
-    original:Report := All(error,first,second);
-    changed := replace(original);
-    return forward(original);
-}
-pub reset(error:Op, first:First, second:Second, flag:Bool) -> Report {
-    report:Report := All(error,first,second);
-    if flag { report = Clean(7); }
-    return report;
-}
-pub narrowed(value:Value) -> Report { return All(0,1,Second(value)); }
-pub projected(error:Op, first:First, second:Second) -> Second {
-    report:Report := All(error,first,second);
-    match report {
-        Clean(_) => { return 0; } Work(_) => { return 0; }
-        FirstFailed(_) => { return 0; } SecondFailed(b) => { return b; }
-        WorkFirst(_,_) => { return 0; } WorkSecond(_,b) => { return b; }
-        Closers(_,b) => { return b; } All(_,_,b) => { return b; }
-    }
-}
+fn combine(val work:Result<Value,Op>, val first:Result<Done,First>, val second:Result<Done,Second>):Report
+  match work
+    Ok(value) =>
+      match first
+        Ok(_) =>
+          match second
+            Ok(_) => return Clean(value)
+            Err(b) => return SecondFailed(b)
+        Err(a) =>
+          match second
+            Ok(_) => return FirstFailed(a)
+            Err(b) => return Closers(a, b)
+    Err(op) =>
+      match first
+        Ok(_) =>
+          match second
+            Ok(_) => return Work(op)
+            Err(b) => return WorkSecond(op, b)
+        Err(a) =>
+          match second
+            Ok(_) => return WorkFirst(op, a)
+            Err(b) => return All(op, a, b)
+
+fn forward(report:Report):Report => report
+
+fn replace(val report:Report):Report
+  report = Clean(1)
+  return report
+
+pub fn run(mode:Mode, error:Op, first:First, second:Second):Report
+  work:Result<Value,Op> := Ok(7)
+  a:Result<Done,First> := Ok(0)
+  b:Result<Done,Second> := Ok(0)
+  if mode >= 4
+    work = Err(error)
+  if (word(mode) & 2) != 0
+    a = Err(first)
+  if (word(mode) & 1) != 0
+    b = Err(second)
+  return combine(work, a, b)?
+
+pub fn copied(error:Op, first:First, second:Second):Report
+  original:Report := All(error, first, second)
+  changed := replace(original)?
+  return forward(original)?
+
+pub fn reset(error:Op, first:First, second:Second, flag:bool):Report
+  report:Report := All(error, first, second)
+  if flag
+    report = Clean(7)
+  return report
+
+pub fn narrowed(value:Value):Report => All(0, 1, Second(value))
+
+pub fn projected(error:Op, first:First, second:Second):Second
+  report:Report := All(error, first, second)
+  match report
+    Clean(_) => return 0
+    Work(_) => return 0
+    FirstFailed(_) => return 0
+    SecondFailed(b) => return b
+    WorkFirst(_, _) => return 0
+    WorkSecond(_, b) => return b
+    Closers(_, b) => return b
+    All(_, _, b) => return b

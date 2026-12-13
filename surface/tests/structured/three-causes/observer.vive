@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "program.vive" as p (Mode, Op, First, Second, Value, Report)
+domain Bit = 0..=1
+
+fn publish(val report:Report) -> tag x y z:word
+  match report
+    Clean(v) => return 0, word(v), 0, 0
+    Work(op) => return 1, word(op), 0, 0
+    FirstFailed(a) => return 2, word(a), 0, 0
+    SecondFailed(b) => return 3, word(b), 0, 0
+    WorkFirst(op, a) => return 4, word(op), word(a), 0
+    WorkSecond(op, b) => return 5, word(op), word(b), 0
+    Closers(a, b) => return 6, word(a), word(b), 0
+    All(op, a, b) => return 7, word(op), word(a), word(b)
+
+pub fn run(mode op a b:word) -> tag x y z:word
+  return publish(p.run(Mode(mode), Op(op), First(a), Second(b))?)?
+
+pub fn copied(op a b:word) -> tag x y z:word
+  return publish(p.copied(Op(op), First(a), Second(b))?)?
+
+pub fn reset(op a b flag:word) -> tag x y z:word
+  return publish(p.reset(Op(op), First(a), Second(b), Bit(flag) != 0)?)?
+
+pub fn narrowed(value:word) -> tag x y z:word
+  return publish(p.narrowed(Value(value))?)?
+
+pub fn projected(op a b:word) -> score:word
+  return word(p.projected(Op(op), First(a), Second(b))?)

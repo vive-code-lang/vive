@@ -1,52 +1,39 @@
-"""Check nominal payload types and ownership across wide outcomes."""
+"""A wide copyable outcome can preserve each nominal cause, including zero."""
 import json
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import check, Diagnostic, export
-from surface.tests.fixtures.sources import reverse_functions
-
-HERE = Path(__file__).parents[1] / 'structured/three-causes'
-
-
-class ThreeCauseContracts(unittest.TestCase):
-    def test_frozen_source_lowers_all_entries_in_both_strategies(self):
-        checked = check((HERE / 'program.vive').read_text())
-        self.assertEqual(checked.functions['run']['result_width'], 4)
-        for entry in json.loads((HERE / 'cases.json').read_text())['dimensions']:
-            for calls in ('inline', 'shared'):
-                core, mapping = export(checked, entry, calls=calls)
-                self.assertTrue(core and mapping)
-
-    def test_frozen_refusals_keep_owned_and_copy_contracts_distinct(self):
-        for case in json.loads((HERE / 'cases.json').read_text())['rejected']:
-            if case['id'] in ('public-outcome-input', 'four-copy-fields', 'nested-outcome'):
-                checked = check(case['source'])
-                for calls in ('inline', 'shared'):
-                    export(checked, 'run', calls=calls)
-                continue
-            with self.subTest(case=case['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    check(case['source'])
-                code = case['diagnostic']
-                if case['id'] in ('wide-owned-outcome', 'second-owned-error-field'):
-                    code = 'S_RESOURCE'  # H has no matching close procedure.
-                self.assertEqual(caught.exception.code, code)
-
-    def test_private_wide_input_inference_is_order_independent(self):
-        source = (HERE / 'program.vive').read_text()
-        for text in (source, reverse_functions(source)):
-            checked = check(text)
-            for name in ('forward', 'replace'):
-                self.assertEqual(checked.functions[name]['parameters'][0], ['report', 'Report'])
-
-    def test_public_api_keeps_third_nominal_field_and_changes_on_reorder(self):
-        source = (HERE / 'program.vive').read_text()
-        original = check(source).api('run')
-        self.assertEqual(original['sums']['Report'][-1], ['All', ['Op', 'First', 'Second']])
-        changed = source.replace('All(Op,First,Second)', 'All(Op,Second,First)').replace('All(error,a,b)', 'All(error,b,a)').replace('All(error,first,second)', 'All(error,second,first)').replace('All(0,1,Second(value))', 'All(0,Second(value),1)').replace('All(_,_,b)', 'All(_,b,_)')
-        self.assertNotEqual(original['fingerprint'], check(changed).api('run')['fingerprint'])
+from surface.tests.fixtures.word_observers import CORE, check_words, run
+from surface.tests.three_cause_cases import CLIENT, SOURCE, cases, changes
+from surface.tools.native_frontend import Diagnostic, request
 
 
-if __name__ == '__main__':
+class ThreeCauses(unittest.TestCase):
+    def test_all_combinations_snapshots_and_scalar_projection(self):
+        check_words(CLIENT, cases())
+        with tempfile.TemporaryDirectory() as directory:
+            for client, rows in changes(Path(directory)):
+                check_words(client, rows)
+
+    def test_three_equal_ranges_still_name_distinct_roles(self):
+        descriptions = json.loads(run(CORE / ".lake/build/bin/declarations", "--within", SOURCE))
+        report = next(n for n in descriptions["nominals"] if n["name"] == "Report")
+        all_causes = next(a for a in report["alternatives"] if a["name"] == "All")
+        self.assertEqual([ty["name"] for ty in all_causes["payload"]], ["Op", "First", "Second"])
+
+    def test_the_third_cause_is_checked_at_construction_and_selection(self):
+        source = SOURCE.read_text()
+        for old, new, reason in [
+            ("return All(op, a, b)", "return All(op, a, a)", "expects Second"),
+            ("return All(op, a, b)", "return All(op, a)", "expects 3 fields"),
+            ("All(_, _, b) =>", "All(_, b) =>", "binding for each field"),
+            ("All(_, _, b) =>", "All(_, b, b) =>", "duplicate local"),
+            ("All(0, 1, Second(value))", "All(0, 1, 4)", "outside range"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request("check", path=SOURCE, source=source.replace(old, new))
+
+
+if __name__ == "__main__":
     unittest.main()

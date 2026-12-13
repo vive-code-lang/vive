@@ -1,38 +1,29 @@
-# Three ordinary causes
+# Keep three causes in one report
 
-Frozen source and literal expected behavior for a copyable three-field outcome.
-The operation and two finalization Results are values: this fixture does not
-acquire resources or establish two-owner support. All eight success/refusal
-combinations preserve every selected cause, including zero. Inactive payload
-words must be zero; this is not an absent-code sentinel.
-
-The 32 inputs cover all combinations, private value snapshots/inference,
-replacement by a narrower alternative, a third-field conversion trap and scalar
-projection. Ten refusals preserve nominal contracts, pattern arity, constant
-bounds, the two-field owned-outcome limit and the exclusions for nested/public
-outcome inputs. Four copy fields remain outside this bounded development slice.
-
-Both call strategies need actual Core admission/reference/native replay. The
-original two-field corpus stays unchanged; its previous three-field declaration
-refusal will be recorded as a specific promotion. An admitted swap of fields two
-and three must fail the literal behavior oracle. Clang and GCC each pass 68 reference /204 native observations, ten refusals,
-two admitted mutations (swapped causes and removed third-field guards), and two
-standalone execution traces. The extra four reference cases replay private
-copying with reversed function order. [Full records](../../../../docs/spec/results/surface-three-causes.json)
-keep both the original tool base and a separate rebuilt-tool replay at `3e20636`
-after D26 integration; the record checker rejects changed values,
-missing coverage and fake mutation/refusal claims. 94 earlier emissions and maps
-are identical to the preceding implementation; that is source comparison, not a
-new native replay of the older programs.
+The [example](program.vive) combines the stored result of an operation
+with the stored results of two cleanup calls. Each failure has its own
+nominal domain. The three domains have the same range and a legitimate
+cause can be 0. The selected alternative identifies which failures
+occurred.
 
 ```sh
-python3 surface/tests/structured/three-causes/replay.py \
-  --lake /path/to/pinned/lake --cc clang --core-tools-built-from BUILD_COMMIT \
-  --artifacts /tmp/vive-three-causes --report /tmp/vive-three-causes.json
+./vive run surface/tests/structured/three-causes/program.vive run 7 0 2 3
+python3 -m unittest surface.tests.component.test_three_causes
+CC=gcc python3 -m surface.tests.three_cause_cases
 ```
 
-The minimum 2x agent-efficiency gate remains open. This fixture qualifies value
-expressiveness, not an owner-count, compile-speed or binary-size improvement.
+The example returns `All(0,2,3)`. The [observer](observer.vive)
+encodes the alternative and ordered payload as four words, writing zero
+for positions the selected case does not use. `projected` returns just
+the second cleanup cause.
 
-Read [the obligation plan](../../../authoring/resources/obligations.md) for why
-value representation and cleanup liveness are separate work.
+The replay checks all 32 [original rows](cases.json). Two additional
+controls exchange the cleanup outputs and widen the last cause's
+domain. Both changes alter the recorded behavior. Reference checks
+status, values, faults and remaining elements. C checks an output
+pointer and a returned struct at O0, O2 and with sanitizers. This
+scalar fixture models no resource acquisitions.
+
+The [draft packet](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/structured/three-causes)
+records earlier limits on field count, owning outcomes and public
+parameters. The current tests retain nominal, arity and range errors.
