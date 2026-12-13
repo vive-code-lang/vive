@@ -1,10 +1,12 @@
 # Mutable deque visits
 
-From `core/`, run `python3 bench/deque-mut/check.py "$PWD" /tmp/vive-deque-mut` for mutable traversal. The separate `check_runs.py` runner covers the paired physical-run receiver described below.
+From `core/`, run `python3 bench/deque-mut/check.py "$PWD" /tmp/vive-deque-mut` for mutable traversal. The separate `check_runs.py` runner covers the paired physical-run receiver described below. Both use the [same ticket replacement and settlement code](visits.vive).
 
 `deque_iter_mut` visits the whole ring. `deque_range_mut` accepts a half-open range in logical deque order. The cursor owns the deque until it closes. Either end can return the next resident together with a visit. Returning that resident or its replacement through `deque_iter_mut_put` restores the cursor. A caller can stop early and recover the deque. Rust 1.88 permits several disjoint mutable references to remain live at once. Vive requires one outstanding visit to finish before the next begins. [Checked implementation](../../std/deque_iter_mut.vive) · [Rust comparison](stock.rs)
 
 The public compiler at `a2a2968b` checked source `6b51f0f7`. Optimized and fatal-sanitizer programs matched Rust across 2,370 histories with 24,930 original resident allocations. These included 960 invalid ranges, 1,197 replacements and 2,565 in-place edits. There were 75 physically refused setup allocations and 96 refused replacements. A refused replacement restored its original slot and retained earlier edits. Reference matched 71 ordinary and 30 denied cases. The checker and native exporter rejected discarding an open visit, using the moved cursor for a second visit and opening a cursor while the deque had a shared loan. [Ownership receiver](check.py) · [Malformed clients](rejected)
+
+The [cursor](measure.vive) and [paired-run](measure_runs.vive) measurements use [shared preparation and folding](words.vive). The profiler trusts this module for the [Callgrind marker](marker.c) and counts only opening, editing and closing the cursor or pair.
 
 At source `05b9d9cd`, the same public issuer measured cursor construction, edits and close with Callgrind. A forward walk over 65,536 words used 1,703,959 instructions versus Rust’s 917,551. A backward walk used 1,769,498 versus 1,179,700. Alternating ends took 1,900,572 versus 1,409,066. Across a wrapped interior of 32,768 words, alternating ends took 950,306 versus 540,723. These counts exclude construction of the ring and the final digest. All 12 pairs agreed on the digest. [Measured workloads](profile.py)
 

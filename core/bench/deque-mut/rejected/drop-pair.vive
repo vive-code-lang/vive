@@ -1,6 +1,4 @@
 import std.deque_mut_slices (DequeMutSlices)
 
-proc wrong in pair:DequeMutSlices<word> ok - err -
+fn wrong take pair:DequeMutSlices<word>
   drop pair
-  return ok
-end

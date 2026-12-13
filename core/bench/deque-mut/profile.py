@@ -30,7 +30,7 @@ def profile(issuer, out, paired=False):
         metric='Callgrind instructions inside cursor open, visit, edit and close'
     src=HERE/(base+'.vive')
     unit=out/'walk.c'
-    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',src,entry,symbol,'--trust-foreign-module',src]))
+    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',src,entry,symbol,'--trust-foreign-module',HERE/'words.vive']))
     for name,source in [('walk',unit),('marker',HERE/'marker.c')]:
         run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',issuer/'runtime','-c',source,'-o',out/(name+'.o')])
     run(['ar','rcs',out/'libwalk.a',out/'walk.o',out/'marker.o'])

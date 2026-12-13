@@ -1,9 +1,7 @@
 import std.deque_mut_slices (DequeMutSliceVisit)
 import std.deque_storage (DequeEntry)
 
-proc wrong in held:DequeMutSliceVisit<word> ok = err =
-  locals entry:DequeEntry<word> first:word second:word
+fn wrong edit held:DequeMutSliceVisit<word>
+  let entry:DequeEntry<word>, first second:word
   unpack held entry first second
   pack held entry second first
-  return ok
-end

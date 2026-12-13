@@ -1,6 +1,4 @@
 import std.deque_iter_mut (DequeIterMutVisit)
 
-proc discard in held:DequeIterMutVisit<owner> ok - err -
+fn discard take held:DequeIterMutVisit<owner>
   drop held
-  return ok
-end

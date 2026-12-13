@@ -1,11 +1,6 @@
 import std.deque_iter_mut (DequeIterMut, DequeIterMutVisit, deque_iter_mut_next, deque_iter_mut_next_back)
 
-proc reuse in iter:DequeIterMut<owner> ok = err =
-  locals held:DequeIterMutVisit<owner> item:owner other:DequeIterMutVisit<owner> second:owner
-  call deque_iter_mut_next<owner> iter held item else empty
-  call deque_iter_mut_next_back<owner> iter other second -> lost lost
-lost:
-  fault
-empty:
-  return err
-end
+fn reuse edit iter:DequeIterMut<owner>
+  held, item := deque_iter_mut_next(move iter)?
+  other, second := deque_iter_mut_next_back(move iter)?
+  fail

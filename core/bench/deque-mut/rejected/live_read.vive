@@ -1,10 +1,7 @@
 import std.deque_iter_mut (DequeIterMut, deque_iter_mut)
 import std.deque_storage (Deque)
 
-proc live_read in deq:Deque<word> ok = err =
-  locals loan:ref<Deque<word>> iter:DequeIterMut<word>
-  ref.local loan deq
-  call deque_iter_mut<word> deq iter ?
-  drop loan
-  fault
-end
+fn live_read take deq:Deque<word> ! deq
+  using view := &deq
+  iter := deque_iter_mut(move deq)?
+  fail
