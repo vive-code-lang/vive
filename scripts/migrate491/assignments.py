@@ -1,5 +1,6 @@
 """Preserve draft procedure slots across lexical bindings and jumps."""
 from collections import defaultdict
+from textwrap import indent
 
 
 def _private_key(name, caller):
@@ -207,9 +208,19 @@ def rewrite(src, embedded):
     calls = {src.position(offset)[0] for offset, _ in src.trace("tuple_calls")}
     groups = defaultdict(set)
     locations = defaultdict(set)
+    shadows = defaultdict(set)
+    body_ends = {}
+    for pos, (name, (nested, (file, last))) in src.trace("slot_shadow"):
+        header = src.position(pos)[0]
+        shadows[header].add(name)
+        if not nested:
+            _, line, column = src.authored(file, *last)
+            body_ends[header] = src.offset(line, column)
     for header, line, name, ty, shared in _assignments(src, rows):
         if header in embedded:
             continue
+        if name in shadows[header]:
+            line = header
         groups[header, line].add((name, ty, shared))
         locations[header, name].add(line)
 
@@ -248,6 +259,19 @@ def rewrite(src, embedded):
                 vacant[start][name] = ty
             elif declared[header, name] != ty:
                 src.review(start.start, f"specializations disagree on the type of {name}")
+
+    # Give the procedure-wide slot and the later outermost lexical binding
+    # distinct scopes. Reads in the new initializer still see the old slot.
+    for header, end in body_ends.items():
+        if any((header, name) in declared for name in shadows[header]):
+            start = _body_start(rows, header)
+            begin = src.offset(start.line)
+            pad = src.text[begin:start.start]
+
+            def scope(render, begin=begin, end=end, pad=pad):
+                return pad + "scope\n" + indent(render(begin, end), "  ")
+
+            src.replace(begin, end, scope)
 
     for start, slots in vacant.items():
         types = defaultdict(list)

@@ -7,9 +7,17 @@
  import Vive.Source.Call
  import Vive.Surface.Frame.State
  
-@@ -196,9 +198,41 @@
+@@ -196,9 +198,49 @@
      scope := s.scope.insert name.text
      cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
++  let st ← get
++  if st.cursor.procedureNames.contains name.text && !privateName name.text then
++    let head := st.logical.get!.declaration
++    let owner := Lean.toJson (st.cursor.path,head.number,head.column)
++    let stop := st.cursor.tokens.back!
++    let shadow := Lean.toJson (name.text,st.nested,st.cursor.path,stop.line,stop.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "slot_shadow",owner,shadow]).compress)
++    pure ()
  
 +private def noteAssignment (n : Token) (place ty : String) (lexical : Bool) : Compile Unit := do
 +  let s ← get
@@ -49,7 +57,7 @@
    localSlot n ty source
    if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
    return n
-@@ -212,6 +246,7 @@
+@@ -212,6 +254,7 @@
      private name receives fresh storage, like a block-local shadow. -/
  def implicitLocal (n : Token) (dst ty : String) : Compile String := do
    let place ← if privateName n.text then fresh else pure dst

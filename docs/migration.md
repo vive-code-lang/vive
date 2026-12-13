@@ -139,7 +139,7 @@ derive `copy` or `forget`.
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
 | [Labels or semicolons joined statements on one line](../tests/migration/bindings.vive491) | End each label at the colon. Put each statement on its own line at the same indentation. |
-| A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
+| A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. If a new binding shadows the slot in the function body, the patch puts the body under `scope`. Its initializer can still read the previous value. |
 | An indexed name distinguished a pair of comparisons from a generic call | Attach type arguments to the callee, as in `pick<u16[2],word>(rows,n)`. Put a space before `<` in `both(n < rows[0], n > (1))`. |
 | [An inline condition selected a whole tuple](../tests/migration/tuple_choices.vive491) | A Boolean `match` selects the row. A call tested by `if try` or `if !try` keeps a separate assignment on each exit. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
