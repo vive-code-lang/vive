@@ -1,75 +1,66 @@
-"""Source custody holdouts over independent checked-declaration shapes."""
-import json
+"""Checked owner exits backed by the independent file policy histories."""
+from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check as check_source
-from surface.tests.fixtures.providers import owner_interface as interface, OWNED as HERE, OWNER_PREFIX as PREFIX
+from surface.tests.fixtures.word_observers import check_words
+from surface.tests.resources.owned.observe import HERE, PROGRAM, modeled
+from surface.tools.native_frontend import Diagnostic, request
 
 
-def check(source, data=None):
-    return check_source(source, Provider(HERE/'library.vive',data or interface()))
+def check(source):
+    request('check', path=HERE / 'policy.vive', source=source)
+
+
+def while_live(statement):
+    return PROGRAM.replace('  if mapping return', f'  {statement}\n  if mapping return')
 
 
 class Owned(unittest.TestCase):
-    def test_frozen_source_refusals(self):
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            if case['id'] == 'owner-loop':
-                continue  # Historical unsupported case is explicitly promoted below.
-            with self.subTest(case=case['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    check(case['source'])
-                code = 'S_VISIBILITY' if case['id'] in {'owner-public-parameter', 'owner-return'} else case['diagnostic']
-                self.assertEqual(caught.exception.code, code)
+    def test_refusals_and_cleanup_reports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for path, rows in modeled(Path(directory)):
+                check_words(path, rows)
 
-    def test_historical_empty_owner_loop_is_now_admitted(self):
-        case = next(c for c in json.loads((HERE/'rejections.json').read_text())['cases']
-                    if c['id'] == 'owner-loop')
-        check(case['source'])  # Preserve the exact old source and historical refusal record.
+    def test_a_branch_may_close_a_second_owner_or_keep_the_first_in_a_loop(self):
+        check(while_live('''if try invoke host.open_resource(extra, extra_code)
+    invoke host.finish_resource(extra, done) either
+  more := mapping
+  while more
+    more = false'''))
+
+    def test_neither_exit_can_drop_or_duplicate_an_owner(self):
+        for statement, reason in [
+            ('if mapping return Ok(value)', 'must be vacant'),
+            ('narrowed := small(value)?', 'must be vacant'),
+            ('other := owner', 'does not permit copying'),
+            ('owner = 0', 'found ExitResource'),
+            ('raw := owner.handle', 'private to its module'),
+            ('invoke host.finish_resource(owner, first) either', 'not definitely live'),
+            ('invoke host.open_resource(extra, extra_code) either', 'vacant on another'),
+        ]:
+            with self.subTest(statement=statement), self.assertRaisesRegex(Diagnostic, reason):
+                check(while_live(statement))
 
     def test_short_circuit_cannot_hide_consumption(self):
-        source = PREFIX + '''pub run()->Result[Done,Code]{
-          match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{
-            closed := false && close_owner(h)? == 0;
-            return Ok(0);
-          }} }'''
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual(caught.exception.code,'S_RESOURCE')
-        self.assertIn('short-circuit',str(caught.exception))
+        program = while_live('closed := mapping && consume(move owner)?') + '''
+fn consume(take owner:ExitResource):bool
+  invoke host.finish_resource(owner, ignored) either
+  return true
+'''
+        with self.assertRaisesRegex(Diagnostic, 'vacant on another'):
+            check(program)
 
-    def test_assignment_cannot_replace_an_owner(self):
-        source = PREFIX + '''pub run()->Result[Done,Code]{match open_owner(){
-          Err(e)=>{return Err(e);} Ok(h)=>{h=0;return close_owner(h);}}}'''
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual(caught.exception.code,'S_RESOURCE')
+    def test_retained_and_consumed_owners_are_distinct(self):
+        for old, new, reason in [
+            ('owner: move owner', 'owner: owner', "Pass 'move owner'"),
+            ('read(edit owner)?', 'read(move owner)?', "Pass 'edit owner'"),
+            ('host.finish_resource(owner, ignored)', 'host.read_resource(owner, ignored)',
+             'vacant on another'),
+        ]:
+            with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):
+                check(PROGRAM.replace(old, new))
 
-    def test_closed_branch_can_return_while_other_branch_retains(self):
-        check(PREFIX + '''pub run(flag:Bool)->Result[Done,Code]{
-          match open_owner(){Err(e)=>{return Err(e);} Ok(h)=>{
-            if flag { return close_owner(h); }
-            return close_owner(h);
-          }} }''')
-
-    def test_opaque_record_flag_is_not_disposal_permission(self):
-        data = interface(); data['nominals'][0]['resource'] = False
-        check((HERE/'program.vive').read_text(),data)
-        data['nominals'][0]['constructible'] = True
-        with self.assertRaises(Diagnostic) as caught:
-            check((HERE/'program.vive').read_text(),data)
-        self.assertEqual(caught.exception.code,'S_LIBRARY')
-
-    def test_refusing_finalizer_is_not_total_consumption(self):
-        data = interface(); data['procedures'][2]['formals'][0]['err'] = True
-        with self.assertRaises(Diagnostic) as caught:
-            check((HERE/'program.vive').read_text(),data)
-        self.assertEqual(caught.exception.code,'S_LIBRARY')
-
-    def test_finalizer_is_selected_explicitly(self):
-        source = (HERE/'program.vive').read_text().replace('using close_owner;','using read_owner;')
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual(caught.exception.code,'S_RESOURCE')
 
 if __name__ == '__main__':
     unittest.main()

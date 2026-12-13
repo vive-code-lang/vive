@@ -1,20 +1,29 @@
-# One opaque owner, explicit ordinary finalization
+# Settle an acquired file on each exit
 
-In the [direct client](direct.vive), `resource ExitResource using close_owner;` selects the finalizer for modeled traps. Follow `run` from `open_owner` to `close_owner`. Acquisition refusal creates no cleanup obligation. After acquisition, `read_owner(edit …)` leaves the handle live and `close_owner(take …)` consumes it on either ordinary exit. The client chooses how to report an operation error together with a close error. On a trap, lowering must finalize the live handle exactly once and leave the caller's outputs untouched. [Owner rule](../../../spec/SPEC.md#s-owner-001)
+In [policy.vive](policy.vive), `run` acquires the opaque file from the
+[provider](../exit-policy-foreign.vive). If `read(edit owner)` refuses,
+`on fail` still has the file and closes it. `finish(move owner, work)`
+consumes it and can report either error or both. The `argument` entry
+narrows a later argument while the caller still holds the file. The
+`mapped` entry passes the input scalars in reverse order around the owner.
 
-## Reproduce
-
-Run from the repository root after `./dev build`. For a change to how Surface matches its owner parameter to the provider's nominal type and exit slots, run the focused [binding tests](../../component/test_owner_bindings.py). To inspect the generated client, emit it and run Core's checker.
+From the repository root after `./dev build`, run
 
 ```sh
-python3 -m unittest surface.tests.component.test_owner_bindings
-out=$(mktemp -d)
-./surface/vive emit-core-export surface/tests/resources/owned/direct.vive --entry run \
-  --core-library surface/tests/resources/exit-policy-foreign.vive --output "$out/owner.vive"
-core/.lake/build/bin/vive check "$out/owner.vive"
+python3 -m unittest surface.tests.component.test_owned
+python3 -m surface.tests.resources.owned.observe
 ```
 
-The checker validates the generated procedures. To observe read and close events independently, run the [handwritten Core control](../README.md#early-returns-and-modeled-traps) with the same [thirteen inputs](../exit-policy.json). Compare the [forwarding client](program.vive) and [wrapper library](library.vive) when investigating parameter order. The direct binding finds an owner by nominal type and custody mode, while scalar inputs bind by name.
+The replay reads the original [13 policy cases](../exit-policy.json),
+[eight later holdouts](holdouts.json) and [five mapping cases](mapping-cases.json).
+Reference uses the [finite provider](../exit_policy_model.py) to compare
+published words, faults and retained elements. The [C actor](../exit-policy-adapter.c)
+observes the real open, read and close events, live files, finalization
+counts and untouched outputs on refusal. A packet marked `trap`
+expects a refused call with no publication. The native replay trusts
+only the declaring provider and runs at O0, O2 and with ASan and UBSan.
+The [handwritten Core control](../README.md#early-returns-and-modeled-traps)
+uses the same actor and first thirteen cases.
 
 ## Original qualification
 
