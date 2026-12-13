@@ -93,17 +93,15 @@ private theorem arithmeticSyntax (valid : Schema g) (h : Headers.ArithmeticPolic
   exact (op.seq suffix_).grant (valid.forms _ arithmeticMode (by simp [named]))
 
 theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application origin fs kind s out t) :
-    Syntax g (ref (invocationName kind (Declared.short kind s))) s t := by
+    Syntax g (ref (useName kind)) s t := by
   obtain ⟨⟨tag,id⟩,_,_,_,_,end_,args,tail,_⟩ := h
   have input_ := raw.span (Declared.first_span (kind:=kind))
   have name_ := Syntax.ident (g:=g) (input_.plain _ id)
   have cells := operands valid input_.advance args
-  unfold invocationName
   by_cases p : Declared.requested kind s
   · have head_ : kind = false ∧ (token s).text = "defaults" := by simpa [Declared.requested] using p
     obtain ⟨rfl,start_⟩ := head_
-    simp only [Declared.short,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-    simp only [Declared.introValid,Declared.first,Declared.short,Bool.false_and,Bool.false_eq_true,false_or,Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
+    simp only [Declared.introValid,Declared.first,Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
     have mode : Syntax g (.optional (ref "arithmetic-mode")) end_ t := by
       split at tail
       · obtain ⟨_,_,_,rfl⟩ := tail
@@ -115,20 +113,13 @@ theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application 
     exact shape.grant (valid.forms _ _ (by simp [named]))
   · simp only [Declared.Tail,p,↓reduceIte] at tail
     obtain ⟨_,rfl⟩ := tail
-    by_cases q : Declared.short kind s
-    · simp only [q,↓reduceIte]
-      simp only [Declared.first,q,↓reduceIte] at name_ cells
-      have shape : Syntax g templateUse s end_ := name_.seq cells
-      exact shape.grant (valid.forms _ _ (by simp [named]))
-    · simp only [q,↓reduceIte]
-      have keyword := Or.resolve_left tag q
-      simp only [Declared.first,q,Declared.lead,Declared.keyword,p,↓reduceIte] at keyword name_ cells
-      have body : Syntax g templateUse (advance s) end_ := name_.seq cells
-      have shape : Syntax g (use kind) s end_ := by
-        cases kind with
-        | false => exact (Syntax.literal keyword).seq body
-        | true => exact (Syntax.literal keyword).seq (body.grant (valid.forms _ _ (by simp [named])))
-      exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
+    simp only [Declared.introValid,Declared.first,Declared.lead,Declared.keyword,p,↓reduceIte] at tag name_ cells
+    have body : Syntax g templateUse (advance s) end_ := name_.seq cells
+    have shape : Syntax g (use kind) s end_ := by
+      cases kind with
+      | false => exact (Syntax.literal tag).seq body
+      | true => exact (Syntax.literal tag).seq (body.grant (valid.forms _ _ (by simp [named])))
+    exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :
     Derives g vocabulary rule ts.toList.dropLast := by
@@ -151,7 +142,7 @@ theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.De
 
 theorem application_syntax (valid : Schema g) (h : application path text n fs kind = .ok out) :
     ∃ ts, Scanned path text n ts ∧ Whole (UseSpec fs kind) path ts out ∧
-      Derives g vocabulary (ref (invocationName kind (Declared.short kind {path,tokens:=ts}))) ts.toList.dropLast := by
+      Derives g vocabulary (ref (useName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,call,end_⟩ := Declared.application_iff.mp h
   exact ⟨ts,scan,⟨t,call,end_⟩,whole (invocation valid (input scan) call) end_⟩
 
