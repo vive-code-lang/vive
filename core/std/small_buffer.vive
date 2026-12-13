@@ -55,5 +55,5 @@ pub fragment EditSmall syntax cells syntax owner local active kind part
   active := owner.inline
   static for kind part in [1 single, 0 backing]
     if active == kind
-      using cells := edit owner.part[..]
+      using cells := edit owner.{part}[..]
       ..body
