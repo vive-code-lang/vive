@@ -562,6 +562,9 @@ pub fn caller(xs:span, mode start i:word) -> value width:word
   return 10 *% a.len +% b.len
 
 type Part<T> = mutslice<T>
+fn flip(edit two:Part<word>)
+  slice.swap two 0 1 ?
+
 fn visit(edit left:mutslice<word>, edit right:Part<word>, lo hi:word):word
   let seen:word
   if lo < hi
@@ -571,7 +574,7 @@ fn visit(edit left:mutslice<word>, edit right:Part<word>, lo hi:word):word
   else
     invoke span_count(left[..], right[lo..hi], seen)?
   if right.len > 1
-    slice.swap right 0 1 ?
+    flip(edit right[..2])?
   return seen
 
 pub fn caller(cut lo hi:word) -> first last seen:word
@@ -593,6 +596,51 @@ pub fn caller(cut lo hi:word) -> first last seen:word
         for lo, hi in [(0, 4), (2, 1)]:
             assert not fn(2, lo, hi, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed("sourceOwnership", "sourceSlicePair")
+
+    def test_single_child_window(self):
+        # Invalid bounds keep the ticket. An entered refusal consumes it and keeps the edits.
+        text = """type Child = mutslice<word>
+fn turn<T>(edit part:mutslice<T>)
+  slice.reverse part ?
+
+fn flip(edit part:Child, sibling:word[], take ticket:owner)
+  using ticket
+  reverse := fn(edit row:Child)
+    guard sibling[0] == 1
+    turn(edit row)?
+  reverse(edit part[..])?
+  fail
+
+fn visit(left:Child, edit right:Child, size:word)
+  let ticket:owner
+  owner.new ticket 1 ?
+  on fail goto invalid
+  if try flip(edit right[1,size], left[..], move ticket)
+    fail
+  return
+  invalid:
+  drop(ticket)
+  fail
+
+pub fn caller(size:word) -> entered middle last:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 5 ?
+  for i in ..5
+    x := i
+    buffer.put rows x ?
+  turn(edit rows[..2])?
+  if try split.call(visit, rows, 1, size)
+    return 1, rows[2], rows[4]
+  return 0, rows[2], rows[4]
+"""
+        fn = self.export(text, [WORD])
+        assert observe(fn, 3) == (1, 4, 2)
+        assert observe(fn, 2) == (1, 3, 4)
+        assert observe(fn, 0) == (1, 2, 4)
+        for size in (4, 2**64 - 1):
+            assert observe(fn, size) == (0, 2, 4)
+        self.source.write_text(text.replace("left[..]", "right[..]"))
+        self.assert_rejected([VIVE, "check", self.source], "'right' has a live read")
 
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>

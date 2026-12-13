@@ -2,13 +2,13 @@
 import Vive.Compiler.Correspondence.SlicePair.Delegation
 import Vive.Compiler.Correspondence.Whole
 
-/-! Bind a selected adapter to the original two-child declaration,
+/-! Bind a selected adapter to the original child declaration,
     including method selection under its concrete type arguments. -/
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core
 open Slices (Projection)
 
-def kinds := [Kind.split,.splitChild,.ranges,.rangesChild]
+def kinds := [Kind.split,.splitChild,.ranges,.rangesChild,.window,.windowChild]
 def source? : Option Frame.Source → Option (Projection × Kind)
   | some s => do
     let proj ← s.slice?
@@ -23,7 +23,7 @@ structure Origin (s : Projection) (k : Kind) where
   name : String
   handler : Proc
   member : proc ∈ s.source.scope.procs
-  children : (ExclusiveSlices.children proc).length = 2
+  children : (ExclusiveSlices.children proc).length = k.roles
   mapped : s.source.targets[proc.name]? = some (origin,name)
   wrapper : name ++ k.suffix = s.worker.name
   found : s.scope.resolve origin name = .ok handler
@@ -32,7 +32,7 @@ private def origin? (s : Projection) (k : Kind) : Option (Origin s k) :=
   s.source.scope.procs.attach.findSome? fun ⟨proc,mem⟩ =>
     match mapped : s.source.targets[proc.name]? with
     | some (origin,name) =>
-      if h : name ++ k.suffix = s.worker.name ∧ (ExclusiveSlices.children proc).length = 2 then
+      if h : name ++ k.suffix = s.worker.name ∧ (ExclusiveSlices.children proc).length = k.roles then
         match found : s.scope.resolve origin name with
         | .ok target => some ⟨proc,origin,name,target,mem,h.2,mapped,h.1,found⟩
         | _ => none
@@ -41,7 +41,7 @@ private def origin? (s : Projection) (k : Kind) : Option (Origin s k) :=
 
 structure Bound (s : Projection) (k : Kind) (ctx : Selection.Context) (p : Checked) (q : CheckedProc) where
   source : Origin s k
-  selected : Selected k (source.proc.args.length - 2) p q
+  selected : Selected k (source.proc.args.length - k.roles) p q
   instance_ : ProcInstance
   picked : Selection.instanceOf ctx.named q.decl.name = some instance_
   method : ProcInstance
@@ -51,7 +51,7 @@ structure Bound (s : Projection) (k : Kind) (ctx : Selection.Context) (p : Check
 def bindWorker (s : Projection) (k : Kind) (ctx : Selection.Context) (p : Checked) (q : CheckedProc) :
     Result (Bound s k ctx p q) := do
   let some src := origin? s k | throw s!"missing pair declaration at {s.worker.name}"
-  let n := src.proc.args.length - 2
+  let n := src.proc.args.length - k.roles
   let some worker := selected? p q k n | throw s!"different pair adapter at {s.worker.name}"
   match picked : Selection.instanceOf ctx.named q.decl.name with
   | none => throw "missing selected grant"

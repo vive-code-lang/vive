@@ -8,13 +8,16 @@ import Vive.Core.Reference.Library.Adapter.Reader
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference
 
-inductive Kind where | split | splitChild | ranges | rangesChild
+inductive Kind where | split | splitChild | ranges | rangesChild | window | windowChild
   deriving DecidableEq, Repr
 
-def Kind.child : Kind → Bool | .splitChild | .rangesChild => true | _ => false
+def Kind.child : Kind → Bool | .splitChild | .rangesChild | .windowChild => true | _ => false
 def Kind.splitAt : Kind → Bool | .split | .splitChild => true | _ => false
+def Kind.single : Kind → Bool | .window | .windowChild => true | _ => false
+def Kind.roles (k : Kind) := if k.single then 1 else 2
 def Kind.suffix : Kind → String
   | .split => "_split" | .splitChild => "_split_child" | .ranges => "_ranges" | .rangesChild => "_ranges_child"
+  | .window => "_window" | .windowChild => "_window_child"
 
 structure Window where
   first : UInt64
@@ -38,16 +41,21 @@ def Pair.separated (pair : Pair) (parent : Window) :=
 inductive Request where
   | split (cut : UInt64)
   | ranges (a b c d : UInt64)
+  | window (offset count : UInt64)
   deriving DecidableEq, Repr
 
 def Request.allowed (p : Window) : Request → Prop
   | .split cut => cut ≤ p.count
+  | .window a n => a ≤ p.count ∧ n ≤ p.count - a
   | .ranges a b c d => a ≤ b ∧ b ≤ p.count ∧ c ≤ d ∧ d ≤ p.count ∧ (b ≤ c ∨ d ≤ a)
 
 instance : Decidable (Request.allowed p req) := by cases req <;> unfold Request.allowed <;> infer_instance
 
 def Request.windows (p : Window) : Request → Pair
   | .split cut => ⟨⟨p.first,cut⟩,⟨p.first+cut,p.count-cut⟩⟩
+  -- The unused interval is empty at the parent origin. Only the selected
+  -- window's coordinates appear in the one-child handler's arguments.
+  | .window a n => ⟨⟨p.first+a,n⟩,⟨p.first,0⟩⟩
   | .ranges a b c d => ⟨⟨p.first+a,b-a⟩,⟨p.first+c,d-c⟩⟩
 
 def Request.grant (q : Request) (p : Window) := if q.allowed p then some (q.windows p) else none
@@ -56,6 +64,9 @@ def Request.intervals (p : Window) (pair : Pair) : Request → Prop
   | .split cut =>
     pair.left.first.toNat = p.first.toNat ∧ pair.left.end_ = p.first.toNat + cut.toNat ∧
     pair.right.first.toNat = pair.left.end_ ∧ pair.right.end_ = p.end_
+  | .window a n =>
+    pair.left.first.toNat = p.first.toNat + a.toNat ∧ pair.left.end_ = p.first.toNat + a.toNat + n.toNat ∧
+    pair.right.first.toNat = p.first.toNat ∧ pair.right.end_ = p.first.toNat
   | .ranges a b c d =>
     pair.left.first.toNat = p.first.toNat + a.toNat ∧ pair.left.end_ = p.first.toNat + b.toNat ∧
     pair.right.first.toNat = p.first.toNat + c.toNat ∧ pair.right.end_ = p.first.toNat + d.toNat
@@ -72,6 +83,13 @@ theorem Request.exact {p : Window} {req : Request} (room : p.room) (h : req.allo
     have bound := UInt64.le_iff_toNat_le.mp h
     simp only [windows,intervals,Pair.separated,Window.within,Window.apart,Window.end_,
       shift room h,UInt64.toNat_sub_of_le p.count cut h]
+    repeat' constructor <;> try omega
+  | window a n =>
+    obtain ⟨first,count⟩ := h
+    rw [UInt64.le_iff_toNat_le,UInt64.toNat_sub_of_le p.count a first] at count
+    simp only [windows,intervals,Pair.separated,Window.within,Window.apart,Window.end_,
+      shift room first,UInt64.toNat_zero]
+    have bound := UInt64.le_iff_toNat_le.mp first
     repeat' constructor <;> try omega
   | ranges a b c d =>
     obtain ⟨ab,bs,cd,ds,apart⟩ := h
@@ -106,24 +124,29 @@ structure Input where
 
 def Input.owner (x : Input) := Reference.Value.buffer x.capacity x.cells
 def Input.parent (x : Input) (k : Kind) : Window := if k.child then x.child else ⟨0,x.cells.size.toUInt64⟩
-def Input.request (x : Input) (k : Kind) := if k.splitAt then Request.split x.a else .ranges x.a x.b x.c x.d
+def Input.request (x : Input) (k : Kind) :=
+  if k.splitAt then Request.split x.a else if k.single then .window x.a x.b else .ranges x.a x.b x.c x.d
 def Input.valid (x : Input) (k : Kind) := (x.request k).allowed (x.parent k)
 def Input.windows (x : Input) (k : Kind) := (x.request k).windows (x.parent k)
+def Input.coordinates (x : Input) (k : Kind) :=
+  let w := x.windows k
+  if k.single then [w.left.first,w.left.count] else w.args
+
 def Input.direct (x : Input) := {x with child := x.parent .ranges}
 
 def Input.header (x : Input) (k : Kind) :=
   (if k.child then [x.child.first,x.child.count] else []) ++
-    (if k.splitAt then [x.a] else [x.a,x.b,x.c,x.d])
+    (if k.splitAt then [x.a] else if k.single then [x.a,x.b] else [x.a,x.b,x.c,x.d])
 
 def frame (root : Option Reference.Value) (args : List UInt64) (state : Fields) (n : Nat) :=
   (root :: args.map (fun n => some (Reference.Value.word n)) ++ (List.range n).map state).toArray
 
 def Input.args (x : Input) (k : Kind) := frame (some x.owner) (x.header k) x.state
-def Input.invoke (x : Input) (k : Kind) := frame (some x.owner) (x.windows k).args x.state
+def Input.invoke (x : Input) (k : Kind) := frame (some x.owner) (x.coordinates k) x.state
 
-def Kind.width (k : Kind) := (if k.child then 3 else 1) + (if k.splitAt then 1 else 4)
+def Kind.width (k : Kind) := (if k.child then 3 else 1) + (if k.splitAt then 1 else if k.single then 2 else 4)
 
 theorem Input.arity (x : Input) (k : Kind) : (x.args k n).size = k.width + n := by
-  cases k <;> simp [args,frame,header,Kind.width,Kind.child,Kind.splitAt] <;> omega
+  cases k <;> simp [args,frame,header,Kind.width,Kind.child,Kind.splitAt,Kind.single] <;> omega
 
 end Vive.Compiler.Correspondence.SlicePair

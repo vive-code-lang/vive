@@ -234,7 +234,7 @@ private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := non
   if let some edge := edge? then
     if ← c.selectsResident given then
       let (inputs,frame,plan) ← c.prepareResident given none none edge?
-      plan.dispatch edge
+      plan.grant edge
       return (c,inputs,frame,cuts)
   let declared := (← get).newlyDeclared
   let (inputs,next) ← if edge?.isNone then c.taskInputs given cuts

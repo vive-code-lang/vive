@@ -13,10 +13,14 @@ namespace Vive.Compiler.Correspondence.Framed.PairCall
 open Core
 open EditCall (Roles)
 
-def Plan.verb (w : Plan) : Source.Targets.HandlerKind := if w.splitAt then .split else .ranges
+def Plan.verb (w : Plan) : Source.Targets.HandlerKind :=
+  match w.mode with | .split => .split | .ranges => .ranges | .window => .window
 
 def Plan.kind (w : Plan) (r : Roles) : SlicePair.Kind :=
-  if w.splitAt then (if r.child then .splitChild else .split) else (if r.child then .rangesChild else .ranges)
+  match w.mode with
+  | .split => if r.child then .splitChild else .split
+  | .ranges => if r.child then .rangesChild else .ranges
+  | .window => if r.child then .windowChild else .window
 
 def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
   let (name,types) ← s.invocation w.call.target

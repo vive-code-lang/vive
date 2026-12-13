@@ -659,6 +659,15 @@ checks that the first three arguments are the owner and both coordinates
 of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
 keeps the remaining inputs and results in their physical positions.
 
+For `flip(edit right[lo..hi], 1)?`, `sourceFramed` checks the adapter's
+receiver, relative offset, count and remaining operands. The same check
+applies to a window of an owning buffer. The
+[grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
+behind `sourceSlicePair` checks bounds, the exact absolute window,
+callback selection and both replies in the Reference machine. A window
+adapter that drops taken inputs on early refusal is outside this profile.
+Consult the separate `sourceOwnership` result for slot ownership.
+
 For `value := right[i]`, `sourceFramed` checks that the [cell loan](../Vive/Compiler/Correspondence/Framed/Indexed/Cells/Layout.lean)
 uses the view opened with `right`’s bounds after evaluating `i`.
 For `right[i].count += n` it follows the same bounds, saved index and replacement through the

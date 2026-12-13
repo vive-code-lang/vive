@@ -52,25 +52,17 @@ def Input.read (k : Kind) (cap : Nat) (cells : Array Reference.Value) (s : Slots
 private theorem head (input : s[0]! = some (.buffer cap cells)) (h : Header rs d k n) (typed : Composition.Inputs rs d s) :
     let x := Input.read k cap cells s policy mem
     some x.owner :: (x.header k).map (fun w => some (.word w)) = (List.range k.width).map (fun i => s[i]!) := by
-  have words := coordinate_read h typed
-  cases k
-  case split =>
-    change [_,_] = [s[0]!,s[1]!]
-    rw [input,words 1 (by decide) (by decide)]
-    rfl
-  case splitChild =>
-    change [_,_,_,_] = [s[0]!,s[1]!,s[2]!,s[3]!]
-    rw [input,words 1 (by decide) (by decide),words 2 (by decide) (by decide),words 3 (by decide) (by decide)]
-    rfl
-  case ranges =>
-    change [_,_,_,_,_] = [s[0]!,s[1]!,s[2]!,s[3]!,s[4]!]
-    rw [input,words 1 (by decide) (by decide),words 2 (by decide) (by decide),words 3 (by decide) (by decide),words 4 (by decide) (by decide)]
-    rfl
-  case rangesChild =>
-    change [_,_,_,_,_,_,_] = [s[0]!,s[1]!,s[2]!,s[3]!,s[4]!,s[5]!,s[6]!]
-    rw [input,words 1 (by decide) (by decide),words 2 (by decide) (by decide),words 3 (by decide) (by decide),
-      words 4 (by decide) (by decide),words 5 (by decide) (by decide),words 6 (by decide) (by decide)]
-    rfl
+  let x := Input.read k cap cells s policy mem
+  have order : x.header k = (List.range' 1 (k.width-1)).map (number s) := by cases k <;> rfl
+  have positions : List.range k.width = 0 :: List.range' 1 (k.width-1) := by cases k <;> decide
+  change some x.owner :: _ = _
+  rw [positions,List.map_cons,order,List.map_map]
+  rw [input]
+  apply congrArg (List.cons (some x.owner))
+  apply List.map_congr_left
+  intro i mem
+  obtain ⟨j,within,rfl⟩ := List.mem_range'.mp mem
+  exact (coordinate_read h typed _ (by omega) (by omega)).symm
 
 theorem Header.input (h : Header rs d k n) (typed : Composition.Inputs rs d s) (policy : RunPolicy) (mem : Memory) :
     ∃ x : Input, x.policy = policy ∧ x.mem = mem ∧ x.args k n = s := by

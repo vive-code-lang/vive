@@ -3,8 +3,8 @@ import Vive.Core.ExclusiveSlices.Lines
 import Vive.Core.ExclusiveSlices.AdapterBody
 
 /-! A worker replaces its leading children with one owner and two
-    coordinates per child. Pair adapters compute these coordinates
-    from a split point or two disjoint ranges within the parent. -/
+    coordinates per child. Adapters check a window, a split point
+    or two disjoint ranges within the parent. -/
 namespace Vive.Core.ExclusiveSlices
 open AdapterBody
 
@@ -35,6 +35,11 @@ def ChildFrame.worker (f : ChildFrame) (d : Proc) (n : Names) (rows : Array Line
     their order. Each form checks its own bounds before forwarding. -/
 def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm) : Wrapper :=
   let ordinary := d.args.drop (children d).length
+  let early := n.refusal ++ "_bounds"
+  let cleanup := if form matches .child .window | .owner .window then
+    let drops := AdapterBody.drops (Std.HashSet.ofList d.no) ordinary
+    if drops.isEmpty then [] else (drops ++ [op "return" "err"]).modify 0 (·.named early)
+    else []
   let build := fun (params locals : List String) before target coordinates =>
     let head := liveSlot n.root (.buf f.elem) :: params.map fun key => liveSlot key .word
     let args := head ++ ordinary
@@ -42,9 +47,9 @@ def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm)
      yes := outputs d head d.yes, no := outputs d head d.no, requiredReadOnly := d.requiredReadOnlyFor args,
      windows := if form matches .child _ then [⟨1,2⟩] else d.childWindows,
      code := {before, target, args := coordinates ++ ordinary.map (·.name), edge := .otherwise n.refusal,
-              after := [op "return" "ok", (op "return" "err").named n.refusal]} : Wrapper}
+              after := [op "return" "ok", (op "return" "err").named n.refusal] ++ cleanup} : Wrapper}
   let len := op "buffer.len" n.size [n.root]
-  let le := fun a b => (op "le" a [b]).otherwise n.refusal
+  let le := fun a b => (op "le" a [b]).otherwise (if cleanup.isEmpty then n.refusal else early)
   match form with
   | .owner .split =>
     build [n.cut] [n.size,n.right]
@@ -55,6 +60,17 @@ def ChildFrame.wrapper (f : ChildFrame) (d : Proc) (n : Names) (form : PairForm)
     build [n.first,n.count,n.cut] [boundary,n.right]
       [le n.cut n.count, op "add" boundary [n.first,n.cut], op "sub" n.right [n.count,n.cut]]
       f.name [n.root,n.first,n.cut,boundary,n.right]
+  | .owner .window | .child .window =>
+    let a := n.first ++ "_a"
+    let b := n.first ++ "_b"
+    -- Check the count against the remaining length before translating
+    -- the relative offset into an absolute position.
+    let check := fun size => [le a size, op "sub" n.right [size,a], le b n.right]
+    if form matches .owner _ then
+      build [a,b] [n.size,n.right] (len :: check n.size) f.name [n.root,a,b]
+    else
+      build [n.first,n.count,a,b] [n.right,n.cut]
+        (check n.count ++ [op "add" n.cut [n.first,a]]) f.name [n.root,n.cut,b]
   | .owner .ranges | .child .ranges =>
     let a := n.first ++ "_a"
     let b := n.first ++ "_b"

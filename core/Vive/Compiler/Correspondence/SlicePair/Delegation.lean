@@ -70,8 +70,8 @@ structure Selected (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) where
   handler : CheckedProc
   found : p.findProc? name = some handler
   ordinary : handler.decl.nativeLeaf = none
-  arity : handler.decl.args.length = 5+n
-  windows : handler.decl.childWindows.length = 2
+  arity : handler.decl.args.length = 1+2*k.roles+n
+  windows : handler.decl.childWindows.length = k.roles
   correct : ∀ {σ : Type} (oracle : Provider.Oracle σ) (x : Input) host out m final,
     Invocation p q x (x.args k n) oracle host out m final ↔ Behavior p handler x k n oracle host out m final
 
@@ -79,7 +79,7 @@ private def select (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) (name : 
     (found : p.findProc? name = some handler) (ordinary : handler.decl.nativeLeaf = none)
     (ok : ∀ {σ : Type} (oracle : Provider.Oracle σ) (x : Input) host out m final,
       Invocation p q x (x.args k n) oracle host out m final ↔ Behavior p handler x k n oracle host out m final) : Option (Selected k n p q) :=
-  if h : handler.decl.args.length = 5+n ∧ handler.decl.childWindows.length = 2 then some ⟨name,handler,found,ordinary,h.1,h.2,ok⟩ else none
+  if h : handler.decl.args.length = 1+2*k.roles+n ∧ handler.decl.childWindows.length = k.roles then some ⟨name,handler,found,ordinary,h.1,h.2,ok⟩ else none
 
 def selected? (p : Checked) (q : CheckedProc) (k : Kind) (n : Nat) : Option (Selected k n p q) := do
   let w ← worker? p q k n

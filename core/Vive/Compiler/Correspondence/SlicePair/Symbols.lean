@@ -24,17 +24,21 @@ abbrev Template := Adapter.Template Axis Unit
 
 def Kind.params : Kind → List Axis
   | .split => [.lowA]
+  | .window => [.lowA,.highA]
+  | .windowChild => [.base,.count,.lowA,.highA]
   | .splitChild => [.base,.count,.lowA]
   | .ranges => [.lowA,.highA,.lowB,.highB]
   | .rangesChild => [.base,.count,.lowA,.highA,.lowB,.highB]
 
 def Kind.send : Kind → List Number
+  | .window => [.ref .lowA,.ref .highA]
+  | .windowChild => [.ref (.plus .base .lowA),.ref .highA]
   | .split => [.lit 0,.ref .lowA,.ref .lowA,.ref (.minus .size .lowA)]
   | .splitChild => [.ref .base,.ref .lowA,.ref (.plus .base .lowA),.ref (.minus .count .lowA)]
   | .ranges => [.lit 0,.ref .size,.ref .lowA,.ref .highA,.ref .lowB,.ref .highB]
   | .rangesChild => [.ref (.plus .base .lowA),.ref (.minus .highA .lowA),.ref (.plus .base .lowB),.ref (.minus .highB .lowB)]
 
-def Input.send (x : Input) (k : Kind) := if k = .ranges then x.direct.header .rangesChild else (x.windows k).args
+def Input.send (x : Input) (k : Kind) := if k = .ranges then x.direct.header .rangesChild else x.coordinates k
 def Input.dispatch (x : Input) (k : Kind) := frame (some x.owner) (x.send k) x.state
 
 theorem Input.dispatch_invoke (x : Input) (k : Kind) (local_ : k ≠ .ranges) :
@@ -99,7 +103,7 @@ private theorem headers (u : Given) (k : Kind) :
 
 private theorem parameters (u : Given) (k : Kind) : k.send.map (world n u).number = u.x.send k := by
   cases k <;> try rfl
-  simp [Kind.send,Input.send,Input.windows,Input.parent,Input.request,Kind.child,Kind.splitAt,Request.windows,
+  all_goals simp [Kind.send,Input.send,Input.coordinates,Input.windows,Input.parent,Input.request,Kind.child,Kind.splitAt,Kind.single,Request.windows,
     Pair.args,world,Adapter.Env.number,Axis.value]
 
 theorem Given.input (u : Given) : (world n u).slots (k.row n false) = u.x.args k n := by

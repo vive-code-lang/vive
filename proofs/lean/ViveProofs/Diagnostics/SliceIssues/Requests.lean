@@ -20,7 +20,7 @@ def nested (d : Proc) (parent : String) := ∃ c ∈ children d, c.name = parent
 
 def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :=
   ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
-    (op = "ranges.call" ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d line arg msg
+    ((op = "ranges.call" ∨ op = "#window") ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d line arg msg
 
 def forPair (scope : ProcedureScope) :=
   onRequest (fun d => pairOperands? (children d)) (pairRequest scope)

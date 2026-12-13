@@ -47,7 +47,7 @@ open Source.Targets (HandlerKind)
     owner and both windows. Only trailing roles can be forwarded. -/
 abbrev HandlerFields (r : Roles) (w : Plan) (kind : HandlerKind) (decl : Proc) :=
   let roles := w.extra.fields.drop kind.extraBounds
-  let leading := if kind matches .edit then 1 else 5
+  let leading := if kind matches .edit then 1 else 1 + 2 * kind.roles
   w.written.contains ".." → (memberSlots r.layouts decl.origin roles).toOption = some ((decl.args.drop leading).map (·.name))
 
 structure Bound (c : Dispatch p q pc r) (w : Plan) (kind : HandlerKind) (name : String) (decl : Proc) where

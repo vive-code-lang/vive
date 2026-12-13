@@ -184,8 +184,13 @@ pub fn test() -> out:word
   using data:buffer<word> := ..0
   split.call(nested, data, 0, out)?
 """, "quantity", module="main")
+    window = package(work, "window", """import quantity.api as m
+pub fn test():word
+  using data:buffer<word> := ..0
+  return m.quantity(edit data[..])?
+""", "quantity", module="main")
     args = ("run", "--entry", "main.test")
-    assert invoke(caller, *args)["result"] == 7
+    assert invoke(caller, *args)["result"] == invoke(window, *args)["result"] == 7
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
     archive = work / "quantity.vpkg"
@@ -196,9 +201,10 @@ pub fn test() -> out:word
         assert child["mode"] == "edit" and count["default"] == "8"
         offer = invoke(lib, "contract", "--entry", "api.quantity")["api.quantity"]
         assert offer["readOnly"] == [1] and offer["frame"]["logical"]["defaults"] == [["n", 8]]
-    manifest = caller / "vive.toml"
-    manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
-    assert invoke(caller, *args)["result"] == 8
+    for client in (caller, window):
+        manifest = client / "vive.toml"
+        manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
+        assert invoke(client, *args)["result"] == 8
     for lib, name in [(provider, "api.add"), (caller, "main.sum")]:
         assert invoke(lib, "interface")["requires_default_fp"] == [name]
         root, = invoke(lib, "calls", "--entry", name)["roots"]

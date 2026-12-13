@@ -397,6 +397,7 @@ structure InputViews where
   lookup : String → Option String := fun _ => none
 
 def InputViews.slice (v : InputViews) := v.calls.sliceInput false
+def InputViews.child (v : InputViews) := v.calls.sliceInput true
 def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
 
 /-- Open the bounded child before lending a range to the callee. -/
@@ -426,7 +427,9 @@ def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (
     buffer place supplies a window over its initialized elements. -/
 @[inline] def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
   if let .window parent site first count := arg then
-    return .window (← views.childWindow? parent) site first count
+    let full ← views.childWindow? parent
+    guard (!formal.any views.child)
+    return .window full site first count
   let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
   guard (src matches .name .. | .field .. | .index ..)
   guard (formal.any views.slice)

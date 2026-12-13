@@ -134,7 +134,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
 def childEditHint (descriptor := false) : String :=
   "A mutslice window lends a shared slice. " ++ if descriptor then
     "Bind the slice to a local before passing it with 'edit'."
-  else "To edit a range, split the child again with 'split.call'."
+  else "Pass 'edit child[lo..hi]' to a mutslice parameter, or use 'split.call' for two children."
 
 def invalidWindow (site : Site) (parent : String) : Compile α := do
   let ty := (← get).calls.storageType? parent

@@ -137,7 +137,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
   | "call" => appendCall s d raw args
   | "call.isolated" => appendCall s d {raw with isolatedCall := true} args
   | _ =>
-    if ["split.call","ranges.call","edit.call"].contains op then
+    if Source.Targets.storageHandler op then
       let target :: actuals := args | return emit d raw
       let (name,types) ← s.invocation target
       return emit d {raw with content := .text (op :: name :: actuals),resolvedCall := some types}

@@ -290,7 +290,10 @@ private def parameter (scope : PlaceScope)
   let first ← checkpoint arg.term.site
   let ctx ← read
   let selected := arg.window?.bind fun w =>
-    Surface.Frame.Callables.selectedWindow? w.parent <|> (scope.inputViews ctx).childWindow? w.parent
+    Surface.Frame.Callables.selectedWindow? w.parent <|> do
+      let v := scope.inputViews ctx
+      guard (!f.type.any v.child)
+      v.childWindow? w.parent
   let bound ← arg.prepare?
   let windowRoot? := bound.bind fun input => do
     let w ← input.window?
@@ -487,10 +490,11 @@ def siblingCallee (site : Surface.Site) (loans : List Core.Ty) : Read Callee := 
 
 def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
     (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do
-  let projected := actual.toList.zipIdx.filter fun (x,_) =>
-    x.bounds?.isSome && !residents.any (fun r => (r.paths.lookup x.formal).isSome)
-  if projected.isEmpty then return actual
   let calls := (← read).calls
+  let child := Surface.Frame.Callables.InputViews.child {calls}
+  let projected := actual.toList.zipIdx.filter fun (x,i) =>
+    x.bounds?.isSome && !fields[i]!.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome)
+  if projected.isEmpty then return actual
   let mut groups := calls.siblings (projected.map (·.1.actual)) fields fun i _ => actual[i]!.actual
   let mut issued := actual
   for (x,i) in projected do
@@ -603,6 +607,14 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           effect site op [dst,parent,a,n] .propagate
           effect site "drop" [dst]
         effect site "drop" [loan]
+      if (fields.head?.bind (·.type)).any buffers.child then
+        if let some (a,n) := extent? fields.head!.name then
+          let size ← temporary
+          effect site "read.place" [size,actual[0]!.actual,"len"]
+          effect site "le" [a,size] .propagate
+          let room ← temporary
+          effect site "sub" [room,size,a]
+          effect site "le" [n,room] .propagate
       actual ← lend site fields actual residents
     consumes held.reads.toList
     let mut onRefusal := none

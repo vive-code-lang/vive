@@ -27,6 +27,7 @@ The example splits `[10, 20, 30]` at index 1. The left child contains `[10]` and
 
 | To edit | Use | What the visitor receives |
 | --- | --- | --- |
+| One range | `visit(edit data[lo..hi])?` | One leading `mutslice<T>` over the selected residents of a live buffer or child. [Bounds and refusal](../../spec/SPEC.md#editing-and-forwarding-a-mutable-child) |
 | Two halves at a cut | `split.call` | Both children for one synchronous call. A second split measures its cut from the selected child's start. `slice.swap`, `slice_reverse_mut` and rotations operate within that child. [Child operations](../mutable_slice.vive) · [Swap checks](../../bench/typed-slice-loans/lexical/check_swap.py) · [Nested splits and rotation](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation) |
 | An endpoint and the rest | `slice_split_first_mut`, `slice_split_last_mut` | The singleton first, then the remainder. The visitor can exchange values in both. [Owning example](../../bench/typed-slice-loans/lexical/end_exchanges.vive) |
 | Two disjoint ranges or indices | `slice_get_disjoint_mut` and its inclusive and index variants | Exactly two children in request order. Invalid bounds or overlap refuse before the callback runs. [Implementation](../slice_disjoint_mut.vive) · [Checks and costs](../../bench/slice-disjoint/README.md) |

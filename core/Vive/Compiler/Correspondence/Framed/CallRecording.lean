@@ -54,7 +54,7 @@ theorem editor_recorded {op : Operation} {ctx : Context}
 theorem pair_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = PairCall.form splitAt)
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.pairs.toList, p.splitAt = splitAt ∧ p.call.site = site ∧
+    ∃ p ∈ done.program.pairs.toList, p.mode = PairCall.pair splitAt ∧ p.call.site = site ∧
       p.call.op = op ∧ op.handler ctx p.call.handler = .ok p.call.target := by
   rw [perform_run] at run
   have use_ : ((issuePair splitAt ctx site op edge).run ctx).run s = .ok ((),done) := by
@@ -64,7 +64,7 @@ theorem pair_recorded {op : Operation} {ctx : Context}
   obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok use_
   obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
   cases last
-  exact ⟨⟨plan.val,splitAt⟩,by simp,rfl,plan.property⟩
+  exact ⟨⟨plan.val,PairCall.pair splitAt⟩,by simp,rfl,plan.property⟩
 
 theorem repeat_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = "buffer.repeat")

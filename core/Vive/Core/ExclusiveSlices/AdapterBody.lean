@@ -23,6 +23,11 @@ structure Step where
 
 def op (code arg : String) (rest : List String := []) : Step := {code, arg, rest}
 
+/-- An adapter that refuses before entry still owns the handler's taken inputs. -/
+def drops (refused : Std.HashSet String) (inputs : List Slot) : List Step :=
+  inputs.reverse.filterMap fun s =>
+    if s.live && !refused.contains s.name then some (op "drop" s.name) else none
+
 def Step.named (s : Step) (label : String) := {s with label? := some label}
 
 def Step.otherwise (s : Step) (label : String) := {s with rest := s.rest ++ ["else",label]}

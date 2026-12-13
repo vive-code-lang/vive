@@ -32,13 +32,16 @@ def name (word : String) := word.takeWhile (· != '<')
 /-- The store supplies the handler's leading roles. The first coordinate
     is an index, a cut or the start of a pair of ranges. -/
 inductive HandlerKind where
-  | edit | split | ranges
+  | edit | split | ranges | window
 
-def HandlerKind.roles : HandlerKind → Nat | .edit => 1 | _ => 2
-def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | _ => 0
+def HandlerKind.roles : HandlerKind → Nat | .edit | .window => 1 | _ => 2
+def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | .window => 1 | _ => 0
 
 def handlerVerbs : List (String × HandlerKind) :=
   [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
+
+/-- Include the private single-child request emitted for a call window. -/
+def storageHandler (op : String) := op == "#window" || (handlerVerbs.lookup op).isSome
 
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat
@@ -47,7 +50,7 @@ def indices : List String → List Nat
   | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
   | "dispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "with")
   | "taildispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "->")
-  | op :: _ => if Call.direct op || (handlerVerbs.lookup op).isSome then [1] else []
+  | op :: _ => if Call.direct op || storageHandler op then [1] else []
   | [] => []
 
 /-- Consume the next target while reading operands in order. -/

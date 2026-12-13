@@ -10,8 +10,7 @@ private def logicalBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.
   let .ok (.call t xs) := tokens.read ctx Surface.Frame.valueExpression | return false
   let some c ← callee? t xs[0]? | return false
   let inputs ← c.writtenInputs (xs.toList.map term)
-  let expanded := (← liftM (c.arguments inputs)).actuals
-  if ← expanded.anyM residentOperand then
+  if ← c.selectsResident inputs then
     discard <| c.resident inputs none none (some edge)
   else issueFrame c t.toSite inputs edge
   return true

@@ -3814,8 +3814,11 @@ lend a shared slice. For example, `view := right[..]` borrows the whole
 right child. `scan(right[1..3])?` lends its second and third residents.
 It refuses if the child has fewer than three. If a helper edits a
 `T[]` descriptor, bind `part := right[1..3]` and pass `edit part`.
-To edit residents in a smaller range, end the shared loan and split
-`right` again with `split.call`. A cut is relative to the child.
+To edit residents, end any conflicting loan and pass the range to a
+helper with one leading `edit part:mutslice<T>` parameter. For example,
+`turn(edit right[1..3])?` edits the same two residents. A live
+`buffer<T>` can supply the window too. Use `split.call` to lend two
+adjacent children. The coordinates are relative to the parent.
 [Window and swap example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`

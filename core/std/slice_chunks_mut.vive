@@ -43,31 +43,24 @@ static for (kind, value) in [(chunks, 0), (rchunks, 1)]
 fn next_chunk edit bounds:ChunkBounds back -> start size
   with edit bounds as .. count reverse
     guard count != 0
-    size = min(stop -% front, width)
-    if back != 0
-      select.eq size short 0 size short
+    size = width
+    if (back != 0 || count == 1) && short != 0
+      size = short
+      short = 0
     right := reverse ^ back
-    start = stop -% size
-    select.nz start right start front
     if right == 0
+      start = front
       front +%= size
     else
-      stop = start
+      stop -%= size
+      start = stop
     count -%= 1
-    select.nz short back 0 short
-    select.eq short count 0 0 short
-
-fn visit_prefix<P,T>(edit selected:mutslice<T>, suffix:mutslice<T>, edit state)
-  visit_mut_chunk selected state ?
-
-fn visit_tail<P,T> prefix:mutslice<T> edit tail:mutslice<T> edit size state
-  split.call(visit_prefix<P,T>, tail, size, state) ?
 
 pub fn slice_visit_mut_range<P,T> edit data val start size edit state
-  split.call(visit_tail<P,T>, data, start, size, state) ?
+  invoke visit_mut_chunk<P,T> data[start,size] state ?
 
 pub fn slice_visit_mut_child_range<P,T> edit child val start size edit state
-  split.call(visit_tail<P,T>, child, start, size, state) ?
+  invoke visit_mut_chunk<P,T> child[start,size] state ?
 
 fn visit_next_chunk<P,T> edit iter:SliceChunksMut<T> back edit state
   let start size
@@ -112,16 +105,13 @@ namespace slice_chunks
 # The pair is lent in source order. A visitor can update both children.
 pub method visit_mut_chunk_pair<P,T>(first second:mutslice<T> state:P) ok = err =
 
-fn visit_suffix<P,T>(prefix:mutslice<T>, edit selected:mutslice<T>, edit state)
-  visit_mut_chunk selected state ?
-
 namespace slice
   pub fn first_chunk_mut<P,T> edit child val width edit state
-    split.call(visit_prefix<P,T>, child, width, state) ?
+    invoke visit_mut_chunk<P,T> child[..width] state ?
 
   pub fn last_chunk_mut<P,T> edit child val width edit state
     start := child.len - width
-    split.call(visit_suffix<P,T>, child, start, state) ?
+    invoke visit_mut_chunk<P,T> child[start..] state ?
 
   pub fn split_first_chunk_mut<P,T> edit child val width edit state
     split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?

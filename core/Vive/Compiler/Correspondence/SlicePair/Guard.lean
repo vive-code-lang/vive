@@ -22,6 +22,8 @@ def Guard.require_ (a b : Axis) (next : Guard) := Guard.le a b next .refuse
 def Kind.guards : Kind → Guard
   | .split => .require_ .lowA .size .pass
   | .splitChild => .require_ .lowA .count .pass
+  | .window => .require_ .lowA .size (.require_ .highA (.minus .size .lowA) .pass)
+  | .windowChild => .require_ .lowA .count (.require_ .highA (.minus .count .lowA) .pass)
   | .ranges => .pass
   | .rangesChild =>
     .require_ .lowA .highA <| .require_ .lowB .highB <|
@@ -30,7 +32,7 @@ def Kind.guards : Kind → Guard
 
 theorem Kind.accepts (k : Kind) (x : Input) : k.guards.accepts x = true ↔ k = .ranges ∨ x.valid k := by
   cases k <;> simp [guards,Guard.require_,Guard.accepts,Axis.value,Input.valid,Input.parent,Input.request,
-    Request.allowed,child,splitAt,and_left_comm,and_assoc] <;> grind
+    Request.allowed,child,splitAt,single,and_left_comm,and_assoc] <;> grind
 
 theorem Input.delegated (x : Input) : x.direct.valid .rangesChild ↔ x.valid .ranges := by rfl
 

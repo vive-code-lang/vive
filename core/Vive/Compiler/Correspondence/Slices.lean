@@ -60,7 +60,7 @@ def Projection.entry? (p : Projection) (name : String) :=
     for a private identity selected by the lexical reader. -/
 private def Projection.authored (p : Projection) (line : Line) : Line := Id.run do
   let op :: name :: args := line.words | return line
-  unless ["call","edit.call","split.call","ranges.call"].contains op do return line
+  unless op == "call" || Source.Targets.storageHandler op do return line
   if p.source.scope.publics.contains name then return line
   let some d := p.source.scope.linked? name | return line
   let name := d.name.takeWhile (· != '@')

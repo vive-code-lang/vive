@@ -27,7 +27,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   if arg matches .window .. then
     let v := (← get).inputViews
     if (marker == "edit" || (f.type.bind v.calls.storageType?).any Core.Ty.isExclusiveView) &&
-        (v.childWindow? (wireSource arg)).isSome then
+        (v.childWindow? (wireSource arg)).isSome && !f.type.any v.child then
       return ← reject (" " ++ childEditHint (f.type.any v.slice))
   if marker.isEmpty && mode.isEmpty then
     if contract == .read && (arg matches .field ..) then
@@ -86,6 +86,9 @@ private def Destination.expectedType : Destination → Compile (Option String)
 private structure Residents where
   rows : Array ResidentRow := #[]
   windows : ResidentWindows := {}
+  child? : Option (String × String) := none
+
+private def Residents.isEmpty (r : Residents) := r.rows.isEmpty && r.child?.isNone
 
 /-- Split at each subscript. Fields before the first index belong to the
     root. Subsequent fields are relative to the selected element. -/
@@ -149,6 +152,13 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
+  if let some (first,count) := inputs.child? then
+    unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
+      problem t "a child window requires a single edit with no fresh outputs on refusal"
+    -- Only ordinary call syntax emits this private storage request.
+    let supplied : Source.Call := ⟨some actuals,[]⟩
+    let (target,bound) := (← lexicalCall t.text supplied).getD (t.text,supplied)
+    return ["#window",target,actuals.head!,first,count] ++ bound.operands.get!.tail
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
@@ -168,7 +178,12 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
       evidence := evidence.push (f,residents.windows.input (← get).calls f.name ty (c.mode f == .edit))
       continue
     let name := args.get! f.name
-    if let some ty ← placeType name then evidence := evidence.push (f,ty)
+    if let some ty ← placeType name then
+      let mut kind := ty
+      if residents.child?.isSome && evidence.isEmpty then
+        if let some (.buf elem) := (← get).calls.storageType? ty then
+          kind := (Core.Ty.named "mutslice" [elem]).spelling
+      evidence := evidence.push (f,kind)
     else if name.front.isDigit then evidence := evidence.push (f,"word")
   if let some ds := dests then
     for (f,d) in c.successResults.toArray.zip ds do
@@ -188,7 +203,7 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
   let width := windowCount parent "" count true
   let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
-  return (⟨rows,inputs.windows.add c f.name from_ n⟩,next)
+  return ({inputs with rows,windows := inputs.windows.add c f.name from_ n},next)
 
 private def inputOperand (a : Expr) : Expr × String :=
   match a with
@@ -342,7 +357,12 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved
       saved := next
       names := names.insert f.name name
-      windows := windows.insert f.name (lo,n)
+      let child := (← get).inputViews.child
+      if f.type.any child then
+        unless i == 0 && !callee.inputs.tail.any (fun arg => arg.type.any child) do
+          problem t "a window supplies one leading mutslice parameter. Use 'ranges.call' for two children."
+        residents := {residents with child? := some (lo,n)}
+      else windows := windows.insert f.name (lo,n)
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
@@ -408,6 +428,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         emit t.toSite [op,dst,src,a,n,"?"]
         emit t.toSite ["drop",dst]
       emit t.toSite ["drop",loan]
+  if separate then
+    if let some (lo,n) := residents.child? then
+      let size ← freshWord
+      emit t.toSite (Core.FieldProjection.words size (names.get! callee.inputs.head!.name) ["len"])
+      emit t.toSite ["le",lo,size,"?"]
+      let room ← arithmetic (t.toSite.token "-%") size lo
+      emit t.toSite ["le",n,room,"?"]
   if separate && !windows.isEmpty then
     let slots := callee.inputs.map fun f => (f,names.get! f.name)
     let places ← lendArguments t slots (fun _ f => windows[f.name]?)
@@ -525,13 +552,13 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
 
 def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
   let args := frameArguments p.callee.frame.formals p.names p.windows
-  if p.residents.rows.isEmpty then emitCall t.toSite t.text args edge
+  if p.residents.isEmpty then emitCall t.toSite t.text args edge
   else emit t.toSite ((← p.residents.operation t p.callee args) ++ edge.words)
 
 abbrev WorkerFrame := String × List (Source.Formal × String)
 
 def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := false) : Compile WorkerFrame := do
-  unless p.residents.rows.isEmpty do
+  unless p.residents.isEmpty do
     problem t "pass an incoming view to a parallel worker"
   let args := frameArguments p.callee.frame.formals p.names (if deferWindows then {} else p.windows)
   Frame.workerFrame t.toSite t.text p.callee args
@@ -683,7 +710,9 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let some ⟨c, some formals⟩ := known | return ← Observe.group (eval.opaqueFrame target args)
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let separate := cuts?.isNone && ((← peek).text != "?" || !c.retainsOnRefusal)
-  let capture := (cuts?.isSome && formals.any (·.byValue)) || !projections.isEmpty || args.any fun a => match a.value with
+  let single := (args.head?.any fun a => a.value matches .window ..) &&
+    (formals.head?.bind (·.type)).any (← get).inputViews.child
+  let capture := single || (cuts?.isSome && formals.any (·.byValue)) || !projections.isEmpty || args.any fun a => match a.value with
     | .place _ => false
     | .window .. => cuts?.isSome || separate || a.value.edits != 0
     | .resident .. => true
@@ -724,7 +753,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
   | .places args => return .single site (← op args)
   | .prepared c formals p =>
     let actuals := frameArguments formals p.names p.windows
-    let words ← if p.residents.rows.isEmpty then op actuals else do
+    let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
       let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none
@@ -758,7 +787,7 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
         return (.declared (← Frame.workerFrame t.toSite t.text f row) {},{},cuts)
     return (.raw (workerCut t.text row),{},cuts)
   | .prepared f fields p =>
-    unless p.residents.rows.isEmpty do problem t "an indexed edit requires an ordinary call"
+    unless p.residents.isEmpty do problem t "an indexed edit requires an ordinary call"
     let row ← places (frameArguments fields p.names {})
     let frame ← Frame.workerFrame t.toSite t.text f row
     return (.declared frame p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)

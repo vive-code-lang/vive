@@ -83,7 +83,7 @@ theorem Grant.responds (t : Grant w x) (holds : w.preserves) :
       refine ⟨_,t.invokes.mpr ⟨_,_,_,called,?_⟩,sends t y⟩
       exact (t.returns y (pref_of_take _ _ same)).mpr ⟨rfl,rfl,rfl⟩
 
-def Answer.handler (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.windows k).args y.state
+def Answer.handler (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.coordinates k) y.state
 
 abbrev Granted (p : Checked) (handler : CheckedProc) (x : Input) (k : Kind) (n : Nat) (oracle : Provider.Oracle σ) (host : σ) :=
   GrantResult (Invocation p handler x (x.invoke k n) oracle host) (fun y => y.handler x k n) (fun y => y.out x k n)

@@ -211,7 +211,7 @@ def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : C
 def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let plan ← callbackPlan c site op (handlerArgs (if splitAt then .split else .ranges) c site op.range?)
   effect site (PairCall.form splitAt) plan.val.request edge
-  let pair := PairCall.Plan.mk plan.val splitAt
+  let pair := PairCall.Plan.mk plan.val (PairCall.pair splitAt)
   modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}
 
 def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
@@ -245,7 +245,7 @@ def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := 
   op.performIn (← read) site edge
 
 private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
-  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..) | some .span
+  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..) | some .span | some (.named "mutslice" [_])
 
 /-- A byte member opens a full descriptor before the cut. An inline
     array lends storage through an element grant even to a byte formal. -/
@@ -301,7 +301,7 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
 
 def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let some p ← op.frameInputs? site edge | return ← perform site op edge
-  if ← p.inputs.anyM residentOperand then
+  if ← p.callee.selectsResident p.inputs then
     unless op.policy matches .invoke do throw "an indexed edit requires an ordinary call"
     let dest ← p.callee.signature.successResults.mapM fun f => do
       let some key := p.places.lookup f.name | throw "expected a result place"

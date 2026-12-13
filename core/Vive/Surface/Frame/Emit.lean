@@ -96,7 +96,7 @@ def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := 
 
 abbrev captureUse (n : String) (mode : CallMode) := captureAs n mode false
 
-private def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
+def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
   let st ← get
   let closure := st.localCalls[target]?
   let args := binding.operands.getD []

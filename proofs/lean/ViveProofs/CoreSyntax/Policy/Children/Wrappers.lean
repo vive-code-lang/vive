@@ -9,12 +9,13 @@ open Vive.Core ExclusiveSlices
 open Result (bind_ok)
 
 inductive Form where
-  | split | nested | outer | inner
+  | split | nested | outer | inner | window | childWindow
 
 def Form.pc : Form → Nat
   | .split | .nested => 3
   | .outer => 1
   | .inner => 10
+  | .window | .childWindow => 4
 
 def Form.dest (name : String) : Form → String
   | .outer => name ++ "_ranges_child"
@@ -25,6 +26,8 @@ def Form.coordinates (n : Names) : Form → List String
   | .nested => [n.root,n.first,n.cut,n.first++"_end",n.right]
   | .outer => [n.root,"0",n.size,n.first++"_a",n.first++"_b",n.first++"_c",n.first++"_e"]
   | .inner => [n.root,n.cut,n.cut++"_width",n.right,n.right++"_width"]
+  | .window => [n.root,n.first++"_a",n.first++"_b"]
+  | .childWindow => [n.root,n.cut,n.first++"_b"]
 
 def Present (n : Names) (d : Proc) (key : String) (k : Form) (w : Proc) :=
   let args := (d.args.drop (children d).length).map (·.name)
@@ -45,6 +48,8 @@ theorem adapters (ok : lowerProc records scope ids edits n pairs bound src = .ok
     | .child .split => exact ⟨.nested,rfl⟩
     | .owner .ranges => exact ⟨.outer,rfl⟩
     | .child .ranges => exact ⟨.inner,rfl⟩
+    | .owner .window => exact ⟨.window,rfl⟩
+    | .child .window => exact ⟨.childWindow,rfl⟩
 
 def editPC : EditOwner → Nat
   | .buffer | .child | .ownedArray _ => 4

@@ -95,8 +95,7 @@ def residentWrapper (n : Names) (sourceName name : String) (d : Proc)
   let refused := Std.HashSet.ofList d.no
   let exits := fun (mask : Std.HashSet String) =>
     fixed.map (·.name) ++ (extra.filter fun s => mask.contains s.name).map (·.name)
-  let drops := extra.reverse.filterMap fun s =>
-    if s.live && !refused.contains s.name then some (op "drop" s.name) else none
+  let drops := AdapterBody.drops refused extra
   let a := access n item (!drops.isEmpty) kind
   -- The original handler checks the moved resident. Rebase all requests
   -- on extra inputs onto the slots that follow the physical owner.

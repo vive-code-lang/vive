@@ -13,7 +13,8 @@ def prefix_ (r : Roles) (x : Input) := if r.child then
     [x.owner,Reference.Value.word x.child.first,Reference.Value.word x.child.count]
   else [x.owner]
 
-def bounds (w : Plan) (x : Input) := if w.splitAt then [x.a] else [x.a,x.b,x.c,x.d]
+def bounds (w : Plan) (x : Input) :=
+  match w.mode with | .split => [x.a] | .ranges => [x.a,x.b,x.c,x.d] | .window => [x.a,x.b]
 
 structure Presents (w : Plan) (r : Roles) (s : Slots) (x : Input) (n : Nat) : Prop where
   receiver : r.receiver.map (fun i => s[i]!) = (prefix_ r x).map some
@@ -23,7 +24,7 @@ structure Presents (w : Plan) (r : Roles) (s : Slots) (x : Input) (n : Nat) : Pr
 private theorem header (w : Plan) (r : Roles) (x : Input) :
     some x.owner :: (x.header (w.kind r)).map (fun v => some (.word v)) =
       (prefix_ r x).map some ++ (bounds w x).map (fun v => some (.word v)) := by
-  cases h : w.splitAt <;> cases o : r.child <;> simp [Plan.kind,Input.header,SlicePair.Kind.splitAt,SlicePair.Kind.child,h,o,prefix_,bounds]
+  cases h : w.mode <;> cases o : r.child <;> simp [Plan.kind,Input.header,SlicePair.Kind.splitAt,SlicePair.Kind.child,SlicePair.Kind.single,h,o,prefix_,bounds]
 
 private theorem size {b : Bool} (named : EditCall.Owner src plan script q b places) :
     places.length = if b then 3 else 1 := by cases named <;> rfl
@@ -37,11 +38,16 @@ theorem presents {w : Plan} {r : Roles} {x : Input} (origin : Resolved src w p q
     split <;> rfl)
   exact ⟨a,b⟩
 
-theorem Presents.split {w : Plan} {r : Roles} (p : Presents w r s x n) (form : w.splitAt) :
+theorem Presents.split {w : Plan} {r : Roles} (p : Presents w r s x n) (form : w.mode = .split) :
     operand s r.pos = some (.word x.a) ∧ r.state.map (operand s) = (List.range n).map x.state := by
   simpa [bounds,form] using p.operands
 
-theorem Presents.ranges {w : Plan} {r : Roles} (p : Presents w r s x n) (form : w.splitAt = false) :
+theorem Presents.window {w : Plan} {r : Roles} (p : Presents w r s x n) (form : w.mode = .window) :
+    operand s r.pos = some (.word x.a) ∧ r.state.map (operand s) =
+      some (.word x.b) :: (List.range n).map x.state := by
+  simpa [bounds,form] using p.operands
+
+theorem Presents.ranges {w : Plan} {r : Roles} (p : Presents w r s x n) (form : w.mode = .ranges) :
     operand s r.pos = some (.word x.a) ∧ r.state.map (operand s) =
       [some (.word x.b),some (.word x.c),some (.word x.d)] ++ (List.range n).map x.state := by
   simpa [bounds,form] using p.operands

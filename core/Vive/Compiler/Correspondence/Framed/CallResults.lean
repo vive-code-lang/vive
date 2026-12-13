@@ -221,10 +221,11 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   return results.results
 
 private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
-    (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none) :
+    (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none)
+    (verb := "edit.call") :
     Core.Result EditCall.Plan :=
   if h : ∀ x ∈ state, x ≠ ".." then
-    let op : Operation := ⟨.primitive,site.token "edit.call",target :: owner :: slot :: state,none,none,none⟩
+    let op : Operation := ⟨.primitive,site.token verb,target :: owner :: slot :: state,none,none,none⟩
     .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],{},state,.explicit h⟩,{},at_,source⟩
   else .error "unexpanded resident forwarding"
 
@@ -285,6 +286,22 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let declared := (← get).newlyDeclared
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
+  let ctx ← read
+  if (callee.signature.inputs.head?.bind (·.type)).any (args.scope.inputViews ctx).child then
+    let first := args.inputs.head!
+    if let some (a,n) := first.grant?.bind Grant.extent? then
+      let site := callee.written.toSite
+      let hint := (← typeOf first.actual).bind ctx.calls.residentType?
+      let hints := hint.toList.map fun elem => (first.formal,"mutslice<" ++ elem ++ ">")
+      let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
+      let cuts := args.inputs.tail.filterMap fun x => x.bounds?.map (x.formal,·)
+      let state := frame.signature.frame.formals.tail.map fun f => (cuts.lookup f.name).getD (frame.slot f)
+      let key ← checkpoint site
+      let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
+      for (place,mode) in captures do request place mode
+      let suffix := n.saved :: state ++ captures.map Prod.fst
+      let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual a.saved suffix key (verb := "#window"))
+      return (args,frame,plan)
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with
@@ -324,21 +341,29 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
   effect plan.site "edit.call" plan.request edge
   modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
 
+def EditCall.Plan.grant (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
+  unless plan.op.target == "#window" do return ← plan.dispatch edge
+  effect plan.site "#window" plan.request edge
+  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push ⟨plan,.window⟩}}
+
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let (args,frame,plan) ← callee.prepareResident given dest expected edge
   if let some direct := edge then
-    args.dispatch plan.site direct plan.dispatch
+    args.dispatch plan.site direct plan.grant
     return []
-  args.invoke (plan.dispatch .propagate)
+  args.invoke (plan.grant .propagate)
   return (← frame.accepted plan.site args).results
 
 def residentOperand (x : Input) : Read Bool :=
   return x.residentWindow?.isSome || (← x.resident?).isSome
 
-def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool :=
+def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool := do
   let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given
     else ((c.arguments given).toOption.map BoundInputs.actuals).getD given
+  if actuals.head?.any (·.window?.isSome) then
+    let child := Surface.Frame.Callables.InputViews.child {calls := (← read).calls}
+    if (c.signature.inputs.head?.bind (·.type)).any child then return true
   actuals.anyM residentOperand
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))

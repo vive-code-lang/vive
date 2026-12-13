@@ -4295,7 +4295,7 @@ the public slots from zero. If the first parameter is an exclusive child
 and the second is a lock, an effect on the lock names slot 1.
 The worker's private start and count positions are omitted. This
 also applies to a method's private implementation and default.
-Each available split or range form carries the generic obligations
+Each available window, split or range form carries the generic obligations
 of the checked worker it calls. For example, comparing an integer
 parameter against `128` can rule out an `i8` caller of every form.
 
@@ -4362,8 +4362,9 @@ the provider changes the required input from `x` to `y`, the next build
 resolves the call again against `y`, even if both slots have the same type.
 An exclusive-slice function also keeps its public signature in source and
 compiled packages. For example, if `quantity` accepts `edit child:mutslice<word>`
-and `n:word=7`, a caller can write `quantity(edit child)?`. A change to
-the default takes effect on the next build.
+and `n:word=7`, a caller can pass a whole child with `quantity(edit child)?`
+or select a window with `quantity(edit data[lo..hi])?` from a buffer or
+child. A change to the default takes effect on the next build.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the

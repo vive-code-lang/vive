@@ -84,9 +84,9 @@ def forward (get : String → Result Child) (root target : String) (caller calle
   let binding := {inv.binding with operands := some lowered}
   return {line with issuers := #[], content := .invoke {inv with target, binding}, effectLimit}
 
-/-- Both pair operations can lend from the backing owner or a live child. -/
+/-- Each grant can lend from the backing owner or a live child. -/
 inductive PairKind where
-  | split | ranges
+  | split | ranges | window
 
 inductive PairForm where
   | owner (kind : PairKind) | child (kind : PairKind)
@@ -96,6 +96,8 @@ def PairForm.suffix : PairForm → String
   | .child .split => "_split_child"
   | .owner .ranges => "_ranges"
   | .child .ranges => "_ranges_child"
+  | .owner .window => "_window"
+  | .child .window => "_window_child"
 
 /-- Match the opcode and then its operands. Proofs of the rewrite can
     split on the command without enumerating every operand layout. -/
@@ -106,6 +108,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
   | "call" => lowerCall none args
   | "split.call" => lowerCall (some .split) args
   | "ranges.call" => lowerCall (some .ranges) args
+  | "#window" => lowerCall (some .window) args
   | "buffer.repeat" =>
     let dst :: count :: seed :: tail := args | return line
     return {line with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ tail}
@@ -160,6 +163,7 @@ where
     let some kind := pair | forward get n.root (calleeName target internal) d callee line
     let line := {line with issuers := #[]}
     match kind, children callee, args with
+    | .window, [_], parent :: rest@(_ :: _ :: _)
     | .split, [_,_], parent :: rest@(_ :: _)
     | .ranges, [_,_], parent :: rest@(_ :: _ :: _ :: _ :: _) =>
       let (form,inputs) := match spans.find? (·.name == parent) with

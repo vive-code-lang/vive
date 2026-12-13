@@ -19,7 +19,11 @@ theorem Selected.invocation {name : String} (w : Selected k n p q)
 theorem Request.acceptable {pair : Pair} {r : Request} (inside : pair.separated p) (edges : r.intervals p pair) :
     r.allowed p := by
   simp only [Pair.separated,Window.within,Window.apart,Window.end_] at inside
-  cases r <;> simp only [allowed,intervals,Window.end_,UInt64.le_iff_toNat_le] at * <;> omega
+  cases r <;> simp only [allowed,intervals,Window.end_,UInt64.le_iff_toNat_le] at * <;> try omega
+  case window a n =>
+    have h : a ≤ p.count := UInt64.le_iff_toNat_le.mpr (by omega)
+    rw [UInt64.toNat_sub_of_le p.count a h]
+    omega
 
 private theorem Window.eq_ {u v : Window} (start : u.first.toNat = v.first.toNat) (hi : u.end_ = v.end_) : u = v := by
   obtain ⟨i,n⟩ := u

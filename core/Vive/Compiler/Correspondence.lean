@@ -268,7 +268,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Body.Properties.child_assignment","Framed.Indexed.Edits.Child.Dispatch.observed",
         "Framed.Body.Properties.serial_nested","Framed.Indexed.Edits.Nested.Performed.authored","Framed.Indexed.Edits.Nested.Performed.named_result",
         "Framed.Indexed.Edits.Nested.Outcome.accepted","Framed.Indexed.Edits.Nested.Outcome.others","Framed.Indexed.Edits.Nested.Outcome.refused",
-        "Framed.pair_recorded","Framed.Body.Properties.serial_pair","Framed.PairCall.Presents.split","Framed.PairCall.Presents.ranges",
+        "Framed.pair_recorded","Framed.Body.Properties.serial_pair","Framed.PairCall.Presents.split","Framed.PairCall.Presents.ranges","Framed.PairCall.Presents.window",
         "SlicePair.Header.input","SlicePair.Selected.invocation","SlicePair.Request.grant_iff","SlicePair.Input.granted",
         "Framed.editor_recorded","Framed.Body.Properties.serial_editor","Framed.EditCall.Called.prepare","Framed.EditCall.Called.returns",
         "Framed.EditCall.Literals.hoisted_value","ResidentEdit.Header.input","ResidentEdit.Worker.atCall",

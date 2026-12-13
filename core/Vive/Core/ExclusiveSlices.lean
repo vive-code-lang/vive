@@ -1,4 +1,5 @@
 import Vive.Core.SourceScope
+import Vive.Source.Targets
 import Vive.Core.TypeSyntax
 import Vive.Core.ExclusiveSlices.Resident
 import Vive.Core.ExclusiveSlices.ChildFrame
@@ -122,8 +123,8 @@ def PairTargets.includeAll (pairs : PairTargets) (names : List String) : PairTar
 @[inline] def pairOperands? (children : List Slot) (line : Line) : Option (PairKind × String) := do
   let .text (command :: target :: parent :: _) := line.content | none
   let nested := command == "split.call" && children.any (·.name == parent)
-  unless nested || command == "ranges.call" do none
-  return (if nested then .split else .ranges, target)
+  unless nested || (command == "ranges.call" || command == "#window") do none
+  return (if nested then .split else if command == "#window" then .window else .ranges, target)
 
 def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : PairTargets) (key : PairKind × String) :
     Result PairTargets := do
@@ -132,7 +133,7 @@ def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : Pai
   let callee ← scope.resolveAt d.layoutSite line.issuedIn name
   match mode with
   | .split => return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
-  | .ranges => return {targets with ranges := targets.ranges.insert callee.name}
+  | .ranges | .window => return {targets with ranges := targets.ranges.insert callee.name}
 
 def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
   discover procs {} (fun d => pairOperands? (children d)) (pairRequest scope)
@@ -142,9 +143,12 @@ def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List Str
   if (children generic).isEmpty then return []
   return [generic.name, (← scope.resolveBinding b.origin b.target b.targetIssuer?).name]
 
-private def pairForms (nestedSplits ranges : Bool) : List PairForm :=
-  let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []
-  .owner .split :: (if nestedSplits then .child .split :: rest else rest)
+private def pairForms (count : Nat) (nestedSplits ranges : Bool) : List PairForm :=
+  if count == 1 then
+    if ranges then [.owner .window,.child .window] else []
+  else
+    let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []
+    .owner .split :: (if nestedSplits then .child .split :: rest else rest)
 
 /-- A source declaration emits its callable worker first, followed by
     any wrappers needed to adapt split or range arguments. -/
@@ -192,8 +196,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  let forms := if cs.length == 1 then [] else
-    pairForms (pairs.nestedSplits.contains linked.name) (pairs.ranges.contains linked.name)
+  let forms := pairForms cs.length (pairs.nestedSplits.contains linked.name) (pairs.ranges.contains linked.name)
   return ⟨worker, forms.map fun k => (frame.wrapper d n k).install d⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
@@ -216,7 +219,7 @@ def Authored.interfaces (a : Authored) (scope : ProcedureScope)
   a.scope.procs.filterMap fun d => do
     guard (linkable templates d && !(children d).isEmpty)
     let (origin, base) ← a.targets[d.name]?
-    let forms := pairForms (nestedSplits := true) (ranges := true)
+    let forms := pairForms (children d).length (nestedSplits := true) (ranges := true)
     let entries := ("" :: forms.map PairForm.suffix).filterMap fun suffix => do
       let entry ← scope.locals[(origin,base ++ suffix)]?
       return (suffix,entry.name)
@@ -260,7 +263,7 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
 /-- An adapter can use imported children without introducing a local window. -/
 def needsWorker (imported : Bool) (d : Proc) :=
   d.args.any (fun a => (element? a.ty).isSome) || requests (fun op =>
-    op == "buffer.repeat" || op == "edit.call" || (imported && ["split.call","ranges.call"].contains op)) d
+    op == "buffer.repeat" || op == "edit.call" || (imported && Source.Targets.storageHandler op)) d
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
@@ -278,7 +281,14 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
   let pairs ← pairTargets scope p.procs
   let linkedPairs := if packageName.isEmpty then [] else
-    (locals.procs.filter fun d => linkable templates d && (children d).length == 2).map (·.name)
+    locals.procs.filterMap fun d => do
+      guard (linkable templates d)
+      match children d with
+      | [_,_] => return d.name
+      | [_] =>
+        guard (d.args.all fun s => s.live || !d.no.contains s.name)
+        return d.name
+      | _ => none
   let pairs := pairs.includeAll linkedPairs
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
