@@ -30,7 +30,7 @@ pub fn read_one(edit r:Reader) -> value:word
 
 if __name__ == '__main__':
     prove(PACKED, 'duplicate')
-    for name in ('history_read', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
+    for name in ('history_read', 'copy_cell', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)
     prove(SOURCE, 'copy_entry', 'renderedObjects')
     prove(SOURCE, 'shift_entries', 'selectedLink', 'workerSeparation', 'renderedObjects')

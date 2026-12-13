@@ -122,6 +122,12 @@ pub fn advance_row(data:mutbytes) -> result:i32
   rows[1] = 0
   return value
 
+pub fn copy_cell(edit data:mutbytes, i:word):i16
+  cells := project<i16>(data, 0, 2)?
+  tail := cells[i..]
+  cells[0] = tail[0]
+  return cells[0]
+
 pub fn length(data:bytes, offset:word, count:word) -> n:word
   let elements:view<u64>
   view.open elements data offset count ?

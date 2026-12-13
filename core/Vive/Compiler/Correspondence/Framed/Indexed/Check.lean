@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
-import Vive.Compiler.Correspondence.Framed.Indexed.Inputs
+import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 import Vive.Compiler.Correspondence.Framed.Indexed.Code
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Child
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Direct
@@ -59,7 +59,7 @@ private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q
 
 def Certified (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment) :=
   store.kind = "view" → ∃ first rest r, a.indices = first::rest ∧ Receiver.Origin r p q store a ∧
-    ∀ pc, Reached p q a.rhs.ready pc → Applies r p q a first rest pc
+    ∀ pc, Reached p q a.rhs.ready pc → Approach p q a.rhs.ready (Applies r p q a first rest) pc
 
 def check (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment)
     (table : Sites p q) : Result (PLift (Certified store p q a)) := do
@@ -68,7 +68,7 @@ def check (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assig
   | [] => throw "missing typed view index"
   | x::xs =>
     let r ← receiver p q store a
-    let all ← table.each a.rhs.ready _ (probe p q table a x xs r.val)
+    let all ← table.each a.rhs.ready _ (approach p q table a.rhs.ready _ (probe p q table a x xs r.val) q.code.size)
     return ⟨fun _ => ⟨x,xs,r.val,head,r.property,all.down⟩⟩
 
 end Views

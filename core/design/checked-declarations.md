@@ -643,6 +643,13 @@ replaces `i` with `first` after `i := first`, the
 [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) must show
 that the opening uses the captured value on every path to the call.
 
+In [`copy_cell`](../tests/integration/object_views/access.vive),
+`cells[0] = tail[0]` ends the shared loan of `tail` after reading it.
+`sourceFramed` follows the finite sequence of local transfers to the
+[typed store](../Vive/Compiler/Correspondence/Framed/Indexed/Serial.lean).
+On the serial Reference machine the store uses the saved indices and
+updates the receiver after any required loan cleanup.
+
 A call can also edit rows in different stores. In
 [`images`](../tests/integration/objects/packets.vive),
 `pair(edit a[0].left, edit b[index].right, ..)` captures two indices.

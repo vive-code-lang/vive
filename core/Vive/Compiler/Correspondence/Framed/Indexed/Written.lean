@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Run
     current after the right-hand side, including its effects. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference ObjectCodec
-open Frame.Order (Actual Reached Visit)
+open Frame.Order (Visit)
 variable {initial slots : Slots}
 
 namespace Indexed.Views
@@ -85,23 +85,5 @@ theorem Ready.run (h : Ready w p q pc policy initial slots events a row rest r s
   simpa only [prior,position,pos,Except.toOption,Option.getD_some] using result
 
 end Indexed.Views
-
-/-- Every physical prefix aligned with the post-RHS position of a
-    recorded typed-view assignment supplies the matching store code
-    and the ordered, retained values of its original coordinates. -/
-theorem Body.Properties.typed_store {b : Body src ctx graph q} (checked : b.Properties)
-    (plan : readProgram src q.decl.origin = .ok prog) (size : initial.size = q.decl.slots.length)
-    (visit : Actual graph q policy initial pc slots events) :
-    ∃ i, Reached (Frame.Expansion.source b) q i pc ∧ ∀ store ∈ prog.stores.toList, store.kind = "view" →
-      Capture.lookup b.script store.rhsReady = .ok i →
-        ∃ a first rest r seen, Indexed.Views.Ready store (Frame.Expansion.source b) q pc policy initial slots events a first rest r seen := by
-  obtain ⟨i,here,_,h⟩ := checked.assignment_at plan size visit
-  refine ⟨i,here,?_⟩
-  intro store mem type_ at_
-  obtain ⟨a,prepared,code,history⟩ := h store mem
-  obtain ⟨first,rest,r,indices,origin,sites⟩ := code type_
-  obtain ⟨seen,staged⟩ := history at_
-  have same := Except.ok.inj (at_.symm.trans prepared.2.2.1)
-  exact ⟨a,first,rest,r,seen,prepared,indices,⟨_,size,visit.visit⟩,visit.size.trans size,staged,origin,sites pc (same ▸ here)⟩
 
 end Vive.Compiler.Correspondence.Framed
