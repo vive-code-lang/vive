@@ -37,10 +37,10 @@ private def backing : Vive.C.Mapped.Body.Space where
     | _,_ => none
   byte := fun p => ([97,0,98] : List UInt8)[(p-8194).toNat]?
 
-private def logical (ready : Bool) : List Vive.Core.HostInput :=
-  let detail := Vive.Core.HostInput.record "Detail" [.word 42,.boolean ready]
-  let row := Vive.Core.HostInput.record "Row" [.text (String.mk ['a',Char.ofNat 0,'b']),detail,.word (UInt64.ofNat (2^64-7))]
-  [.record "Group" [.slice [row]],.slice [],.text "",.word 0]
+private def logical (names : Vive.Source.Symbols) (ready : Bool) : List Vive.Core.HostInput :=
+  let detail := Vive.Core.HostInput.record names["Detail"]! [.word 42,.boolean ready]
+  let row := Vive.Core.HostInput.record names["Row"]! [.text (String.mk ['a',Char.ofNat 0,'b']),detail,.word (UInt64.ofNat (2^64-7))]
+  [.record names["Group"]! [.slice [row]],.slice [],.text "",.word 0]
 
 run_cmd
   let files ← Vive.Source.load (dir ++ "/members.vive")
@@ -49,7 +49,8 @@ run_cmd
     let checked ← IO.ofExcept (Bodies.certifyFiles files binding "inspect" "vive_inspect" style)
     let code := checked.captured.issued
     let host ← IO.ofExcept (Host.inspect code)
-    let supplied := fun flag => (Host.witness? host backing (heap 1 8192 4112) (logical flag)).isSome
+    let names := (files.names.getD files.texts.head!.1 {}).nominals
+    let supplied := fun flag => (Host.witness? host backing (heap 1 8192 4112) (logical names flag)).isSome
     unless supplied true && !supplied false do throwError "incorrect binding of a nested host value"
     let image := code.result.image
     let header ← Vive.C.RuntimeHeader.read "../../core/runtime"

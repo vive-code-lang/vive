@@ -57,15 +57,19 @@ def document (files : Vive.Source.Files) (name : String) (req : Request) : Resul
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
   input : Checked
   built : Vive.Compiler.fromFiles files = .ok input
+  authored : Binding
+  parsed : Binding.parse spec = .ok authored
   binding : Binding
-  parsed : Binding.parse spec = .ok binding
+  resolved : authored.resolve (files.names.getD files.texts.head!.1 {}).nominals = .ok binding
   issued : Export input name (request symbol style binding)
 
 def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style := false) :
     Result (Files files spec name symbol style) := do
   let ⟨input,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
-  let ⟨binding,parsed⟩ ← Result.attach (Binding.parse spec)
-  return ⟨input,built,binding,parsed,← certify input name (request symbol style binding)⟩
+  let ⟨authored,parsed⟩ ← Result.attach (Binding.parse spec)
+  let names := (files.names.getD files.texts.head!.1 {}).nominals
+  let ⟨binding,resolved⟩ ← Result.attach (authored.resolve names)
+  return ⟨input,built,authored,parsed,binding,resolved,← certify input name (request symbol style binding)⟩
 
 def parse (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
     (hints : Vive.C.Scalar.Helpers) : Option (Wrapper × Vive.C.Views.Helpers) := do
