@@ -88,7 +88,7 @@ namespace byte
     if rows > 1
       guard width <= pitch
     n := min(pattern.len, width)
-    copy(pattern[..n], region)?
+    byte_copy(pattern[..n], region)?
     if n < width
       repeat_prefix(region[..width], n)?
     # Double complete rows on a packed plane. One more row needs just a move.
