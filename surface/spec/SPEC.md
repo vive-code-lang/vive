@@ -257,12 +257,19 @@ Re-exporting a receiver alone leaves its workers out of `functions`.
 
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
-fingerprint. Order within each frame still matters. The API prefers a public
-name for each type. A private alias for an imported type leaves its
-public name unchanged. Selecting an entry limits the query and its
-fingerprint to that entry and the types visible through it. Changing a
-reachable alias target, packed layout or the order of exposed fields or
-cases changes the fingerprint. The response omits each empty collection.
+fingerprint. Order within each frame still matters. The API prefers an
+exported type name. For an unnamed dependency type, it uses the
+declared module or a chain of public re-exports. If neither is
+available, it uses the defining file’s stem or a relative path to
+distinguish files with the same stem. Changing a private import alias
+leaves the API name unchanged. Renaming a file can change a name
+derived from its stem or path.
+
+Selecting an entry limits the query and its fingerprint to that entry
+and the types visible through it. Changing a reachable alias target,
+packed layout or the order of exposed fields or cases changes the
+fingerprint. The response always includes `functions` and omits other
+empty top-level collections.
 
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 

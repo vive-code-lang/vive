@@ -171,12 +171,13 @@ class ContextFormats(unittest.TestCase):
             path = write_files(Path(directory), files)
             reply = context.inspect(path, 'read')
             api = request('api', path=path, entry='read')
-            self.assertEqual(reply['domains'], {'u.Public': {'bounds': [10, 20]}, 'u.Packed': {'storage': 'u16'}})
-            self.assertEqual(reply['domains'], api['domains'])
-            self.assertEqual(reply['nominals'], api['nominals'])
-            hidden, visible = reply['nominals']
-            self.assertEqual((hidden['name'], hidden['constructible'], hidden['fields']), ('u.Hidden', False, []))
-            self.assertEqual([f['ty']['name'] for f in visible['fields']], ['u.Public', 'u.Packed'])
+            for view, module in ((reply, 'u'), (api, 'units')):
+                public, packed = module + '.Public', module + '.Packed'
+                self.assertEqual(view['domains'], {public: {'bounds': [10, 20]}, packed: {'storage': 'u16'}})
+                hidden, visible = view['nominals']
+                self.assertEqual((hidden['name'], hidden['constructible'], hidden['fields']),
+                                 (module + '.Hidden', False, []))
+                self.assertEqual([f['ty']['name'] for f in visible['fields']], [public, packed])
             (path.parent / 'units.vive').write_text(files['units.vive'].replace('token:Secret', 'other:word'))
             self.assertEqual(api, request('api', path=path, entry='read'))
 

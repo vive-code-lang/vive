@@ -201,6 +201,23 @@ pub fn Item_pair<T>(self:&Item, x y:&T) -> out:word !{spawn}
         self.assertEqual(public['nominals'][0]['name'], 'X')
         self.assertNotEqual(public['fingerprint'], original['fingerprint'])
 
+    def test_private_qualifiers_do_not_displace_transitive_api_names(self):
+        files = {'data.vive': 'pub record Item n:word derive copy forget\n'
+                              'pub fn make(n:word):Item => Item(n)',
+                 'mid.vive': 'pub import data (make)'}
+        fields = dict(path='root.vive', files=files, source='pub import mid (make)')
+        public = request('api', **fields)
+        fields['source'] += '\nimport data as a (Item as Q)'
+        self.assertEqual(request('api', **fields), public)
+        row, = request('signature', **fields, entry='make')['signatures']
+        self.assertEqual(row['success'][0]['type'], 'Q')
+
+        fields['source'] = 'pub import mid (make)'
+        files['mid.vive'] = 'import data as old\npub fn make(n:word):old.Item => old.make(n)?'
+        wrapped = request('api', **fields)
+        files['mid.vive'] = files['mid.vive'].replace('old', 'other')
+        self.assertEqual(request('api', **fields), wrapped)
+
     def test_reexported_signatures_distinguish_same_named_hidden_types(self):
         files = {}
         for alias, ty in [('a', 'word'), ('b', 'u8')]:

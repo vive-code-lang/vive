@@ -508,6 +508,11 @@ in `functions`. If a method lookup fails in an imported file, the
 diagnostic uses a type name visible in that file. Check its imports
 when the receiver’s name differs from yours.
 
+With `import units as u`, a public call can return `u.Item`.
+`signature` uses that local spelling. When the file exports no name
+for the type, `api` can show `units.Item`. Changing a private
+qualifier leaves the fingerprint unchanged.
+
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.
 Use `./std/search.vive` to require that file. This also applies to

@@ -5,7 +5,7 @@ import Vive.Source.Paths
 namespace Vive.Source
 
 /-- Display an unambiguous declared module name or the shortest import
-    qualifier chain. In a public view, visit re-exports first. -/
+    qualifier chain. Only re-export qualifiers belong to a public view. -/
 def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols := {})
     (preferExports := false) : Symbols := Id.run do
   let scopes := files.importPlan.scopes
@@ -19,11 +19,11 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
   let mut paths := ({} : Symbols).insert origin ""
   let mut queue := #[origin]
   for i in [:scopes.size] do
-    -- Selected procedure providers have no import qualifier. Traverse
-    -- them after the real lexical paths so those paths keep precedence.
+    -- A lexical view can still need selected procedure providers. A public
+    -- view names all owners left outside the re-export graph directly.
     if i == queue.size then
-      let providers := (files.dependencies.getD origin []).filter (!paths.contains ·)
-      let roots := providers.map fun dep =>
+      let remaining := if preferExports then files.names.keys else files.dependencies.getD origin []
+      let roots := (remaining.filter (!paths.contains ·)).map fun dep =>
         let stem := (System.FilePath.mk dep).fileStem.getD dep ++ "."
         ((declared dep).getD stem,dep)
       for (label,dep) in roots do stems := claim stems label dep
@@ -33,17 +33,16 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
       for (label,dep) in roots.mergeSort (fun a b => a.1 ≤ b.1) do
         if paths.contains dep then continue
         paths := paths.insert dep label
-        if scopes.contains dep then queue := queue.push dep
+        if !preferExports && scopes.contains dep then queue := queue.push dep
     let some file := queue[i]? | break
     if let some name := declared file then stems := claim stems name file
     let qualifiers := (scopes.getD file {}).qualifiers
-    let public_ := if !preferExports || qualifiers.size < 2 then {} else
-      let imports := (files.preambles.getD file {}).items
-      Std.HashSet.ofArray (imports.filterMap fun row => if row.public_ then row.alias else none)
-    let order := fun (a b : String × String) =>
-      if public_.isEmpty || public_.contains a.1 == public_.contains b.1 then decide (a.1 < b.1)
-      else public_.contains a.1
-    for (alias,dep) in qualifiers.toArray.qsort order do
+    let edges := if !preferExports then qualifiers.toArray else
+      (files.preambles.getD file {}).items.filterMap fun row => do
+        guard row.public_
+        let alias ← row.alias
+        return (alias,← qualifiers[alias]?)
+    for (alias,dep) in edges.qsort (fun a b => a.1 < b.1) do
       let path := paths[file]! ++ alias ++ "."
       stems := claim stems path dep
       if paths.contains dep then continue
