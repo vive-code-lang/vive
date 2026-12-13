@@ -63,7 +63,7 @@ def packageSource (names : Definitions) (unit : PackageSources)
     let doc := doc.get
     let resolve := lookup.resolve names
     let key := doc.snapshot.owner?.elim resolve (inModule resolve)
-    return ← directSource doc target (key ∘ doc.snapshot.names.symbol)
+    return ← LogicalSource.find doc target (key ∘ doc.snapshot.names.symbol)
   let some readers := unit.readers? | return none
   (readers.get lookup).read target
 

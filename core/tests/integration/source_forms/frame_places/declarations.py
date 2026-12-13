@@ -162,21 +162,17 @@ end
 
 def generated_exchange(work):
     source = work / 'exchange.vive'
-    source.write_text("""private record Group stamp:word derive forget
-private proc mark in groups:buffer<Group> val x:word ok = err =
-  surface frame {
-    groups[0].stamp = x;
-    return ok;
-  }
-end
+    source.write_text("""record Group stamp:word derive forget
+fn mark(edit groups:buffer<Group>, x:word)
+  groups[0].stamp = x
 
-fn stamped(x:word) -> result:word
+pub fn stamped(x:word) -> result:word
   let groups:buffer<Group>
-  buffer.init groups 1 ?
+  buffer.init(groups,1)?
   on fail drop(groups)
-  row = Group(0)
-  buffer.put groups row ?
-  invoke mark groups x ?
+  row := Group(0)
+  buffer.put(groups,row)?
+  mark(edit groups,x)?
   result = groups[0].stamp
   drop groups
 """)

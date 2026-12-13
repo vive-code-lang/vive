@@ -622,8 +622,7 @@ that width when selecting a lane map.
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision
-from the operands. This also applies to a `proc` with an embedded
-`surface frame` body. The `workers.framed` count includes both bodies
+from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
 In [`next_step`](../tests/integration/integers/kernels.vive),

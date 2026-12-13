@@ -47,8 +47,8 @@ theorem fromSource (ok : Vive.Compiler.fromSource text = .ok g) (format : File.s
   obtain ⟨ds,decl,checked⟩ := Vive.Core.Result.bind_ok ok
   obtain ⟨v,workers⟩ := CoreSyntax.Linked.declarations_prepared decl
   refine ⟨m,ds,read,decl,checked,fun d member kind => ⟨File.procedure_site format read member kind.block,?_⟩⟩
-  have direct_ := (Bool.and_eq_true_iff.mp format).2
-  rw [File.parse_standalone format] at read
+  have direct_ := format
+  rw [Vive.Source.parse] at read
   have fields := CoreSyntax.Linked.procedure_fields direct_ File.Original.none read member kind
   obtain ⟨p,mem,⟨w⟩⟩ := workers m List.mem_cons_self d member kind fields
   exact ⟨⟨v,p,mem,w,fun s => publish checked mem (eligible (w:=w) s)⟩⟩
