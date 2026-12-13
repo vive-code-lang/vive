@@ -3142,11 +3142,10 @@ checked graph. The following procedure reads one word from an application
 record.
 
 ```vive
-host Point value:word
-proc read_point in val point:Point result?:word ok result:word err result:word
-  field result point Point.value
-  return ok
-end
+pub host Point value:word
+
+pub fn read_point(point:Point) -> result:word ! result
+  return point.value
 ```
 
 An indexed host path resolves every segment against the selected public schema. It can traverse multiple host-record slices before a scalar read, text comparison or leading capture. Evaluate each index after its receiver. Failure closes acquired handles in reverse order and settles only duties still live after the failing step. See [host selections](../../surface/spec/SPEC.md#s-library-008).

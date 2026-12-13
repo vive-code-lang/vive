@@ -1,5 +1,4 @@
-host Point value:word
-proc read_point in val point:Point result?:word ok result:word err result:word
-  field result point Point.value
-  return ok
-end
+pub host Point value:word
+
+pub fn read_point(point:Point) -> result:word ! result
+  return point.value

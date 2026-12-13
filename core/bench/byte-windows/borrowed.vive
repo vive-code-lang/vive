@@ -1,4 +1,4 @@
-private proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
+proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
   locals a:word b:word
   set cursor 0
   bytes.len seen left
@@ -8,7 +8,7 @@ private proc pair in left:bytes right:bytes cursor:word seen:word ok = err =
   return ok
 end
 
-proc observe in data:bytes start:word count:word other:word width:word out?:word cursor?:word ok = out cursor err =
+pub proc observe in data:bytes start:word count:word other:word width:word out?:word cursor?:word ok = out cursor err =
   locals seen:word parent:word
   set seen 77
   call pair data[start,count] data[other,width] start seen -> done done
@@ -20,7 +20,7 @@ done:
   return ok
 end
 
-private proc inside in child:bytes offset:word seen:word ok = err =
+proc inside in child:bytes offset:word seen:word ok = err =
   locals zero:word size:word
   bytes.len seen child
   set zero 0
@@ -30,7 +30,7 @@ private proc inside in child:bytes offset:word seen:word ok = err =
   return ok
 end
 
-proc nested_read in data:bytes start:word count:word offset:word out?:word parent?:word ok = out parent err =
+pub proc nested_read in data:bytes start:word count:word offset:word out?:word parent?:word ok = out parent err =
   locals seen:word
   set seen 77
   call inside data[start,count] offset seen -> done done
@@ -40,11 +40,11 @@ done:
   return ok
 end
 
-private table octet u8
+table octet u8
   3 8 13 21 34
 end
 
-private proc match_range in data:bytes pos:word i:word stop:word actual:word expected:word ok = err =
+proc match_range in data:bytes pos:word i:word stop:word actual:word expected:word ok = err =
 again:
   lt i stop else done
   bytes.load actual data pos ?
@@ -58,7 +58,7 @@ done:
   return ok
 end
 
-proc scanned_state in data:bytes pos:word i:word stop:word okword?:word endpos?:word index?:word seen?:word wanted?:word ok = okword endpos index seen wanted err =
+pub proc scanned_state in data:bytes pos:word i:word stop:word okword?:word endpos?:word index?:word seen?:word wanted?:word ok = okword endpos index seen wanted err =
   locals actual:word expected:word
   set actual 117
   set expected 119
@@ -78,7 +78,7 @@ end
 
 # Look up a packed field selected by each row's tag. Missing logical cells
 # are skipped; a physically short tag or field publishes the preceding total.
-proc tagged_rows in tags:bytes records:bytes start:word stop:word cells:word sum?:word next?:word last?:word short?:word ok = sum next last short err =
+pub proc tagged_rows in tags:bytes records:bytes start:word stop:word cells:word sum?:word next?:word last?:word short?:word ok = sum next last short err =
   locals row:word tag:word column:word cell:word offset:word
   set row start
   set sum 0

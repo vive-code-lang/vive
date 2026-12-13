@@ -1,6 +1,6 @@
-import file.vive
+import file (ReadPosition, begin_file, end_file)
 
-proc file_case in allow:word refused:word crash:word out?:word ok = out err =
+pub proc file_case in allow:word refused:word crash:word out?:word ok = out err =
   locals buf:buffer<word> view:slice<word> pos:ReadPosition@view zero:word
   buffer.init buf 1 ?
   slice.open view buf 0 0 else bad_buf

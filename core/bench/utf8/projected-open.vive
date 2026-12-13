@@ -1,6 +1,6 @@
-import raw-view.vive
+import "raw-view.vive" (Utf8Bytes, utf8_bytes, utf8_byte)
 
-proc bad in data:bytes at:word count:word result?:word ok = result err =
+pub proc bad in data:bytes at:word count:word result?:word ok = result err =
   locals view:Utf8Bytes@data prefix:word bad:word zero:word
   call utf8_bytes data[at,count] view prefix bad else invalid
   set zero 0
