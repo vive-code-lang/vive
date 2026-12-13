@@ -1417,32 +1417,33 @@ If you previously opened `job(start limit)`, those names follow each new
 value. An empty loop leaves `job` unchanged.
 
 To read corresponding items from several collections, give the item names
-and the collection paths in the same order. The first source sets the
-default extent. Put `where` after the inputs and any bounds to run the
-body only when a condition holds.
+and the collection paths in the same order. Without `over`, a length
+mismatch refuses before the first visit. Put `where` after the inputs
+and any bounds to filter visits.
 
 ```vive
 fn apply samples factors:word[] edit dst:mutview<word>
-  for sample factor place output in samples factors dst where sample
+  for sample factor place output in samples factors dst where sample != 0
     output = sample *% factor
 ```
 
 Both inputs are read before the condition. A zero sample skips the
-output access, even when `dst` ends before `samples`. If a zero should
-also skip the factor read, use `for sample place factor output` instead.
+output access. Use `for sample place factor place output` to defer
+both the factor read and the output write.
 The filter can use any condition you would put in an `if`, including
 `where try find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
-Each reached read or write checks its own bounds. When a later item is
-missing, previous writes survive. Use `set` to assign existing locals or
-`place` to select elements lazily. A mode applies to the items that
-follow it, so `for set x y in left right` assigns `x` then `y`.
+Use `over ..samples.len` to visit all samples even when lengths differ.
+Each reached read or write checks its own bounds. If an access refuses,
+previous writes survive. A mode applies to one item, so
+`for set x y in left right` assigns the existing `x` and creates a fresh `y`.
 [Paired traversal](../core/tests/integration/source_forms/logical_calls/traversal.py)
 
 With byte storage, choose a layout for each collection. For example,
 `for delta place balance in changes.u16le totals.u32be` reads each
-two-byte change. A body of `if delta then balance += delta` reads and
+two-byte change. The lengths count complete cells in each layout. A body
+of `if delta != 0 then balance += delta` reads and
 writes the corresponding four-byte total only for nonzero changes.
 The [product loop](../core/tests/integration/packages/ambient/client.vive)
 uses this form with three layouts.

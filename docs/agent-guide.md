@@ -666,13 +666,12 @@ fn shifted(dx:i16): word
 - **Name the slice** `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
 - `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
-- `where predicate` filters visits. **First source sets the default extent.** Shorter later sources can refuse after earlier edits.
+- `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
 
 `blend.vive`
 
 ```vive
 fn blend(a b:view<u8>, edit dst:mutview<u8>)
-  guard a.len == b.len, dst.len >= a.len
   for x y place z in a b dst
     z = u8((word(x) + word(y)) / 2)
 
@@ -684,7 +683,7 @@ fn sample(): word
   return word(dst[0]) + dst[1]
 ```
 
-This yields 319. `for x y place z in a b dst where x` reads y even when x is zero. `for x place y z` defers both y and z. Modes persist until changed.
+This yields 319. `where x != 0` reads y even when x is zero. Use `for x place y place z` to defer both y and z.
 
 For ordered f32 column sums import `std/view_fold.vive`. Use `expand ColumnSums 32 dst src cols rows first pitch` with signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
 

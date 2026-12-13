@@ -64,22 +64,17 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none
-  let packed ← match src,ty with
-    | .field root field, none => do
-      let raw := if (← cellFormat? root).isSome then Expr.field root (root.site.token "bytes") else root
-      pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
-    | _,_ => pure none
+  let packed := match src,ty with
+    | .field _ field, none => Surface.Frame.PackedLayout.parse? field.text
+    | _,_ => none
   let declared ← cellFormat? src
   if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone && declared.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return .view src
   let s := src.site
-  let len := s.token "len"
-  let length := match packed with
-    | none => Expr.field src len
-    | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n)
+  let length := Expr.field src (s.token "len")
   let base := declared.elim src fun fmt => Expr.field src (s.token (if fmt.isPacket then "u8" else fmt.spelling))
-  let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
+  let width := declared.elim (packed.elim 1 (·.bytes)) (·.layout.bytes)
   let selectItem := fun independent visible counter => do
     if item.mode == .place then
       if loan.isSome then throw "expected an indexed place for a place binder"
@@ -118,12 +113,15 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     let (start,stop) := bounds.getD (.literalAt startOf 0,length)
     let mut next := #[]
     for (item,src) in companions do
-      let .indexed _ _ select ← items ordinal item src true | throw "missing companion collection"
-      next := next.push select
+      let .indexed _ len select ← items ordinal item src true | throw "missing companion collection"
+      next := next.push (len, select)
     let loop ← endpoints start stop
+    if bounds.isNone then
+      for (len,_) in next do
+        effect len.site "eq" [loop.stop, ← word len] .propagate
     let readItems := fun visible counter => do
       readFirst bounds.isSome visible counter
-      for f in next do f true visible counter
+      for (_,select) in next do select bounds.isSome visible counter
     return {loop with item := .indexed ordinal.isNone readItems}
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do

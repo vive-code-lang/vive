@@ -1083,13 +1083,14 @@ For example, `for place x place y in dst.u24be src.LE16` selects
 three bytes in `dst` and two in `src` at each common cell index.
 Each place checks its own index multiplication and extent when read
 or written, including under wrapping arithmetic. A skipped item performs
-neither calculation. The first layout sets the default extent in complete cells.
+neither calculation. Each layout's length counts complete cells.
 
 The item forms `for set item in rows` and `for i, set item in rows` start each
 iteration with `item = rows[i]`. Existing aliases of the item or its fields see
 the assigned value. The assignment follows the usual scope, type and edit rules.
-It may introduce an implicit place. An empty traversal leaves that place as it
-was, so a later read still requires a value on every incoming path.
+An empty traversal leaves the place as it was, so a later read still
+requires a value on every incoming path. `set item(field ...)` and
+`set ..item` open the assigned item's fields in the loop body.
 
 Append `where condition` after the inputs and any bounds to select
 iterations. The loop binds the current index and items first, including
@@ -1111,23 +1112,24 @@ or endpoint can itself be named `where`.
 A traversal can bind several items at the same index. Write one space-separated
 list of items and an equally long list of collection paths, as in
 `for size stride in shape strides`. An optional `i,` before the items names
-the index. The first collection supplies the default extent. A written
-`over` interval supplies the extent for all inputs. Each path names a
-collection or field, optionally borrowed with `&`. Each packed input uses
-its own cell width at the common index.
+the index. Without `over`, the loop reads lengths in source order and
+refuses at the first mismatch, before binding items or testing `where`.
+This includes empty collections and those bound to lazy places.
+Each path names a collection or field, optionally borrowed with `&`.
+Each packed input uses its own cell width at the common index.
 
 The loop processes the bindings in order at each index. A bare item
-receives a fresh value. A `set` or `place` marker applies to following
-items until the next marker. For example, `for x y place z in a b dst`
+receives a fresh value. A `set` or `place` marker applies to one item.
+For example, `for x y place z in a b dst`
 reads `a` and `b` before the body and checks `dst` at each use of `z`.
-A short later collection refuses when its missing element is accessed.
 Completed stores and earlier `set` assignments survive refusal. A `place`
 keeps the iteration index even if the body changes its named index.
 [Executable cases](../../core/tests/integration/source_forms/logical_calls/traversal.py)
 
 Append `over first..limit` to a named collection traversal to visit
 absolute indices in that half-open interval. Write `over ..limit` for
-a prefix. The bounds are evaluated once, start before limit. An empty
+a prefix. The interval supplies the extent for all inputs, even when
+their lengths differ. The bounds are evaluated once, start before limit. An empty
 interval accesses no elements. There is no advance check of the whole
 interval. A short collection refuses only on reaching a missing item.
 For a packed field the index counts cells. The implicit byte offset
