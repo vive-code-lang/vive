@@ -284,7 +284,7 @@ before Reference or native execution. [Example](../tests/integration/integers/ge
 
 [Scalar bit selectors](../../surface/spec/SPEC.md#select-bits-of-a-scalar)
 use a word directly or obtain one with `int.bits` or `fp.bits`.
-An explicit start uses a logical word shift under the procedure's
+A nonzero or computed start uses a logical word shift under the procedure's
 arithmetic mode. A width below 64 masks the shifted word with
 `2^width - 1`. Both operands retain their evaluation order even
 when the mask is zero.
@@ -846,6 +846,11 @@ In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>
 A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can store a `bytes` field. For example, `private record Item anchored bytes data:bytes` lets `item:Item@root` hold a window of `root` while `root` remains live. A `mutbytes` descriptor can [anchor a position](#positions-in-mutable-bytes) and lend a shared window to its `bytes` field. The checker rejects `mutbytes` fields and unanchored `bytes` fields. It rejects both descriptor types as container elements or generic type arguments.
 
 Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. If several parameters receive the same whole view, all must be `bytes`. A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+
+Surface lowers `data[first..=last]` to a counted window. It checks
+`first ≤ last < word.max` before computing `last + 1 - first`.
+A failing check follows the caller’s refusal path before any later
+argument runs. The ordinary range and loan checks still precede entry.
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 

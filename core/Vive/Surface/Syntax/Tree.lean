@@ -108,14 +108,24 @@ def Expr.namedSelector? (src : Expr) : Option (Token × List String) :=
       return (root,path ++ [member.text])
     | _ => none
 
-/-- The second coordinate of an endpoint window holds only the limit.
-    The start is captured once by the ordinary window reader. -/
+/-- Keep the stop coordinate separate so an editing bound cannot
+    cause the start expression to run a second time. -/
 def Expr.windowEnd (dots : Token) (stop : Expr) : Expr :=
-  .unary {dots with text := "window end"} stop
+  .unary {dots with text := if dots.text == "..=" then "window last" else "window end"} stop
 
 def Expr.windowEnd? : Expr → Option Expr
-  | .unary {text := "window end", ..} stop => some stop
+  | .unary {text := "window end", ..} stop | .unary {text := "window last", ..} stop => some stop
   | _ => none
+
+def Expr.inclusiveEnd (e : Expr) := e matches .unary {text := "window last", ..} _
+
+def Expr.windowExtent (dots : Token) (first stop : Expr) : Expr := Id.run do
+  if let .literal _ i := first then
+    if i == 0 && dots.text == ".." then return stop
+    if let .literal _ j := stop then
+      let limit := j + (dots.text == "..=").toNat
+      if i ≤ j && limit < UInt64.size then return .literalAt stop.site (limit - i)
+  return .windowEnd dots stop
 
 /-- A byte address applies to the entire subscript, including its effects. -/
 def Expr.bytePosition? : Expr → Option Expr

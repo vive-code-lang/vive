@@ -484,7 +484,7 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 | Expression | Meaning |
 | --- | --- |
 | `src[first,count]` | Start and **length**. Empty windows may start at the end. |
-| `src[first..stop]` | Start and **exclusive end**. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
+| `src[first..stop]` | Exclude `stop`. Use `..=` to include it. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
 | `edit dst[offset,size]` | Lend an exclusive window. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
 | `dst.u16be[@at] = value` | Field and value must fit. |

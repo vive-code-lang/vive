@@ -4140,7 +4140,9 @@ arguments. A local place with the same root name keeps its field access.
 
 In a logical function, `x.bits[start,width]` returns a word. Bit zero
 is the least significant bit. Write `x.bits[start]` for one bit or
-`x.bits[..width]` for the low bits. The width must be an integer
+`x.bits[..width]` for the low bits. Two literal endpoints also fix
+the width. For example, `x.bits[4..=7]` reads the four bits starting
+at bit 4. The width must be an integer
 literal from 0 through 64 after source expansion.
 
 A scalar with a concrete representation of width `w` also supports
@@ -4918,11 +4920,13 @@ arm runs. It must succeed before `n` is evaluated. Both arms supply
 a compatible shared byte view and keep the backing storage borrowed.
 An expression call checks the final window after its other arguments.
 
-In a frame, `data[first..stop]` excludes `stop`. Omitting `stop`
-uses the immediate receiver's `.len`. The receiver, start and limit
-are evaluated once, in that order. A reversed interval refuses even
-in a wrapping scope. Its length is `stop - first`. The order check
-and conversion of cell coordinates to bytes precede later arguments.
+In a frame, `data[first..stop]` excludes `stop` and has length
+`stop - first`. Omitting `stop` uses the immediate receiver’s `.len`.
+`data[first..=last]` includes `last` and has length `last + 1 - first`.
+The inclusive form requires a last index. Either form defaults to start
+zero. The receiver, start and endpoint are evaluated once in that order.
+Reversed endpoints and an inclusive `word.max` refuse even in wrapping
+scopes. These checks and conversion to bytes precede later arguments.
 As with `[first,count]`, an invocation checks the final range and
 loan separation after evaluating the remaining arguments. An empty
 window at the end is valid. For a packed scalar sequence, `.len`
@@ -5863,7 +5867,7 @@ The library rule IDs below identify the corresponding operations on typed places
 <a id="s-library-015"></a>
 <a id="s-library-016"></a>
 <a id="s-library-017"></a>
-**S-LIBRARY-012 through S-LIBRARY-017 - Windows.** A half-open window `data[first..past]` includes `first` and excludes `past`. A window `data[first,count]` starts at `first` and contains `count` elements. An empty window at the end is valid. Subwindow indexes are relative to the selected region. An editable view can lend its storage for a shared read. An editable loan must exclude conflicting access to the same storage. Check each required window before entering the callee.
+**S-LIBRARY-012 through S-LIBRARY-017 - Windows.** A half-open window `data[first..past]` includes `first` and excludes `past`. An inclusive window `data[first..=last]` includes both endpoints. A window `data[first,count]` starts at `first` and contains `count` elements. An empty window at the end is valid. Subwindow indexes are relative to the selected region. An editable view can lend its storage for a shared read. An editable loan must exclude conflicting access to the same storage. Check each required window before entering the callee.
 
 <a id="s-library-018"></a>
 <a id="s-library-019"></a>
