@@ -316,7 +316,12 @@ def store (supply : String → Compile Unit) : Compile Unit := do
         else access p.layout.raw
       | none => write site idx none v
   if let some p := cell then return ← withFieldWriter t p.source prepare
-  let (root,op) ← viewAccess (← placeToken t parent) .store
+  let name ← placeToken t parent
+  let root ← resolveOperand name
+  let op ← match (← placeType root).bind (← get).calls.wordView? with
+    | some "owner" => pure "owner.store"
+    | some "bytes" => pure "bytes.store"
+    | _ => problem name "indexed writes require a mutable owner or byte view"
   let put ← prepare parent
   put (writeField root op)
 

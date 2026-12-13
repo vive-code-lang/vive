@@ -248,16 +248,29 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
 
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)
     (dest : Option String) : Compile String := do
-  let ty? ← fieldType? base
-  if let some ty := ty? then
+  if let some ty ← fieldType? base then
     if let some (kind,elem) := (← get).shapes.indexed? ty then
       let place ← resolvePlace (s.token "[") base
       let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
       let out ← match dest with | some d => pure d | none => freshSlot elem
       readIndexed s kind elem root (← eval.coordinateInput idx) out (root != place.root)
       return out
-  if let some path ← indexedPath? e then return ← eval.readPath e path dest
-  if let some ⟨t,kind,_⟩ ← indexedTable? base then
+    if idx.bytePosition?.isNone then
+      match base,(← get).calls.wordView? ty with
+      | .name t, some kind =>
+        let out ← resultPlace dest
+        let root ← resolveOperand t
+        emit s [kind ++ ".load",out,root,← eval.coordinateInput idx,"?"]
+        return out
+      | .field _ tag, some "owner" =>
+        let out ← resultPlace dest
+        let place ← resolvePlace tag base
+        let loan ← place.borrow (s.token "[") none
+        emit s ["ref.load",out,loan,← eval.coordinateInput idx,"?"]
+        emit s ["drop",loan]
+        return out
+      | _,_ => pure ()
+  else if let some ⟨t,kind,_⟩ ← indexedTable? base then
     if let .bytes col := kind then
       return ← byteCell t s col (← eval.coordinateInput idx) dest
     let r ← if kind matches .floating _ then freshWord else resultPlace dest
@@ -270,6 +283,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
       return ← assignSlot s dest out
     return r
+  if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
   if let some p ← packedIndex? base idx then
     return ← packedRead s p.layout.precision dest fun r =>
@@ -281,19 +295,9 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
             return (endian,← offset)
           endianAccess s p.layout.raw endian fun name => emit s [op,r,root,i,name,"?"]
         else emit s [op,r,root,← offset,p.layout.raw,"?"]
-  if let .field _ tag := base then
-    let some .owner := ty?.bind (← get).calls.storageType?
-      | problem tag "unknown byte layout"
-    let out ← resultPlace dest
-    let place ← resolvePlace tag base
-    let loan ← place.borrow (s.token "[") none
-    emit s ["ref.load",out,loan,← eval.coordinateInput idx,"?"]
-    emit s ["drop",loan]
-    return out
+  if let .field _ tag := base then problem tag "unknown byte layout"
   let .name t := base | problem (s.token "[") "expected a named view"
-  let r ← resultPlace dest
-  let (root,op) ← viewAccess t .load
-  emit s [op,r,root,← eval.coordinateInput idx,"?"]
-  return r
+  let _ ← resolveOperand t
+  problem t "expected a byte or word view"
 
 end Vive.Surface.Frame.Expressions

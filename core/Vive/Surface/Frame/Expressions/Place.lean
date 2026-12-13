@@ -14,20 +14,6 @@ def State.initialType (st : State) := st.calls.initialType st.signature st.path 
 
 namespace Expressions
 
-inductive ViewAccess where
-  | load | store
-
-def viewAccess (t : Token) (access : ViewAccess) : Compile (String × String) := do
-  let root ← resolveOperand t
-  let carrier := (← placeType root).bind (← get).calls.wordView?
-  let op ← match access, carrier with
-    | .load, some kind => pure (kind ++ ".load")
-    | .store, some "owner" => pure "owner.store"
-    | .store, some "bytes" => pure "bytes.store"
-    | .store, _ => problem t "indexed writes require a mutable owner or byte view"
-    | .load, _ => problem t "expected a byte or word view"
-  return (root,op)
-
 def placePath (e : Expr) : Option (Token × List String) :=
   match fieldPath e with
   | (.name n, fields) => if n.isColumn then none else some (n,fields)
