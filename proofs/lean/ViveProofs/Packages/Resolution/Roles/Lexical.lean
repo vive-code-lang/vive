@@ -8,7 +8,7 @@ namespace ViveProofs.Packages.Resolution.Roles
 open Vive.Core
 
 open Result Admission
-open Codec.Issued (Parsed Form Bare)
+open Codec.Issued (Parsed Bare)
 
 def Separate (d : Proc) := d.nativeLeaf.isSome → d.isMethod = false
 

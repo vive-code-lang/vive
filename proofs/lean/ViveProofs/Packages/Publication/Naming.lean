@@ -27,7 +27,7 @@ theorem expansion (done : expandInput false d = .ok q) : q.isPrivate = d.isPriva
   change identity q = identity d
   simp only [expandInput,initialFrame,Bool.false_eq_true,↓reduceIte] at done
   split at done
-  · split at done <;> cases done <;> rfl
+  · cases done; rfl
   rw [ValueInputs.expand_preserved (Check.atSource_ok done)]
   rfl
 
@@ -65,6 +65,6 @@ theorem local_names (ok : bindBodies p false deps (some memo) = .ok b) (mem : d 
   obtain ⟨tr⟩ := scope_trace ok
   obtain ⟨src,member,issued⟩ := Codec.Issued.original ok tr mem
   rw [issued.decl]
-  exact bound tr member
+  exact bound (d := src) tr member
 
 end ViveProofs.Packages.Publication.Naming
