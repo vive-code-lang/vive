@@ -57,9 +57,10 @@ theorem input {g : Env} (sig : Signature (g.withProc d)) (mark : tracks names ((
   have local_ := (sig.2.2.2.2.2.2.2 _ ((g.withProc d).member bound)).2.2.2
   simp only [Env.withProc,if_neg inside] at local_
   obtain ⟨_,found⟩ := Option.isSome_iff_exists.mp (local_.1.trans live)
-  have byte := (local_.2 _ (Option.mem_toList.mpr found)).2
-  change ((g.withProc d).ty i).isByteView = true at byte
-  cases h : (g.withProc d).ty i <;> rw [h] at byte mark <;> contradiction
+  have legal := local_.2
+  rw [found] at legal
+  have window : ((g.withProc d).ty i).isWindow := ByteSource.window legal
+  cases h : (g.withProc d).ty i <;> rw [h] at window mark <;> contradiction
 
 theorem Bound.initial (sig : Signature (g.withProc d)) (claimed : Bound names d args args) :
     Carriers names (g.withProc d) (entry (g.withProc d)) args := by
