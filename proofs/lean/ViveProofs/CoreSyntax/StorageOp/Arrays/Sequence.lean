@@ -42,7 +42,7 @@ def SliceEqual (s : OperandScope) (dst a b : String) (op : Op) :=
     Args.two (fun i j => Operation.equalViews i src j) (Typed s dst .word) (Typed s b (s.slot src).ty) op
 
 def Item (s : OperandScope) (dst : String) (t : Ty) (i j : Nat) (x : Arg) (op : Op) :=
-  if t = .bytes then Typed s dst .bytes i ∧ s.arguments ≤ i ∧ Operation.host (.get i j x) = op
+  if t = .bytes then Loan s dst .bytes i ∧ Operation.host (.get i j x) = op
   else Ref s dst t i ∧ Operation.borrowCell i j x = op
 
 def SliceGet (s : OperandScope) (a b idx : String) (op : Op) :=

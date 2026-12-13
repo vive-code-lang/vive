@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.StorageOp.Arrays.Sequence
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
 /-! Opening a slice preserves the element of its source.
-    Reading a slice of byte views rebinds a local descriptor.
+    Reading a slice of byte views lends its selected descriptor.
     Other reads borrow the selected cell. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
@@ -55,11 +55,10 @@ theorem slice_get_iff : resolveArrayOp p s ["slice.get",a,b,n] = .ok op ↔ Slic
     by_cases bytes : t = Ty.bytes
     · simp only [beq_iff_eq,if_pos bytes] at more
       obtain ⟨i,dst,more⟩ := bind_iff.mp more
-      simp only [pure_bind,refused_bind,forbid,Nat.not_lt] at more
-      obtain ⟨x,pos,eq⟩ := bind_iff.mp more.2
+      obtain ⟨x,pos,eq⟩ := bind_iff.mp more
       refine ⟨j,t,i,x,⟨base,ty⟩,word_iff.mp pos,?_⟩
       rw [Item,if_pos bytes]
-      exact ⟨typed_iff.mp dst,more.1,Except.ok.inj eq⟩
+      exact ⟨loan_iff.mp dst,Except.ok.inj eq⟩
     · simp only [beq_iff_eq,if_neg bytes,pure_bind] at more
       obtain ⟨i,dst,more⟩ := bind_iff.mp more
       obtain ⟨x,pos,eq⟩ := bind_iff.mp more
@@ -72,8 +71,8 @@ theorem slice_get_iff : resolveArrayOp p s ["slice.get",a,b,n] = .ok op ↔ Slic
     unfold Item at val
     split at val
     · rename_i bytes
-      obtain ⟨dst,local_,rfl⟩ := val
-      simp [bytes,typed_iff.mpr dst,word_iff.mpr pos,Nat.not_lt.mpr local_,bind,Except.bind,pure,Except.pure]
+      obtain ⟨dst,rfl⟩ := val
+      simp [bytes,loan_iff.mpr dst,word_iff.mpr pos,bind,Except.bind,pure,Except.pure]
     · rename_i bytes
       obtain ⟨dst,rfl⟩ := val
       simp [bytes,ref_iff.mpr dst,word_iff.mpr pos,bind,Except.bind,pure,Except.pure]
