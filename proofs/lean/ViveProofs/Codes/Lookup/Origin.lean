@@ -15,10 +15,11 @@ open Parser.Layout.Retained (prefixAt? prior preceding_prefix)
 
 /-- Namespace selection uses the original file's visible directives. -/
 def qualified (text : String) (index : Nat) (op : String) : Option String :=
-  (prefixAt? text (index+1)).map (· ++ op)
+  let visible := (Vive.Source.Comments.inspect text).render text
+  (prefixAt? visible (index+1)).map (· ++ op)
 
 theorem qualified_scope (h : Vive.Compiler.Correspondence.LogicalSource.preceding schemas env file
-    sites (prior text (index+1)) = .ok scope) :
+    sites (prior ((Vive.Source.Comments.inspect text).render text) (index+1)) = .ok scope) :
     qualified text index op = some (scope.qualifier ++ op) := by
   rw [qualified,preceding_prefix h]; rfl
 
