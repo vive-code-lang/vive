@@ -1,4 +1,18 @@
-# Closed public mixed Source outcome contracts
+# Import a case containing two records
+
+In [the producer](messages.vive), `Trio` holds a `Left`, a scalar and
+a `Right`. Both records have the same fields. Swapping them fails checking.
+[The caller](observe.vive) scores the selected case after replacing the
+original value.
+
+Run `python3 -m unittest surface.tests.component.test_public_mixed_record_outcomes`
+to replay the [ten imported calls](CASES.json) through Reference and both C
+interfaces. The tests also pass a complete case as a JSON input and
+check the position of an invalid field.
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 Root adopts the [contract](CONTRACT.md) and freezes [literal cases](CASES.json)
 before implementation. Two public same-shaped records remain distinct nominals;

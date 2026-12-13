@@ -1,4 +1,19 @@
-# Private mixed copyable outcome payloads
+# Match several private record payloads
+
+The test combines the [public producer](public/messages.vive) and
+[scorer](public/observe.vive) in one module. Only the entry and its
+result domain are public. Both record positions use the same type.
+[A wider case](wide.vive) holds three independent trees of 128 Boolean
+fields each.
+
+Run `python3 -m unittest surface.tests.component.test_mixed_record_outcomes`
+to replay the [17 original answers](CASES.json) and exercise the wide
+case in Reference and both C interfaces. A checked narrowing failure
+returns `err` and leaves pointer outputs untouched.
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 Root adopts the [contract](CONTRACT.md) and freezes [literal cases](CASES.json)
 before implementation under #343. Named private alternatives retain zero-to-three

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "messages.vive" (Wide, Left, Right, Reply, make, retain)
+
+fn score(take reply:Reply):Wide
+  match reply
+    Empty => return 1
+    Refused(code) => return Wide(code) + 10
+    Scalar(item) => return Wide(item) + 20
+    Legacy(item, ready, mark) =>
+      total := Wide(item)*2 + Wide(mark) + 30
+      if ready then total += 4
+      return total
+    Single(pair) =>
+      saved := pair
+      pair = Left(0, false)
+      total := Wide(saved.left)*2 + 50
+      if saved.ready then total += 3
+      return total
+    Produced(prefix, pair, tail) =>
+      saved := pair
+      pair = Left(0, false)
+      total := Wide(prefix)*4 + Wide(saved.left)*2 + 70
+      if saved.ready then total += 1
+      if tail then total += 8
+      return total
+    Compared(first, second) =>
+      a := first
+      b := second
+      first = Left(0, false)
+      second = Right(0, false)
+      total := Wide(a.left)*3 + Wide(b.left)*2 + 110
+      if a.ready then total += 1
+      if b.ready then total += 4
+      return total
+    Trio(first, mark, second) =>
+      total := Wide(first.left)*2 + Wide(mark)*3 + Wide(second.left) + 150
+      if first.ready then total += 2
+      if second.ready then total += 1
+      return total
+
+pub fn run(n:Wide, flag:bool):Wide
+  original := make(n, flag)?
+  saved := original
+  original = Refused(0)
+  forwarded := retain(saved)?
+  return score(move forwarded)?

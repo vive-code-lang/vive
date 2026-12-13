@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+record R0 bit:bool derive copy forget
+record R1 left right:R0 derive copy forget
+record R2 left right:R1 derive copy forget
+record R3 left right:R2 derive copy forget
+record R4 left right:R3 derive copy forget
+record R5 left right:R4 derive copy forget
+record R6 left right:R5 derive copy forget
+record R7 left right:R6 derive copy forget
+variant Huge = More first middle last:R7 | Empty derive copy forget
+pub fn run(flag:bool):word
+  v0 := R0(true)
+  v1 := R1(v0, v0)
+  v2 := R2(v1, v1)
+  v3 := R3(v2, v2)
+  v4 := R4(v3, v3)
+  v5 := R5(v4, v4)
+  v6 := R6(v5, v5)
+  v7 := R7(v6, v6)
+  last := v7
+  last.right.right.right.right.right.right.right.bit = flag
+  reply := Huge.More(v7, v7, last)
+  match reply
+    More(a, _, b) =>
+      if !a.right.right.right.right.right.right.right.bit return 23
+      if b.right.right.right.right.right.right.right.bit return 17
+      return 19
+    Empty => return 0
