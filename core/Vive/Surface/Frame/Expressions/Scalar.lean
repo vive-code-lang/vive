@@ -90,16 +90,25 @@ private def comparisonField (site : Site) (row ty : String) (path : List String)
 
 /-- Reflect negative magnitudes below the shared zero. Ordered keys are
     strictly between the two NaN sentinels. -/
-private def numberKey (s : Site) (p : IEEE.Precision) (x : String) (nan : Nat) : Compile String := do
+private def numberKeys (s : Site) (ty left right : String) : Compile (String × String) := do
   let value := floatResult s "word" none
-  let top := 2 ^ (p.width - 1)
-  let sign := toString top
-  let bits ← value "fp.bits" [x]
-  let mag ← value "and" [bits,toString (top - 1)]
-  let pos ← value "add" [sign,mag]
-  let neg ← value "sub" [sign,mag]
-  let key ← value "select.lt" [bits,sign,pos,neg]
-  value "select.lt" [toString (p.special * p.unit),mag,toString nan,key]
+  let (sign,low,inf,high) ← if let some p := (← get).shapes.floatPrecision? ty then
+      let top := 2 ^ (p.width - 1)
+      pure (toString top, toString (top - 1), toString (p.special * p.unit), toString (2 * top - 1))
+    else do
+      let sign ← value "type.msb_mask" [ty]
+      let low ← value "sub" [sign,"1"]
+      let unit ← value "shl" ["1",← value "type.fraction_bits" [ty]]
+      let inf ← value "sub" [sign,unit]
+      pure (sign, low, inf, ← value "type.bit_mask" [ty])
+  let key := fun x nan => do
+    let bits ← value "fp.bits" [x]
+    let mag ← value "and" [bits,low]
+    let pos ← value "add" [sign,mag]
+    let neg ← value "sub" [sign,mag]
+    let ordered ← value "select.lt" [bits,sign,pos,neg]
+    value "select.lt" [inf,mag,nan,ordered]
+  return (← key left high, ← key right "0")
 
 private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   let left ← placeType x
@@ -127,8 +136,8 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compi
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
-    let some p := (← get).shapes.floatPrecision? ty | problem (site.token x) "comparison needs a concrete floating precision"
-    return (op,← numberKey site p l (2^p.width - 1),← numberKey site p r 0)
+    let (a,b) ← numberKeys site ty l r
+    return (op,a,b)
   if (← integerType? x).isSome || (← integerType? y).isSome then
     return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)

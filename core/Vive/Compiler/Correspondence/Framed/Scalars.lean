@@ -122,15 +122,26 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
-private def orderedKey (s : Site) (p : IEEE.Precision) (x : String) (unordered : Nat) : Read String := do
+private def orderedKeys (s : Site) (ty l r : String) : Read (String × String) := do
   let word := typed s none "word"
-  let sign := (IEEE.zero p true).toNat
-  let raw ← word "fp.bits" [x]
-  let magnitude ← word "and" [raw,toString (sign-1)]
-  let above ← word "add" [toString sign,magnitude]
-  let below ← word "sub" [toString sign,magnitude]
-  let ordered ← word "select.lt" [raw,toString sign,above,below]
-  word "select.lt" [toString (IEEE.infinity p false).toNat,magnitude,toString unordered,ordered]
+  let (sign,low,infinity,ceiling) ← match (← read).source.environment.shapes.floatPrecision? ty with
+    | some p =>
+      let sign := (IEEE.zero p true).toNat
+      pure (toString sign, toString (sign - 1), toString (IEEE.infinity p false).toNat, toString (2^p.width - 1))
+    | none => do
+      let sign ← word "type.msb_mask" [ty]
+      let low ← word "sub" [sign,"1"]
+      let fraction ← word "type.fraction_bits" [ty]
+      let inf ← word "sub" [sign,← word "shl" ["1",fraction]]
+      pure (sign, low, inf, ← word "type.bit_mask" [ty])
+  let rank := fun x unordered => do
+    let raw ← word "fp.bits" [x]
+    let magnitude ← word "and" [raw,low]
+    let above ← word "add" [sign,magnitude]
+    let below ← word "sub" [sign,magnitude]
+    let ordered ← word "select.lt" [raw,sign,above,below]
+    word "select.lt" [infinity,magnitude,unordered,ordered]
+  return (← rank l ceiling, ← rank r "0")
 
 private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let (a,b) ← integerOperands site a b
@@ -138,8 +149,8 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read 
   if let some ty ← floatPlace? a then
     unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
     if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
-    let some p := (← read).source.environment.shapes.floatPrecision? ty | throw "expected concrete floating operands"
-    return (operator, ← orderedKey site p l (2^p.width - 1), ← orderedKey site p r 0)
+    let (x,y) ← orderedKeys site ty l r
+    return (operator,x,y)
   if operator == "eq" then
     if let some ty ← typeOf a then
       if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)

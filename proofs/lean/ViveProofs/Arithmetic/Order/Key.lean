@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeLayout
 import ViveProofs.Arithmetic.Order.Point
 
 /-!
@@ -69,6 +70,17 @@ theorem ordinary_lt (h : Valid p v) (t : Valid p w) : index p false v < index p 
 theorem extrema_lt (h : Valid p v) (t : Valid p w) (a : ¬nan p v) (b : ¬nan p w) :
     index p true v < index p true w ↔ Earlier p v w := by
   simp [index_lt h t, Earlier, before_iff h t a b, equal_iff h t a b]
+
+/-- The generic queries and word arithmetic yield the concrete key constants. -/
+theorem key_layout (p : Precision) (records : List Vive.Core.Record) :
+    let sign := (signWeight p).toUInt64
+    let fraction := p.fractionBits.toUInt64
+    Vive.Core.TypeLayout.measure records (.fp p) .msbMask = .ok sign ∧
+    Vive.Core.TypeLayout.measure records (.fp p) .fractionBits = .ok fraction ∧
+    Vive.Core.TypeLayout.measure records (.fp p) .bitMask = .ok (ceiling p).toUInt64 ∧
+    (sign - 1).toNat = signWeight p - 1 ∧
+    (sign - (1 <<< fraction)).toNat = p.special * p.unit := by
+  cases p <;> exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 /-- Ordinary comparisons reflect each masked magnitude about the sign bit.
     Both intermediate sums and differences fit in the Core word. -/
