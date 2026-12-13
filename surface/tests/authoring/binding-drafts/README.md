@@ -1,5 +1,9 @@
 # Binding-draft behavior packet
 
+The [current replay](../../../authoring/binding-drafts/README.md)
+checks these same cases through typed imports. The experiment below used
+the draft compiler at `034e3dce7`.
+
 Seven independent literal contexts exercise a real Core provider that changes
 its retained inputs. The Surface client must preserve its original argument
 snapshot, use the exact `[1,0]` formal mapping, accept Err0 as data and guard
@@ -25,6 +29,9 @@ explicit Source; a working generator is not evidence of compression.
 [Retained evidence](../../../../docs/research/results/binding-drafts-linux-20261116.json)
 includes exact source/cost inputs and saved receipts, with verified private
 Release download, inventory, restore and offline inspection.
+
+To replay the original [runner](https://github.com/vive-code-lang/vive/blob/034e3dce7de1375afd3ab74e4027f6dafd5b1375/surface/tests/authoring/binding-drafts/check.py),
+use a checkout of that revision.
 
 ```sh
 .venv/bin/python surface/tests/authoring/binding-drafts/check.py \

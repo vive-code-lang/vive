@@ -19,8 +19,9 @@ python3 -m unittest surface.tests.component.test_binding_drafts
 
 ## First behavior and cost controls
 
-The [prototype generator](../binding_drafts.py) and its original runner
-use a retired inquiry. To reproduce that experiment, use the revisions below.
+The [prototype generator](https://github.com/vive-code-lang/vive/blob/034e3dce7de1375afd3ab74e4027f6dafd5b1375/surface/authoring/binding_drafts.py)
+used a retired inquiry. The original runner and compiler are available at
+the tested revision.
 See the [study](../../../docs/research/lean-surface-contract-derivation.md).
 
 Implementation `38dddf73b`; independent packet `034e3dce7`. The
