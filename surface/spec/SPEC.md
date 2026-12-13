@@ -206,7 +206,10 @@ A lexical `signature name(...)` shares an interface among `fn name: signature` d
 At the top level of a logical file, `pub signature Name` publishes a
 nonempty input group. It resolves earlier splices, nominal names,
 field selections, modes and argument defaults in the declaring scope.
-A consumer can splice the group by name or under a qualifier.
+A dotted path identifies the whole signature. Given a binding `q.Read`,
+`fn copy:q.Read` uses it as a signature, `..q.Read` splices its inputs
+and `..left:q.Read` prefixes those inputs with `left.`. An import
+qualifier names the provider and does not prefix the input roles.
 Lenders refer to the resulting input paths. A local signature takes
 precedence over an imported group. Direct and public imports follow
 declaration family visibility, including diamond imports and ambiguity
