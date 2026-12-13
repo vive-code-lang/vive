@@ -49,7 +49,7 @@ trust = ["weights@1/loans.vive"]
     for source in [lines, rounding]:
         (work / source.name).write_text(source.read_text())
     lens = (HERE / "lens.vive").read_text()
-    (work / "lens.vive").write_text(lens)
+    (work / "lens.vive").write_text("pub import weights (score_weights)\n" + lens)
     (work / "vive.toml").write_text("""[package]
 language = "1"
 name = "lines"
@@ -130,7 +130,7 @@ fn consume<T>(take obj:T)
     reject(rounding.read_text().replace("with ambient", "if (stop ^ stop) != 0"),
            "requires independent floating-point controls")
     reject(lens.replace("via read_lens", "via escape") + """
-fn escape(q:ref<Offset>, view:ref<Lens>) -> xs:slice<word>@view
+fn escape(q:&Offset, view:&Lens) -> xs:word[]@view
   return view.data()?
 """, "remain live on both exits")
     print("Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed")

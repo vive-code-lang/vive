@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/ambient_f32.vive
+import std.ambient_f32 (ambient_f32_add, ambient_f32_div, ambient_f32_mul, ambient_f32_sub)
 places: word
 
 static for operation in [add, sub, mul, div]

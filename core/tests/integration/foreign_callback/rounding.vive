@@ -1,6 +1,6 @@
 pub opaque record Position at:word derive copy forget
 
-interface Writer
+pub interface Writer
   fn write(p:Self, edit dst:mutbytes, stop:word)
 
 fn rounded(p:Position, edit dst:mutbytes, stop:word)

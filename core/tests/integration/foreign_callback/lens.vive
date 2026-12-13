@@ -1,16 +1,16 @@
-interface Window
-  fn data(self:ref<Self>) -> xs:slice<word>@self
-dynamic Lens = Window
+pub interface Window
+  fn data(self:&Self) -> xs:word[]@self
+pub dynamic Lens = Window
 
 pub record Offset index:word derive copy forget
 
-fn read_lens(q:ref<Offset>, view:ref<Lens>) -> result:word
+fn read_lens(q:&Offset, view:&Lens) -> result:word
   xs := view.data()?
   if q.index == 9
     fault()
   return xs[q.index]
 
-extern c noescape fn acquire(q:ref<Offset>, n:word) -> result:word = visit_window via read_lens
+extern c noescape fn acquire(q:&Offset, n:word) -> result:word = visit_window via read_lens
 
 pub fn at(n index:word) -> result:word
   q := Offset(index)
@@ -19,13 +19,13 @@ pub fn at(n index:word) -> result:word
 
 pub record Cell repr C value:word derive copy forget
 
-fn add(q:ref<Offset>, edit sum:Cell, edit cells:mutview<Cell>, delta:Cell) -> out:word
+fn add(q:&Offset, edit sum:Cell, edit cells:mutview<Cell>, delta:Cell) -> out:word
   sum.value += delta.value
   cells[q.index].value = sum.value
   guard q.index != 0
   return sum.value
 
-extern c noescape fn collect(q:ref<Offset>) -> out:word = visit_cells via add
+extern c noescape fn collect(q:&Offset) -> out:word = visit_cells via add
 
 pub fn accumulate(index:word) -> sum:word
   q := Offset(index)

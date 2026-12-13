@@ -52,8 +52,8 @@ pub family Floating
   arithmetic checked
 
 instantiate Floating
-arithmetic checked ambient
-fn ambient_sum(x y):f64 => x + y
+namespace
+  arithmetic checked ambient
+  fn ambient_sum(x y):f64 => x + y
 instantiate Floating
-arithmetic checked
 pub fn strict_sum(x y):f64 => x + y

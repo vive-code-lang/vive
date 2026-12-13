@@ -27,7 +27,7 @@ fallback: call read_word entries idx value ?
   return ok
 end
 
-fn read_word(entries:slice<bytes>, idx:word) -> value:word
+fn read_word(entries:bytes[], idx:word) -> value:word
   block := entries[idx]
   return block.u32le[@0]
 
@@ -47,7 +47,7 @@ asm proc tail in entries:slice<Span> value?:word ok = value err =
     umov %[value], v0.d[1]
 end
 
-pub fn last_stop(entries:slice<Span>) -> value:word
+pub fn last_stop(entries:Span[]) -> value:word
   guard entries.len != 0
   if try invoke tail(entries, value)
     return value

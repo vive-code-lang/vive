@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/ambient_f32.vive
+import std.ambient_f32 (ambient_f32_from_u32, ambient_f32_mul, ambient_f32_round_i32, ambient_f32_trunc_i32)
 
 pub proc evaluate in op:word a:word b:word out?:word ok = out err =
   locals x:f32 y:f32 value?:f32

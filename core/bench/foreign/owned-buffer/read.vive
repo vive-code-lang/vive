@@ -11,10 +11,10 @@ pub record AfterAck
 pub record LateAck
 pub resource Permit gen:word
 pub resource Job permit:Permit handle:word
-pub opaque record Ready anchored slice<word> permit:Permit
-pub opaque record Pending<P> anchored slice<word> job:Job
-pub opaque record Settled anchored slice<word> permit:Permit
-pub opaque record Receipt<K> anchored slice<word> gen:word
+pub opaque record Ready anchored word[] permit:Permit
+pub opaque record Pending<P> anchored word[] job:Job
+pub opaque record Settled anchored word[] permit:Permit
+pub opaque record Receipt<K> anchored word[] gen:word
 
 proc issue in slot:slice<word> gen:word ready?:Ready@slot ok = ready err =
   locals p:Permit n:word

@@ -1,9 +1,9 @@
-import ../../../std/box.vive
+import std.box (Box, box_new, box_ref)
 
-pub record Window repr C align 32 bias:i16 coefficients:array<i32,2> derive copy forget
+pub record Window repr C align 32 bias:i16 coefficients:i32[2] derive copy forget
 
 extern c fn make(seed:i16) -> output:Window = make_window
-extern c noescape fn scan(p:ref<Window>, data:slice<i16>, index:u8) -> sample:i32 = scan_window
+extern c noescape fn scan(p:&Window, data:i16[], index:u8) -> sample:i32 = scan_window
 
 # The C provider sees the same resident before and after the descriptor moves.
 pub proc twice in seed:i16 data:slice<i16> index:u8 sum?:i32 ok = sum err =
@@ -40,15 +40,15 @@ extern c noescape fn publish(edit rows:mutview<Window> accept:word step:i16=1) -
 pub fn revise(edit rows:mutview<Window>, first size accept:word) -> count:word
   return publish(edit rows[first,size], accept)?
 
-pub type Offsets = array<i64,4>
-pub record Row repr C items:array<u32,2> flags:array<u8,3> offsets:Offsets derive copy forget
+pub type Offsets = i64[4]
+pub record Row repr C items:u32[2] flags:u8[3] offsets:Offsets derive copy forget
 
-extern c noescape fn inspect_row(items:slice<u32>, flags:bytes, offsets:slice<i64>) = inspect_fields
+extern c noescape fn inspect_row(items:u32[], flags:bytes, offsets:i64[]) = inspect_fields
 
 fn at<T>(values:view<T>, i:word) -> value:T
   return values[i]
 
-pub fn observe(row:ref<Row>) -> matched:word
+pub fn observe(row:&Row) -> matched:word
   offset := at(row.offsets, 3)?
   guard offset == -7
   matched = 1
@@ -56,14 +56,14 @@ pub fn observe(row:ref<Row>) -> matched:word
     return
   matched = 0
 
-extern c noescape fn inspect_parts(left:slice<i64>, right:slice<i64>) = inspect_offsets
+extern c noescape fn inspect_parts(left:i64[], right:i64[]) = inspect_offsets
 
-pub fn split(parts:slice<i64>, width:word) -> matched:word
+pub fn split(parts:i64[], width:word) -> matched:word
   if 2 <= parts.len && width <= parts.len - 2
     if try invoke inspect_parts(parts[0,2], parts[2,width])
       return 1
   return 0
 
-pub fn at_row(rows:slice<Row>, i width:word)
+pub fn at_row(rows:Row[], i width:word)
   inspect_row(rows[i].items, rows[i].flags, rows[i].offsets)?
   inspect_parts(rows[i].offsets[0,2], rows[i].offsets[2,width])?

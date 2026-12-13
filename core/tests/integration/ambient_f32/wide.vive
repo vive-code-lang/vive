@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/ambient_f32.vive
-import ../../../std/ambient_f64.vive
+import std.ambient_f32 (ambient_f32_from_f64, ambient_f32_from_i32, ambient_f32_from_u32, ambient_f32_max_first, ambient_f32_min_first, ambient_f32_trunc_i32, ambient_f32_trunc_u32, ambient_f32_trunc_u64)
+import std.ambient_f64 (ambient_f64_add, ambient_f64_div, ambient_f64_from_f32, ambient_f64_from_i32, ambient_f64_from_i64, ambient_f64_from_u32, ambient_f64_from_u64, ambient_f64_max_first, ambient_f64_min_first, ambient_f64_mul, ambient_f64_rint, ambient_f64_sub, ambient_f64_trunc_i32, ambient_f64_trunc_i64, ambient_f64_trunc_u32, ambient_f64_trunc_u64)
 
 places: word
 ambient fn dot = f64.expr x0*x1 + x2*x3
@@ -142,7 +142,7 @@ static for form normalized paired in [raw false false, canonical true false, pai
 
 pub fn row_discarded(a:bytes, mode:word)
   guard a.len >= 256
-  let row:array<u8,256>
+  let row:u8[256]
   row = ..0
   if mode == 0
     double_raw(a, edit row, 32)?

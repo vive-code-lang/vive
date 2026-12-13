@@ -125,7 +125,7 @@ def main():
             subprocess.run([*driver, *flags, HERE / 'client.c', '-x', 'none', *workers, '-o', root / 'client'], check=True)
             subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'
-        for formal in ('data:slice<i32>', 'edit value:word', 'edit rows:mutview<i32>'):
+        for formal in ('data:i32[]', 'edit value:word', 'edit rows:mutview<i32>'):
             bad.write_text(f'extern c fn sum({formal}) -> n:i32 = bad\n')
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and 'noescape' in result.stderr, result.stderr
