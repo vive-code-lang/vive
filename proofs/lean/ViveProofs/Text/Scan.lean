@@ -1,32 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Text.Scan
-import ViveProofs.Text.Encoding
 import ViveProofs.Text.Trim
 
 namespace ViveProofs.Text
 
-private theorem narrow (h : c.toNat < 128) : Char.ofUInt8 (lead c) = c := by
-  simp only [lead, ascii_encoding (by omega : c.toNat ≤ 127), List.getElem_cons_zero]
-  apply Char.ext
-  apply UInt32.toNat_inj.mp
-  simp [Char.ofUInt8, Nat.toUInt8, UInt8.toNat_ofNat']
-  change c.toNat % 256 = c.toNat
-  omega
-
 theorem Suffix.scalarAt (h : Suffix s i (c :: cs)) : Vive.Text.scalarAt s i = c := by
-  rw [Vive.Text.scalarAt,dif_pos h.inside,h.getByte]
-  dsimp only
-  split
-  · next small => exact narrow ((lead_value c).mp small)
-  · exact h.char
+  unfold Vive.Text.scalarAt
+  split <;> exact h.char
+
+private theorem Suffix.scan_cons (h : Suffix s i (c :: cs)) :
+    Vive.Text.scan s p i = if p c then Vive.Text.scan s p (i + c.utf8Size) else i := by
+  have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr h.inside (of_decide_eq_true past)
+  rw [Vive.Text.scan,dif_neg live]
+  change (if p (s.get ⟨i⟩) then Vive.Text.scan s p (i + (s.get ⟨i⟩).utf8Size) else i) = _
+  rw [h.char]
 
 theorem Suffix.scan_all (h : Suffix s i cs) :
     Vive.Text.scan s p i = s.utf8ByteSize ↔ ∀ c ∈ cs, p c = true := by
   induction cs generalizing i with
-  | nil => rw [Vive.Text.scan,dif_neg (by rw [h.empty]; exact Nat.lt_irrefl _),h.empty]; simp
+  | nil => rw [Vive.Text.scan,dif_pos (by simp [String.atEnd,h.empty]),h.empty]; simp
   | cons c cs ih =>
-    rw [Vive.Text.scan,dif_pos h.inside,h.scalarAt]
-    dsimp only
+    rw [h.scan_cons]
     by_cases ok : p c
     · simp [ok,ih h.tail]
     · simp [ok,Nat.ne_of_lt h.inside]
@@ -34,10 +28,9 @@ theorem Suffix.scan_all (h : Suffix s i cs) :
 theorem Suffix.scan (h : Suffix s i cs) :
     Vive.Text.scan s p i = i + width (cs.takeWhile p) := by
   induction cs generalizing i with
-  | nil => rw [Vive.Text.scan,dif_neg (by rw [h.empty]; exact Nat.lt_irrefl _)]; simp
+  | nil => rw [Vive.Text.scan,dif_pos (by simp [String.atEnd,h.empty])]; simp
   | cons c cs ih =>
-    rw [Vive.Text.scan,dif_pos h.inside,h.scalarAt]
-    dsimp only
+    rw [h.scan_cons]
     by_cases ok : p c
     · simp [ok,ih h.tail,Nat.add_assoc]
     · simp [ok]

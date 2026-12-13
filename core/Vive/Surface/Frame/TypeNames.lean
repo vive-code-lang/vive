@@ -105,8 +105,9 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
 private def atom (env : TypeNames) (name raw : String) : String := Id.run do
   if let some target := env.nominal? name then return target
-  if let some item := name.dropPrefix? "slice." then
-    if let some target := env.nominal? item.toString then return "slice." ++ target
+  let slice := "slice."
+  if slice.isPrefixOf name then
+    if let some target := env.nominal? (name.extract slice.endPos name.endPos) then return slice ++ target
   return raw
 
 /-- Substitute constructors, leaving place names after @ untouched. The
@@ -114,16 +115,16 @@ private def atom (env : TypeNames) (name raw : String) : String := Id.run do
 def resolve (env : TypeNames) (ty : String) : String := Id.run do
   if env.isEmpty then return ty
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
-  let mut rest := ty.toSubstring.dropWhile inName
-  if rest.isEmpty then return env.atom ty.trim ty
-  let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
-  let mut first : String.Pos := 0
+  let mut i := Text.scan ty inName
+  if i == ty.utf8ByteSize then return env.atom ty.trim ty
+  let qualified := Text.scan ty (fun c => c != ':' && c != '.' && c != ',') != ty.utf8ByteSize
+  let mut first := 0
   let mut arrays := []
   let mut result := ""
-  while !rest.isEmpty do
-    let c := rest.front
+  while i < ty.utf8ByteSize do
+    let c := Text.scalarAt ty i
     if c == '@' then break
-    let raw := ty.extract first rest.startPos
+    let raw := ty.extract ⟨first⟩ ⟨i⟩
     let name := raw.trim
     let dimension := c == '>' && arrays.head? == some true
     let value := if dimension then env.getD (dimensionKey name) raw
@@ -132,11 +133,11 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
       if c == '<' then arrays := (name == "array") :: arrays
       if c == '>' then arrays := arrays.drop 1
     result := (result ++ value).push c
-    rest := rest.drop 1
-    first := rest.startPos
-    rest := rest.dropWhile inName
-  let raw := ty.extract first rest.startPos
-  return result ++ env.atom raw.trim raw ++ rest.toString
+    -- Each separator occupies one byte.
+    first := i + 1
+    i := Text.scan ty inName first
+  let raw := ty.extract ⟨first⟩ ⟨i⟩
+  return result ++ env.atom raw.trim raw ++ ty.extract ⟨i⟩ ty.endPos
 
 /-- Stored type names are declaration identities. A name missing from
     the defining file cannot fall through to a client alias. -/
