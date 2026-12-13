@@ -57,7 +57,7 @@ bind hm_equal<word> hm_equal_word
 namespace hm
   instantiate BufferRoom buffer
 
-  fn probe<K,V> open in owned_map_core.vive edit cells:&slots<HmBucket<K,V>>, mask edit key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
+  fn probe<K,V> cells:&slots<HmBucket<K,V>>, mask, key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
     invoke hm_digest<K> key hash either
     expand ScanBuckets held
       invoke hm_equal held key same either
