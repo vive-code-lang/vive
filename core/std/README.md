@@ -290,14 +290,17 @@ repeat cells within the rectangle.
 Short windows and overlapping output rows use the checked column traversal.
 
 The native provider exposes `transpose_strips` with the same arguments
-for callers that publish intermediate results by strip. It visits blocks
-of rows from top to bottom and fitted eight-column strips from left to
-right. The final block or strip may overlap its predecessor to cover an
-edge. The call refuses for unsupported shapes, a missing target or the
-first incomplete strip, retaining all completed strips. Within a strip
-with overlapping output rows it writes successive sixteen-byte pieces
-of each destination row. To follow a refused strip traversal with a
-column traversal, select `transpose_api` as well and instantiate
+for callers that publish intermediate results by strip. On x86-64 with
+SSE2 or little-endian AArch64 with NEON, it transposes 2-, 4- or 8-byte
+cells with at least eight columns and at least 16 bytes per column.
+It visits blocks of rows from top to bottom and fitted eight-column
+strips from left to right. The final block or strip can overlap the
+previous one to cover an edge. The call refuses for unsupported
+shapes, a missing target or the first incomplete strip. The caller
+keeps all completed strips. When destination rows overlap within a strip,
+the provider writes successive 16-byte pieces of each row. To follow a
+refused strip traversal with a column traversal, select `transpose_api`
+as well and instantiate
 `MatrixTranspose(copy, [2,4,8], [transpose_strips])`. If both traversals
 refuse, the destination retains the completed strips along with the
 subsequent column prefix. Calling `transpose_matrix` alone retains

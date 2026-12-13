@@ -110,7 +110,7 @@ def transpose_providers(work):
         native = provider.startswith("native.")
         src = work / provider
         src.mkdir(parents=True)
-        names = "load_transposed_panel, transpose_matrix" + (", transpose_strips" if native else "")
+        names = "load_transposed_panel, transpose_matrix" + (", transpose_strips, transpose_bands" if native else "")
         (src/"lib.vive").write_text(f"""pub import std.{provider} ({names})
 import std.transpose_api (ColumnPanelLayout)
 places: word
@@ -124,7 +124,7 @@ pub fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
                '[exports]\ntranspose_matrix="vive_transpose"\npanel="vive_panel"\n')
         path = src/"matrix.so"
         if native:
-            cfg += 'transpose_strips="vive_strips"\n'
+            cfg += 'transpose_strips="vive_strips"\ntranspose_bands="vive_bands"\n'
             manifest.write_text(cfg)
             error = invoke(src, src/"cache", "build", "-o", path, error="asm-module")
             assert "std@1/native/transpose.vive" in error, error
@@ -154,6 +154,12 @@ pub fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
             args = 133, 147, 16, 17, width
             for n in (2261, 743):
                 assert call(lib.vive_transpose, n, data, *args) == columns(data, n, width, 147, 133, 16, 17)
+            if native and width > 1:
+                bands = call(lib.vive_bands, 2261, data, *args)
+                if bands[0]:
+                    # These rectangles fit both NEON traversals.
+                    assert call(lib.vive_strips, 2261, data, *args) == bands == columns(
+                        data, 2261, width, 147, 133, 16, 17)
             rows = 67
             for parts in (1, 2, 4):
                 sp, dp = parts * width, rows * width + 7

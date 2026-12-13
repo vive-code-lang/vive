@@ -175,7 +175,7 @@ pub asm fragment StripTargets width isa vec move item side panel span lane
   clobber r8 r9 r10 {vec}[0..16]
   instructions
     expand MatrixPanel ..
-  static if width == 32 && (panel != 0 || cell == 1)
+  static if width == (if panel != 0 || cell == 1 then 32 else 16)
     target aarch64 __ARM_NEON __AARCH64EL__
     operand scratch src dst rows
     clobber x9 x10 x13 v[0..8] v[16..32]
@@ -188,8 +188,12 @@ pub asm fragment StripTargets width isa vec move item side panel span lane
       static for tile in ..tiles
         add x9, %[src], #(16*{tile})
         expand NeonTile cell height cols lane side
-      static shift := if height == 16 then 1 else 0
-      add %[src], %[src], %[stride], lsl #{shift}
+      static if width == 16
+        # The last tile advanced x9 by one row per load.
+        sub %[src], x9, #(16*({tiles}-1))
+      static else
+        static shift := if height == 16 then 1 else 0
+        add %[src], %[src], %[stride], lsl #{shift}
       add %[dst], %[dst], #{step}
       subs %[rows], %[rows], #{height}
       b.ne 1b
