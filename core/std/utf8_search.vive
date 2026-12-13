@@ -11,13 +11,13 @@ signature Pair text view pattern needle
 
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
-fn search_byte text view val size reverse index -> value
+fn search_byte text view size reverse index -> value
   at := if reverse == 0 then index else size - 1 - index
   return utf8_str_byte(text, view, at)?
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
-fn maximal_suffix text view val n reverse greater -> cut period
+fn maximal_suffix text view n reverse greater -> cut period
   left, right, offset, p := 0, 1, 0, 1
   while right + offset < n
     a := search_byte(text, view, n, reverse, right + offset)?
@@ -42,7 +42,7 @@ fn maximal_suffix text view val n reverse greater -> cut period
 
 # After a short period shift remember the matched prefix. Otherwise the
 # larger side of the factorization sets the lower bound on the shift.
-fn search_factor pattern needle val n reverse -> cut shift memory
+fn search_factor pattern needle n reverse -> cut shift memory
   a, ap := maximal_suffix(pattern, needle, n, reverse, 0)?
   b, bp := maximal_suffix(pattern, needle, n, reverse, 1)?
   split := max(a, b)
@@ -58,7 +58,7 @@ fn search_factor pattern needle val n reverse -> cut shift memory
   return split, max(split, n - split) + 1, 0
 
 # Collisions are harmless. A clear bit rules out the entire needle.
-fn search_byte_set pattern needle val n -> bits
+fn search_byte_set pattern needle n -> bits
   seen := 0
   for i in ..n
     value := utf8_str_byte(pattern, needle, i)?
@@ -69,7 +69,7 @@ fn search_byte_set pattern needle val n -> bits
 # at its own offset. If the first byte is already at the edge, try a different
 # one from the far side. Its first occurrence bounds the earliest possible
 # start without assuming anything about byte frequencies.
-fn first_possible ..Pair val size n reverse -> pos
+fn first_possible ..Pair size n reverse -> pos
   first := search_byte(pattern, needle, n, reverse, 0)?
   at := utf8_str_find_byte(.., first, reverse)?
   rank := if reverse == 0 then at else size - 1 - at
@@ -85,7 +85,7 @@ fn first_possible ..Pair val size n reverse -> pos
     index--
   return 0
 
-fn critical_pair_start ..Pair val size n reverse cut lower -> pos
+fn critical_pair_start ..Pair size n reverse cut lower -> pos
   i := min(cut, n - 2)
   pair := if reverse == 0 then i else n - 2 - i
   first := utf8_str_byte(pattern, needle, pair)?
@@ -95,7 +95,7 @@ fn critical_pair_start ..Pair val size n reverse cut lower -> pos
   if rank < i return lower
   return max(lower, rank - i)
 
-fn literal_search ..Pair val reverse -> result
+fn literal_search ..Pair reverse -> result
   size := utf8_str_len(text, view)?
   n := utf8_str_len(pattern, needle)?
   guard n <= size
@@ -160,7 +160,7 @@ namespace utf8_str
   # Test the two edge alignments of a short literal using one checked word.
   # Eight-byte literals occupy the whole word and test only the nearer edge.
 
-  pub fn short_edge text view val width key reverse -> index
+  pub fn short_edge text view width key reverse -> index
     size := len(text, view)?
     guard 0 < width, width <= size
     extra := word(width < 8 && width < size)

@@ -130,7 +130,7 @@ namespace utf8_string
     return byte_vector_len(&encoded)?
 
   # Empty slices also borrow the original string allocation.
-  pub fn bytes_range ..StringRead val first count -> part:u8[]
+  pub fn bytes_range ..StringRead first count -> part:u8[]
     return byte_vector_slice(&encoded, first, count)?
 
   pub fn as_bytes ..StringRead -> part:u8[]

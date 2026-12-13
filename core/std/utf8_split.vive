@@ -14,7 +14,7 @@ places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
 signature Inputs text view pat needle
 
-fn open_split ..Inputs val backward policy limit -> iter
+fn open_split ..Inputs backward policy limit -> iter
   size := utf8_str_len(text, view)?
   let width key
   if limit <= 1
@@ -29,30 +29,24 @@ fn open_split ..Inputs val backward policy limit -> iter
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
 static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind} ..Inputs -> iter
-    return open_split(.., backward, 0, word.max)?
+  pub fn utf8_str_{kind} ..Inputs -> iter => open_split(.., backward, 0, word.max)?
 
-static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind}n ..Inputs val limit -> iter
-    return open_split(.., backward, 0, limit)?
+  pub fn utf8_str_{kind}n ..Inputs limit -> iter => open_split(.., backward, 0, limit)?
 
-static for kind backward in Utf8Splits
-  pub fn utf8_str_{kind}_terminator ..Inputs -> iter
-    return open_split(.., backward, 1, word.max)?
+  pub fn utf8_str_{kind}_terminator ..Inputs -> iter => open_split(.., backward, 1, word.max)?
 
-pub fn utf8_str_split_inclusive ..Inputs -> iter
-  return open_split(.., 0, 2, word.max)?
+pub fn utf8_str_split_inclusive ..Inputs -> iter => open_split(.., 0, 2, word.max)?
 
 # Discard the separator's lane and align the cached hits with the next view.
-fn front_ascii_hits text, hay:Utf8Str@text val key pending -> at rest
-  mask := pending
+fn front_ascii_hit text, hay:Utf8Str@text key edit mask -> at
   if mask == 0
     using octets := utf8_str_as_bytes(text, hay)?
     value := octets.u64be[0]
     mask = word_byte_equal_lanes(value, key *% 0x0101010101010101)?
     guard mask != 0
   shift := clz(mask)
-  return shift >> 3, (mask <<% shift) <<% 8
+  mask = (mask <<% shift) <<% 8
+  return shift >> 3
 
 pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
   guard remaining != 0
@@ -65,25 +59,23 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
       if !started
         at = edge
       else
-        invoke utf8_str_step_boundary text hay edge reverse at else tail
+        if !try invoke utf8_str_step_boundary text hay edge reverse at break
     else if width == 1
       if reverse == 0
-        let rest
-        if try invoke front_ascii_hits(text, hay, key, pending, at, rest)
-          pending = rest
-          drop(rest)
+        if try invoke front_ascii_hit text hay key pending at
           item = utf8_str_take_split(text, edit hay, at, at +% 1, 0, kind)?
           goto placed
       pending = 0
-      invoke utf8_str_take_ascii_segment text hay key reverse kind at item -> placed, tail
+      if try invoke utf8_str_take_ascii_segment text hay key reverse kind at item goto placed
+      break
     else
       if width in 3..9
         if try invoke utf8_str_short_edge(text, hay, width, key, reverse, at)
           goto matched
       if reverse == 0
-        invoke utf8_str_find text hay pat pattern at else tail
+        if !try invoke utf8_str_find text hay pat pattern at break
       else
-        invoke utf8_str_rfind text hay pat pattern at else tail
+        if !try invoke utf8_str_rfind text hay pat pattern at break
     matched:
     item = utf8_str_take_split(text, edit hay, at, at +% width, reverse, kind)?
     placed:
@@ -100,7 +92,6 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
     remaining -%= 1
     return
 
-  tail:
   size := utf8_str_len(text, hay)?
   if size == 0
     if reverse == 0

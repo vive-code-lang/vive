@@ -28,6 +28,12 @@ For a byte consumer, `utf8_string_as_bytes` lends the string's entire initialize
 
 [Byte vector queries](../byte_vector.vive) take a shared reference. For example, `byte_vector_len(&vec)?` reads the byte count. To append bytes from another owner, call `byte_vector_extend_range(edit dst, &src, start, count)?`. Pass an existing reference or slice directly. Only the destination needs `edit`.
 
+Byte vectors and owned strings read their capacities, range bounds,
+search keys and split limits as shared words. You can reuse them after
+an edit. `byte_vector_append_word(edit dst, wire, count)?` appends the
+first `count` bytes of `wire`, most significant byte first. It shifts
+a local copy and leaves your word unchanged.
+
 Use `std.byte_vector` and `std.utf8` for these operations. The
 [byte vector](../byte_vector_core.vive) and [string](../utf8_core.vive)
 representations share their fields only with their respective sibling

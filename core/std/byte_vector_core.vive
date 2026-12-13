@@ -10,4 +10,4 @@ signature Read vec:&ByteVector
 namespace byte_vector
   pub fn len(..Read) -> size => vec.data.len
 
-  pub fn slice(..Read, val first count) -> part => vec.data[first, count]
+  pub fn slice(..Read, first count) -> part => vec.data[first, count]

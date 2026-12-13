@@ -9,7 +9,7 @@ pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 
 places: word
 
-fn rounded_capacity(val requested):word
+fn rounded_capacity(requested):word
   if requested > i64.max.bits fail
   return (requested + 7) & 0xfffffffffffffff8
 
@@ -17,14 +17,14 @@ arithmetic wrapping
 places part:u8[]
 signature edit: vec:ByteVector
 signature Read vec:&ByteVector
-signature Range vec val first stop
+signature Range vec first stop
 
 namespace byte_vector
-  pub fn with_capacity val capacity -> vec
+  pub fn with_capacity capacity -> vec
     let data:buffer<u8>
     rounded := rounded_capacity(capacity)?
     buffer.init data rounded ?
-    pack vec data capacity
+    return ByteVector(move data, capacity)
 
   pub fn from_bytes src:bytes -> vec
     size := src.len
@@ -96,7 +96,7 @@ namespace octet
     fail
 
 namespace byte_vector
-  pub fn find_octets(..Read, val first count wanted second width reverse) -> at
+  pub fn find_octets(..Read, first count wanted second width reverse) -> at
     guard width in 1..3, width <= count, wanted <= u8.max
     part := vec.data[first, count]
     if width == 2
@@ -108,7 +108,7 @@ namespace byte_vector
       if part.u8[pos] == wanted return pos
     return octet_position(.., byte: wanted)?
 
-  pub fn find_byte(..Read, val first count wanted reverse) -> at
+  pub fn find_byte(..Read, first count wanted reverse) -> at
     return find_octets(.., second: 0, width: 1)?
 
 pub fn byte_slice_ascii_prefix part -> prefix => ascii_prefix_length(part)?
@@ -124,7 +124,7 @@ namespace byte_vector
     with edit vec as data cap
       vector_truncate(edit data, length)?
 
-  fn reserve_bytes vec val additional exact
+  fn reserve_bytes vec additional exact
     with edit vec as data cap
       size := data.len
       if additional > cap - size
@@ -135,13 +135,13 @@ namespace byte_vector
         buffer.reserve data rounded ?
         cap = next
 
-  pub fn reserve vec val additional
+  pub fn reserve vec additional
     reserve_bytes(.., 0)?
 
-  pub fn reserve_exact vec val additional
+  pub fn reserve_exact vec additional
     reserve_bytes(.., 1)?
 
-  pub fn shrink_to vec val minimum
+  pub fn shrink_to vec minimum
     with edit vec as data cap
       target := max(data.len, minimum)
       if target < cap
@@ -155,7 +155,7 @@ namespace byte_vector
     with edit vec as data cap
       buffer.extend_within data first stop ?
 
-  pub fn append_word vec val wire count
+  pub fn append_word vec val wire, count
     guard count <= 8
     reserve(.., count)?
     with edit vec as data cap
@@ -165,7 +165,7 @@ namespace byte_vector
         wire <<%= 8
 
   # Appending makes room for the original suffix before inserting the word.
-  pub fn insert_word vec val at wire count
+  pub fn insert_word vec at val wire, count
     n := vec.data.len
     guard at <= n
     append_word(..)?
@@ -216,17 +216,17 @@ namespace byte_vector
     wire := byte << 56
     append_word(.., 1)?
 
-  pub fn extend_range(vec, source:&ByteVector, val start count)
+  pub fn extend_range(vec, source:&ByteVector, start count)
     part := source.data[start, count]
     reserve(.., count)?
     with edit vec as data cap
       buffer.extend_from_slice data part ?
 
-  pub fn equal_range(left:&ByteVector, val start, right:&ByteVector, val from count) -> equal
+  pub fn equal_range(left:&ByteVector, start, right:&ByteVector, from count) -> equal
     return left.data[start, count] == right.data[from, count]
 
   # Change ASCII letters in the original allocation. Other octets keep their bit pattern.
-  pub fn make_ascii_case_range ..Range val upper
+  pub fn make_ascii_case_range ..Range upper
     with edit vec as data cap
       guard first <= stop, stop <= data.len
       low:u8 := if upper != 0 then 97 else 65
