@@ -1,0 +1,11 @@
+import protocol (Both, LateAck, Read, Ready, Receipt, Target, close_ready, target_first)
+
+pub fn finish(slot:word[], take both:Read<Both>@slot, take notice:Receipt<Target>@slot) -> observed:word late:LateAck@slot ! both
+  invoke target_first(slot, both, notice, 0, data, late)?
+  observed = 777
+  buffer.exchange data 0 observed else done
+  done:
+  drop data
+
+pub fn retire(slot:word[], take ready:Ready@slot)
+  invoke close_ready(slot,ready)?
