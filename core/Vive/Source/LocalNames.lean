@@ -78,7 +78,7 @@ def parse (site : Line) : Except String (List Alias) :=
 def nominal? (line : Line) : Option String :=
   let words := (nominalHeader line.words).2
   match (recordModifiers words).2.2 with
-  | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
+  | "packed" :: name :: _ => some (name.splitOn "<").head!
   | _ => TypeNames.declared? {header := {line with content := .text words}}
 
 def nameCodes (published : String → String) (header : Line) : Line :=
