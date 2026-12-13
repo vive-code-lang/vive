@@ -14,10 +14,6 @@ private theorem loanRow (elements : Bool) :
     (if elements then "lend elements" else "lend octets") ∈ introduced := by
   cases elements <;> decide
 
-private theorem rangeRow (typed : Bool) :
-    (if typed then "view.open" else "slice.open") ∈ introduced := by
-  cases typed <;> decide
-
 private theorem lent {b : PlaceOperands.Builder} (parent : Accepts holds site.location)
     (pre : All holds b.before) : All holds (b.lend site n ty elements).before :=
   All.push.mpr ⟨pre,parent _ rfl (loanRow elements)⟩
@@ -67,10 +63,10 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
         · exact ⟨⟨lent parent prior.1.1,prior.1.2⟩,prior.2⟩
         split <;> exact prior
       case range =>
-        refine ⟨⟨All.push.mpr ⟨?_,parent _ rfl (rangeRow _)⟩,prior.1.2⟩,prior.2⟩
-        split
-        · exact lent parent prior.1.1
-        · exact prior.1.1)
+        refine ⟨⟨All.push.mpr ⟨?_,parent _ rfl ?_⟩,prior.1.2⟩,prior.2⟩
+        · split <;> first | exact lent parent prior.1.1 | exact prior.1.1
+        · simp only [Line.words,Vive.Source.Instruction.words,List.cons_append,List.headD_cons]
+          split <;> decide)
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
   have final := rebindResults_keeps third (fun b => Ready d b holds) carried.1 (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest

@@ -56,6 +56,7 @@ theorem actual (run : (OperandScope.ofProc d).callActual name pos = .ok a) : Bou
   repeat' first | split at run | contradiction
   obtain ⟨_,at_,run⟩ := bind_ok run
 
+  generalize (_ || _) = admitted at run
   split at run <;> try contradiction
   obtain ⟨_,start,run⟩ := bind_ok run
   obtain ⟨_,size,run⟩ := bind_ok run

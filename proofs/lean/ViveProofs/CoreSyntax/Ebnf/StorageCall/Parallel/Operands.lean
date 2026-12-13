@@ -34,7 +34,7 @@ theorem Copying.width (h : Copying p ln seen n input fresh output) : output.leng
   induction h <;> simp_all
 
 theorem Shared.source (h : Shared p seen key i) :
-    ∃ hi : i < p.args.length, p.args[i].name = key ∧ p.args[i].ty = .bytes :=
+    ∃ hi : i < p.args.length, Matches p.args[i] key :=
   ⟨h.2.choose,h.2.choose_spec.1⟩
 
 theorem Copying.member {j : Nat} (h : Copying p ln seen n input fresh output) (at_ : fresh[j]? = some slot) :
