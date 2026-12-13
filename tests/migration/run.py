@@ -151,12 +151,15 @@ def imported_values(work, draft, vive):
             manifest += '[dependencies]\nproducer = { path = "../producer" }\n'
         (path / "vive.toml").write_text(manifest)
     (provider / "lib.vive").write_text("module cap; pub domain Size = 0..63; pub limit()->Size => 22;\n"
+                                       "pub encode(left mid right:Size)->Size => left*4 + mid*2 + right;\n"
                                        "pub put(edit dst:Bytes,x:Size)->Size { dst[0] = x; return x; }\n")
     (caller / "lib.vive").write_text("module buyer; import cap as a; import cap as b;\n"
+                                     "pub fixed = a.encode(right:0,left:1);\n"
                                      "pub main(edit dst:Bytes)->b.Size => a.put(dst,b.limit());\n")
     assert main(["--write", str(caller)], draft=draft, vive=vive) == 0
     result = run(vive, "run", caller, "--entry", "buyer.main", "--inputs", "hex:ff")
     assert result == {"status": "ok", "result": 22, "mutableBytes": [[22]]}
+    assert run(vive, "run", caller, "--entry", "buyer.fixed", "--inputs", "1")["result"] == 6
 
 
 def aliased_values(work, draft, vive):

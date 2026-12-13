@@ -154,7 +154,7 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
       -- A separately admitted callable can have no body in the local index.
       for fn in ← Surface.Package.appendSignatures imported.package none #[] imported do
         let member := fn.name.drop (imported.name.length + 1)
-        modes := (alias ++ "." ++ member, toJson (fn.parameters.map (·.mode))) :: modes
+        modes := (alias ++ "." ++ member, toJson (fn.parameters.map fun p => (p.name,p.mode))) :: modes
   let bodies := index.functions.filterMap fun f =>
     if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)

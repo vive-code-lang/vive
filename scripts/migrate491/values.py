@@ -52,9 +52,9 @@ class Module:
         self.tags = {self.lexical(n): dict(arms) for n, arms in checked.get("sums", {}).items()}
         self.projections = report.get("projections", set())
         self.value_bodies.update(self.projections)
-        self.modes = {self.target(n): modes for n, modes in report.get("modes", {}).items()}
+        self.modes = {self.target(n): dict(modes) for n, modes in report.get("modes", {}).items()}
         for n, f in self.functions.items():
-            modes = [f["access"].get(label) for label, _ in f["parameters"]]
+            modes = {label: f["access"].get(label) for label, _ in f["parameters"]}
             self.modes[n] = modes
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
@@ -191,7 +191,7 @@ class Function:
             call = f"{name}({', '.join(args)})?"
             return f"{result}({call})" if result in m.domains else call
         elif key in m.modes:
-            for pos, mode in enumerate(m.modes[key]):
+            for pos, mode in enumerate(m.modes[key].values()):
                 if mode in ("edit", "take"):
                     args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
             suffix = "?"
@@ -478,15 +478,17 @@ class Function:
             header = f"implements {self.name}({labels})"
         else:
             in_types = dict(f.get("parameters", ()))
+            declared = {p["name"]["text"]: p for p in d["params"]}
             params = []
-            for param in d["params"]:
-                label = param["name"]["text"]
-                ty = reference(param["type"]) if param["type"] else in_types.get(label)
+            for label in declared or in_types:
+                param = declared.get(label, {})
+                ref = param.get("type")
+                ty = reference(ref) if ref else in_types.get(label)
                 if ty is None:
                     raise Review(f"supply a type for {label} in {self.name}")
-                mode = param["mode"]
+                mode = param.get("mode") or f["access"].get(label, "value")
                 prefix = "val " if mode == "value" else mode + " "
-                ty = self.ty(ty, mode, checked=not param["type"])
+                ty = self.ty(ty, mode, checked=not ref)
                 params.append(f"{prefix}{label}:{ty}")
             types = "<" + ",".join(t + ":integer" for t in self.binders) + ">" if self.binders else ""
             result = reference(d["result"]) if d["result"] else f.get("result")
@@ -503,6 +505,13 @@ class Function:
         match d["body"]["kind"]:
             case "signature":
                 pass
+            case "forwarding":
+                target = d["body"]["target"]["text"]
+                args = [".."] if f["parameters"] else []
+                fixed = {b["formal"]["text"]: self.expr(b["value"]) for b in d["body"]["bindings"]}
+                formals = self.module.modes[self.module.target(target)]
+                args.extend(label + ": " + fixed[label] for label in formals if label in fixed)
+                return f"{header} => {target}({', '.join(args)})?"
             case "statements":
                 self.statements(1, d["body"]["statements"])
             case _:
