@@ -21,7 +21,7 @@ def tokens (d : Declaration) := names (vocabulary d).body
 /-- Recover the same code scope that handles the source body's numeric
     column references, including names from visible imports. -/
 def scope (files : Files) (path : String) : Except String Codes := do
-  let prepared ← if files.frameImports.contains path then pure files else files.restore #[]
+  let prepared ← if files.frameImports.contains path then pure files else files.bindFrameImports
   let imports := prepared.frameImports.getD path {}
   let own := prepared.preparedFrames.getD path {}
   return (Vive.Source.bodyContext (some path) imports own false).codes

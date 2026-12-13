@@ -1,6 +1,8 @@
 # Reading Surface source
 
-A value function describes a calculation in terms of its inputs and result. A logical procedure (`fn`) also describes the places its caller can read, edit, transfer or receive. Both forms can appear in one module. Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
+Declare a function with `fn` and indent its body. Its signature says what the caller supplies, what the function can change and what it returns on each exit. Use `pub fn` for a function callers can import. A file starts with its imports or declarations. You can run a file directly and use the same declarations in a package.
+
+Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
 ## Reuse a declaration
 
@@ -47,259 +49,50 @@ creates a queue only when the handle is empty.
 
 ## Read a value function
 
-Group adjacent names with the same type and mode, as in
-`adjust(value delta:Balance)`. The caller passes two arguments in
-order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
-`adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
-leaves `value` untyped.
+In the [signed difference example](spec/examples/value-widths.vive),
+`a b:u8` gives both parameters the same type. The result type is
+`i16`. A single expression after `=>` supplies the result.
 
-Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
-and `bool` directly. Integer widths set the checked range. For a
-[signed difference of two bytes](spec/examples/value-widths.vive),
-convert both inputs to `i16` before subtracting.
-For a byte `x:u8`, `word(~x)` flips eight bits before widening.
-`~word(x)` flips all 64 bits. A named domain such as `domain Octet = u8;`
-sets the interval and keeps the 64-bit carrier.
+```vive
+pub fn difference(a b:u8):i16 => i16(a) - i16(b)
+```
+
+For a longer body, put the statements on indented lines.
+This definition produces the same result.
+
+```vive
+pub fn difference(a b:u8):i16
+  left := i16(a)
+  right := i16(b)
+  return left - right
+```
+
+The conversions happen before subtraction. Two bytes can differ by
+as much as 255 in either direction, so the signed result fits.
+For inputs 4 and 254, the following command returns −250.
 
 <!-- vive:run -->
 ```sh
 ./surface/vive run surface/spec/examples/value-widths.vive --entry difference --inputs '[4,254]'
 ```
 
-```json
-{"status":"ok","value":-250}
-```
-
-`i16(a - b)` would trap when `a < b` because the subtraction uses
-`u8`. Use `domain` for a distinct named interval. For borrowed inputs,
-write `view src:bytes`, `edit dst:bytes` or `view values:words`.
-
-Value records accept the same integer and Boolean types. Write `record Interval { lo hi:u8; }` to group
-fields with one type. The [interval example](spec/examples/value-record.vive)
-passes `Interval(lo, hi)` to a helper that reads the two fields. An
-interval can also be a field of a larger value record or a sum payload.
-If the module has imports or a sum with a tag named `Interval`,
-use `r := Interval(lo, hi);` or name `Interval` in a parameter or
-result type. Both forms select the value layout. In a
-[data-only library](spec/SPEC.md#s-record-001), a field can
-name a local domain such as `Channel` alongside built-in widths.
-
-<!-- vive:run -->
-```sh
-./surface/vive run surface/spec/examples/value-record.vive --entry between --inputs '[3,1,4]'
-```
-
-```json
-{"status":"ok","value":true}
-```
-
-A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
-Here `toggle` receives a `Sample` with a nested `Point`. The place
-function `count` packs and unpacks a separate `Counter`.
-You can import value types from a module that only declares domains,
-records or sums. A public record of built-in widths, such as
-`pub record Count { value:word; }`, works in both kinds of function.
-After `import types as t;`, write `c := t.Count(n);` in either
-function. A value function can `return c.value;`. A place function
-can consume `c` with `unpack(c, out);`.
-
-<!-- vive:run -->
-```sh
-./surface/vive run surface/spec/examples/mixed-records.vive --entry toggle --inputs '{"point":{"x":2,"y":3},"valid":true}'
-```
-
-```json
-{"status":"ok","value":{"point":{"x":2,"y":3},"valid":false}}
-```
-
-The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
-In the [complete example](spec/examples/concise.vive), the public signature
-determines the input and result type of the private helper.
-
-```vive
-module concise;
-domain N = 0..10;
-
-twice(n) => n+n;
-pub run(n:N) -> N => twice(n);
-pub quotient(n d:N) -> N => if d == 0 then n else n/d;
-```
-
-<!-- vive:run -->
-```sh
-./surface/vive run surface/spec/examples/concise.vive --entry run --inputs '[5]'
-```
-
-```json
-{"value":10,"status":"ok"}
-```
-
-Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
-annotation before `=>`. Use `= target;` only to bind a provider.
-
-In `quotient`, `d == 0` selects the first arm, so the division cannot
-trap on zero. Both arms must meet the result contract. Put parentheses
-around a conditional used as an operand, as in
-`n + (if d == 0 then 1 else 1/d)`.
-
-A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
-
-To continue with the payload, write `Ok(count) := read(ready) else return 0;`.
-The [pattern binding example](spec/examples/pattern-bindings.vive) returns
-zero on refusal and uses `count` on success. A single `return` can also
-stand alone after an `if` condition, an `else` or a match arrow. Use braces
-for other branch bodies.
-
-The [vector client](../examples/stdlib/vector.vive) also binds an owner
-this way. Name every owner on success and release it or pass it on.
-Use an explicit `match` if an unselected alternative could carry an
-owner or the result borrows a resident. The [map client](../examples/stdlib/hashmap.vive)
-handles the iterator on success and the returned map on refusal.
-
-`sum Choice { Empty, Item(N) }` declares a type. You can also name a
-function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
-Use `v:Choice := Item(n);` or let `v := Choice.Item(n);` supply the type.
-A private helper such as `wrap(n) => Choice.Item(n);` can infer both types.
-For a public sum imported under `r`, write `r.Choice.Item(n)`.
-Match arms still use the short names `Empty` and `Item`.
-
-```vive
-pub run(n:N,mode:Mode)->Out {
-  return match choose(n) {
-    Ok(value) => Out(value)+Out(mode);
-    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));
-  };
-}
-```
-
-With `n = 3` and `mode = 1`, the `Ok` arm adds 3 and 1. With `n = 0` and `mode = 0`, the `Err` arm computes `(10 + 0) / (1 - 0)`. Both calls to `run` succeed because the caller handles both results from `choose`.
-
-<!-- vive:run -->
-```sh
-./surface/vive run surface/spec/examples/returned-match.vive --entry run --inputs '[0,0]'
-```
-
-```json
-{"value":10,"status":"ok"}
-```
-
-Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This time its caller divides by zero while handling the error, so the calculation traps and the driver exits with code 1.
-
-<!-- vive:run exit=1 -->
-```sh
-./surface/vive run surface/spec/examples/returned-match.vive --entry run --inputs '[0,1]'
-```
-
-```json
-{"status":"trap"}
-```
-
-Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
-Either endpoint can name a built-in limit. For example,
-`domain NonZero = 1..word.max;` excludes zero, and
-`domain Below = i8.min..-1;` contains the negative signed bytes.
-For a single value, write `domain Done = 0;` or `domain Missing = -1;`.
-The [set API](std/hashset.vive) uses distinct singletons for `Done` and `Refused`.
-For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
-or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
-the integers a distinct type. Even if two domains have the same bounds, use
-an explicit conversion to pass a value from one to the other.
-
-Read the inclusive limits as `Count.min` and `Count.max`. For example,
-`n == Count.max` tests the last count. The same syntax works with a built-in
-integer (`i8.min`) or an imported domain (`clock.Tick.max`). A local value
-named `clock` takes precedence, so the last expression would read its
-record fields instead.
-
-A numeric helper can use its caller's interval. For example,
-`last[T](x:T)->Bool => x == T.max;` tests the upper bound of each
-requested `T`.
-
-Use `row.total = amount;` to replace an existing field. Use
-`total := row.total;` to bind its value to a new local.
-
-Write `total += amount;` for `total = total + amount;`. A single numeric
-record field can also be updated. For example, `row.total -= price + fee;`
-subtracts the sum of `price` and `fee`. Use `total++;` to add one or
-`row.total--;` to subtract one. These statements read the previous value
-once and trap if the result falls outside its domain.
-
-A typed destination can supply the domain for a byte or word read. Here
-`at` checks the index and returns the selected byte only if it fits `Digit`.
-
-```vive
-module digits;
-pub domain Digit = 0..9;
-pub domain Index = 0..65535;
-pub at(view data:Bytes, i:Index)->Digit { return data[i]; }
-```
-
-`n:Index := data.len;` checks the length against `Index`. In
-`total += data[i];` the byte must fit the domain of `total` before
-addition. An unannotated local can take its type from a later use.
-If the domain is ambiguous, choose it explicitly, as in `Digit(data[i]) == 0`.
-Keep `Digit(data[i])` when widening to another domain if the digit check matters.
-[Checked reads](spec/SPEC.md#s-library-018)
-
-On built-in integers, `+%`, `-%` and `*%` wrap at the operand width.
-For a `u8` equal to 255, `x +% 1` gives zero. `x <<% k` and `x >>% k`
-reduce the count modulo the width. For `x:i8` equal to −128,
-`x >>% 9` gives −64. These operators also work on a named domain
-covering the full unsigned word.
-Use `<<` and `>>` to require a nonnegative count below the width of
-the data. For `x:u8`, `x >> 8` traps and `word(x) >> 8` gives zero.
-Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
-
-See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
+To use the result in another function, write `delta := difference(x, y)?`.
+The question mark propagates a refusal to the enclosing handler.
+To name the output in the signature, replace `):i16` with
+`) -> delta:i16`.
 
 ### Infer private parameter and result types
 
-In the [pair example](spec/examples/private-value-returns.vive),
-`pair(a b) => Pair(a,b);` takes two inputs. The record constructor gives
-both inputs type `Digit` and the result type `Pair`. The public caller
-returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
-`choose` use `Ok` and `Err` in the two arms of its conditional.
+`left := i16(a)` introduces an `i16` local. A call can supply a
+local's type in the same way. Write an explicit type in a helper's
+signature when the choice of type or output label matters to its callers.
+A [shared signature](#share-a-signature-across-procedures) can supply
+the same roles and types to several functions.
 
-<!-- vive:run -->
-```sh
-./surface/vive run surface/spec/examples/private-value-returns.vive --entry digit --inputs '[3,0]'
-```
-
-```json
-{"value":3,"status":"ok"}
-```
-
-With inputs `[3,8]`, the result is 8. If no typed caller determines the result, add `-> Type` when returning a bare number or tag. If an unqualified name denotes both a tag and a function, record or numeric domain, the result type determines which one the return uses. An imported module can introduce the tag.
-
-A conflict between two numeric domains can be resolved with a checked
-conversion such as `Digit(x)`. For records, sums and owners, check
-that the argument in each position has the exact nominal type the
-callee expects.
-
-After `import std.vector as v;`, write `size(view xs) => v.len(xs);`.
-The library call determines both the [resource view](spec/SPEC.md#s-infer-008)
-and the result. The helper borrows the vector and returns its length or a refusal.
-
-Keep the type on byte and word views and on each `edit` or `take` input.
-For example, `first(view data:bytes) => u8(data[0]);` returns a byte by value.
-Returning ownership requires an explicit result type.
-See [private value inference](spec/SPEC.md#s-infer-004).
-
-In a logical procedure, a named signature can supply word types
-to a private helper. For example, after `signature Bounds(x high:word)`,
-`private fn relay: Bounds` can call `within(x high)?` to supply both
-types for `private fn within(n limit)`. With `..cfg:Bounds` as the
-input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
-You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
-The supplied place determines the type of `limit` even when you skip
-another input with a default.
-
-A fully typed public function can supply the same word types. At the
-outermost level of its body, write a direct call, return a call such as
-`return next(cfg.x)?`, or test its outcome with `if try within cfg.x cfg.high`.
-Use explicit private input types inside nested public scopes. In a private
-caller, a formal can still supply its type inside a block until a local
-shadows it. To pass that local, declare the helper's input types.
+Use a qualified constructor such as `Choice.Item(n)` when the new
+local has no declared variant type. The type and tag travel together.
+Adding a private tag named `Item` to an imported file cannot change
+which variant this constructs.
 
 ## Read both exits of a procedure
 

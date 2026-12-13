@@ -27,46 +27,16 @@ open Vive.Surface (Frontend)
 
 def program (f : Frontend) : Vive.Surface.Program := {toFrontend := f}
 
-def table (i : Index) (f : Frontend) := (surfaceHeader i.doc f.graph).scalarMembers (program f)
-
-theorem values (i : Index) (f : Frontend) (hit : lookup p sym (i.frameValues f)) :
-    lookup p sym i ∨ targets (program f) i.doc p sym := by
-  change (i.uses.insertMany (table i f).uses)[p]? = some sym at hit
-  rw [merged] at hit
-  cases known : (table i f).uses[p]? with
-  | none => left; simpa [known] using hit
-  | some found =>
-    have found_ : found = sym := by simpa [known] using hit
-    cases found_
-    exact .inr (root known)
-
-theorem optional (i : Index) (fs : Option Frontend) (hit : lookup p sym (fs.elim i i.frameValues)) (empty : i.uses = {}) :
-    ∃ f, fs = some f ∧ targets (program f) i.doc p sym := by
-  cases fs with
-  | none => simp [lookup,empty] at hit
-  | some f =>
-    rcases values i f hit with old | new_
-    · simp [lookup,empty] at old
-    · exact ⟨_,rfl,new_⟩
-
-def Mixed (d : Document) (graph : Option Vive.Surface.ModuleGraph) (p : Pos) (sym : Symbol) :=
-  ∃ g f, graph = some g ∧ Capture.FromGraph g f ∧ targets (program f) d p sym
-
-theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph library?) u idx v)
-    (hit : lookup p sym idx) : Mixed doc graph p sym := by
+theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files library?) u idx v) :
+    idx.uses = {} := by
   unfold Vive.Editor.physical at run
   obtain ⟨providers,_,_,run⟩ := then_.mp run
-  obtain ⟨⟨data,fs⟩,_,loaded,run⟩ := then_.mp run
+  obtain ⟨data,_,_,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨infos,_,_,run⟩ := then_.mp run
   repeat' first
-    | cases (given.mp run).1; simp only [lookup,frame_uses,method_uses,type_uses] at hit
+    | cases (given.mp run).1; simp only [frame_uses,method_uses,type_uses,header_uses]
     | split at run
-  all_goals
-    obtain ⟨f,eq,origin_⟩ := optional _ _ hit (by simp)
-    obtain ⟨g,selected,read⟩ := (Capture.loadEntry loaded).2 f eq
-    exact ⟨g,f,selected,read,by simpa only [State.headers] using origin_⟩
-
 
 end Navigation
 
