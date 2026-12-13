@@ -31,7 +31,9 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
-  let facts := (layouts.bindings[(file,p.name)]?).map (·.formals) |>.getD []
+  let stem := Vive.Source.Targets.name p.name
+  let linked := (s.resolve stem).getD stem ++ p.name.drop stem.length
+  let facts := (layouts.bindings[(file,linked)]?).map (·.formals) |>.getD []
   let entry := p.frame.entry.map fun
     | .slot f =>
       let inferred := (facts.find? (·.name == f.name)).bind (·.type)

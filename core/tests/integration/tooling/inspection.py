@@ -87,7 +87,8 @@ bind digest<word> reject
 def provider_clients():
     protocol = "bench/resource/owned-read/client.vive"
     fields = "tests/integration/checked_optimizer/members.vive"
-    for source, entry in ((protocol, "finish"), (protocol, "retire"), (fields, "inspect")):
+    for source, entry in ((protocol, "finish"), (protocol, "retire"), (fields, "inspect"),
+                          ("std/hash_set.vive", "set_insert")):
         row, = query("coverage", source, entry)["exports"]
         for key in ("selectedLink", "sourceProgram", "sourceContract", "sourceOwnership"):
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
