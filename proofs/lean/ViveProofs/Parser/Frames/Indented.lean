@@ -3,8 +3,7 @@ import ViveProofs.Parser.Frames.Interfaces
 import ViveProofs.Parser.Frames.Enclosure
 
 /-! Source grammar for an indented interface, implementation or dynamic
-    receiver. The physical first line supplies the declaration header;
-    each subsequent token-bearing line supplies members. -/
+    receiver. Each logical row supplies a header or member. -/
 namespace ViveProofs.Parser.Frames.Indented
 open Vive.Surface
 open Frame.Interface (indented)
@@ -33,7 +32,7 @@ def Source (scope : Frame.HeaderScope) (file : Option String) (text : String) (f
   ∃ ts, Headers.Scanned path first text ts ∧ Members scope file (cursor path first ts) ds
 
 /-- The actual parser succeeds exactly when located tokens from the
-mixed scanner, delimited at physical line boundaries, have an
+mixed scanner, delimited into logical rows, have an
 interface, implementation or dynamic binding derivation. -/
 theorem indented_iff : indented file text first scope = .ok ds ↔ Source scope file text first ds := by
   simp only [Source,indented_eq,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Headers.Scanned,

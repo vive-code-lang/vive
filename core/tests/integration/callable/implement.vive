@@ -1,4 +1,4 @@
-import ../../../std/transform.vive
+import std.transform (Transform, transform_bytes)
 
 pub fn mask(edit data:mutbytes, key:word) -> count:word
   n:word := 0

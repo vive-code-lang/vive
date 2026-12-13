@@ -4,8 +4,8 @@ import ViveProofs.Parser.Headers.Defaults
 import Vive.Surface.Frame.Interface
 
 /-! Source grammar for an indented interface, implementation or dynamic
-    receiver. The physical first line supplies the declaration header;
-    each subsequent token-bearing line supplies members. -/
+    receiver. A physical line break outside parentheses ends the
+    declaration header or an indented method row. -/
 namespace ViveProofs.Parser.Frames.Indented
 open Vive.Surface
 open Frame.Interface (indented)
@@ -14,43 +14,42 @@ open Declarations (Terminated)
 
 /-- Insert a delimiter just after the token whose line ends. Its source
 location is that token's, even if intervening lines contain only comments. -/
-def separator (previous : Option Token) (item : Token) : List Token := match previous with
+def separator (depth : Nat) (previous : Option Token) (item : Token) : List Token := match previous with
   | none => []
-  | some prior => if prior.line = item.line then []
+  | some prior => if depth ≠ 0 ∨ prior.line = item.line then []
                   else [prior.toSite.token "<line>"]
 
 def ending (eof : Token) : List Token := [eof.toSite.token "<line>",eof]
 
-def spelling (eof : Token) (previous : Option Token) : List Token → List Token
+def spelling (eof : Token) (depth : Nat) (previous : Option Token) : List Token → List Token
   | [] => ending eof
-  | t :: ts => separator previous t ++ t :: spelling eof (some t) ts
+  | t :: ts => separator depth previous t ++ t :: spelling eof (Frame.Logical.Rows.depthAfter t.text depth) (some t) ts
 
-theorem kept (ts : List Token) : List.Sublist (ts ++ [eof]) (spelling eof previous ts) := by
-  induction ts generalizing previous with
+theorem kept (ts : List Token) : List.Sublist (ts ++ [eof]) (spelling eof depth previous ts) := by
+  induction ts generalizing depth previous with
   | nil => simp [spelling,ending]
   | cons t ts ih =>
-    exact ((ih (previous := some t)).cons₂ t).trans (List.sublist_append_right ..)
+    exact ((ih (depth := Frame.Logical.Rows.depthAfter t.text depth) (previous := some t)).cons₂ t).trans (List.sublist_append_right ..)
 
-private def appendToken (acc : Array Token) (t : Token) :=
-  ((acc.toList ++ separator acc.back? t).toArray).push t
+private theorem append_eq (depth : Nat) (acc : Array Token) (t : Token) :
+    Frame.Interface.rowToken (depth,acc) t =
+      (Frame.Logical.Rows.depthAfter t.text depth, (acc.toList ++ separator depth acc.back? t).toArray.push t) := by
+  unfold Frame.Interface.rowToken separator
+  cases h : acc.back? with
+  | none => simp [h]
+  | some prev => by_cases d : depth = 0 <;> by_cases line : prev.line = t.line <;> simp [h,d,line,Array.push]
 
-private theorem filled (acc : Array Token) (xs : List Token) :
-    let a := xs.foldl appendToken acc
-    a.toList ++ ending eof = acc.toList ++ spelling eof acc.back? xs := by
-  induction xs generalizing acc with
+private theorem filled (depth : Nat) (acc : Array Token) (xs : List Token) :
+    (xs.foldl Frame.Interface.rowToken (depth,acc)).2.toList ++ ending eof =
+      acc.toList ++ spelling eof depth acc.back? xs := by
+  induction xs generalizing depth acc with
   | nil => rfl
   | cons t ts ih =>
-    dsimp only
-    rw [List.foldl_cons,ih,spelling]
-    simp [appendToken,List.append_assoc]
-
-private theorem gather {ts : Array Token} {f : Token → Array Token → Except String (ForInStep (Array Token))}
-    (h : ∀ t a, f t a = pure (.yield (appendToken a t))) :
-    forIn ts #[] f = pure (ts.foldl appendToken #[]) := by
-  rw [show f = _ from funext fun t => funext (h t),Array.forIn_pure_yield_eq_foldl]
+    rw [List.foldl_cons,append_eq,ih,spelling]
+    simp [List.append_assoc]
 
 def cursor (path : String) (_first : Nat) (ts : Array Token) : Cursor :=
-  {path,tokens := (spelling ts.back! none ts.toList.dropLast).toArray}
+  {path,tokens := (spelling ts.back! 0 none ts.toList.dropLast).toArray}
 
 theorem indented_eq (file text first scope) : indented file text first scope = (do
     let path := file.getD "<source>"
@@ -61,24 +60,16 @@ theorem indented_eq (file text first scope) : indented file text first scope = (
   dsimp only
   apply congrArg (fun f => lexFrame (file.getD "<source>") text first >>= f)
   funext ts
-  rw [gather]
-  · have rows := filled (eof := ts.back!) #[] ts.pop.toList
-    dsimp only at rows
-    simp only [Array.foldl_toList] at rows
-    simp only [Array.toList_pop,show (#[] : Array Token).back? = none from rfl,List.nil_append] at rows
-    rw [pure_bind]
-    simp only [cursor]
-    rw [←rows]
-    simp [ending,Array.push,List.append_assoc]
-  · intro t acc
-    simp only [appendToken,separator]
-    cases acc.back? with
-    | none => simp
-    | some prev => by_cases line : prev.line = t.line <;> simp [line,Array.push,List.append_assoc]
+  have rows := filled (eof := ts.back!) 0 #[] ts.pop.toList
+  rw [Array.foldl_toList] at rows
+  simp only [Array.toList_pop,show (#[] : Array Token).back? = none from rfl,List.nil_append] at rows
+  simp only [cursor]
+  rw [←rows]
+  simp [ending,Array.push,List.append_assoc]
 
 private def Clean (xs : List Token) := ∀ t ∈ xs, t.text ≠ "<eof>"
 
-private theorem gap (previous : Option Token) : Clean (separator previous t) := by
+private theorem gap (previous : Option Token) : Clean (separator depth previous t) := by
   unfold separator
   cases previous <;> simp only
   · simp [Clean]
@@ -86,12 +77,12 @@ private theorem gap (previous : Option Token) : Clean (separator previous t) := 
     · simp [Clean]
     · simp [Clean,Site.token]
 
-private theorem ends (h : Clean raw) : ∃ ts, spelling eof prev raw = ts ++ [eof] ∧ Clean ts := by
-  induction raw generalizing prev with
+private theorem ends (h : Clean raw) : ∃ ts, spelling eof depth prev raw = ts ++ [eof] ∧ Clean ts := by
+  induction raw generalizing depth prev with
   | nil => exact ⟨[eof.toSite.token "<line>"],rfl,by simp [Clean,Site.token]⟩
   | cons t ts ih =>
-    obtain ⟨xs,spell,plain⟩ := ih (prev := some t) (fun _ m => h _ (.tail _ m))
-    refine ⟨separator prev t ++ t :: xs,by simp [spelling,spell],?_⟩
+    obtain ⟨xs,spell,plain⟩ := ih (depth := Frame.Logical.Rows.depthAfter t.text depth) (prev := some t) (fun _ m => h _ (.tail _ m))
+    refine ⟨separator depth prev t ++ t :: xs,by simp [spelling,spell],?_⟩
     exact List.forall_mem_append.mpr ⟨gap _,List.forall_mem_cons.mpr ⟨h t (.head _),plain⟩⟩
 
 private theorem terminal (h : Clean xs) (last : eof.text = "<eof>") : Terminated (xs ++ [eof]).toArray := by
@@ -119,7 +110,7 @@ theorem whole (scan : Headers.Scanned path first text ts) :
   rw [←last] at raw
   simp only [cursor,List.toList_toArray,raw,List.dropLast_concat]
   refine ⟨kept body,?_⟩
-  obtain ⟨xs,eq,plain⟩ := ends (eof := ts.back!) (prev := none) clean
+  obtain ⟨xs,eq,plain⟩ := ends (eof := ts.back!) (depth:=0) (prev := none) clean
   rw [eq]
   exact terminal plain (by rw [last]; rfl)
 end

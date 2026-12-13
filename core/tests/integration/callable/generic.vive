@@ -9,24 +9,28 @@ fn payload<U>(box:&Cell<U>) -> value:&U@box
 impl<T> Read<T> for Cell<T>
   item = payload
 
-interface Version
-  fn item(self:&Self):word
+interface Version<Rows>
+  fn item(self:&Self,
+          revisions:Rows):word
 
-fn version<U>(box:&Cell<U>):word => 1
-impl<T> Version for Cell<T>
+fn version<U>(box:&Cell<U>, revisions:word[2]):word => revisions[1]
+impl<T> Version<word[2]> for Cell<T>
   item = version
 
 variant Choice<T>
   Data box:Cell<T>
   Backup spare:Cell<T>
 
-impl<T> Read<T> for Choice<T>
-impl<T> Version for Choice<T>
+type Selected<T> = Choice<T>
+impl<T> Read<T> for Selected<T>
+impl<T> Version<word[2]> for Choice<T>
 
 pub fn via_choice(seed:word) -> result:word
   using c:Choice<word> := Backup(Cell(seed))
   using x := Read.item(&c)?
-  revision := Version.item(&c)?
+  revisions:word[2] := ..0
+  revisions[1] = 1
+  revision := Version.item(&c, revisions)?
   ref.word(result, x)
   result = result +% revision
 

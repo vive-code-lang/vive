@@ -1,7 +1,6 @@
 """Run a generic library with concrete and runtime-selected implementations."""
 import ctypes as c
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -55,16 +54,18 @@ impl Read for Cell
   item = wrong
 """, "'borrowed' has a loan from slot 2, expected a loan from slot 1")
     fixture = HERE / "implement.vive"
-    source = fixture.read_text().replace("../../../std/", os.path.relpath(CORE / "std", work) + "/")
+    source = fixture.read_text()
     reject(work, source.replace("fn => n", "fn => move n"),
            "requires a take receiver")
     reject(work, source.replace("fn => n", "fn\n    n = 1\n    return n"), "requires a writable receiver")
 
 
 def imported_client(work):
-    (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
+    provider = work / "accum"
+    provider.mkdir()
+    (provider / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
     generic = (HERE / "generic.vive").read_text().replace("view := Read.item(&c)", "view := Hidden.item(&c)")
-    (work / "generic.vive").write_text(generic + """
+    (provider / "generic.vive").write_text(generic + """
 interface Hidden<Item>
   fn item(self:&Self) -> borrowed:&Item@self
 impl<T> Hidden<T> for Cell<T>
@@ -119,7 +120,7 @@ pub fn add(n:word):word
 
 
 def receivers(work):
-    source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
+    source = SOURCE.read_text().replace("std.accumulate", "accum.accumulate")
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
     reject(work, receiver, "methods Accumulate.push")
     reject(work, source.replace("  current = get_total", ""), "missing implementation")

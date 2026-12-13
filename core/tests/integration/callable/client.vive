@@ -1,5 +1,5 @@
-import accumulate as lib
-import generic as g
+import accum.accumulate as lib
+import accum.generic as g
 methods lib.Accumulate.current
 
 record Total value:word

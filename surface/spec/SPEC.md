@@ -5632,7 +5632,7 @@ An interface declares methods and associated types. The first input is `Self` or
 
 Use `pub interface` to export a contract. Name its associated types in
 angle brackets, in declaration order. Each indented `fn` declares one
-method. Associated names, method names and the implicit `Self` must be
+method. Its parenthesized inputs may span lines. Associated names, method names and the implicit `Self` must be
 distinct. The declaration needs at least one method.
 
 ```vive

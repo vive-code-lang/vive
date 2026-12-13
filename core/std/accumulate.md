@@ -107,11 +107,12 @@ variant Choice<T>
   Data box:Cell<T>
   Backup spare:Cell<T>
 
-impl<T> Read<T> for Choice<T>
+type Selected<T> = Choice<T>
+impl<T> Read<T> for Selected<T>
 ```
 
-The receiver constructor takes the implementation parameters in order. In `via_choice`, the same variant delegates both `Read.item` and `Version.item`. Each qualified call selects a different contract. Associated types can use those parameters, and each target can rename them. An implementation for every `Cell<T>` precludes a second one for a particular cell type. All methods must agree on the receivers and associated types, including in a physical module with separate `bind` declarations. A generated closure implementation inherits its enclosing procedure's type parameters. In `round_trip<T>`, a single-use closure transfers a resource through a generic call.
+The receiver constructor takes the implementation parameters in order. `Selected<T>` shares the identity of `Choice<T>`. In `via_choice`, the same variant delegates both `Read.item` and `Version.item`. Each qualified call selects a different contract. Associated types can use those parameters, and each target can rename them. An implementation for every `Cell<T>` precludes a second one for a particular cell type. All methods must agree on the receivers and associated types, including in a physical module with separate `bind` declarations. A generated closure implementation inherits its enclosing procedure's type parameters. In `round_trip<T>`, a single-use closure transfers a resource through a generic call.
 
 ## Check a change
 
-With a C compiler on `PATH`, run `./dev check source --match callable/check.py` from the repository root. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. The [client](../tests/integration/callable/client.vive) imports `accumulate as lib` and declares `impl lib.Accumulate<word> for Total`. Both `state.current()?` and `lib.Accumulate.current(&state)?` select that interface in standalone and package builds. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.
+With a C compiler on `PATH`, run `./dev check source --match callable/check.py` from the repository root. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. The [client](../tests/integration/callable/client.vive) imports `accum.accumulate as lib` and declares `impl lib.Accumulate<word> for Total`. Both `state.current()?` and `lib.Accumulate.current(&state)?` select that interface in standalone and package builds. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.

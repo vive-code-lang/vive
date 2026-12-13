@@ -1,24 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Logical.Rows
 
 /-! An interface introduces ordinary logical methods. Their first parameter
     selects an implementation and the remaining parameters name its associated
     types. Core checks the substituted signatures and specializes the calls. -/
 namespace Vive.Surface.Frame.Interface
 
-/-- Keep physical line boundaries distinct from punctuation inside signatures. -/
+/-- As in procedure headers, parentheses continue an input group. -/
+@[inline] def rowToken (state : Nat × Array Token) (t : Token) : Nat × Array Token :=
+  let (depth,tokens) := state
+  let tokens := match tokens.back? with
+    | some prior => if depth == 0 && prior.line != t.line then tokens.push (prior.toSite.token "<line>") else tokens
+    | none => tokens
+  (Logical.Rows.depthAfter t.text depth,tokens.push t)
+
 def indented (file : Option String) (source : String) (first : Nat) (scope : HeaderScope) :
     Except String (Array Source.Declaration) := do
   let path := file.getD "<source>"
   let ts ← lexFrame path source first
-  let mut tokens := #[]
-  for t in ts.pop do
-    if let some prior := tokens.back? then
-      if prior.line != t.line then tokens := tokens.push (prior.toSite.token "<line>")
-    tokens := tokens.push t
+  let tokens := (ts.pop.foldl rowToken (0,#[])).2
   let end_ := ts.back!
-  tokens := (tokens.push (end_.toSite.token "<line>")).push end_
+  let tokens := (tokens.push (end_.toSite.token "<line>")).push end_
   let run := do parse file (!(← Surface.accept "pub")) scope <* Surface.expect "<eof>"
   return (← Pass.finish run {path,tokens}).1
 
@@ -37,15 +41,6 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
       site.problem s!"ambiguous interface '{name}'"
     return (member,c)
   return ⟨first.typeParams.tail!,methods⟩
-
-/-- Siblings share one receiver and associated-type tuple in their defining module. -/
-def index (resolve : String → Option Callable) (entries shared : Associations) : Associations := Id.run do
-  let mut shared := shared
-  for (key,types) in entries.entries do
-    let .group name receiver := key | continue
-    let some first := resolve name | continue
-    shared := shared.insert (first.memberKey receiver) types
-  return shared
 
 def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
     Source.Declaration :=
@@ -146,7 +141,7 @@ private def specialized (calls : Callables) (site : Source.Line) (spec : String)
   let (name,args) ← qualifiedApplication spec
   let c ← contract calls site name
   unless c.associated.length == args.length do
-    site.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
+    site.problem (typeArityError name c.associated args.length)
   return (name,args,c)
 
 def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do

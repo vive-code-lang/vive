@@ -73,19 +73,19 @@ def assignment (file : Option String) : Parse Source.Line := do
 def implementation (file : Option String) : Parse Source.Declaration := do
   let params ← parameters
   let name ← Surface.peek
-  let spec ← parseWord ["for"]
+  let spec ← typeOperand <| parseWord ["for"]
   Surface.expect "for"
-  let receiver ← parseWord ["<line>"]
+  let receiver ← typeOperand <| parseWord ["<line>"]
   let body ← rows (assignment file)
-  return {header := declarationLine file name (["impl",spec,receiver] ++ params),body}
+  return {header := declarationLine file name (["impl",TypeNames.expandNotation spec,TypeNames.expandNotation receiver] ++ params),body}
 
 def descriptor (file : Option String) (vis : List String) (name : Token) (contract : String) : Source.Declaration :=
-  {exported := vis.isEmpty, header := declarationLine file name (vis ++ ["record",name.text,"dynamic",contract])}
+  {exported := vis.isEmpty, header := declarationLine file name (vis ++ ["record",name.text,"dynamic",TypeNames.expandNotation contract])}
 
 def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
   Surface.expect "="
-  let contract ← parseWord ["<line>"]
+  let contract ← typeOperand <| parseWord ["<line>"]
   Surface.expect "<line>"
   unless (← Surface.peek).text == "<eof>" do
     Surface.syntaxError (← Surface.peek) "For a closed choice, declare a variant and implement the interface on it."

@@ -1,4 +1,4 @@
-import ../../../std/accumulate.vive
+import std.accumulate (Accumulate, accumulate_bytes)
 
 fn fold_pair<A,T>(edit state:A, left:T, right:T)
   Accumulate.push(edit state,left)?
