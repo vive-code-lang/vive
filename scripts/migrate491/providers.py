@@ -122,14 +122,25 @@ class Duties:
             self.live = live
             self.recovery(depth, live)
 
+    def arguments(self, expr):
+        target = self.fn.module.target(expr["name"]["text"])
+        modes = self.fn.module.modes.get(target, {})
+        return list(zip(expr["args"], modes.values()))
+
+    def transfers(self, arg, mode, owners):
+        if arg["kind"] == "name":
+            return mode == "take" and arg["name"]["text"] in owners
+        return arg["kind"] == "call" and any(
+            self.transfers(a, m, owners) for a, m in self.arguments(arg))
+
     def prepare(self, depth, expr, site=None):
         live = self.entries.get(site, self.live)
         if live and expr and expr["kind"] == "call":
-            modes = self.fn.module.modes.get(self.fn.module.target(expr["name"]["text"]), {})
-            written = list(zip(expr["args"], modes.values()))
+            written = self.arguments(expr)
             consumed = {arg["name"]["text"] for arg, mode in written
                         if arg["kind"] == "name" and mode == "take"}
-            if any(n in consumed for n, _, _ in live):
+            owners = {n for n, _, _ in live}
+            if any(self.transfers(arg, mode, owners) for arg, mode in written):
                 # Evaluation may refuse while the caller still holds every
                 # owner. Snapshot earlier values in written order as well.
                 last = max((i for i, (arg, _) in enumerate(written)
@@ -142,7 +153,7 @@ class Duties:
                             if arg["kind"] != "name":
                                 raise Review("name the place before transferring this duty")
                         elif arg["kind"] not in ("literal", "boolean"):
-                            args[i] = self.fn.save(depth, arg)
+                            args[i] = self.fn.save(depth, self.prepare(depth, arg))
                     expr = dict(expr, args=args)
                     live = self.live
                 live = [d for d in live if d[0] not in consumed]
