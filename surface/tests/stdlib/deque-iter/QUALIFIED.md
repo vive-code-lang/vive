@@ -1,7 +1,14 @@
 # Checked deque anchored-iterator family
 
+The [typed deque client](application.vive) builds a wrapped ring and checks
+both cursors, the borrowed items from each end and the original residents after the
+iterator closes. It attempts growth after an early close and reacquires
+the ring after exhaustion. [Run the seven histories](NATIVE.md).
+
+## Draft qualification
+
 Six independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and each mode
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/deque-iter/application.vive). The client is mode-dispatched and each mode
 takes one owned four-slot deque, releases it on every path, and reports the
 tuple (final length, capacity, mode-local evidence mask); the refusal history
 reports the empty InitRefused sum. Mode 0 iterates the whole wrapped ring

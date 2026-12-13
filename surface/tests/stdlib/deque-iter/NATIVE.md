@@ -1,8 +1,23 @@
 # Native replay of borrowed deque iteration
 
-The [runner](check.py) replays all six [frozen cases](CASES.json) without
-changing the [Source client](application.vive) or its
-[Reference receipt](QUALIFIED.md). It also replays the previously reported
+Run the [typed client](application.vive) from the repository root.
+
+```sh
+(cd core && lake build vive nativeC)
+python3 surface/tests/stdlib/deque-iter/check.py --output /tmp/deque-iterator --cc gcc
+```
+
+Use a fresh output directory. The [runner](check.py) checks six
+[independent histories](CASES.json) and one denied resize. Each runs on
+Reference and on native C at `-O0`, `-O2` and with AddressSanitizer
+and UndefinedBehaviorSanitizer. It checks the returned words and the order
+and size of each allocation and release.
+
+## Draft qualification
+
+The [runner](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/deque-iter/check.py) replays all six [frozen cases](CASES.json) without
+changing the [Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/deque-iter/application.vive) or its
+[Reference receipt](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/deque-iter/QUALIFIED.md). It also replays the previously reported
 growth-refusal probe in both call modes by denying attempt 1 with the frozen
 early-close inputs. Its independent expectation is `Unexpected`, words
 `[2,0,0,0]`, two attempts and zero elements held on return.
