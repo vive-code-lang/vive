@@ -2,6 +2,7 @@
 import subprocess
 
 from check import HERE, invoke, run
+from scoped_imports import package
 
 
 def package_codes(tmp):
@@ -248,6 +249,10 @@ pub fn sample(id:word) -> gain:word, delay:word
 
     source = app/'lib.vive'
     valid = source.read_text()
+    source.write_text(valid + "\npub fn measured(i:word):word => word(Calibration.group[i])\n")
+    invoke(app, cache, "run", "--entry", "measured", "--inputs", "1", error="--body 'Calibration.group'")
+    invoke(tags, cache, "pack", "--body", "Calibration.group", "-o", tmp / "tags.vpkg")
+    assert invoke(app, cache, "run", "--entry", "measured", "--inputs", "1")["result"] == 65535
     source.write_text(valid.replace('{part}::{tag}.value', 'Labels::First.ordinal'))
     invoke(app, cache, 'check', error="expected a bytes column 'Labels::First.ordinal'")
     source.write_text(valid.replace('{part}::{tag}.value', 'Pieces::Absent.value'))
@@ -310,5 +315,17 @@ pub fn sample(id:word) -> gain:word, delay:word
         invoke(tags, cache, 'check', error=error)
 
 
+def named_column(tmp):
+    rates = package(tmp, "rates", "pub table Rate\n  columns amount:u16\n  9\n", module="prices")
+    selector = "prices.Rate.amount"
+    pack = (rates, tmp / "cache", "pack", "--body", selector, "-o", tmp / "rates.vpkg")
+    invoke(*pack)
+    with (rates / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="prices.Rate"\nsources=["other.vive"]\n')
+    (rates / "other.vive").write_text("pub fn amount(i:word):u16 => 19\n")
+    invoke(*pack, error="ambiguous --body " + selector)
+    assert invoke(rates, tmp / "cache", "run", "--entry", selector, "--inputs", "0")["result"] == 19
+
+
 if __name__ == "__main__":
-    run(package_codes)
+    run(package_codes, named_column)

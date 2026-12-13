@@ -52,13 +52,25 @@ def public_names(identity, logical, field):
                 yield prefix + label.removeprefix(".."), symbol
 
 
-def selected_member(pkg, image, name):
+def selected_member(pkg, image, name, *, checked_body=False):
+    logical = image.get("logical", {})
     module, _, label = name.rpartition(".")
-    api = image.get("logical", {}).get(pkg.identity + "/" + module)
-    if api:
+    column = None
+    if checked_body and module:
+        unit, _, table = module.rpartition(".")
+        owner = logical.get(pkg.identity + "/" + unit)
+        key = table + "." + label
+        if owner and key in owner["tables"]:
+            column = owner["tables"][key], owner
+    if api := logical.get(pkg.identity + "/" + module):
         for field in ("core", "tables"):
             if label in api[field]:
-                return api[field][label], api
+                symbol = api[field][label]
+                if column and symbol != column[0]:
+                    raise ValueError(f"{pkg.path}: ambiguous --body {name}. Rename the table or module member.")
+                return symbol, api
+    if column:
+        return column
     raise ValueError(f"{pkg.path}: unknown or private export {name}")
 
 

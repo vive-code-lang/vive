@@ -1071,6 +1071,12 @@ For example, `columns start finish:f64` declares two binary64 fields. Each
 default value belongs to the column that names it.
 Selecting `A_B as values` exposes a numeric column `A_B.x` as `values.x[i]`.
 A different table `A` can declare a column `B_x` in the same module.
+For a Reference client that reads `values.x[i]`, pack its provider with
+`--body A_B.x`. For a named module such as `prices`, use
+`--body prices.A_B.x`. The [catalog client](../tests/integration/packages/interop_codes.py)
+replays a selected column after packing its body. If the spelling also
+names a different worker, rename the table or worker before selecting
+the body.
 
 Use `columns` to attach typed values to each member. This table uses
 the `Event` family above.
