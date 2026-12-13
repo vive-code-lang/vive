@@ -115,14 +115,17 @@ theorem names (h : Span s t) : t.hasPlace n = s.hasPlace n := congrArg (·.hasPl
 theorem named (h : Span s t) : Named t n ↔ Named s n := by simp [Named,h.names]
 end Span
 
-/-- A numeral ends at a type delimiter or operator, or at the end of the span. -/
-def WholeNumbers (ts : Array Token) (first stop : Nat) : Prop :=
-  ∀ i, first ≤ i → i+1 < stop → ts[i]!.operandName.text.front.isDigit →
-    ¬(ts[i+1]!.operandName.text.front.isAlphanum ∨ ts[i+1]!.operandName.text.front = '_')
+def WordHead (t : Token) :=
+  let c := t.operandName.text.front
+  c.isAlphanum ∨ c = '_' ∨ c = '`'
 
-theorem splitNumber_iff (ts : Array Token) (first stop : Nat) :
-    Parser.splitNumber? ts first stop = none ↔ WholeNumbers ts first stop := by
-  rw [Parser.splitNumber?]
+/-- Adjacent names and numerals require a delimiter or operator. -/
+def WholeWords (ts : Array Token) (first stop : Nat) : Prop :=
+  ∀ i, first ≤ i → i+1 < stop → WordHead ts[i]! → ¬WordHead ts[i+1]!
+
+theorem splitWord_iff (ts : Array Token) (first stop : Nat) :
+    Parser.splitWord? ts first stop = none ↔ WholeWords ts first stop := by
+  rw [Parser.splitWord?]
   split
   · rename_i more
     dsimp only
@@ -132,12 +135,12 @@ theorem splitNumber_iff (ts : Array Token) (first stop : Nat) :
       exact iff_of_false (by simp) (fun ok => ok first (by omega) more bad.1 bad.2)
     · rename_i safe
       simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at safe
-      rw [splitNumber_iff ts (first+1) stop]
+      rw [splitWord_iff ts (first+1) stop]
       constructor
-      · intro tail i lower upper digit joined
+      · intro tail i lower upper left right
         by_cases head : i = first
-        · subst i; exact safe ⟨digit,joined⟩
-        · exact tail i (by omega) upper digit joined
+        · subst i; exact safe ⟨left,right⟩
+        · exact tail i (by omega) upper left right
       · exact fun all i left right => all i (by omega) right
   · exact iff_of_true rfl (fun _ _ _ => by omega)
 termination_by stop - first

@@ -639,13 +639,13 @@ fn choose(a b:bool):word
 pub fn caller(n:word) -> size second both:word
   cells:u16[2] := .(9,2)
   u16 := n
-  copy := keep<u16[Width.len],word>(cells,u16)?
+  copy := keep<u16[(Width.len + 2) / 2],word>(cells,u16)?
   row := Sample(n)
   score := choose(n < cells[0], n > (1))?
   expand Check(word.min < 2, word.max > (1))
   guard choose(Width.len < cutoff[0], word.max > (1))? == 42
   guard choose(word.min < 9.bits[0], Width.len > (1))? == 42
-  return sizeof<u16[Width.len+1][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
+  return sizeof<u16[(Width.len+(2*2))/2][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
 """, [WORD])
         assert observe(fn, 1) == (12, 2, 42)
         assert observe(fn, 2) == (12, 2, 84)

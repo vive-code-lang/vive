@@ -5,17 +5,20 @@ import ViveProofs.Parser.Cursor
     a member immediately after it. -/
 namespace ViveProofs.Parser.Applications
 open Vive.Surface
-open Vive.Surface.Parser (applicationEnd applicationName angleDepth angleEnd splitNumber? checkNumerals)
+open Vive.Surface.Parser (applicationEnd applicationName countAfter angleDepth angleEnd splitWord? checkTypeWords)
 
 def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
 def punctuation := [".","::","+","-","*","/","%"]
 
-def countPiece (w : String) : Prop :=
-  Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ punctuation ++ ["]"]
+def countPiece (w : String) (level : Nat) : Prop :=
+  match w with
+  | "]" => level = 1
+  | ")" => level > 1
+  | _ => Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
 
-def Depth (prior w : String) (before after : Nat) (inCount : Bool) : Prop :=
-  if inCount then countPiece w ∧ before = after else
+def Depth (prior w : String) (before after level : Nat) : Prop :=
+  if level > 0 then countPiece w level ∧ before = after else
   match w with
   | "<" => after = before + 1
   | ">" => before = after + 1
@@ -23,10 +26,12 @@ def Depth (prior w : String) (before after : Nat) (inCount : Bool) : Prop :=
   | ">>" => before = after + 2
   | _ => piece w ∧ before = after
 
-theorem depth_iff : angleDepth prior w before inCount = some after ↔ Depth prior w before after inCount := by
+theorem depth_iff : angleDepth prior w before level = some after ↔ Depth prior w before after level := by
   unfold angleDepth Depth
   split
-  · split <;> simp_all [countPiece,punctuation,or_assoc]
+  · unfold countPiece
+    dsimp only
+    split <;> split <;> simp_all [punctuation,or_assoc] <;> omega
   split
   · simp [eq_comm]
   · cases before <;> simp
@@ -41,17 +46,17 @@ def Follower (t : Option Token) : Prop :=
 
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
-inductive Look (ts : Array Token) : Nat → Nat → Bool → Nat → Prop
-  | close (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d 0 inCount)
-      (after : Follower ts[p+1]?) : Look ts p d inCount (p+1)
-  | next (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d (n+1) inCount)
-      (rest : Look ts (p+1) (n+1) (if inCount then ts[p].operandName.text != "]" else ts[p].operandName.text == "[") end_) : Look ts p d inCount end_
+inductive Look (ts : Array Token) : Nat → Nat → Nat → Nat → Prop
+  | close (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d 0 level)
+      (after : Follower ts[p+1]?) : Look ts p d level (p+1)
+  | next (i : p < ts.size) (step : Depth ts[p-1].operandName.text ts[p].operandName.text d (n+1) level)
+      (rest : Look ts (p+1) (n+1) (countAfter level ts[p].operandName.text) end_) : Look ts p d level end_
 
 private theorem follower_iff (x : Option Token) :
     x.any (fun t => t.text == "(" || t.text == ".") = true ↔ Follower x := by
   cases x <;> simp [Follower]
 
-private theorem sound (h : angleEnd ts p d inCount = some stop) : Look ts p d inCount stop := by
+private theorem sound (h : angleEnd ts p d level = some stop) : Look ts p d level stop := by
   rw [angleEnd] at h
   split at h
   · rename_i i
@@ -69,14 +74,14 @@ private theorem sound (h : angleEnd ts p d inCount = some stop) : Look ts p d in
   · contradiction
 termination_by ts.size - p
 
-private theorem complete (h : Look ts p d inCount stop) : angleEnd ts p d inCount = some stop := by
+private theorem complete (h : Look ts p d level stop) : angleEnd ts p d level = some stop := by
   induction h with
   | close at_ step after => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; simp [(follower_iff _).mpr after]
   | next at_ step _ ih => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; exact ih
 
-theorem angleEnd_iff : angleEnd ts p d inCount = some stop ↔ Look ts p d inCount stop := ⟨sound,complete⟩
+theorem angleEnd_iff : angleEnd ts p d level = some stop ↔ Look ts p d level stop := ⟨sound,complete⟩
 
-theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size ∧ Follower ts[stop]? := by
+theorem Look.extent (h : Look ts p d level stop) : p < stop ∧ stop < ts.size ∧ Follower ts[stop]? := by
   induction h with
   | @close p d dim _ _ after =>
     refine ⟨by omega, ?_, after⟩
@@ -111,7 +116,7 @@ def words (ts : Array Token) (start stop : Nat) :=
 /-- The opener touches the authored name. Generated tokens at the
     same site can share a column. No declarations affect this choice. -/
 def Candidate (root : Token) (s : Cursor) (stop : Nat) :=
-  (token s).line = root.line ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
+  (token s).line = root.line ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 0 stop ∧
     ((token s).column = root.endColumn ∨ (token s).column = root.column)
 
 theorem Candidate.opener (h : Candidate root s stop) (live : s.pos < s.tokens.size) :
@@ -129,19 +134,19 @@ private def ends (w : String) := if w = ">" then 1 else if w = ">>" then 2 else 
 def opens (ws : List String) := (ws.map starts).sum
 def closes (ws : List String) := (ws.map ends).sum
 
-private theorem Depth.counts (step : Depth prior w n k inCount) : n + starts w = k + ends w := by
+private theorem Depth.counts (step : Depth prior w n k level) : n + starts w = k + ends w := by
   unfold Depth at step
   split at step
   · obtain ⟨ok,same⟩ := step
-    have ne (t : String) (excluded : ¬countPiece t) : w ≠ t := fun eq => excluded (eq ▸ ok)
-    simp [starts,ends,same,ne "<" (by unfold countPiece; decide +kernel),
-      ne ">" (by unfold countPiece; decide +kernel),ne ">>" (by unfold countPiece; decide +kernel)]
+    have ne (t : String) (excluded : ¬countPiece t level) : w ≠ t := fun eq => excluded (eq ▸ ok)
+    simp [starts,ends,same,ne "<" (by simp [countPiece]; decide +kernel),
+      ne ">" (by simp [countPiece]; decide +kernel),ne ">>" (by simp [countPiece]; decide +kernel)]
   split at step <;> simp_all [starts,ends]
 
 @[simp] private theorem opens_cons : opens (w :: ws) = starts w + opens ws := rfl
 @[simp] private theorem closes_cons : closes (w :: ws) = ends w + closes ws := rfl
 
-private theorem Look.balance (h : Look ts p depth inCount stop) :
+private theorem Look.balance (h : Look ts p depth level stop) :
     depth + opens (words ts p stop) = closes (words ts p stop) := by
   induction h with
   | close here step _ =>
@@ -153,7 +158,7 @@ private theorem Look.balance (h : Look ts p depth inCount stop) :
     have eq := step.counts
     omega
 
-private theorem Look.before (h : Look ts p depth inCount stop) (positive : depth > 0) (left : p ≤ i) (right : i < stop) :
+private theorem Look.before (h : Look ts p depth level stop) (positive : depth > 0) (left : p ≤ i) (right : i < stop) :
     closes (words ts p i) < depth + opens (words ts p i) := by
   induction h with
   | @close p d dim here step _ =>
@@ -203,7 +208,7 @@ def plainName (root : Token) (s : Cursor) :=
     keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
   | same (absent : ¬∃ stop, Candidate root s stop) : Applied root s (plainName root s) s
-  | typed (args : Candidate root s stop) (whole : WholeNumbers s.tokens s.pos stop)
+  | typed (args : Candidate root s stop) (whole : WholeWords s.tokens s.pos stop)
       (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
 
 theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
@@ -215,20 +220,20 @@ theorem application_step :
       match applicationEnd s.tokens s.pos root (token s) with
       | none => .ok (plainName root s) s
       | some stop =>
-        match splitNumber? s.tokens s.pos stop with
+        match splitWord? s.tokens s.pos stop with
         | none =>
           match suffixAt s stop with
           | .ok suffix => .ok (nameAt root suffix) {s with pos := stop}
           | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope" s
-        | some t => syntaxError t "write one integer or separate terms with an operator" s := by
+        | some t => syntaxError t "keep the name or integer together, or insert a comma or operator" s := by
   simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,plainName]
   cases hit : applicationEnd s.tokens s.pos root (token s)
   · rfl
   · rename_i pos
-    cases gap : splitNumber? s.tokens s.pos pos
+    cases gap : splitWord? s.tokens s.pos pos
     · cases bound : suffixAt s pos <;> unfold suffixAt at bound <;>
-        simp [nameAt,suffixAt,typeSpelling,Array.toList_extract,List.extract,checkNumerals,gap,bound] <;> rfl
-    · simp [checkNumerals,gap]; rfl
+        simp [nameAt,suffixAt,typeSpelling,Array.toList_extract,List.extract,checkTypeWords,gap,bound] <;> rfl
+    · simp [checkTypeWords,gap]; rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
@@ -241,12 +246,12 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
       exact .same (by rintro ⟨stop,h⟩; rw [find_iff.mpr h] at hit; contradiction)
     | some stop =>
       dsimp only
-      cases gap : splitNumber? s.tokens s.pos stop
+      cases gap : splitWord? s.tokens s.pos stop
       · cases bound : suffixAt s stop
         · intro eq; contradiction
         · intro eq
           cases eq
-          exact .typed (find_iff.mp hit) ((splitNumber_iff ..).mp gap) bound
+          exact .typed (find_iff.mp hit) ((splitWord_iff ..).mp gap) bound
       · intro eq
         contradiction
   · intro form
@@ -255,7 +260,7 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
       cases hit : applicationEnd s.tokens s.pos root (token s) with
       | none => rfl
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
-    | typed h whole bound => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole,bound]
+    | typed h whole bound => simp only [find_iff.mpr h,(splitWord_iff ..).mpr whole,bound]
 
 theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with

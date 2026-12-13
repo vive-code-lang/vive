@@ -80,12 +80,12 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
   | none => exact .refl
   | some stop =>
     dsimp only
-    cases gap : Vive.Surface.Parser.splitNumber? s.tokens s.pos stop with
+    cases gap : Vive.Surface.Parser.splitWord? s.tokens s.pos stop with
     | none =>
       dsimp only
       cases bound : Applications.suffixAt s stop with
       | ok _ =>
-        exact (Applications.Applied.typed (Applications.find_iff.mp hit) ((splitNumber_iff ..).mp gap) bound).span
+        exact (Applications.Applied.typed (Applications.find_iff.mp hit) ((splitWord_iff ..).mp gap) bound).span
       | error t => exact After.syntaxError t _ s before
     | some t => exact After.syntaxError t _ s before
 

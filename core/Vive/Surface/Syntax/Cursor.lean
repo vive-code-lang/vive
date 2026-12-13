@@ -186,12 +186,21 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl .field (c.placeExpr root)
 
-/-- A trailing dimension admits arithmetic without ending a type
-    argument. Outside it, a right shift can close two argument lists. -/
-def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Option Nat :=
-  if inCount then
-    if Identifier.valid word || word.front.isDigit || [".","::","+","-","*","/","%","]"].contains word
-    then some depth else none
+/-- Zero is outside a trailing dimension. Inside it, count the bracket
+    and any unmatched parentheses. A close must match its opener. -/
+@[inline] def Parser.countAfter (level : Nat) (word : String) :=
+  if level == 0 then if word == "[" then 1 else 0
+  else if word == "(" then level+1
+  else if word == ")" || word == "]" then level-1
+  else level
+
+def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
+  if level > 0 then
+    let inside := match word with
+      | "]" => level == 1
+      | ")" => level > 1
+      | _ => Identifier.valid word || word.front.isDigit || [".","::","+","-","*","/","%","("].contains word
+    if inside then some depth else none
   else match word with
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
@@ -201,13 +210,13 @@ def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Opt
 
 /-- Read a private key in a type argument at its authored spelling.
     The argument list must end before a call or a member. -/
-def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) : Option Nat :=
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (level := 0) : Option Nat :=
   if h : pos < tokens.size then
     let word := tokens[pos].operandName.text
-    match Parser.angleDepth tokens[pos-1].operandName.text word depth inCount with
+    match Parser.angleDepth tokens[pos-1].operandName.text word depth level with
     | none => none
     | some 0 => if tokens[pos+1]?.any (fun t => t.text == "(" || t.text == ".") then some (pos+1) else none
-    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (if inCount then word != "]" else word == "[")
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (Parser.countAfter level word)
   else none
 termination_by tokens.size - pos
 
@@ -218,20 +227,21 @@ termination_by tokens.size - pos
       (next.column == root.endColumn || next.column == root.column) then angleEnd tokens (i+1) 1
   else none
 
-/-- Joining a type's tokens must not turn separate words into one integer. -/
-def Parser.splitNumber? (ts : Array Token) (first stop : Nat) : Option Token :=
+/-- A type's spelling may join names to punctuation, but never to another word. -/
+def Parser.splitWord? (ts : Array Token) (first stop : Nat) : Option Token :=
   if first+1 < stop then
     let next := ts[first+1]!.operandName
-    if ts[first]!.operandName.text.front.isDigit && (next.text.front.isAlphanum || next.text.front == '_') then
+    let word := fun (c : Char) => c.isAlphanum || (c == '_' || c == '`')
+    if word ts[first]!.operandName.text.front && word next.text.front then
       some next
-    else Parser.splitNumber? ts (first+1) stop
+    else Parser.splitWord? ts (first+1) stop
   else none
 termination_by stop - first
 
-def Parser.checkNumerals (ts : Array Token) (first stop : Nat) : Parse Unit :=
-  match Parser.splitNumber? ts first stop with
+def Parser.checkTypeWords (ts : Array Token) (first stop : Nat) : Parse Unit :=
+  match Parser.splitWord? ts first stop with
   | none => pure ()
-  | some t => syntaxError t "write one integer or separate terms with an operator"
+  | some t => syntaxError t "keep the name or integer together, or insert a comma or operator"
 
 /-- A template can combine several lexical origins inside one type.
     Keep dotted names together and leave the lender after @ untouched. -/
@@ -273,7 +283,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let some pos := Parser.applicationEnd c.tokens c.pos root next
     | return if next.text == "(" then n.callee else n
   let args := (c.tokens.extract c.pos pos).toList
-  Parser.checkNumerals c.tokens c.pos pos
+  Parser.checkTypeWords c.tokens c.pos pos
   let suffix ← typeSpelling (typeArguments c.typeName? args)
   set {c with pos}
   let name := n.callee

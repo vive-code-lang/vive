@@ -225,6 +225,7 @@ pub fragment Read(place x, place y, place z, syntax Alias)
   static expand key in [g]
     guard sizeof<u8[Ta{key}.len]>() == 2
   guard Tag::A in Tag::[A,B]
+  guard sizeof<u8[(Tag.len+Alias.len)*2]>() == 6
   x = sizeof<u8[Tag.len]>()
   y = sizeof<u8[Alias.len]>()
   z = Tag +% A +% Alias::A

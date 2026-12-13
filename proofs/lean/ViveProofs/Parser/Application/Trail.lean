@@ -40,23 +40,23 @@ theorem Numbers.located (stream : Grammar.Lexer.LocatedStream site src ts) : Num
 theorem Numbers.slice (h : Numbers ts.toList) : Numbers (slice ts p stop) :=
   fun t m => h t (List.mem_of_mem_drop (List.mem_of_mem_take m))
 
-private inductive Trail : Token → Nat → Bool → List Token → Prop
-  | done : Trail prev 0 false []
-  | next (inside : d > 0) (step : Depth prev.text t.text d k inCount)
-      (tail : Trail t k (if inCount then t.text != "]" else t.text == "[") xs) : Trail prev d inCount (t :: xs)
+private inductive Trail : Token → Nat → Nat → List Token → Prop
+  | done : Trail prev 0 0 []
+  | next (inside : d > 0) (step : Depth prev.text t.text d k count)
+      (tail : Trail t k (Parser.countAfter count t.text) xs) : Trail prev d count (t :: xs)
 
-private theorem closed (step : Depth prior w d 0 inCount) (live : d > 0) :
-    (if inCount then w != "]" else w == "[") = false := by
-  cases inCount
+private theorem closed (step : Depth prior w d 0 count) (live : d > 0) :
+    Parser.countAfter count w = 0 := by
+  cases count
   · by_cases bracket : w = "["
     · simp [Depth,bracket] at step
       omega
-    · simp [bracket]
+    · simp [Parser.countAfter,bracket]
   · simp [Depth] at step
     omega
 
-private theorem Look.trail (h : Look ts p d inCount stop) (live : d > 0) :
-    Trail (ts[p-1]'(by have := h.extent; omega)).operandName d inCount (spellings ts p stop) := by
+private theorem Look.trail (h : Look ts p d count stop) (live : d > 0) :
+    Trail (ts[p-1]'(by have := h.extent; omega)).operandName d count (spellings ts p stop) := by
   induction h with
   | close i step _ =>
     rw [spellings_cons _ i (by omega)]
@@ -83,6 +83,13 @@ theorem expanded (ts : List Token) : Grammar.Angles.Expansion ts (marks ts) := b
 def Data (t : Token) :=
   vocabulary.token "CORE-NAME" t ∨ vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t ∨ t.text ∈ punctuation
 
+/-- The unmatched open parentheses must close before the bracket. -/
+inductive CountParts : Nat → List Token → Prop
+  | done : CountParts 0 []
+  | atom (item : Data t) (next : CountParts n ws) : CountParts n (t :: ws)
+  | left (begin_ : t.text = "(") (next : CountParts (n+1) ws) : CountParts n (t :: ws)
+  | right (end_ : t.text = ")") (next : CountParts n ws) : CountParts (n+1) (t :: ws)
+
 /-- The remaining marked tokens while inside a group. A close or
     comma requires that the current word already has a part. Ending
     a nested group supplies that part to the surrounding word. -/
@@ -94,7 +101,7 @@ inductive TrailParts : Nat → Bool → List Mark → Prop
       TrailParts (d+1) true (.raw t :: xs)
   | borrow (amp : t.text = "&") (next : TrailParts (d+1) true xs) : TrailParts (d+1) false (.raw t :: xs)
   | atom (value : Data t) (next : TrailParts (d+1) true xs) : TrailParts (d+1) ready (.raw t :: xs)
-  | dimension (start : t.text = "[") (data : ∀ v ∈ ws, Data v) (finish : right.text = "]")
+  | dimension (start : t.text = "[") (data : CountParts 0 ws) (finish : right.text = "]")
       (next : TrailParts (d+1) true tail) :
       TrailParts (d+1) ready (.raw t :: List.map Mark.raw ws ++ .raw right :: tail)
   | close (end_ : m.token.text = ">") (next : TrailParts d true xs) : TrailParts (d+1) true (m :: xs)
@@ -111,61 +118,74 @@ private theorem data_of (h : Vive.Identifier.valid t.text ∨ t.text.front.isDig
   · exact .inr ((number digit).imp_right .inl)
   · exact .inr (.inr (.inr mark))
 
-private def Pending (d : Nat) (ready inCount : Bool) (ms : List Mark) :=
-  if inCount then
+private def Pending (d : Nat) (ready : Bool) (count : Nat) (ms : List Mark) :=
+  if count > 0 then
     ∃ (ws : List Token) (right : Token) (tail : List Mark), ms = ws.map Mark.raw ++ .raw right :: tail ∧
-      (∀ v ∈ ws, Data v) ∧ right.text = "]" ∧ TrailParts d true tail
+      CountParts (count-1) ws ∧ right.text = "]" ∧ TrailParts d true tail
   else TrailParts d ready ms
 
-private theorem Trail.parts (h : Trail prev d inCount ts) (sep : Separated (prev :: ts)) (valid : Numbers ts) :
-    Pending d (ready prev) inCount (marks ts) := by
+private theorem Trail.parts (h : Trail prev d count ts) (sep : Separated (prev :: ts)) (valid : Numbers ts) :
+    Pending d (ready prev) count (marks ts) := by
   induction h with
   | done => exact TrailParts.done
-  | @next d k inCount t xs prev live move rest ih =>
+  | @next d k count t xs prev live move rest ih =>
     have next := ih sep.tail (List.forall_mem_cons.mp valid).2
     have before (close : t.text ∈ [",",">",">>"]) : ready prev = true :=
       decide_eq_true (fun no => sep _ _ ⟨[],xs,rfl⟩ no close)
     obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt live)
-    change Pending (n+1) (ready prev) inCount (emit t ++ marks xs)
-    cases inCount
-    case true =>
-      simp only [Depth,if_true] at move
+    change Pending (n+1) (ready prev) count (emit t ++ marks xs)
+    cases count
+    case succ level =>
+      simp only [Depth,Nat.succ_pos,if_true] at move
       obtain ⟨atom,rfl⟩ := move
-      have single : t.text ≠ ">>" := fun eq => (show ¬countPiece ">>" by unfold countPiece; decide +kernel) (eq ▸ atom)
-      simp only [Pending,if_true,emit,if_neg single,List.singleton_append]
+      have single : t.text ≠ ">>" := fun eq =>
+        (show ¬countPiece ">>" (level+1) by simp [countPiece]; decide +kernel) (eq ▸ atom)
+      simp only [Pending,Nat.succ_pos,if_true,emit,if_neg single,List.singleton_append,Nat.succ_sub_one]
       by_cases finish : t.text = "]"
-      · simp [Pending,ready,finish] at next
-        exact ⟨[],t,_,rfl,by simp,finish,next⟩
-      · simp [Pending,finish] at next
+      · have zero : level = 0 := by simpa [countPiece,finish] using atom
+        subst level
+        simp [Pending,Parser.countAfter,ready,finish] at next
+        exact ⟨[],t,_,rfl,.done,finish,next⟩
+      by_cases begin_ : t.text = "("
+      · simp [Pending,Parser.countAfter,begin_] at next
         obtain ⟨ws,right,tail,shape,pieces,last,after_⟩ := next
-        have item : Data t := data_of (by simpa [countPiece,punctuation,finish] using atom) (valid _ (by simp))
-        exact ⟨t :: ws,right,tail,by simp [shape],List.forall_mem_cons.mpr ⟨item,pieces⟩,last,after_⟩
-    simp only [Pending,Bool.false_eq_true,if_false]
-    simp only [Depth,Bool.false_eq_true,if_false] at move
+        exact ⟨t :: ws,right,tail,by simp [shape],.left begin_ pieces,last,after_⟩
+      by_cases end_ : t.text = ")"
+      · have positive : level > 0 := by simpa [countPiece,end_] using atom
+        obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt positive)
+        simp [Pending,Parser.countAfter,end_] at next
+        obtain ⟨ws,right,tail,shape,pieces,last,after_⟩ := next
+        exact ⟨t :: ws,right,tail,by simp [shape],.right end_ pieces,last,after_⟩
+      simp [Pending,Parser.countAfter,begin_,end_,finish] at next
+      obtain ⟨ws,right,tail,shape,pieces,last,after_⟩ := next
+      have item : Data t := data_of (by simpa [countPiece,begin_,end_,finish] using atom) (valid _ (by simp))
+      exact ⟨t :: ws,right,tail,by simp [shape],.atom item pieces,last,after_⟩
+    simp only [Pending,Nat.lt_irrefl,if_false]
+    simp only [Depth,Nat.lt_irrefl,if_false] at move
     split at move
     · rename_i left
       subst k
-      simp [Pending,ready,left] at next
+      simp [Pending,Parser.countAfter,ready,left] at next
       simp only [emit, left, if_neg (by decide : ¬ "<" = ">>")]
       exact .start left next
     · rename_i close
       have same : n = k := by omega
       subst n
       rw [before (by simp [close])]
-      simp [Pending,ready,close] at next
+      simp [Pending,Parser.countAfter,ready,close] at next
       simp [emit,close]
       exact .close close next
     · rename_i amp
       obtain ⟨prior,rfl⟩ := move
       simp only [ready,prior,not_true_eq_false,decide_false]
-      simp [Pending,ready,amp] at next
+      simp [Pending,Parser.countAfter,ready,amp] at next
       simp [emit,amp]
       exact .borrow amp next
     · rename_i close
       have size : n = k + 1 := by omega
       subst n
       rw [before (by simp [close])]
-      simp [Pending,ready,close] at next
+      simp [Pending,Parser.countAfter,ready,close] at next
       simp [emit,close]
       exact .close rfl (.close rfl next)
     · rename_i noOpen noClose noAmp noPair
@@ -173,15 +193,15 @@ private theorem Trail.parts (h : Trail prev d inCount ts) (sep : Separated (prev
       rw [emit, if_neg noPair]
       by_cases comma : t.text = ","
       · rw [before (by simp [comma])]
-        simp [Pending,ready,comma] at next
+        simp [Pending,Parser.countAfter,ready,comma] at next
         exact .comma comma next
       by_cases square : t.text = "["
-      · simp [Pending,square] at next
+      · simp [Pending,Parser.countAfter,square] at next
         obtain ⟨ws,right,tail,shape,pieces,last,after_⟩ := next
         rw [shape]
         exact .dimension square pieces last after_
       have ne : t.text ≠ "<" := by assumption
-      simp [Pending,ready,ne,comma,square] at next
+      simp [Pending,Parser.countAfter,ready,ne,comma,square] at next
       have item : Data t := data_of (by
         simp [piece,comma,square] at part
         rcases part with ok | ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))

@@ -17,8 +17,9 @@ private def part := Rule.ref "frame-part"
 private def word := Rule.ref "frame-word"
 private def group := Rule.ref "frame-type-arguments"
 private def trailing := Rule.many (.literal "," ⋅ word)
-private def emptyCount := Rule.literal "[" ⋅ .literal "]"
-private def count := Rule.literal "[" ⋅ word ⋅ trailing ⋅ .literal "]"
+private def item := Rule.ref "frame-count-part"
+private def count := Rule.literal "[" ⋅ .many item ⋅ .literal "]"
+private def parens := Rule.literal "(" ⋅ .many item ⋅ .literal ")"
 private def suffix (started : Bool) := (if started then Rule.many part else word) ⋅ trailing
 private def closer (marked : Bool) := if marked then Rule.token "" else Rule.literal ">"
 private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ closer marked
@@ -28,7 +29,8 @@ private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ clos
 def argumentShapes (marked : Bool) : Rules := [
   ("frame-word", part ⋅ .many part),
   ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
-  ("frame-part", .literal "&"), ("frame-part", emptyCount), ("frame-part", count),
+  ("frame-part", .literal "&"), ("frame-part", count),
+  ("frame-count-part",word), ("frame-count-part",parens),
   ("frame-part", group), ("frame-type-arguments", angled marked)] ++
   punctuation.map (fun symbol => ("frame-part",.literal symbol))
 
@@ -87,28 +89,40 @@ private theorem atom (forms : Supplies g (argumentShapes marked)) (d : Data t) :
   · exact forms "frame-part" (.literal t.text)
       (List.mem_append_right _ (List.mem_map.mpr ⟨_,mark,rfl⟩)) _ (symbol rfl)
 
-private theorem atoms (forms : Supplies g (argumentShapes marked)) (data : ∀ t ∈ ws, Data t) :
-    ReadsAs g marked (.many part) (List.map Mark.raw ws) := by
-  induction ws with
-  | nil => exact .nil
-  | cons t ts ih =>
-    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp data
-    exact .more (atom forms head) (ih tail)
+/-- Each outstanding parenthesis delimits one more sequence of count items. -/
+private def CountTail (g : Rules) (marked : Bool) : Nat → List Mark → Prop
+  | 0, ms => ReadsAs g marked (.many item) ms
+  | n+1, ms => ∃ xs t rest, ms = xs ++ .raw t :: rest ∧
+      ReadsAs g marked (.many item) xs ∧ t.text = ")" ∧ CountTail g marked n rest
+
+private theorem CountTail.prepend (p : ReadsAs g marked item xs) (h : CountTail g marked n ys) :
+    CountTail g marked n (xs ++ ys) := by
+  cases n
+  · exact Derives.more p h
+  · obtain ⟨head,t,rest,rfl,body,close,more⟩ := h
+    exact ⟨xs ++ head,t,rest,by simp,.more p body,close,more⟩
+
+private theorem counted (forms : Supplies g (argumentShapes marked)) (data : CountParts n ws) :
+    CountTail g marked n (ws.map Mark.raw) := by
+  induction data with
+  | done => exact Derives.nil
+  | atom val _ ih =>
+    have cell := forms "frame-word" (part ⋅ .many part) (by simp [argumentShapes]) _
+      (Derives.seq (atom forms val) .nil)
+    exact ih.prepend (forms "frame-count-part" word (by simp [argumentShapes]) _ cell)
+  | right close _ ih => exact ⟨[],_,_,rfl,.nil,close,ih⟩
+  | left open_ _ ih =>
+    obtain ⟨inner,t,rest,shape,body,close,more⟩ := ih
+    have wrapped := forms "frame-count-part" parens (by simp [argumentShapes]) _
+      (Derives.seq (symbol open_) (.seq body (symbol close)))
+    simpa [shape,List.append_assoc] using more.prepend wrapped
 
 private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked)) (start : t.text = "[")
-    (data : ∀ v ∈ ws, Data v) (finish : right.text = "]") :
+    (data : CountParts 0 ws) (finish : right.text = "]") :
     ReadsAs g marked part (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
-  cases ws with
-  | nil => exact forms _ emptyCount (by simp [argumentShapes]) _ (.seq (symbol start) (symbol finish))
-  | cons v vs =>
-    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp data
-    have width : ReadsAs g marked word (.raw v :: vs.map Mark.raw) :=
-      forms _ _ (by simp [argumentShapes]) _ (.seq (atom forms head) (atoms forms tail))
-    have end_ : ReadsAs g marked (trailing ⋅ .literal "]") [.raw right] :=
-      .seq (xs := []) .nil (symbol finish)
-    have body : ReadsAs g marked count ([.raw t] ++ (.raw v :: vs.map Mark.raw ++ [.raw right])) :=
-      .seq (symbol start) (.seq width end_)
-    exact forms _ count (by simp [argumentShapes]) _ body
+  have body : ReadsAs g marked count ([.raw t] ++ (ws.map Mark.raw ++ [.raw right])) :=
+    .seq (symbol start) (.seq (counted forms data) (symbol finish))
+  exact forms _ count (by simp [argumentShapes]) _ body
 
 private theorem morePart (forms : Supplies g (argumentShapes marked))
     (p : ReadsAs g marked part xs) (h : ReadsAs g marked (suffix true) ys) :

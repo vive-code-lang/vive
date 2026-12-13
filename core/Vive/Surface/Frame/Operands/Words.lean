@@ -47,12 +47,12 @@ open scoped Vive.Surface.Pass.Recursion in
 
 def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
 
-/-- Type operands concatenate tokens, but an integer must be a single token. -/
+/-- Each type identifier and integer must be a whole token. -/
 @[inline] def typeOperand (reader : Parse String) : Parse String := do
   let first := (← get).pos
   let word ← reader
   let c ← get
-  Parser.checkNumerals c.tokens first c.pos
+  Parser.checkTypeWords c.tokens first c.pos
   return word
 
 /-- Read a type or operation name. A loan origin after `@` still
@@ -97,10 +97,11 @@ def Logical.viewInitializer? (ts : Array Token) (start : Nat) : Option Nat := do
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/
 def procedureName : Parse (String × Bool) := do
+  let word := typeOperand (parseWord ["cold","("])
   let n ← if ← Surface.accept "cold" then do
-    let generic ← if (← Surface.peek).text == "<" then parseWord ["cold","("] else pure ""
+    let generic ← if (← Surface.peek).text == "<" then word else pure ""
     pure ("cold" ++ generic)
-    else parseWord ["cold","("]
+    else word
   return (n,← Surface.accept "cold")
 
 open scoped Vive.Surface.Pass.Recursion in

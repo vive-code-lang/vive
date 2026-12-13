@@ -1102,14 +1102,13 @@ record can hold borrowed fields.
 Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
-A count in a call can use
-unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
-count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
-call. Spaces around operators and parentheses are optional. Each
-integer in a count is a single token. Write `u8[12]` for twelve octets
-or `u8[1 + 2]` for three. The value `[1 2]` contains two elements.
-Aliases and fields use the same exact arithmetic.
-They can reference a code family visible through file imports. Given
+A trailing count uses the same arithmetic in a call as in an alias or field.
+With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`
+returns 6. Spaces around operators and parentheses are optional.
+Keep each identifier or integer in one token. `sizeof<u 8>()` cannot
+select `u8`. Write `u8[12]` for twelve
+octets or `u8[1 + 2]` for three. The value `[1 2]` contains two elements.
+Counts can reference an imported code family. Given
 `pub codes Width = First=3 Last=7` and a selection of `Width`,
 `pub type Row = u8[(Width.len + Width::First) * 2]` declares 10 octets.
 

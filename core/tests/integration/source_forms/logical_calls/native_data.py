@@ -84,7 +84,7 @@ pub record Grid cells:Tile[Width.len]
         fn = self.export("import tiles as t\npub fn caller():word => sizeof<t.Grid>()\n", [])
         assert observe(fn)[0] == 20
 
-    def test_count_token_boundaries(self):
+    def test_type_token_boundaries(self):
         fragment = """fragment Read(place dst)
   x4:word := 9
   dst = sizeof<u8[0x4]>() +% x4
@@ -95,6 +95,10 @@ pub fn caller() -> n:word
         file = self.work / "split.vive"
         for source in (
             fragment.replace("0x4", "0 x4"),
+            "fn read<T ag:ord>():word => sizeof<Tag>()\npub fn caller():word => read<u16>()?",
+            "signature Size<Tag:`o` rd>():word\nfn read:Size => sizeof<Tag>()\npub fn caller():word => read<u16>()?",
+            "pub fn caller():word => sizeof<u 8>()",
+            "type MyType = u8\npub fn caller():word => sizeof<My Type>()",
             "pub fn caller(n:word):word => sizeof<u8[1 2]>() +% n",
             "type Row = u8[12+3]\npub fn caller(row:&array<u8,1 2+3>):word => row.len",
         ):
