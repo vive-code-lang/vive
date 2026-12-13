@@ -179,24 +179,28 @@ def verify(case, native, reference):
 
 def check_rejections(backend, work):
     missing = work / "missing-import.vive"
-    missing.write_text((HERE / "channel-query.vive").read_text().removeprefix("import channel"))
+    missing.write_text((HERE / "channel-query.vive").read_text().removeprefix("import std.channel"))
     unowned = work / "unowned-end.vive"
-    unowned.write_text("import channel\nproc main in - ok - err -\n  channel.close-tx\n  return ok\nend\n")
+    unowned.write_text("import std.channel\npub proc main() ok - err -\n  channel.close-tx\n  return ok\nend\n")
     live = work / "live-on-exit.vive"
-    live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
-    sources = [EXAMPLES / (name + ".vive") for name in (
-        "double-release", "owner-result", "relay-overwrite", "service-retry")]
+    live.write_text("import std.transaction\npub proc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
     diagnostics = {
+        EXAMPLES / "double-release.vive": ("release packet",),
+        EXAMPLES / "owner-result.vive": ("scalar results",),
+        EXAMPLES / "relay-overwrite.vive": ("word destination",),
+        EXAMPLES / "service-retry.vive": ("transaction.submit", "permissions"),
+        missing: ("import std.channel",),
+        unowned: ("channel.close-tx", "permissions"),
+        live: ("close the granted capabilities",),
         DEFRA / "transaction-retry.vive": ("main/uncertain: transaction.submit", "permissions"),
         DEFRA / "transaction-drop-pending.vive": ("main/uncertain: return err", "do not match this exit"),
     }
-    sources.extend([missing, unowned, live, *diagnostics])
-    for source in sources:
+    for source, fragments in diagnostics.items():
         result = subprocess.run([backend, source], cwd=ROOT, capture_output=True, text=True, timeout=10)
         assert result.returncode == 1 and not result.stdout, source
-        for fragment in diagnostics.get(source, ()):
+        for fragment in fragments:
             assert fragment in result.stderr, (source, result.stderr)
-    return len(sources)
+    return len(diagnostics)
 
 
 def wrap(*symbols):
@@ -221,10 +225,10 @@ def compile_native(backend, compiler, source, exe, *link_args, observe=True, run
 
 def check_thread_creation_failure(backend, compiler, work):
     helper = work / "helper.vive"
-    helper.write_text("import channel\nproc close_end in @tx ok - err -\n"
+    helper.write_text("import std.channel\nproc close_end in @tx ok - err -\n"
                       "  channel.close-tx\n  return ok\nend\n")
     pure = work / "pure.vive"
-    pure.write_text("import helper.vive\n" + (EXAMPLES / "handoff.vive").read_text())
+    pure.write_text("import helper\n" + (EXAMPLES / "handoff.vive").read_text())
     shim = (HERE / "pthread-create-failure.c", *wrap("pthread_create"))
     pure_exe = work / "pure"
     compile_native(backend, compiler, pure, pure_exe, *shim)

@@ -1,9 +1,9 @@
-import ../../std/vector.vive
-import channel
-import transaction
+import std.sequence (vec_init, vec_push, vec_pop)
+import std.channel
+import std.transaction
 
 # Vector calls take the slot prefix. The caller keeps the endpoints and transaction.
-proc main in %Vector.empty @tx @rx @txn:fresh ok @txn:settled err @txn:settled
+pub proc main in %Vector.empty @tx @rx @txn:fresh ok @txn:settled err @txn:settled
   call vec_init else close_on_error
   set value 713
   call vec_push else release_on_error

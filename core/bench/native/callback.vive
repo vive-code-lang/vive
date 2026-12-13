@@ -1,6 +1,6 @@
 # Two closures select distinct state cells in the same backing store.
 # Both invocations reread the descriptor.
-proc main in arena base first second env input value ok base:word first:word second:word env:word input:word value:word err -
+pub proc main in arena base first second env input value ok base:word first:word second:word env:word input:word value:word err -
 entry:
   alloc arena 8 else failed
   set base 0

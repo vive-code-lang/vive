@@ -1,6 +1,6 @@
 # Reusing a plain index selects a new allocation. Retain each read and both
 # receipts so a backend that drops a close or reloads the old storage is visible.
-proc main in arena index first second ok index:word first:word second:word err -
+pub proc main in arena index first second ok index:word first:word second:word err -
 entry:
   alloc arena 1 else failed
   set index 0

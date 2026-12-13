@@ -1,8 +1,8 @@
-import channel
-import publication
-import transaction
+import std.channel
+import std.publication
+import std.transaction
 # The sender publishes a cell before sending the command. The receiver owns the transaction.
-proc main in packet received buffer @tx @rx @pub:root @txn:fresh ok packet:word received:word @pub:observed @txn:settled err packet:word received:word @pub:observed @txn:settled
+pub proc main in packet received buffer @tx @rx @pub:root @txn:fresh ok packet:word received:word @pub:observed @txn:settled err packet:word received:word @pub:observed @txn:settled !{spawn}
   set packet 713
   set received 0
   fork sender receiver with packet @tx @pub:left @txn:right -> done failed

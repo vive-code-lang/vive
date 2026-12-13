@@ -1,6 +1,6 @@
 # The full allocation admits a nested fork. The shorter allocation takes the
 # error edge before the first store in that same view operation.
-proc main in buf length first second far applied ok first:word second:word far:word applied:word err -
+pub proc main in buf length first second far applied ok first:word second:word far:word applied:word err -
   branch full short
 full:
   set length 6

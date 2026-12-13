@@ -1,5 +1,5 @@
 # Each child owns one buffer. The join returns once both children have released it.
-proc main in packet scratch ok - err -
+pub proc main in packet scratch ok - err - !{spawn}
 entry:
   alloc packet 4 else failed
   alloc scratch 1 else drop_packet

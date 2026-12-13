@@ -1,8 +1,8 @@
-import channel
+import std.channel
 
 # The receiver starts closed. Calls restore the saved frame's status;
 # a fork joins with the right child's status, in either scheduling order.
-proc main in value @tx ok value:word err value:word
+pub proc main in value @tx ok value:word err value:word !{spawn}
   set value 91
   call send with value @tx -> after_call failed
 after_call:

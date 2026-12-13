@@ -1,6 +1,6 @@
 # Each node occupies three words: successor, payload and a visited mark.
 # Following 1, 4, 2, 3, 4 stops on the repeated node. Node 5 is unreachable.
-proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
+pub proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
 entry:
   alloc arena 18 else failed
   set cursor 1

@@ -1,6 +1,6 @@
-import channel
+import std.channel
 # The host grants both ends of one empty queue to main.
-proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err packet:word scratch:word
+pub proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err packet:word scratch:word !{spawn}
   set packet 713
   set scratch 0
   alloc buffer 1 else open_failed

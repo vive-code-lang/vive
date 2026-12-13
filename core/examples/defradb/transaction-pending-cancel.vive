@@ -1,7 +1,7 @@
-import transaction
+import std.transaction
 
 # Observe cancellation after submission, when rollback is no longer implied.
-proc main in @txn:fresh ok @txn:settled err @txn:settled
+pub proc main in @txn:fresh ok @txn:settled err @txn:settled
   transaction.submit -> applied pending
 applied:
   transaction.finish-applied

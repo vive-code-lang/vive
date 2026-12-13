@@ -1,4 +1,4 @@
-import channel
+import std.channel
 # Receiving into the live buffer would overwrite its only owner.
 proc receive in buffer:owner @rx ok - err -
   channel.recv buffer else failed

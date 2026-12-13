@@ -1,7 +1,7 @@
-import channel
+import std.channel
 
 # Two blocking sends on a capacity-one FIFO require the sibling to run.
-proc main in value received @tx @rx ok value:word received:word err value:word received:word
+pub proc main in value received @tx @rx ok value:word received:word err value:word received:word !{spawn}
   set value 11
   set received 0
   fork write read with value @tx -> done failed

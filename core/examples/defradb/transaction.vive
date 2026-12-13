@@ -1,7 +1,7 @@
-import transaction
+import std.transaction
 
 # The empty sibling can run while the owner awaits settlement.
-proc main in @txn:fresh ok @txn:settled err @txn:settled
+pub proc main in @txn:fresh ok @txn:settled err @txn:settled !{spawn}
   fork attempt idle with @txn:left -> done failed
 done:
   return ok
