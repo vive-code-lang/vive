@@ -835,14 +835,14 @@ pub fn caller(x) -> packed acc accepted
         (self.work / "family.vive").write_text("""pub family Offset(name, delta, enabled)
   static if delta > 0
     places: word
-  pub fn {name}_offset(val x) -> value
-    value = x
-    static for active target step in [true absent 0, enabled value delta]
-      static if step > 0
-        static if active
-          target +%= step
-        static else
-          target -%= step
+    pub fn {name}_offset(val x) -> value
+      value = x
+      static for active target step in [true absent 0, enabled value delta]
+        static if step > 0
+          static if active
+            target +%= step
+          static else
+            target -%= step
 """)
         (self.work / "offsets.vive").write_text("""import "family.vive" (Offset)
 instantiate Offset(first, 2, false)
@@ -893,8 +893,8 @@ pub fn caller(code:word) -> tag value okbit:word
         assert observe(fn, 1) == (1, 43, 1)
 
     def test_lexical_arithmetic(self):
-        (self.work / "family.vive").write_text("""static for mode in [checked, wrapping]
-  arithmetic mode
+        (self.work / "family.vive").write_text("""static for (policy, mode) in [(arithmetic,checked), (arithmetic,wrapping)]
+  policy mode
   pub fn dec_{mode}(x:word):word => x - 1
 pub family Check(name)
   fn name(x:word) -> y:word
@@ -903,6 +903,9 @@ arithmetic wrapping
 fragment Dec(place dst, input)
   dst = input - 1
 pub family Wrap(name)
+  static if true
+    arithmetic checked
+    fn selected(x:word):word => x - 1
   fn name(x:word) -> y:word
     expand Dec(y, x)
 pub family Switch(name)
@@ -926,12 +929,15 @@ pub fn caller(x select_check) -> low high rest
     b = switched(x)?
   if select_check == 3
     b = dec_checked(x)?
+  if select_check == 4
+    b = selected(x)?
   return a, b, x - 1
 """, [WORD, WORD])
         assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
         assert observe(fn, 1, 1) == (0, 0, 0)
-        for checked in (1, 2, 3):
+        for checked in (1, 2, 3, 4):
             assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed("sourceProgram")
 
     def test_column_tables(self):
         fn = self.export("""places: word

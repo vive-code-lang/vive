@@ -14,7 +14,7 @@ namespace Output
 def Reader (f : Nat → Except String ExpandedRow) (r : Nat → ExpandedRow → Prop) := ∀ i x, f i = .ok x ↔ r i x
 
 private theorem folded (rd : Reader f rule) :
-    copy f i n base = .ok out ↔ ∃ rows, Each rule i n rows ∧ rows.foldl Buffer.add base = out := by
+    copy f i n base = .ok out ↔ ∃ rows, Each rule i n rows ∧ rows.foldl Array.push base = out := by
   induction n generalizing i base with
   | zero =>
     constructor

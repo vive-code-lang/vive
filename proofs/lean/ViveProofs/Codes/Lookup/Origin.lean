@@ -18,7 +18,7 @@ def qualified (text : String) (index : Nat) (op : String) : Option String :=
   (prefixAt? text (index+1)).map (· ++ op)
 
 theorem qualified_scope (h : Vive.Compiler.Correspondence.LogicalSource.preceding schemas env file
-    (prior text (index+1)) = .ok scope) :
+    sites (prior text (index+1)) = .ok scope) :
     qualified text index op = some (scope.qualifier ++ op) := by
   rw [qualified,preceding_prefix h]; rfl
 

@@ -13,7 +13,7 @@ open Parser.Family.Fragment (Tree leaves Roots packed)
 open Vive.Surface.Frame (ExpandedRow StaticBlock)
 
 def first (events : List Event) (b : StaticBlock) (event member part : Nat) :=
-  base Event.rows events event + (member*b.body.rows.size + offset (parts b) part)
+  base Event.rows events event + (member*Parser.Family.Output.width b+1 + offset (parts b) part)
 
 def interval (event : Event) (b : StaticBlock) (member part : Nat) (p : Part) :=
   picked b event.rows member (offset (parts b) part) p.source.length
@@ -33,10 +33,7 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have stor : Storage b := ⟨p,List.mem_of_getElem? part,by simp [label]⟩
   obtain ⟨_,aligned⟩ := h.event doc ev select stor
   obtain ⟨quiet,pair⟩ := aligned.part part label j (List.mem_range.mpr live)
-  obtain ⟨_,_,_,_,s,_,closed⟩ := doc.copied ev select
-  have len : j*b.body.rows.size + offset (parts b) i + p.source.length ≤ e.rows.length := by
-    rw [closed,List.length_append]
-    exact Nat.le_trans (copy_span s part live) (Nat.le_add_right ..)
+  have len := copy_span (doc.copied ev select).2 part live
   let pos := first es b k j i
   let rs := interval e b j i p
   have width : rs.length = p.source.length := by

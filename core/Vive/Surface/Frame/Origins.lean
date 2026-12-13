@@ -68,12 +68,26 @@ structure LocalRow where
   /-- Substitutions already made before projecting a fragment's rows. -/
   inputs : List Replacement := []
 
+/-- An instantiation starts in the defining file's arithmetic mode.
+    Only expansion can close a declaration group. -/
+inductive GroupBoundary where
+  | ordinary
+  | family (arithmetic : Source.ArithmeticMode)
+  | dedent
+  deriving Inhabited
+
+def GroupBoundary.closes (g : GroupBoundary) := g matches .dedent
+
+def GroupBoundary.mode (g : GroupBoundary) (outer : Source.ArithmeticMode) :=
+  match g with
+  | .family arithmetic => arithmetic
+  | _ => outer
+
 /-- The template owning a generated row. Replaying replacements in
     reverse order recovers the authored column of each token. -/
 structure RowOrigin where
   number : Nat
-  /-- Expansion inserted a policy or a declaration-group boundary. -/
-  scopeMarker : Bool := false
+  boundary : GroupBoundary := .ordinary
   file : Option String := none
   instance? : Option Nat := none
   statement? : Option (String × Nat) := none
@@ -82,6 +96,9 @@ structure RowOrigin where
   caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
   deriving Inhabited
+
+def GroupBoundary.at (sites : Array RowOrigin) (line : Nat) :=
+  (sites[line-1]?.map (·.boundary)).getD .ordinary
 
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1

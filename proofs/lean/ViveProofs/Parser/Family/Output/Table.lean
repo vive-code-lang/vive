@@ -5,21 +5,40 @@ import ViveProofs.Parser.Family.Output.Row
     The buffer receives these copies in selection-table order. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow StaticBlock)
-open Vive.Surface.Frame.FamilyOutput (Buffer copy selected)
+open Vive.Surface.Frame.FamilyOutput (Buffer copy selected enter dedent)
 open Vive.Surface.Frame.Substitution (environment)
 
 namespace Output
 
+def width (b : StaticBlock) := b.body.rows.size+2
+
+def scopedRows (b : StaticBlock) (body : List ExpandedRow) :=
+  ([enter (b.body.first+1)] ++ body) ++ [dedent (b.body.first+1)]
+
+def ScopedItem (file : String) (b : StaticBlock) (v : Array String) (xs : List ExpandedRow) :=
+  ∃ body, Item file b v body ∧ xs = scopedRows b body
+
+theorem ScopedItem.length (h : ScopedItem file b v xs) : xs.length = width b := by
+  obtain ⟨body,item,rfl⟩ := h
+  simp [scopedRows,width,Each.length item]
+
 inductive Copies (file : String) (b : StaticBlock) : List (Array String) → List ExpandedRow → Prop
   | empty : Copies file b [] []
-  | next (first : Item file b v xs) (rest : Copies file b vs ys) : Copies file b (v::vs) (xs++ys)
+  | next (first : ScopedItem file b v xs) (rest : Copies file b vs ys) : Copies file b (v::vs) (xs++ys)
 
 def Selection (file : String) (b : StaticBlock) := Copies file b b.family.rows.toList
 
-def emitOne (file : String) (b : StaticBlock) (s : Buffer) (v : Array String) :=
-  copy (fun j => b.body.expandRow file j (environment b.family.names v)) 0 b.body.rows.size s
+def render (file : String) (b : StaticBlock) (s : Buffer) (v : Array String) :=
+  copy (fun j => b.body.expandRow file j (environment b.family.names v)) 0 b.body.rows.size
+    (s.push (enter (b.body.first+1)))
 
-private theorem one_iff : emitOne file b s vs = .ok t ↔ ∃ rows, Item file b vs rows ∧ Flow s rows t := copy_iff selected_row
+def emitOne (file : String) (b : StaticBlock) (s : Buffer) (v : Array String) : Except String Buffer := do
+  let rows ← render file b s v
+  return rows.push (dedent (b.body.first+1))
+
+theorem one_iff : emitOne file b s vs = .ok t ↔
+    ∃ rows, ScopedItem file b vs rows ∧ Flow s rows t :=
+  enclosed_iff (copy_iff selected_row)
 
 theorem copies_iff : List.foldlM (emitOne file b) s vs = .ok t ↔ ∃ rows, Copies file b vs rows ∧ Flow s rows t := by
   induction vs generalizing s with
@@ -47,11 +66,11 @@ theorem selected_iff : selected file b s = .ok t ↔ ∃ rows, Selection file b 
   rw [←Array.foldlM_toList]
   exact copies_iff
 
-theorem Copies.size (h : Copies file b vs rows) : rows.length = vs.length * b.body.rows.size := by
+theorem Copies.size (h : Copies file b vs rows) : rows.length = vs.length * width b := by
   induction h with
   | empty => simp
   | next first _ ih =>
-    rw [List.length_append,Each.length first,ih,List.length_cons,Nat.succ_mul,Nat.add_comm]
+    rw [List.length_append,first.length,ih,List.length_cons,Nat.succ_mul,Nat.add_comm]
 
 end Output
 

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Frames
 
-/-! The last emitted arithmetic directive and the stack of open
-    namespaces determine the settings before the selected header.
+/-! The open declaration groups determine the qualifier and
+    arithmetic policy before the selected header.
     Directive spellings share the physical loader's token readers. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence.LogicalSource
@@ -10,11 +10,20 @@ open Vive.Source.Rows (Row all topLevel)
 open Vive.Source.Bodies (isNamespace isNamespaceEnd namespacePrefix)
 open Vive.Source (FileImport fileGroupDirective)
 open Vive.Std (Library)
-open Vive.Surface.Frame (arithmeticMode?)
+open Vive.Surface.Frame (GroupBoundary RowOrigin arithmeticMode?)
+open Vive.Source (ArithmeticMode)
 open Vive.Core.Result (bind_ok)
 
-def mode? (r : Row) :=
-  if topLevel r.slice then arithmeticMode? r.slice else none
+abbrev Modes := ArithmeticMode × List ArithmeticMode
+
+private def modes (s : Scope) : Modes := (s.arithmetic,s.parents.map (·.2.1))
+
+def policy (sites : Array RowOrigin) (s : Modes) (r : Row) : Modes :=
+  if topLevel r.slice then
+    if isNamespace r.slice then ((GroupBoundary.at sites r.number).mode s.1,s.1 :: s.2)
+    else if isNamespaceEnd r.slice then (s.2.headD s.1,s.2.tail)
+    else ((arithmeticMode? r.slice).getD s.1,s.2)
+  else s
 
 def protocols (file : String) (r : Row) : List Library :=
   if topLevel r.slice && fileGroupDirective r.slice then
@@ -47,8 +56,8 @@ private theorem same (file : String) (r : Row) :
   unfold namespacePrefix
   split <;> (try split) <;> rfl
 
-private theorem observed (h : Scope.observe env file s r = .ok t) :
-    t.arithmetic = (mode? r).getD s.arithmetic ∧ enter (names s) r = some (names t) ∧
+private theorem observed (h : Scope.observe env file sites s r = .ok t) :
+    modes t = policy sites (modes s) r ∧ enter (names s) r = some (names t) ∧
       t.imports = (protocols file r).reverse ++ s.imports := by
   unfold Scope.observe at h
   by_cases yes : topLevel r.slice
@@ -65,44 +74,41 @@ private theorem observed (h : Scope.observe env file s r = .ok t) :
       simp only [if_neg directive] at h
       simp only [protocols,yes,directive,Bool.true_and,Bool.false_eq_true,if_false,List.reverse_nil,List.nil_append]
     all_goals
-      simp only [mode?,enter,yes,↓reduceIte,pure_bind]
+      simp only [policy,enter,yes,↓reduceIte,pure_bind]
       by_cases group : isNamespace r.slice
       · simp only [if_pos group] at h ⊢
         obtain ⟨name,ok,done⟩ := bind_ok h
         cases done
         rw [same file,ok]
-        simp [names,Except.toOption]
+        simp [names,modes,Except.toOption]
       · simp only [if_neg group,pure_bind] at h ⊢
         by_cases end_ : isNamespaceEnd r.slice
         · simp only [if_pos end_] at h ⊢
           cases parents : s.parents with
           | nil => rw [parents] at h; cases h
           | cons outer rest =>
-            obtain ⟨label,defaults⟩ := outer
+            obtain ⟨label,mode,defaults⟩ := outer
             rw [parents] at h
             cases h
-            simp [names,parents]
+            simp [names,modes,parents]
         · simp only [if_neg end_,pure_bind] at h ⊢
           obtain ⟨_,_,done⟩ := bind_ok h
           cases done
           exact ⟨rfl,rfl,rfl⟩
   · simp only [if_neg yes] at h
     cases h
-    simp [mode?,enter,protocols,yes]
+    simp [policy,enter,protocols,yes]
 
-private theorem last (step : Scope → Row → Except String Scope) (field : Scope → α) (set_ : Row → Option α)
-    (effect : ∀ {s r t}, step s r = .ok t → field t = (set_ r).getD (field s))
-    (rows : List Row) (ok : rows.foldlM step s = .ok t) :
-    field t = (rows.reverse.findSome? set_).getD (field s) := by
+private theorem policies (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
+    modes t = rows.foldl (policy sites) (modes s) := by
   induction rows generalizing s with
-  | nil => cases ok; rfl
+  | nil => cases h; rfl
   | cons r rows ih =>
-    rw [List.foldlM_cons] at ok
-    obtain ⟨state,one,many⟩ := bind_ok ok
-    rw [ih many,effect one,List.reverse_cons,List.findSome?_append]
-    cases rows.reverse.findSome? set_ <;> cases eq : set_ r <;> simp [List.findSome?,eq]
+    rw [List.foldlM_cons] at h
+    obtain ⟨_,one,rest⟩ := bind_ok h
+    rw [ih rest,(observed one).1,List.foldl_cons]
 
-private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env file) s = .ok t) :
+private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
     rows.foldlM enter (names s) = some (names t) := by
   induction rows generalizing s with
   | nil => cases h; rfl
@@ -112,7 +118,7 @@ private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env fil
     rw [(observed one).2.1]
     exact ih rest
 
-private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file) s = .ok t) :
+private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file sites) s = .ok t) :
     t.imports = (rows.flatMap (protocols file)).reverse ++ s.imports := by
   induction rows generalizing s with
   | nil => cases h; rfl
@@ -124,35 +130,35 @@ private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env 
 def active? (rows : Array Row) :=
   (rows.toList.foldlM enter ("",[])).map Prod.fst
 
-theorem previous (h : preceding schemas env file rows = .ok scope) :
-    scope.arithmetic = (rows.toList.reverse.findSome? mode?).getD .checked ∧
+theorem previous (h : preceding schemas env file sites rows = .ok scope) :
+    scope.arithmetic = (rows.toList.foldl (policy sites) (.checked,[])).1 ∧
       active? rows = some scope.qualifier := by
   unfold preceding at h
   obtain ⟨ls,_,h⟩ := bind_ok h
   dsimp only at h
   rw [←Array.foldlM_toList] at h
-  exact ⟨last (Scope.observe env file) Scope.arithmetic mode? (fun hit => (observed hit).1) _ h,
+  exact ⟨congrArg Prod.fst (policies _ h),
     congrArg (Option.map Prod.fst) (nested _ h)⟩
 
 private theorem preceding_push (rows : Array Row) (row : Row) :
-    preceding schemas env file (rows.push row) =
-      (preceding schemas env file rows >>= fun s => s.observe env file row) := by
+    preceding schemas env file sites (rows.push row) =
+      (preceding schemas env file sites rows >>= fun s => s.observe env file sites row) := by
   unfold preceding
   rw [bind_assoc]
   simp only [Array.foldlM_push]
 
 private theorem scan_push (rows : Array Row) (row : Row) :
-    scan schemas env file (rows.push row) =
-      let (index,prior) := scan schemas env file rows
-      (index.push (row,prior),prior >>= fun s => s.observe env file row) := by
+    scan schemas env file sites (rows.push row) =
+      let (index,prior) := scan schemas env file sites rows
+      (index.push (row,prior),prior >>= fun s => s.observe env file sites row) := by
   unfold scan
   rw [Array.push_eq_append,Array.foldl_append]
   rfl
 
 private theorem scan_index (rows : Array Row) :
-    let view := scan schemas env file rows
-    view.1.size = rows.size ∧ view.2 = preceding schemas env file rows ∧
-      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file (rows.extract 0 i))) := by
+    let view := scan schemas env file sites rows
+    view.1.size = rows.size ∧ view.2 = preceding schemas env file sites rows ∧
+      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file sites (rows.extract 0 i))) := by
   dsimp only
   induction n : rows.size generalizing rows with
   | zero => simp [Array.size_eq_zero_iff.mp n,scan]
@@ -173,8 +179,8 @@ private theorem scan_index (rows : Array Row) :
       simp [show i ≠ xs.size by omega,index,past]
 
 /-- Indexed rows recover exactly the prefix fold, including its failures. -/
-theorem scanned_row_iff : row? (scan schemas env file rows).1 line = some (row,prior) ↔
-    row? rows line = some row ∧ prior = preceding schemas env file (rows.extract 0 (line-1)) := by
+theorem scanned_row_iff : row? (scan schemas env file sites rows).1 line = some (row,prior) ↔
+    row? rows line = some row ∧ prior = preceding schemas env file sites (rows.extract 0 (line-1)) := by
   cases line with
   | zero => simp [row?]
   | succ i =>
@@ -182,12 +188,13 @@ theorem scanned_row_iff : row? (scan schemas env file rows).1 line = some (row,p
     cases rows[i]? <;> simp [eq_comm]
 
 def prior (text : String) (n : Nat) := (all text).extract 0 (n-1)
-def ambient (text : String) (n : Nat) := ((prior text n).toList.reverse.findSome? mode?).getD .checked
+def ambient (text : String) (sites : Array RowOrigin) (n : Nat) :=
+  ((prior text n).toList.foldl (policy sites) (.checked,[])).1
 def prefixAt? (text : String) (n : Nat) := active? (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
 def imported (file text : String) (n : Nat) := ((prior text n).toList.flatMap (protocols file)).reverse
 
-theorem preceding_imports (h : preceding schemas env file (prior text n) = .ok scope) :
+theorem preceding_imports (h : preceding schemas env file sites (prior text n) = .ok scope) :
     scope.imports = imported file text n := by
   unfold preceding at h
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -195,11 +202,11 @@ theorem preceding_imports (h : preceding schemas env file (prior text n) = .ok s
   rw [←Array.foldlM_toList] at h
   simpa only [List.append_nil,imported] using libraries _ h
 
-theorem preceding_prefix (h : preceding schemas env file (prior text n) = .ok scope) :
+theorem preceding_prefix (h : preceding schemas env file sites (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2
 
-theorem preceding_source (h : preceding schemas env file (prior text n) = .ok scope) :
-    scope.arithmetic = ambient text n ∧ scope.qualifier = prefixAt file text n :=
+theorem preceding_source (h : preceding schemas env file sites (prior text n) = .ok scope) :
+    scope.arithmetic = ambient text sites n ∧ scope.qualifier = prefixAt file text n :=
   ⟨(previous h).1,by rw [prefixAt,preceding_prefix h]; rfl⟩
 
 end ViveProofs.Parser.Layout.Retained

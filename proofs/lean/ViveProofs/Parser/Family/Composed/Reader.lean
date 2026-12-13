@@ -13,7 +13,7 @@ open Vive.Core.Result (bind_ok)
 open Output (Flow)
 
 private theorem explain (task : Task) (h : perform r task s = .ok t) :
-    ∃ rows, Trace r task s.arithmetic rows ∧ Flow s rows t := by
+    ∃ rows, Trace r task rows ∧ Flow s rows t := by
   cases which : task with
   | copies b env tuples =>
     rw [which] at h
@@ -26,10 +26,10 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       obtain ⟨p,one,remaining⟩ := bind_ok h
       obtain ⟨_,head,pre⟩ := explain _ one
       obtain ⟨_,tail,post⟩ := explain _ remaining
-      exact ⟨_,.copy head pre.2 tail,pre.append post⟩
-  | group body env fresh =>
+      exact ⟨_,.copy head tail,pre.append post⟩
+  | group body env =>
     rw [which,group_eq] at h
-    cases site : r.writer.groupSite? body fresh with
+    cases site : r.writer.groupSite? body with
     | none =>
       rw [site] at h
       obtain ⟨_,step,flow⟩ := explain _ h
@@ -39,7 +39,7 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       obtain ⟨_,one,eq⟩ := bind_ok h
       obtain ⟨_,step,flow⟩ := explain _ one
       cases eq
-      exact ⟨_,.marked site step flow.2,marked_flow flow⟩
+      exact ⟨_,.marked site step,marked_flow flow⟩
   | rows body env i prev =>
     rw [which] at h
     by_cases live : i < body.rows.size
@@ -53,12 +53,12 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
         · obtain ⟨p,one,remaining⟩ := bind_ok more
           obtain ⟨_,part,left⟩ := r.emit.mp one
           obtain ⟨_,tail,right⟩ := explain _ remaining
-          exact ⟨_,.emit live chosen site part left.2 tail,left.append right⟩
+          exact ⟨_,.emit live chosen site part tail,left.append right⟩
         · have bounds := Staged.leaf_span live site
           obtain ⟨xs,rendered,remaining⟩ := bind_ok more
-          have left : Flow s xs (xs.foldl Buffer.add s) := Output.flow_iff.mp rfl
+          have left : Flow s xs (xs.foldl Array.push s) := Output.flow_iff.mp rfl
           obtain ⟨_,tail,right⟩ := explain _ remaining
-          exact ⟨_,.assembly live chosen site (Staged.render_iff.mp rendered) left.2 tail,left.append right⟩
+          exact ⟨_,.assembly live chosen site (Staged.render_iff.mp rendered) tail,left.append right⟩
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with
@@ -75,13 +75,11 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
           obtain ⟨p,one,remaining⟩ := bind_ok more
           let n := r.writer.site.getD (line body i)
           let group := grouped body r.writer.mask i
-          have switch := Output.switch_flow (endBlock group n p) n s.arithmetic
           obtain ⟨_,part,left⟩ := explain _ one
           have inside := left.append (close_flow p group n)
           obtain ⟨_,tail,right⟩ := explain _ remaining
-          rw [Output.switch_mode] at tail
-          exact ⟨_,.nest live chosen child (r.check.mp allowed) opening pre.2 part inside.2 tail,
-            ((pre.append inside).append switch).append right⟩
+          exact ⟨_,.nest live chosen child (r.check.mp allowed) opening part tail,
+            (pre.append inside).append right⟩
     · have done := Nat.le_of_not_gt live
       rw [end_eq done] at h
       cases h; exact ⟨[],.end_ done,Output.flow_iff.mp rfl⟩
@@ -94,18 +92,18 @@ decreasing_by
   all_goals first | (apply Prod.Lex.right; omega) | (apply Prod.Lex.left; omega)
 
 theorem perform_iff : perform r task s = .ok t ↔
-    ∃ rows, Trace r task s.arithmetic rows ∧ Flow s rows t := by
+    ∃ rows, Trace r task rows ∧ Flow s rows t := by
   refine ⟨explain _,?_⟩
   rintro ⟨_,h,flow⟩
-  obtain ⟨_,res,done⟩ := h.executes s rfl
+  obtain ⟨_,res,done⟩ := h.executes s
   rwa [done.unique flow] at res
 
-theorem Trace.unique (h : Trace r task mode xs) (k : Trace r task mode ys) : xs = ys := by
-  let s : Buffer := {arithmetic:=mode}
-  obtain ⟨_,res,left⟩ := h.executes s rfl
-  obtain ⟨_,out,right⟩ := k.executes s rfl
+theorem Trace.unique (h : Trace r task xs) (k : Trace r task ys) : xs = ys := by
+  let s : Buffer := #[]
+  obtain ⟨_,res,left⟩ := h.executes s
+  obtain ⟨_,out,right⟩ := k.executes s
   cases Except.ok.inj (res.symm.trans out)
-  exact left.1.symm.trans right.1
+  exact left.symm.trans right
 
 end Composed
 

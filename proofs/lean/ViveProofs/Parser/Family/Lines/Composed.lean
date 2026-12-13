@@ -21,7 +21,7 @@ private theorem added {v : Array String × Nat} (env : Environment parent.values
 
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env.values ∧ ∀ v ∈ vs, Written v.1.toList
-  | .rows b env _ _ | .group b env _ => Written b.rows.toList ∧ Environment env.values
+  | .rows b env _ _ | .group b env => Written b.rows.toList ∧ Environment env.values
 
 private theorem values (read : Composed.Action w b env i prev (some (first,d)))
     (scope : Environment env.values) (books : Projection.Books w.codes) : DirectiveValues d := by
@@ -50,33 +50,24 @@ private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
   · obtain ⟨_,_,rfl⟩ := h
     exact indexedRows valid
 
-theorem dedent (n : Nat) : OutputRows [Vive.Surface.Frame.FamilyOutput.dedent n] := by
-  intro r hit
-  rw [List.mem_singleton.mp hit]
-  exact (by decide : Single "end namespace")
-
-private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.Books r.writer.codes)
-    (input : Supplies task) (written : ∀ {body env i prior xs}, r.piece body env i prior xs →
+private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books r.writer.codes)
+    (input : Supplies task) (written : ∀ {body env i xs}, r.piece body env i xs →
       Single body.rows[i]! → Environment env.values → OutputRows xs) : OutputRows rows := by
   induction h with
   | empty | end_ => simp [OutputRows]
   | unmarked _ _ ih => exact ih input
-  | @marked _ _ n _ _ _ _ _ _ _ ih =>
-    have begin_ : OutputRows [Vive.Surface.Frame.FamilyOutput.enter n] := by
-      intro row hit
-      rw [List.mem_singleton.mp hit]
-      exact (by decide : Single "namespace")
-    exact ((begin_.append (ih input)).append (dedent n)).append (marks _ _ _)
-  | copy _ _ _ first ih =>
+  | @marked _ n _ _ _ _ ih =>
+    exact ((enter n).append (ih input)).append (dedent n)
+  | copy _ _ first ih =>
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
     exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
-  | assembly _ _ _ emitted _ _ ih => exact (leafRows emitted input.1 input.2 books).append (ih input)
-  | emit _ _ _ emitted _ _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
-  | @local_ _ _ _ _ _ name value _ _ _ read _ ih =>
+  | assembly _ _ _ emitted _ ih => exact (leafRows emitted input.1 input.2 books).append (ih input)
+  | emit _ _ _ emitted _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
+  | @local_ _ _ _ _ _ name value _ _ read _ ih =>
     have valid := values read input.2 books
     exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩
-  | @nest i body _ _ _ _ _ _ _ before _ _ _ _ _ read block_ _ opening _ _ _ _ inner ih =>
+  | @nest i body _ _ _ _ _ _ before _ _ _ read block_ _ opening _ _ inner ih =>
     have valid := values read input.2 books
     have start : OutputRows before := by
       unfold Composed.Opening at opening
@@ -89,23 +80,23 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
       · exact dedent _
       · simp [OutputRows]
     have inside := (inner (child block_ input.1 input.2 valid)).append stop
-    exact ((start.append inside).append (marks _ _ _)).append (ih input)
+    exact (start.append inside).append (ih input)
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
-    (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k mode rows) : OutputRows rows := by
-  obtain ⟨body_,_,walk,_,rfl⟩ := h
+    (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k rows) : OutputRows rows := by
+  obtain ⟨body_,walk,rfl⟩ := h
   have center : OutputRows body_ := by
     apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩
-    rintro body env i prior xs ⟨r,copy,rfl⟩ line scope x hit
+    rintro body env i xs ⟨r,copy,rfl⟩ line scope x hit
     rw [List.mem_singleton.mp hit]
     change Single r.text
     exact substituted copy line (by decide : Single "") scope.scoped_
-  exact ((marks _ _ _).append center).append (marks _ _ _)
+  exact ((beginFamily _ _).append center).append (dedent _)
 
-theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) task mode rows) (defs : Providers fs)
+theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) task rows) (defs : Providers fs)
     (books : Projection.Books codes) (input : Supplies task) : OutputRows rows := by
   apply trace h books input
-  intro body env i prior xs item line scope
+  intro body env i xs item line scope
   cases item with
   | row _ copy =>
     intro x hit
@@ -117,7 +108,7 @@ theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) 
     · exact named used defs flat
 
 theorem instances (src : Block path lines start b) (input : Written lines.toList) (defs : Providers fs)
-    (books : Projection.Books codes) (plan : Composed.Plan codes path fs mask b mode rows) : OutputRows rows := by
+    (books : Projection.Books codes) (plan : Composed.Plan codes path fs mask b rows) : OutputRows rows := by
   have values := block src
   obtain ⟨_,_,_,part⟩ := src
   exact composed plan defs books ⟨body input part,by intro k v eq; simp at eq,indexedRows values⟩

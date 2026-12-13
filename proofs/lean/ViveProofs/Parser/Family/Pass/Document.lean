@@ -24,7 +24,7 @@ structure Document (path text : String) (deps : TemplateScope) (p : Prepared)
   walk : Walk path lines (Protected text) p.families {books := {groups := codes}} events last
   eof : last.pos = lines.size
   expanded : p.expanded = last.expanded
-  emitted : p.rows = last.output.rows
+  emitted : p.rows = last.output
   collections : p.books = last.collections path
 
 private theorem mask (text : String) : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
@@ -32,7 +32,7 @@ private theorem mask (text : String) : Collection.Mask (templateMask (templateRo
 private theorem prepare_eq : prepare path text deps codes = (do
     let fs ← Scope.prepare path text deps
     let t ← run path (templateRows text) (templateMask (templateRows text)) fs {books := {groups := codes}}
-    return ⟨fs,t.expanded,t.output.rows,t.collections path⟩) := rfl
+    return ⟨fs,t.expanded,t.output,t.collections path⟩) := rfl
 
 theorem Document.prepare (h : Document path text deps p lines es last codes) :
     Vive.Surface.Frame.FamilyPass.prepare path text deps codes = .ok p := by

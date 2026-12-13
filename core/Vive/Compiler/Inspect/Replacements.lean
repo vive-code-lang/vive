@@ -226,7 +226,7 @@ private abbrev HeaderReader := Source.Rows.Row → Except String Header
 /-- Capture just the lexical choices used to interpret this header. Keeping
     earlier procedure maps in the closure would copy them on each insertion. -/
 private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : HeaderReader :=
-  let names : Source.Headers.Scope := {toSettings := s.toSettings, arithmetic := s.arithmetic, signatures := s.signatures}
+  let names : Source.Headers.Scope := {toSettings := s.toSettings, signatures := s.signatures}
   fun row => do
     let (_, .logical h) ← ctx.logical names row | throw "Expected a logical function header."
     return h

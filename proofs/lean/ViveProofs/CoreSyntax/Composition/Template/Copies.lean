@@ -24,29 +24,29 @@ theorem raw_eq {rows : Array String} (block : Parser.Family.Block path rows star
 
 theorem parts_eq (b : StaticBlock) : (parts b).flatMap Part.source = raw b := partition_rows _
 
-def emit (path : String) (b : StaticBlock) := (selected path b {}).map (·.rows.toList)
+def emit (path : String) (b : StaticBlock) := (selected path b #[]).map (·.toList)
 
 theorem emit_iff : emit path b = .ok out ↔ Selection path b out := by
   unfold emit
   constructor
   · intro run
-    cases e : selected path b {} with
+    cases e : selected path b #[] with
     | error => rw [e] at run; cases run
     | ok buf =>
-      obtain ⟨_,h,written,_⟩ := selected_iff.mp e
+      obtain ⟨_,h,written⟩ := selected_iff.mp e
       rw [e] at run
       cases Except.ok.inj run
-      change Selection path b buf.rows.toList
-      rw [written]; exact h
+      change Selection path b buf.toList
+      exact written.symm ▸ h
   · intro sel
-    have flow := Parser.Family.Output.flow_iff.mp (rfl : List.foldl Buffer.add {} out = _)
+    have flow := Parser.Family.Output.flow_iff.mp (rfl : List.foldl Array.push #[] out = _)
     rw [selected_iff.mpr ⟨_,sel,flow⟩]
-    exact congrArg Except.ok flow.1
+    exact congrArg Except.ok flow
 
 def slice (xs : List α) (first size : Nat) := (xs.drop first).take size
 
 def picked (b : StaticBlock) (output : List ExpandedRow) (member at_ size : Nat) :=
-  slice output (member*b.body.rows.size + at_) size
+  slice output (member*Parser.Family.Output.width b+1 + at_) size
 
 theorem picked_at (copy : Selection path b out) (row : b.family.rows[i]? = some v)
     (span : at_ + n ≤ b.body.rows.size) (live : j < n) :

@@ -15,7 +15,7 @@ private theorem copied {lines : Array String} (src : Written lines.toList) (i : 
   rw [List.mem_singleton.mp hit]
   exact src.at_ i
 
-def Clean (s : Vive.Surface.Frame.FamilyPass.State) := OutputRows s.output.rows.toList ∧ Projection.Books s.books.codes
+def Clean (s : Vive.Surface.Frame.FamilyPass.State) := OutputRows s.output.toList ∧ Projection.Books s.books.codes
 
 theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Written lines.toList) (defs : Providers fs) (ok : Clean state) :
     OutputRows ev.rows := by
@@ -41,17 +41,15 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
       · simp [family,Vive.Surface.Frame.FamilyOutput.once,Written]
       · exact Projection.selected family books empty
     dsimp only
-    rw [(Output.switch_flow ..).1,Pass.enclose_rows]
-    have content := composed built.1 defs books ⟨body input part,empty,indexedRows values⟩
-    apply OutputRows.append _ (marks _ _ _)
+    rw [Pass.enclose_rows]
+    have content := composed built defs books ⟨body input part,empty,indexedRows values⟩
     split
     · exact ((copied input _).append content).append (dedent _)
     · exact content
-  | selection _ src _ emit _ => exact (selection src input emit).append (marks _ _ _)
+  | selection _ src _ emit _ => exact selection src input emit
   | instances _ src _ index made =>
     dsimp only
-    rw [(Output.switch_flow ..).1]
-    exact (instances src input defs (Projection.advance ok.1 ok.2 index) made.1).append (marks _ _ _)
+    exact instances src input defs (Projection.advance ok.1 ok.2 index) made
 
 private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Written lines.toList)
     (defs : Providers fs) (old : Clean s) : Clean t := by
@@ -70,8 +68,8 @@ private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Writ
 
 theorem Clean.collections (h : Clean s) (path : String) : Projection.Available (s.collections path) := by
   intro codes hit
-  change (s.books.advance path s.output.rows).map (·.codes) = .ok codes at hit
-  cases eq : s.books.advance path s.output.rows with
+  change (s.books.advance path s.output).map (·.codes) = .ok codes at hit
+  cases eq : s.books.advance path s.output with
   | error => rw [eq] at hit; cases hit
   | ok index =>
     rw [eq] at hit; cases hit

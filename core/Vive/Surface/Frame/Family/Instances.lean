@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Projection
-import Vive.Source.LocalNames
 import Vive.Analysis.ResultOrder
 
 namespace Vive.Surface.Frame.FamilyOutput
@@ -10,17 +9,13 @@ open scoped Vive.Analysis.ResultOrder
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
   if mask (body.first+i+1) then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
 
-def settings (row : Substring) :=
-  Source.Bodies.isPlaceDeclaration row || Source.Bodies.isSignatureDeclaration row ||
-    Source.RowHead.begins row ["arithmetic"]
-
 /-- Use the same authored margins and assembly spans as the writer.
     An assembly leaf can supply selectors to a fragment that opens its
     instruction block later. Only module loops may instantiate families. -/
 def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
   for i in [:body.rows.size] do
     let row := directive body mask i
-    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || settings row || FamilyDirective.control row ||
+    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row ||
         (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
 
@@ -104,16 +99,10 @@ structure Writer where
 /-- A namespace renders its body once without introducing a template binding. -/
 def once : Family := {names := #[],rows := #[#[]]}
 
-def dedent (number : Nat) : ExpandedRow := ⟨Source.Bodies.namespaceEnd,{number,scopeMarker:=true}⟩
-
-def enter (number : Nat) : ExpandedRow := ⟨"namespace",{number,scopeMarker:=true}⟩
-
-/-- An instance or iteration that sets defaults owns them until the
-    end of that copy. Explicit namespaces already supply both boundaries. -/
-def Writer.groupSite? (w : Writer) (body : FamilyBody) (fresh : Bool) :=
-  if fresh && body.rows.any (fun row => settings row.toSubstring.trimLeft) then
-    some (w.site.getD (body.first+1))
-  else none
+/-- A selected declaration block owns its settings even when a column
+    supplies the directive keyword. -/
+def Writer.groupSite? (w : Writer) (body : FamilyBody) :=
+  if body.rows.isEmpty then none else some (w.site.getD (body.first+1))
 
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
@@ -134,14 +123,14 @@ mutual
   def copyRows (w : Writer) (body : FamilyBody) (lines : Thunk (Array String))
       (env : InstanceScope) (site? : Option Nat) (out : Buffer) : Except String Buffer := do
     let some n := site? | selectionRows w body lines env 0 out none
-    let rows ← selectionRows w body lines env 0 (out.add (enter n)) none
-    return (rows.add (dedent n)).selectMode n out.arithmetic
+    let rows ← selectionRows w body lines env 0 (out.push (enter n)) none
+    return rows.push (dedent n)
   partial_fixpoint
 
   def selections (w : Writer)
       (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
     let lines := relativeRows b.body
-    let site? := w.groupSite? b.body (!b.family.names.isEmpty)
+    let site? := w.groupSite? b.body
     b.family.rows.zipIdx.foldlM (init := out) fun s row =>
       let env := parent.select b row
       copyRows w b.body lines env site? s
@@ -157,7 +146,7 @@ mutual
       match FamilyAssembly.leafEnd? body.rows i head with
       | some stop =>
         let rows ← FamilyAssembly.render (w.assembly body env i stop) ""
-        selectionRows w body lines env stop (rows.foldl Buffer.add out) none
+        selectionRows w body lines env stop (rows.foldl Array.push out) none
       | none =>
         let next ← w.put head body env i out
         selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
@@ -170,8 +159,8 @@ mutual
       let start ← if group then w.put head body env i out else pure out
       let result ← selections w sub env start
       let number := w.site.getD (body.first+i+1)
-      let result := if group then result.add (dedent number) else result
-      selectionRows w body lines env (sub.body.stop-body.first) (result.selectMode number out.arithmetic) test
+      let result := if group then result.push (dedent number) else result
+      selectionRows w body lines env (sub.body.stop-body.first) result test
   partial_fixpoint
 end
 
@@ -191,10 +180,10 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env.values
-      return s.add (env.record f.file body.rows[i]! row)}
-  let result ← copyRows writer body (relativeRows body) (InstanceScope.ofUse u line) (writer.groupSite? body true)
-    (out.selectMode line u.family.arithmetic)
-  return result.selectMode line out.arithmetic
+      return s.push (env.record f.file body.rows[i]! row)}
+  let rows ← selectionRows writer body (relativeRows body) (InstanceScope.ofUse u line) 0
+    (out.push (beginFamily line f)) none
+  return rows.push (dedent line)
 
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     (body : FamilyBody) (env : InstanceScope) (i : Nat) (out : Buffer) : Except String Buffer := do
@@ -204,7 +193,7 @@ def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))
     if needsCollections use then namedSelection codes use number out else named use number out
-  else return out.add row
+  else return out.push row
 
 def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
     (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=

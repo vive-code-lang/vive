@@ -38,6 +38,7 @@ structure Settings where
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
+  arithmetic : ArithmeticMode := .checked
   arithmeticHere : Bool := false
 
 structure Scope extends Settings where
@@ -50,7 +51,6 @@ structure Scope extends Settings where
   tables : Frame.Tables := {}
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
-  arithmetic : ArithmeticMode := .checked
 
 inductive Entry where
   | skip
@@ -248,9 +248,10 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
-    return {s with qualifier, defaults := s.defaults.enter, arithmeticHere := false, parents := s.toSettings :: s.parents}
+    let arithmetic := (Frame.GroupBoundary.at ctx.sites r.number).mode s.arithmetic
+    return {s with qualifier,defaults := s.defaults.enter,arithmetic,arithmeticHere := false,parents := s.toSettings :: s.parents}
   if Bodies.isNamespaceEnd slice then
-    unless ctx.sites[r.number-1]?.any (·.scopeMarker) do
+    unless (Frame.GroupBoundary.at ctx.sites r.number).closes do
       failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "dedent to end a namespace"
     let parent :: parents := s.parents
       | throw "unexpected namespace dedent"
@@ -259,7 +260,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["arithmetic"] then
     let some arithmetic := Frame.arithmeticMode? slice
       | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
-    if ctx.sites[r.number-1]?.any (·.scopeMarker) then return {s with arithmetic}
     if s.arithmeticHere then
       failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "duplicate arithmetic policy. Use a namespace block to change it."
     return {s with arithmetic, arithmeticHere := true}

@@ -9,14 +9,12 @@ import ViveProofs.Parser.Family.Composed.Binding
 /-! A composed template alternates between copying its body for
     each tuple and visiting the rows within one copy. Nested tables
     finish before evaluation resumes at the first following sibling.
-    Each nested block restores its caller's arithmetic mode. -/
+    Lexical group boundaries appear at the site of the invocation. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
 namespace Composed
-open Vive.Source (ArithmeticMode)
-open Output (current marks)
 
 def line (body : FamilyBody) (i : Nat) := body.first+i+1
 
@@ -25,10 +23,10 @@ def line (body : FamilyBody) (i : Nat) := body.first+i+1
 structure Rules where
   writer : Writer
   accepts : FamilyBody → Prop
-  piece : FamilyBody → InstanceScope → Nat → ArithmeticMode → List ExpandedRow → Prop
+  piece : FamilyBody → InstanceScope → Nat → List ExpandedRow → Prop
   check : ∀ {body}, writer.check body = .ok () ↔ accepts body
   emit : ∀ {body env i s t}, writer.put (directive body writer.mask i) body env i s = .ok t ↔
-    ∃ rows, piece body env i s.arithmetic rows ∧ Output.Flow s rows t
+    ∃ rows, piece body env i rows ∧ Output.Flow s rows t
 
 def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
 
@@ -68,9 +66,8 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   | loop _ capture _ => exact (capture.range live).1
   | staged => exact Nat.lt_succ_self _
 
-def Opening (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (mode : ArithmeticMode)
-    (rows : List ExpandedRow) :=
-  if grouped body r.writer.mask i then r.piece body env i mode rows else rows = []
+def Opening (r : Rules) (body : FamilyBody) (env : InstanceScope) (i : Nat) (rows : List ExpandedRow) :=
+  if grouped body r.writer.mask i then r.piece body env i rows else rows = []
 
 def closing (group : Bool) (number : Nat) := if group then [dedent number] else []
 
@@ -79,48 +76,45 @@ def sibling (body : FamilyBody) (i : Nat) (previous : Option Bool) :=
 
 inductive Task where
   | copies (b : StaticBlock) (env : InstanceScope) (values : List (Array String × Nat))
-  | group (body : FamilyBody) (env : InstanceScope) (fresh : Bool)
+  | group (body : FamilyBody) (env : InstanceScope)
   | rows (body : FamilyBody) (env : InstanceScope) (pos : Nat) (previous : Option Bool)
 
 def all (b : StaticBlock) (env : InstanceScope) := Task.copies b env b.family.rows.toList.zipIdx
 
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 
-inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → Prop
-  | empty : Trace r (.copies b env []) prior []
-  | copy (item : Trace r (.group b.body (extend b env v) (!b.family.names.isEmpty)) prior xs)
-      (final : current prior xs mid) (rest : Trace r (.copies b env vs) mid ys) :
-      Trace r (.copies b env (v::vs)) prior (xs++ys)
-  | unmarked (no : r.writer.groupSite? body fresh = none)
-      (item : Trace r (.rows body env 0 none) prior xs) : Trace r (.group body env fresh) prior xs
-  | marked (yes : r.writer.groupSite? body fresh = some n)
-      (item : Trace r (.rows body env 0 none) prior xs) (final : current prior xs mid) :
-      Trace r (.group body env fresh) prior ((([enter n] ++ xs) ++ [dedent n]) ++ marks n mid prior)
-  | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) prior []
+inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
+  | empty : Trace r (.copies b env []) []
+  | copy (item : Trace r (.group b.body (extend b env v)) xs)
+      (rest : Trace r (.copies b env vs) ys) :
+      Trace r (.copies b env (v::vs)) (xs++ys)
+  | unmarked (no : r.writer.groupSite? body = none)
+      (item : Trace r (.rows body env 0 none) xs) : Trace r (.group body env) xs
+  | marked (yes : r.writer.groupSite? body = some n)
+      (item : Trace r (.rows body env 0 none) xs) :
+      Trace r (.group body env) (([enter n] ++ xs) ++ [dedent n])
+  | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) []
   | assembly (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)
       (written : Staged.Output (r.writer.assembly body env i stop) "" xs)
-      (final : current prior xs mid) (rest : Trace r (.rows body env stop none) mid ys) :
-      Trace r (.rows body env i prev) prior (xs++ys)
+      (rest : Trace r (.rows body env stop none) ys) :
+      Trace r (.rows body env i prev) (xs++ys)
   | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (written : r.piece body env i prior xs)
-      (final : current prior xs mid) (rest : Trace r (.rows body env (i+1) (sibling body i prev)) mid ys) :
-      Trace r (.rows body env i prev) prior (xs++ys)
+      (written : r.piece body env i xs)
+      (rest : Trace r (.rows body env (i+1) (sibling body i prev)) ys) :
+      Trace r (.rows body env i prev) (xs++ys)
   | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))
-      (rest : Trace r (.rows body (env.insert name value) (i+1) none) prior xs) :
-      Trace r (.rows body env i prev) prior xs
+      (rest : Trace r (.rows body (env.insert name value) (i+1) none) xs) :
+      Trace r (.rows body env i prev) xs
   | nest (inside : i < body.rows.size) (yes : Action r.writer body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)
       (allowed : r.accepts sub.body)
-      (opening : Opening r body env i prior before)
-      (entered : current prior before start)
-      (inner : Trace r (all sub env) start xs)
-      (final : current start (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i))) mid)
-      (rest : Trace r (.rows body env (afterBlock body sub) test) prior ys) :
-      Trace r (.rows body env i prev) prior
-        (((before ++ (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i)))) ++
-          marks (r.writer.site.getD (line body i)) mid prior) ++ ys)
+      (opening : Opening r body env i before)
+      (inner : Trace r (all sub env) xs)
+      (rest : Trace r (.rows body env (afterBlock body sub) test) ys) :
+      Trace r (.rows body env i prev)
+        ((before ++ (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i)))) ++ ys)
 
 /-- The remaining rows decrease on entry to a nested block.
     At equal size, starting or finishing a copy decreases the tuple count. -/

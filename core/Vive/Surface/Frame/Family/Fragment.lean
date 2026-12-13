@@ -266,7 +266,7 @@ def read (path : String) (p : FamilyPass.Prepared) (statements := true) : Except
     collect path p rows.toList mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
-def closes (r : ExpandedRow) := r.origin.scopeMarker && r.text != "namespace"
+def closes (r : ExpandedRow) := r.origin.boundary.closes
 
 def continues (r : ExpandedRow) :=
   r.text.isEmpty || r.text.front.isWhitespace || Source.codeEnd r.text.toSubstring

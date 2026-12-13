@@ -4,14 +4,14 @@ import ViveProofs.Parser.Family.Projection.Origin
 
 /-! An emitted row originates at a positive line of a named
     input file. A rendered row carries its segment map in Unicode
-    scalar coordinates. Synthesized mode markers and lookup rows
+    scalar coordinates. Synthesized group boundaries and lookup rows
     point to the declaration that requested them. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files Texts)
 open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily TemplateScope FamilyBody)
 namespace Authorship
 open CoreSyntax.Comments (Input)
-open Vive.Surface.Frame.FamilyOutput (marker)
+open Vive.Surface.Frame.FamilyOutput (beginFamily)
 open Diagnostics.Substitution (Segment sourceOffset)
 open Collection (Origin)
 
@@ -23,7 +23,7 @@ def Mapped (raw : String) (r : ExpandedRow) :=
   ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
 
 inductive Control : ExpandedRow → Prop where
-  | policy : Control (marker n mode)
+  | family : Control (beginFamily n f)
   | enter : Control (Vive.Surface.Frame.FamilyOutput.enter n)
   | dedent : Control (Vive.Surface.Frame.FamilyOutput.dedent n)
 

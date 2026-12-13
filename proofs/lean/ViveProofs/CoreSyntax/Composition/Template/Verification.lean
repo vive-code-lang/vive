@@ -50,22 +50,12 @@ theorem Verified.event (ok : Verified sg cg path text) (doc : Parser.Family.Pass
   rw [←step.span.1] at live
   have m : Parser.Family.Collection.Mask (templateMask (templateRows text)) (Comments.Protected text) := fun _ => Comments.template_mask
   have t : Trigger src (templateMask (templateRows text)) e.first := (Parser.Family.Pass.route_eq m).trans (selected step pick)
-  obtain ⟨read,_,_,_,emit_,_,closed⟩ := doc.copied member_ pick
+  obtain ⟨read,emit_⟩ := doc.copied member_ pick
   unfold Verified at ok
   dsimp only at ok
   have same := Comments.rows_iff.mpr doc.input
   subst src
   obtain ⟨good,checked⟩ := ok e.first (List.mem_range.mpr live) t b ((Parser.Family.Block.read_iff live).mpr read) storage
-  refine ⟨good,?_⟩
-  rintro ⟨p,i⟩ mem
-  have part := List.mk_mem_zipIdx_iff_getElem?.mp mem
-  unfold PairedPart
-  cases label : rule p with
-  | none => trivial
-  | some name =>
-    intro j valid
-    dsimp only
-    rw [closed,picked_append emit_ part (List.mem_range.mp valid)]
-    exact (checked.read emit_).part part label j valid
+  exact ⟨good,checked.read emit_⟩
 
 end ViveProofs.CoreSyntax.Composition.Template

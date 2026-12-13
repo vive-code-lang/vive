@@ -3,45 +3,27 @@ import Vive.Surface.Frame.Family.Output
 import ViveProofs.Parser.Family.Scope.Position
 import ViveProofs.Parser.Family.Mode.Change
 
-/-! The emitted rows append to the existing buffer. The arithmetic
-    state is determined by the last arithmetic mode directive among
-    these rows, or by the incoming state if they contain none. -/
+/-! Expansion appends an ordered sequence without changing the prefix. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 
 namespace Output
 
-def current (prior : ArithmeticMode) (rows : List ExpandedRow) (following : ArithmeticMode) :=
-  Scope.Search (fun row => Mode.Selects row.text) rows (prior = ·) following
-
 def Flow (input : Buffer) (rows : List ExpandedRow) (out : Buffer) :=
-  out.rows.toList = input.rows.toList ++ rows ∧ current input.arithmetic rows out.arithmetic
+  out.toList = input.toList ++ rows
 
 private theorem written (s : Buffer) (rows : List ExpandedRow) :
-    (rows.foldl Buffer.add s).rows.toList = s.rows.toList ++ rows := by
+    (rows.foldl Array.push s).toList = s.toList ++ rows := by
   induction rows generalizing s with
   | nil => simp
-  | cons r rs ih => rw [List.foldl_cons,ih]; simp [Buffer.add]
+  | cons r rs ih => rw [List.foldl_cons,ih]; simp
 
-private theorem following (s : Buffer) (rows : List ExpandedRow) :
-    (rows.foldl Buffer.add s).arithmetic = m ↔ current s.arithmetic rows m :=
-  Scope.fold (f:=Buffer.add) (lookup:=fun s m => s.arithmetic = m) (fun _ _ _ => Mode.change_row)
+theorem flow_iff : rows.foldl Array.push s = out ↔ Flow s rows out := by
+  rw [Flow,←written,Array.toList_inj,eq_comm]
 
-theorem current_unique (h : current prev rows a) (k : current prev rows b) : a = b := by
-  let base : Buffer := {arithmetic:=prev}
-  exact ((following base rows).mpr h).symm.trans ((following base rows).mpr k)
-
-theorem flow_iff : rows.foldl Buffer.add s = out ↔ Flow s rows out := by
-  constructor
-  · rintro rfl; exact ⟨written s rows,(following s rows).mp rfl⟩
-  · rintro ⟨copy,effect⟩
-    have head := Array.toList_inj.mp ((written s rows).trans copy.symm)
-    have mode := (following s rows).mpr effect
-    generalize rows.foldl Buffer.add s = t at *
-    cases out; cases t
-    cases head; cases mode; rfl
+theorem push_flow (s : Buffer) (r : ExpandedRow) : Flow s [r] (s.push r) :=
+  flow_iff.mp rfl
 
 theorem Flow.append (h : Flow s left t) (k : Flow t right u) : Flow s (left++right) u := by
   rw [←flow_iff,List.foldl_append,flow_iff.mpr h,flow_iff.mpr k]
@@ -50,9 +32,27 @@ theorem Flow.cut (h : Flow s (xs++ys) t) : ∃ u, Flow s xs u ∧ Flow u ys t :=
   rw [←flow_iff,List.foldl_append] at h
   exact ⟨_,flow_iff.mp rfl,flow_iff.mp h⟩
 
-theorem Flow.prefix (h : Flow s xs t) : s.rows.toList <+: t.rows.toList := ⟨xs,h.1.symm⟩
+theorem Flow.prefix (h : Flow s xs t) : s.toList <+: t.toList := ⟨xs,h.symm⟩
 
 theorem Flow.unique (h : Flow s xs t) (k : Flow s xs u) : t = u := (flow_iff.mpr h).symm.trans (flow_iff.mpr k)
+
+theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List ExpandedRow → Prop}
+    (read : ∀ {mid}, run = .ok mid ↔ ∃ body, made body ∧ Flow (s.push first) body mid) :
+    (run >>= fun mid => pure (mid.push last)) = .ok t ↔
+      ∃ rows, (∃ body, made body ∧ rows = ([first] ++ body) ++ [last]) ∧ Flow s rows t := by
+  let base := s.push first
+  have open_ := push_flow s first
+  constructor
+  · intro got
+    obtain ⟨mid,one,close⟩ := Vive.Core.Result.bind_ok got
+    obtain ⟨body,rows,flow⟩ := read.mp one
+    cases close
+    exact ⟨_,⟨body,rows,rfl⟩,(open_.append flow).append (push_flow mid last)⟩
+  · rintro ⟨_,⟨body,rows,rfl⟩,done⟩
+    let mid := body.foldl Array.push base
+    have flow : Flow base body mid := flow_iff.mp rfl
+    have close := (open_.append flow).append (push_flow mid last)
+    rw [read.mpr ⟨body,rows,flow⟩,←close.unique done]; rfl
 
 end Output
 

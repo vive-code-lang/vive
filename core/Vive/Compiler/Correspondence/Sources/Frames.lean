@@ -81,13 +81,13 @@ structure Scope where
   shapes : Surface.Frame.RecordShapes
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
-  parents : List (String × Surface.Frame.PlaceTypes)
+  parents : List (String × Source.ArithmeticMode × Surface.Frame.PlaceTypes)
 
 /-- Read the same directives as the forward loader. The header
     inventory exposes public shapes, and prior private records are
     also visible inside their defining file. -/
 def Scope.observe (environment : Source.FrameInterface) (file : String)
-    (s : Scope) (row : Source.Rows.Row) : Result Scope := do
+    (sites : Array Surface.Frame.RowOrigin) (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   unless Source.Rows.topLevel row.slice do return s
   let decl := if Source.Headers.productHead row.slice then
     let stop := Source.Rows.endIndented row.slice.str row.after
@@ -105,29 +105,26 @@ def Scope.observe (environment : Source.FrameInterface) (file : String)
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
       let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
-      pure {s with qualifier, defaults := s.defaults.enter, parents := (s.qualifier,s.defaults) :: s.parents}
+      let arithmetic := (Surface.Frame.GroupBoundary.at sites row.number).mode s.arithmetic
+      pure {s with qualifier,arithmetic,defaults := s.defaults.enter,parents := (s.qualifier,s.arithmetic,s.defaults) :: s.parents}
     else if Source.Bodies.isNamespaceEnd row.slice then do
-      let (qualifier,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
-      pure {s with qualifier,defaults,parents}
-    else pure {s with defaults := ← places}
-  return {
-    scope with
-    arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
-    imports
-    shapes := s.shapes.declare d}
+      let (qualifier,arithmetic,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
+      pure {s with qualifier,arithmetic,defaults,parents}
+    else pure {s with defaults := ← places, arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic}
+  return {scope with imports, shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (prior : Array Source.Rows.Row) : Result Scope := do
+    (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file) ⟨.checked,[],shapes,{},"",[]⟩
+  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],shapes,{},"",[]⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/
 def scan (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface) (file : String)
-    (rows : Array Source.Rows.Row) :=
-  rows.foldl (init := (#[],preceding schemas env file #[])) fun (index,prior) row =>
-    (index.push (row,prior),prior >>= fun s => s.observe env file row)
+    (sites : Array Surface.Frame.RowOrigin) (rows : Array Source.Rows.Row) :=
+  rows.foldl (init := (#[],preceding schemas env file sites #[])) fun (index,prior) row =>
+    (index.push (row,prior),prior >>= fun s => s.observe env file sites row)
 
 /-- One physical file may supply many workers with different resolvers.
     Scan its lexical directives once, when a worker first needs a row. -/
@@ -146,7 +143,7 @@ def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     let types := snapshot.names.types
     let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,
                                 calls.nominals := env.calls.nominals.insertMany types}
-    (scan schemas localScope file (Source.Rows.all snapshot.text)).1
+    (scan schemas localScope file snapshot.sites (Source.Rows.all snapshot.text)).1
   ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/

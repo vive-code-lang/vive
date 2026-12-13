@@ -30,10 +30,10 @@ theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block fi
   obtain ⟨raw,hit,width⟩ := body.authored input live
   exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩
 
-theorem Named.provider (h : Named u line prior rows) (loaded : Scope.Resolved files caller text u.name u.family)
+theorem Named.provider (h : Named u line rows) (loaded : Scope.Resolved files caller text u.name u.family)
     (stored : (caller,text) ∈ files.texts) :
     ∃ src, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
-      ∀ j, (live : j < u.family.body.size) → ∃ r, rows[(marks line prior u.family.arithmetic).length+j]? = some r ∧
+      ∀ j, (live : j < u.family.body.size) → ∃ r, rows[j+1]? = some r ∧
         NamedRow u "" (some line) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨src,member,key,origin⟩ := loaded.authored stored
   refine ⟨src,member,⟨key,origin⟩,?_⟩
@@ -43,11 +43,12 @@ theorem Named.provider (h : Named u line prior rows) (loaded : Scope.Resolved fi
 
 theorem Selection.source (h : Selection file b rows) (region : Block file lines start b) (input : Input text lines)
     (lookup : rows[k]? = some r) :
-    ∃ i j, ∃ (vi : i < b.family.rows.size) (live : j < b.body.rows.size), k = i*b.body.rows.size+j ∧
+    Boundary b r ∨ ∃ i j, ∃ (vi : i < b.family.rows.size) (live : j < b.body.rows.size), k = i*width b+1+j ∧
       SelectedRow file b b.family.rows[i] j r ∧ Located text b.body.rows[j] {number:=b.body.first+j+1} r := by
-  obtain ⟨i,j,_,value,live,index,read,_⟩ := h.origin lookup
-  obtain ⟨hi,rfl⟩ := Array.getElem?_eq_some_iff.mp value
-  exact ⟨i,j,hi,live,index,read,read.located region input live⟩
+  rcases h.origin lookup with control | ⟨i,j,_,value,live,index,read,_⟩
+  · exact .inl control
+  · obtain ⟨hi,rfl⟩ := Array.getElem?_eq_some_iff.mp value
+    exact .inr ⟨i,j,hi,live,index,read,read.located region input live⟩
 
 end Output
 

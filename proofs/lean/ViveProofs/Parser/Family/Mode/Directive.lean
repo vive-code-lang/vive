@@ -5,11 +5,10 @@ import ViveProofs.Parser.Family.Directive.Copied
 import ViveProofs.CoreSyntax.Unicode.Sentence
 
 /-! Arithmetic in a template uses the physical Core arithmetic
-    directive. A mode marker inserted into an emitted file selects
-    precisely the mode it names. -/
+    directive. Printing a policy preserves its selected mode. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (WordArithmetic ArithmeticMode)
-open Vive.Surface.Frame (arithmeticMode? arithmeticLine)
+open Vive.Surface.Frame (arithmeticMode?)
 open CoreSyntax.Unicode (Sentence)
 
 namespace Mode
@@ -75,9 +74,9 @@ private theorem body (mode : ArithmeticMode) : Sentence mode.text.toList (words 
     · exact .word (prefix_ .wrapping _) (.gap (by decide) suffix)
     · exact .word (prefix_ .trap _) (.gap (by decide) suffix)
 
-theorem marker (mode : ArithmeticMode) : arithmeticMode? (arithmeticLine mode).toSubstring = some mode := by
+theorem printed (mode : ArithmeticMode) : arithmeticMode? ("arithmetic " ++ mode.text).toSubstring = some mode := by
   rw [selects_iff]
-  have text : (arithmeticLine mode).toList = keyword.toList ++ ' ' :: mode.text.toList := by simp [arithmeticLine,keyword]
+  have text : ("arithmetic " ++ mode.text).toList = keyword.toList ++ ' ' :: mode.text.toList := by simp [keyword]
   refine ⟨⟨_,text,.inl rfl⟩,?_⟩
   rw [text]
   exact .word (directive _) (.gap (by decide) (body mode))

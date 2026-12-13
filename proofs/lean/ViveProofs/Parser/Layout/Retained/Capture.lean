@@ -55,7 +55,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
   source : Body h file (contents snapshot.text line) (line+1) (h.collections codes owner.environment.shapes (headerTypes snapshot h)) snapshot.sites owner.body.toScopedBody
-  ambientExits : h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = owner.body.logical
+  ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
 

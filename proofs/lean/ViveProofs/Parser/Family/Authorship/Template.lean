@@ -26,14 +26,12 @@ theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope te
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   exact provider origin at_ live (row.located origin live)
 
-theorem marks (src : (path,text) ∈ texts) (at_ : Site text n) (entry final) : All texts path (Output.marks n entry final) := by
-  unfold Output.marks
-  split
-  · simp [All]
-  · intro x mem
-    rw [List.mem_singleton.mp mem]
-    obtain ⟨raw,hit⟩ := at_
-    exact ⟨text,raw,src,hit,.inr (.inl .policy)⟩
+theorem beginFamily (src : (path,text) ∈ texts) (at_ : Site text n) (f) :
+    All texts path [Vive.Surface.Frame.FamilyOutput.beginFamily n f] := by
+  intro r hit
+  rw [List.mem_singleton.mp hit]
+  obtain ⟨raw,field⟩ := at_
+  exact ⟨text,raw,src,field,.inr (.inl .family)⟩
 
 theorem enter (src : (path,text) ∈ texts) (at_ : Site text n) :
     All texts path [Vive.Surface.Frame.FamilyOutput.enter n] := by
@@ -49,22 +47,28 @@ theorem dedent (src : (path,text) ∈ texts) (at_ : Site text n) :
   obtain ⟨raw,field⟩ := at_
   exact ⟨text,raw,src,field,.inr (.inl .dedent)⟩
 
-theorem named (h : Output.Named u n prior rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
+theorem named (h : Output.Named u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (src : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
-  obtain ⟨body_,_,copy,_,rfl⟩ := h
+  obtain ⟨body_,copy,rfl⟩ := h
   have center : All texts path body_ := by
     intro r mem
     obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨live,read⟩ := copy.member hit
     exact namedRow defs found (by simpa using read) live
-  exact ((marks src site _ _).append center).append (marks src site _ _)
+  exact ((beginFamily src site _).append center).append (dedent src site)
 
 theorem selection (h : Output.Selection path b out) (region : Block path lines first b)
     (read : Input text lines) (src : (path,text) ∈ texts) : All texts path out := by
   intro r mem
   obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
-  obtain ⟨_,_,_,_,_,_,map⟩ := h.source region read hit
-  exact located map (Nat.zero_lt_succ _) rfl src
+  rcases h.source region read hit with control | ⟨_,_,_,_,_,_,map⟩
+  · obtain ⟨_,_,_,body⟩ := region
+    have bounds := body.bounds
+    obtain ⟨raw,pos,_⟩ := authored read (i:=b.body.first) (by omega)
+    rcases control with rfl | rfl
+    · exact ⟨text,raw,src,pos,.inr (.inl .enter)⟩
+    · exact ⟨text,raw,src,pos,.inr (.inl .dedent)⟩
+  · exact located map (Nat.zero_lt_succ _) rfl src
 
 private theorem copied {raw line : String} (same : raw.length = line.length) : Mapped raw (original n line) := by
   refine ⟨line,[⟨line.toList,none⟩],same,rfl,by simp,by simp [original,Segment.output],?_⟩

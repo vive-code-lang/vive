@@ -29,7 +29,7 @@ theorem Walk.within (h : Walk path lines mask fs s es t) (live : s.pos ≤ lines
   | next here step _ ih => exact ih (step.forward here).2
 
 theorem Walk.written (h : Walk path lines mask fs s es t) :
-    t.output.rows.toList = s.output.rows.toList ++ es.flatMap Event.rows := by
+    t.output.toList = s.output.toList ++ es.flatMap Event.rows := by
   induction h with
   | here => simp
   | next _ step _ ih => rw [ih,step.written,List.append_assoc,List.flatMap_cons]

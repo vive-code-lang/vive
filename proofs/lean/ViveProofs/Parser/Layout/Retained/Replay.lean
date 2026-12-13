@@ -21,7 +21,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
-  ambientExits : h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = body.logical
+  ambientExits : h.exits (ambient capturedText.text capturedText.sites row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
     ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes (headerTypes capturedText h)) row h s.body := by
@@ -72,7 +72,7 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collection
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head))
-    (mode : h.arithmetic = ambient capturedText.text row.number)
+    (mode : h.arithmetic = ambient capturedText.text capturedText.sites row.number)
     (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
