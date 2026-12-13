@@ -19,6 +19,8 @@ python3 benchmarks/studies/core/activation_frames/replay.py --before-core "$befo
 
 The 512 KiB stack control records any failing child explicitly. Buffer counters count data retained by the source program. Private compiler frame storage is outside the allocator hook.
 
+Both ordinary arms use the [current caller](../../../cases/core/runtime/activation_frames/alternating.vive), which exports only `root`. The two historical arms use the [original instruction sequence](history/alternating-explicit.vive). The replay removes the redundant third call destination for `--original-core` and keeps it for `--framed-core`.
+
 For the historical comparison, build `nativeC` in a checkout of `a255992e6`, then apply `history/explicit-frames.patch` to a second checkout of the same revision and build its `nativeC`. The patch contains the original `d5407d8c8` compiler change. Pass both `--original-core` and `--framed-core`. Use `--profile both --full` for the two original native compilers, 24 blocks and 25,000-deep stack-safe arms. A check-only run still validates allocation and release equality at zero, one and 33 levels.
 
 ## Isolate output staging

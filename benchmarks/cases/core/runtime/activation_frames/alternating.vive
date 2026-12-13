@@ -1,6 +1,6 @@
 resource Ticket contents:buffer<word>
 
-private proc walk in val depth:word out?:word ok out err -
+proc walk(val depth:word, out?:word) ok out err -
   locals held:buffer<word> ticket:Ticket next:word lower?:word parity:word
   eq depth 0 else enter
   set out 5
@@ -36,7 +36,7 @@ refused:
   return err
 end
 
-proc root in val depth:word out?:word ok out err -
+pub proc root(val depth:word, out?:word) ok out err -
   call walk depth out ?
   return ok
 end

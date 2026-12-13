@@ -25,8 +25,14 @@ def build(out, args):
         ('after', args.core), ('before', args.before_core), ('original', args.original_core),
         ('framed', args.framed_core)) if path}
     units = {}
+    framed = HERE / 'history/alternating-explicit.vive'
     for arm, issuer in issuers.items():
-        source = HERE / 'history/alternating-explicit.vive' if arm == 'framed' else CASE / 'alternating.vive'
+        source = framed if arm == 'framed' else CASE / 'alternating.vive'
+        if arm == 'original':
+            # The original issuer has no third call continuation.
+            source = out / 'alternating.vive'
+            source.write_text(framed.read_text().replace('recover recover', 'recover')
+                              .replace('refused refused', 'refused'))
         units[arm] = issuer.export(source, 'root', 'vive_' + arm, out / arm)
     rust = out / 'controls-rust.a'
     subprocess.run([args.rustc, '--edition=2021', '--crate-type=staticlib', 

@@ -6,6 +6,8 @@ The first word declares how much of the payload to process. The program compacts
 
 The author compared the exported program with an independent group-by oracle on 6,825 inputs and nine named examples. The matched comparison adds unchanged-input and unchanged-error-result checks for each implementation. The Rust control uses `Vec::dedup` and the C++ control uses `std::unique`. Both make one private copy of the input, compact it, and read the compacted words backwards. [Independent ABI checks](check.py) · [Rust control](compact.rs) · [C++ control](compact.cpp)
 
+To check the current compiler, run `./benchmarks/bench check 'compact-*'` from the repository root. The [native case](../../../../benchmarks/cases/core/optimizer/compact/source.py) gives the original instructions a public signature with explicit local slots. The first attempt stays intact for the historical comparison below.
+
 ## Measurements
 
 Each entry is the median of 24 paired full-call timings. Ratios below 1 favor Vive. Every implementation receives the same generated input for its trial. The timer includes the private allocation, full copy, compaction, reverse digest and release. Input generation, startup and checking run outside the timer. Mixed runs have a mean length of four words and long runs have a mean length of 64.
