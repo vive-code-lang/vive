@@ -1,6 +1,8 @@
-import ../../std/order_statistics.vive
+import std.order_statistics (vector_select_nth)
+import std.owned_vector (Vector)
+import std.vector_sort (vector_sort_unstable)
 
-private proc make_rank in n:word mode:word i:word rank:word ok = err =
+proc make_rank(n:word, mode:word, i:word, rank:word) ok = err =
   locals high:word
   lt mode 2 -> mixed monotonic
 mixed:
@@ -26,8 +28,8 @@ end
 
 # Sorting observes the whole sequence. For selection, the sums and XORs are
 # independent of the permitted permutations within the two partitions.
-private record OrderDigest sorted:word low:word low_xor:word pivot:word high:word high_xor:word
-private proc order_digest_init in d?:OrderDigest ok d err -
+pub opaque record OrderDigest sorted:word low:word low_xor:word pivot:word high:word high_xor:word
+proc order_digest_init(d?:OrderDigest) ok d err -
   locals h:word a:word b:word c:word e:word f:word
   set h 0
   set a 0
@@ -39,7 +41,7 @@ private proc order_digest_init in d?:OrderDigest ok d err -
   return ok
 end
 
-private proc observe in selection:word i:word nth:word score:word d:OrderDigest ok = err =
+proc observe(selection:word, i:word, nth:word, score:word, d:OrderDigest) ok = err =
   locals h:word a:word b:word c:word e:word f:word
   unpack d h a b c e f
   eq selection 0 -> sorted choose
@@ -66,7 +68,7 @@ done:
   return ok
 end
 
-private proc order_digest_finish in d:OrderDigest result?:word ok result err -
+proc order_digest_finish(d:OrderDigest, result?:word) ok result err -
   locals h:word a:word b:word c:word e:word f:word
   unpack d h a b c e f
   mul h h 33
@@ -82,7 +84,7 @@ private proc order_digest_finish in d:OrderDigest result?:word ok result err -
   return ok
 end
 
-private proc order_vector<T:key> in vec:Vector<T> selection:word n:word nth:word ok = err =
+proc order_vector<T:key>(vec:Vector<T>, selection:word, n:word, nth:word) ok = err =
   eq selection 0 -> sort choose
 choose:
   eq n 0 -> done select
@@ -97,7 +99,7 @@ invalid:
   return err
 end
 
-proc words_run in n:word mode:word selection:word result?:word ok = result err =
+pub proc words_run(n:word, mode:word, selection:word, result?:word) ok = result err =
   locals vec:Vector<word> d:OrderDigest i:word rank:word nth:word
   buffer.init vec n else refused
   set i 0
@@ -132,7 +134,7 @@ refused:
   return err
 end
 
-proc owners_run in n:word mode:word selection:word result?:word ok = result err =
+pub proc owners_run(n:word, mode:word, selection:word, result?:word) ok = result err =
   locals vec:Vector<owner> d:OrderDigest i:word rank:word other:word nth:word data:owner score:word
   buffer.init vec n else refused
   set i 0

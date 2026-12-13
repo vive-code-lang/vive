@@ -1,9 +1,10 @@
-import ../../std/rearrange.vive
+import std.rearrange (vector_reverse, vector_rotate)
+import std.owned_vector (Vector, vector_exchange, vector_swap)
 
 # These items have no implicit disposer. Moving a Pending never settles it.
-resource Pending payload:owner
+pub resource Pending payload:owner
 
-private proc settle in item:Pending digest:word ok digest err digest
+proc settle(item:Pending, digest:word) ok digest err digest
   locals payload:owner value:word
   unpack item payload
   owner.load value payload 0 else empty
@@ -14,7 +15,7 @@ empty:
   return ok
 end
 
-private proc drain in vec:Vector<Pending> digest:word ok digest err digest
+proc drain(vec:Vector<Pending>, digest:word) ok digest err digest
   locals item:Pending
 again:
   buffer.take vec item else empty
@@ -25,7 +26,7 @@ empty:
   return ok
 end
 
-proc edit in op:word i:word j:word k:word result?:word ok op i j k result err op i j k
+pub proc edit(op:word, i:word, j:word, k:word, result?:word) ok op i j k result err op i j k
   locals vec:Vector<Pending> item:Pending payload:owner x:word digest:word
   buffer.init vec 6 else refused
   set x 0
@@ -82,7 +83,7 @@ end
 
 # Both the index and the incoming value are the same word slot. Native
 # exchange must use its old value to choose the cell before returning it.
-proc alias in index:word result?:word ok index result err index
+pub proc alias(index:word, result?:word) ok index result err index
   locals buf:buffer<word> x:word old:word
   buffer.init buf 2 else refused
   set x 8
@@ -104,7 +105,7 @@ broken:
   fault
 end
 
-proc choose in op:word a:word b:word result?:word ok op a b result err op a b
+pub proc choose(op:word, a:word, b:word, result?:word) ok op a b result err op a b
   eq op 0 -> equal choose_order
 choose_order:
   eq op 1 -> less leq

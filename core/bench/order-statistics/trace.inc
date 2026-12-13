@@ -1,8 +1,9 @@
-import binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_from_vector, heap_into_sorted_vector, heap_into_vector, vector_heap_sort_range)
+import std.vector_sort (vector_sort_unstable)
 
 # Included only in the isolated conformance build so both fallbacks can be
 # forced even when the normal sample chooses a good pivot.
-private proc run_order<T:key> in vec:Vector<T> op:word nth:word status:word ok = err =
+proc run_order<T:key>(vec:Vector<T>, op:word, nth:word, status:word) ok = err =
   locals first:word end:word heap:BinaryHeap<T>
   set status 1
   eq op 0 -> sort choose
@@ -45,7 +46,7 @@ refused:
   return ok
 end
 
-proc word_trace in src:bytes op:word nth:word out:mutbytes result?:word ok = result err =
+pub proc word_trace(src:bytes, op:word, nth:word, out:mutbytes, result?:word) ok = result err =
   locals vec:Vector<word> i:word n:word item:word ref:ref<word> status:word
   bytes.len n src
   buffer.init vec n else refused
@@ -78,7 +79,7 @@ refused:
   return err
 end
 
-proc owner_trace in src:bytes op:word nth:word out:mutbytes result?:word ok = result err =
+pub proc owner_trace(src:bytes, op:word, nth:word, out:mutbytes, result?:word) ok = result err =
   locals vec:Vector<owner> i:word n:word item:owner rank:word other:word status:word
   bytes.len n src
   buffer.init vec n else refused

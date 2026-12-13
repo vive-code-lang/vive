@@ -1,6 +1,6 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, HashSetAlgebra, HashSetAlgebraVisit, HashSetCursor, HashSetVisit, set_algebra_close, set_algebra_next, set_algebra_visit_close, set_cursor, set_cursor_close, set_cursor_next, set_difference, set_init, set_insert_if_absent, set_intersection, set_is_disjoint, set_is_subset, set_is_superset, set_symmetric_difference, set_take, set_union, set_visit_close)
 
-private proc add_id in set:HashSet<owner> rank:word ok = err =
+proc add_id(set:HashSet<owner>, rank:word) ok = err =
   locals data:owner tail:word added:word
   xor tail rank 90
   owner.from data rank tail else refused
@@ -13,7 +13,7 @@ refused:
 end
 
 # Remove a sentinel from slot zero. Bit four reinserts into that slot.
-private proc build in mask:word reverse:word set?:HashSet<owner> ok = set err =
+proc build(mask:word, reverse:word, set?:HashSet<owner>) ok = set err =
   locals cap:word i:word id:word bit:word q:owner original:owner
   set cap 8
   call set_init<owner> set cap else refused
@@ -57,7 +57,7 @@ refused:
   return err
 end
 
-private proc observe in item:ref<HashSetVisit<owner>> h:word ok = err =
+proc observe(item:ref<HashSetVisit<owner>>, h:word) ok = err =
   locals key:ref<owner> rank:word
   ref.field key item key
   ref.load rank key 0 else close
@@ -71,7 +71,7 @@ close:
   return err
 end
 
-private proc scan in set:HashSet<owner> limit:word h:word ok = err =
+proc scan(set:HashSet<owner>, limit:word, h:word) ok = err =
   locals cur:HashSetCursor<owner> item:HashSetVisit<owner> view:ref<HashSetVisit<owner>> i:word
   call set_cursor<owner> set cur else refused
   set i 0
@@ -101,7 +101,7 @@ refused:
   return err
 end
 
-private proc algebra in left:HashSet<owner> right:HashSet<owner> op:word limit:word h:word ok = err =
+proc algebra(left:HashSet<owner>, right:HashSet<owner>, op:word, limit:word, h:word) ok = err =
   locals iter:HashSetAlgebra<owner> item:HashSetAlgebraVisit<owner> view:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>> i:word
   eq op 0 -> union second
 second:
@@ -146,7 +146,7 @@ refused:
   return err
 end
 
-proc set_trace in a:word b:word op:word limit:word result?:word ok = result err =
+pub proc set_trace(a:word, b:word, op:word, limit:word, result?:word) ok = result err =
   locals left:HashSet<owner> right:HashSet<owner> direction:word all:word h:word yes:word
   set direction 0
   call build a direction left else refused
@@ -194,7 +194,7 @@ end
 
 # Dropping a live visit exposes the allocation identity of the representative.
 # Both sets contain the same rank, backed by independently allocated owners.
-proc abandon_equal in op:word result?:word ok = result err =
+pub proc abandon_equal(op:word, result?:word) ok = result err =
   locals left:HashSet<owner> right:HashSet<owner> mode:word mask:word iter:HashSetAlgebra<owner> item:HashSetAlgebraVisit<owner> view:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>>
   set mask 2
   set mode 0

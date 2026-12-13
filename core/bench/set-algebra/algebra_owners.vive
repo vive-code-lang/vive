@@ -1,6 +1,6 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, HashSetAlgebra, HashSetAlgebraVisit, HashSetVisit, set_algebra_close, set_algebra_next, set_algebra_visit_close, set_difference, set_init, set_insert_if_absent, set_intersection, set_symmetric_difference, set_union)
 
-private proc fill in n:word start:word set?:HashSet<owner> ok = set err =
+proc fill(n:word, start:word, set?:HashSet<owner>) ok = set err =
   locals i:word mask:word id:word tail:word key:owner added:word
   call set_init<owner> set n else refused
   set i 0
@@ -27,7 +27,7 @@ refused:
   return err
 end
 
-proc algebra_owners_run in n:word mode:word result?:word ok = result err =
+pub proc algebra_owners_run(n:word, mode:word, result?:word) ok = result err =
   locals left:HashSet<owner> right:HashSet<owner> iter:HashSetAlgebra<owner> visit:HashSetAlgebraVisit<owner> r:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>> key:ref<owner> start:word offset:word op:word high:word sum:word bits:word count:word first:word second:word score:word
   set start 0
   call fill n start left else refused

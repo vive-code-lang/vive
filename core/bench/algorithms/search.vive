@@ -1,7 +1,7 @@
-import ../../std/search.vive
+import std.search (binary_search, lower_bound, upper_bound)
 
 # Encode the lower bound and whether the key matched.
-private proc probe in view:span key:word digest:word ok = err =
+proc probe(view:span, key:word, digest:word) ok = err =
   locals pos:word hit:word
   call binary_search view key pos -> found miss
 found:
@@ -17,7 +17,7 @@ fold:
   return ok
 end
 
-proc search_run in n:word shuffled:word result?:word ok n shuffled result err n shuffled
+pub proc search_run(n:word, shuffled:word, result?:word) ok n shuffled result err n shuffled
   locals data:owner view:span i:word value:word mask:word
   owner.new data n else refused
   set i 0
@@ -60,7 +60,7 @@ refused:
   return err
 end
 
-proc search_slice in start:word count:word key:word operation:word result?:word ok start count key operation result err start count key operation
+pub proc search_slice(start:word, count:word, key:word, operation:word, result?:word) ok start count key operation result err start count key operation
   locals data:owner view:span
   owner.from data 0 3 3 3 8 18446744073709551615 else refused
   span.open view data start count else invalid

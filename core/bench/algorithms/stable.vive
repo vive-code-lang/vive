@@ -1,10 +1,12 @@
-import ../../std/stable_sort.vive
+import std.stable_sort (vector_stable_sort_by_key)
+import std.key_value (KeyValue)
+import std.owned_vector (Vector)
 
 # A transaction handle must be explicitly settled. Its creation index and
 # second payload word are both observable when the sorted vector is drained.
-resource SortPayload data:owner
+pub resource SortPayload data:owner
 
-private proc settle_sort in item:KeyValue<word,SortPayload> digest:word ok digest err digest
+proc settle_sort(item:KeyValue<word,SortPayload>, digest:word) ok digest err digest
   locals rank:word payload:SortPayload data:owner id:word second:word
   unpack item rank payload
   unpack payload data
@@ -21,7 +23,7 @@ release:
   return ok
 end
 
-private proc drain_sort in vec:Vector<KeyValue<word,SortPayload>> digest:word ok digest err digest
+proc drain_sort(vec:Vector<KeyValue<word,SortPayload>>, digest:word) ok digest err digest
   locals item:KeyValue<word,SortPayload>
 again:
   buffer.take vec item else empty
@@ -32,7 +34,7 @@ empty:
   return ok
 end
 
-proc stable_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc stable_run(n:word, mode:word, result?:word) ok n mode result err n mode
   locals vec:Vector<KeyValue<word,SortPayload>> item:KeyValue<word,SortPayload> payload:SortPayload data:owner i:word rank:word second:word digest:word
   buffer.init vec n else refused
   set i 0

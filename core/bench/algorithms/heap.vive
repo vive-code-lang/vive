@@ -1,8 +1,8 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_init, heap_len, heap_pop, heap_push)
 
-record Ticket rank:word payload:owner
+pub record Ticket rank:word payload:owner
 
-private proc add_ticket in heap:BinaryHeap<Ticket> id:word ok = err =
+proc add_ticket(heap:BinaryHeap<Ticket>, id:word) ok = err =
   locals item:Ticket data:owner rank:word second:word
   xor second id 90
   owner.from data id second else refused
@@ -18,7 +18,7 @@ refused:
   return err
 end
 
-private proc pop_ticket in heap:BinaryHeap<Ticket> digest:word ok = err =
+proc pop_ticket(heap:BinaryHeap<Ticket>, digest:word) ok = err =
   locals item:Ticket rank:word data:owner first:word second:word
   call heap_pop<Ticket> heap item else empty
   unpack item rank data
@@ -38,7 +38,7 @@ empty:
   return err
 end
 
-proc heap_run in n:word reserved:word result?:word ok n reserved result err n reserved
+pub proc heap_run(n:word, reserved:word, result?:word) ok n reserved result err n reserved
   locals heap:BinaryHeap<Ticket> cap:word i:word half:word end:word size:word
   set cap 0
   eq reserved 0 -> init reserve

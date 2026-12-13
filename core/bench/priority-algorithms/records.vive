@@ -1,11 +1,13 @@
-import ../../std/order_statistics.vive
-import ../../std/vector_search.vive
+import std.order_statistics (vector_select_nth)
+import std.owned_vector (Vector)
+import std.vector_sort (vector_sort_unstable)
+import std.vector_search (vector_binary_search, vector_lower_bound, vector_upper_bound)
 
-resource Task order priority:word data:owner
+pub resource Task order priority:word data:owner
 
 # Every task needs explicit settlement. Its owner ID is deliberately unrelated
 # to its priority, so equal-priority tasks can carry different payloads.
-private proc fill in vec:Vector<Task> n:word mask:word ok = err =
+proc fill(vec:Vector<Task>, n:word, mask:word) ok = err =
   locals i:word rank:word guard:word payload:owner task:Task
   set i 0
 again:
@@ -28,7 +30,7 @@ done:
   return ok
 end
 
-private proc bounds in vec:ref<Vector<Task>> n:word rank:word result:word ok = err =
+proc bounds(vec:ref<Vector<Task>>, n:word, rank:word, result:word) ok = err =
   locals key:Task payload:owner id:word guard:word query:ref<Task> first:word lo:word hi:word pos:word found:word
   set first 0
   set id 99
@@ -61,7 +63,7 @@ refused:
   return err
 end
 
-proc priority_ops in n:word mask:word action:word target:word result?:word ok = result err =
+pub proc priority_ops(n:word, mask:word, action:word, target:word, result?:word) ok = result err =
   locals vec:Vector<Task> data:ref<Vector<Task>> task:Task rank:word payload:owner
   buffer.init vec n else refused
   set result 0

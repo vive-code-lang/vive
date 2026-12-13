@@ -5,7 +5,6 @@ import itertools
 import os
 from pathlib import Path
 import random
-import shutil
 import subprocess
 import tempfile
 
@@ -57,7 +56,6 @@ def main(sanitize):
     cases=[(own,op,nth,data) for data,op,nth in base for own in (0,1)]
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
-        shutil.copytree(CORE/'std',tmp,dirs_exist_ok=True)
         source=tmp/'order.vive'
         source.write_text((CORE/'std/order_statistics.vive').read_text()+'\n'+(HERE/'trace.inc').read_text())
         for entry,name in (('word_trace','words'),('owner_trace','owners')):

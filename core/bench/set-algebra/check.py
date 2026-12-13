@@ -89,14 +89,14 @@ def cases():
 
 
 def illegal(tmp):
-    (tmp/'owned_hash_set.vive').write_text((CORE/'std/owned_hash_set.vive').read_text())
+    imports = 'import std.owned_hash_set (HashSet, HashSetCursor, HashSetVisit, set_cursor, set_len, set_visit_close)\n'
     def reject(name,args,locals_,code,expected):
         f=tmp/(name+'.vive')
-        f.write_text('import owned_hash_set.vive\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(code)+'\nend\n')
+        f.write_text(imports+'pub proc bad('+args+') ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(code)+'\nend\n')
         result=subprocess.run([BINS/'vive','check',f],text=True,capture_output=True)
         assert result.returncode == 1 and expected in result.stderr,(name,result.stderr)
     reject('held','visit:HashSetVisit<owner>','view:ref<HashSetVisit<owner>> cur:HashSetCursor<owner>',
-           ['ref.local view visit','call set_visit_close<owner> visit cur else bad','fault','bad:','fault'],'live read span or reference')
+           ['ref.local view visit','call set_visit_close<owner> visit cur else bad','drop view','fault','bad:','fault'],'live read span or reference')
     reject('moved','set:HashSet<word>','cur:HashSetCursor<word> n:word',
            ['call set_cursor<word> set cur else bad','call set_len<word> set n else bad','fault','bad:','fault'],'not definitely live')
     reject('private','visit:HashSetVisit<word>','r:ref<HashSetVisit<word>> field:ref<word>',
