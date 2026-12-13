@@ -1,4 +1,4 @@
-proc main in left?:word right?:word ok left right err left right
+pub proc main in left?:word right?:word ok left right err left right
   set left 10
   set right 30
   call remember with right left else refused
@@ -10,7 +10,7 @@ refused:
   return err
 end
 
-private proc remember in val input:word mark:word ok = err =
+proc remember in val input:word mark:word ok = err =
   add input input 2
   call increment else refused
   save mark input
@@ -19,12 +19,12 @@ refused:
   return err
 end
 
-private proc increment in value:word ok = err =
+proc increment in value:word ok = err =
   add value value 1
   return ok
 end
 
-private proc erase in val value:word ok = err =
+proc erase in val value:word ok = err =
   cleanup
   return ok
 end

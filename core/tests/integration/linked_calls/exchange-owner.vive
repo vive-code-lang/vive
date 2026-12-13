@@ -1,4 +1,4 @@
-proc main in issued?:owner result?:word ok result err result
+pub proc main in issued?:owner result?:word ok result err result
   locals vec:buffer<owner>
   set result 0
   buffer.init vec 1 else refused

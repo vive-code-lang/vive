@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
 
-private variant Mark = Numbered number:word | Blank
+pub opaque variant Mark = Numbered number:word | Blank
 
-private fn number(divisor direct) -> result:Mark
-  if direct return Numbered(6 / divisor)
+fn number(divisor direct) -> result:Mark
+  if direct != 0 return Numbered(6 / divisor)
   staged := Mark.Numbered(6 / divisor)
   return move staged
 
 # Only the explicit move exchanges the saved words.
-fn saved_result(val divisor direct) -> old
+pub fn saved_result(val divisor direct) -> old
   let result:Mark
   save result 73
-  if try number(divisor direct result)
+  if try invoke number(divisor direct result)
     drop result
   restore old result ?

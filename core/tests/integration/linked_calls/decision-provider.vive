@@ -1,4 +1,4 @@
-proc choose in value:word out?:word ok = out err =
+pub proc choose in value:word out?:word ok = out err =
   eq value 5 -> refuse accept
 accept:
   add out value 10

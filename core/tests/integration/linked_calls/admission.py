@@ -6,17 +6,17 @@ from client import FIXTURES, ROOT, TOOLS, VIVE, reject, replay, run
 
 def worker_cuts(path):
     # Names in either partition retain their lexical identity through lowering.
-    ordinary = """private proc inc in n:word out?:word ok n out err n
+    ordinary = """proc inc in n:word out?:word ok n out err n
   add out n 1
   return ok
 end"""
     probe = """frame Inputs with:word else:word
 end
 {worker}
-private proc keep in v:word ok v err v
+proc keep in v:word ok v err v
   return ok
 end
-proc probe in tag:word with:word else?:word ok else err -
+pub proc probe in tag:word with:word else?:word ok else err - !{{spawn}}
   {statement}
 done: drop tag
   drop with
@@ -37,7 +37,7 @@ end
     run(VIVE, "check", path)
 
     # The backing buffer stays private to a worker that received only a child.
-    child = """private proc whole in backing:buffer<word> spare:word ok = err =
+    child = """proc whole in backing:buffer<word> spare:word ok = err =
   locals value:word
   set value 99
   buffer.exchange backing 1 value ?
@@ -53,7 +53,7 @@ end
         reject(path, "'whole' expects 2 arguments")
 
     # A grant-only cut supplies zero slots, even when the caller has a live tag.
-    grant = """import transaction
+    grant = """import std.transaction
 proc work in x:word @txn:fresh ok x:word @txn:fresh err x:word @txn:fresh
   return ok
 end
@@ -74,15 +74,15 @@ end
 
 
 def worker_grants(path):
-    source = """import channel
-import transaction
+    source = """import std.channel
+import std.transaction
 proc send in @tx @txn:fresh ok @tx @txn:fresh err @tx @txn:fresh
   return ok
 end
 proc receive in @rx ok @rx err @rx
   return ok
 end
-proc probe in @tx @rx @txn:fresh ok @tx @rx @txn:fresh err @tx @rx @txn:fresh
+pub proc probe in @tx @rx @txn:fresh ok @tx @rx @txn:fresh err @tx @rx @txn:fresh !{{spawn}}
   parallel {arms} -> done bad bad bad bad
 done: return ok
 bad: return err
@@ -109,12 +109,12 @@ def admission(work):
     main.write_text(ROOT.read_text())
     leaves = (FIXTURES / "words.vive").read_text()
     byte_leaf = (
-        "proc increment in input:bytes out?:word ok = out err =\n"
+        "pub proc increment in input:bytes out?:word ok = out err =\n"
         "  bytes.len out input\n  return ok\nend\n"
     )
     for source, reason in [
-        (leaves.replace("proc increment", "private proc increment"), "increment"),
-        (leaves.replace(leaves[:leaves.index("proc twice")], byte_leaf), "bytes"),
+        (leaves.replace("pub proc increment", "proc increment"), "increment"),
+        (leaves.replace(leaves[:leaves.index("pub proc twice")], byte_leaf), "bytes"),
     ]:
         words.write_text(source)
         run(VIVE, "check", words)
@@ -125,11 +125,11 @@ def admission(work):
     (work / "choice.vive").write_text(
         "proc choice in - ok = err =\n  branch yes no\nyes:\n  return ok\nno:\n  return err\nend\n"
     )
-    main.write_text("import choice.vive\n" + ROOT.read_text())
+    main.write_text('import "choice.vive"\n' + ROOT.read_text())
     run(VIVE, "check", main)
     main.write_text(ROOT.read_text() + (work / "choice.vive").read_text())
     run(VIVE, "check", main)
-    main.write_text("import choice.vive\n" + ROOT.read_text())
+    main.write_text('import "choice.vive"\n' + ROOT.read_text())
     (work / "choice.vive").write_text("import nonexistent\n")
     reject(main, "nonexistent")
     print("Linked signatures, argument and grant partitions, and sibling imports passed")

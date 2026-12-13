@@ -1,6 +1,6 @@
-import decision-provider.vive
+import "decision-provider.vive" (choose)
 
-proc run in value:word out?:word ok = out err =
+pub proc run in value:word out?:word ok = out err =
   call choose value out ?
   return ok
 end

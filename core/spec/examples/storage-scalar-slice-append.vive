@@ -1,4 +1,4 @@
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals source:buffer<word> dest:buffer<word> root:ref<buffer<word>> view:slice<word> item:word
   buffer.init source 2 ?
   set item 17

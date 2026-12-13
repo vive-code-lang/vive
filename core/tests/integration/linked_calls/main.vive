@@ -1,22 +1,22 @@
-import words.vive
+pub import "words.vive" (increment, twice)
 
-proc main in input result ok input:word result:word err input:word result:word
+pub proc main in input result ok input:word result:word err input:word result:word
   set input 7
-  call increment else refused
+  call increment input result else refused
   return ok
 refused:
   set result 0
   return err
 end
 
-proc run_twice in val input:word result?:word ok = result err =
+pub proc run_twice in val input:word result?:word ok = result err =
   call twice input result else refused
   return ok
 refused:
   return err
 end
 
-proc bump in data:owner result ok data:owner result:word err data:owner result:word
+pub proc bump in data:owner result ok data:owner result:word err data:owner result:word
   set result 0
   load result data 0 else refused
   call successor result else refused
@@ -26,7 +26,7 @@ refused:
   return err
 end
 
-private proc successor in value:word ok = err =
+proc successor in value:word ok = err =
   locals original:word
   set original value
   add value original 1

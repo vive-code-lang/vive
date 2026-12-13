@@ -1,7 +1,7 @@
-import channel
-import workers.vive
+import std.channel
+import "workers.vive" (consume, produce)
 
-proc main in result?:word @tx @rx ok result err result
+pub proc main in result?:word @tx @rx ok result err result !{spawn}
   locals packet:word
   set packet 7
   set result 0

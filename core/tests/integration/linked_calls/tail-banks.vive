@@ -1,4 +1,4 @@
-proc main in count bank value ok value:word err value:word
+pub proc main in count bank value ok value:word err value:word
   set count 16
   set value 0
   save bank 73
@@ -8,7 +8,7 @@ done:
   return ok
 end
 
-private proc even in count:word bank value:word ok = err =
+proc even in count:word bank value:word ok = err =
   eq count 0 -> finish next
 next:
   sub count count 1
@@ -21,7 +21,7 @@ empty:
   return err
 end
 
-private proc odd in count:word bank value:word ok = err =
+proc odd in count:word bank value:word ok = err =
   sub count count 1
   tail even
 end

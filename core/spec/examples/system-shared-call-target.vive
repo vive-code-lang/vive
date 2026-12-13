@@ -1,4 +1,4 @@
-proc main in value ok value:word err -
+pub proc main in value ok value:word err -
   set value 0
   eq value 99 -> skipped_first first
 first:
