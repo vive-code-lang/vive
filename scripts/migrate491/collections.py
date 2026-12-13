@@ -4,14 +4,24 @@ from pathlib import Path
 
 
 _NAMES = {
-    "btree.vive": {"btree_read_len": "btree_len", "btree_get_word": "btree_copy"},
+    "btree.vive": {
+        "btree_read_len": "btree_len",
+        "btree_get_word": "btree_copy",
+        "btree_take": "btree_remove_entry",
+    },
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
+    "owned_map_core.vive": {},
+    "owned_hash_map.vive": {},
     "owned_map_storage.vive": {
+        "map_remove_ref": "map_remove",
+        "map_take_entry": "map_remove_entry",
         "map_insert": "map_insert_if_absent",
         "map_get_or_insert": "map_copy_or_insert",
         "map_capacity_ref": "map_capacity",
     },
     "owned_hash_set.vive": {
+        "set_take_ref": "set_take",
+        "set_erase_ref": "set_erase",
         "set_insert": "set_insert_if_absent",
         "set_capacity_ref": "set_capacity",
     },
@@ -38,7 +48,23 @@ def renamed(src, origin, name):
     return name
 
 
-_SHARED = {"btree_contains", "btree_set_contains", "btree_get_word"}
+# Replacements for written edits, in receiver and query order. An explicit
+# invoke without modes already borrows an owner to fill a reference role.
+_EDITS = {
+    **dict.fromkeys(("map_contains", "set_contains", "btree_contains", "btree_set_contains",
+                     "btree_get_word"), ("&", "&")),
+    **dict.fromkeys(("map_remove", "map_take_entry", "set_take", "set_erase", "btree_take",
+                     "btree_set_take"), (None, "&")),
+    **dict.fromkeys(("map_get", "map_get_key_value", "map_copy", "map_get_bytes", "map_get_key_value_bytes",
+                     "set_get", "set_get_bytes", "btree_get", "btree_get_key_value", "btree_copy",
+                     "btree_set_get"), ("", "")),
+    **dict.fromkeys(("map_remove_ref", "map_remove_entry", "map_remove_bytes", "map_remove_entry_bytes",
+                     "set_take_ref", "set_erase_ref", "set_take_bytes", "set_erase_bytes",
+                     "btree_remove", "btree_remove_entry"), (None, "")),
+    **{f"{prefix}_{op}": ("",) for prefix in ("map", "set", "btree", "btree_set")
+       for op in ("iter", "iter_len", "iter_next", "iter_next_back", "keys", "keys_next",
+                  "values", "values_next", "scan_next", "bound", "range", "range_next", "range_next_back")},
+}
 _LABELS = {
     "len": {"count": "size"}, "next": {"cursor": "next"},
     "iter": {"cursor": "iter"}, "iter_next": {"cursor": "iter"},
@@ -122,19 +148,24 @@ def _call(src, i, name, module, qualified, physical):
     if name in ("set_replace", "btree_set_replace"):
         _replace_set(src, name, t, i)
     labels = _LABELS.get(name, {}) if module == "map.vive" else {}
-    if name in _SHARED or labels or module == "map.vive" and name == "init":
+    if name in ("map_contains", "map_remove", "map_take_entry"):
+        labels = {"key": "query", "out": "value"}
+    edits = _EDITS.get(name, ())
+    if edits or labels or module == "map.vive" and name == "init":
         args = list(_arguments(ts, i))
         if module == "map.vive" and name == "init":
             _init(src, t, args)
-        for arg in args:
+        for j, arg in enumerate(args):
             if len(arg) > 1 and arg[1].text == ":":
-                if arg[0].text in labels:
-                    src.replace(arg[0].start, arg[0].end, labels[arg[0].text])
+                label = arg[0].text
+                j = {"map": 0, "set": 0, "tree": 0, "key": 1, "query": 1}.get(label, len(edits))
+                if label in labels:
+                    src.replace(arg[0].start, arg[0].end, labels[label])
                 arg = arg[2:]
             if arg and arg[0].text == ".." and labels:
-                src.review(arg[0].start, "name the iterator or result place explicitly")
-            if name in _SHARED and len(arg) > 1 and arg[0].text == "edit":
-                src.replace(arg[0].start, arg[1].start, "&")
+                src.review(arg[0].start, "name the collection and result places explicitly")
+            if j < len(edits) and edits[j] is not None and len(arg) > 1 and arg[0].text == "edit":
+                src.replace(arg[0].start, arg[1].start, edits[j])
     return True
 
 

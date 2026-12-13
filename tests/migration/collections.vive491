@@ -1,6 +1,7 @@
 module ledger;
 import std.map as table;
 import "std/btree.vive";
+import "std/owned_hash_set.vive";
 pub record Query { get:word; }
 
 pub fn fetch(map:&table.Map<word,word>, table:&Query) -> result:word {
@@ -26,5 +27,9 @@ pub fn main() -> result:word {
   probe := word(2);
   guard btree_contains(edit tree, edit probe)? == 1;
   ordered := btree_get_word<word>(edit tree, edit probe)?;
-  return saved + value + ordered;
+  using seen := set_init<word>(1)?;
+  guard set_insert(edit seen, word(5))? == 1;
+  guard set_contains(edit seen, edit ordered)? == 1;
+  held := set_take(edit seen, edit ordered)?;
+  return saved + value + held;
 }

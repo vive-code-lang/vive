@@ -174,6 +174,7 @@ def rewrite(src):
 
     def spelling(path, target, local):
         member = collections.renamed(src, path, target)
+        local = collections.local_name(src, local)
         return member if member == local else f"{member} as {local}"
 
     local = {}
