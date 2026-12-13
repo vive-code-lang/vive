@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from check_words import CORE, HERE, check_sorts, run
+from check_owners import reference_fixture
 
 
 def cases():
@@ -106,14 +107,7 @@ def qualify(issuer, out):
                 and reverse == 0 and block in (0, n//2+1) and rank in (0, n//2, n)):
             refs.append(("select_residents", *case, 1, digest))
     assert stats["changed_on_refusal"] > 0
-    plain = out/"reference.vive"
-    program = src.read_text()
-    for line in program.splitlines():
-        if line.startswith("import "):
-            program = program.replace(line, "import "+os.path.relpath(HERE/line[7:], out))
-        elif line.startswith("extern c proc phase "):
-            program = program.replace(line, "private proc phase in point:word ok = err =\n  return ok\nend")
-    plain.write_text(program)
+    plain = reference_fixture(src, out)
     stats["reference"] = check_sorts(issuer, plain, out, refs)
     stats.update(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(), rust=version)
     (out/"qualification.json").write_text(json.dumps(stats, indent=2)+"\n")

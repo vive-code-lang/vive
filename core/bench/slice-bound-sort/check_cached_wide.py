@@ -26,7 +26,7 @@ def check(issuer,out,*,prefix="cached_wide",unit="wide",entry="wide_rows"):
         output(cc,*flags,"-std=c11","-I",issuer/"runtime","-I",out,"-c",HERE/(prefix+"_host.c"),"-o",obj)
         output("ar","rcs",build/("lib"+unit+".a"),obj)
         link=["-Clinker="+cc]
-        if name=="fatal": link+=["-Clink-arg=-fsanitize=address,undefined","-Clink-arg=-no-pie"]
+        if name=="fatal": link+=["-Cdefault-linker-libraries=yes","-Clink-arg=-fsanitize=address,undefined","-Clink-arg=-no-pie"]
         output(rust,"--edition=2024","-O",*link,HERE/(prefix+".rs"),"-L","native="+str(build),
                "-l","static="+unit,"-o",build/"client")
         result[name]=output(build/"client",build/"report").strip()

@@ -1,10 +1,11 @@
-import ../../std/slice_stable_by.vive
+import std.owned_vector (Vector)
+import std.slice_stable_by (slice_sort_by_cached_key, cache_key)
 
-private record WideRow key:word serial:word
-private record WideOrder forbidden:word
-private foreign trusted nounwind proc projected c wide_projected in id:word ok = err =
+record WideRow key:word serial:word
+record WideOrder forbidden:word
+extern c proc projected = wide_projected in id:word ok = err =
 
-private proc wide_key in policy:ref<WideOrder> item:ref<WideRow> key?:word ok = key err =
+proc wide_key in policy:ref<WideOrder> item:ref<WideRow> key?:word ok = key err =
   locals field:ref<word> id:word forbidden:word
   ref.field field item serial
   ref.word id field
@@ -24,12 +25,12 @@ refused:
 end
 bind cache_key<WideOrder,WideRow,word> wide_key
 
-private proc sort_right in left:mutslice<WideRow> right:mutslice<WideRow> policy:ref<WideOrder> ok = err =
+proc sort_right in left:mutslice<WideRow> right:mutslice<WideRow> policy:ref<WideOrder> ok = err =
   call slice_sort_by_cached_key<WideOrder,WideRow,word> right policy ?
   return ok
 end
 
-proc wide_rows in data:bytes out:mutbytes n:word cut:word fail:word result?:word ok = result err =
+pub proc wide_rows in data:bytes out:mutbytes n:word cut:word fail:word result?:word ok = result err =
   locals vec:Vector<WideRow> row:WideRow order:WideOrder policy:ref<WideOrder> i:word at:word key:word id:word sorted:word
   buffer.init vec n ?
   set i 0

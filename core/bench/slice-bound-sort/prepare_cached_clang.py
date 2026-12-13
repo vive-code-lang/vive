@@ -1,12 +1,10 @@
 """Qualify and time Clang++ cached keys against the original checked Vive provider."""
 import argparse
-import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
-import tarfile
 
 from check_words import CORE, HERE, run
 from prepare_cached_clock import CASES
@@ -69,10 +67,7 @@ def prepare(issued,original,out):
     for obj,extra in [(cpp,[]),(cpp_trace,['-DCACHED_TRACE'])]:
         command([cxx,'-std=c++20',*flags,*extra,'-c',HERE/'cached_clock.cpp','-o',obj])
     # Coverage instruments the already-issued C so the original timed ELF remains exact.
-    checkout=out/'profile-source';checkout.mkdir()
-    archive=subprocess.check_output(['git','-C',CORE.parent,'archive',provider['source'],'core/std','core/bench/slice-bound-sort/host.vive'])
-    with tarfile.open(fileobj=io.BytesIO(archive)) as source:source.extractall(checkout,filter='data')
-    symbol=command(['lean','--run',HERE/'CachedProjection.lean',checkout/'core/bench/slice-bound-sort/host.vive']).strip()
+    symbol=provider['projection']
     (out/'projection-symbol.txt').write_text(symbol+'\n')
     counted=out/'Words_cached_child.o'
     command([cc,'-O1','-g','-fprofile-instr-generate','-fcoverage-mapping','-I',CORE/'runtime','-c',
@@ -80,10 +75,6 @@ def prepare(issued,original,out):
     members=[p for p in sorted((issued/'release').glob('*.o')) if p.name!=counted.name]
     counted_lib=out/'libcounted.a'
     command(['ar','rcs',counted_lib,counted,*members])
-    runtime=Path(command([cc,'-print-resource-dir']).strip())/'lib/linux/libclang_rt.profile-x86_64.a'
-    if not runtime.is_file():
-        runtime=Path('/tmp/xatu-runtime18/resource/lib/linux/libclang_rt.profile-x86_64.a')
-    assert runtime.is_file()
     traces={'clang':out/'clang-trace','rust':out/'rust-trace','vive':out/'vive-trace'}
     command([cxx,*flags,driver,cpp_trace,'-o',traces['clang']])
     for arm in ('rust','vive'):
@@ -91,7 +82,7 @@ def prepare(issued,original,out):
         cfg=['--cfg','vive_clock'] if arm=='vive' else []
         command([rust,'--edition=2024','-O','-Ctarget-cpu=x86-64-v3','--crate-type=staticlib','--cfg','cached_trace',
                  *cfg,HERE/'cached_clock.rs','-o',body],dict(os.environ,VIVE_HOST_OWNED_API=str(issued/'api.rs')))
-        extra=[counted_lib,'-Wl,-u,__llvm_profile_runtime',runtime] if arm=='vive' else []
+        extra=[counted_lib,'-fprofile-instr-generate'] if arm=='vive' else []
         command([cc,*flags,driver,body,*extra,'-lm','-ldl','-pthread','-lc','-o',traces[arm]])
     full=check_outputs(out,traces,[*CASES,('empty',0,0,0,0),('singleton',1,0,0,3),('suffix-one',7,6,1,3),('suffix-none',7,7,0,3)],symbol)
     cfg=json.loads((original/'clock-config.json').read_text())

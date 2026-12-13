@@ -1,8 +1,8 @@
-import ../../std/slice_stable_by.vive
+import std.slice_stable_by (slice_sort_by_cached_key, cache_key)
 
-private record Projection
-resource Ticket order rank:word receipt:owner
-private proc make_ticket in policy:ref<Projection> item:ref<word> key?:Ticket ok = key err =
+record Projection
+pub resource Ticket order rank:word receipt:owner
+proc make_ticket in policy:ref<Projection> item:ref<word> key?:Ticket ok = key err =
   locals rank:word receipt:owner
   ref.word rank item
   owner.from receipt rank ?
@@ -10,11 +10,11 @@ private proc make_ticket in policy:ref<Projection> item:ref<word> key?:Ticket ok
   return ok
 end
 bind cache_key<Projection,word,Ticket> make_ticket
-private proc operate in left:mutslice<word> right:mutslice<word> policy:ref<Projection> ok = err =
+proc operate in left:mutslice<word> right:mutslice<word> policy:ref<Projection> ok = err =
   call slice_sort_by_cached_key<Projection,word,Ticket> left policy ?
   return ok
 end
-proc run in n:word result?:word ok = result err =
+pub proc run in n:word result?:word ok = result err =
   locals data:buffer<word> policy:Projection loan:ref<Projection> item:word i:word
   buffer.init data n ?
   set i 0

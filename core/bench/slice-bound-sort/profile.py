@@ -5,14 +5,11 @@ from check_words import HERE,CORE,run
 
 
 def profile(issuer,out):
-    out.mkdir();src=HERE/'probe.vive';lines=[]
-    for line in src.read_text().splitlines():
-        if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
-        lines.append(line)
-    measured='\n'.join(lines).replace('private record Ascending', '''extern c proc begin = sort_clock_begin in point:word ok = err =
+    out.mkdir();src=HERE/'probe.vive'
+    measured=src.read_text().replace('record Ascending', '''extern c proc begin = sort_clock_begin in point:word ok = err =
 extern c proc finish = sort_clock_end in point:word ok = err =
 
-private record Ascending''').replace('  split.call sort_half<P> vec cut policy which else failed', '''  call begin cut -> window window
+record Ascending''').replace('  split.call sort_half<P> vec cut policy which else failed', '''  call begin cut -> window window
 window:
   split.call sort_half<P> vec cut policy which else failed_window
   call finish cut -> folded folded

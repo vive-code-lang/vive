@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 
 from check_words import CORE, HERE, run
+from core.bench.host_oracle import worker_symbol
 
 
 def qualify(issuer, out):
@@ -38,7 +39,7 @@ def qualify(issuer, out):
         run(["ar", "rcs", build / "libvive_host_owned.a", *objects])
         linker = ["-Clinker=" + cc]
         if flavor == "fatal":
-            linker += ["-Clink-arg=-fsanitize=address,undefined", "-Clink-arg=-no-pie"]
+            linker += ["-Cdefault-linker-libraries=yes", "-Clink-arg=-fsanitize=address,undefined", "-Clink-arg=-no-pie"]
         client = build / "client"
         subprocess.run([rust, "--edition=2024", "-O", *linker, HERE / "host_client.rs",
                         "-L", "native=" + str(build), "-l", "static=vive_host_owned", "-o", client],
@@ -57,6 +58,7 @@ def qualify(issuer, out):
         (out/(name+"-rejected.stderr")).write_text(result.stderr)
     summary = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
                    issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), rust=version,
+                   projection=worker_symbol(issuer,HERE/"host.vive","words_cached_child","tagged_key"),
                    geometry=geometry.read_text().splitlines(), results=results, mandatory_key_rejection=diagnostics)
     (out / "qualification.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary), flush=True)

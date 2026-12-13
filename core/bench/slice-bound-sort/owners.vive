@@ -1,11 +1,15 @@
-import ../../std/slice_natural_order.vive
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
+import std.ordering (Ordering, order_refs)
+import std.slice_order_by (compare_by)
+import std.slice_unstable_by (slice_sort_unstable_by, slice_select_nth_unstable_by)
+import std.slice_stable_by (slice_sort_by, slice_sort_by_cached_key, slice_sort_by_cached_key_with_settlement, cache_key, settle_cached_key)
+import std.slice_natural_order (slice_sort, slice_sort_unstable, slice_select_nth_unstable)
 
-resource SortResident order rank:word id:word payload:owner
-private record ResidentOrder reverse:word forbidden:word
-private foreign trusted nounwind proc phase c sort_owner_phase in point:word ok = err =
+pub resource SortResident order rank:word id:word payload:owner
+record ResidentOrder reverse:word forbidden:word
+extern c proc phase = sort_owner_phase in point:word ok = err =
 
-private proc resident_order in policy:ref<ResidentOrder> left:ref<SortResident> right:ref<SortResident> order?:Ordering ok = order err =
+proc resident_order in policy:ref<ResidentOrder> left:ref<SortResident> right:ref<SortResident> order?:Ordering ok = order err =
   locals flags:ref<word> x:ref<word> y:ref<word> forbidden:word id:word reverse:word
   ref.field flags policy forbidden
   ref.word forbidden flags
@@ -45,8 +49,8 @@ bind compare_by<ResidentOrder,SortResident> resident_order
 
 # Only rank contributes to ordering. Every projected key also owns a distinct
 # allocation tagged with the identity of the original resident.
-private record ResidentKey order rank:word ticket:owner
-private proc resident_key in policy:ref<ResidentOrder> item:ref<SortResident> key?:ResidentKey ok = key err =
+record ResidentKey order rank:word ticket:owner
+proc resident_key in policy:ref<ResidentOrder> item:ref<SortResident> key?:ResidentKey ok = key err =
   locals member:ref<word> id:word tag:word tail:word forbidden:word reverse:word rank:word ticket:owner
   ref.field member item id
   ref.word id member
@@ -77,8 +81,8 @@ refused:
 end
 bind cache_key<ResidentOrder,SortResident,ResidentKey> resident_key
 
-resource MandatoryKey order rank:word id:word ticket:owner
-private proc mandatory_key in policy:ref<ResidentOrder> item:ref<SortResident> key?:MandatoryKey ok = key err =
+pub resource MandatoryKey order rank:word id:word ticket:owner
+proc mandatory_key in policy:ref<ResidentOrder> item:ref<SortResident> key?:MandatoryKey ok = key err =
   locals acquired:ResidentKey rank:word ticket:owner member:ref<word> id:word
   call resident_key policy item acquired ?
   unpack acquired rank ticket
@@ -90,7 +94,7 @@ private proc mandatory_key in policy:ref<ResidentOrder> item:ref<SortResident> k
 end
 bind cache_key<ResidentOrder,SortResident,MandatoryKey> mandatory_key
 
-private proc settle_key in policy:ref<ResidentOrder> key:MandatoryKey ok policy err policy
+proc settle_key in policy:ref<ResidentOrder> key:MandatoryKey ok policy err policy
   locals rank:word id:word ticket:owner marker:word refused_id:word member:ref<word>
   unpack key rank id ticket
   add marker id 8192
@@ -109,7 +113,7 @@ refused:
 end
 bind settle_cached_key<ResidentOrder,MandatoryKey> settle_key
 
-private proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> operation:word rank:word ok = err =
+proc visit_child in child:mutslice<SortResident> policy:ref<ResidentOrder> operation:word rank:word ok = err =
   eq operation 0 -> sort choose
 choose:
   eq operation 1 -> select stable_or_cached
@@ -149,7 +153,7 @@ select:
   return ok
 end
 
-private proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word operation:word rank:word ok = err =
+proc selected_half in left:mutslice<SortResident> right:mutslice<SortResident> policy:ref<ResidentOrder> which:word operation:word rank:word ok = err =
   eq which 0 -> first second
 first:
   call visit_child left policy operation rank ?
@@ -159,7 +163,7 @@ second:
   return ok
 end
 
-private proc new_resident in n:word i:word shape:word item?:SortResident ok = item err =
+proc new_resident in n:word i:word shape:word item?:SortResident ok = item err =
   locals rank:word id:word tail:word raw:word quotient:word box:owner
   add id i 1
   xor tail id 90
@@ -196,7 +200,7 @@ invalid:
   return err
 end
 
-private proc drain_residents in vec:Vector<SortResident> h:word ok h err h
+proc drain_residents in vec:Vector<SortResident> h:word ok h err h
   locals item:SortResident rank:word id:word payload:owner
 next:
   call vector_pop<SortResident> vec item else empty
@@ -210,7 +214,7 @@ empty:
   return ok
 end
 
-private proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word operation:word rank:word result?:word ok = result err =
+proc resident_history in n:word cut:word which:word shape:word reverse:word forbidden:word operation:word rank:word result?:word ok = result err =
   locals vec:Vector<SortResident> item:SortResident order:ResidentOrder policy:ref<ResidentOrder> i:word rev:word block:word h:word result_payload:owner
   call vector_init<SortResident> vec n ?
   set i 0
@@ -252,32 +256,32 @@ aborted:
   return err
 end
 
-proc sort_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+pub proc sort_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 0 0 result ?
   return ok
 end
 
-proc select_residents in n:word cut:word which:word shape:word reverse:word forbidden:word rank:word result?:word ok = result err =
+pub proc select_residents in n:word cut:word which:word shape:word reverse:word forbidden:word rank:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 1 rank result ?
   return ok
 end
 
-proc stable_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+pub proc stable_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 2 0 result ?
   return ok
 end
 
-proc cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+pub proc cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 3 0 result ?
   return ok
 end
 
-proc settled_cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
+pub proc settled_cached_residents in n:word cut:word which:word shape:word reverse:word forbidden:word result?:word ok = result err =
   call resident_history n cut which shape reverse forbidden 4 0 result ?
   return ok
 end
 
-proc natural_residents in n:word cut:word which:word shape:word operation:word rank:word result?:word ok = result err =
+pub proc natural_residents in n:word cut:word which:word shape:word operation:word rank:word result?:word ok = result err =
   call resident_history n cut which shape 0 0 operation rank result ?
   return ok
 end

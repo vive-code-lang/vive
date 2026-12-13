@@ -4,7 +4,7 @@
 
 ## Run the word comparison
 
-From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+From `core/`, run `lake build vive nativeC nativeOwn referenceCases loopPlans` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
 export CC=gcc RUSTC=rustc
@@ -106,6 +106,19 @@ The following Callgrind counts cover the generated owning call on 65,536 tagged 
 | All equal | 1.61 | 0.98 | 2.92 |
 
 ### Cached word projections
+
+The owning provider in [host.vive](host.vive) binds its private projection to
+`cache_key`. The Rust caller sees only the public operations in [host.api](host.api).
+To compare full output arrays and projection counts, use Clang 18 with
+its profiling runtime and `llvm-profdata-18`. The host check records
+the selected projection from `vive loops` alongside the emitted provider.
+
+```sh
+export CC=clang-18 CXX=clang++-18
+python3 bench/slice-bound-sort/check_host.py --issuer "$PWD" --out "$out/provider"
+python3 bench/slice-bound-sort/prepare_cached_clock.py --issued "$out/provider" --out "$out/clock"
+python3 bench/slice-bound-sort/prepare_cached_clang.py --issued "$out/provider" --original "$out/clock" --out "$out/compare"
+```
 
 `slice_sort_by_cached_key<P,T,word>` and `slice_sort_by_cached_key_with_settlement<P,T,word>` select the word planner through a checked `bind` in this module. The public `slice_sort_by_cached_word_key<P,T>` entry forwards to the generic operation. Other ordered keys use the general planner. The sorter projects each resident once in encounter order for a successful sort of two or more elements. Equal keys retain their original order. Projection or scratch-allocation refusal preserves the original residents. [Library entry](../../std/slice_stable_by.vive) · [Full-width keys and refused scratch](check_cached_wide.py)
 

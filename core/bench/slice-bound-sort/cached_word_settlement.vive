@@ -1,10 +1,10 @@
-import ../../std/slice_stable_by.vive
+import std.slice_stable_by (slice_sort_by_cached_key_with_settlement, cache_key, settle_cached_key)
 
-private record SettlementOrder
-private foreign trusted nounwind proc projecting c settlement_project in word:word ok = err =
-private foreign trusted nounwind proc settling c settlement_release in word:word ok = err =
+record SettlementOrder
+extern c proc projecting = settlement_project in word:word ok = err =
+extern c proc settling = settlement_release in word:word ok = err =
 
-private proc project in policy:ref<SettlementOrder> item:ref<word> key?:word ok = key err =
+proc project in policy:ref<SettlementOrder> item:ref<word> key?:word ok = key err =
   locals value:word
   ref.word value item
   call projecting value ?
@@ -13,7 +13,7 @@ private proc project in policy:ref<SettlementOrder> item:ref<word> key?:word ok 
 end
 bind cache_key<SettlementOrder,word,word> project
 
-private proc settle in policy:ref<SettlementOrder> key:word ok policy err policy
+proc settle in policy:ref<SettlementOrder> key:word ok policy err policy
   call settling key else declined
   drop key
   return ok
@@ -23,12 +23,12 @@ declined:
 end
 bind settle_cached_key<SettlementOrder,word> settle
 
-private proc sort_right in left:mutslice<word> right:mutslice<word> policy:ref<SettlementOrder> ok = err =
+proc sort_right in left:mutslice<word> right:mutslice<word> policy:ref<SettlementOrder> ok = err =
   call slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word> right policy ?
   return ok
 end
 
-proc settled_words in data:bytes out:mutbytes n:word cut:word result?:word ok = result err =
+pub proc settled_words in data:bytes out:mutbytes n:word cut:word result?:word ok = result err =
   locals vec:buffer<word> word:word order:SettlementOrder policy:ref<SettlementOrder> i:word at:word sorted:word
   buffer.init vec n ?
   set i 0

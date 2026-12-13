@@ -1,9 +1,11 @@
-import ../../std/slice_unstable_by.vive
-import ../../std/slice_stable_by.vive
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push)
+import std.ordering (Ordering, order_words, order_refs)
+import std.slice_order_by (compare_by)
+import std.slice_unstable_by (slice_sort_unstable_by, slice_select_nth_unstable_by)
+import std.slice_stable_by (slice_sort_by, slice_sort_by_cached_key, cache_key)
 
-private record HostOrder reverse:word
-private proc by_direction in order:ref<HostOrder> a:ref<word> b:ref<word> result?:Ordering ok = result err =
+record HostOrder reverse:word
+proc by_direction in order:ref<HostOrder> a:ref<word> b:ref<word> result?:Ordering ok = result err =
   locals flag:ref<word> reverse:word
   ref.field flag order reverse
   ref.word reverse flag
@@ -18,8 +20,8 @@ backward:
 end
 bind compare_by<HostOrder,word> by_direction
 
-private record TaggedOrder reverse:word
-private proc by_tag_rank in policy:ref<TaggedOrder> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+record TaggedOrder reverse:word
+proc by_tag_rank in policy:ref<TaggedOrder> left:ref<word> right:ref<word> order?:Ordering ok = order err =
   locals field:ref<word> reverse:word a:word b:word
   ref.field field policy reverse
   ref.word reverse field
@@ -38,7 +40,7 @@ backward:
 end
 bind compare_by<TaggedOrder,word> by_tag_rank
 
-private proc tagged_key in policy:ref<TaggedOrder> item:ref<word> key?:word ok = key err =
+proc tagged_key in policy:ref<TaggedOrder> item:ref<word> key?:word ok = key err =
   locals field:ref<word> reverse:word value:word
   ref.field field policy reverse
   ref.word reverse field
@@ -55,7 +57,7 @@ backward:
 end
 bind cache_key<TaggedOrder,word,word> tagged_key
 
-private proc selected_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word ok = err =
+proc selected_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word ok = err =
   eq which 0 -> first second
 first:
   call slice_sort_unstable_by<HostOrder,word> left policy ?
@@ -65,7 +67,7 @@ second:
   return ok
 end
 
-private proc select_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word rank:word ok = err =
+proc select_words in left:mutslice<word> right:mutslice<word> policy:ref<HostOrder> which:word rank:word ok = err =
   eq which 0 -> first second
 first:
   call slice_select_nth_unstable_by<HostOrder,word> left policy rank ?
@@ -75,7 +77,7 @@ second:
   return ok
 end
 
-private proc stable_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
+proc stable_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
   eq which 0 -> first second
 first:
   call slice_sort_by<TaggedOrder,word> left policy ?
@@ -85,7 +87,7 @@ second:
   return ok
 end
 
-private proc cached_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
+proc cached_words in left:mutslice<word> right:mutslice<word> policy:ref<TaggedOrder> which:word ok = err =
   eq which 0 -> first second
 first:
   call slice_sort_by_cached_key<TaggedOrder,word,word> left policy ?
@@ -95,15 +97,15 @@ second:
   return ok
 end
 
-proc words_create in reserve:word data?:Vector<word> ok reserve data err reserve
+pub proc words_create in reserve:word data?:Vector<word> ok reserve data err reserve
   call vector_init<word> data reserve ?
   return ok
 end
-proc words_push in data:Vector<word> item:word ok data err data item
+pub proc words_push in data:Vector<word> item:word ok data err data item
   call vector_push<word> data item ?
   return ok
 end
-proc words_sort_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+pub proc words_sort_child in data:Vector<word> cut:word which:word reverse:word ok = err =
   locals order:HostOrder policy:ref<HostOrder> flag:word
   set flag reverse
   pack order flag
@@ -117,12 +119,12 @@ failed:
   drop order
   return err
 end
-proc words_pop in data:Vector<word> item?:word ok data item err data
+pub proc words_pop in data:Vector<word> item?:word ok data item err data
   call vector_pop<word> data item ?
   return ok
 end
 
-proc words_select_child in data:Vector<word> cut:word which:word reverse:word rank:word ok = err =
+pub proc words_select_child in data:Vector<word> cut:word which:word reverse:word rank:word ok = err =
   locals order:HostOrder policy:ref<HostOrder> flag:word
   set flag reverse
   pack order flag
@@ -137,7 +139,7 @@ refused:
   return err
 end
 
-proc words_stable_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+pub proc words_stable_child in data:Vector<word> cut:word which:word reverse:word ok = err =
   locals order:TaggedOrder policy:ref<TaggedOrder> flag:word
   set flag reverse
   pack order flag
@@ -152,7 +154,7 @@ refused:
   return err
 end
 
-proc words_cached_child in data:Vector<word> cut:word which:word reverse:word ok = err =
+pub proc words_cached_child in data:Vector<word> cut:word which:word reverse:word ok = err =
   locals order:TaggedOrder policy:ref<TaggedOrder> flag:word
   set flag reverse
   pack order flag

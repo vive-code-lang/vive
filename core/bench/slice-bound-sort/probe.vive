@@ -1,22 +1,24 @@
-import ../../std/slice_unstable_by.vive
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push)
+import std.ordering (Ordering, order_refs)
+import std.slice_order_by (compare_by)
+import std.slice_unstable_by (slice_sort_unstable_by)
 
-private record Ascending
-private record Descending
+record Ascending
+record Descending
 
-private proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+proc word_asc in policy:ref<Ascending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
   call order_refs<word> left right order ?
   return ok
 end
 bind compare_by<Ascending,word> word_asc
 
-private proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
+proc word_desc in policy:ref<Descending> left:ref<word> right:ref<word> order?:Ordering ok = order err =
   call order_refs<word> right left order ?
   return ok
 end
 bind compare_by<Descending,word> word_desc
 
-private proc sort_half<P> in left:mutslice<word> right:mutslice<word> policy:ref<P> which:word ok = err =
+proc sort_half<P> in left:mutslice<word> right:mutslice<word> policy:ref<P> which:word ok = err =
   eq which 0 -> first second
 first:
   call slice_sort_unstable_by<P,word> left policy ?
@@ -26,7 +28,7 @@ second:
   return ok
 end
 
-private proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
+proc words_case<P> in n:word cut:word which:word shape:word policy:ref<P> result?:word ok = result err =
   locals vec:Vector<word> i:word value:word h:word rem:word raw:word t:word
   call vector_init<word> vec n ?
   set i 0
@@ -95,7 +97,7 @@ failed:
   return err
 end
 
-proc words_ascending in n:word cut:word which:word shape:word result?:word ok = result err =
+pub proc words_ascending in n:word cut:word which:word shape:word result?:word ok = result err =
   locals builder:Ascending policy:ref<Ascending>
   pack builder
   ref.local policy builder
@@ -109,7 +111,7 @@ failed:
   return err
 end
 
-proc words_descending in n:word cut:word which:word shape:word result?:word ok = result err =
+pub proc words_descending in n:word cut:word which:word shape:word result?:word ok = result err =
   locals builder:Descending policy:ref<Descending>
   pack builder
   ref.local policy builder
