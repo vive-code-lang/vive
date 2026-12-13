@@ -3,9 +3,10 @@ language = "1"
 name = "ostest"
 version = "1"
 [dependencies]
-std = { modules = ["os", "byte_io", "byte_buffer"] }
+std = { modules = ["os", "path", "byte_io", "byte_buffer"] }
 [test]
 io = "test_io"
+path = "test_path"
 process = "test_process"
 [native]
 trust = ["std@1/os.vive"]

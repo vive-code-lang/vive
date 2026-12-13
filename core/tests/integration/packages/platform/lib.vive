@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_buffer (byte_buffer_zeroed)
 import std.byte_io (bytes_at)
-import std.os (Process, Stream, os_accept, os_accept_timeout, os_arg, os_close, os_connect, os_error_kind, os_listen, os_lock, os_open, os_port, os_read_full, os_seek, os_shutdown, os_spawn, os_stat, os_sync, os_sync_parent, os_terminate, os_timed_out, os_truncate, os_wait_child, os_wait_readable, os_write_all, os_write_all_at)
+import std.path (path_join)
+import std.os (Process, Stream, os_accept, os_accept_timeout, os_arg, os_argument, os_close, os_connect, os_error_kind, os_listen, os_lock, os_open, os_port, os_read_full, os_seek, os_shutdown, os_spawn, os_stat, os_sync, os_sync_parent, os_terminate, os_timed_out, os_truncate, os_wait_child, os_wait_readable, os_write, os_write_all, os_write_all_at)
 places: word
 places io other:Stream
 places dst:mutbytes
@@ -30,6 +31,12 @@ fn test_file path:bytes edit dst
   guard size == 4 else failed
   invoke bytes_at dst 0 "data" same else failed
   guard same != 0 else failed
+  invoke os_close io err ?
+  invoke os_open path 0 io err ?
+  if try invoke os_write(io, "x", _, denied) goto failed
+  if try invoke os_write_all_at(io, "x", 0, 1, refused) goto failed
+  if try invoke os_write_all_at(io, "x", 0, 2, invalid) goto failed
+  guard refused == denied, invalid == 22 else failed
   invoke os_close io err ?
   return
   failed:
@@ -93,9 +100,21 @@ fn test_socket edit dst
   refused:
   fail
 
+pub fn test_path()
+  name:u8[5] := ..0
+  size := path_join("dir", "x", name[..])?
+  if try path_join("bad", "xy", name[..]) fail
+  guard name[..size] == "dir/x"
+  size = path_join("ignored", "/abs", name[..])?
+  guard name[..size] == "/abs"
+
 pub fn test_process()
+  args:u8[11] := ..0
+  at := os_argument(args[..], 0, "-c")?
+  end := os_argument(args[..], at, "exit 17")?
+  if try os_argument(args[..], at, "false\0") fail
   let child:Process
-  invoke os_spawn "sh" "-c\0exit 17\0" child err ?
+  invoke os_spawn "sh" args[..end] child err ?
   invoke os_wait_child child status signal err ?
   guard status == 17, signal == 0
   invoke os_spawn "sleep" "60\0" child err ?

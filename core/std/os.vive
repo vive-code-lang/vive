@@ -35,7 +35,7 @@ namespace os
     unpack io fd socket
     invoke close_raw .. ?
 
-  pub fn seek edit io offset origin -> pos ! error
+  pub fn seek edit io, offset origin -> pos ! error
     invoke seek_raw io.fd .. ?
 
   pub fn sync edit io ! error
@@ -44,48 +44,36 @@ namespace os
   pub fn lock edit io ! error
     invoke lock_raw io.fd .. ?
 
-  pub fn truncate edit io size ! error
+  pub fn truncate edit io, size ! error
     invoke truncate_raw io.fd .. ?
 
   extern c threadsafe noescape fn read_raw fd edit dst -> size ! error = vv_os_read
   extern c threadsafe noescape fn write_raw fd socket src -> size ! error = vv_os_write effect write@fd
 
-  pub fn read edit io dst -> size ! error
+  pub fn read edit io, dst -> size ! error
     invoke read_raw io.fd .. ?
 
-  pub fn write edit io src -> size ! error
+  pub fn write edit io, src -> size ! error
     invoke write_raw io.fd io.socket .. ?
 
-  pub fn read_full edit io dst -> size ! error
-    total := dst.len
+  pub fn read_full edit io, dst -> size ! error
+    on fail fail 22
     copied := 0
-    while copied < total
-      let tail:mutbytes
-      remaining := total -% copied
-      bytes.window tail dst copied remaining else invalid
-      invoke os_read io tail n error ?
+    while copied < dst.len
+      if !try invoke os_read(io, dst[copied..], n, error) fail error
       if n == 0 break
       copied +%= n
     return copied
-    invalid:
-    fail 22
 
   fn write_full fd socket src ! error
-    total := src.len
+    on fail fail 22
     copied := 0
-    while copied < total
-      let tail:bytes
-      remaining := total -% copied
-      bytes.window tail src copied remaining else invalid
-      invoke write_raw fd socket tail n error ?
-      if n == 0
-        fail 5
+    while copied < src.len
+      if !try invoke write_raw(fd, socket, src[copied..], n, error) fail error
+      if n == 0 fail 5
       copied +%= n
-    return
-    invalid:
-    fail 22
 
-  pub fn write_all edit io src ! error
+  pub fn write_all edit io, src ! error
     invoke write_full io.fd io.socket .. ?
 
 # These empty, single-use positions hold the original stream borrowed
@@ -104,21 +92,13 @@ namespace os
     pack receipt
 
   static for (operation, reader) in [(read_at, os_read), (read_full_at, os_read_full)]
-    pub fn operation edit io edit dst first count -> size ! error
-      let part:mutbytes
-      bytes.window part dst first count else invalid
-      invoke reader io part size error ?
-      return
-      invalid:
-      fail 22
+    pub fn operation edit io, dst first count -> size ! error
+      on fail fail 22
+      if !try invoke reader(io, dst[first,count], size, error) fail error
 
-  pub fn write_all_at edit io src first count ! error
-    let part:bytes
-    bytes.window part src first count else invalid
-    invoke write_all io part error ?
-    return
-    invalid:
-    fail 22
+  pub fn write_all_at edit io, src first count ! error
+    on fail fail 22
+    if !try invoke write_all(io, src[first,count], error) fail error
 
   pub fn sync_parent path ! error
     let dir:Stream
@@ -190,10 +170,10 @@ namespace os
     refused:
     fail reason
 
-  pub fn wait_readable edit io millis -> ready ! error
+  pub fn wait_readable edit io, millis -> ready ! error
     invoke await io.fd millis 0 ready error ?
 
-  pub fn accept_timeout edit io millis -> client:Stream ! error
+  pub fn accept_timeout edit io, millis -> client:Stream ! error
     invoke await io.fd millis 1 next error ?
     return Stream(next, 1)
 
@@ -217,15 +197,14 @@ namespace os
   extern c threadsafe fn terminate_raw pid ! error = vv_os_terminate
 
   # Build a sequence of terminated arguments without shell quoting.
-  pub fn argument edit dst at src -> next
-    length := src.len
-    stop := at + length
+  pub fn argument dst at src -> next
+    stop := at + src.len
     guard stop < dst.len
     for byte in src
       guard byte != 0
-    byte_copy(src, dst[at,length])?
+    byte_copy(src, dst[at,src.len])?
     dst[stop] = 0
-    return stop +% 1
+    return stop + 1
 
   fn argument_count args:bytes -> count
     let last total:word

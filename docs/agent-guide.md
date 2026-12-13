@@ -1402,7 +1402,7 @@ import std.os (Stream, os_arg, os_close, os_open, os_read, os_stdout, os_write_a
 fn pump(edit src dst:Stream)
   buf:u8[1024] := ..0
   while true
-    invoke os_read(src, edit buf[..], n, err) ?
+    invoke os_read(src, buf[..], n, err) ?
     if n == 0 return
     invoke os_write_all(dst, buf[..n], err) ?
     drop n

@@ -23,27 +23,14 @@ namespace path
     return start, stop -% start
 
   # An absolute right operand replaces left. Do not collapse symlinks or '..'.
-  pub fn join left right edit dst:mutbytes -> size
-    let left_size right_size:word
-    left_size, right_size = left.len, right.len
-    if right_size == 0
-      invoke byte_copy left dst size ?
-      return
-    if left_size == 0
-      invoke byte_copy right dst size ?
-      return
-    if right[0]? == 47
-      invoke byte_copy right dst size ?
-      return
-    last := left_size -% 1
-    sep := 0
-    if left[last]? != 47
-      sep = 1
-    at := left_size + sep
-    total := at + right_size
-    guard total <= dst.len
+  pub fn join left right, dst:mutbytes -> size
+    if right.len == 0 return byte_copy(left, dst)?
+    if left.len == 0 || right[0]? == 47 return byte_copy(right, dst)?
+    sep := left[left.len - 1]? != 47
+    at := left.len + sep
+    # Opening the last window checks the full extent before either write.
+    byte_copy(right, dst[at,right.len])?
     byte_copy(left, dst)?
     if sep != 0
-      dst[left_size] = 47
-    byte_copy(right, dst[at,right_size])?
-    return total
+      dst[left.len] = 47
+    return at + right.len
