@@ -22,17 +22,18 @@ def admitted (get : Lookup) : List Expr → Option Bool
 
 /-- Both private and external stores have typed objects. The success
     path reads the staged local and writes one object through the pointer. -/
-def Adapter.publish (a : Adapter) (dest : Nat) (caller work : Store) : Option Store := do
+def Adapter.publish (a : Adapter) (dest : Nat) (caller work : Store) (target : CType := a.result) : Option Store := do
   let field ← work a.inputs.length
   let n ← field.contents
   let old ← caller dest
-  guard (old.ty == a.result && field.ty == a.result && old.writable)
-  return put caller dest ⟨a.result, some (a.result.convert n), true⟩
+  guard (old.ty == target && field.ty == a.result && old.writable)
+  return put caller dest ⟨target, some (target.convert n), true⟩
 
-def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) : Status → Status
+def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) (ret : Status) (target : CType := a.result) : Status :=
+  match ret with
   | .returned false _ => .returned false caller
   | .returned true work =>
-    match a.publish dest caller work with
+    match a.publish dest caller work target with
     | some store => .returned true store
     | none => .undefined
   | other => other

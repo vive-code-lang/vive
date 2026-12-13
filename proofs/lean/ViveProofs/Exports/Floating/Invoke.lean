@@ -42,7 +42,7 @@ def run (c : Public p root product) (control : Bool) (host : Platform) (xs : Lis
 
 theorem equation (valid : Arguments c xs) :
     run c ctrl platform xs dst caller fuel =
-      if c.adapter.permits ctrl then c.adapter.call.finish dst caller (observe c.image platform (slots xs) fuel)
+      if c.adapter.permits ctrl then c.adapter.finish dst caller (observe c.image platform (slots xs) fuel)
       else .returned false caller := by
   simp only [run, observe, Vive.C.Floating.Program.export_, c.parsed, c.image.resolved,
     Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, range_pass valid, prepared c valid]
@@ -88,6 +88,14 @@ theorem Behavior.defined (h : Behavior c policy mem choose xs dst caller fuel ou
 theorem Behavior.refusal (h : Behavior c policy mem choose xs dst caller fuel (.returned false store)) : store = caller := by
   cases h with
   | returned _ _ _ _ staged => cases staged; rfl
+
+theorem Behavior.boolean (h : Behavior c policy mem choose xs dst caller fuel (.returned true store))
+    (ready : Ready c dst caller) (flag : c.adapter.call.result = .boolean) :
+    ∃ b : Bool, store dst = some ⟨.u64, some (if b then 1 else 0), true⟩ := by
+  cases h with
+  | returned _ _ _ here staged =>
+    cases staged with
+    | value x slot => exact boolean_destination ready flag here x slot
 
 theorem Behavior.permitted (h : Behavior c policy mem choose xs dst caller fuel (.returned ok store)) :
     ∃ val out, Staged c.arity out ok val ∧ store = publish caller dst val ∧

@@ -38,10 +38,10 @@ def WorkerResult (p : Checked) (q : CheckedProc) (arity : Nat) (policy : RunPoli
 def Completed (c : Public p name u) (env : Environment p σ) (platform : Platform)
     (xs : List Datum) (dst : Nat) (caller : Store) (st : σ) (result : Status) (next : σ) :=
   ∃ k ok store, Trace u.unit platform env k (Renderer.Floating.Hosted.begin c.image (slots xs)) st (.returned ok store) next ∧
-    result = c.adapter.call.finish dst caller (.returned ok store)
+    result = c.adapter.finish dst caller (.returned ok store)
 
 theorem published {values : Slots} (ready : Ready c dst caller) (ret : ReturnedAt c.image ok values store) :
-    ∃ val, Staged c.arity values ok val ∧ c.adapter.call.finish dst caller (.returned ok store) = reports caller dst val := by
+    ∃ val, Staged c.arity values ok val ∧ c.adapter.finish dst caller (.returned ok store) = reports caller dst val := by
   obtain ⟨pc,hit,here⟩ := ret
   exact forwarded ready here (here.outputs hit)
 

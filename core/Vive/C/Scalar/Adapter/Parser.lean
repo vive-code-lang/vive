@@ -50,18 +50,19 @@ private def singleResult : TokenReader (Variable × String) := fun ts => do
   return ((slot,target),rest)
 
 /-- Resolve the positional inputs, staged result and output pointer. -/
-def adapterBody (name : String) (params : List Variable) (rest : Tokens) : Option Adapter := do
+def adapterBody (name : String) (params : List Variable) (rest : Tokens)
+    (published : CType → CType := id) : Option Adapter := do
   let out :: rev := params.reverse | none
   let inputs := rev.reverse
   let (checks, rest) := checks {names := inputs.map Variable.name} rest
   let ((slot,target),rest) ← singleResult rest
-  guard (out.pointer && slot.ty == out.ty && Lexer.identifier target && name != target)
+  guard (out.pointer && published slot.ty == out.ty && Lexer.identifier target && name != target)
   guard (allDistinct (target :: slot.name :: params.map Variable.name))
   let (passed, rest) ← arguments inputs rest
   let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" :: rest := rest | none
   guard (tmp == slot.name)
   guard (stores [(out,slot)] (← falseReturn rest))
-  return ⟨name, passed, out.ty, checks, target⟩
+  return ⟨name, passed, slot.ty, checks, target⟩
 
 /-- Read the complete function, including each refusal and both uses of
     the result local. Names in a preflight test resolve to input positions. -/

@@ -56,7 +56,7 @@ def invoke (find : Resolver) (a : Adapter) (control : Bool) (host : Platform) (x
     | some w =>
       match a.call.start w xs caller with
       | .error result => result
-      | .ok initial => a.call.finish dst caller (worker find host w initial fuel)
+      | .ok initial => a.finish dst caller (worker find host w initial fuel)
   else .returned false caller
 
 def export_ (texts : List String) (wrapper : String) (control : Bool) (host : Platform) (xs : List Int)

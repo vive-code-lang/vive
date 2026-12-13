@@ -24,7 +24,7 @@ def invoke (texts : List String) (a : Adapter) (ctrl : Bool) (platform : Platfor
       | .error ret => out = ret ∧ state = final
       | .ok initial =>
         ∃ k ok cells, Trace texts platform svc k (.running w ⟨w.entry,initial⟩ []) state (.returned ok cells) final ∧
-          out = a.call.finish dst caller (.returned ok cells)
+          out = a.finish dst caller (.returned ok cells)
   else out = .returned false caller ∧ state = final
 
 def publicCall (texts : List String) (text : String) (ctrl : Bool) (platform : Platform) (svc : Services σ)

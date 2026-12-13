@@ -156,6 +156,21 @@ run_cmd do
     throwError "accepted an altered Boolean comparison result"
   IO.println "Certified a strict comparison with a Boolean operand, private call and word result."
 
+open ViveProofs.Exports.Floating in
+run_cmd do
+  let files : Vive.Source.Files := {texts := [("compare.vive","pub fn less(x y:f32):bool => x < y\n")]}
+  let f ← IO.ofExcept (certifyFile files "less" {symbol := "vive_less"})
+  let a := f.artifact
+  let caller : Vive.C.Scalar.Store := fun _ => some ⟨.u64,some 17,true⟩
+  for (x,want) in ([(0xbf800000,1),(0x80000000,0),(0x7fa12345,0)] : List (Vive.IEEE.Raw .binary32 × Int)) do
+    let args := [Datum.fp .binary32 x,.fp .binary32 0]
+    let .returned true out := run a.call true ViveProofs.Renderer.Floating.canonical args 0 caller 128
+      | throwError "public comparison did not return"
+    unless (out 0).bind (·.contents) == some want do throwError "invalid Boolean publication"
+  let wrong := a.call.text.replace "uint64_t *result" "uint32_t *result"
+  if (Vive.C.Floating.Parser.parseAdapter wrong).isSome then throwError "wrong public Boolean carrier"
+  IO.println "Certified zero or one in the word destination of a Boolean comparison."
+
 run_cmd do
   let files ← Vive.Source.load "../../core/tests/integration/ieee_bits/float_int_issuer.vive"
   let name := "f64_as_Count"

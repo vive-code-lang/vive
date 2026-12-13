@@ -77,10 +77,12 @@ private def describe (a : Artifact graph root action) : Value :=
   let forward := budget.isSome
   let strict := a.call.adapter.strict
   let checks := a.call.adapter.call.checks.length
+  let flag := a.call.adapter.call.result == .boolean
   let common := !a.path.isDirect && !a.call.image.singleResult && a.common?.isSome
   let (more, claims) := postconditions a
   let (laws, details) := formula a
   let names := ["source_iff", "group_reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
+    (if flag then ["Behavior.boolean"] else []) ++
     (if checks == 0 then [] else ["range_test", "source_outside"]) ++
     (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more ++ laws ++ (if common then ["optimized_iff"] else [])
   let facts := [
@@ -90,6 +92,7 @@ private def describe (a : Artifact graph root action) : Value :=
     "A successful call writes its typed result bits to the destination. Refusal preserves all caller storage",
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
+    (if flag then ["Success publishes a Boolean result as zero or one in a uint64_t object"] else []) ++
     (if checks == 0 then [] else ["The declared integer intervals are checked before any worker call. An out-of-domain input preserves all caller storage"]) ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
     (if a.stable then budget.toList.map fun steps =>
@@ -108,7 +111,8 @@ private def describe (a : Artifact graph root action) : Value :=
 
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
-  guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Flow.storage s.ty).isSome))
+  guard (q.decl.args.any (·.ty == .boolean) || RenderedFloating.Group.usesFloating graph q)
+  guard (q.decl.args.all (fun s => (Native.FloatingC.Flow.storage s.ty).isSome))
   if let some report := mixedPublic? graph q.decl.name public_ optimized then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a

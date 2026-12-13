@@ -49,14 +49,14 @@ def publish (caller : Store) (dst : Nat) : Option Datum → Store
 
 def reports (caller : Store) (dst : Nat) (v : Option Datum) := Status.returned v.isSome (publish caller dst v)
 
-abbrev Ready (c : Public p root product links) (dst : Nat) (caller : Store) := Writable c.adapter.call.result dst caller
+abbrev Ready (c : Public p root product links) (dst : Nat) (caller : Store) := Writable c.adapter.destination dst caller
 
 theorem preserves (v : Option Datum) (other : j ≠ dst) : publish caller dst v j = caller j := by
   cases v <;> simp [publish, put, other, Ne.symm other]
 
 theorem observes (ready : Ready c dst caller) (x : Datum) :
     publish caller dst (some x) dst =
-      some ⟨c.adapter.call.result, some (x.encoded c.adapter.call.result).val, true⟩ := by
+      some ⟨c.adapter.destination, some (x.encoded c.adapter.destination).val, true⟩ := by
   obtain ⟨_,target⟩ := ready
   simp [publish,put,target]
 
@@ -77,27 +77,56 @@ theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.a
   obtain ⟨kind,holds⟩ := rep x.value _ actual x.rep
   exact ⟨by rw [value,holds]; rfl,kind.symm⟩
 
+private theorem encoded_public (x : Datum) (t : CType) (kind : (x.encoded t).ty = t) :
+    let dst := Vive.C.Floating.published t
+    dst.convert (x.encoded t).val = (x.encoded dst).val := by
+  have fit : (x.encoded t).ty.Fits (x.encoded t).val := Renderer.Floating.Flow.physical_fits x.rep
+  rw [kind] at fit
+  cases t <;> try exact Renderer.convert_id fit
+  case boolean =>
+    cases x with
+    | octet _ => contradiction
+    | fp p _ => cases p <;> contradiction
+    | word w =>
+      have bits := Renderer.Floating.Flow.physical_bits .boolean (.word w) ⟨.u64,w.toNat⟩
+      change intWord ((Datum.word w).encoded .boolean).val = intWord w.toNat at bits
+      change Arithmetic.represent IntDomain.word.rep _ = (w.toNat : Int)
+      rw [←Arithmetic.decode_encode,bits,Arithmetic.decode_exact _ _ (Renderer.word_range w)]
+
+theorem boolean_destination (ready : Ready c dst caller) (flag : c.adapter.call.result = .boolean)
+    (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.arity]! = some x.value) :
+    ∃ b : Bool, publish caller dst (some x) dst = some ⟨.u64, some (if b then 1 else 0), true⟩ := by
+  obtain ⟨_,kind⟩ := carried here x slot
+  rw [flag] at kind
+  have fit : (x.encoded .boolean).ty.Fits (x.encoded .boolean).val := Renderer.Floating.Flow.physical_fits x.rep
+  rw [kind,Renderer.boolean_fits] at fit
+  have dstTy : c.adapter.destination = .u64 := by simp [Vive.C.Floating.Adapter.destination,flag,Vive.C.Floating.published]
+  have eq : CType.u64.convert (x.encoded .boolean).val = (x.encoded .u64).val := encoded_public x .boolean kind
+  rw [observes ready,dstTy,←eq]
+  rcases fit with h|h
+  · exact ⟨false,by rw [h]; rfl⟩
+  · exact ⟨true,by rw [h]; rfl⟩
+
 theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)
     (slot : out[c.arity]! = some x.value) :
-    c.adapter.call.publish dst caller state = some (publish caller dst (some x)) := by
+    c.adapter.call.publish dst caller state c.adapter.destination = some (publish caller dst (some x)) := by
   obtain ⟨value,kind⟩ := carried here x slot
   obtain ⟨old, target⟩ := ready
   change state c.adapter.call.inputs.length = _ at value
-  have fit : (x.encoded c.adapter.call.result).ty.Fits (x.encoded c.adapter.call.result).val :=
-    Renderer.Floating.Flow.physical_fits x.rep
-  rw [kind] at fit
-  simp [Vive.C.Scalar.Adapter.publish,value,target,Renderer.convert_id fit,publish,guard]
+  have convert : c.adapter.destination.convert (x.encoded c.adapter.call.result).val = (x.encoded c.adapter.destination).val :=
+    encoded_public x _ kind
+  simp [Vive.C.Scalar.Adapter.publish,value,target,convert,publish,guard]
 
 theorem forwarded (ready : Ready c dst caller) (here : AtRoot c.image pc out state)
     (shape : Typed.Parameters p.records c.image.proc.decl (c.image.proc.decl.liveOnExit ok) out) :
-    ∃ v, Staged c.arity out ok v ∧ c.adapter.call.finish dst caller (.returned ok state) = reports caller dst v := by
+    ∃ v, Staged c.arity out ok v ∧ c.adapter.finish dst caller (.returned ok state) = reports caller dst v := by
   cases ok with
   | false => exact ⟨none, .refusal, rfl⟩
   | true =>
     obtain ⟨value, held, typed⟩ := (shape _ _ c.signature.last).get c.signature.published
     obtain ⟨x,rfl⟩ := represented typed c.carrier
     refine ⟨some x, .value x held, ?_⟩
-    rw [Vive.C.Scalar.Adapter.finish, publishes ready here x held]
+    simp only [Vive.C.Floating.Adapter.finish,Vive.C.Scalar.Adapter.finish, publishes ready here x held]
     rfl
 
 end ViveProofs.Exports.Floating

@@ -23,6 +23,16 @@ structure Adapter where
   call : Scalar.Adapter
   deriving Repr, DecidableEq
 
+/-- The scalar ABI widens a staged Boolean to a word on publication. -/
+def published : Scalar.CType → Scalar.CType
+  | .boolean => .u64
+  | t => t
+
+abbrev Adapter.destination (a : Adapter) := published a.call.result
+
+def Adapter.finish (a : Adapter) (dst : Nat) (caller : Store) (ret : Status) :=
+  a.call.finish dst caller ret a.destination
+
 /-- Consume the IEEE preflight and the refusal appropriate to the
     declared return type before any output object is inspected. -/
 def Parser.admission (decl : Option Scalar.Parser.Tuple.ResultType) (name : String) (params : List String) :
@@ -36,7 +46,7 @@ def Parser.admission (decl : Option Scalar.Parser.Tuple.ResultType) (name : Stri
 def Parser.parseAdapter (text : String) : Option Adapter := do
   let (name,params,start) ← Scalar.Parser.adapterStart text
   let (strict,body) ← admission none name (params.map (·.name)) start
-  return ⟨strict, ← Scalar.Parser.adapterBody name params body⟩
+  return ⟨strict, ← Scalar.Parser.adapterBody name params body published⟩
 
 def Parser.parseTuple (text : String) : Option (Bool × Scalar.TupleAdapter) := do
   let (decl,name,params,ts) ← Scalar.Parser.Tuple.signature text
@@ -50,7 +60,7 @@ def Adapter.invoke (a : Adapter) (w : Worker) (control : Bool) (platform : Platf
   if a.permits control then
     match a.call.start w xs caller with
     | .error result => result
-    | .ok initial => a.call.finish dst caller (w.run platform w.address fuel ⟨w.entry, initial⟩)
+    | .ok initial => a.finish dst caller (w.run platform w.address fuel ⟨w.entry, initial⟩)
   else .returned false caller
 
 def runExport (wrapper worker : String) (control : Bool) (platform : Platform) (xs : List Int)

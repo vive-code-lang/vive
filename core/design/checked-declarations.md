@@ -1081,6 +1081,13 @@ leaves the caller's storage unchanged. The destination must be writable
 and have the declared C type. Read the listed assumptions about the
 numerical primitives, runtime and C toolchain.
 
+For a Boolean result, try
+`./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
+The [worker](../tests/integration/compatibility/1.0/parity.vive)
+stages a C `bool`. The public result pointer designates a `uint64_t`.
+[`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
+gives the stored value on success, either zero or one.
+
 `renderedObjects`, the callback reports and the synchronization reports
 can include a `stage` field. `export` means the public C translation
 unit. `lowering` means worker code rendered before public export.
