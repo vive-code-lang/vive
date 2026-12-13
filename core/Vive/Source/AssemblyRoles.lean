@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Assembly
+import Vive.Source.RowHead
 
 /-! Fixed register names scoped to one literal instruction block. -/
 namespace Vive.Source.AssemblyText
@@ -33,13 +34,20 @@ private def group (roles : Roles) (names : Array String) (spelling : String) : E
   let clobbers := if writes then roles.clobbers.push clobber else roles.clobbers
   return {roles with bindings,clobbers}
 
-def namedHeader (row : Substring) := (row.trimLeft.dropPrefix? "instructions".toSubstring).any fun rest =>
-  rest.front.isWhitespace && (rest.takeWhile (· != '#')).contains ':'
+/-- An empty field list opens a literal block. Named roles must
+    follow a gap and contain a binding before the trailing comment. -/
+def header? (row : Substring) : Option Substring := do
+  let rest ← RowHead.dropPrefix? row.trimLeft "instructions"
+  let fields := rest.trimLeft.takeWhile (· != '#')
+  guard (fields.isEmpty || rest.front.isWhitespace && fields.contains ':')
+  return fields
+
+def header (row : Substring) := (header? row).isSome
 
 def prepare (row : Substring) : Except String Roles := do
-  unless namedHeader row do return {}
-  let tail := (row.trimLeft.drop "instructions".length).takeWhile (· != '#')
-  let (opened,tokens) := match tail.trimLeft.toString.split Char.isWhitespace with
+  let some fields := header? row | return {}
+  if fields.isEmpty then return {}
+  let (opened,tokens) := match fields.toString.split Char.isWhitespace with
     | ".." :: rest => (true,rest)
     | rest => (false,rest)
   let mut roles : Roles := {opened}

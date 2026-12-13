@@ -7,11 +7,6 @@ import Vive.Source.Rows
     An explicit pipe keeps the author's template spelling. -/
 namespace Vive.Source.AssemblyText
 
-def header (row : Substring) : Bool :=
-  match row.trimLeft.dropPrefix? "instructions".toSubstring with
-  | none => false
-  | some rest => rest.trimLeft.isEmpty || rest.trimLeft.front == '#' || namedHeader row
-
 def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
 
 def blank (row : Substring) := row.trimLeft.isEmpty || row.trimLeft.front == '#'
@@ -78,8 +73,11 @@ def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
     if start.any (inside row) then
       if !blank row && row.trimLeft.front != '|' then found := found.insert i
       continue
-    if namedHeader row then found := found.insert i
-    start := if header row then some (width row) else none
+    match header? row with
+    | none => start := none
+    | some fields =>
+      if !fields.isEmpty then found := found.insert i
+      start := some (width row)
   return found
 
 abbrev Literals (rows : Array String) := {indices : Std.HashSet Nat // indices = literalRows rows}
