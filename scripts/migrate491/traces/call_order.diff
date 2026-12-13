@@ -31,7 +31,7 @@
 +    let aggregate := ty.bind state.calls.storageType? matches some (.named ..) | some (.array ..)
 +    let borrowed := formal.toOption.any Core.Ty.isBorrowed
 +    let field := projected && (e matches .field ..) && read_ && mark.isEmpty &&
-+      (aggregate || scalar) && (!borrowed || (formal.toOption matches some (.ref ..)))
++      original.isSome && (!borrowed || (formal.toOption matches some (.ref ..)))
 +    let snapshot := field && aggregate && !borrowed && !state.logical.any (·.readOnly.contains root) &&
 +      (state.types[root]?.bind state.calls.storageType? matches some (.named ..)) &&
 +      (shared || edits.toList.any fun (_,j) => i < j)

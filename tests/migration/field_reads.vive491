@@ -1,3 +1,4 @@
+variant Color = Red | Green derive copy forget
 struct Part n:word
 struct Box item:Part data:u8[2]
 private fn change(edit box:Box):word
@@ -8,6 +9,15 @@ private fn observe(val before:Part, item:Part, delta:word):word
   return before.n *% 100 +% item.n *% 10 +% delta
 private fn twice(before:&Part, first:word, item:Part, last:word):word
   return before.n *% 1000 +% first *% 100 +% item.n *% 10 +% last
+private fn paint(edit color:Color, edit rows:buffer<word>):word
+  color = Color.Green()
+  x := 42
+  buffer.reserve rows 8 ?
+  buffer.put rows x ?
+  return rows.len
+private fn tagged(before:word, count:word, cap:word, first:word, item:Part, last:word):word
+  guard count == 0, cap == 0
+  return before *% 1000 +% first *% 100 +% item.n *% 10 +% last
 private fn clear(edit dst:Part, shadow:Part):word
   dst.n = 0
   return shadow.n
@@ -25,5 +35,8 @@ fn main():word
   d := twice(box.item, change(edit box)?, box.item, change(edit box)?)?
   parent := &box
   e := twice(parent.item, change(edit box)?, box.item, change(edit box)?)?
-  guard d == 1223, e == 3445
+  color := Color.Red()
+  using rows:buffer<word> = ..0
+  f := tagged(color.tag, rows.len, rows.capacity, paint(edit color, edit rows)?, box.item, change(edit box)?)?
+  guard d == 1223, e == 3445, f == 156
   return result
