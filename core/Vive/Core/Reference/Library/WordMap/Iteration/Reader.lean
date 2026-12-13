@@ -17,11 +17,11 @@ variable {s : Bool} {t : Task}
 
 private def next (c : Next.Kernel proc) (k : Kind) :
     Summary (env (.next k) (s := s)) p (entry (env (.next k)) proc (input (.next .into))) 0 :=
-  ⟨s,out s (.next .into),0,⟨9,3⟩,false,fun x => by
+  ⟨s,out s (.next .into),0,⟨10,0⟩,false,fun x => by
     simp only [entry,inputs,outputs]
     have run := c.yields (p := p) (policy := x.policy) (m := x.mem) x.valid
-    rw [Next.cost,Nat.add_comm,x.has] at run
-    exact run,by intro h; contradiction⟩
+    rw [x.has] at run
+    simpa only [Cost.bound,Nat.zero_mul,Nat.add_zero] using run,by intro h; contradiction⟩
 
 private def worker? [DecidableEq Instr] (p : Checked) (s : Bool) :
     (t : Task) → Summarize (env t (s := s)) p
