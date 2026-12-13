@@ -24,6 +24,7 @@ OUTCOMES = {
     "delegation": 42,
     "domains": 28,
     "empty_frames": 17,
+    "lanes": 5,
     "lengths": 1212,
     "maps": 258,
     "numbers": 260,

@@ -68,6 +68,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A local filled a defaulted argument through `..` | An explicit override preserves the old argument. Omitting an optional argument uses the callee's default. |
 | A braced value function trapped on a failed integer operation or conversion | The module uses `arithmetic trap`, or the function uses `[trap]` in a mixed file. Tasks, borrowed host calls and their callees keep checked arithmetic so a failed operation still returns a refusal. |
 | A braced `domain Octet = u8` used a 64-bit intermediate | `domain Octet = 0..=255` with `Octet(~word(x))` preserves the draft’s calculation and result check. In 1.0, `domain Octet = u8` gives eight-bit operations. |
+| [Packed lane operations](../tests/migration/lanes.vive491) | Convert nominal operands to full unsigned words, keep the lane width literal and restore the declared result type. |
 | A literal, shift or generic expression took its width from another operand | Explicit conversions preserve the draft's calculation width. Check the largest and smallest values that occur in your program. |
 | A family procedure ended its header with `=>` | Include a caller that instantiates the family so the reader can recover the return type and the final expression. |
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |

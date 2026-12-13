@@ -155,12 +155,23 @@ class Function:
         raw = self.expressions.get(site(e))
         return self.ty(raw) if raw is not None else None
 
+    def lane(self, e):
+        # The draft checker requires full unsigned words throughout a lane
+        # expression. Keep intermediate results raw and the width literal.
+        if e["kind"] == "call" and e["name"]["text"].startswith("lane."):
+            return e["name"]["text"] + "(" + ", ".join(map(self.lane, e["args"])) + ")"
+        arg = self.expr(e)
+        return f"word({arg})" if e["kind"] != "literal" and self.expr_type(e) in self.module.domains else arg
+
     def call(self, e):
         m = self.module
         name = e["name"]["text"]
         key = m.target(name)
-        args = [self.expr(arg) for arg in e["args"]]
         result = self.expr_type(e)
+        if name.startswith("lane.") and "lane" not in m.imports:
+            call = self.lane(e)
+            return f"{result}({call})" if result in m.domains else call
+        args = [self.expr(arg) for arg in e["args"]]
         tags = m.tags.get(result, ())
         suffix = ""
         if result and result.startswith("Result<") and name in ("Ok", "Err"):
@@ -189,8 +200,7 @@ class Function:
         elif key.rpartition(".")[0] in m.tags or key in m.products:
             pass
         elif name not in {"word", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"}:
-            if not name.startswith("lane."):
-                raise Review(f"identify the checked target of {name}")
+            raise Review(f"identify the checked target of {name}")
         return f"{name}({', '.join(args)}){suffix}"
 
     def operator(self, e, nested):
