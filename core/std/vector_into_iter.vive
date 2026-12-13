@@ -1,5 +1,4 @@
 import std.iter_steps (IterSteps)
-import std.owned_vector (Vector)
 import std.compaction (compact_finish)
 import std.rearrange (vector_rotate)
 
@@ -26,7 +25,7 @@ instantiate Unread vector_into VectorIntoIter iter
 instantiate Unread vector_drain VectorDrain drain
 
 places: word
-places item:T vec:Vector<T>
+places item:T vec:buffer<T>
 places drain:VectorDrain<T> iter:VectorIntoIter<T>
 
 namespace vector_into

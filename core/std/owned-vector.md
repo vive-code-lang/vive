@@ -167,8 +167,11 @@ resident](../tests/integration/allocators/pins.vive).
 
 ## Copy a typed slice
 
-Use [owned_vector.vive](owned_vector.vive) when the elements permit
-copying. These operations infer the element type from the source.
+For a fresh copy, import `vector_from_slice` from
+[std.vector_from_slice](vector_from_slice.vive). This module owns the
+[checked repetition worker](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Reader.lean).
+[std.owned_vector](owned_vector.vive) exports the same constructor and
+the other operations below. All infer the copyable element type from the source.
 
 | What you need | Call |
 |---|---|
@@ -514,7 +517,7 @@ and memory effects in the selected Core bodies. Pass
 
 ## Storage, costs and evidence
 
-`Vector<T>` is an alias for `buffer<T>`. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
+`Vector<T>` is an alias for `buffer<T>`. A signature that shows `buffer<T>` accepts a vector without conversion. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
 
 Ordered insertion validates the index before requesting growth. It carries the incoming item forward through the suffix with `buffer.exchange` and puts the last displaced item into spare space. Ordered removal opens a `compact<T>` at the index, transfers the requested item out and calls `compact_finish` to move unread owners forward into the gap. Both edits take O(n) worst-case time. A contiguous compaction cursor closes immediately. The current native emitter lowers these library loops. The [indexed edit study](../bench/vector-shifts/README.md) identifies the compiler used for its historical timings. [Compaction source](compaction.vive) · [Compaction checks](../bench/vector-compact/README.md)
 

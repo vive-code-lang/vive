@@ -10,7 +10,7 @@ private def libraries : List String :=
   ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "vector_resize", "sequence_resize", "fixed_rows",
    "vector_into_iter", "deque_storage", "owned_deque", "deque_into_iter", "deque_iter_mut", "deque_mut_slices",
    "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
-   "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "slice_clone",
+   "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "vector_from_slice", "slice_clone",
    "compaction", "vector_retain", "slice_fill", "utf16_unit", "utf8_scalar", "byte_buffer",
    "slice_chunk_by", "slice_split_inclusive", "slice_match", "slice_compare", "slice_search",
    "structural_keys", "slice_natural_order", "stable_sort"]
@@ -21,7 +21,7 @@ private def checkLibrary (family : String) : IO Unit := do
   let requests := Requests.withTypes lib fun e =>
     let name := e.val.proc.sourceName
     if name.startsWith "resize_clone_" then [Vive.Core.Ty.buf .owner,.owner] else
-      let ty := if ["deque_resize_copy","vector_extend_copy_within","slice_join_copy"].contains name then Vive.Core.Ty.word else .owner
+      let ty := if ["deque_resize_copy","vector_extend_copy_within","vector_from_slice","slice_join_copy"].contains name then Vive.Core.Ty.word else .owner
       e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
 

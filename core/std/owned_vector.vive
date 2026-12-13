@@ -2,6 +2,7 @@ import std.byte_copy (byte_copy)
 import std.compaction (compact_finish)
 import std.buffer_growth (BufferRoom)
 pub import std.vector_filled (vector_filled)
+pub import std.vector_from_slice (vector_from_slice)
 
 # The backing buffer knows which prefix is initialized. This library chooses
 # the public operations and growth policy; moving an item never copies its payload.
@@ -214,29 +215,10 @@ namespace vector
   pub fn clear<T>(vec)
     truncate(edit vec, 0)?
 
-  # Copy one row, then double the initialized prefix. A short final
-  # copy ends at a row boundary. Appending a singleton leaves no spare seed.
-  pub fn from_slice<T>(src:T[], copies:word=1) -> vec
-    width := src.len
-    total := width * copies
-    buffer.init vec total ?
-    using on fail vec
-    if total == 0 return
-    if width == 1
-      while vec.len < total
-        buffer.extend_from_slice vec src ?
-    else
-      buffer.extend_from_slice vec src ?
-      used := width
-      while used < total
-        extra := min(total -% used, used)
-        buffer.extend_within vec 0 extra ?
-        used = vec.len
-
   # Retain a borrowed row beyond the source's lifetime. A failed push
   # returns the fresh row for cleanup and leaves earlier rows intact.
   pub fn push_slice<T>(edit rows:Vector<Vector<T>>, src:T[])
-    push(edit rows, from_slice(src)?)?
+    push(edit rows, vector_from_slice(src)?)?
 
   # Establish capacity before replacing any live items.
   pub fn assign<T>(vec, src:T[])
