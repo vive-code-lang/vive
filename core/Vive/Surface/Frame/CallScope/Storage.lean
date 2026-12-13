@@ -98,6 +98,12 @@ def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
   else if ty == "str" then some .text
   else (s.storageType? ty).bind Host.sourceType?
 
+/-- Accessors name host declarations. Intermediate slots inhabit the
+    caller's scope, like other stored fields. -/
+def hostStorage? (s : Callables) (ty : Surface.Ty) :=
+  let storage := Host.storage ty
+  if s.captured.isEmpty then storage else storage.map s.captured.resolve
+
 def zeroFactory (calls : Callables) (ty : String) : String :=
   let name := Source.Targets.name ty
   calls.emptyOwners[name]! ++ ty.drop name.length

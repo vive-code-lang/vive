@@ -37,7 +37,11 @@ def main (args : List String) : IO Unit := do
     for (i,expected) in [(0,some 9),(1,some 41),(2,none),(UInt64.ofNat (2^64-1),none)] do
       run graph name [.slice rows,.word i] (expected.map fun n => if guarded then n+1 else n)
     run graph name [.slice [],.word 0] none
-  run graph "stored" [.record "Point" [.word 41]] (some 41)
+  let point := fun n => HostInput.record "Point" [.word n]
+  let samples := HostInput.record "Samples" [point 23,.slice [point 19]]
+  run graph "sample_at" [samples,.word 0] (some 42)
+  run graph "sample_at" [samples,.word 1] none
+  run graph "stored" [point 41] (some 41)
   run graph "observe_status" [.word 0] (some 7)
   run graph "observe_status" [.word 8] (some 17)
   let quote := HostInput.record "Quote" [.slice [.text "small",.text "large"],.word 12]

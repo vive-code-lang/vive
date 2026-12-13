@@ -23,18 +23,20 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
     let calls := (← get).calls
     return ty.filter fun n => (calls.hostType? n).isSome
   | .field .. | .index .. =>
-    return (← hostPath? e).bind (Host.storage ·.type)
+    let calls := (← get).calls
+    return (← hostPath? e).bind (calls.hostStorage? ·.type)
   | _ => return none
 
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
   let mut source ← resolveOperand path.root
-  let target := (← dest.mapM placeType).join.bind (← get).calls.hostType?
+  let calls := (← get).calls
+  let target := (← dest.mapM placeType).join.bind calls.hostType?
   for h : i in [:path.steps.size] do
     let step := path.steps[i]
     let ty := match step with
       | .field _ _ _ ty | .index _ _ ty => ty
       | .length _ => Ty.rawWord
-    let storage := (Host.storage ty).get!
+    let storage := (calls.hostStorage? ty).get!
     let out ← if i+1 == path.steps.size && target == some ty then pure dest.get!
       else freshSlot storage
     match step with

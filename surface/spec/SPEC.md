@@ -589,7 +589,9 @@ Stored fields, variant payloads, alias targets and roles of other
 procedures retain their declared types. For example, given `type T = u16`
 and `record Row<X> low:T high:X`, `fn f<T:integer>(row:Row<T>)`
 sees a `u16` at `row.low` and its own parameter at `row.high`.
-Borrowing or opening the row preserves that distinction.
+Borrowing or opening the row preserves that distinction. In a host
+path such as `table.rows[i].value`, each intermediate record keeps
+its declared host type and the accessor belongs to that record.
 These rules also apply when a closure borrows a private signature
 inside an imported family. The enclosing procedure can supply a
 type parameter left free in that signature.

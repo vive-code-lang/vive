@@ -113,8 +113,9 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
     | none => .error s!"unknown host field {record}.{field}"
   liftM (Surface.Host.resolveWith member lookup e)
 
-def hostStorage? (e : Expr) : Read (Option String) :=
-  return (← hostPath? e).bind (Surface.Host.storage ·.type)
+def hostStorage? (e : Expr) : Read (Option String) := do
+  let calls := (← read).calls
+  return (← hostPath? e).bind (calls.hostStorage? ·.type)
 
 def staticFloat (ctx : Context) (t : Surface.Token) : Bool :=
   t.text == "static" && (ctx.targetAt t).toOption == some "static" && intrinsicAvailable ctx t

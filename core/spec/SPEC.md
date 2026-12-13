@@ -228,7 +228,8 @@ identity in a consumer with a same-named type parameter. The
 [scope rule](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 excludes parameters of the declaration that supplied the type.
 The [type reader](../../proofs/lean/ViveProofs/CoreSyntax/Types/Resolve.lean)
-resolves that constructor with its declared arguments.
+resolves that constructor with its declared arguments. Nested host
+selections use the original record and accessor in the host ABI.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 A protocol import such as `import std.channel` enables that library's

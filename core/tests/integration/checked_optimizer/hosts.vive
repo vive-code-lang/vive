@@ -169,3 +169,8 @@ pub fn lookup_at(src:bytes, pair:&FieldPair, at:word) -> body:bytes@src ! reason
   reason = &pair.observed
   body = src[at..]
   drop(reason)
+
+pub host Samples first:Point rows:Point[]
+
+fn sample<Point:integer>(s:Samples, i:Point):word => s.first.value + s.rows[word(i)].value
+pub fn sample_at(s:Samples, i:word):word => sample<word>(s,i)?
