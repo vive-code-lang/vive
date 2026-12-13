@@ -348,6 +348,9 @@ For a record, variant or fixed array, an ordinary read of a field sees
 its contents when the callee starts. Use `val` on the parameter to
 retain its value before later arguments edit that field. This also
 applies to a field supplied by `..packet`.
+In an expression call with a parameter of type `&Row`, `packet.row`
+lends a copy of the field value. Write `&packet.row` to lend the
+original field.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for

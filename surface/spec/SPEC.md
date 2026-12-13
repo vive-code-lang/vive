@@ -752,6 +752,13 @@ when forwarded by `..box`. An edit or consuming input requires
 exclusive access to the place at entry.
 [Field and forwarding example](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
+In an expression call to a procedure that accepts `p:&Row`, passing a
+copyable `box.row` lends a snapshot taken at that operand. Passing
+`&box.row` lends the original field, so a later operand cannot edit
+its parent while the loan is live. In a physical `invoke` frame,
+a bare path in a reference position names the original storage.
+[Field loans and snapshots](../../core/tests/integration/checked_optimizer/snapshots.vive)
+
 When a later argument can edit an earlier input of type `T`, saving
 that value requires a copy. The compiler infers this requirement from
 the declared permissions, including forwarded inputs and captured edits.

@@ -111,6 +111,27 @@ pub fn caller(n:word):word
 """)
         self.assert_rejected([VIVE, "check", self.source], "duplicate slot")
 
+    def test_a_reference_to_a_field_value_keeps_the_earlier_snapshot(self):
+        source = """record Row x:word derive copy forget
+record Box inner:Row derive copy forget
+type Reader = &Row
+fn revise(edit r:Box):word
+  r.inner.x = 9
+  return 1
+fn last(a b:Row):word => b.x
+fn inspect(box:&Box):word => last(box.inner,box.inner)?
+fn compare(first:Reader, current:Row, tick:word) -> old now ran:word
+  return first.x, inspect(Box(current))?, tick
+pub fn caller(n:word) -> old now ran:word
+  r := Box(Row(n))
+  return compare(r.inner,r.inner,revise(edit r)?)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 2) == (2, 9, 1)
+        self.check_framed("sourceContract", "sourceProgram")
+        self.source.write_text(source.replace("compare(r.inner,", "compare(&r.inner,"))
+        self.assert_rejected([VIVE, "check", self.source], "live loan")
+
     def test_repeated_generic_inputs_require_copy_and_forget(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn second<T>(a b:T) => b

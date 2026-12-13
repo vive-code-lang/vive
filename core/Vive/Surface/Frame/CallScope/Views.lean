@@ -356,12 +356,16 @@ def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) :
   guard (ty.referent matches .buf _)
   return fullWindow src
 
-/-- Pass a mutable aggregate field as a place so the call reads it at
-    entry. An immutable parent cannot be opened and cannot change. -/
+/-- An ordinary aggregate read can open a mutable parent at entry.
+    A reference parameter borrows the evaluated field value unless
+    the caller explicitly lends the original field. -/
 def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
-    (readOnly : Std.HashSet String) (path : String) : Bool :=
-  !readOnly.contains (path.takeWhile (· != '.')) &&
-    ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..))
+    (readOnly : Std.HashSet String) (c : Callable) (f : Source.Formal) (path : String) : Bool :=
+  let root := path.takeWhile (· != '.')
+  !readOnly.contains root &&
+    ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..)) &&
+    (types[root]?.bind s.storageType? matches some (.named ..)) &&
+    !(s.typeScope.resolve c.typeParams (unanchored (f.type.getD "word"))).toOption.any Core.Ty.isBorrowed
 
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}

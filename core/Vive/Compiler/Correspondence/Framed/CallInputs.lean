@@ -253,7 +253,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     if let some (root,fields) := scope.path? arg.term then
       let path := ".".intercalate (root :: fields)
       let ctx ← read
-      if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly path then
+      if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f path then
         return ← finish path none none
   let selected ← (scope.field? arg.term).mapM fun (root,keys) => do
     let pos ← checkpoint arg.term.site
