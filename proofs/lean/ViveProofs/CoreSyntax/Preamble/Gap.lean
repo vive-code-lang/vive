@@ -97,7 +97,7 @@ theorem skip_spec (h : Suffix s pos src) : Shift s (skip s pos) (Gap src) := by
     cases read : Vive.Surface.Lexer.leading s true pos 1 1 h.inside with
     | visible b =>
       rw [read] at spec
-      have yes : (select true c cs).visible := by rw [spec.2]; split <;> rfl
+      have yes : (select true c cs).visible := by rw [spec.2]; repeat' first | rfl | split
       exact (Shift.at_ h).transfer (fun _ => live yes)
     | unfinished =>
       rw [read] at spec
