@@ -27,7 +27,7 @@ def main():
         header = work / "views.h"
         header.write_bytes(subprocess.check_output([*export, *trusted]))
         for label, changed, diagnostic in [
-            ("implicit", source.read_text().replace(" nounwind noescape", " nounwind"), "require noescape"),
+            ("implicit", source.read_text().replace(" noescape", ""), "require noescape"),
             ("consumed", source.read_text().replace("out?:word ok = out err =", "out?:word ok = out err mode", 1),
              "must remain live on both exits"),
             ("word-span", source.read_text().replace("input:bytes mode:word", "input:bytes other:span mode:word", 1),

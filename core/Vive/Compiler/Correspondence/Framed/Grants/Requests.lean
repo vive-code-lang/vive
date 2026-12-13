@@ -79,7 +79,7 @@ def stride (q : CheckedProc) (slot : Nat) :=
   (Check.slotAt q.decl slot).ty.packedFormat?.elim 1 (·.layout.bytes)
 
 def cutStride (q : CheckedProc) (owner descriptor : Nat) (method : Option Method) :=
-  stride q (if method matches some (.window ..) then descriptor else owner)
+  stride q (if method matches some (.bytes ..) then descriptor else owner)
 
 def byteTerms (width : Nat) (es : Option (Surface.Expr × Surface.Expr)) :=
   es.map fun (a,n) => (Windows.byteCount width a,Windows.byteCount width n)
@@ -225,7 +225,7 @@ def projected (p : Frame.Order.Program) (q : CheckedProc) (scope : PlaceScope) (
     (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
   if (fullMember? expr x).isSome then return mode.isNone
   if let some owner := rawSequence? p scope expr then return mode.isNone && inferred p x owner dst
-  if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.window _))
+  if (byteRoot? p.script scope expr x).isNone then return !(mode matches some (.bytes ..)) || (x.grant?.bind Grant.opened?).isSome
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
   let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
   let .ok lo := Capture.lookup p.script start | return false
@@ -243,10 +243,16 @@ def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀
 
 instance : Decidable (Suitable inv) := by unfold Suitable; infer_instance
 
-def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) :=
-  let windows := call.windows.filter (·.position == pos)
+def localCut (mode : Option Method) (issued : Bool) : Option (Arg × Arg) :=
   match mode with
-  | some (.slice i n) | some (.view i n _) => windows.isEmpty && want.all (fun b => decide (Bounds.args b = (i,n)))
-  | _ => decide (windows = ((want.map (Bounds.window · pos)).toList))
+  | some (.slice i n) | some (.view i n _) => some (i,n)
+  | some (.bytes i n) => if issued then some (i,n) else none
+  | _ => none
+
+def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) (issued : Bool) :=
+  let windows := call.windows.filter (·.position == pos)
+  match localCut mode issued with
+  | some bounds => windows.isEmpty && want.all (fun b => decide (Bounds.args b = bounds))
+  | none => decide (windows = ((want.map (Bounds.window · pos)).toList))
 
 end Vive.Compiler.Correspondence.Framed.Grants

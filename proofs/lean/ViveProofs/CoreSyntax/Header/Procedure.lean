@@ -42,7 +42,7 @@ private theorem strip_modifiers (raw : List String) :
   unfold modifiers
   rw [List.append_assoc, ← strip_eq, ← strip_eq]
 
-private theorem head_of_parse (normal : d.words.head? ≠ some "foreign")
+private theorem head_of_parse (normal : d.words.head? ≠ some "extern")
     (read : Declaration.parseProcedure d = .ok p) : ∃ name raw, Head d.words name raw := by
   unfold Declaration.parseProcedure at read
   split at read
@@ -67,7 +67,7 @@ private theorem parse_head (shape : Head d.words name raw) :
     cases Signature.parse (strip "deadlock_free" (strip "cold" raw)) <;>
       simp [Except.mapError, bind, Except.bind, pure, Except.pure, eq_comm, and_comm, and_left_comm, and_assoc]
 
-theorem ordinary_iff (normal : d.words.head? ≠ some "foreign") :
+theorem ordinary_iff (normal : d.words.head? ≠ some "extern") :
     Declaration.parseProcedure d = .ok p ↔ Ordinary d.words p := by
   constructor
   · intro read

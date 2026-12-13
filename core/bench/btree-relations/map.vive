@@ -17,7 +17,7 @@ put:
 read:
   ref.local view tree
   set result 7
-  call btree_read_len<word,owner> view size else bad_view
+  call btree_len<word,owner> view size else bad_view
   eq size n else bad_view
   select.eq expected n 0 1 0
   call btree_is_empty<word,owner> view empty else bad_view

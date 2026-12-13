@@ -11,30 +11,34 @@ namespace Vive.Surface.Frame
 def inputDefaults (target : Option Source.LogicalCall) :=
   Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
 
-/-- A bare range forwards required names. A record range supplies its
-    visible fields. In either case an omitted optional role uses its default. -/
+/-- Resolve the published path of each role before evaluating any operand.
+    A qualified input occupies one slot but can name several nested fields. -/
 def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) : String → OperandRange :=
-  let range := (operandRange? gap).getD .scope
   let defaults := inputDefaults target
-  let omitted := fun key => match defaults[key]? with
+  match (operandRange? gap).getD .scope with
+  | .scope => fun key => match defaults[key]? with
     | some n => .fill (defaultLiteral gap.site n)
-    | none => range
-  match range with
-  | .scope => omitted
-  | .fill _ => fun _ => range
+    | none => .scope
+  | .fill value => fun _ => .fill value
   | .fields src =>
     let shape := fields src
-    let selectors := (shape.map (·.selectors.byName.get)).getD {}
-    let members := shape.bind RecordShape.visible
-    fun key => match selectors[key]? with
-      | some parent => .fields (.field src (src.site.token parent))
-      | none => if !defaults.isEmpty && members.any (fun fs => !fs.byName.get.contains key)
-                then omitted key else range
+    let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
+    fun key => project src shape defaults[key]? (paths.getD key [key])
+where
+  project (src : Expr) (shape : Option RecordShape) (default? : Option Int) : List String → OperandRange
+    | [] => .fields src
+    | name :: rest => Id.run do
+      let selected := shape.bind fun row => row.selectors.byName.get[name]?
+      if let some n := default? then
+        if selected.isNone && (shape.bind RecordShape.visible).any (fun fs => !fs.byName.get.contains name) then
+          return .fill (defaultLiteral gap.site n)
+      let base := selected.elim src fun parent => .field src (src.site.token parent)
+      let value := Expr.field base (gap.site.token name)
+      return if rest.isEmpty then .fields value else project value (fields value) default? rest
 
 def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
-  | .fill e => some e
-  | .fields parent => some (.field parent label)
+  | .fill e | .fields e => some e
   | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
 
 def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)

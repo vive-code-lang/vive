@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Supplied
+import ViveProofs.Surface.Frontend
 import ViveProofs.Renderer.Views.ABI.Postcondition
 import Vive.Core.Reference.Library.Bytes.Walk.Public.Reader
 
-/-! The capture fixes the Surface document, linked library and
+/-! The capture fixes the Surface documents, imports and
     selected entry. The contract and C artifact refer to the same
     successful compilation and public symbol. -/
 namespace ViveProofs.Traversal.Bytes.Rendered
@@ -16,17 +16,17 @@ open Walk (Request)
 
 def signature := Kind.bytes true :: List.replicate 6 Kind.word
 
-structure Certificate (s : Supplied.Snapshot) (req : Compiler.Rendered.Request) (root : String) where
-  source : Supplied.Translation s root
-  artifact : Artifact req source.input.program root
-  model : Walk.Public.Certificate source.input.program artifact.original
+structure Certificate (s : Source.Files) (req : Compiler.Rendered.Request) (root : String) where
+  source : ViveProofs.Surface.Translation s root
+  artifact : Artifact req source.input root
+  model : Walk.Public.Certificate source.input artifact.original
   args : artifact.header.wrapper.inputs.map Mode.kind = signature
   outputs : artifact.header.wrapper.outputs.length = 2
 
-def certify (req : Compiler.Rendered.Request) (s : Supplied.Snapshot) (root : String) : Result (Certificate s req root) := do
-  let source ← Supplied.certify s root
-  let a ← Renderer.Views.inspect req source.input.program root
-  let some model := Walk.Public.certify? source.input.program a.original | throw "different traversal behavior"
+def certify (req : Compiler.Rendered.Request) (s : Source.Files) (root : String) : Result (Certificate s req root) := do
+  let source ← ViveProofs.Surface.certify s root
+  let a ← Renderer.Views.inspect req source.input root
+  let some model := Walk.Public.certify? source.input a.original | throw "different traversal behavior"
   if shape : a.header.wrapper.inputs.map Mode.kind = signature ∧ a.header.wrapper.outputs.length = 2 then
     return ⟨source,a,model,shape.1,shape.2⟩
   throw "different public byte traversal parameters"

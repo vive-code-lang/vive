@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../owned_vector.vive
+methods vector_extend_bytes as extend_bytes
 places: word
 defaults word wrapping
 

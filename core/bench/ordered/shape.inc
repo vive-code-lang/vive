@@ -70,7 +70,7 @@ remove:
 read:
   eq api 0 -> read_word shared
 read_word:
-  call btree_get_word<word> tree key v else done
+  call btree_copy<word,word> tree key v else done
   jump observed_value
 shared:
   ref.local src tree

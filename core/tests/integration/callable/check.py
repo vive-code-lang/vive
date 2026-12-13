@@ -117,7 +117,7 @@ pub fn add(n:word) -> word {
 def receivers(work):
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
-    reject(work, receiver, "calls Accumulate: push")
+    reject(work, receiver, "methods Accumulate.push")
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
     reject(work, source.replace("type Item = word", "type Item = bool", 1),
            "'Accumulate.push' (slot 2 'item' has type word, expected bool)")
@@ -132,13 +132,10 @@ interface Current
 impl Current for Total
   current = get_total
 """
-    ambiguous = source.replace("Accumulate.current(&state)", "state.current()") + other
-    choices = reject(work, ambiguous, "ambiguous method 'current'")
-    assert "Accumulate.current" in choices and "Current.current" in choices, choices
-    selected = work / "selected.vive"
-    # Current has a different method, so Accumulate still supplies its second member.
     receiver = receiver.replace("Accumulate.current(&state)", "state.current()")
-    selected.write_text("calls Accumulate: push\n" + receiver + other.replace("current", "value"))
+    reject(work, "methods Accumulate.push\n" + receiver + other, "no method 'current' selected")
+    selected = work / "selected.vive"
+    selected.write_text("methods Accumulate.push, Accumulate.current\n" + receiver + other)
     result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
     assert json.loads(result)["result"] == 42
     begin = source.index("impl Accumulate for Total")

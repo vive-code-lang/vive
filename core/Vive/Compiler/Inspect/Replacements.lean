@@ -138,8 +138,7 @@ private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : S
     header := withoutPosition d.header
     body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
-    missingCalls? := none
-    memberLookups? := none }
+    missingCalls? := none}
 
 /-- An opening may add names to completion at a label. Preserve every
     previously visible name and physical place at that label. -/
@@ -205,7 +204,7 @@ private abbrev HeaderReader := Source.Rows.Row → Except String Header
     earlier procedure maps in the closure would copy them on each insertion. -/
 private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : HeaderReader :=
   let names : Source.Headers.Scope := {defaults := s.defaults, signatures := s.signatures, qualifier := s.qualifier,
-                                        privateTypes := s.privateTypes, codeNames := s.codeNames, receiver? := s.receiver?}
+                                        privateTypes := s.privateTypes, codeNames := s.codeNames}
   fun row => do
     let (_, .logical h) ← ctx.logical names row | throw "Expected a logical function header."
     return h

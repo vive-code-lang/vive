@@ -15,7 +15,7 @@ abbrev Batch := GeneratedHelpers × Array Declaration
 
 def Named (d : Declaration) (name : String) : Prop :=
   (∃ p, d.procedure = some p ∧ p.name = name) ∨
-  (d.procedure = none ∧ ∃ op, d.header.words = ["private", "ambient", name, op])
+  (d.procedure = none ∧ ∃ op, d.header.words = ["private", "ambient", "fn", name, "=", op])
 
 def Matches (seen : GeneratedHelpers) (scope : String) (d : Declaration) :=
   ∃ name first, Named d name ∧ seen[(scope,name)]? = some first ∧ first.header.words = d.header.words ∧

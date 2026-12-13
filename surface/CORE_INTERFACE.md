@@ -25,6 +25,11 @@ For native storage, `initialize via producer` lowers to
 input and fresh result. The [provider](../core/design/packages.md#keep-one-value-at-a-stable-address)
 supplies vacant, aligned storage that cannot overlap the input.
 
+The callable bound `!{spawn}` follows both exits in Surface and the `err`
+clause in Core. It introduces no places. A call through an interface keeps
+the declared bound even if the selected implementation needs less authority.
+[Worker launch authority](../core/spec/SPEC.md#worker-launch-authority)
+
 A fresh owner result is vacant on entry and refusal. On success
 it lives independently of the receiver. Returning a reference tied
 to `@self` instead keeps the ownership in the receiver.
@@ -82,6 +87,12 @@ evaluates the endpoints in order. Both ordinary and provider calls
 the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
 units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
 and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+
+For an indented procedure, the [call evaluator](../core/Vive/Surface/Frame/Expressions/Calls.lean)
+reads each input and captures window coordinates in order. It checks the
+requested windows before granting the callee access. A failed check takes
+the caller's failure continuation. A call test therefore receives the
+callee's declared places on refusal, including any fresh diagnostic.
 
 ## Follow a call across both languages
 

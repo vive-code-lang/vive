@@ -43,11 +43,10 @@ Even a private procedure can receive arbitrary inputs from a C callback. The com
 The `via` clause binds a C driver to a checked callback target. In the [line scanner declaration](lines.vive), the first input is the editable callback state.
 
 ```vive
-interface Visitor {
-    fn line(edit self:Self, part:bytes) -> weight:word;
-}
+interface Visitor
+  fn line(edit self:Self, part:bytes) -> weight:word
 
-extern c noescape walk<C>(edit visitor:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>;
+extern c noescape fn walk<C>(edit visitor:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>
 ```
 
 The provider header replaces `visitor` with a typed function pointer and an opaque context pointer. The remaining inputs use the [scoped C ABI](../../../spec/SPEC.md#vc-013).

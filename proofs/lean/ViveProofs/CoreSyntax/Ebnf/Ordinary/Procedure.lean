@@ -68,16 +68,17 @@ theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allow
 
 theorem Syntax.derives (s : Syntax g) (p : ProcedureLine) (valid : Name p.name) (spec : p.args.Forms sig)
     (ok : Admissible sig) (lines : ∀ ws ∈ rows, BodyRow g ws) :
-    Written g (ref "procedure") (p.words "proc" ++ FrameRules.block rows) := by
+    Written g (ref "procedure") (Vive.Source.sourceHeader (p.words "proc") ++ FrameRules.block rows) := by
   have rest := s.clauses spec ok (s.body lines)
   have modifiers := (Written.flag "cold" p.cold).seq ((Written.flag "deadlock_free" p.deadlockFree).seq rest)
   have head := (Written.lit "proc").seq ((Written.name valid).seq modifiers)
   refine .ref s.rules.procedure ?_
-  unfold ProcedureLine.words ProcedureLine.start Header.modifiers ProcedureLine.visibility
-  simp only [List.append_assoc,List.cons_append,List.nil_append]
-  exact (Written.flag "private" p.hidden).seq head
+  have out := (Written.flag "pub" (!p.hidden)).seq head
+  cases h : p.hidden <;>
+    simpa [ProcedureLine.words,ProcedureLine.start,Header.modifiers,ProcedureLine.visibility,h,
+      Vive.Source.sourceHeader,Vive.Source.usesPublicMarker,List.append_assoc] using out
 
-def words (d : Declaration) := d.header.words ++ FrameRules.block (d.body.toList.map Line.words)
+def words (d : Declaration) := Vive.Source.sourceHeader d.header.words ++ FrameRules.block (d.body.toList.map Line.words)
 
 theorem Syntax.physical (s : Syntax g) (prefix_ : ProcedureLine.Prefix "proc" d.header.words)
     (read : Declaration.parseProcedure d = .ok p) (known : Name p.name) (form : Admissible p.frame)

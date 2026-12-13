@@ -36,7 +36,7 @@ def check(tmp):
     assert refusal.returncode == 1 and b"shared place" in refusal.stderr, refusal.stderr
 
     for args in ("data[0,2],data[1,size]", "data,data", "part,part", "part,data"):
-        bad.write_text(body.replace("  if try invoke", "  slice.open part data 0 4 ?\n  if try invoke")
+        bad.write_text(body.replace("    if try invoke", "    slice.open part data 0 4 ?\n    if try invoke")
                            .replace("data[0,1],data[1,size]", args))
         p = subprocess.run([CORE/".lake/build/bin/vive","check",bad], capture_output=True)
         assert p.returncode == 1 and any(msg in p.stderr for msg in (b"duplicate slot", b"expected mutbytes", b"live read", b"mutable window")), p.stderr

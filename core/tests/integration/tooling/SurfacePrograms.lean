@@ -190,7 +190,7 @@ private def specialized : IO Unit := do
         throw (IO.userError "accepted reversed field offsets")
 
 private def providerJoin := "module arms;
-extern c threadsafe noescape zero(edit dst:mutbytes) = ff_zero;
+extern c threadsafe noescape fn zero(edit dst:mutbytes) = ff_zero;
 pub fn joined(edit left:mutbytes,edit right:mutbytes) {
   if try invoke parallel zero(left) | zero(right) {} else { fail; }
 }"
@@ -566,8 +566,8 @@ fn count val first last -> n
       break
     n +%= i
 fn swap bytes:mutbytes, big i j -> result
-  x = bytes.u16(big)[i]?
-  bytes.u16(big)[j] = x
+  x = bytes.u16(big)[@i]?
+  bytes.u16(big)[@j] = x
   return x
 fn includes val x -> result
   guard x in 0..255

@@ -14,7 +14,7 @@ def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     !codeEnd row.trimLeft
   else
-    row.front == 'p' && [["proc"], ["private","proc"], ["policy","proc"]].any (RowHead.begins row)
+    row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
 
 namespace Comments
 open Surface.Frame

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.HeaderKinds
 import Vive.Source.LineLexer
 import Vive.Source.Rows
 import Vive.Source.Procedure
@@ -41,7 +42,7 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : E
   let d := types.declaration {header := line}
   let s := {s with shapes := s.shapes.declare d}
   match d.words with
-  | "foreign" :: _ | "method" :: _ =>
+  | "extern" :: _ | "method" :: _ =>
     let proc ← d.parseProcedure
     return s.publish (types.declaration {d with procedure := some proc})
   | "proc" :: _ =>
@@ -68,6 +69,7 @@ def instruction (current : Option Declaration) (file : Option String) (row : Row
   let slice := row.slice
   let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
     ["|", ((slice.trimLeft.drop 1).trimLeft).toString]
+  else if current.isNone then visibleHeader (lineTokens slice)
   else lineTokens slice
   {number := row.number, content := .text words, file}
 

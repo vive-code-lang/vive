@@ -234,7 +234,7 @@ end
   return ok
 end
 """
-    foreign = "private foreign trusted nounwind proc choose c vf_reader in a:word b:word out?:word ok = out err =\n"
+    foreign = "extern c proc choose = vf_reader in a:word b:word out?:word ok = out err =\n"
     for declaration, grants in ((reader + forward, []), (foreign, ["--trust-foreign-module", path])):
         for actuals in ("x other", "x x", "0 other"):
             path.write_text(declaration + f"""proc entry in x:word out?:word ok = out err =

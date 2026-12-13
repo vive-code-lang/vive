@@ -32,8 +32,8 @@ Each width supplies a type name such as `LE{width}` and the codec
 | Expression | Interpretation |
 | --- | --- |
 | `data.LEF32[2]` | Read the third binary32 value, starting at byte 8. |
-| `data.BE24[2]` | Read the third three-byte cell, starting at byte 6. |
-| `data.u24be[2]` | Read three bytes starting at byte 2. |
+| `data.BE24[2]` or `data.u24be[2]` | Read the third three-byte cell, starting at byte 6. |
+| `data.BE24[@2]` or `data.u24be[@2]` | Read three bytes starting at byte 2. |
 | `data.BE24[2,5]` | Borrow five complete cells starting at cell 2. |
 
 The same selector works on contiguous octets in a fixed array, a
@@ -618,7 +618,7 @@ the kernel chooses how to read each pair and where to store the sum.
 It calls the supplied addition in the same order with or without a
 scoped native callback.
 
-For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
+For native floating-point inputs, `ambient fn below = f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 
 ## Convert numeric encodings
 
@@ -663,7 +663,7 @@ imports std/compact_float_bits
 
 fn widen_row edit output:mutbytes input:bytes n width bias extend:word
   expand DecodeFP8Cells n i [input bits] width bias extend
-    output.u32le[4 * i] = bits
+    output.u32le[i] = bits
 ```
 
 Use `fp8_decode_table` to obtain the entire alphabet for one format.
@@ -1016,7 +1016,7 @@ Nested control flow inherits the block's mode. Called procedures, including loca
 
 ## Choose a native formula
 
-To match a C computation, use the same target, contraction options and math library. For example, `private ambient mix f64.expr x0 * x1 + x2 * x3` takes four binary64 inputs and produces one fresh binary64 result. Call it with `invoke mix dry sample wet history result ?`. Parentheses and ordinary precedence determine grouping. For a multiply-add with one rounding on every target, use `f64.fma`. Separate `f64.mul` and `f64.add` instructions round each result.
+To match a C computation, use the same target, contraction options and math library. For example, `ambient fn mix = f64.expr x0 * x1 + x2 * x3` takes four binary64 inputs and produces one fresh binary64 result. Call it with `invoke mix dry sample wet history result ?`. Parentheses and ordinary precedence determine grouping. For a multiply-add with one rounding on every target, use `f64.fma`. Separate `f64.mul` and `f64.add` instructions round each result.
 
 | Formula | Evaluation |
 | --- | --- |
@@ -1029,4 +1029,4 @@ Use `bits(0x3ff0000000000000)` for the exact binary64 encoding of 1. In `select(
 
 A conversion declares the input type. In `f64.native_expr from_u64(x0)`, a Core word crosses the function boundary as `uint64_t` and converts to binary64 under the driver's policy. A formula can mix `from_f32(x0)` with a binary64 `x1`, or use `from_i32`, `from_u32` or `from_i64`. The entry checks narrow integer limits. Each input has one type across all its occurrences.
 
-For several outputs at one precision, use a group such as `private ambient circle f32.native_expr [sin(x0), cos(x0)]`. One private C helper evaluates the formulas in source order with the same typed inputs, allowing the compiler to combine related calls. The caller receives sine and cosine in separate fresh slots, in that order. [Mixed-input and grouped-result example](../tests/integration/ambient_groups/groups.vive)
+For several outputs at one precision, use a group such as `ambient fn circle = f32.native_expr [sin(x0), cos(x0)]`. One private C helper evaluates the formulas in source order with the same typed inputs, allowing the compiler to combine related calls. The caller receives sine and cosine in separate fresh slots, in that order. [Mixed-input and grouped-result example](../tests/integration/ambient_groups/groups.vive)

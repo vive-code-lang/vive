@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Chunks
 import Vive.Compiler.Correspondence.Framed.Decisions
+import Vive.Surface.Frame.CallScope.Methods
 
 /-! S-FRAME-001. A byte write starts at a valid offset. The ordinary
     sequence publishes one byte per successful step, including a prefix
@@ -49,7 +50,8 @@ def copyBytes? (t : Token) (args : List Input) (dst : Option String) : Read (Opt
   unless t.text.endsWith ".write" && (← read).source.body.logical.isSome do return none
   let [root, _] := t.text.splitOn "." | return none
   let base ← name root
-  unless (← typeOf base) == some "mutbytes" do return none
+  let some ty ← typeOf base | return none
+  unless (← read).calls.writesBytes ty "write" do return none
   let [offset, source] := args | throw "expected an offset and a byte source"
   let site := t.toSite
   let (start, src) ← offset.pair source

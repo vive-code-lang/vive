@@ -11,7 +11,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     Except String (Module × Surface.Frame.Callables) := do
   let unit := p.unit.bindCounts imports.calls.nominals
   let env := imports.includeProvider (← FrameInterface.ofModule unit)
-  let calls := env.calls.indexProviders
+  let calls := env.calls
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
   for d in unit.declarations do
@@ -34,7 +34,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
-  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
    tables,codes := interface.codes,shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
@@ -42,7 +42,9 @@ def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
-  let hasCall := fun name => prepared.scope.calls.contains name || imports.calls.contains name
+  let hasCall := fun name =>
+    prepared.scope.calls.contains name || imports.calls.contains name ||
+    (prepared.scope.calls.memberTarget? name).isSome || (imports.calls.memberTarget? name).isSome
   let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
   prepared.localNames.check imports.knowsType hasCall hasCode
 

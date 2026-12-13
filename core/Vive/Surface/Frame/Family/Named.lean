@@ -26,13 +26,16 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
   let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
   {name,family,bindings,keys,values,omitted}
 
-def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
-  expect (if statements then "expand" else "instantiate")
-  let name ← identifier
+def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
+    (name : Token) : Parse Use := do
   let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
   if family.statements != statements then syntaxError name "template used in the wrong context"
   let args ← operands family.parameters origin
   return bound name.text family args origin
+
+def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
+  expect (if statements then "expand" else "instantiate")
+  applyTemplate families statements origin (← reference)
 
 def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number

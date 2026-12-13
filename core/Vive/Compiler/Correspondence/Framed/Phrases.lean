@@ -6,7 +6,6 @@ import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
-import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists
@@ -151,11 +150,6 @@ private def locals (logical compact : Bool) : Parse Statement := do
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
-    -- Later initializers see earlier groups, including private names
-    -- and new bindings that shadow previously opened fields.
-    if (← peek).text == "," then
-      for n in g.first :: g.rest do
-        modify fun c => {c with placeNames := c.placeNames.insert n.text, fieldNames := c.fieldNames.erase n.text}
     let shared := g.initial?.map fun _ => Expr.name g.first
     return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
   if compact then return .locals (← group)
@@ -336,7 +330,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     if failureOnly then discard take; discard take
     let place ← named
     if let some ty ← Frame.localAnnotation then
-      unless ← accept ":=" do expect "="
+      expect ":="
       return .usingPlace ⟨place,some ty,some (← Frame.localInitializer)⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="

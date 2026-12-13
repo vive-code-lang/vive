@@ -15,7 +15,7 @@ def applied (name : String) (args : List String) :=
 def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array Token) : Parse Source.Declaration := do
   let first := (← Surface.peek).toSite.token "fn"
   discard <| Surface.accept "fn"
-  let tail ← takePrefix (fun t _ => ![";","}","<eof>"].contains t.text)
+  let tail ← takePrefix (fun t _ => ![";","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
   let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults (shared:=shared)
   let name := h.declaration.procedure.get!.name

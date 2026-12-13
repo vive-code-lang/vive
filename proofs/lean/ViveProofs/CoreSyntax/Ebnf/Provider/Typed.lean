@@ -37,7 +37,7 @@ theorem lexical_of_typed (typed : Typed v f d b p) (shape : Header.Foreign words
 
 theorem Rules.typed (r : Rules g) (form : Header.Foreign words b)
     (emitted : Typed v f d b p) (target : Target b.target) :
-    Declaration g (ProcedureLine.visibility hidden ++ words) b :=
+    Declaration g (visibility hidden ++ words) b :=
   let lex := lexical_of_typed emitted form target
   ⟨hidden,words,rfl,form,lex,r.provider form lex⟩
 

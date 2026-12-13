@@ -125,6 +125,51 @@ fn caller(src:bytes, cut past:word) -> first second byte:word
         assert [out.value for out in outputs] == [7, 8, 9]
         self.check_framed()
 
+    def test_window_before_transfer(self):
+        fn = self.export("""resource Offer cost:word
+fn attempt(take job:Offer, src:bytes, i:word) -> item:word ! cost:word
+  unpack job saved
+  on fail fail saved
+  return word(src[i])
+pub fn caller(src:bytes, width i:word) -> accepted value returned:word
+  job := Offer(9)
+  on fail goto early
+  if try invoke attempt(move job, src[..width], i + 1, item, error)
+    return 1, item, 0
+  return 0, error, 0
+  early:
+  unpack job saved
+  return 0, 0, saved
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 2)(17, 34)
+        assert observe(fn, data, 2, 2, 0) == (1, 34, 0)
+        assert observe(fn, data, 2, 1, 0) == (0, 9, 0)
+        # The check and operand overflow both leave the offer in the caller.
+        assert observe(fn, data, 2, 3, 0) == (0, 0, 9)
+        assert observe(fn, data, 2, 2, 2**64 - 1) == (0, 0, 9)
+        self.check_framed()
+
+    def test_disjoint_windows_with_error_output(self):
+        fn = self.export("""fn copy(left:bytes, edit right:mutbytes) -> used:word ! reason:word
+  on fail fail 8
+  right[0] = left[0]
+  guard right.len > 1
+  return left.len
+pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
+  on fail return 0, 0, 0
+  match try copy(data[..width], edit data[width,width])
+    ok(n) => return 1, n, 0
+    err(code) => return 2, 0, code
+""", [BYTE, c.c_size_t, WORD])
+        for width, result, changed in [
+            (1, (2, 0, 8), [4, 4, 8, 9]),
+            (2, (1, 2, 0), [4, 7, 4, 9]),
+            (3, (0, 0, 0), [4, 7, 8, 9]),
+        ]:
+            data = (c.c_uint8 * 4)(4, 7, 8, 9)
+            assert observe(fn, data, len(data), width) == result
+            assert list(data) == changed
+
     def test_partial_window(self):
         fn = self.export("""places: word
 private fn first edit calls, rows:word[] -> total ! total

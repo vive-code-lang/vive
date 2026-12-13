@@ -49,6 +49,23 @@ fn caller(n:word) -> sent accepted result:word
         assert observe(fn, 17) == (17, 1, 18)
         self.check_framed()
 
+    def test_copy_only_value_across_disjoint_edit(self):
+        fn = self.export("""record Row value:word derive copy
+fn step(edit n:word):word
+  n +%= 1
+  return n
+fn first(val row:Row, x:word):word
+  unpack row saved
+  return saved
+pub fn caller(val n:word) -> saved original edited:word
+  r := Row(n)
+  result := first(r, step(edit n)?)?
+  unpack r cost
+  return result, cost, n
+""", [WORD])
+        assert observe(fn, 5) == (5, 5, 6)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 struct Row tag:u8
@@ -127,6 +144,7 @@ private sample(flag:Second<u8,bool>, x:Second<u8,f32>) =>
 private fn record_value(input, detail=0) =>
   return input +% detail
 
+methods offset
 private fn offset(x, delta:i16=-1, high low:Byte=0xff) =>
   return x +% (delta.bits & 255) +% word(high) +% word(low)
 
@@ -174,6 +192,7 @@ fn bound(x, size=7) -> left right
         fn = self.export("""imports rates
 places: word
 arithmetic wrapping
+methods price
 struct Adjustment delta:i16
 private fn next edit x -> current
   x += 1
@@ -318,6 +337,7 @@ fn caller(n:word) -> narrow wide original:word
 
     def test_indexed_receiver_arguments(self):
         fn = self.export("""struct Pair<A,B> left:A right:B
+methods first
 private fn first<A,B>(left:A, right:B):A = left
 fn caller(word:word):word
   row:u16[2] := .(13,word)?
@@ -506,6 +526,19 @@ fn caller(left right:word) -> a b c:word
         ]:
             bad.write_text(example)
             self.assert_rejected([NATIVE, "export", bad, "caller", "vive_caller"], why)
+
+    def test_projected_input_paths(self):
+        fn = self.export("""signature Rate base:word fee:word=3
+record Amount base:word derive copy forget
+record Price item(base):Amount derive copy forget
+record Order price:Price derive copy forget
+fn charge(..price:Rate):word => price.base +% price.fee
+pub fn caller(n:word) -> cost special flat:word
+  row := Order(Price(Amount(n)))
+  return charge(..row)?, charge(..row, price.fee: 4)?, charge(..row, price.base: 2)?
+""", [WORD])
+        assert observe(fn, 10) == (13, 14, 5)
+        self.check_framed()
 
     def test_named_range_inputs(self):
         source = """record Pair before after:word derive copy forget

@@ -310,6 +310,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.branch ((← e.indexedStore i).bulk "move_within" [a first,a stop,a dest])
   | .smove src x dst y => e.slotMove edges src x dst y
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
+  | .openInteger .. => throw "native: integer parameter was not specialized"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name
     e.invoke plans pc yes no callee name args windows (← e.callActuals name callee.decl.args args windows)

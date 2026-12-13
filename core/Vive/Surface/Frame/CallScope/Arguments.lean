@@ -38,7 +38,21 @@ def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : 
   if fs.length != args.length || c.frame.entry.length != fs.length then return args
   (fs.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
 
+/-- The anonymous return slot belongs only to the success exit. A named
+    binding can receive the callee's partial result before refusal. -/
+def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
+
+/-- A failing window leaves the call's fresh slots vacant. A callee
+    that enters and refuses may instead leave a partial result live. -/
+def refusalDiscard (window : Bool) : String := if window then "clear" else "drop"
+
 namespace Callable
+
+/-- A storage group stays intact until Core expands its private members. -/
+def frameOperands (c : Callable) (slot : Source.Formal → String) : List String :=
+  c.frame.entry.map fun
+    | .slot f => slot f
+    | .group marker | .capability marker => marker
 
 /-- Supply a missing suffix after ordinary positional inputs. A complete
     call or a declaration with no defaults has nothing to expand. -/

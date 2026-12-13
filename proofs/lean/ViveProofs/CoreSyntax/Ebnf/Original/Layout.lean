@@ -30,11 +30,12 @@ theorem nominal_site (ok : Nominal.Conforms g [m] records) (format : standalone 
     (parse : Vive.Source.parse text file = .ok m) (member : item ∈ records) : NominalSite g text file m item := by
   obtain ⟨_,same,d,mem,scope,typed,grammar⟩ := ok.original member
   cases List.mem_singleton.mp same
-  have single : ¬File.Immediate.Block d := by
+  have tag : Physical.Nominal.Start d.header.words := by
     obtain ⟨_,src,_⟩ := typed
-    exact nominal (Physical.Nominal.header_iff.mpr src).1
+    exact (Physical.Nominal.header_iff.mpr src).1
+  have single := nominal tag
   obtain ⟨row,site⟩ := here format parse mem single
-  rw [site.original.2.1] at grammar
+  rw [nominal_words site tag] at grammar
   exact ⟨d,mem,row,scope,site,typed,grammar⟩
 
 theorem binding_site (link : MethodRules g) (format : standalone text) (parse : Vive.Source.parse text file = .ok m)
@@ -42,23 +43,26 @@ theorem binding_site (link : MethodRules g) (format : standalone text) (parse : 
   obtain ⟨scope,all⟩ := Physical.Bindings.member_iff raw
   obtain ⟨_,same,d,mem,typed⟩ := (all b).mp member
   cases List.mem_singleton.mp same
-  have single : ¬File.Immediate.Block d := by
+  have tag : d.header.words.head? = some "bind" := by
     obtain ⟨_,_,_,_,words,_⟩ := typed
-    exact plain (congrArg List.head? words) (.inl rfl)
+    exact congrArg List.head? words
+  have single := plain tag (.inl rfl)
   obtain ⟨row,site⟩ := here format parse mem single
   have grammar : Accepts g (.ref "storage-binding") (d.header.words ++ ["\n"]) := link.bound typed
-  rw [site.original.2.1] at grammar
+  rw [plain_words site tag (.inl rfl)] at grammar
   exact ⟨d,mem,row,scope,site,typed,grammar⟩
 
 theorem byte_site (link : ByteRules g) (format : standalone text) (parse : Vive.Source.parse text file = .ok m)
     (raw : declarations [m] = .ok ds) (member : layout ∈ ds.byteLayouts) : ByteSite g text file m layout := by
   obtain ⟨_,same,d,mem,typed⟩ := (Physical.Bytes.member_iff raw).mp member
   cases List.mem_singleton.mp same
-  have single : ¬File.Immediate.Block d := by
+  have tag : d.header.words.head? = some "bytefields" := by
     obtain ⟨_,_,words,_⟩ := typed
-    exact plain (congrArg List.head? words) (.inr rfl)
+    exact congrArg List.head? words
+  have single := plain tag (.inr rfl)
   obtain ⟨row,site⟩ := here format parse mem single
-  rw [site.original.2.1] at typed
-  exact ⟨d,mem,row,site,link.bytefields_iff.mp (Physical.Bytes.bytefields_iff.mpr typed)⟩
+  refine ⟨d,mem,row,site,?_⟩
+  rw [←plain_words site tag (.inr rfl)]
+  exact link.bytefields_iff.mp (Physical.Bytes.bytefields_iff.mpr typed)
 
 end ViveProofs.CoreSyntax.Ebnf.Original

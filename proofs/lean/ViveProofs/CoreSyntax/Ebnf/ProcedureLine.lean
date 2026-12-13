@@ -23,17 +23,19 @@ def start (p : ProcedureLine) (kind : String) :=
   visibility p.hidden ++ [kind,p.name] ++ Header.modifiers p.cold p.deadlockFree
 
 def words (p : ProcedureLine) (kind : String) := p.start kind ++ p.args.words
-def groups (p : ProcedureLine) (kind : String) := (p.start kind).map (fun w => [w]) ++ p.args.groups
+def groups (p : ProcedureLine) (kind : String) :=
+  (Vive.Source.sourceHeader (p.start kind)).map (fun w => [w]) ++ p.args.groups
 
 def frame (p : ProcedureLine) (f : Procedure) :=
   p.name = f.name ∧ p.cold = f.cold ∧ p.args.Forms f.frame
 
-theorem flatten (p : ProcedureLine) : (p.groups kind).flatten = p.words kind ++ ["\n"] := by
-  unfold groups words
-  generalize p.start kind = xs
-  induction xs with
-  | nil => simpa using p.args.flatten
-  | cons x xs ih => simp [ih]
+theorem flatten (p : ProcedureLine) :
+    (p.groups "method").flatten = Vive.Source.sourceHeader (p.words "method") ++ ["\n"] := by
+  have flat (xs : List String) : (xs.map (fun x => [x])).flatten = xs := by
+    induction xs <;> simp_all
+  simp only [groups,words,List.flatten_append,flat,Segments.flatten]
+  cases h : p.hidden <;>
+    simp [start,visibility,h,Vive.Source.sourceHeader,Vive.Source.usesPublicMarker]
 
 def Prefix (kind : String) (ws : List String) := ∃ hidden tail, ws = visibility hidden ++ kind :: tail
 def Ordinary (kind : String) := kind = "proc" ∨ kind = "method"
@@ -48,7 +50,7 @@ private theorem first (role : Ordinary k) : Header.Head (k::ws) n tail ↔ ws = 
 theorem line_iff (d : Vive.Source.Declaration) (role : Ordinary k) :
     Prefix k d.header.words ∧ d.parseProcedure = .ok p ↔
       ∃ line : ProcedureLine, line.words k = d.header.words ∧ line.args.canonical ∧ line.frame p := by
-  have normal : k ≠ "foreign" := by rcases role with rfl | rfl <;> decide
+  have normal : k ≠ "extern" := by rcases role with rfl | rfl <;> decide
   constructor
   · rintro ⟨⟨hidden,tail,head⟩,read⟩
     have h := strip role head
@@ -88,7 +90,7 @@ theorem method_form (link : MethodRules g) (p : ProcedureLine) :
     Grouped g (ref "storage-method") (p.groups "method") ↔ Generic p.name ∧ ∃ f, p.args.Forms f := by
   rw [Grouped.reference link.methods,method,← link.header_form]
   simp only [ProcedureLine.groups,ProcedureLine.start,ProcedureLine.visibility,before]
-  cases p.hidden <;> simp [Grouped.modifier,Grouped.word]
+  cases p.hidden <;> simp [Grouped.modifier,Grouped.word,Vive.Source.sourceHeader,Vive.Source.usesPublicMarker]
 
 end MethodRules
 end ViveProofs.CoreSyntax.Ebnf

@@ -90,10 +90,9 @@ private theorem tail_syntax (read : Children g body child) (forms : Supplies g s
 
 private theorem ownership_op (forms : Supplies g shapes) (kw : ownership s) :
     AngleSyntax g (ref "prefix-op") s (advance s) := by
-  have name := (Bool.and_eq_true_iff.mp kw).1
-  simp at name
-  rcases name with name | name | name
-  all_goals exact (lit name (by decide)).grant (forms.get _ _ (by simp [shapes]))
+  simp only [ownership,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at kw
+  rcases kw with ⟨name,_⟩ | ⟨name | name,_⟩
+  all_goals exact (AngleSyntax.literal name).grant (forms.get _ _ (by simp [shapes]))
 
 theorem layer_syntax (read : Children g body child) (forms : Supplies g shapes)
     (positive : 0 < m) : Yields g body (Layer child body m) (Chain g m) := by

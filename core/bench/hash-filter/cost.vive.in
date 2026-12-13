@@ -53,7 +53,7 @@ proc hash_filter_cost in n:word reserve:word mode:word operation:word result?:wo
 fill:
   lt i n else run
   @MAKE@
-  call set_insert<@T@> set key added else discard_key
+  call set_insert_if_absent<@T@> set key added else discard_key
   drop added
   add i i 1
   jump fill
@@ -61,7 +61,7 @@ run:
   eq operation 2 -> capacity filter
 capacity:
   ref.local root set
-  call set_capacity_ref<@T@> root cap else bad_capacity
+  call set_capacity<@T@> root cap else bad_capacity
   drop root
   set result cap
   drop set

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../byte_buffer.vive
 import ../../owned_vector.vive
+methods vector_grow_to
 places: word
 
 private fn change a:bytes edit b:mutbytes -> n
@@ -43,8 +44,9 @@ fn run val size -> answer
     guard accepted == 1
   else
     guard accepted == 0
-  if try invoke change(data[0,1],data[1,size],x)
-    guard x == 97
+  if size < data.len
+    if try invoke change(data[0,1],data[1,size],x)
+      guard x == 97
   slice.open part data 1 2 ?
   one = first(part)?
   refdata = &data

@@ -196,10 +196,8 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   if callers.isEmpty then return files
   let available ← files.availableFamilies
   let plan ← files.planHeaders available callers templates codes types
-  -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let members := {seedCalls.members with providers := seedCalls.members.providers.insertMany seed.members.providers}
-  let providers ← files.readProviders {seedCalls with members} symbol available plan.sources plan.bindings
+  let providers ← files.readProviders seedCalls symbol available plan.sources plan.bindings
   let imported := providers.imports files plan seed
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩

@@ -99,7 +99,7 @@ def qualify(issuer,out):
         if observed:
             src=loc/'workload.vive'
             rel=os.path.relpath(HERE/'../../std/utf8_view.vive',loc)
-            src.write_text(source.read_text().replace('../../std/utf8_view.vive',rel).replace(hook,'private foreign trusted nounwind proc checkpoint c mutation_checkpoint in phase:word tag:word ok = err ='))
+            src.write_text(source.read_text().replace('../../std/utf8_view.vive',rel).replace(hook,'extern c proc checkpoint = mutation_checkpoint in phase:word tag:word ok = err ='))
             extra=['--trust-foreign-module',src]
         (loc/'history-unit.c').write_text(run([bins/'nativeC','export',src,'mutate','vive_mutate',*extra]).stdout)
         exe=loc/'run'

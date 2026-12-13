@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Scope
+import Vive.Compiler.Package.Slices
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Surface.Driver.FrameSignature
@@ -42,35 +43,25 @@ private def View.bindings (v : View) (caller : String) (b : ProcedureBindings) :
     ("receivers",Promises.unique (b.receivers.map fun (t,n) => toJson (t,target n))),
     ("families",Promises.unique (b.families.map fun (n,f) => toJson (n,f.params,f.associated,target f.target)))]
 
-private def View.member (v : View) (m : Member) (d : Proc) (h : Option Source.Declaration) : Json :=
+private def View.member (v : View) (worker : Member) (h : Option Source.Declaration)
+    (slice? : Option Proc := none) : Json :=
+  let m := slice?.elim worker (sliceMember · worker)
+  let d := m.signature
   let frame := h.bind (·.procedure) |>.map (·.frame)
   let shape := frame.bind Promises.logicalShape?
   let roles := frame.map fun f => f.formals.map fun s => (s.name,s.mode)
   let name := Promises.publicName d
-  let methods := (v.declarations.methods.lookup m.signature.name).map (v.bindings name)
-  let base := {m with signature := d, requirements := []}
-  let facts := (Promises.offer base shape).setObjVal! "requires" (v.requirements m name)
+  let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
+  let facts := (Promises.offer {m with requirements := []} shape).setObjVal! "requires" (v.requirements worker name)
   let provider := if !d.needsHost then none else some <| Json.mkObj [
     ("leaf",toJson d.nativeLeaf),("mode",toJson d.foreignMode),("call",toJson d.cCall?),
     ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
   facts.mergeObj <| Json.mkObj <|
     Json.opt "roles" roles ++ Json.opt "bindings" methods ++ Json.opt "provider" provider ++
-    Json.opt "providerMethod" (frame.bind (·.providerMethod?)) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),
      ("clobbersFP",toJson m.abi.clobbersFP)]
-
-/-- Exclusive parameters share slot zero in the worker. Private coordinates
-    follow it, then the ordinary parameters in their original order. -/
-private def childMember (d : Proc) (m : Member) : Member :=
-  let children := (ExclusiveSlices.children d).length
-  let leading := m.signature.args.length - (d.args.length - children)
-  let positions := fun (xs : List Nat) =>
-    (if xs.contains 0 then List.range children else []) ++
-    ((xs.filter (· ≥ leading)).map fun i => i - leading + children)
-  {m with retained := positions m.retained,
-          abi := {m.abi with readOnly := positions m.abi.readOnly, byteBankWrites := positions m.abi.byteBankWrites}}
 
 /-- The representation of a sealed record can affect its uses even when
     its fields are invisible. Reduce each permission to its type parameters. -/
@@ -125,10 +116,10 @@ def describe (a : Admitted) : Result Json := do
   let members := u.members.filterMap fun m => do
     let h := frames[m.signature.name]?
     guard (!m.signature.isPrivate && !(h.bind (·.emptyValue?)).isSome)
-    return (Promises.publicName m.signature,view.member m m.signature h)
+    return (Promises.publicName m.signature,view.member m h)
   let slices := (u.slices.filter (!·.source.isPrivate)).map fun s =>
     let entries := s.entries.map fun (key,name) =>
-      (key,view.member (childMember s.source view.members[name]!) s.source frames[s.source.name]?)
+      (key,view.member view.members[name]! frames[s.source.name]? (some s.source))
     (Promises.publicName s.source,Json.mkObj entries)
   let types := u.records.map fun r => (r.name,view.nominal r records[r.name]?)
   let templates := (← readTemplates a.sources.templates).map fun (key,f) =>

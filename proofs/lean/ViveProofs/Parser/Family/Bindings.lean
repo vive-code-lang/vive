@@ -56,12 +56,13 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
-    ∃ ts xs t, Scanned path row lineNum ts ∧
-      Supplied source out.family.parameters (advance (advance {path,tokens:=ts})) xs t ∧
+    ∃ ts name u xs t, Scanned path row lineNum ts ∧
+      Path (advance {path,tokens:=ts}) name u ∧ name.text = out.name ∧
+      Supplied source out.family.parameters u xs t ∧
       t.pos+1 = ts.size ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
-  obtain ⟨ts,scan,t,form,last⟩ := h
-  obtain ⟨xs,chosen,bound⟩ := form.2.2.2.2.bindings known
-  exact ⟨ts,xs,t,scan,chosen,last,bound⟩
+  obtain ⟨ts,scan,t,⟨_,name,u,token_,key,_,_,args⟩,last⟩ := h
+  obtain ⟨xs,chosen,bound⟩ := args.bindings known
+  exact ⟨ts,name,u,xs,t,scan,token_,key,chosen,last,bound⟩
 
 end Declared
 

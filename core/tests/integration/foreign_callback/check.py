@@ -117,10 +117,10 @@ impl Touch for Cell
 fn apply<C>(edit s:C, edit dst:mutbytes)
   Touch.step(edit s, edit dst)?
 
-extern c noescape drive(edit s:Cell, edit dst:mutbytes) = apply_cell via apply(s, dst)
+extern c noescape fn drive(edit s:Cell, edit dst:mutbytes) = apply_cell via apply(s, dst)
 
 """, "must preserve its captured loan descriptor at argument 2")
-    reject("extern c noescape ambient orphan(n:word) = visit", "must bind a scoped callback")
+    reject("extern c noescape ambient fn orphan(n:word) = visit", "must bind a scoped callback")
     effect = """
 private mobile record Hold dispose clobbers_fp c settle value:word
 private consume<T>(take obj:T)

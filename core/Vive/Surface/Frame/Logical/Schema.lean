@@ -14,6 +14,7 @@ structure Schema where
   errors : List Parameter
   added : List Parameter
   failure : List String
+  spawn? : Option Bool
 
 def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : List Parameter)
     (field : FailurePlace) : Option Parameter :=
@@ -29,7 +30,7 @@ def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
   let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
-  ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst⟩
+  ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst,p.spawn?⟩
 
 def Parameter.label (p : Parameter) := if p.inputPath.isEmpty then p.name else ".".intercalate p.inputPath
 
@@ -105,7 +106,7 @@ def frame (s : Schema) : Source.Signature :=
   let entry := s.declared.map (fun p => s.slot p (p.mode == "out")) ++ s.added.map (s.slot · true)
   let inherit := !s.inputs.any (·.mode == "take")
   let kept := if inherit then [] else (s.inputs.filter (·.mode != "take")).map Parameter.name
-  {entry, ok := ⟨inherit, kept ++ s.outputs.map Parameter.name⟩, err := ⟨inherit, kept ++ s.failure⟩}
+  {entry, ok := ⟨inherit, kept ++ s.outputs.map Parameter.name⟩, err := ⟨inherit, kept ++ s.failure⟩, spawn? := s.spawn?}
 
 def inputDefaults? (ps : List Parameter) : Option (List (String × Int)) :=
   let values := ps.filterMap fun p => p.defaultValue?.map (p.name,·)

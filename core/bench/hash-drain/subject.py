@@ -13,7 +13,7 @@ def trace(directory,family,owned,program="trace",*,resize=False):
     map_ = family == "map"
     types = f"<word,{payload}>" if map_ else f"<{payload}>"
     collection = "HashMap" if map_ else "HashSet"
-    operations = {k:family+"_"+name+types for k,name in (("INIT","init"),("LEN","len"),("CAP","capacity_ref"),
+    operations = {k:family+"_"+name+types for k,name in (("INIT","init"),("LEN","len"),("CAP","capacity"),
                   ("DRAIN","drain"),("DLEN","drain_len"),("NEXT","drain_next"),
                   ("CLOSE","drain_close"),("FINISH","drain_finish_empty"),
                   ("RESERVE","reserve"),("FIT","shrink_to_fit"))}

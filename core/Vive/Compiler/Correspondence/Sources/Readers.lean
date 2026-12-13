@@ -16,9 +16,9 @@ open Core
     identities and callback specializations from the defining source. -/
 def Definitions.providers (names : Definitions) (modules : List Source.Module) :
     Result (Std.HashMap String Proc) := do
-  unless modules.any (fun m => m.declarations.any (·.words.head? == some "foreign")) do return {}
+  unless modules.any (fun m => m.declarations.any (·.words.head? == some "extern")) do return {}
   let declared := modules.map fun m =>
-    let declarations := m.declarations.filter fun d => ["foreign","import"].contains (d.words.headD "")
+    let declarations := m.declarations.filter fun d => ["extern","import"].contains (d.words.headD "")
     {m with declarations}
   let (source,_) ← Frontend.packageDeclarations declared modules
   let mut table := {}

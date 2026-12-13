@@ -16,7 +16,7 @@ open Vive.Core (WordTable)
 open Vive.Frontend (locatedLine)
 
 theorem Sound.header (ok : Sound c) : Physical.Tables.HeaderForm (Vive.Source.tokens c.header) c.name c.table.width :=
-  ⟨_,.inr (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
+  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
 
 theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [] := by
   have := List.length_pos_iff.mp ok.nonempty
@@ -28,15 +28,19 @@ theorem Sound.grammar (ok : Sound c) (r : Ebnf.Tables.Rules g) :
   have row : Ebnf.Tables.Row (Vive.Source.tokens (text c.ns)) :=
     ⟨ok.nonempty_row,fun _ m => let ⟨_,entry⟩ := ok.series.member m; Ebnf.Tables.value entry⟩
   have block : Ebnf.Tables.Block g (Vive.Source.tokens c.header) [Vive.Source.tokens (text c.ns)] :=
-    ⟨r.header_iff.mpr (Ebnf.Tables.simple ok.header),by simpa⟩
+    ⟨r.header_iff.mpr ⟨false,_,_,_,[],c.header_tokens ok.name,c.named ok.name,.inl rfl,.inl rfl⟩,by simpa⟩
   simpa [Ebnf.Tables.content,Ebnf.Tables.printed] using block.derives r
 
 def Source (c : Column) (d : Declaration) :=
-  d.header.words = Vive.Source.tokens c.header ∧ ∃ row, d.body = #[row] ∧ row.words = Vive.Source.tokens (text c.ns)
+  d.header.words = Vive.Source.visibleHeader (Vive.Source.tokens c.header) ∧ ∃ row, d.body = #[row] ∧ row.words = Vive.Source.tokens (text c.ns)
 
 theorem Sound.head (h : Sound c) (src : Source c d) :
-    d.header.words = ["private","table",c.name,Physical.Tables.spelling c.table.width] :=
-  src.1.trans (c.header_tokens h.name)
+    d.header.words = ["private","table",c.name,Physical.Tables.spelling c.table.width] := by
+  rw [src.1,c.header_tokens h.name]; rfl
+
+theorem Sound.headerForm (h : Sound c) (src : Source c d) :
+    Physical.Tables.HeaderForm d.header.words c.name c.table.width :=
+  ⟨_,.inr (h.head src),.inl rfl,c.named h.name⟩
 
 theorem Sound.private_ (h : Sound c) (src : Source c d) : d.isPrivate = true := by
   rw [Declaration.isPrivate,h.head src]; rfl
@@ -68,7 +72,7 @@ def Column.proc (c : Column) (path : String) (d : Declaration) :=
 
 theorem Sound.typed (h : Sound c) (src : Source c d) :
     Physical.Tables.Typed path d (c.proc path d) := by
-  refine ⟨c.name,c.table.width,src.1.symm ▸ h.header,c.table.words,h.contents src,?_⟩
+  refine ⟨c.name,c.table.width,h.headerForm src,c.table.words,h.contents src,?_⟩
   rw [h.private_ src]; rfl
 
 theorem Sound.read (h : Sound c) (src : Source c d) :
@@ -79,7 +83,7 @@ theorem Sound.read (h : Sound c) (src : Source c d) :
 theorem Sound.agrees (h : Sound c) (src : Source c d) (typed : Physical.Tables.Typed path d p) :
     p = c.proc path d := by
   obtain ⟨n,w,form,contents⟩ := typed
-  obtain ⟨name,type_⟩ := form.unique (src.1.symm ▸ h.header)
+  obtain ⟨name,type_⟩ := form.unique (h.headerForm src)
   cases name
   cases type_
   have proc := (Physical.Tables.procedure_iff _).mpr contents

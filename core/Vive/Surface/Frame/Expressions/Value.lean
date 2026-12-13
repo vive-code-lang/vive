@@ -172,7 +172,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if let [receiver,method] := t.text.splitOn "." then
       let root ← resolve receiver
       if let some ty ← placeType root then
-        if ty == "mutbytes" && method == "write" then
+        if (← get).calls.writesBytes ty method then
           let #[offset,source] := args | problem t "write expects an offset and a byte view"
           let (pos,src) ← eval.pair offset source
           return ← writeBytes t root pos src dest
@@ -323,6 +323,14 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       if dest == some out then return out
       return ← assignSlot e.site dest out
   match e with
+  | .awaitTask op arg =>
+    let (ticket, result) ← awaitResult op arg
+    emit op.toSite ["unpack",ticket]
+    let some dst := dest | return result
+    if (← get).isScalar ((← placeType result).get!) then
+      return ← eval.value (.name (op.toSite.token result)) dest expected
+    publishResult op.toSite dst result
+    return dst
   | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
   | .propagate _ arg => eval.value arg dest expected true
   | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>
