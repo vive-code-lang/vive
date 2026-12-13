@@ -7,6 +7,16 @@ from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 
 
 class NativeValues(Caller):
+    def test_set_inside_selected_arguments(self):
+        fn = self.export("""fn pair(x y:word) -> left right count:word
+  return x, y, x +% y
+pub fn caller(n:word) -> left right count:word
+  return pair(static for i in [3 8] => word(n in [i
+    8]))?
+""", [WORD])
+        self.assertEqual([observe(fn, n) for n in (0, 3, 8)], [(0, 0, 0), (1, 0, 1), (1, 1, 2)])
+        self.check_framed()
+
     def test_nominal_predicates(self):
         source = """domain Code = u8
 domain Full = 0..=word.max

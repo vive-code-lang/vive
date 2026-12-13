@@ -958,7 +958,8 @@ fn visit edit n, valid -> next
   n +%= 1
   next = n
 fn revise edit x y count, active
-  x y = visit(edit count, each [1 active])?
+  x y = visit(edit count, each
+    [1 active])?
 pub fn caller each:bytes active -> x y count
   let p q:word
   p q = each[0], each [1]

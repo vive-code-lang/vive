@@ -2028,7 +2028,8 @@ fn ready(a b c:Peer):bool
 The test runs from left to right and stops once the answer is known.
 For example, `guard all [rows width] != 0 else empty` branches to `empty`
 as soon as either [row dimension](../core/std/strided_disjoint.vive) is zero.
-Write at least two cells on one line. Each cell is a name, a field
+Separate at least two cells with whitespace. Inside parentheses, the
+column can span lines. Each cell is a name, a field
 or an unsigned integer literal. A field path after the brackets applies
 to each cell. A final `()` calls a method on each receiver, with `?`
 to propagate refusal. Compare the result with an integer literal,

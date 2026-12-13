@@ -2,8 +2,7 @@
 import Vive.Surface.Lexer
 import Vive.Surface.Frame.Family.Private
 
-/-! A finite column of authored values. Its closing bracket and all
-    cells belong to the opening row. -/
+/-! A finite column in a logical statement. Cells keep their authored sites. -/
 namespace Vive.Surface
 
 structure Column where
@@ -20,25 +19,25 @@ def head (t : Token) :=
 
 def member (ts : Array Token) (start i : Nat) : Bool :=
   ts[i]!.text == "." && start < i && Frame.placeName ts[start]!.text &&
-    ts[i+1]?.any (fun t => t.line == ts[i]!.line && Identifier.valid t.text)
+    ts[i+1]?.any (fun t => Identifier.valid t.text)
 
-def separated (ts : Array Token) (i : Nat) : Bool :=
+@[inline] def separated (ts : Array Token) (i : Nat) : Bool :=
   let prev := ts[i-1]!
-  prev.endColumn < ts[i]!.column
+  let item := ts[i]!
+  item.line != prev.line || prev.endColumn < item.column
 
 def cut (ts : Array Token) (start i : Nat) (cells : Array (Array Token)) :=
   if start == i then cells else cells.push (ts.extract start i)
 
-def scan (ts : Array Token) (line start i : Nat) (cells : Array (Array Token)) : Option Column :=
+def scan (ts : Array Token) (start i : Nat) (cells : Array (Array Token)) : Option Column :=
   if h : i < ts.size then
     let t := ts[i]
-    if t.line != line then none
-    else if member ts start i then scan ts line start (i+2) cells
+    if member ts start i then scan ts start (i+2) cells
     else if t.text == "]" then
       let final := cut ts start i cells
       if final.size ≥ 2 then some ⟨final,i+1⟩ else none
     else if head t && (start == i || separated ts i) then
-      scan ts line i (i+1) (cut ts start i cells)
+      scan ts i (i+1) (cut ts start i cells)
     else none
   else none
 termination_by ts.size-i
@@ -48,7 +47,7 @@ termination_by ts.size-i
 def read? (ts : Array Token) (opening : Nat) : Option Column := do
   let t ← ts[opening]?
   guard (t.text == "[")
-  scan ts t.line (opening+1) (opening+1) #[]
+  scan ts (opening+1) (opening+1) #[]
 
 end Column
 end Vive.Surface

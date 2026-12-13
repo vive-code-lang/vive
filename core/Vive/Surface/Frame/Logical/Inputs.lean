@@ -27,7 +27,7 @@ private def cellPart (word : String) :=
 def seam (ts : Array Token) (i : Nat) :=
   let t := ts[i]!
   let prev := ts[i-1]!
-  (t.line != prev.line || Column.separated ts i) && cellPart t.text && cellPart prev.text
+  Column.separated ts i && cellPart t.text && cellPart prev.text
 
 /-- Inspect only possible gaps in calls and results. A single marked
     operand ending at a separator needs no expansion. -/

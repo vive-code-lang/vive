@@ -1543,14 +1543,14 @@ Within a multiple assignment or binding, a single expression can use
 `each [a b]` to supply one operand per destination. For example,
 `x y := f32.from_bits(each [a b])?` expands to
 `x y := f32.from_bits(a)?, f32.from_bits(b)?`. The cells are unsigned
-integer literals or names with optional field selectors. Write the marker
-and its bracketed cells on one line with a space before `[` and between
-cells. Each column has as many cells as there are destinations. Multiple
-columns pair their cells by position. The ordinary tuple rules govern
+integer literals or names with optional field selectors. Whitespace separates
+the marker from `[` and each cell from the next. Inside parentheses,
+columns and membership sets can span lines. Each column has as many cells
+as there are destinations. Multiple columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.
 
 `all [a b c]` and `any [a b c]` test cells of a column from left
-to right. A space separates the keyword from the column. A shared
+to right. Whitespace separates the keyword from the column. A shared
 field path and comparison apply to every cell. For instance,
 `all [a b c].state == Link::Ready` tests whether all three links are ready.
 The path can end with a receiver call taking no explicit arguments,
@@ -4051,7 +4051,7 @@ logical-results = logical-result, { ",", logical-result } ;
 logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
 (* Set members must reduce to integer constants. *)
 logical-set-member = logical-bound ;
-(* A flat list uses a gap between each pair of cells on the same row. *)
+(* A flat list uses whitespace between successive cells. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | [ catalog-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
@@ -4069,8 +4069,7 @@ frame-value-arguments = static-elements | frame-value-argument, { ",", frame-val
    change or compound operand still uses a comma. An access mode
    applies to the following group of places, including quoted names
    and places private to an expanded fragment. *)
-(* A finite operand column has at least two cells on one row,
-   with a gap before each successive head. *)
+(* A finite operand column has at least two cells separated by whitespace. *)
 finite-name = CORE-NAME, { ".", CORE-NAME } ;
 finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;

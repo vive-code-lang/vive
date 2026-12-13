@@ -10,9 +10,9 @@ namespace Vive.Surface.Frame
 private def eachColumn? (ts : Array Token) (i : Nat) : Option Surface.Column := do
   let t ← ts[i]?
   guard (t.text == "each" && (i == 0 || ![".","::"].contains ts[i-1]!.text))
-  let bracket ← ts[i+1]?
-  guard (bracket.line == t.line && Surface.Column.separated ts (i+1))
-  Surface.Column.read? ts (i+1)
+  let col ← Surface.Column.read? ts (i+1)
+  guard (Surface.Column.separated ts (i+1))
+  return col
 
 /-- In a multi-place assignment, `each [x y]` supplies one source
     cell per destination. Replay the ordinary operand parser with the
