@@ -53,20 +53,16 @@ theorem receiver_site {i : Index} (hit : (i.methodUses units file).methodSites[p
       · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
           line,Array.mem_toList.mp hl,receiver_call resolved⟩
 
-@[local simp] private theorem frame_sites (i : Index) : (i.frames ps).methodSites = i.methodSites :=
+@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).methodSites = i.methodSites :=
   congrArg Prod.snd (State.frames_entries i)
 
 /-- Package indexing keeps the call's source module and its path within
     the package selected for this document. -/
 theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]? = some s) :
     ∃ i, i.doc = doc ∧ Lowered i a.modules
-      (spec.request.identity ++ "/" ++ doc.path.drop (spec.request.directory.length+1)) p s := by
-  let disk := doc.path.drop (spec.request.directory.length+1)
-  have same : (Project.index doc spec img deps a).methodSites =
-      (Project.frameIndex doc spec img deps a disk).methodSites :=
-    congrArg Prod.snd (State.image_inspection doc)
-  obtain ⟨idx,ps,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) (disk := disk) doc
-  rw [same,done_,frame_sites] at hit
+      (Project.documentKey spec.request doc.path) p s := by
+  obtain ⟨idx,ps,prefixes,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
+  rw [done_,frame_sites] at hit
   rcases receiver_site hit with old | source
   · have empty : (Project.privateHeaders idx img).methodSites = {} := congrArg Prod.snd start
     simp [empty] at old
@@ -96,7 +92,7 @@ theorem physical_receiver (run : Returned (Vive.Editor.physical doc files librar
   simp only [proceed] at run
   obtain ⟨calls,_,_,run⟩ := then_.mp run
   repeat' first
-    | cases (given.mp run).1; simp only [frame_sites,type_sites,header_sites] at hit
+    | rw [←(given.mp run).1] at hit; simp only [frame_sites,type_sites,header_sites] at hit
     | split at run
   all_goals try simp at hit
   all_goals

@@ -58,14 +58,14 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
     (forIn xs start f).run.1.doc = start.1.doc :=
   fixed (fun s => s.1.doc) stay xs start
 
-@[simp] theorem frames_entries (idx : Index) : entries (idx.frames procs) = entries idx := by
+@[simp] theorem frames_entries (idx : Index) : entries (idx.frames procs prefixes) = entries idx := by
   unfold Index.frames; index_loops
   apply fixed (fun x : MProd _ Index => entries x.2)
   rintro ⟨p,s⟩ ⟨bounds,i⟩
   simp only [Id.run]
   split <;> first | rfl | exact slots_entries ..
 
-@[simp] theorem frames_anchors (idx : Index) : anchors (idx.frames procs) = anchors idx :=
+@[simp] theorem frames_anchors (idx : Index) : anchors (idx.frames procs prefixes) = anchors idx :=
   congrArg Prod.fst (frames_entries idx)
 
 @[simp] theorem types_entries (idx : Index) : entries (idx.frameTypes docs units rs origin) = entries idx := by
@@ -93,7 +93,7 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
 @[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds lookup).doc = idx.doc :=
   congrArg Anchors.doc (slots_anchors idx)
 
-@[simp] theorem frames (idx : Index) : (idx.frames procs).doc = idx.doc :=
+@[simp] theorem frames (idx : Index) : (idx.frames procs prefixes).doc = idx.doc :=
   congrArg Anchors.doc (frames_anchors idx)
 
 @[simp] theorem types (idx : Index) : (idx.frameTypes docs units rs origin).doc = idx.doc :=

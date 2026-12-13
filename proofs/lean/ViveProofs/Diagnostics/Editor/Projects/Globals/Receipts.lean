@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Origin
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Client
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Catalog
 import ViveProofs.Diagnostics.Editor.Navigation.Headers.Letters
 
 /-! Definition targets in client replies originate in the actual package symbols and captured files. -/
@@ -27,7 +28,6 @@ theorem Registration.document {key : String} (h : Registration r a docs key sym)
     ∃ (k : String) (d : Document) (site : Token × Token), docs[k]? = some d ∧ Letters sym.name site ∧ sym.location = some (d.atSpan site) := by
   cases h with
   | physical_ _ _ read hdr => obtain ⟨t,origin⟩ := hdr.document;exact ⟨_,_,t,read,origin⟩
-  | logical _ _ doc _ => exact ⟨_,_,_,doc,Navigation.Headers.declared ..,rfl⟩
 
 /-- The symbol's actual document was read with overlay precedence in
     the installed image, including when the old parsed document was
@@ -39,7 +39,18 @@ theorem installed {k : String} (b : Built producer img a) (found : img.symbols[k
   obtain ⟨key,d,t,seen,label,site⟩ := src.document
   exact ⟨_,_,_,seen,label,site,b.files_read.2 key d seen⟩
 
-theorem from_source (started : Started initial_) (history : State.Transcript input out (State.fresh provider initial_) false u xs res v)
+def Target {f : OpenFile} (o : Owner p f) (key : String) (loc : Lean.Lsp.Location) : Prop :=
+  ∃ m ∈ o.image.unit.members, ∃ sym, Own f.index.doc o.image m.signature key sym ∧
+    ∃ k doc site, o.image.docs[k]? = some doc ∧ Letters sym.name site ∧ loc = doc.atSpan site ∧
+      Nonempty (Read (request o.publisher o.build.deps) o.source.paths o.build.files k doc)
+
+theorem Owner.origin {f : OpenFile} (o : Owner p f) (hit : o.target k = some loc) : Target o k loc := by
+  obtain ⟨sym,found,site⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨m,mem,own_⟩ := supplied found
+  obtain ⟨key,doc,t,read,authored,place,captured⟩ := installed o.build own_.catalog
+  exact ⟨m,mem,sym,own_,key,doc,t,read,authored,Option.some.inj (site.symm.trans place),captured⟩
+
+theorem from_source (started : Reviewed initial_) (history : State.Transcript input out (State.fresh provider initial_) false u xs res v)
     (member : x ∈ xs) (msg : x.message = .request rid Navigation.method params)
     (who : Navigation.Requested x.server (toJson params) f pos) (ref : Reference f.index pos k) :
     ∃ run : Navigation.Issued f.index.doc.path f, ∀ (project : Project) (idx : Index), run.reviewer.project = some project →

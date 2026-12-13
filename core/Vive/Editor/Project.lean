@@ -222,7 +222,7 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
 
 /-- Completion and navigation use the same exact names as the file reader.
     A dependency may supply a definition site or only an archived signature. -/
-private def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
+def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     (scope : Option FileScope) (calls : Surface.Frame.Callables)
     (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.State.Project
 
-/-! Definition locations survive the addition of physical body scopes, slots and checked scalar locals. -/
+/-! Definition locations survive the addition of procedure and slot scopes. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -11,11 +11,6 @@ open Vive.Editor
 def focus (i : Index) (n : String) := (i.globals[n]?).bind (·.location)
 
 @[simp] theorem slots (i : Index) : focus (i.frameSlots p bounds lookup) n = focus i n := by simp [focus]
-
-@[simp] theorem locals (i : Index) : focus (i.scalarLocals fs) n = focus i n := by simp [focus]
-
-@[simp] theorem body (i : Index) : focus (i.noteBody raw) n = focus i n := by
-  unfold Index.noteBody; repeat' first | rfl | split
 
 theorem add (i : Index) (sel : k = n → sym.location = focus i n) : focus (i.add k sym) n = focus i n := by
   unfold focus at *
@@ -41,7 +36,7 @@ private theorem step (i : MProd Lean.Lsp.Range Index) : (ForInStep.yield i).valu
 
 /-- Assigning body bounds and indexing frame-local slots leaves the
     location of every global definition intact. -/
-theorem frames (i : Index) : focus (i.frames ps) n = focus i n := by
+theorem frames (i : Index) : focus (i.frames ps prefixes) n = focus i n := by
   unfold Index.frames
   index_loops
   change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range Index)).run.2 n = _
