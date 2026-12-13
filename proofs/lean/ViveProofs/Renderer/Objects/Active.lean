@@ -19,7 +19,7 @@ private theorem plainAllowed : plain ctx (.step op y n) b → atomic op := by
 
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : atomic op := by
   cases rule with
-  | load | object | integer | move => rfl
+  | load | object | integer | move | decided => rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
   | plain h => exact plainAllowed h
 

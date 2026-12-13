@@ -1109,6 +1109,14 @@ stages a C `bool`. The public result pointer designates a `uint64_t`.
 [`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
 gives the stored value on success, either zero or one.
 
+For an [indexed record update](../tests/integration/object_views/access.vive),
+try `./vive coverage core/tests/integration/object_views/access.vive cut_store`.
+The C worker jumps past a word overflow test because the increment
+starts from a 16-bit value. The [branch proof](../../proofs/lean/ViveProofs/Renderer/Words/Step.lean)
+gives that destination on every visit. The [object worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.lean)
+rules out all incoming edges to the omitted refusal label. The packed
+write still checks that the sum fits in the field.
+
 `renderedObjects`, the callback reports and the synchronization reports
 can include a `stage` field. `export` means the public C translation
 unit. `lowering` means worker code rendered before public export.

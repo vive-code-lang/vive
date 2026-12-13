@@ -53,7 +53,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'field_choice', 'sourceOwnership')
     prove(SOURCE, 'field_suffix', 'sourceOwnership')
     prove(SOURCE, 'cut_update', 'sourceOwnership')
-    prove(SOURCE, 'cut_store', 'sourceOwnership')
+    prove(SOURCE, 'cut_store', 'sourceOwnership', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'window_fields', 'sourceOwnership')
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
     prove(SOURCE, 'cut_width', 'sourceOwnership')

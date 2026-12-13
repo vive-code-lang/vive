@@ -129,18 +129,22 @@ def Site (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :
   ∃ ins stmt, f.proc.code[pc]? = some ins ∧ C.Objects.Group.lookup f.worker (C.label pc) = some stmt ∧
     Rule root all f pc ins stmt
 
+/-- Refusal can end live loans before it leaves the worker. -/
+def refusalEdge (ins : Instr) :=
+  ins matches .ret false | .step (.endLoans ..) ..
+
 def Landing (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
-  Site root all f pc ∨ f.proc.code[pc]? = some (.ret false) ∧ ∃ plan : ViewC.Group.AccessPlan p root f.proc, excluded plan pc
+  Site root all f pc ∨ f.proc.code[pc]?.any refusalEdge ∧ ∃ plan : ViewC.Group.AccessPlan p root f.proc, excluded plan pc
 
 private def check (frame : Frame root all f) (pc : Nat) : Result (PLift (Landing root all f pc)) :=
   match a : f.proc.code[pc]?, b : C.Objects.Group.lookup f.worker (C.label pc) with
   | some i,some stmt => do
     let rule ← (certify frame pc i stmt).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
     return ⟨.inl ⟨i,stmt,a,b,rule.down⟩⟩
-  | some (.ret false),none =>
-    if h : excluded frame.plan pc then .ok ⟨.inr ⟨a,frame.plan,h⟩⟩
-    else .error s!"{f.key.1}:{pc}: missing reachable refusal"
-  | _,_ => .error s!"{f.key.1}:{pc}: unrecognized or missing block"
+  | _,_ =>
+    if h : f.proc.code[pc]?.any refusalEdge ∧ excluded frame.plan pc then
+      .ok ⟨.inr ⟨h.1,frame.plan,h.2⟩⟩
+    else .error s!"{f.key.1}:{pc}: unrecognized or missing block"
 
 private def livePositions (bits : Array Bool) :=
   Analysis.Indexed.filterMapArray bits fun pc live => if live then some pc else none
@@ -199,10 +203,10 @@ abbrev Image.scope := im.context im.top
 theorem Image.named : p.findProc? root = some im.proc := by simpa [im.key] using im.top.found
 theorem Image.parsed : C.Objects.Machine.parse u sym = some im.worker := by simpa [im.key] using im.top.parsed
 
-theorem Image.site {pc : Nat} (member : f ∈ im.all) (visited : ProcFlow.Visited f.proc.code pc) (site : f.proc.code[pc]? = some ins) (required : ins ≠ .ret false) :
+theorem Image.site {pc : Nat} (member : f ∈ im.all) (visited : ProcFlow.Visited f.proc.code pc) (site : f.proc.code[pc]? = some ins) (required : ¬ refusalEdge ins) :
     ∃ b, C.Objects.Group.lookup f.worker (C.label pc) = some b ∧ Rule root im.all f pc ins b := by
   rcases im.checked f member pc visited with ⟨_,b,read,where_,rule⟩ | ⟨no,_⟩
-  case inr => exact (required (Option.some.inj (site.symm.trans no))).elim
+  case inr => exact (required (by simpa [site] using no)).elim
   cases Option.some.inj (site.symm.trans read)
   exact ⟨b,where_,rule⟩
 

@@ -92,17 +92,29 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
   | entry => exact never.1 rfl
   | jump _ ins => exact predecessor never ins rfl
   | op prior ins ran =>
-    obtain ⟨yes,no⟩ := predecessor never ins
+    rcases predecessor never ins with ⟨yes,no⟩ | chosen
+    case inr =>
+      simp only [Option.any] at chosen
+      split at chosen <;> try contradiction
+      rename_i dst edge
+      unfold decided? at edge
+      split at edge <;> try contradiction
+      subst_vars
+      obtain ⟨x,left,more⟩ := Result.bind_ok ran
+      obtain ⟨v,right,done_⟩ := Result.bind_ok more
+      cases done_
+      have same := Renderer.Words.decided_edge plan.stored prior.toRaw edge left right
+      simp [same] at chosen
     rcases no with no | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
       (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran backed
     simp [good] at yes
   | windowRefused prior ins _ =>
-    obtain ⟨_,no⟩ := predecessor never ins
+    obtain ⟨_,no⟩ := (predecessor never ins).resolve_right (by simp [decided?])
     exact no.elim (fun h => h rfl) (fun h => Bool.noConfusion h.1)
   | call prior ins _ _ _ _ =>
-    obtain ⟨yes,no⟩ := predecessor never ins
+    obtain ⟨yes,no⟩ := (predecessor never ins).resolve_right (by simp [decided?])
     rcases no with h | h
     · split at yes <;> simp_all
     · exact Bool.noConfusion h.1

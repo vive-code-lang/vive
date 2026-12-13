@@ -2,6 +2,7 @@
 import Vive.Core.Native.ObjectC.Machine.Scope
 import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Packed
+import Vive.Core.Native.ScalarC.Words
 
 namespace Vive.Core.Native.ObjectC.Group
 open ObjectC.Machine (Scope)
@@ -36,16 +37,19 @@ abbrev permitted (plan : AccessPlan p root q) (ctx : Scope) (pc : Nat) (t : C.Vi
 abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
   (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
+def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Nat
+  | .cmp f x z => ScalarC.Workers.decided plan.stored pc f x z y n
+  | _ => none
+
 def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
-  | .step op y n => y ≠ dst ∧ (n ≠ dst ∨ ensured plan pc op)
+  | .step op y n => (y ≠ dst ∧ (n ≠ dst ∨ ensured plan pc op)) ∨ (decided? plan pc y n op).any (· != dst)
   | .jump l => l ≠ dst
   | .fault | .ret _ => True
 
 instance : Decidable (avoids plan dst pc ins) := by unfold avoids; split <;> infer_instance
 
-/-- Every possible predecessor of the omitted destination is a
-    refusal from a byte operation whose checks always pass at that
-    position. The emitted worker may therefore omit its label. -/
+/-- A destination can lose its label if every incoming edge is
+    excluded by a checked packed access or a decided comparison. -/
 abbrev excluded (plan : AccessPlan p root q) (dst : Nat) :=
   dst ≠ 0 ∧ ∀ row ∈ q.code.toList.zipIdx, avoids plan dst row.2 row.1
 

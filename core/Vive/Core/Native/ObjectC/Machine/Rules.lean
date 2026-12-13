@@ -60,6 +60,8 @@ inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Pr
       Rule q pc s (.step (.move src dst) y n) (.assign q' (.load (.outer p)) (C.label y))
   | integer (ok : Integral s op x z d (C.label y) (C.label n) b) : Rule q pc s (.step (.scalar d (.integer op x z)) y n) b
   | plain (ok : plain s i b) : Rule q pc s i b
+  | decided (plan : ScalarC.Workers.Bounds q) (edge : ScalarC.Workers.decided plan pc f x z y n = some target) :
+      Rule q pc s (.step (.cmp f x z) y n) (.jump (C.label target))
   | compute (w : Write op) (place : s.address w.dst = some p) (expr : Rendered q pc s.words s.words w.formula x) :
       Rule q pc s (.step op y n) (.assign p x (C.label y))
   | load (plan : GapPlan.Plan q) (bound : plan.proves (.indexed pc src arg 1)) (layout : byte s dst src arg y t) :
@@ -78,6 +80,10 @@ private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (
     if h : s.home src = some p ∧ s.home dst = some d ∧ s.cell k src ∧ s.cell k dst ∧ C.label y = next then
       return ⟨h.2.2.2.2 ▸ Rule.move h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
     none
+  | .step (.cmp f x z) y n,.jump label =>
+    match edge : ScalarC.Workers.decided a.bounds pc f x z y n with
+    | some target => if eq : C.label target = label then some ⟨eq ▸ Rule.decided a.bounds edge⟩ else none
+    | none => none
   | .step (.scalar d (.integer op x z)) y n,block => do
     let proof ← integral s op x z d (C.label y) (C.label n) block
     return ⟨Rule.integer proof.down⟩

@@ -199,7 +199,10 @@ In [`cut_update`](access.vive), `+%=` stores 0 over the typed 255.
 The range opens once. An invalid index prevents the old value read,
 so the right side never runs. [`cut_store`](access.vive) writes
 a typed cell before updating a big-endian field. A short field window
-leaves the earlier cell write visible.
+leaves the earlier cell write visible. Its C worker omits the word
+overflow check after reading the 16-bit field. The [worker proof](../../../../proofs/lean/ViveProofs/Renderer/Objects/Step.lean)
+recovers that branch’s destination. The stored value still has to fit
+in 16 bits.
 
 In [`window_fields`](access.vive), `packets[lo..hi][row].tags[..1]`
 lends a byte from row `lo + row`. The next call edits a suffix

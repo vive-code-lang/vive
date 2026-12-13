@@ -28,7 +28,9 @@ private def parsePlain : Tokens → Option Block
   | tokens => do
     if let some (b,[]) := Views.Transfer.parseWith Block.byte tokens then return b
     if let some (t,[]) := Views.Packed.parse tokens then return .packed t
-    let (f,[]) ← Scalar.Parser.fragment tokens | none
+    let (f,rest) ← Scalar.Parser.fragment tokens
+    -- A refused loan can lose its label and leave unreachable jumps.
+    guard (Scalar.TokenReader.many Scalar.Parser.jump rest).2.isEmpty
     match f with
     | ⟨[],[],label⟩ => return .jump label
     | ⟨[],[.assign (.outer p) x],label⟩ => return .assign p x label

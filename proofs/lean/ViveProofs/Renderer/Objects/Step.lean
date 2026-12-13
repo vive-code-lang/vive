@@ -43,6 +43,14 @@ theorem transfer (h : Match ctx base m s c) (trace : Reference.History p policy 
     simp [Block.eval,loaded,C.Objects.Machine.put,Scope.typeAt write to_,cv,h.set to_]
   | integer spec => exact integer h spec src
   | plain spec => exact plainStep h spec src
+  | @decided f a z yes no target plan edge =>
+    obtain ⟨x,left,more⟩ := Result.bind_ok src
+    obtain ⟨v,right,done_⟩ := Result.bind_ok more
+    cases done_
+    have same := Words.decided_edge plan trace.toRaw edge left right
+    subst target
+    refine ⟨c,?_,h,id,.same⟩
+    cases f.eval x v <;> rfl
   | load plan bound layout => exact byteLoad trace plan bound layout h src
   | object ok format found => exact h.object ok format found src
   | compute w place expr =>

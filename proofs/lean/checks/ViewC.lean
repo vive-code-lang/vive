@@ -423,12 +423,22 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  -- A padded record still takes the ordered path after opening a slice.
-  let name := "copy_frames"
-  let graph ← IO.ofExcept (Objects.specialize r input name)
-  let worker ← IO.ofExcept (r.prepare graph name)
-  let raw ← IO.ofExcept (r.emit input name)
-  let _ ← IO.ofExcept (ObjectExports.readArtifact graph worker.lowering name r.symbol (.ok raw))
+  -- A padded copy and a folded overflow check use the object worker.
+  for name in ["copy_frames","cut_store"] do
+    let graph ← IO.ofExcept (Objects.specialize r input name)
+    let worker ← IO.ofExcept (r.prepare graph name)
+    let raw ← IO.ofExcept (r.emit input name)
+    let read := ObjectExports.readArtifact graph worker.lowering name r.symbol
+    discard <| IO.ofExcept (read (.ok raw))
+    if name == "cut_store" then
+      let some q := graph.findProc? name | throwError "missing cut_store"
+      let mut definitions := raw.unit.definitions
+      for ins in q.code, pc in [:q.code.size] do
+        let .step (.cmp ..) yes _ := ins | continue
+        let label := Vive.C.label pc
+        definitions := definitions.map (·.replace s!"{label}: goto {Vive.C.label yes};" s!"{label}: goto {label};")
+      if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+        throwError "accepted a loop in place of a folded comparison"
   for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8)] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
