@@ -59,8 +59,7 @@ def check(sanitize):
                 assert ref == {"status": "ok" if ok else "err", "result": h if ok else None}, (n, salt, deny, ref)
                 refs += 1
         generic = tmp / "inferred.vive"
-        generic.write_text("proc hash_one<T> in key:ref<T> result?:word ok key result err key\n"
-                           "  ref.hash result key\n  return ok\nend\n")
+        generic.write_text("pub fn hash_one<T> key:&T -> result:word\n  ref.hash result key\n")
         interface = json.loads(subprocess.check_output([BIN / "declarations", generic]))
         assert interface["procedures"][0]["keyParams"] == ["T"]
     print(f"{len(cases)} nested hash, live-loan and allocation histories, {refs} reference checks, "
