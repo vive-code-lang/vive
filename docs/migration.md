@@ -82,6 +82,7 @@ derive `copy` or `forget`.
 
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
+| [A pair of braces opened a local scope](../tests/migration/braced.vive491) | Indent the body under `scope`. Inner names and cleanup actions end there. Writes to outer places survive. |
 | [A block used indentation and braces](../tests/migration/conditions.vive491) | Keep the indentation. The patch removes matching block delimiters from observed branches and local functions. Interpolation such as `empty{suffix}` keeps its braces. |
 | Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
 | Mixed package calls | A shared declaration keeps its nominal parameter and result types. When a physical body implements a mapped variant, a private helper retains the original slots and `match try` constructs the declared tag and payload on each exit. For a physical call of a value body, a helper converts between the slot and value types. Review any changed frame that is also a native export. |

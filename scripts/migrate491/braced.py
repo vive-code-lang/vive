@@ -1,12 +1,13 @@
 """Keep draft frame operands and their nested edits while changing block layout."""
 import re
 from itertools import groupby
+from textwrap import indent
 
 from . import interfaces
 
 
 def indented(src):
-    """Drop a redundant pair around an observed indented statement group."""
+    """Project observed block delimiters onto indentation and lexical scopes."""
     ends = {pos for pos, _ in src.trace("block_end")}
     if not ends:
         return
@@ -20,12 +21,23 @@ def indented(src):
             if t.start not in ends:
                 continue
             opening = ts[j]
-            if not j or ts[j - 1].line != opening.line or ts[j + 1].line == opening.line:
+            if ts[j + 1].line == opening.line:
                 continue
-            start = ts[j - 1].end
-            if src.text[start:opening.start].strip():
-                start = opening.start
-            src.replace(start, opening.end, "")
+            if j and ts[j - 1].line == opening.line:
+                start = ts[j - 1].end
+                if src.text[start:opening.start].strip():
+                    start = opening.start
+                src.replace(start, opening.end, "")
+            elif j + 1 == i:
+                src.replace(opening.start, opening.end, "_ := 0")
+            else:
+                # The draft aligned an anonymous block's body with its opener.
+                begin, end = src.offset(opening.line + 1), src.offset(t.line)
+
+                def scope(render, marker=opening.end, begin=begin, end=end):
+                    return "scope" + render(marker, begin) + indent(render(begin, end), "  ")
+
+                src.replace(opening.start, end, scope)
             start = src.offset(t.line)
             end = src.text.find("\n", t.end) + 1 or len(src.text)
             if src.text[start:end].strip() == "}":
@@ -128,6 +140,8 @@ def _layout(render, ts, header, vacant, interface):
             continue
         flush(t.start)
         if t.text == "{":
+            if depth and ts[i - 1].text in (";", "{", "}"):
+                emit("scope")
             if ([s.text for s in ts[i + 1:i + 4]] == ["}", "else", "{"]
                     and re.fullmatch(r"\s*}\s*else\s*", render(t.end, ts[i + 3].start))):
                 test = lines[-1].lstrip()
