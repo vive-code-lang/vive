@@ -243,32 +243,15 @@ def templateIndex (available : FamilyMap) : TemplateIndex :=
   available.fold (fun byName _ defs =>
     defs.fold (fun idx n d => idx.insert n (d :: idx.getD n [])) byName) {}
 
-private def exportedTemplates (imports : Reachable.Imports) (published : Thunk PublicImports)
-    (candidates : Thunk TemplateIndex) (file : String) : Surface.Frame.PublishedTemplates :=
-  let deps := imports.getD file []
+def Files.publishedTemplates (files : Files) (available : FamilyMap)
+    (published := Thunk.mk fun _ => files.publicImports)
+    (candidates := Thunk.mk fun _ => templateIndex available) (file : String) : Surface.Frame.PublishedTemplates :=
+  let deps := files.dependencies.getD file []
   {candidates,visible := fun origin => origin != file && published.get.reexports deps origin}
-
-/-- Share the candidate index and each lazy defining scope across all importing
-    files. A policy at a family header can refer to a later declaration. -/
-def Files.templateProviders (files : Files) (templates : Surface.Frame.DeclarationFamilies) (available : FamilyMap)
-    (published : Thunk PublicImports := Thunk.mk fun _ => files.publicImports)
-    (candidates := Thunk.mk fun _ => templateIndex available)
-    (scopes := Thunk.mk fun _ => available.map fun file defs => Thunk.mk fun _ =>
-      let exports := exportedTemplates files.dependencies published candidates file
-      let scope : Surface.Frame.TemplateScope := ⟨files.directFamilies available file templates,exports⟩
-      scope.extend defs) : String → Surface.Frame.PublishedTemplates :=
-  let definitionMode? := fun (f : Surface.Frame.DeclarationFamily) => do
-    let scope ← scopes.get[f.file]?
-    f.definitionMode? scope.get
-  fun file => {exportedTemplates files.dependencies published candidates file with definitionMode?}
-
-abbrev Files.publishedTemplates (files : Files) (available : FamilyMap)
-    (published : Thunk PublicImports := Thunk.mk fun _ => files.publicImports) :=
-  files.templateProviders {} available published
 
 def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
     (templates : Surface.Frame.DeclarationFamilies := {})
-    (published := files.templateProviders templates available) : Surface.Frame.TemplateScope :=
+    (published := files.publishedTemplates available) : Surface.Frame.TemplateScope :=
   ⟨files.directFamilies available file templates, published file⟩
 
 end Vive.Source

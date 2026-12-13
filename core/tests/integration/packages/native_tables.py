@@ -21,7 +21,8 @@ procedures = ["Queries::*", "tint"]
 inline = true
 """)
     (project / "colors.vive").write_text("""imports levels
-defaults word wrapping
+places: word
+arithmetic wrapping
 codes Queries = shade alternate
 struct Swatch bits:word[2] value:u8
 fn palette_row i -> :Swatch
@@ -86,7 +87,8 @@ convert = "vive_convert"
     # Shrinking the domain makes ordinal 33 succeed through the ordinary
     # provider, followed by refusal at 34 after exactly 31 final stores.
     for step, extent in enumerate((37, 33, 37)):
-        (project / "lookup.vive").write_text(f"""defaults word wrapping
+        (project / "lookup.vive").write_text(f"""places: word
+arithmetic wrapping
 private coefficient key -> :u8
   tabulate {extent}
   if key == {extent + 1} fail
@@ -139,7 +141,8 @@ edge_pair = "vive_edge_pair"
 separate = ["geometry.vive#origin"]
 """)
     (project / "regions.vive").write_text("""imports geometry
-defaults word wrapping
+places: word
+arithmetic wrapping
 struct Region point:Point edges:u8[2] first:i64
 
 private fn edge_row(index:word): u8[2]
@@ -169,7 +172,8 @@ fn edge_pair left right column:word -> :u8
 
     geometry = project / "geometry.vive"
     for shift in (8, 4):
-        geometry.write_text(f"""defaults word wrapping
+        geometry.write_text(f"""places: word
+arithmetic wrapping
 codes Tile = Center Left Right Top Bottom
 struct Point x y:i16
 

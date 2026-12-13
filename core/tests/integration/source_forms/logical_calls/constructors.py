@@ -47,7 +47,8 @@ fn caller(value) -> a b c
         self.check_framed()
 
     def test_defaults_after_input_groups(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 signature X x
 signature Y y
 struct Triple x y:word fee:word=3
@@ -68,7 +69,8 @@ fn caller ..left:X ..right:Y fee -> a b c
     def test_field_initializers(self):
         (self.work / "width.vive").write_text("private record Width open in caller.vive x y:u8=7 derive copy forget\n")
         fn = self.export("""imports width
-defaults word wrapping
+places: word
+arithmetic wrapping
 type Narrow<T> = i8
 struct Packet<T>
   delta:Narrow<T> = -0x2_f
@@ -429,7 +431,8 @@ fn caller(x) -> a b c
         self.check_framed()
 
     def test_unit_update(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 private fn down(edit n)
   n--
 

@@ -61,7 +61,7 @@ def control (row : Substring) := (control? row).isSome
   (after row first).any fun tail =>
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
 
-def applies (row : Substring) := starts row "instantiate" || pair row "defaults" ".."
+def applies (row : Substring) := starts row "instantiate"
 
 def head (row : Substring) := (Source.RowHead.after? row "pub").getD row
 

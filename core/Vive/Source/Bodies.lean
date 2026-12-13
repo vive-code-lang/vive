@@ -154,8 +154,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let qualifier ← namespacePrefix ctx.path row.number row.slice
     return ({state with qualifier},{})
   | some .places =>
-    let (defaults,mode) ← Surface.Frame.Logical.readPlaceSettings ctx.path row.number row.slice.toString state.defaults
-    return ({state with defaults, arithmetic := mode.getD state.arithmetic},{})
+    let defaults ← Surface.Frame.Logical.placeTypes ctx.path row.number row.slice.toString state.defaults
+    return ({state with defaults},{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 

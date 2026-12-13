@@ -1,0 +1,18 @@
+--- a/core/Vive/Surface/Frame/Family/Named.lean
++++ b/core/Vive/Surface/Frame/Family/Named.lean
+@@ -59,7 +59,14 @@
+   let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
+   if family.statements != statements then syntaxError name "template used in the wrong context"
+   let args ← operands family.parameters origin policy
+-  return bound name.text family args origin (← callMode policy family args) families
++  let start ← peek
++  let mode ← callMode policy family args
++  if let some m := mode then
++    let col := if start.text == "<eof>" then 0 else start.column
++    let site := Lean.Json.arr #[Lean.toJson name.line, Lean.toJson col, Lean.toJson m.text]
++    let path := (← get).path
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "policies", Lean.toJson path, site]).compress)
++  return bound name.text family args origin mode families
+ 
+ def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
+   readLine (call families statements) path line number
