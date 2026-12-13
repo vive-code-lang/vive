@@ -128,6 +128,13 @@ private def receiverAliases (units declarations published : ExportIndex)
       inherent := (inherent.insert key members).insert target members
     return {src with inherent}
 
+/-- Reuse an owner's scope across the source files of a manifest unit. -/
+def siblingScopes {α : Type} (owners : Symbols) (view : String → α) : Analysis.NameIndex α :=
+  if owners.isEmpty then ⟨view⟩ else
+  let cache := owners.fold (init := ({} : Std.DHashMap String fun n => {v // v = view n})) fun seen _ n =>
+    if seen.contains n then seen else seen.insert n ⟨view n,rfl⟩
+  ⟨fun n => match cache.get? n with | some hit => hit.val | none => view n⟩
+
 /-- Concatenate published declarations of sibling files before resolving
     re-exports. Private interface members are visible only to siblings. -/
 def Files.bindExports (files : Files) (declarations published : ExportIndex)
@@ -159,6 +166,10 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   let base := units
   units := files.importPlan.publish units
   units := complete.elim units (receiverAliases units declarations published)
+  let scopes := siblingScopes files.owners fun owner =>
+    let public_ := units.getD owner {}
+    let shared := (base.getD owner {}).merge (internal.getD owner {})
+    (public_,shared,public_.merge shared)
   let mut names := {}
   let mut exports := {}
   let mut moduleExports := files.moduleExports
@@ -168,11 +179,10 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   let entryTypes := entry.elim {} fun path => (declarations.getD path {}).nominals
   for (file,src) in files.texts do
     let owner := files.owner file
-    let public_ := units.getD owner {}
+    let (public_,shared,initial) := scopes.get owner
     let own := declarations.getD file {}
-    let shared := (base.getD owner {}).merge (internal.getD owner {})
     let scope := files.importPlan.scopes.getD file {}
-    let lexical := (scope.bind units (public_.merge shared)).merge own
+    let lexical := (scope.bind units initial).merge own
     if let some calls := complete then
       scope.check units file owner shared own lexical fun key => (calls.byteDeclaration? key).isSome
     let mut imports : Symbols := {}
