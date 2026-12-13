@@ -360,6 +360,13 @@ the function. Then write `signature Echo(x:T):T` and
 declaration applies to the procedure. Importers see each public
 procedure’s expanded contract.
 
+A named signature supplies its parenthesized inputs. If it leaves an
+exit unspecified, the procedure can supply it. After
+`signature Input<T>(x:T)`, `fn get:Input:T` adds an anonymous
+result and `fn get:Input -> item:T` names that result. After
+`signature Slots(n y?:word)`, `proc pick:Slots ok(n,y) err(n)`
+supplies both masks.
+
 An interface method resolves signatures and place defaults
 in the same scope as a function. Its first expanded input must still
 be `Self` or `&Self`. This lets several methods share the
@@ -3434,10 +3441,11 @@ path = IDENT, { ".", IDENT } ;
 procedure-visibility = [ "pub", [ "policy" ] ] ;
 (* The mixed reader pairs this header with a Core instruction block through its end row. *)
 core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME, ")" ] ;
-frame-header = procedure-visibility, "proc", place-name, [ "cold" ], ( frame-signature | ":", place-path ), [ authority ] ;
+frame-header = procedure-visibility, "proc", place-name, [ "cold" ], frame-contract ;
 frame-procedure = frame-header, logical-body ;
-frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")",
-                  ( "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ) ;
+frame-contract = ( frame-signature | ":", place-path, frame-exits ), [ authority ] ;
+frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
+frame-exits = "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | [ "take" | "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
@@ -3464,7 +3472,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
-procedure-signature = ( logical-signature | ":", place-path ), [ authority ] ;
+procedure-signature = ( logical-signature | ":", place-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
 function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
 logical-procedure = function-header, logical-body ;
@@ -3475,7 +3483,7 @@ code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*
 code-imports = code-import, { [ "," ], code-import } ;
 code-import = catalog-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
-callable-header = "fn", place-name, procedure-signature | "proc", place-name, ( frame-signature | ":", place-path ), [ authority ] ;
+callable-header = "fn", place-name, procedure-signature | "proc", place-name, frame-contract ;
 assembly-header = "asm", callable-header ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", "fn", place-name, procedure-signature,
@@ -3489,7 +3497,8 @@ input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] 
 parenthesized-inputs = "(", [ input-list ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
 logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
-                  | parenthesized-inputs, ":", role-type, [ logical-refusal ] ;
+                  | parenthesized-inputs, anonymous-exits ;
+anonymous-exits = ":", role-type, [ logical-refusal ] ;
 (* An arrow always names output places. An anonymous result follows the closing parenthesis. *)
 logical-exits = "->", named-outputs, [ logical-refusal ] | logical-refusal ;
 role-type = place-type, [ "@", place-path, ( "&", place-path | { "|", place-path } ) ] ;

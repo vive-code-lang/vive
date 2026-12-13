@@ -1,0 +1,8 @@
+signature Input<T> cold(x:T)
+fn echo:Input -> :T = x
+
+signature Byte(n:u8):u8
+fn next:Byte =>
+  return n +% 1
+
+fn main():word = echo<word>(42)? + word(next(255)?)

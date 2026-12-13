@@ -524,7 +524,7 @@ pub fn packet_word(src:bytes, pos:word):word
 
 Here `@pos` counts bytes. If four bytes fit starting at that offset, the function returns their big-endian value in a fresh word slot. Otherwise it refuses with the result slot vacant. The input view stays live on both exits. [Byte indexing](../../core/tests/integration/compatibility/1.0/packet.vive)
 
-With an indented Surface body, `proc` can list each slot and both exit masks explicitly. A shared `signature` can supply the same layout. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
+With an indented Surface body, `proc` can list each slot and both exit masks explicitly. A shared `signature` can supply the layout. When it declares just the entry slots, the `proc` can supply the exit masks. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
 The [logical call](../../surface/SYNTAX.md#read-both-exits-of-a-procedure)
 can use sibling and result types to infer a nested argument's storage.

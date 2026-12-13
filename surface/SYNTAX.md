@@ -1511,6 +1511,16 @@ For example, `signature Echo<T>(x:T):T` lets you write
 its placement hint. To name the result, use
 `signature Echo<T>(x:T) -> payload:T`.
 
+To reuse the inputs and choose the results separately, leave the
+exits off the signature. The functions below inherit the same
+type parameter and input. Only the second names its result.
+
+```vive
+signature Input<T>(x:T)
+fn value:Input:T => x
+fn named:Input -> y:T => x
+```
+
 [Core exports](spec/SPEC.md#s-export-001) preserve these labels.
 An emitted `= core(out)` names an anonymous result inside the
 instructions. With named outputs, `= core` needs no local alias.

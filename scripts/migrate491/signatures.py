@@ -194,7 +194,7 @@ def _parentheses(src, h, stop):
     i = next((j for j, t in enumerate(tokens[:stop]) if t.start in starts), stop)
     if i == stop:
         src.replace(tokens[stop - 1].end, tokens[stop - 1].end, "()")
-    elif tokens[i].text != "(":
+    elif tokens[i].text not in ("(", ":"):
         # Compact input groups can change modes without a comma. Preserve
         # the boundaries the draft inserted when we supply parentheses.
         commas = set().union(*(s.commas for s in h.selections))
@@ -230,17 +230,19 @@ def _result(src, h):
     tokens = h.tokens
     types = {s.anonymous for s in h.selections}
     arrow = next((i for i, t in enumerate(tokens) if t.text == "->"), None)
-    if h.physical and (not types or None in types):
+    # A referenced signature supplies the opening on its own source row.
+    local = any(s.arguments for s in h.selections)
+    if h.physical and local and None in types:
         stop = next((i for i, t in enumerate(tokens) if t.text in ("->", "!")), len(tokens))
-        if any(s.arguments for s in h.selections):
-            _parentheses(src, h, stop)
+        _parentheses(src, h, stop)
     if arrow is not None:
         if len(tokens) == arrow + 1 or tokens[arrow + 1].text == "!":
             src.replace(tokens[arrow - 1].end, tokens[arrow].end, "")
         elif not types or (None in types and len(types) > 1):
             src.review(tokens[arrow].start, "no unique draft interpretation of this result")
         elif None not in types:
-            _parentheses(src, h, arrow)
+            if local:
+                _parentheses(src, h, arrow)
             typed = arrow + 1 + int(tokens[arrow + 1].text == ":")
             src.replace(tokens[arrow - 1].end, tokens[typed].start, ":")
         else:
@@ -254,7 +256,7 @@ def _result(src, h):
             if marker.text == "=>" and not types:
                 src.review(marker.start, "include a caller that expands this implicit result")
                 return
-            if arrow is None and types and None not in types and not any(
+            if arrow is None and local and None not in types and not any(
                 t.text == ")" and u.text == ":" for t, u in zip(tokens, tokens[1:])
             ):
                 if len(types) != 1:
