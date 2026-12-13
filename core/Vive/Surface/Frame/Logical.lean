@@ -48,7 +48,7 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
   let input := if qualified then codes.resolve path line else .ok line
   let line ← input
   let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
-  let emission ← emit path (placeFilterCall line) indented kind
+  let emission ← emit path (placeInlineCall line kind) indented kind
   if emission.ending.opens && !indented then
     let first := line[0]!
     return ← failAt path first.toSite "S_SYNTAX"

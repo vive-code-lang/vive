@@ -9,13 +9,13 @@ import ViveProofs.Parser.Layout.Calls.Preservation
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Grammar.Layout (indent dedent)
-open Vive.Surface.Frame.Logical.Layout (Ending)
+open Vive.Surface.Frame.Logical.Layout (Ending RowKind)
 
-open Vive.Surface.Frame.Logical (placeCalls placeFilterCall)
+open Vive.Surface.Frame.Logical (placeCalls placeInlineCall)
 
-private theorem filter_head (line : Array Token) (nonempty : 0 < line.size) :
-    0 < (placeFilterCall line).size ∧ (placeFilterCall line)[0]! = line[0]! := by
-  unfold placeFilterCall
+private theorem inline_head (kind : RowKind) (line : Array Token) (nonempty : 0 < line.size) :
+    0 < (placeInlineCall line kind).size ∧ (placeInlineCall line kind)[0]! = line[0]! := by
+  unfold placeInlineCall
   split
   · exact ⟨nonempty,rfl⟩
   · rename_i k _
@@ -32,9 +32,9 @@ private theorem operation_sites (src : Sites p ts.toList) : Sites p (placeCalls 
   · exact src _ old
   · exact src.item fit
 
-private theorem filter_sites (line : Array Token) (src : Sites p line.toList) (ne : 0 < line.size) :
-    Sites p (placeFilterCall line).toList := by
-  unfold placeFilterCall
+private theorem inline_sites (kind : RowKind) (line : Array Token) (src : Sites p line.toList) (ne : 0 < line.size) :
+    Sites p (placeInlineCall line kind).toList := by
+  unfold placeInlineCall
   split
   · exact src
   · rw [Array.toList_append,Sites.append]
@@ -51,7 +51,7 @@ theorem Printed.anchored (h : Printed path ts codes kind i j e) (live : i+1 < ts
     Anchored ts[i]!.toSite e.ending := by
   obtain ⟨hit,line,_,resolved,emit⟩ := h.expanded
   obtain ⟨ne,placed⟩ := resolved.origin h.extent live
-  have placed := (congrArg Token.toSite (filter_head line ne).2).trans placed
+  have placed := (congrArg Token.toSite (inline_head kind line ne).2).trans placed
   have own := emit.anchored
   cases ending : e.ending with
   | complete => trivial
@@ -64,7 +64,7 @@ theorem Printed.sites (h : Printed path ts codes kind i j e) (live : i+1 < ts.si
     Sites p (spelling e) := by
   obtain ⟨_,line,_,resolved,row⟩ := h.expanded
   have ne := (resolved.origin h.extent live).1
-  have contents := row.sites (filter_sites line (resolved.sites (src.extract _ _)) ne) (filter_head line ne).1
+  have contents := row.sites (inline_sites kind line (resolved.sites (src.extract _ _)) ne) (inline_head kind line ne).1
   have term := h.anchored live
   have first := src.item (i:=i) (by omega)
   unfold spelling

@@ -122,8 +122,10 @@ def filterTest? (line : Array Token) : Option Nat := do
   guard (line[marker]?.any (·.text == "try"))
   return marker
 
-def placeFilterCall (line : Array Token) : Array Token :=
-  match filterTest? line with
+/-- After static expansion, the operation following a filter or a
+    statement arm has the same operand syntax as a whole statement. -/
+def placeInlineCall (line : Array Token) (kind : Layout.RowKind) : Array Token :=
+  match (if kind == .arm then Layout.Line.arrow line kind else filterTest? line) with
   | none => line
   | some marker =>
     let operation := (line.extract (marker+1) line.size).push (line.back!.toSite.token "<eof>")

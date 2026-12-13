@@ -11,7 +11,7 @@ import ViveProofs.Parser.Layout.Emission.Sites
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Grammar.Layout (indent)
-open Vive.Surface.Frame.Logical (placeFilterCall)
+open Vive.Surface.Frame.Logical (placeInlineCall)
 open Vive.Surface.Frame.Logical.Layout
 theorem bind_result (m : Except String α) (f : α → Except String β) :
     (m >>= f) = .ok y ↔ ∃ x, m = .ok x ∧ f x = .ok y :=
@@ -26,7 +26,7 @@ instance : Decidable (Deeper ts pos stop) := by unfold Deeper; infer_instance
 theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
     render path ts codes i j hit kind = .ok e ↔
       ∃ line, Resolved codes path hit (ts.extract i j) line ∧
-        emit path (placeFilterCall line) (decide (Deeper ts i j)) kind = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
+        emit path (placeInlineCall line kind) (decide (Deeper ts i j)) kind = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
   unfold render
   dsimp only
   rw [bind_result]
@@ -39,7 +39,7 @@ theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
   have first := congrArg Site.column eq
   rw [first]
   simp only [Deeper, Bool.decide_and]
-  cases emit path (placeFilterCall line) (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) kind with
+  cases emit path (placeInlineCall line kind) (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) kind with
   | error _ => simp [bind,Except.bind]
   | ok value =>
     rcases value with ⟨tokens,ending⟩
@@ -72,7 +72,7 @@ structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (kind
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j
   expanded : ∃ hit line, (hit = true ↔ Qualified ts i j) ∧
-    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted (placeFilterCall line) (decide (Deeper ts i j)) kind e
+    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted (placeInlineCall line kind) (decide (Deeper ts i j)) kind e
   child : e.ending.opens → Deeper ts i j
 
 theorem print_iff (live : i+1 < ts.size) :

@@ -90,6 +90,24 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
         self.check_framed()
 
+    def test_inline_match_consumes_only_the_selected_payload(self):
+        fn = self.export("""resource Box n:word
+variant Choice = Left value:Box | Right value:Box
+fn bump take item:Box -> n:word
+  unpack item n
+  n +%= 10
+pub fn caller(key:word):word
+  box := Box(key)
+  value:Choice := if key == 0 then Left(move box) else Right(move box)
+  let n:word
+  match value
+    Left(item) => unpack item n
+    Right(rest) => invoke bump rest n ?
+  return n +% 1
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 8)] == [1, 19]
+        self.check_framed()
+
     def test_match_ordered_owners(self):
         fn = self.export("""resource Job id:word
 fn issue(k:word) -> result:Job, score:word
