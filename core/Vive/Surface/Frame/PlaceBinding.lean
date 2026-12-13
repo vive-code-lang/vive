@@ -90,9 +90,9 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     let elem ← match shapes.indexed? path.ty with
       | some (_,elem) => pure elem
       | none =>
-        let some ty := (calls.storageType? path.ty).filter Core.Ty.isByteView
+        let some elem := (calls.storageType? path.ty).bind Callables.byteElement?
           | throw s!"expected indexed storage, found '{path.ty}'"
-        pure (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
+        pure elem
     path ← selectFields calls shapes {path with ty := elem,items := path.items ++ [(idx,[])]} fields
   match b.names with
   | .alias name => return [(name,path)]

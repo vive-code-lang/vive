@@ -920,8 +920,9 @@ A literal split cursor retains the same two ordered roots. Each result borrows o
 
 A [framed window read](../tests/integration/source_forms/logical_calls/windows.py)
 such as `rows[first..stop][i]` opens the checked descriptor before
-evaluating the subscript. The read uses the same relative index and
-loan as it would through a named descriptor.
+evaluating the subscript. It uses the same relative index, loan and
+element type as a read through a named descriptor. In particular,
+a typed octet read yields `u8` and a raw byte read yields `word`.
 
 Core provides read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`. Pass `source[start,count]` to a live `span` parameter to open the same range for a call. Both bounds count words. If the range does not fit, the call takes its refusal edge before entry. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 

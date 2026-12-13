@@ -489,7 +489,7 @@ Compute scalars before `return kind, stop, src[start,size]`. A bare window or sl
 | Expression | Meaning |
 | --- | --- |
 | `src[first,count]` | Start and length. Empty windows may start at the end. `edit` lends exclusively. |
-| `src[first..stop]` | Omit either bound. `..=` includes the required last index. `..` excludes it. A following `[i]` counts from `first`. |
+| `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes `stop`. `[i]` counts from `first` and keeps the element type. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
 | `dst.u16(order)[@at] += n` | Requires indexed byte storage. Zero selects little endian, otherwise big. Field and sum must fit. |
 | `s:bytes<u24be>` | Same indexing. `s.stride` is 3, `s.len` counts whole cells, `s.bytes` includes tails. |

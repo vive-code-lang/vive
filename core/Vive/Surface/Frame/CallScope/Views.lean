@@ -232,6 +232,11 @@ def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option 
   let some p := orderedField? e | return none
   return (← s.byteReceiver? declared p.source).map fun _ => p.layout
 
+/-- A byte layout fixes the value width. A typed octet keeps its element type. -/
+def byteElement? (ty : Core.Ty) : Option String := do
+  guard ty.isByteView
+  return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
+
 def projectsWindow (e : Expr) :=
   e matches .index (.window ..) .. | .field (.window ..) {text := "len", ..}
 
@@ -243,7 +248,7 @@ def directSelection? {m} [Monad m] (s : Callables) (declared : Expr → m (Optio
     if (fieldPath (Expressions.wireSource base)).1 matches .call .. then return none
     let some (_,ty) ← s.byteReceiver? declared base | return none
     if e matches .field .. then return some "word"
-    return some (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
+    return byteElement? ty
   if e matches .index .. then return (← s.orderedLayout? declared base).map (·.valueType)
   return none
 

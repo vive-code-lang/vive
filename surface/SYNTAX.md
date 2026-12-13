@@ -3594,6 +3594,8 @@ Read a window directly with `rows[first..stop].len` or
 `rows[first..stop][i].key`. The compiler checks the range before
 evaluating `i`. Index zero selects the first row in that range.
 Use `&rows[first..stop][i]` to lend the row without copying it.
+The window keeps the element type. For example, if `xs` holds
+typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 
 In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
 lend a shared slice. For example, `view := right[..]` borrows the whole

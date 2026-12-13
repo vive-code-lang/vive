@@ -5200,7 +5200,12 @@ An invalid range propagates failure through the procedure's cleanup.
 A read can select the length or an element directly from the window.
 `data[first..stop].len` checks the range before returning its length.
 In `data[first..stop][i]`, the window MUST open before evaluating `i`.
-The index is relative to its start. Fields and shared references follow
+The index is relative to its start. The result MUST have the same
+element type as a read through a named window. In particular, a
+`view<u8>` yields `u8` and raw `bytes` yields `word`.
+[Width and bounds example](../../core/tests/integration/object_views/access.vive)
+
+Fields and shared references follow
 the same rules as they do on a named window. For example,
 `&rows[first..stop][i]` borrows the selected resident.
 [Window selection and evaluation order](../../core/tests/integration/source_forms/logical_calls/windows.py)

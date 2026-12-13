@@ -215,7 +215,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
     if let some (_,ty) ← indexedBytes? base then
-      return ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType
+      -- Indexed byte storage is a byte descriptor or a typed octet sequence.
+      return (Callables.byteElement? ty).getD "u8"
     if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem

@@ -482,6 +482,14 @@ pub fn field_windows(edit raw:mutbytes, row i:word) -> result:word
   data := packets[row].data[..]
   return word(data[i])
 
+pub fn cut_width(data:mutbytes, start count i:word):word
+  typed := byte_view<u8>(data)?
+  steps := 0
+  on fail return steps
+  narrow := typed[start,count][column(edit steps, i)?]
+  wide := data[start,count][i] +% 1
+  return wide + word(narrow +% 1)
+
 pub fn field_suffix(edit raw:mutbytes, row cut:word):word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?
