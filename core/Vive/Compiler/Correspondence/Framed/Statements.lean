@@ -126,17 +126,17 @@ private def holdArray (base : Expr) : Read (Expr × Option OctetTarget) := do
   return (.field old.val.rebuild tag,some ⟨p,count,coords.map Prod.fst⟩)
 
 private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest : OctetTarget)
-    (offset fmt value : String) : Read Unit := do
+    (offset value : String) (select : (String → Read Unit) → Read Unit) : Read Unit := do
   if dest.row.view then
     let .field src _ := base | throw "expected a selected byte layout"
     let loc := src.site
     let view := Expr.window src loc (.literalAt loc 0) (.name (loc.token ".."))
     let out ← temporary "mutbytes"
     discard <| Framed.value (.unary (loc.token "edit") view) (some out)
-    effect site "bytes.write" [out,offset,fmt,value] .propagate
+    select fun fmt => effect site "bytes.write" [out,offset,fmt,value] .propagate
     effect loc "drop" [out]
   else
-    publishOctets site origin dest.row dest.coordinates "0" (toString dest.count) offset fmt value
+    select fun fmt => publishOctets site origin dest.row dest.coordinates "0" (toString dest.count) offset fmt value
 
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
@@ -144,48 +144,48 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   if ← replaceCell? site origin then return
   let target := (← fixedLocation? target).getD target
   match target with
-  | .index (.call t #[order]) at_ index =>
-    if origin.update.isSome then throw "packed order is not an update place"
-    let (src,fmt) ← orderedField t
+  | .index receiver at_ index =>
+    let order := Surface.Frame.orderedField? receiver
+    let (base,width) ← match order with
+      | none => byteAccess receiver index.bytePosition?.isSome
+      | some p => do
+        let src := ((← byteProjection? p.source).map Prod.fst).getD p.source
+        pure (.field src p.tag, if index.bytePosition?.isSome then 1 else p.layout.bytes)
     let offset := index.bytePosition?.getD index
-    let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let held ← holdBefore offset (← coordinateInput offset) e
-    let i ← byteOffset at_ held.saved (if index.bytePosition?.isSome then 1 else fmt.bytes)
-    let v ← fmt.precision.elim (wordInput e) (floatPayload e)
-    consumes [endian,held]
-    withPackedSource src true fun base op =>
-      packedOrder site fmt endian.saved fun layout =>
-        effect site op [base,i,layout,v] .propagate
-  | .index base at_ offset =>
-    let (base, width) ← byteAccess base offset.bytePosition?.isSome
-    let offset := offset.bytePosition?.getD offset
     let (base,close) ← match base with
       | .field range@(.window ..) key => do
         let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
         pure (Expr.field (.name (range.site.token slot)) key, some range.site)
       | _ => pure (base,none)
     let (base,packed) ← holdArray base
-    let format := Surface.Frame.PackedLayout.access? base
+    let format := order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
+    let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || mayWrite e)
     let held ← holdBefore offset (← coordinateInput offset) e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
         else savedIndex (.name (offset.site.token i)) i
-      let old := Expr.index base at_ (if format.isSome then position.atByte else position)
+      let prior := match base,endian with
+        | .field src tag, some ord =>
+          let code := ord.saved.toNat?.elim (.name (tag.toSite.token ord.saved)) (Expr.literalAt tag.toSite)
+          Expr.call tag.methodSuffix #[src,code]
+        | _,_ => base
+      let old := Expr.index prior at_ (if format.isSome then position.atByte else position)
       pure (Expr.binary op old e)
     else pure e
     let v ← (format.bind (·.precision)).elim (wordInput rhs) (floatPayload rhs)
-    consumes [held]
-    if let some dest := packed then
-      let some layout := format | throw "unknown byte layout"
-      return ← writeArray site origin base dest i layout.raw v
+    consumes (endian.toList ++ [held])
+    let select := fun (write_ : String → Read Unit) => do
+      let some fmt := format | throw "unknown byte layout"
+      if let some ord := endian then packedOrder site fmt ord.saved write_
+      else write_ fmt.raw
+    if let some dest := packed then return ← writeArray site origin base dest i v select
     let (root,fields) ← address base
     if fields.isEmpty then
       effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
     else
-      let some layout := format | throw "unknown byte layout"
       withPackedPlace base true fun view op =>
-        effect site op [view, i, layout.raw, v] .propagate
+        select fun layout => effect site op [view, i, layout, v] .propagate
     if let some end_ := close then effect end_ "drop" [root]
   | .field .. =>
     let (root, fields) ← address target

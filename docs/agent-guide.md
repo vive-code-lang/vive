@@ -493,7 +493,7 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 | `src[first..stop]` | Start and **exclusive end**. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
 | `edit dst[offset,size]` | Lend an exclusive window. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
-| `dst.u16be[@at] = value` | Field and value must fit. |
+| `dst.u16(order)[@at] += n` | Zero selects little endian, otherwise big endian. Field and result must fit. |
 | `s:bytes<u24be>` | `s[i]` starts at byte `3*i`, `s[@i]` at byte `i`. `.len` counts whole cells, `.stride` is 3, `.bytes` includes tails. |
 | `for i, v in src.u32le` | Cell index and decoded word. Check tails first. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells, respectively. |

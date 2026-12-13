@@ -347,6 +347,24 @@ fn caller(first count endian:word) -> accepted visits value:word
         assert observe(fn, 1, 1, 1) == (0, 1, 0)
         self.check_framed()
 
+    def test_ordered_window_update(self):
+        fn = self.export("""fn step(edit n:word, value:word):word
+  n += 1
+  return value
+pub fn caller(edit data:mutbytes, start i first:word) -> accepted order result:word
+  order = first
+  on fail return 0, order, 0
+  data[start..].u16(order)[step(edit order, i)?] += step(edit order, 1)?
+  return 1, order, data[start..].u16(first)[i]
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 6)(0, 1, 2, 0x12, 0x34, 5)
+        assert observe(fn, data, 6, 7, 1, 0) == (0, 0, 0)
+        assert observe(fn, data, 6, 1, 2, 0) == (0, 1, 0)
+        assert observe(fn, data, 6, 1, 1, 0) == (1, 2, 0x3413)
+        assert observe(fn, data, 6, 1, 1, 1) == (1, 3, 0x1335)
+        assert bytes(data) == bytes([0, 1, 2, 0x13, 0x35, 5])
+        self.check_framed()
+
 
 if __name__ == "__main__":
     unittest.main()

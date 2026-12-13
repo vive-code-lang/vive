@@ -2946,6 +2946,12 @@ byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
 `row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
 The extent check also applies inside a wrapping function.
 
+For a runtime byte order, write `data.u16(order)[i]` or
+`data.u16(order)[@offset]`. Zero selects little endian, any other
+value selects big endian. In `data[start..].u16(order)[i] += delta`,
+both the read and the write use the order and index selected before
+`delta` runs.
+
 You can name a layout for the values your program works with.
 
 ```vive

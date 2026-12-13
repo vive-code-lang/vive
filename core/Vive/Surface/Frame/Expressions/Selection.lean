@@ -62,14 +62,13 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
 
 /-- A fixed array is a value. As with nested element reads, retain that
     value when evaluating the subscript can replace the selected row. -/
-private def Evaluator.withPackedRead (eval : Evaluator) (base index : Expr) (order : Option Expr)
+private def Evaluator.withPackedRead (eval : Evaluator) (source index : Expr) (order : Option Expr)
     (access : String → String → Compile Unit) : Compile Unit := do
-  let source := ((← byteProjection? base).map Prod.fst).getD base
   if let some ty@(.array _ .octet) ← declaredByteType? source then
     if (← editsStorage false source index) || (← order.elim (pure false) (editsStorage false source)) then
       let snapshot ← eval.value source (some (← freshSlot ty.spelling))
-      eval.withPackedView (.name (base.site.token snapshot)) false access
-      emit base.site ["clear",snapshot]
+      eval.withPackedView (.name (source.site.token snapshot)) false access
+      emit source.site ["clear",snapshot]
       return
   eval.withPackedView source false access
 
@@ -260,16 +259,11 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       return ← assignSlot s dest out
     return r
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
-  let (base,order) ← match base with
-    | .call t #[order] => do
-      let [root,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
-      pure (Expr.field (.name {t with text := root}) {t with text := width},some order)
-    | _ => pure (base,none)
-  if let some p ← packedIndex? base idx order.isSome then
+  if let some p ← packedIndex? base idx then
     return ← packedRead s p.layout.precision dest fun r =>
-      eval.withPackedRead p.source p.pos order fun root op => do
+      eval.withPackedRead p.source p.pos p.order? fun root op => do
         let offset := do cellOffset s p.stride (← eval.coordinateInput p.pos)
-        if let some order := order then
+        if let some order := p.order? then
           let (endian,i) ← Observe.group do
             let endian ← holdBefore order (← eval.wordInput order) p.pos
             return (endian,← offset)

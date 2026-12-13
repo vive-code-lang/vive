@@ -101,6 +101,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   let x ← if op.text == "!" then eval.wordInput arg
     else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
   match op.text with
+  | "@" => problem op "expected a scalar packed layout for a byte address"
   | "!" =>
     let r ← resultPlace dest
     let (l,rhs) ← zeroOperands op.toSite x

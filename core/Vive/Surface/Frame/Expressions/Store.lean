@@ -146,9 +146,6 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   emit t.toSite ["clear",value]
   return true
 
-private def assignment (allowUpdate := true) : Compile (Option Token × Expr) := do
-  syntaxP (Logical.Updates.writeValue (allowUpdate && (← get).logical.isSome))
-
 /-- Read the old value at the coordinates already evaluated for the write.
     Preserve field tokens and source sites, including the root's projections. -/
 private def selectedAt (indices : Array String) : Expr → Nat → Expr
@@ -228,11 +225,10 @@ def fieldSequence : Compile Unit := do
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
-private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile Unit := do
+private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Option Token) (rhs : Expr) : Compile Unit := do
   let root ← writablePlace t
   let steps := path.steps
   let target := path.ty
-  let (op,rhs) ← assignment
   let (indices,value) ← Observe.group do
     let indices ← captureIndices steps (some rhs)
     let value ← freshSlot target
@@ -241,7 +237,6 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
       | some o => .binary o (selectedAt indices lhs indices.size) rhs
     expressionTo value expr
     return (indices,value)
-  expect ";"
   if steps[0]?.any (·.kind == "view") then
     accessView t.toSite root target steps (fun i _ => pure indices[i]!) .write value
     emit t.toSite ["clear",value]
@@ -258,60 +253,27 @@ private def writableProjection (lhs : Expr) : Compile Unit := do
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
-def store (field : Bool) : Compile Unit := do
-  let first ← if field then take else name
-  let mut t := first
-  let cursor := (← get).cursor
-  let selected? := cursor.fieldNames[t.text]?.filter (!·.items.isEmpty)
-  let mut base := cursor.placeExpr t
-  while (← peek).text == "." do
-    let part ← peekAt 1
-    let target := selectedPath cursor.values? (t.text ++ "." ++ part.text)
-    let projected := selectedField (cursor.values?.getD {}) base part
-    if !field && (← nameType target).isNone then
-      unless (fieldPath projected).1 matches .index .. do break
-      if (PackedLayout.parse? part.text true).isSome then break
-    discard take
-    discard name
-    base := projected
-    unless (fieldPath base).1 matches .index .. do
-      t := {t with text := target}
-  if let some path := selected? then
-    t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
-  else if field && !((fieldPath base).1 matches .index ..) && (← fixedPacket? base).isNone then
-    writableProjection base
-    let (op,rhs) ← assignment
-    let value := Surface.Parser.updated op base rhs
-    let dst ← if op.isSome then assignmentPlace t value else resolve t.text
-    unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit
-    expressionTo dst value
+def store : Compile Unit := do
+  let t ← peek
+  let target ← syntaxP (valueExpression 12)
+  if target.indexedMethodCall then
+    invokeExpression target
     expect ";"
     return
-  let layout ← if ← accept "." then some <$> name else pure none
-  let endian ← if layout.isSome && (← accept "(") then do
-    let order ← syntaxP valueExpression
-    expect ")"
-    pure (some order)
-    else pure none
-  let mut lhs := (layout.map (Expr.field base)).getD base
-  repeat
-    lhs ← syntaxP (scopedValue (Surface.Parser.postfix (← get).cursor.logicalFrame lhs))
-    if lhs.indexedMethodCall then break
-    let .propagate _ inner := lhs | break
-    lhs := inner
-  if lhs.indexedMethodCall then
-    invokeExpression lhs
-    expect ";"
-    return
+  let lhs := match target with | .propagate _ p => p | _ => target
   writableProjection lhs
-  -- A real indexed record field takes precedence over a layout name.
-  if layout.isNone || selected?.isSome then
-    if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path
-  let fixed ← fixedPacket? lhs
-  let .index parent site index := fixed.getD lhs | problem t "expected an indexed place"
-  let (op,rhs) ← assignment endian.isNone
+  let (op,rhs) ← syntaxP (Logical.Updates.writeValue (← get).logical.isSome)
   expect ";"
-  let cell ← packedIndex? parent index endian.isSome
+  if let some path ← indexedPath? lhs then
+    return ← storeIndexed (← placeToken t path.base) lhs path op rhs
+  let lhs := (← fixedPacket? lhs).getD lhs
+  let .index parent site index := lhs | do
+    let n ← placeToken t lhs
+    let value := Surface.Parser.updated op lhs rhs
+    let dst ← if op.isSome then assignmentPlace n value else writablePlace n
+    expressionTo dst value
+  let cell ← packedIndex? parent index
+  let endian := cell.bind (·.order?)
   let index := cell.elim index (·.pos)
   let prepare := fun (src : Expr) => do
     let (endian,idx,v) ← Observe.group do
@@ -322,7 +284,12 @@ def store (field : Bool) : Compile Unit := do
       if let some o := op then
         let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
         let old := cell.elim (.index src site position) fun p =>
-          Expr.index (.field src p.tag) site position.atByte
+          let base := match endian with
+            | none => Expr.field src p.tag
+            | some code =>
+              let selector := code.toNat?.elim (.name (p.tag.toSite.token code)) (Expr.literalAt p.tag.toSite)
+              .call p.tag.methodSuffix #[src,selector]
+          Expr.index base site position.atByte
         expr := .binary o old rhs
       let v ← (cell.bind (·.layout.precision)).elim (evaluator.wordInput expr) (floatPayload expr)
       return (endian,idx,v)
@@ -334,10 +301,8 @@ def store (field : Bool) : Compile Unit := do
         else access p.layout.raw
       | none => write site idx none v
   if let some p := cell then return ← withFieldWriter t p.source prepare
-  if let some field := layout then problem field "unknown byte layout"
-  unless (placePath parent).isSome do problem t "expected a named view"
-  let (root,op) ← viewAccess t .store
-  let put ← prepare (.name t)
+  let (root,op) ← viewAccess (← placeToken t parent) .store
+  let put ← prepare parent
   put (writeField root op)
 
 end Vive.Surface.Frame

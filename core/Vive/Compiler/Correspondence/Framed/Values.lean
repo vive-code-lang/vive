@@ -492,17 +492,20 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
     {value with inspect := test.inspect}
 
-private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
+private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Input)
     (dst : Option String) : Read String := do
-  let [order] := args | throw "expected one packed order"
-  let (src,fmt) ← orderedField path
-  packedRead site fmt.precision dst fun out =>
-    withPackedSource src false fun base op => do
-      let held ← holdBefore order.term (← order.wordInput) index.term
-      let i ← byteOffset site (← index.coordinateInput) (if index.term.bytePosition?.isSome then 1 else fmt.bytes)
-      consumes [held]
-      packedOrder site fmt held.saved fun layout =>
-        effect site op [out,base,i,layout] .propagate
+  let some p := Surface.Frame.orderedField? e | throw "expected an ordered byte layout"
+  let some order := args.getLast? | throw "missing byte order"
+  let receiver := match args with
+    | [src,_] => src
+    | _ => match p.source with
+      | .name t => named t
+      | e => scalar e (projection e)
+  let src := (← rowReceiver? (receiver.element?.getD receiver.toInput) p.source).getD p.source
+  let src := ((← byteProjection? src).map Prod.fst).getD src
+  let base := selection (.field src p.tag) receiver none
+  let stride := if index.term.bytePosition?.isSome then 1 else p.layout.bytes
+  readPackedField ((← read).indexEffects (← get)) site src base p.layout stride index (some order.toInput) dst
 
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
@@ -525,7 +528,7 @@ def term (e : Expr) : Term :=
   | .index arg@(.call t args) site i =>
     let terms := (args.map term).toList
     let pos := (term i).toInput
-    let ordinary := scalar e (readPacked site t (terms.map Term.toInput) pos)
+    let ordinary := scalar e (readOrdered site arg terms pos)
     extendPath ordinary (invokeTerm arg t terms) fun value =>
       selection (.index value.term site i) value (some pos)
   | .index arg site i =>

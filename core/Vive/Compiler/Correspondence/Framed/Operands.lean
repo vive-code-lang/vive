@@ -361,11 +361,6 @@ def carrier (root : String) : Read String := do
     | throw s!"unsupported carrier at '{root}'"
   return kind
 
-def orderedField (t : Surface.Token) : Read (Expr × Surface.Frame.PackedLayout) := do
-  let [base,width] := t.text.splitOn "." | throw "expected a view and packed width"
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
-  return (.name {t with text := base},fmt)
-
 /-- A zero selector chooses little-endian byte order. Each arm issues
     one read or write, using operands captured before the split. -/
 def packedOrder (site : Site) (fmt : Surface.Frame.PackedLayout) (selector : String)
