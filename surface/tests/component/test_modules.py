@@ -143,6 +143,30 @@ pub fn answer():word !{{spawn}}
             with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
                 request('check', files={'model.vive': changed}, **fields)
 
+    def test_two_calls_to_the_same_method_keep_their_distinct_worker_duties(self):
+        template = """extern c fn host() -> out:word = query
+fn foreign():word => host()?
+fn pick<T>():word => 1
+bind pick<u32> foreign
+fn via<P>():word => pick<P>()?
+pub fn visit<A,B>():word !{{spawn}}
+  scope
+    h := spawn via<{first}>()?
+    x := await h
+    y := via<{last}>()?
+    return x +% y
+"""
+        model = template.format(first='A', last='B')
+        changed = template.format(first='B', last='A')
+        before = request('api', path='model.vive', source=model, entry='visit')
+        after = request('api', path='model.vive', source=changed, entry='visit')
+        self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+        buyer = 'import model (visit)\npub fn answer():word !{spawn} => visit<word,u32>()?'
+        fields = dict(path='main.vive', source=buyer, entry='answer')
+        request('check', files={'model.vive': model}, **fields)
+        with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
+            request('check', files={'model.vive': changed}, **fields)
+
     def test_key_supplies_order_through_a_private_helper(self):
         head = 'fn ordered<O:ord>(v:O):word => 0\npub fn visit<K:key>(x:K):word => '
         self.assertEqual(request('api', path='model.vive', source=head + '0'),

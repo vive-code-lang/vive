@@ -233,6 +233,14 @@ A private worker receives a label such as `#1` within the report.
 Private types and each worker's type parameters are numbered separately.
 These labels cannot be used in source.
 
+When checking defers a permission, `requires` on the application
+records it for that tuple. This distinguishes spawning `pick<A>`
+from spawning `pick<B>` when a caller uses both. The `workerSafe`
+and `isolated` duties follow ordinary calls. A restriction such as
+`permitted` can name positions in the restricted call's own frame.
+If a helper makes the selection, the application records the resulting
+`workerSafe` duty. The helper and its callee can order inputs differently.
+
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
 out that guarantee. The scan stops at the next method selection.

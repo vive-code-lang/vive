@@ -622,6 +622,16 @@ pub fn visit<A>():word => step<word,A>(1)?
     assert override["referencedBindings"] != old["referencedBindings"]
     assert switched["procedures"]["visit"] != old["procedures"]["visit"]
 
+    # Both calls select pair. Only the first has to satisfy isolation.
+    calls = pure.split("pub fn visit")[0] + """pub fn visit<A,B>():word
+  isolated invoke step<{first},word>(1, x)?
+  y := step<{last},word>(1)?
+  return x +% y
+"""
+    before = capture(calls.format(first="A", last="B"))
+    after = capture(calls.format(first="B", last="A"))
+    assert before["procedures"]["visit"] != after["procedures"]["visit"]
+
     # The unrelated unsafe override already excludes workerSafe from the ABI.
     # Removing threadsafe from the fallback also breaks spawning visit<word>.
     trusted = pure.replace("=> 2", "=> read_safe()?") + "extern c threadsafe fn read_safe() -> out:word = reader\n"

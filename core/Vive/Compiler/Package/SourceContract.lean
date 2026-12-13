@@ -42,9 +42,14 @@ private def View.requirements (v : View) (m : Member) (name : String) : List (St
     | .inr app | .inl (.binding app) => some app
     | _ => none
   let selections := v.applications m.signature.name
+  let duties := Thunk.mk fun _ => v.selections.permissions m.signature.name
   let apps := selections.filterMap fun app => do
-    guard (!named.contains app)
-    return toJson {app with name := reference v.declarations.procedures[app.name]!}
+    let uses := duties.get.getD app []
+    guard (!uses.isEmpty || !named.contains app)
+    let row := toJson {app with name := reference v.declarations.procedures[app.name]!}
+    if uses.isEmpty then return row
+    let permissions := uses.map fun u => toJson (Declarations.applicationRequirement u)
+    return row.setObjVal! "requires" (Promises.unique permissions)
   let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
   let blocked := if selections.isEmpty && !defaultBody then [] else Declarations.bodyExcludes v.restrictions m.signature.name
   ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++

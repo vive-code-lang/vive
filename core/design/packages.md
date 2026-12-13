@@ -4163,6 +4163,12 @@ Selecting a worker that calls a foreign function can prevent an
 existing caller from spawning the worker. A nested selection that depends on
 using a specific default appears with that default. If the caller also
 makes the nested call directly, its own entry records the selection.
+An application can have its own `requires` when a call needs a
+particular permission. If one call spawns `pair<A,B>` and another
+uses `pair<B,A>` synchronously, only the first tuple needs
+`workerSafe`. Worker safety and isolation propagate through private
+helpers. A restricted helper's input permissions refer to its own
+frame, so its inner selections inherit the worker safety requirement.
 
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.

@@ -515,7 +515,9 @@ next binding. A label such as `#1` names a private implementation
 only within this report.
 A choice that calls a foreign function without a `threadsafe` promise
 lists `workerSafe` in `bodyExcludes`. A spawned call using that
-choice can fail admission even when `requires` is empty.
+choice can fail admission even when it has no type requirements.
+If a caller also makes a synchronous call with a different tuple,
+look for `workerSafe` in the spawned application's `requires`.
 Check the [selection rules](spec/SPEC.md#methods-and-associated-types) and try the concrete caller
 to confirm which implementation it uses.
 

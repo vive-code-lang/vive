@@ -102,6 +102,11 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
   if accessible then u else {u with selectedBodies := [root]}
 
+private def permissionCall? (u : Use) : Option ProcInstance :=
+  match u.selectedBody, u.goal with
+  | none, .workerSafe a | none, .isolated a | none, .restricted a _ => some a
+  | _, _ => none
+
 private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The solver leaves only parameter obligations for these two predicates.
@@ -112,9 +117,7 @@ private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use :
     | none, .property .dispose t => some t | _, _ => none
   -- These stronger requirements imply the absence of faults. Keep the
   -- disposal evidence in the solver but omit impossible duties from the API.
-  let safe := Std.HashSet.ofList <| expanded.filterMap fun u => match u.selectedBody, u.goal with
-    | none, .workerSafe app | none, .isolated app | none, .restricted app _ => some app
-    | _, _ => none
+  let safe := Std.HashSet.ofList (expanded.filterMap permissionCall?)
   let rows := expanded.filterMap fun u => match u.selectedBody, u.goal with
     | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)
     | _, _ => some (v.publish root u)
@@ -139,6 +142,20 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
 
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
+  permissions : String → Std.HashMap ProcInstance (List Use) := fun _ => {}
+
+/-- Worker safety and isolation extend to ordinary callees. A restricted
+    helper's effect paths belong to its own frame, which can reorder inputs. -/
+private def permissions (rows : Table) (via : ProcInstance → List ProcInstance) (name : String) :
+    Std.HashMap ProcInstance (List Use) := Id.run do
+  let mut out := {}
+  for u in rows.getD name [] do
+    let some call := permissionCall? u | continue
+    for app in via call do
+      let use := if call.name != app.name && (u.goal matches .restricted ..) then
+        {u with goal := .workerSafe app} else u
+      out := out.alter app fun xs => some (use :: xs.getD [])
+  return out
 
 /-- A satisfied binding can still select an unsafe worker. Follow ordinary
     calls up to the next method. Its implementations own their nested calls. -/
@@ -152,9 +169,10 @@ def RequirementView.checkedSelections (v : RequirementView) (sites : String → 
     let app := ProcInstance.mk n (d.params.map Ty.var)
     let called := (app.reachableFrom fun a => .ok (forward a)).toOption.getD []
     called.filter fun a => (v.methods.lookup a.name).isSome
-  ⟨fun name => (sites name).flatMap fun (n,ts) =>
-    if (v.methods.lookup n).isSome then [⟨n,ts⟩] else
-    (choices[n]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[n]!.params.zip ts))⟩
+  let via := fun (a : ProcInstance) =>
+    if (v.methods.lookup a.name).isSome then [a] else
+    (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
+  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v.rows via⟩
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

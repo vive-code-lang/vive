@@ -53,7 +53,7 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
-def requirementAs (label : String → String) (explain : Bool) (use : Requirements.Use) : Value :=
+private def describeUse (label : String → String) (explain withCall : Bool) (use : Requirements.Use) : Value :=
   let fields := match use.selectedBody with
     | some app => ("kind", encode "selectedCall") :: application app
     | none => match use.goal with
@@ -78,7 +78,13 @@ def requirementAs (label : String → String) (explain : Bool) (use : Requiremen
   object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
 where
   application (app : ProcInstance) (key := "procedure") : List (String × Value) :=
-    [(key, encode app.name), ("types", .array (app.types.map (typeJsonAs label)))]
+    if withCall then [(key, encode app.name), ("types", .array (app.types.map (typeJsonAs label)))] else []
+
+def requirementAs (label : String → String) (explain : Bool) (use : Requirements.Use) :=
+  describeUse label explain true use
+
+/-- The enclosing method application supplies the name and the type tuple. -/
+def applicationRequirement := describeUse id false false
 
 def requirement := requirementAs id
 

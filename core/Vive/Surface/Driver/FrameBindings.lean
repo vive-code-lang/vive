@@ -53,13 +53,18 @@ private structure Selection where
   excluded : List String := []
 
 private def Selection.references (s : Selection) :=
-  Core.Declarations.typeReferences (s.types ++ s.uses.flatMap Core.Declarations.requirementTypes)
+  let more := if s.kind?.isSome then s.uses.flatMap Core.Declarations.requirementTypes else []
+  Core.Declarations.typeReferences (s.types ++ more)
 
 private def Selection.describe (label : String → String) (workers : Source.Symbols) (s : Selection) :=
   let tuple := s.types.map fun t => Core.Declarations.asJson integerJson (Core.Declarations.typeJsonAs label t)
   let worker := workers[s.worker]?
   let fields := match s.kind? with
-    | none => named "caller" (s.public? <|> worker)
+    | none =>
+      let caller := named "caller" (s.public? <|> worker)
+      if s.uses.isEmpty then caller else
+        let duties := s.uses.map fun u => Core.Declarations.asJson integerJson (Core.Declarations.applicationRequirement u)
+        ("requires",ordered duties) :: caller
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
@@ -175,10 +180,12 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let mut calls : Std.HashMap String (List Selection) := {}
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
+    let duties := Thunk.mk fun _ => selections.permissions n
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
+      let uses := duties.get.getD a []
       let a := if names.contains n then a else a.subst (p.params.zip (params p))
-      let site : Selection := {worker := n, public? := names[n]?, types := a.types, position := j}
+      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
     let p := view.procedures[target]!
