@@ -11,14 +11,12 @@ def site(node):
     return point["line"], point["column"]
 
 
+FULL_DOMAINS = {(0, 2**64 - 1): "word", (-(2**63), 2**63 - 1): "i64"}
+
+
 def domain(decl):
     lo, hi = decl["low"], decl["high"]
-    if (lo, hi) == (0, 2**64 - 1):
-        bounds = "word"
-    elif (lo, hi) == (-(2**63), 2**63 - 1):
-        bounds = "i64"
-    else:
-        bounds = str(lo) if lo == hi else f"{lo}..={hi}"
+    bounds = FULL_DOMAINS.get((lo, hi)) or (str(lo) if lo == hi else f"{lo}..={hi}")
     return f"domain {decl['name']['text']} = {bounds}"
 
 
@@ -42,7 +40,7 @@ class Module:
         self.resources = {d["name"]["text"]: d["finalizer"]["text"]
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
-        self.domains = {self.lexical(n): t for n, t in checked.get("domains", {}).items()}
+        self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
         self.products = {self.lexical(n) for n in checked.get("records", {})}
         self.tags = {self.lexical(n): {tag for tag, _ in arms}
                      for n, arms in checked.get("sums", {}).items()}
@@ -169,6 +167,29 @@ class Function:
                 raise Review(f"identify the checked target of {name}")
         return f"{name}({', '.join(args)}){suffix}"
 
+    def operator(self, e, nested):
+        op = e["op"]["text"]
+        ty = self.expr_type(e)
+        limits = self.module.domains.get(ty) if op in ("~", "&", "|", "^", "<<", ">>") else None
+        # The draft evaluates each operation at 64 bits, then checks the
+        # result against the declared interval before it becomes an operand.
+        widen = limits is not None and limits not in FULL_DOMAINS
+
+        def operand(key):
+            arg = e[key]
+            if not widen or (key == "rhs" and (op in ("<<", ">>") or arg["kind"] == "literal")):
+                return self.expr(arg, nested=True)
+            carrier = "i64" if limits[0] < 0 else "word"
+            return f"{carrier}({self.expr(arg)})"
+
+        if e["kind"] == "unary":
+            text = op + operand("arg")
+        else:
+            text = f"{operand('lhs')} {op} {operand('rhs')}"
+            if nested and not widen:
+                return f"({text})"
+        return f"{ty}({text})" if widen else text
+
     def expr(self, e, nested=False):
         match e["kind"]:
             case "literal" | "boolean":
@@ -177,12 +198,8 @@ class Function:
                 return e["name"]["text"]
             case "field":
                 return self.expr(e["root"]) + "." + e["name"]["text"]
-            case "binary":
-                a, b = self.expr(e["lhs"], True), self.expr(e["rhs"], True)
-                term = f"{a} {e['op']['text']} {b}"
-                return "(" + term + ")" if nested else term
-            case "unary":
-                return f"{e['op']['text']}{self.expr(e['arg'], True)}"
+            case "binary" | "unary":
+                return self.operator(e, nested)
             case "call":
                 return self.call(e)
             case "await":
