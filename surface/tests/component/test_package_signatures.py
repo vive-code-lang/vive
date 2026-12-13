@@ -50,7 +50,7 @@ class PackageSignatures(PackageCase):
 
     def test_aliases_share_a_definition_and_both_namesakes(self):
         with workspace() as root:
-            leaf = package(root, "provider", """pub fragment step(n)
+            leaf = package(root, "provider", """pub fragment step(place n)
   n +%= 2
 pub fn step(x:word) -> y:word
   return x + 1
