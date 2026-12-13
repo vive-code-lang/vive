@@ -180,7 +180,10 @@ updates the unit even if the prototypes stay the same. Omit
 ### Select standard modules
 
 Use the same import for a standalone file, a package and the installed
-wheel. In a package, select the modules under `[dependencies]`.
+wheel. In a package, select the modules under `[dependencies]`. A bundled
+function keeps its defining module name even when another package reaches
+it through a different SDK module. A source dependency and a compiled
+archive can share that declaration.
 
 ```toml
 [dependencies]

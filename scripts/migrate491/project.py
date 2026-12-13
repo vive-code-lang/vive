@@ -111,10 +111,7 @@ def qualify_imports(src, report):
         package = identity.split("@")[0]
         name = module if package == "std" else package + "." + module
         src.dependency_names[row["alias"]["text"] + "."] = name + "."
-        path = row["path"]
-        if path["text"] != name:
-            start = src.offset(path["line"], path["column"])
-            src.replace(start, start + len(path["text"]), name)
+        src.module_routes[row["path"]["text"]] = name
 
 
 def same_roles(roles, actual, names, binders):
@@ -159,6 +156,12 @@ def observe_project(path: Path, draft: Path, features=()):
     sources = {}
     for package, report in zip(local, reports, strict=True):
         routes = providers(report.pop("dependencies"), packages, draft)
+        units = {}
+        for dep in package["imports"]:
+            for unit in packages[dep]["logicalModules"]:
+                name = unit["name"]
+                units[name] = name if name.startswith("std.") else dep.split("@")[0] + "." + name
+        units.update((u["name"], u["name"]) for u in package["logicalModules"])
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
@@ -177,6 +180,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
             src.dependency_names = {}
+            src.module_routes = units.copy()
             if tree := info.get("migration"):
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree)

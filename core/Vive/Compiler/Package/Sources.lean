@@ -134,7 +134,7 @@ def sourceOrigin (i : Surface.Package.Inputs) (path : String) :=
   else i.scope.names.getD path path
 
 def moduleLabels (i : Surface.Package.Inputs) (path : String) (unit : Source.Module) : Source.Module :=
-  let owner := i.owners.getD path ""
+  let owner := (i.memberOwner? path).getD ""
   let declarations := if owner.isEmpty then unit.declarations else unit.declarations.map fun d =>
     if d.isPrivate then d else {d with sourceName? := d.sourceName?.map (owner ++ "." ++ ·)}
   {unit with declarations,dependencies := unit.dependencies.map (sourceOrigin i)}

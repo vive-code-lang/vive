@@ -1,5 +1,4 @@
 import std.three_way_partition (Partition)
-import std.order_policy (order_repair_credit, order_small_partition)
 import std.indexed_sort (IndexedDepth, IndexedEqualPrefix, IndexedInsertion, IndexedQuick, IndexedRun)
 import std.rearrange (vector_reverse)
 import std.heap_storage (vector_heap_sort_range)

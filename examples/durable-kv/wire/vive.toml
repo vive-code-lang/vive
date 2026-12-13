@@ -5,7 +5,7 @@ version = "1"
 
 [[module]]
 name = "wire"
-surface = ["wire.vive"]
+sources = ["wire.vive"]
 
 [dependencies]
 std = {modules = ["crc32", "utf8", "byte_buffer"]}

@@ -29,6 +29,8 @@ Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in 
 
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. The command preserves the old loading order when combining file lists. Migration selects previously implicit dependency calls and types by name. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
 
+File imports list the declarations the caller uses. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
+
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
 
 For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.
@@ -46,6 +48,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A framed input was named `true` or `false` | Backticks distinguish the input from a Boolean literal. Ambiguous uses need review. |
 | A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
+| [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |
 | An empty frame call or parallel arm selected the first caller slots | Pass those places in order, or use `..` when the names agree. `()` now supplies no places. |

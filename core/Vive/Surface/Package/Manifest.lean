@@ -28,13 +28,19 @@ def Inputs.modules (i : Inputs) : Std.HashMap String Source.FileExports :=
 
 /-- A bundled declaration keeps its identity when another client selects
     its defining file directly instead of reaching it through a reexport. -/
-def Inputs.symbol (i : Inputs) (path name : String) : String :=
+def Inputs.memberOwner? (i : Inputs) (path : String) : Option String :=
   match i.owners[path]? with
-  | some owner => memberName i.identity owner name
+  | some owner => some owner
   | none =>
-    let file := path.drop i.directory.length
-    if i.identity == "std@1" then memberName i.identity ((file.dropRight 5).replace "/" ".") name
-    else physicalName [i.identity,"",file,name]
+    if i.identity == "std@1" then
+      let file := path.drop i.directory.length
+      some ((file.dropRight 5).replace "/" ".")
+    else none
+
+def Inputs.symbol (i : Inputs) (path name : String) : String :=
+  match i.memberOwner? path with
+  | some owner => memberName i.identity owner name
+  | none => physicalName [i.identity,"",path.drop i.directory.length,name]
 
 def dependencyAliases (dependencies : List (String × String)) : Std.HashMap String (List String) :=
   dependencies.foldl (init := {}) fun names (alias,key) =>

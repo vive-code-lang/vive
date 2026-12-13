@@ -1,0 +1,30 @@
+module ledger;
+import std.map as table;
+import "std/btree.vive";
+pub record Query { get:word; }
+
+pub fn fetch(map:&table.Map<word,word>, table:&Query) -> result:word {
+  return table.get(map, &table.get)?;
+}
+
+pub fn main() -> result:word {
+  let map:table.Map<word,word>;
+  invoke table.init(0,map)?;
+  using map;
+  key := word(11);
+  value := word(29);
+  table.insert(edit map, move key, move value)?;
+  using query := Query(11);
+  saved := fetch(&map, &query)?;
+  key = 11;
+  value = 31;
+  table.put(edit map, move key, move value)?;
+  resident := table.borrow_get(&map, &query.get)?;
+  ref.word(value, resident);
+  using tree := btree_init<word,word>(1)?;
+  btree_try_insert(edit tree, word(2), word(5))?;
+  probe := word(2);
+  guard btree_contains(edit tree, edit probe)? == 1;
+  ordered := btree_get_word<word>(edit tree, edit probe)?;
+  return saved + value + ordered;
+}

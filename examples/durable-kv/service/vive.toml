@@ -5,10 +5,10 @@ version = "1"
 
 [[module]]
 name = "service"
-surface = ["server.vive"]
+sources = ["server.vive"]
 
 [dependencies]
-std = {modules = ["os", "sync", "byte_buffer", "format"]}
+std = {modules = ["os", "sync", "byte_buffer", "format", "ascii"]}
 journal = {path = "../journal"}
 wire = {path = "../wire"}
 
