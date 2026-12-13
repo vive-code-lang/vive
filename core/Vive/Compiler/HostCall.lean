@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
 import Vive.InputArity
+import Vive.Core.ByteLiterals.Hex
 import Vive.Core.Check
 import Vive.Core.HostEntry.Carrier
 import Vive.Core.Reference.Host
@@ -39,19 +40,15 @@ private def decodeFloat (p : IEEE.Precision) (text : String) : Result (IEEE.Raw 
     | throw s!"expected a decimal {p.spelling} or bits:WORD, got '{text}'"
   return raw
 
-private def nibble (c : Char) : Result Nat := do
-  if c.isDigit then return c.toNat - '0'.toNat
-  let c := c.toLower
-  if 'a' ≤ c && c ≤ 'f' then return c.toNat - 'a'.toNat + 10
-  throw "expected a hexadecimal byte"
-
 def decodeHex (text : String) : Result ByteArray := do
   let mut result := ByteArray.emptyWithCapacity (text.utf8ByteSize / 2)
   let mut pos := text.mkIterator
   while pos.hasNext do
     let low := pos.next
     unless low.hasNext do throw "hex input needs two digits per byte"
-    result := result.push (((← nibble pos.curr)*16 + (← nibble low.curr)).toUInt8)
+    match ByteLiterals.hex pos.curr, ByteLiterals.hex low.curr with
+    | some hi, some lo => result := result.push (hi*16 + lo).toUInt8
+    | _, _ => throw "expected a hexadecimal byte"
     pos := low.next
   return result
 
@@ -109,7 +106,7 @@ def Argument.prepare (s : Slot) (text : String) (names : String → Option Strin
     | _ => throw s!"{s.name} expects true or false"
   | .bytes | .mutbytes | .packedBytes .. =>
     unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
-    let data ← decodeHex (text.drop 4)
+    let data ← (decodeHex (text.drop 4)).mapError fun why => s!"{s.name}: {why}"
     return ⟨s.name,.bytes data s.ty.isExclusiveView⟩
   | .span =>
     unless text.startsWith "span:" do throw s!"{s.name} expects span: followed by comma-separated words"

@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[3]
 CALLS = ROOT / 'surface/spec/examples/observations.vive'
 
 
+def serve(requests):
+    batch = "".join(json.dumps(r) + "\n" for r in requests)
+    lines = subprocess.check_output([ROOT / "vive", "serve"], text=True, input=batch)
+    return [json.loads(line) for line in lines.splitlines()]
+
+
 class RunCommand(unittest.TestCase):
     def test_inline_scalars_keep_imports_edits_and_both_exits(self):
         with tempfile.TemporaryDirectory() as cwd:
@@ -125,9 +131,7 @@ pub fn other():word
         call = dict(operation="run", path="zero.vive", source="pub fn main():word\n  return 1\n")
         requests = [dict(call, inputs=7), dict(call, operation="emit-core", inputs=None),
                     dict(call, entry={"name": "other"}), call]
-        out = subprocess.check_output([ROOT / "vive", "serve"], text=True,
-                                      input="".join(json.dumps(r) + "\n" for r in requests))
-        invalid, null, selector, good = map(json.loads, out.splitlines())
+        invalid, null, selector, good = serve(requests)
         self.assertEqual([reply["error"]["diagnostic"]["code"] for reply in (invalid, null, selector)],
                          ["S_INPUT", "S_INPUT", "S_ENTRY"])
         self.assertEqual(good["result"]["observation"]["result"], 1)
@@ -264,20 +268,22 @@ pub fn spend(take e:Envelope):word
         requests = [dict(operation='run', path='permit.vive', source=source, entry=entry, inputs=inputs)
                     for entry, inputs in [('issue', []), ('spend', [envelope]),
                                           ('inspect', [envelope]), ('count', [[]])]]
-        replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
-                                          input=''.join(json.dumps(r) + '\n' for r in requests))
-        issued, *attempted = map(json.loads, replies.splitlines())
+        issued, *attempted = serve(requests)
         self.assertEqual(issued['result']['observation'], dict(status='ok', result=envelope))
         self.assertEqual([r['error']['diagnostic']['code'] for r in attempted], ['S_ENTRY'] * 3)
 
     def test_invalid_unused_slice_element(self):
         good = dict(count=0, temp="bits:0", flags=[True, False])
-        request = dict(operation="run", path=str(CALLS), entry="pick",
-                       inputs=[good, [good, dict(good, flags=[1, False])]])
-        reply = subprocess.check_output([ROOT / 'vive', 'serve'], text=True, input=json.dumps(request) + "\n")
-        invalid = json.loads(reply)["error"]["diagnostic"]
-        self.assertEqual(invalid["code"], "S_INPUT")
-        self.assertIn("rows[1].flags[0]", invalid["message"])
+        requests = [
+            dict(operation="run", path=str(CALLS), entry="pick",
+                 inputs=[good, [good, dict(good, flags=[1, False])]]),
+            dict(operation="run", path="count.vive", entry="count",
+                 source="pub fn count(parts:bytes[]):word => parts.len\n", inputs=[["hex:", "hex:ag"]]),
+        ]
+        for field, reply in zip(["rows[1].flags[0]", "parts[1]"], serve(requests), strict=True):
+            invalid = reply["error"]["diagnostic"]
+            self.assertEqual(invalid["code"], "S_INPUT")
+            self.assertIn(field, invalid["message"])
 
     def test_selected_backing_and_refusal_loan(self):
         source = """pub fn select(a:&u8[4], b:bytes, pick:bool) -> part:bytes@a|b ! previous:bytes@b
@@ -289,24 +295,52 @@ pub fn spend(take e:Envelope):word
         calls = [("hex:fe", True), ("hex:fe", False), ("hex:0001020304", True)]
         requests = [dict(operation="run", path="select.vive", entry="select", source=source,
                          inputs=[[0, 1, 171, 255], data, pick]) for data, pick in calls]
-        replies = subprocess.check_output([ROOT / "vive", "serve"], text=True,
-                                          input="".join(json.dumps(r) + "\n" for r in requests))
-        self.assertEqual([json.loads(r)["result"]["observation"] for r in replies.splitlines()],
+        self.assertEqual([r["result"]["observation"] for r in serve(requests)],
                          [dict(status="ok", result="hex:abff"), dict(status="ok", result="hex:fe"),
                           dict(status="err", result=None, error="hex:0001020304")])
 
+    def test_same_slot_loans_follow_the_declared_exit_order(self):
+        source = """pub fn split(take src:mutbytes, n:word) -> src, tail:mutbytes@src ! src
+  src[0] = 42
+  tail = src[n..]
+
+pub host Names labels:str[]
+pub fn echo(take text:Names, take w:span, ok:bool) -> text, w ! w, text
+  guard ok
+
+pub fn chunks(take parts:bytes[], i:word) -> first:word, rest:bytes[]@parts, parts ! parts
+  p := parts[i]
+  head := p[0]
+  rest = parts[i+1..]
+  first = head
+"""
+        parts = ["hex:00ff", "hex:", "hex:a1"]
+        names = {"labels": ["", "a\0🙂"]}
+        words = "span:18446744073709551615,3"
+        cases = [
+            ("split", ["hex:0012", 1], dict(status="ok", result=["hex:2a12", "hex:12"], mutableBytes=[[42, 18]])),
+            ("split", ["hex:0012", 3], dict(status="err", result=None, error="hex:2a12", mutableBytes=[[42, 18]])),
+            ("echo", [names, words, True], dict(status="ok", result=[names, words])),
+            ("echo", [names, words, False], dict(status="err", result=None, error=[words, names])),
+            ("chunks", [parts, 0], dict(status="ok", result=[0, parts[1:], parts])),
+            ("chunks", [parts, 1], dict(status="err", result=None, error=parts)),
+        ]
+        requests = [dict(operation="run", path="handback.vive", entry=entry, source=source, inputs=inputs)
+                    for entry, inputs, _ in cases]
+        for (entry, inputs, expected), reply in zip(cases, serve(requests), strict=True):
+            with self.subTest(entry=entry, inputs=inputs):
+                self.assertEqual(reply["result"]["observation"], expected)
+
     def test_partial_typed_element_is_a_binding_error(self):
         request = dict(operation="run", path=str(CALLS), entry="initialize", inputs=["hex:ffcc33", 0])
-        reply = subprocess.check_output([ROOT / "vive", "serve"], text=True, input=json.dumps(request) + "\n")
-        error = json.loads(reply)["error"]["diagnostic"]
+        error = serve([request])[0]["error"]["diagnostic"]
         self.assertEqual(error["code"], "S_INPUT")
         self.assertIn("4-byte", error["message"])
 
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"
         request = dict(operation="run", path="hidden.vive", source=text, entry="make")
-        reply = json.loads(subprocess.check_output([ROOT / "vive", "serve"], text=True, input=json.dumps(request)+"\n"))
-        error = reply["error"]["diagnostic"]
+        error = serve([request])[0]["error"]["diagnostic"]
         self.assertEqual(error["line"], 2)
         self.assertIn("public copyable", error["message"])
 

@@ -128,9 +128,9 @@ fields. To supply one array argument, wrap it in the argument list, as in
 ```
 
 A reference `&T` takes the same JSON as a value of `T`. A slice `T[]`
-takes an array of those values, including an empty array. The call borrows
-a snapshot. In this example `pick` uses the first packet's count as an
-index into the slice.
+takes an array of those values, including an empty array. For `bytes[]`,
+each item is a `hex:` string. The call borrows a snapshot. Here `pick`
+uses the first packet's count as an index into the slice.
 
 <!-- vive:run -->
 ```sh
@@ -161,6 +161,11 @@ interval into the report. A reference returns the value, a slice returns
 an array and a byte or typed window returns a `hex:` string. The same
 rule applies to a refusal payload. A typed window includes its padding.
 The report carries no pointer or permission to edit the original.
+
+A returned `take` appears in the declared payload order even when it
+keeps its input slot. For example, `-> src, tail:mutbytes@src ! src`
+returns two snapshots on success. On refusal, `error` holds the final
+bytes of `src`. On both exits `mutableBytes` includes the edited input.
 
 Here [`packet`](spec/examples/observations.vive) reads a two-byte big-endian
 size and advances `pos` after checking the extent. Increase the size
