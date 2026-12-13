@@ -4,7 +4,10 @@ import gzip
 from importlib import import_module
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 mutation = import_module('surface.tests.libraries.word-spans.run_mutations')
 ROOT = Path(__file__).resolve().parents[3]
@@ -15,6 +18,12 @@ class WordSpanRuntimeEvidence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.receipt = json.loads(gzip.decompress((RESULTS/'runtime.json.gz').read_bytes()))
+        # Resolve fault anchors against the provider used by this receipt.
+        path = (mutation.HERE / 'provider.vive').relative_to(ROOT)
+        pinned = f'{mutation.runtime.BEHAVIOR_FREEZE}:{path.as_posix()}'
+        files = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        (files / path.name).write_bytes(subprocess.check_output(['git', 'show', pinned], cwd=ROOT))
+        cls.enterClassContext(patch.object(mutation, 'HERE', files))
 
     def test_complete_runtime_receipt(self):
         self.assertEqual(mutation.validate_runtime(self.receipt),
