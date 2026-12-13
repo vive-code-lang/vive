@@ -155,16 +155,14 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
   return (start.toSite, ← resolveOperands words)
 
-/-- Read inputs are snapshots. Core sees the original storage of every
-    edited or consumed place, including implicit closure arguments. -/
 private def workerArgument (site : Site) (mode : CallMode) (x : String)
     (declared : Option String := none) : Compile String := do
   captureUse x mode
-  unless mode == .read || mode == .value do return x
-  let some ty := (← get).types[x]? <|> declared | return x
-  let some scalar := (← get).shapes.scalar? ty | return x
+  let s ← get
+  let some ty := s.types[x]? <|> declared | return x
+  let some op := mode.workerCopy? s.calls s.shapes ty | return x
   let tmp ← freshSlot ty
-  emit site [if scalar == .word then "set" else "dup",tmp,x]
+  emit site [op,tmp,x]
   return tmp
 
 /-- The dispatcher receives the written frame followed by the lexical

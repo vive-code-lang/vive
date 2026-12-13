@@ -19,11 +19,11 @@ theorem emitBranch_join (args : List String) (yes no : String) :
 def snapshotInput (site : Site) (mode : CallMode) (actual : String)
     (expected : Option String := none) : Read String := do
   request actual mode
-  unless mode matches .read | .value do return actual
+  let ctx ← read
   let some ty := (← get).types[actual]? <|> expected | return actual
-  let some scalar := (← read).source.environment.shapes.scalar? ty | return actual
+  let some op := mode.workerCopy? ctx.calls ctx.source.environment.shapes ty | return actual
   let copy ← temporary ty
-  effect site (if scalar == .word then "set" else "dup") [copy, actual]
+  effect site op [copy, actual]
   return copy
 
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
