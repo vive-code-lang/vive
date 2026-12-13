@@ -1,117 +1,52 @@
-"""Copied word lookup observes wrapped deques without exporting loans."""
-from contextlib import contextmanager
+"""Check copied lookup against the original native allocator and loan rules."""
 import json
+import os
 from pathlib import Path
-import shutil
+import subprocess
 import tempfile
-
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT/'surface/tests/stdlib/deque-get'
-OLD = ROOT/'surface/tests/stdlib/deque'
-LIBRARY = ROOT/'surface/std/deque.vive'
-CORE = ROOT/'core/std/deque_into_iter.vive'
+STDLIB = ROOT / 'surface/tests/stdlib'
+CORE = ROOT / 'core'
 
 
-class StandardDequeGet(ProviderTestCase):
-    provider_path = CORE
+class StandardDequeGet(unittest.TestCase):
+    def test_native_lookup_matches_the_original_allocation_and_free_events(self):
+        data = json.loads((STDLIB / 'deque-get/CASES.json').read_text())
+        cases = data['cases']
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            code = subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'export',
+                                            STDLIB / 'deque/lookup.vive', 'run', 'vive_vector'])
+            (work / 'unit.c').write_bytes(code)
+            binary = work / 'lookup'
+            subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',
+                            '-I', work, ROOT / data['observer'], '-o', binary], check=True)
+            records = [' '.join(map(str, [*c['inputs'], c['deny_allocation']])) for c in cases]
+            rows = subprocess.check_output([binary], text=True, input='\n'.join(records) + '\n')
+            for case, row in zip(cases, rows.splitlines(), strict=True):
+                with self.subTest(history=case['id']):
+                    self.assertEqual(json.loads(row), case['expected'])
 
-    @contextmanager
-    def tree(self, treatment):
-        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
-            root = Path(temporary)
-            shutil.copytree(PACKET/treatment/'std', root/'std')
-            shutil.copy2(PACKET/treatment/'application.vive', root/'application.vive')
-            yield root
+    def test_a_borrowed_lookup_identifies_the_actual_ring(self):
+        source = """import std.owned_deque as d
+type Ring = d.Deque<word>
+pub fn lend(edit left:&Ring, edit right:&Ring, index:word) -> item:&word@left
+  return d.deque_get(edit left,index)?
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / 'borrow.vive'
+            file.write_text(source)
+            subprocess.check_output([ROOT / 'vive', 'check', file])
+            for old, new, reason in [('get(edit left', 'get(edit right', "must derive from 'left'"),
+                                     ('@left', '', 'explicit origin')]:
+                with self.subTest(reason=reason):
+                    file.write_text(source.replace(old, new))
+                    row = subprocess.run([ROOT / 'vive', 'check', file], capture_output=True, text=True)
+                    self.assertEqual(row.returncode, 1, row)
+                    self.assertIn(reason, row.stderr)
 
-    def test_exact_public_get_preserves_prior_APIs_and_uses_genuine_resident_plan(self):
-        # The facade grows additively (reserve and the later members land
-        # after this packet froze), so the historical byte-equality check is
-        # now a frozen-API comparison: the candidate's original members keep
-        # their exact contracts and the additions are pinned in their own
-        # slice tests.
-        frozen = load(PACKET/'candidate/std/deque.vive', self.library)
-        checked = load(LIBRARY, self.library)
-        original = load(OLD/'std/deque.vive', self.library)
-        self.assertEqual(set(frozen.api()['functions']),
-                         set(original.api()['functions']) | {'get'})
-        for name in frozen.api()['functions']:
-            self.assertEqual(checked.api(name), frozen.api(name))
-        for name in original.api()['functions']:
-            self.assertEqual(checked.api(name), original.api(name))
-        self.assertEqual(checked.observation['providers']['deque_word'],
-                         frozen.observation['providers']['deque_word'])
-        api = checked.api('get')
-        self.assertEqual(api['functions']['get']['parameters'],
-                         [['deq', 'std.deque.Deque'], ['index', 'std.deque.Count']])
-        self.assertEqual(api['functions']['get']['access'], {'deq': 'view'})
-        self.assertEqual(api['functions']['get']['result'],
-                         {'Result': ['std.deque.Value', 'std.deque.Empty']})
-        self.assertTrue(api['functions']['get']['surface_only'])
-        self.assertEqual(api['resources'], ['std.deque.Deque'])
-        self.assertNotIn('deque_word', checked.api()['functions'])
-        self.assertNotIn('get', checked.observation['providers'])
-        plan = checked.observation['providers']['deque_word']
-        self.assertEqual(plan['callee'], 'deque_get<word>')
-        self.assertEqual(plan['inputs'], [0,1])
-        self.assertEqual(plan['ownerViews'], [0])
-        self.assertEqual(plan['resident'], {'role': 'std.deque.DequeWord', 'parentInput': 0,
-                                          'reference': 0, 'output': 2})
-        self.assertEqual(plan['ok'], {'outputs': [2], 'singleton': None})
-        self.assertEqual(plan['err'], {'outputs': [], 'singleton': 0})
-        with self.assertRaises(Diagnostic) as caught:
-            export(checked, 'get')
-        self.assertEqual(caught.exception.code, 'S_ENTRY')
 
-    def test_reused_ring_histories_and_post_read_mutation_emit_both_Core_modes(self):
-        current = json.loads((PACKET/'CASES.json').read_text())
-        original = json.loads((OLD/'CASES.json').read_text())
-        self.assertEqual(current['cases'], original['cases'])
-        self.assertEqual(len(current['cases']), 8)
-        self.assertEqual((PACKET/'control/application.vive').read_bytes(),
-                         (PACKET/'candidate/application.vive').read_bytes())
-        expected = None
-        for treatment in ('control', 'candidate'):
-            with self.tree(treatment) as root:
-                checked = load(root/'application.vive', self.library)
-                if expected is None: expected = checked.api('run')
-                else: self.assertEqual(checked.api('run'), expected)
-                for mode in ('inline', 'shared'):
-                    core, mapping = export(checked, 'run', calls=mode)
-                    self.assertTrue(mapping)
-                    self.assertIn('call deque_get<word> ', core)
-                    self.assertIn('ref.word ', core)
-                    target = self.directory/(treatment+'-'+mode+'.vive')
-                    target.write_text(core)
-                    self.core_admits(target)
-
-    def test_actual_checked_borrow_frame_is_fresh_success_only_and_retains_exact_parent(self):
-        # provider() actually Core-checks owned_deque then snapshots it.
-        raw = next(p for p in self.library.interface['procedures'] if p['name'] == 'deque_get')
-        self.assertEqual(raw['params'], ['T'])
-        self.assertEqual([f['name'] for f in raw['formals']], ['deq', 'index', 'item'])
-        checked = load(LIBRARY, self.library)
-        plan = checked.observation['providers']['deque_word']
-        reference, index, item = plan['formals']
-        self.assertEqual(reference['ty'], {'kind': 'ref', 'element': {
-            'kind': 'nominal', 'name': 'Deque', 'arguments': [{'kind': 'word'}]}})
-        self.assertEqual(index['ty'], {'kind': 'word'})
-        for formal in (reference, index):
-            self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
-            self.assertIsNone(formal['loanFrom'])
-            self.assertIsNone(formal['loanFromAny'])
-            self.assertIsNone(formal['pairedFrom'])
-        self.assertEqual(item['ty'], {'kind': 'ref', 'element': {'kind': 'word'}})
-        self.assertFalse(item['entry'])
-        self.assertTrue(item['ok'])
-        self.assertFalse(item['err'])
-        self.assertEqual(item['loanFrom'], 'deq')
-        self.assertIsNone(item['loanFromAny'])
-        self.assertIsNone(item['pairedFrom'])
-        self.assertNotIn('std.deque.DequeWord', checked.observation['owner_types'])
-        original = load(OLD/'std/deque.vive', self.library)
-        for name, prior in original.observation['providers'].items():
-            self.assertNotIn('resident', prior)
-            self.assertEqual(checked.observation['providers'][name], prior)
+if __name__ == '__main__':
+    unittest.main()

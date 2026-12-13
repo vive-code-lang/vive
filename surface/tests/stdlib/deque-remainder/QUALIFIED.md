@@ -1,7 +1,12 @@
 # Checked deque remainder verbs
 
+The [typed client](application.vive) replays these cases with `std.owned_deque`.
+See the [deque guide](../deque/README.md) for commands.
+
+## Draft qualification
+
 Six independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and keeps one
+[draft client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/deque-remainder/application.vive). The client is mode-dispatched and keeps one
 owned deque per mode: mode 0 fills a full wrapped ring and rotates it in both
 directions through Core's head-only path, pins the zero-count and
 count-equals-length boundary no-ops, and refuses over-length counts with every

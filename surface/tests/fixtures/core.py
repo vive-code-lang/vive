@@ -17,11 +17,11 @@ def _run(tool, *args):
     return run.stdout
 
 
-def collection_rows(path, cases):
-    """Replay allocation attempts against one exported worker in Core Reference."""
+def collection_rows(path, cases, *, entry='surface_export'):
+    """Replay allocation attempts against a named worker in Core Reference."""
     arguments = [','.join(map(str, case['inputs'])) + '/' + str(case.get('deny_allocation', -1))
                  for case in cases]
-    return [json.loads(line) for line in _run('collectionCases', path, *arguments).splitlines()]
+    return [json.loads(line) for line in _run('collectionCases', path, '--entry', entry, *arguments).splitlines()]
 
 
 def provider_interface(path):

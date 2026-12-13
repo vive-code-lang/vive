@@ -1,5 +1,10 @@
 # Copied indexed deque reads
 
+The [typed client and commands](../deque/README.md) exercise the same eight
+histories against the current `std.owned_deque` provider.
+
+## Draft qualification
+
 `std.deque.get(view deq, index)` returns a copied word or ordinary empty/refusal.
 Its private resident role binds the actual checked `deque_get<word>` producer.
 No reference or resource carrier crosses the public result boundary.
