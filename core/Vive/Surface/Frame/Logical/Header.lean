@@ -7,14 +7,6 @@ namespace Vive.Surface.Frame.Logical
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
-/-- InputGroup.expand has already normalized the signature and spliced
-    its dependencies. Keep the original groups and their source sites. -/
-def signatureHeader (path : String) (ts : Array Token) : Except String (Array Token) := do
-  let name := ts[1]?.getD ts.back!
-  unless Surface.validName name.text do
-    failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
-  return ts
-
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
 def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
@@ -23,12 +15,6 @@ def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
   return h
-
-def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
-  let name := (ts[1]?.getD ts.back!).text
-  let tokens ← signatureHeader path ts
-  discard <| readSignature path tokens defaults
-  return (name,tokens.extract 2 (tokens.size-1))
 
 /-- Separate the group's namespace from callable declaration families. -/
 def publicKey (name : String) := ".." ++ name
@@ -168,10 +154,19 @@ def prepend (shared ts : Array Token) : Array Token := Id.run do
 
 end InputGroup
 
-/-- Expand earlier groups once, when the signature enters the lexical table. -/
-def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (table : Signatures) :
-    Except String (String × Array Token) := do
-  checkSignature path (← InputGroup.expand path table defaults ts) defaults
+/-- Expand the written signature once for local declarations, protocol
+    inputs and the publication plan. Keep the original source sites. -/
+def signatureHeader (s : HeaderScope) (path : String) (ts : Array Token) : Except String (Array Token) := do
+  let tokens ← InputGroup.expand path s.signatures s.defaults ts
+  let name := tokens[1]?.getD tokens.back!
+  unless Surface.validName name.text do
+    failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
+  return tokens
+
+@[inline] def readNamed (s : HeaderScope) (path : String) (ts : Array Token) (typeName? : Option TypeLookup := none) :
+    Except String (Array Token × Header) := do
+  let tokens ← signatureHeader s path ts
+  return (tokens,← readSignature path tokens s.defaults typeName?)
 
 def Header.signature (h : Header) (tokens : Array Token) (defaults : HeaderRoles) : SignatureTemplate :=
   {tokens,defaults,names := h.declaration.procedure.get!.frame.formals.map (·.name)}
@@ -191,9 +186,7 @@ def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
   if isDefaults ts then
     let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts,typeName?}
     return {s with defaults}
-  let written ← InputGroup.expand path s.signatures s.defaults ts
-  let tokens ← signatureHeader path written
-  let h ← readSignature path tokens s.defaults typeName?
+  let (tokens,h) ← readNamed s path ts typeName?
   let name := tokens[1]?.getD tokens.back!
   if s.signatures.contains name.text then
     failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{name.text}'"
@@ -215,10 +208,6 @@ def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
     | return ← signatureScope s path (ts.eraseIdx! 0) typeName?
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
   return {s with signatures := s.signatures.insert n.text sig}
-
-def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
-    Except String (String × Array Token) := do
-  signatureTokens path (← lex path text line) defaults table
 
 def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array Token :=
   if !qualifier.isEmpty && index+1 < tokens.size then

@@ -50,7 +50,8 @@ def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
   if (← Surface.peek).text == "<line>" then return #[]
   let args ← takePrefix (fun t _ => !["<line>","<eof>"].contains t.text)
   let tokens := #[name.toSite.token "signature",name] ++ args.push ((← Surface.peek).toSite.token "<eof>")
-  let (_,sig) ← liftM <| Logical.signatureTokens (← get).path tokens scope.defaults scope.signatures
+  let (ts,_) ← liftM <| Logical.readNamed scope (← get).path tokens
+  let sig := ts.extract 2 (ts.size-1)
   unless Logical.InputGroup.eligible sig do
     Surface.syntaxError name "expected a nonempty signature with inputs only"
   return Logical.InputGroup.contents sig

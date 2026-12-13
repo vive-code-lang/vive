@@ -97,8 +97,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
     else
       let public_ := ts[0]!.text == "pub"
       let raw := if public_ then ts.eraseIdx! 0 else ts
-      let written ← Frame.Logical.InputGroup.expand p.path signatures defaults raw
-      let tokens ← Frame.Logical.signatureHeader p.path written
+      let tokens ← Frame.Logical.signatureHeader ⟨signatures,defaults⟩ p.path raw
       let n := raw[1]!
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
       let sig := tokens.extract 2 (tokens.size-1)

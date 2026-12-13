@@ -6,9 +6,9 @@ import ViveProofs.Parser.Headers.Defaults
 /-! A reusable named signature carries the checked portion after
     the name and before the sentinel. It introduces no expression. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface (Site Token Cursor validName lex)
-open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures readSignature checkSignature signature signatureTokens)
+open Vive.Surface (Site Token validName)
+open Vive.Surface.Frame (PlaceTypes HeaderScope)
+open Vive.Surface.Frame.Logical (Header Signatures signatureHeader readSignature readNamed)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
@@ -42,45 +42,32 @@ theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h
       simp only [advance] at last same
       simp [assembly,last,same]
 
-def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
-  validName (label ts).text ∧ ∃ h,
-    SignatureOnly path defaults ts h ∧ ((label ts).text,parametersOf ts) = out
+def Named (scope : HeaderScope) (path : String) (ts expanded : Array Token) (h : Header)
+    (types? : Option Vive.Surface.TypeLookup := none) :=
+  Grouped scope.signatures scope.defaults ts expanded ∧
+    validName (label expanded).text ∧ SignatureOnly path scope.defaults expanded h types?
 
-def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
-    (out : String × Array Token) :=
-  ∃ ts, Scanned path line text ts ∧ ∃ expanded, Grouped table defaults ts expanded ∧ Template path defaults expanded out
+theorem signatureHeader_iff : signatureHeader scope path ts = .ok out ↔
+    Grouped scope.signatures scope.defaults ts out ∧ validName (label out).text := by
+  unfold signatureHeader label
+  rw [except_bind_ok_iff]
+  constructor
+  · rintro ⟨expanded,seen,body⟩
+    dsimp only at body
+    split at body
+    · cases body; exact ⟨grouped_iff.mp seen,by assumption⟩
+    · cases body
+  · rintro ⟨seen,valid⟩
+    exact ⟨out,grouped_iff.mpr seen,by simp [valid,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem checked (m : Except String α) (answer : β) :
-    (do discard m; return answer) = .ok out ↔ ∃ a, m = .ok a ∧ answer = out := by
-  cases m with
-  | ok a =>
-    constructor
-    · intro h; exact ⟨a,rfl,Except.ok.inj h⟩
-    · rintro ⟨_,_,rfl⟩; rfl
-  | error e =>
-    constructor
-    · intro h; cases h
-    · rintro ⟨_,no,_⟩; cases no
+theorem named_iff : readNamed scope path ts types? = .ok (expanded,h) ↔ Named scope path ts expanded h types? := by
+  simp only [readNamed,except_bind_ok_iff,signatureHeader_iff,readSignature_iff,pure,Except.pure,
+    Except.ok.injEq,Prod.mk.injEq,Named]
+  simp [and_assoc,and_comm,and_left_comm]
 
-private theorem template_iff :
-    checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
-  unfold checkSignature Vive.Surface.Frame.Logical.signatureHeader Template
-  unfold label parametersOf
-  by_cases valid : validName (ts[1]?.getD ts.back!).text
-  · simp only [valid,↓reduceIte,true_and,pure_bind,checked,readSignature_iff]
-  · simp [valid,Vive.Surface.failAt,bind,Except.bind]
-
-theorem reusable_iff :
-    signature path line text defaults table = .ok out ↔ Reusable path line text defaults table out := by
-  simp only [signature, signatureTokens, except_bind_ok_iff, Grammar.Lexer.lex_ok_iff,
-    Reusable, Scanned, grouped_iff, template_iff]
-
-theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
-  obtain ⟨v,_,_,rfl⟩ := h
-  exact v
-
-theorem Reusable.unique (a : Reusable path line text defaults table x) (b : Reusable path line text defaults table y) : x = y :=
-  Except.ok.inj ((reusable_iff.mpr a).symm.trans (reusable_iff.mpr b))
+theorem Named.unique (a : Named scope path ts xs x types?) (b : Named scope path ts ys y types?) :
+    xs = ys ∧ x = y :=
+  Prod.mk.inj (Except.ok.inj ((named_iff.mpr a).symm.trans (named_iff.mpr b)))
 
 open Vive.Surface.Frame (PublishedInputs)
 open Vive.Surface.Frame.Logical (publishInputs)
@@ -95,7 +82,6 @@ private theorem checkedInputs_iff : PublishedInputs.check ps = .ok inputs ↔ ps
   · rintro rfl
     simp [inputs.property]
 
-open Vive.Surface.Frame (HeaderScope)
 open Vive.Surface.Frame.Logical (publicKey publicGroup Parameter)
 
 def Installed (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) (out : HeaderScope) :=
@@ -117,21 +103,19 @@ def ScopeUpdate (s : HeaderScope) (path : String) (ts : Array Token) (out : Head
   if Direct.word ts 1 = some ":" ∨ Direct.word ts 1 = some "edit" ∧ Direct.word ts 2 = some ":" then
     ∃ d t, SignatureDefaults s.defaults {path,tokens := ts,typeName?} d t ∧ {s with defaults := d} = out
   else
-    ∃ expanded, Grouped s.signatures s.defaults ts expanded ∧ validName (label expanded).text ∧
-      ∃ h, SignatureOnly path s.defaults expanded h typeName? ∧ ¬s.signatures.contains (label expanded).text ∧
-        Installed s (label expanded) (parametersOf expanded) h out
+    ∃ expanded h, Named s path ts expanded h typeName? ∧ ¬s.signatures.contains (label expanded).text ∧
+      Installed s (label expanded) (parametersOf expanded) h out
 
 theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? = .ok out ↔ ScopeUpdate s path ts out types? := by
   unfold Vive.Surface.Frame.Logical.signatureScope Vive.Surface.Frame.Logical.isDefaults ScopeUpdate
   simp only [Bool.or_eq_true,Bool.and_eq_true,Direct.word_test]
   split
   · simp [except_bind_ok_iff,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
-  · simp only [pure_bind,except_bind_ok_iff,grouped_iff]
-    refine exists_congr fun expanded => and_congr_right fun _ => ?_
-    unfold Vive.Surface.Frame.Logical.signatureHeader label parametersOf
-    cases valid : validName (expanded[1]?.getD expanded.back!).text <;>
-      cases used : s.signatures.contains (expanded[1]?.getD expanded.back!).text <;>
-      simp [valid,used,Vive.Surface.failAt,readSignature_iff,installed_iff,pure,Except.pure,bind,Except.bind]
+  · simp only [pure_bind,except_bind_ok_iff,Prod.exists,named_iff]
+    refine exists_congr fun expanded => exists_congr fun h => and_congr_right fun _ => ?_
+    unfold label parametersOf
+    cases used : s.signatures.contains (expanded[1]?.getD expanded.back!).text <;>
+      simp [used,Vive.Surface.failAt,installed_iff,pure,Except.pure,bind,Except.bind]
 
 /-- A prepared file installs the same closed contract its importers see.
     Without a prepared row the ordinary declaration rules still apply. -/

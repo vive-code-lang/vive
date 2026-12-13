@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
 import ViveProofs.Parser.Headers.Source
+import ViveProofs.Parser.Headers.Signature
 import ViveProofs.Parser.Lists
 import ViveProofs.Parser.Frames.Prefix
 import ViveProofs.Parser.Declarations.Collect
@@ -97,21 +98,17 @@ def siblings (rows : List Declaration) := rows.map (·.procedure.get!.name)
 
 def Common (scope : HeaderScope) (name : Token) (s : Cursor) (shared : Array Token) (t : Cursor) :=
   if (token s).text = "<line>" then shared = #[] ∧ s = t else
-    ∃ args : Array Token, TokenPrefix inHeader s args.toList t ∧ ∃ n sig,
-      Logical.signatureTokens t.path (#[name.toSite.token "signature", name] ++ args.push ((token t).toSite.token "<eof>"))
-        scope.defaults scope.signatures = .ok (n,sig) ∧
-      Logical.InputGroup.eligible sig ∧ Logical.InputGroup.contents sig = shared
+    ∃ args : Array Token, TokenPrefix inHeader s args.toList t ∧ ∃ ts h,
+      Headers.Named scope t.path (#[name.toSite.token "signature", name] ++ args.push ((token t).toSite.token "<eof>")) ts h ∧
+      Logical.InputGroup.eligible (Headers.parametersOf ts) ∧ Logical.InputGroup.contents (Headers.parametersOf ts) = shared
 
 theorem common_iff : Reads (Interface.common scope n) s group t ↔ Common scope n s group t := by
   unfold Common inHeader
   by_cases marker : (token s).text = "<line>"
   · simp [Interface.common,marker,and_assoc,exists_and_left]
-  · simp [Interface.common,marker,takePrefix_iff,lift_iff,reads_ite,Prod.exists,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨args,u,raw,key,sig,parsed,active,eq,rfl⟩
-      exact ⟨args,raw,key,sig,parsed,active,eq⟩
-    · rintro ⟨args,raw,key,sig,parsed,active,eq⟩
-      exact ⟨args,t,raw,key,sig,parsed,active,eq,rfl⟩
+  · simp [Interface.common,marker,takePrefix_iff,lift_iff,reads_ite,Prod.exists,
+      Headers.named_iff,Headers.parametersOf,and_assoc,exists_and_left]
+    simp only [←and_assoc,exists_and_right,exists_eq_right]
 
 theorem Common.span (h : Common scope name s shared t) : Span s t := by
   unfold Common at h

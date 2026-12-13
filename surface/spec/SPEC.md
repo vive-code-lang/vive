@@ -6204,6 +6204,9 @@ A private interface and its implementations stay in the declaring file. [Worked 
 
 A shared input group follows the interface name and associated names,
 as in `interface Reader<Item>(self:&Self)` or `dynamic Sink(..Context)`.
+It follows the same [declaration rules](#share-input-declarations) as a
+named input group, including splices of earlier groups.
+[Parser proof](../../proofs/lean/ViveProofs/Parser/Frames/Members.lean)
 Each method takes those inputs first, in the declared order and modes.
 The shared names are in scope for result origins such as `@self`.
 The complete method must have distinct input names. An implementation
