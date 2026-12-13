@@ -1,4 +1,4 @@
-private proc read_pair in left:bytes right:bytes index:word out?:word ok left right index out err left right index
+proc read_pair in left:bytes right:bytes index:word out?:word ok left right index out err left right index
   locals a:word b:word
   bytes.load a left index else fail
   bytes.load b right index else fail
@@ -8,7 +8,7 @@ fail:
   return err
 end
 
-private proc write_byte in dst:mutbytes index:word value:word mode:word ok = err =
+proc write_byte in dst:mutbytes index:word value:word mode:word ok = err =
   bytes.store dst index value else fail
   eq mode 2 -> crash done
 crash:
@@ -19,7 +19,7 @@ fail:
   return err
 end
 
-proc exercise in left:bytes index:word out?:word dst:mutbytes right:bytes second:mutbytes value:word mode:word ok left index out dst right second value mode err left index dst right second value mode
+pub proc exercise in left:bytes index:word out?:word dst:mutbytes right:bytes second:mutbytes value:word mode:word ok left index out dst right second value mode err left index dst right second value mode
   locals a:word b:word v:word
   eq mode 0 -> lengths copy
 lengths:
@@ -42,7 +42,7 @@ fail:
 end
 
 # The two readers share one backing region. The caller may write again on return.
-proc reborrow in dst:mutbytes index:word out?:word ok = out err =
+pub proc reborrow in dst:mutbytes index:word out?:word ok = out err =
   call read_pair dst dst index out else refused
   bytes.store dst index 42 else discard
   return ok
@@ -52,7 +52,7 @@ refused:
   return err
 end
 
-proc guarded_byte in src:bytes pos:word value?:word ok = value err =
+pub proc guarded_byte in src:bytes pos:word value?:word ok = value err =
   locals n:word
   bytes.len n src
   lt pos n -> read absent
@@ -62,7 +62,7 @@ absent: set value 0
   return ok
 end
 
-proc shared_refusal in src:bytes pos:word other:word value?:word ok = value err =
+pub proc shared_refusal in src:bytes pos:word other:word value?:word ok = value err =
   locals n:word first:word
   bytes.len n src
   lt pos n -> read absent

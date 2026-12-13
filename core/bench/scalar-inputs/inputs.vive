@@ -1,16 +1,16 @@
 # A scalar read, a refusal edge, and two observed output values.
-private proc quotient in divisor:word numerator:word out?:word ok = out err =
+proc quotient in divisor:word numerator:word out?:word ok = out err =
   locals remainder:word
   divmod out remainder numerator divisor ?
   return ok
 end
 
-proc repeated in value:word out?:word ok = out err =
+pub proc repeated in value:word out?:word ok = out err =
   call forwarded_quotient value value out ?
   return ok
 end
 
-proc mixed_divisor in value:word out?:word ok = out err =
+pub proc mixed_divisor in value:word out?:word ok = out err =
   locals fixed?:word varying?:word
   call forwarded_quotient 2 value fixed ?
   call forwarded_quotient value value varying ?
@@ -18,12 +18,12 @@ proc mixed_divisor in value:word out?:word ok = out err =
   return ok
 end
 
-private proc forwarded_quotient in a:word b:word out?:word ok = out err =
+proc forwarded_quotient in a:word b:word out?:word ok = out err =
   call quotient a b out ?
   return ok
 end
 
-private proc update_state in src:word state:word ok = err =
+proc update_state in src:word state:word ok = err =
   add state state src
   add state state 1
   eq src 0 -> refused accepted
@@ -31,16 +31,16 @@ accepted: return ok
 refused: return err
 end
 
-private proc forward_state in src:word state:word ok = err =
+proc forward_state in src:word state:word ok = err =
   call update_state src state ?
   return ok
 end
 
-private table weights u8
+table weights u8
   2 4 8
 end
 
-proc weight_sum in count:word out?:word ok = out err =
+pub proc weight_sum in count:word out?:word ok = out err =
   locals cursor:word total:word weight:word
   set cursor 0
   set total 0
@@ -53,7 +53,7 @@ done: set out total
   return ok
 end
 
-proc recover_state in value:word out?:word ok = out err =
+pub proc recover_state in value:word out?:word ok = out err =
   locals saved:word changed:word
   set saved 70
   set changed 90
@@ -64,7 +64,7 @@ refused: sub out changed saved
   return ok
 end
 
-private proc count_until in bound:word stop:word sum:word ok = err =
+proc count_until in bound:word stop:word sum:word ok = err =
   locals i:word
   set i 0
 loop: lt i bound else done
@@ -76,7 +76,7 @@ done: return ok
 refused: return err
 end
 
-proc counted_prefix in stop:word out?:word ok = out err =
+pub proc counted_prefix in stop:word out?:word ok = out err =
   locals sum:word
   set sum 10
   call count_until 4 stop sum else partial
@@ -86,7 +86,7 @@ partial: set out sum
   return ok
 end
 
-proc dynamic_state in value:word out?:word ok = out err =
+pub proc dynamic_state in value:word out?:word ok = out err =
   locals state:word
   set state 5
   call forward_state value state else refused
@@ -96,13 +96,13 @@ refused: set out state
   return ok
 end
 
-proc integer in value:word out?:word ok = out err =
+pub proc integer in value:word out?:word ok = out err =
   call quotient 0xffffffffffffffff value out ?
   return ok
 end
 
 # Revisiting the first authored label must keep the hoisted literal initialized.
-proc looped in value:word out?:word ok = out err =
+pub proc looped in value:word out?:word ok = out err =
   locals part?:word
 again: call quotient 2 value part ?
   lt value 2 -> done next
@@ -113,14 +113,14 @@ done: set out part
   return ok
 end
 
-private proc twice in first:f32 second:f32 out?:word ok = out err =
+proc twice in first:f32 second:f32 out?:word ok = out err =
   locals total:f32
   fp.add total first second
   fp.bits out total
   return ok
 end
 
-proc float_bits in bits:word out?:word ok = out err =
+pub proc float_bits in bits:word out?:word ok = out err =
   locals value:f32
   fp.from_bits value bits ?
   call twice value value out ?
@@ -128,20 +128,20 @@ proc float_bits in bits:word out?:word ok = out err =
 end
 
 # Copy the two binary64 representations, including signaling NaN payloads.
-private proc read_bits in first:f64 second:f64 a?:word b?:word ok = a b err =
+proc read_bits in first:f64 second:f64 a?:word b?:word ok = a b err =
   fp.bits a first
   fp.bits b second
   return ok
 end
 
-proc double_bits in bits:word a?:word b?:word ok = a b err =
+pub proc double_bits in bits:word a?:word b?:word ok = a b err =
   locals value:f64
   fp.from_bits value bits
   call read_bits value value a b ?
   return ok
 end
 
-private proc measure in span:bytes a:word b:word out?:word ok = out err =
+proc measure in span:bytes a:word b:word out?:word ok = out err =
   locals count:word
   bytes.len count span
   add out a b
@@ -149,30 +149,30 @@ private proc measure in span:bytes a:word b:word out?:word ok = out err =
   return ok
 end
 
-proc windowed in span:bytes count:word out?:word ok = out err =
+pub proc windowed in span:bytes count:word out?:word ok = out err =
   call forwarded_window span count count out ?
   return ok
 end
 
-private proc forwarded_window in span:bytes a:word b:word out?:word ok = out err =
+proc forwarded_window in span:bytes a:word b:word out?:word ok = out err =
   call measure span[0,a] a b out ?
   return ok
 end
 
-private proc put_byte in data:mutbytes at:word value:word out?:word ok = out err =
+proc put_byte in data:mutbytes at:word value:word out?:word ok = out err =
   bytes.store data at value ?
   bytes.load out data at ?
   return ok
 end
 
-proc byte_alias in data:mutbytes value:word out?:word ok = out err =
+pub proc byte_alias in data:mutbytes value:word out?:word ok = out err =
   call put_byte data value value out ?
   return ok
 end
 
 resource SampleOwner value:word
 
-private proc record_mode in sample:SampleOwner mode:word ok sample mode err sample mode
+proc record_mode in sample:SampleOwner mode:word ok sample mode err sample mode
   locals payload:word
   unpack sample payload
   pack sample payload
@@ -181,7 +181,7 @@ yes: return ok
 no: return err
 end
 
-proc record_literal in input:word out?:word ok = out err =
+pub proc record_literal in input:word out?:word ok = out err =
   locals sample:SampleOwner payload:word
   set payload input
   pack sample payload
@@ -193,19 +193,19 @@ no: unpack sample payload
   return err
 end
 
-private record WordPair first:word second:word
+opaque record WordPair first:word second:word
 
-private record PairHolder pair:WordPair
+opaque record PairHolder pair:WordPair
 
-private proc accumulate in value:word total:word ok = err =
+proc accumulate in value:word total:word ok = err =
   add total total value
   return ok
 end
 
 bytefields PacketLayout 8 kind:u8@0
-private record ExtentSample extent:word
+opaque record ExtentSample extent:word
 
-proc layout_and_local in seed:word out?:word ok = out err =
+pub proc layout_and_local in seed:word out?:word ok = out err =
   locals item_extent:ExtentSample n:word total:word
   set n seed
   pack item_extent n
@@ -218,7 +218,7 @@ failed: drop item_extent
   return err
 end
 
-proc field_snapshot in seed:word result?:word ok = result err =
+pub proc field_snapshot in seed:word result?:word ok = result err =
   locals row:PairHolder pair:WordPair x:word y:word i:word total:word last:word
   set x seed
   set y 0
@@ -244,7 +244,7 @@ fail: unpack row pair
   return err
 end
 
-private proc unpack_pair in input:word width:word out?:word ok = out err =
+proc unpack_pair in input:word width:word out?:word ok = out err =
   locals pair:WordPair a:word b:word
   set a input
   set b width
@@ -255,12 +255,12 @@ private proc unpack_pair in input:word width:word out?:word ok = out err =
   return ok
 end
 
-proc record_words in input:word out?:word ok = out err =
+pub proc record_words in input:word out?:word ok = out err =
   call unpack_pair input 32 out ?
   return ok
 end
 
-private proc allocate_storage in capacity:word out?:word ok = out err =
+proc allocate_storage in capacity:word out?:word ok = out err =
   locals dense:buffer<word> indexed:slots<word>
   buffer.init dense capacity ?
   drop dense
@@ -270,17 +270,17 @@ private proc allocate_storage in capacity:word out?:word ok = out err =
   return ok
 end
 
-proc storage_literal in out?:word ok out err -
+pub proc storage_literal in out?:word ok out err -
   call allocate_storage 4 out ?
   return ok
 end
 
-private proc bump_worker in counter:word ok = err =
+proc bump_worker in counter:word ok = err =
   add counter counter 1
   return ok
 end
 
-private proc joined_sum in bias:word a:word b:word out?:word ok = out err =
+proc joined_sum in bias:word a:word b:word out?:word ok = out err =
   parallel bump_worker a | bump_worker b -> total total total total serial
 serial:
   add a a 1
@@ -291,7 +291,7 @@ total:
   return ok
 end
 
-proc joined_literal in input:word out?:word ok = out err =
+pub proc joined_literal in input:word out?:word ok = out err = !{spawn}
   locals a:word b:word
   set a input
   set b 0

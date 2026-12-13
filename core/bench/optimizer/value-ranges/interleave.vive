@@ -1,6 +1,6 @@
 # Interleave two adjacent runs. The two branch bodies advance the output
 # and the selected source in different orders.
-private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
+proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
   locals left:word right:word out:word word:word choice:word
   set right middle
   set out first
@@ -34,7 +34,7 @@ refused:
   return err
 end
 
-proc run in n:word capacity:word first:word middle:word stop:word poison:word result?:word ok = result err =
+pub proc run in n:word capacity:word first:word middle:word stop:word poison:word result?:word ok = result err =
   locals src:owner dst:owner i:word word:word
   owner.new src n else refused
   owner.new dst capacity else first_only

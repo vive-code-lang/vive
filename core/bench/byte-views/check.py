@@ -2,18 +2,19 @@
 
 import argparse
 from pathlib import Path
+from textwrap import dedent
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-WRITER = """proc writer in a:mutbytes b:mutbytes ok a b err a b
-  bytes.store a 0 1 else no
-  return ok
-no: return err
-end
-"""
+WRITER = """
+        proc writer in a:mutbytes b:mutbytes ok a b err a b
+          bytes.store a 0 1 else no
+          return ok
+        no: return err
+        end"""
 REJECTED = {
     "shared_write": ("expected mutbytes, found bytes", """
         proc bad in src:bytes ok src err src
@@ -88,7 +89,7 @@ def main():
     with TemporaryDirectory() as tmp:
         for name, (diagnostic, text) in REJECTED.items():
             path = Path(tmp) / (name + ".vive")
-            path.write_text(text.strip() + "\n")
+            path.write_text(dedent(text).strip() + "\n")
             run = subprocess.run([bins / "vive", "check", path], text=True, capture_output=True)
             if run.returncode != 1 or diagnostic not in run.stderr:
                 raise AssertionError(f"{name}: expected {diagnostic!r}, got {run.stdout + run.stderr!r}")

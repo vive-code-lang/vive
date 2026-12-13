@@ -1,6 +1,6 @@
 # Alternate elements from two adjacent runs by comparing the distance
 # traveled in each run. Drain whichever run still has elements.
-private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
+proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
   locals left:word right:word out:word word:word left_pos:word right_pos:word
   set right middle
   set out first
@@ -33,7 +33,7 @@ refused:
   return err
 end
 
-proc run in n:word first:word left_width:word right_width:word capacity:word result?:word ok = result err =
+pub proc run in n:word first:word left_width:word right_width:word capacity:word result?:word ok = result err =
   locals src:owner dst:owner i:word word:word middle:word stop:word room:word poison:word
   owner.new src n else refused
   owner.new dst n else first_only

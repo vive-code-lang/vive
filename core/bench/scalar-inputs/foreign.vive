@@ -1,6 +1,6 @@
-private foreign trusted nounwind proc probe c vive_probe_words in first:word second:word tag:word staged?:word ok = staged err =
+extern c proc probe = vive_probe_words in first:word second:word tag:word staged?:word ok = staged err =
 
-proc foreign_inputs in value:word result?:word ok = result err =
+pub proc foreign_inputs in value:word result?:word ok = result err =
   locals staged?:word
   call probe value value 43 staged -> accepted refused
 accepted: add result staged value
@@ -9,12 +9,12 @@ refused: set result value
   return ok
 end
 
-private proc checked_probe in first:word second:word tag:word staged?:word ok = staged err =
+proc checked_probe in first:word second:word tag:word staged?:word ok = staged err =
   call probe first second tag staged ?
   return ok
 end
 
-proc forwarded_inputs in value:word result?:word ok = result err =
+pub proc forwarded_inputs in value:word result?:word ok = result err =
   call checked_probe value value 43 result ?
   return ok
 end

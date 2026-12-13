@@ -1,6 +1,6 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector)
 
-private proc shared in a:bytes b:bytes result?:word ok = result err =
+proc shared in a:bytes b:bytes result?:word ok = result err =
   locals x:word y:word na:word nb:word
   bytes.load x a 0 ?
   bytes.load y b 0 ?
@@ -13,7 +13,7 @@ private proc shared in a:bytes b:bytes result?:word ok = result err =
   return ok
 end
 
-private proc write_read in a:mutbytes b:bytes result?:word ok = result err =
+proc write_read in a:mutbytes b:bytes result?:word ok = result err =
   locals x:word y:word
   bytes.load x b 0 ?
   bytes.store a 0 x ?
@@ -22,7 +22,7 @@ private proc write_read in a:mutbytes b:bytes result?:word ok = result err =
   return ok
 end
 
-proc aliases in src:bytes dst:mutbytes result?:word ok = result err =
+pub proc aliases in src:bytes dst:mutbytes result?:word ok = result err =
   locals same?:word overlap?:word changed?:word sum:word
   call shared src src same ?
   call shared src[0,4] src[1,4] overlap ?
@@ -32,34 +32,34 @@ proc aliases in src:bytes dst:mutbytes result?:word ok = result err =
   return ok
 end
 
-proc window_at in src:bytes offset:word result?:word ok = result err =
+pub proc window_at in src:bytes offset:word result?:word ok = result err =
   call shared src[offset,4] src[offset,4] result ?
   return ok
 end
 
-private proc read_word in data:bytes offset:word result?:word ok = result err =
+proc read_word in data:bytes offset:word result?:word ok = result err =
   bytes.read result data offset u64le ?
   return ok
 end
 
-proc literal_at in offset:word result?:word ok = result err =
+pub proc literal_at in offset:word result?:word ok = result err =
   call read_word b"< #\0\xffé\"\\" offset result ?
   return ok
 end
 
-proc literal_window in dst:mutbytes offset:word result?:word ok = result err =
+pub proc literal_window in dst:mutbytes offset:word result?:word ok = result err =
   call write_read dst "[é\0"[offset,2] result ?
   return ok
 end
 
-private proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
+proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
   slice.open child parent first count else miss
   bytes.len width src
   return ok
 miss: return err
 end
 
-proc lifetime in src:bytes first:word count:word result?:word ok = result err =
+pub proc lifetime in src:bytes first:word count:word result?:word ok = result err =
   locals vec:Vector<word> parent:slice<word> child:slice<word> i:word element:word width?:word n:word
   buffer.init vec 3 else refused
   set i 0
@@ -90,7 +90,7 @@ refused: return err
 end
 
 # Each recursive call gets a shorter view. Refusal keeps writes from callers.
-proc walk in view:mutbytes depth:word result?:word ok = result err =
+pub proc walk in view:mutbytes depth:word result?:word ok = result err =
   locals length:word remaining:word next:word subtotal?:word
   bytes.len length view
   eq depth 0 -> leaf nested

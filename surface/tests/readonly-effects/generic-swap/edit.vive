@@ -1,14 +1,14 @@
-private proc swapper<T> in a:T b:T ok = err =
+proc swapper<T> in a:T b:T ok = err =
   locals tmp:T
   move a tmp
   move b a
   move tmp b
   return ok
 end
-private fn keep<T>(edit a:T,edit b:T)
+fn keep<T>(edit a:T,edit b:T)
   invoke swapper<T>(a,b) ?
 
-proc probe in val a:word val b:word result?:word ok = result err =
+pub proc probe in val a:word val b:word result?:word ok = result err =
   call keep<word> a b ?
   set result a
   return ok

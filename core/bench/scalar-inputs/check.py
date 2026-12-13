@@ -89,8 +89,8 @@ with tempfile.TemporaryDirectory() as scratch:
 
     path = temp / "writes.vive"
     source = SOURCE.read_text()
-    consumed = source.replace("private table weights u8\n  2 4 8\nend",
-                              "private proc weights in arg:word ok - err =\n  drop arg\n  return ok\nend")
+    consumed = source.replace("table weights u8\n  2 4 8\nend",
+                              "proc weights in arg:word ok - err =\n  drop arg\n  return ok\nend")
     for invalid, entry, reason in (
         (source.replace("parallel bump_worker a |", "parallel bump_worker bias |"),
          "joined_literal", "'joined_sum.bias' may write back"),
@@ -149,8 +149,8 @@ with tempfile.TemporaryDirectory() as scratch:
     rejected = invoke("export", path, "field_snapshot", "vive_test")
     assert rejected.returncode == 1 and "'accumulate.value' may write back" in rejected.stderr, rejected.stderr
 
-    path.write_text(f"""import {os.path.relpath(BORROWED, temp)}
-proc external in pair:ref<Pair> word?:word ok = word err =
+    path.write_text(f"""import "{os.path.relpath(BORROWED, temp)}" (Pair)
+pub proc external in pair:ref<Pair> word?:word ok = word err =
   set word pair.left
   return ok
 end
@@ -175,14 +175,14 @@ end
     for written in ("a", "b"):
         for edge in ("ok", "err"):
             change_exit = "set out b\n  return ok" if edge == "ok" else "return err"
-            helper = f"""private proc choose in a:word b:word out?:word ok = out err =
+            helper = f"""proc choose in a:word b:word out?:word ok = out err =
   eq a 0 -> change unchanged
 change: set {written} 3
   {change_exit}
 unchanged: set out b
   return ok
 end
-proc entry in x:word out?:word ok = out err =
+pub proc entry in x:word out?:word ok = out err =
   locals other:word
   set other x
 """
@@ -196,7 +196,7 @@ proc entry in x:word out?:word ok = out err =
 
     # The unpacked scalar may really change while the owned record stays live.
     swap = """resource Sample value:word
-private proc exchange in sample:Sample mode:word ok sample mode err sample mode
+proc exchange in sample:Sample mode:word ok sample mode err sample mode
   locals old:word other:Sample
   unpack sample old
   pack sample mode
@@ -204,7 +204,7 @@ private proc exchange in sample:Sample mode:word ok sample mode err sample mode
   unpack other mode
   return ok
 end
-proc demo in input:word out?:word ok = out err =
+pub proc demo in input:word out?:word ok = out err =
   locals sample:Sample payload:word mode:word
   set payload input
   pack sample payload
@@ -224,12 +224,12 @@ end
     result = invoke("export", path, "demo", "vive_demo")
     assert result.returncode == 1 and "'exchange.mode' may write back" in result.stderr
 
-    reader = """private proc read in a:word b:word out?:word ok = out err =
+    reader = """proc read in a:word b:word out?:word ok = out err =
   add out a b
   return ok
 end
 """
-    forward = """private proc choose in a:word b:word out?:word ok = out err =
+    forward = """proc choose in a:word b:word out?:word ok = out err =
   call read a b out ?
   return ok
 end
@@ -237,7 +237,7 @@ end
     foreign = "extern c proc choose = vf_reader in a:word b:word out?:word ok = out err =\n"
     for declaration, grants in ((reader + forward, []), (foreign, ["--trust-foreign-module", path])):
         for actuals in ("x other", "x x", "0 other"):
-            path.write_text(declaration + f"""proc entry in x:word out?:word ok = out err =
+            path.write_text(declaration + f"""pub proc entry in x:word out?:word ok = out err =
   locals other:word
   set other x
   call choose {actuals} out ?
@@ -247,7 +247,7 @@ end
             result = invoke("export", path, "entry", "vive_test", *grants)
             assert result.returncode == 0, result.stderr
     for operands, consumed, other in (("0 x", "a", "b"), ("held held", "b", "a")):
-        caller = f"""proc entry in x:word out?:word ok = out err =
+        caller = f"""pub proc entry in x:word out?:word ok = out err =
   locals held:word
   set held x
   call choose {operands} out ?
@@ -256,12 +256,12 @@ end
 """
         for exits in (f"ok {other} out err =", f"ok = out err {other}"):
             direct = foreign.replace("ok = out err =", exits)
-            helper = f"private proc choose in a:word b:word out?:word {exits}\n  call leaf a b out ?\n  return ok\nend\n"
+            helper = f"proc choose in a:word b:word out?:word {exits}\n  call leaf a b out ?\n  return ok\nend\n"
             for declarations in (direct, direct.replace("proc choose", "proc leaf") + helper):
                 path.write_text(declarations + caller)
                 result = invoke("export", path, "entry", "vive_test", "--trust-foreign-module", path)
                 assert result.returncode == 1 and f"'choose.{consumed}' may write back" in result.stderr, result.stderr
-    recursive = """private proc descend in value:word count:word out?:word ok = out err =
+    recursive = """proc descend in value:word count:word out?:word ok = out err =
   eq count 0 -> base again
 base: set out value
   return ok
@@ -269,11 +269,11 @@ again: sub count count 1
   call relay value count out ?
   return ok
 end
-private proc relay in value:word count:word out?:word ok = out err =
+proc relay in value:word count:word out?:word ok = out err =
   call descend value count out ?
   return ok
 end
-proc entry in count:word out?:word ok = out err =
+pub proc entry in count:word out?:word ok = out err =
   call relay 29 count out ?
   return ok
 end

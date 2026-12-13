@@ -7,7 +7,7 @@ import tempfile
 from field_layouts import CORE, DATA, LAYOUTS, MAX, export_fields
 
 HERE = Path(__file__).resolve().parent
-PROCEDURE = """proc {name} in src:{view} offset:word hit?:word out?:word ok = hit out err =
+PROCEDURE = """pub proc {name} in src:{view} offset:word hit?:word out?:word ok = hit out err =
   bytes.read offset src offset {layout} -> found short
 found:
   set hit 1

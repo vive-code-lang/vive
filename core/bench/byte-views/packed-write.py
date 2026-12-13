@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from field_layouts import CORE, DATA, LAYOUTS, MAX, export_fields
 
-PROCEDURE = """proc put_{layout} in dst:mutbytes offset:word value:word out?:word ok = out err =
+PROCEDURE = """pub proc put_{layout} in dst:mutbytes offset:word value:word out?:word ok = out err =
   bytes.write dst offset {layout} value else failed
   set out offset
   return ok
