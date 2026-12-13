@@ -20,11 +20,9 @@ def packages(work):
 language="1"
 name="store"
 version="1"
+sources=["store.vive"]
 [dependencies]
-std={modules=["map"]}
-[[module]]
-name="store"
-surface=["store.vive"]
+std={modules=["map","packed_bytes","utf8"]}
 ''')
     app.mkdir()
     main = app / 'consumer.vive'
@@ -40,15 +38,16 @@ name="app"
 version="1"
 [dependencies]
 store={path="../lib"}
+std={modules=["utf8"]}
 [[module]]
 name="consumer"
-surface=["consumer.vive"]
+sources=["consumer.vive"]
 [[module]]
 name="reader"
-surface=["reader.vive"]
+sources=["reader.vive"]
 [[module]]
 name="places"
-core=["places.vive"]
+sources=["places.vive"]
 [exports]
 "places.run"="vive_places"
 "reader.read"="vive_read"
@@ -70,10 +69,10 @@ language="1"
 name="index"
 version="1"
 [dependencies]
-std={modules=["map"]}
+std={modules=["map","packed_bytes","utf8"]}
 [[module]]
 name="index"
-surface=["index.vive"]
+sources=["index.vive"]
 ''')
     assert run('run', index, '--entry', 'index.run', '--inputs', '83') == {'status':'ok','result':83}
 
@@ -87,15 +86,15 @@ name="mixed"
 version="1"
 [[module]]
 name="mixed"
-surface=["mixed.vive"]
+sources=["mixed.vive"]
 ''')
     for n,expected in [(8,9), (9,None), (10,None)]:
         result = {'status': 'err' if expected is None else 'ok', 'result': expected}
         ref = subprocess.check_output([CORE / '.lake/build/bin/vive', 'run', source, 'test', str(n)])
         assert json.loads(ref) == run('run', mixed, '--entry','mixed.test','--inputs',str(n)) == result
-    source.write_text(source.read_text().replace('guard x <= 9;', ''))
+    source.write_text(source.read_text().replace('round(Temp(x))', 'round(x)'))
     error = subprocess.run(command('check', mixed), capture_output=True, text=True)
-    assert error.returncode == 1 and 'cannot establish entry' in error.stderr, error.stderr
+    assert error.returncode == 1 and 'Temp, found word' in error.stderr, error.stderr
 
     assert run('run', app, '--entry', 'consumer.exercise', '--inputs', '2') == {'status':'ok','result':84}
 
@@ -106,9 +105,11 @@ surface=["mixed.vive"]
     assert ref == run('run', app, '--entry', 'places.run', '--inputs', '71') == {'status':'ok','result':71}
     image = work / 'reader.vir'
     subprocess.run([cli, 'opt', 'repro', reader, 'read', '--out', image], check=True)
-    for n, expected in [(8,9), (9,None), (10,None)]:
-        ref = json.loads(subprocess.check_output(
-            [cli, 'opt', 'replay', image, 'read', '--emit', 'reference', '--', str(n)]))
+    replay = [cli, 'opt', 'replay', image, 'read', '--emit', 'reference', '--']
+    invalid = subprocess.run([*replay, '10'], capture_output=True, text=True)
+    assert invalid.returncode == 1 and 'outside Digit' in invalid.stderr, invalid.stderr
+    for n, expected in [(8,9), (9,None)]:
+        ref = json.loads(subprocess.check_output([*replay, str(n)]))
         result = {'status': 'err' if expected is None else 'ok', 'result': expected}
         assert ref == result
     assert run('run', app, '--entry', 'reader.read', '--inputs', '8') == {'status':'ok','result':9}
@@ -135,7 +136,7 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
     subprocess.run([os.getenv('CC','cc'), '-fPIC', '-c', hooks, '-o', obj], check=True)
     run('pack', provider, *flags, '--no-summaries', '-o', work / 'store.vpkg')
     shutil.rmtree(provider)
-    payload, = run('signature', work / 'store.vpkg', '--entry', 'store.payload')['signatures']
+    payload, = run('signature', work / 'store.vpkg', '--entry', 'payload')['signatures']
     assert payload['type_params'] == ['T']
     assert payload['success'] == [{'name': 'value', 'type': 'ref<T>@map'}]
     manifest.write_text(manifest.read_text().replace('path="../lib"','artifact="../store.vpkg"'))
@@ -165,7 +166,7 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
         accepted = lib.read_digit(n, ctypes.byref(result))
         assert (accepted, result.value) == (expected is not None, 99 if expected is None else expected)
 
-    main.write_text(main.read_text().replace('ref.load(n,field,', 'invoke map_clear(map) either;\n    ref.load(n,field,'))
+    main.write_text(main.read_text().replace('ref.load(n,field,', 'drop map\n        ref.load(n,field,'))
     error = subprocess.run(command('check', app), capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
     print('Archived generic lookup passed. Allocation attempts for 0, 1, 64 queries:', attempts)
