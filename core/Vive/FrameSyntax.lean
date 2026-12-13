@@ -61,7 +61,7 @@ theorem Frame.checkLayouts_ok_iff (f : Frame) : f.checkLayouts = .ok () ↔
 
 structure Use where
   frame : Frame
-  live : List String
+  selected : Option (List String)
 
 /-- Read a reference after its initial % marker. -/
 def reference (word : String) : Result (String × Option String) :=
@@ -70,11 +70,11 @@ def reference (word : String) : Result (String × Option String) :=
   | [name,state] => .ok (name,some state)
   | _ => .error s!"invalid frame reference '{word}'"
 
-def Frame.select (f : Frame) : Option String → Result (List String)
-  | none => .ok (f.fields.map Field.name)
-  | some "empty" => .ok []
+def Frame.select (f : Frame) : Option String → Result (Option (List String))
+  | none => .ok none
+  | some "empty" => .ok (some [])
   | some state => match f.states.lookup state with
-    | some names => .ok names
+    | some names => .ok (some names)
     | none => .error s!"unknown state '{state}' of frame {f.name}"
 
 def resolve (frames : List Frame) (word : String) : Result Use := do
@@ -82,10 +82,8 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
   let some f := frames.find? (·.name == name) | throw s!"unknown frame '{name}'"
   return ⟨f,← f.select state⟩
 
-def spell (u : Use) (f : Field) : String :=
-  if u.live.contains f.name then f.token else f.name
-
-def Use.tokens (u : Use) := u.frame.fields.map (spell u)
+/-- Without a selected state every declared member keeps its kind. -/
+def Use.active (u : Use) (f : Field) := u.selected.all (·.contains f.name) && f.kind != .vacant
 
 def Frame.slots (f : Frame) : List FrameCalls.Slot :=
   f.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (f.name,i)}
@@ -116,7 +114,7 @@ def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
 
 /-- Validate the brand of the complete cut before rendering a selected state. -/
 @[inline] def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String)
-    (render : Use → List String := Use.tokens) : Result (List String) := do
+    (render : Use → List String) : Result (List String) := do
   if "%".isPrefixOf w then
     let u ← resolve frames w
     unless u.frame.present caller do throw s!"frame mismatch in result '{w}'"
@@ -129,8 +127,9 @@ def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
 
 /-- An exit may describe an existing frame's physical state, but cannot
     relabel the caller's storage or advertise a different layout. -/
-def exitTokens (frames : List Frame) (caller : FrameCalls.Proc) (words : List String) : Result (List String) :=
-  words.flatMapM (exitPart frames caller)
+@[inline] def exitTokens (frames : List Frame) (caller : FrameCalls.Proc) (words : List String)
+    (render : Use → List String) : Result (List String) :=
+  words.flatMapM fun w => exitPart frames caller w render
 
 @[inline] def cutPart (frames : List Frame) (w : String) (name : String → String := id) : Result (List String) := do
   if "%".isPrefixOf w then return (← resolve frames w).frame.fields.map fun f => name f.name

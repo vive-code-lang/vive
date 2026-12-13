@@ -46,7 +46,7 @@ def Spec (fs : List Frame) (ns : MemberNames) (word : String) (out : List Field)
 theorem group_iff (schemas : Collection ms fs) (yes : marked '%' word) :
     entryField fs ns (.group word) = .ok out ↔ Spec fs ns word out := by
   have sign : word.startsWith "%" := marked_iff.mpr yes
-  simp only [entryField,Text.isPrefixOf_eq,sign,if_true,bind_iff,resolve_iff schemas sign,pure,Except.pure,Spec,fields,actual,Except.ok.injEq]
+  simp only [entryField,Text.isPrefixOf_eq,sign,if_true,bind_iff,resolve_iff schemas sign,pure,Except.pure,Spec,actual,Except.ok.injEq]
   simp only [eq_comm]
 
 def EmptySlot (w : String) := w = "-" ∨ marked '@' w

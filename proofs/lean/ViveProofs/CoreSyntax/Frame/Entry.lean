@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Frame.Storage
+import ViveProofs.CoreSyntax.Frame.Visible
+import ViveProofs.Text.Cursor
 
 /-! The entry is the concatenation of lexical parts. A frame
     reference contributes every physical field and its brand.
@@ -25,12 +26,7 @@ def fieldName (w : String) := String.mk (w.toList.takeWhile (· != ':'))
 def atom (w : String) : List Slot :=
   if w = "-" ∨ w.toList.head? = some '@' then [] else [⟨fieldName w,none⟩]
 
-def tokens (u : Use) := u.frame.fields.map (fun x => (storage u x).token)
-
 def brands (f : Frame) := f.fields.zipIdx.map (fun (x,i) => slotAt f i x)
-
-theorem tokens_eq {u : Use} : u.tokens = tokens u :=
-  List.map_congr_left fun x _ => spelling u x
 
 def Part (fs : List Frame) (w : String) (slots : List Slot) :=
   (∃ u, Chosen fs w u ∧ slots = brands u.frame) ∨ (¬marked '%' w ∧ slots = atom w)

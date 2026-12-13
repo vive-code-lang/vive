@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Frame.Entry
 /-! A frame in an exit refers to every original field at the
     corresponding brand and position in the caller. -/
 namespace ViveProofs.CoreSyntax.Schemas
-open Vive.FrameSyntax (Frame Use spell exitPart)
+open Vive.FrameSyntax (Frame Use exitPart)
 open Vive.FrameCalls (Slot Proc)
 open Vive.SourceSlots (Field)
 open Header (bind_iff)
@@ -51,9 +51,5 @@ theorem group_render (schemas : Collection ms fs) (mark : marked '%' w) (render 
   refine exists_congr fun u => and_congr_right fun _ => ?_
   have all := contains_iff caller u.frame
   split <;> simp_all [bind,Except.bind,pure,Except.pure] <;> exact eq_comm
-
-theorem group_exit (schemas : Collection ms fs) (mark : marked '%' w) :
-    exitPart fs caller w = .ok ts ↔ ∃ u, Chosen fs w u ∧ Contains caller u.frame ∧ ts = tokens u := by
-  simp only [group_render schemas mark,tokens_eq]
 
 end ViveProofs.CoreSyntax.Schemas

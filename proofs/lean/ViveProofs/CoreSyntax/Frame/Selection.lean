@@ -34,10 +34,10 @@ theorem find_state (f : Frame) (ready : Proper f) : f.states.lookup n = some ns 
     have e := projected ready.unique (issued found) mem rfl
     rwa [(Prod.mk.inj e).2] at found
 
-inductive Selection (f : Frame) : Option String → List String → Prop where
-  | full : Selection f none (names f)
-  | empty : Selection f (some "empty") []
-  | named (mem : (n,ns) ∈ f.states) : Selection f (some n) ns
+inductive Selection (f : Frame) : Option String → Option (List String) → Prop where
+  | full : Selection f none none
+  | empty : Selection f (some "empty") (some [])
+  | named (mem : (n,ns) ∈ f.states) : Selection f (some n) (some ns)
 
 theorem select_iff (ready : Proper f) : f.select state = .ok live ↔ Selection f state live := by
   constructor
@@ -67,14 +67,14 @@ theorem Selection.key (sel : Selection f state live) (ok : Proper f) : ∀ s, st
     simp [Grammar.Lexical.Subsequent,Grammar.Lexical.Initial]
   | named mem => cases eq; exact (ok.states _ _ mem).1
 
-theorem Selection.members (sel : Selection f state live) (ok : Proper f) : Members f live := by
+theorem Selection.members (sel : Selection f state live) (ok : Proper f) : Members f (live.getD (names f)) := by
   cases sel with
   | full => exact ⟨ok.distinct,by simp⟩
   | empty => simp [Members]
   | named mem => exact (ok.states _ _ mem).2.2
 
 def Chosen (frames : List Frame) (w : String) (u : Use) :=
-  ∃ state, Ref w u.frame.name state ∧ u.frame ∈ frames ∧ Selection u.frame state u.live
+  ∃ state, Ref w u.frame.name state ∧ u.frame ∈ frames ∧ Selection u.frame state u.selected
 
 theorem resolve_iff {w : String} (schemas : Collection ms fs) (mark : w.startsWith "%") :
     resolve fs w = .ok u ↔ Chosen fs w u := by
@@ -98,8 +98,15 @@ theorem resolve_iff {w : String} (schemas : Collection ms fs) (mark : w.startsWi
     have selected := (select_iff ready).mpr sel
     simp [resolve,word,used,selected,bind,Except.bind,pure,Except.pure]
 
+def selectedNames (u : Use) := u.selected.getD (names u.frame)
+
+theorem active_iff (mem : x ∈ (u : Use).frame.fields) :
+    u.active x ↔ x.name ∈ selectedNames u ∧ x.kind ≠ .vacant := by
+  have has : x.name ∈ names u.frame := List.mem_map.mpr ⟨_,mem,rfl⟩
+  cases e : u.selected <;> simp [Use.active,selectedNames,e,has]
+
 theorem Chosen.original (c : Chosen fs w u) (schemas : Collection ms fs) :
-    Origin ms u.frame ∧ Members u.frame u.live := by
+    Origin ms u.frame ∧ Members u.frame (selectedNames u) := by
   obtain ⟨_,_,mem,sel⟩ := c
   exact ⟨schemas.origin mem,sel.members (schemas.ready mem).toProper⟩
 

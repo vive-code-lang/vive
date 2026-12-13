@@ -19,15 +19,12 @@ def groupNames (frames : List Frame) (caller : FrameCalls.Proc) : MemberNames :=
   caller.slots.map fun f =>
     (f.name,if (FrameSyntax.visible frames caller f).isEmpty then hiddenName f.name else f.name)
 
-def active (u : FrameSyntax.Use) (f : SourceSlots.Field) :=
-  u.live.contains f.name && f.kind != .vacant
-
 def memberType : System.Kind → Option String
   | .word => some "word" | .owner => some "owner" | .vacant => none
 
 def member (names : MemberNames) (u : FrameSyntax.Use) (field : SourceSlots.Field) (i : Nat) : Formal :=
   {name := names.physical field.name, type := memberType field.kind
-   live := active u field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
+   live := u.active field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
 def entryField (frames : List Frame) (names : MemberNames) : Field → Except String (List Field)
   | .group tok => do
@@ -38,15 +35,12 @@ def entryField (frames : List Frame) (names : MemberNames) : Field → Except St
     throw "missing layout field"
   | other => .ok [other]
 
+/-- The entry already supplies each active member's type. -/
 def resultGroup (names : MemberNames) (u : FrameSyntax.Use) :=
-  (u.frame.fields.filter (active u)).map fun f =>
-    ({f with name := names.physical f.name} : SourceSlots.Field).token
-
-def resultField (frames : List Frame) (caller : FrameCalls.Proc) (names : MemberNames) (tok : String) :=
-  FrameSyntax.exitPart frames caller tok (resultGroup names)
+  (u.frame.fields.filter u.active).map fun f => names.physical f.name
 
 def result (frames : List Frame) (caller : FrameCalls.Proc) (names : MemberNames) (e : Exit) : Except String Exit := do
-  return {e with fields := ←e.fields.flatMapM (resultField frames caller names)}
+  return {e with fields := ← FrameSyntax.exitTokens frames caller e.fields (resultGroup names)}
 
 def grouped (s : Signature) :=
   s.entry.any (· matches .group _) || (s.ok.fields.any ("%".isPrefixOf ·) || s.err.fields.any ("%".isPrefixOf ·))

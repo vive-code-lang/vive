@@ -71,13 +71,5 @@ theorem parse_iff : parse token = .ok f ↔ Spells token f := by
       simp only [identifier_iff.mpr ⟨valid,rfl⟩,bind,Except.bind]
       cases k <;> rfl
 
-theorem token (valid : Name (f : Field).name) : parse f.token = .ok f := by
-  apply parse_iff.mpr
-  obtain ⟨name,k⟩ := f
-  refine ⟨valid,?_⟩
-  cases k
-  · exact .inl ⟨rfl,rfl⟩
-  all_goals right; apply String.ext; simp [Field.token,kind]
-
 end ViveProofs.CoreSyntax.Schemas
 

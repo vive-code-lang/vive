@@ -30,21 +30,21 @@ theorem ordinary_exit (schemas : Collection ms fs) (off : ¬marked '%' w) :
     cases hidden fs caller s <;> simp [pure,Except.pure,bind,Except.bind,eq_comm]
     intro bad; cases bad
 
-def ResultPart (frames : List Frame) (caller : Proc) (w : String) (ts : List String) :=
-  (∃ u, Chosen frames w u ∧ Contains caller u.frame ∧ ts = tokens u) ∨
+def ResultPart (frames : List Frame) (caller : Proc) (render : Use → List String) (w : String) (ts : List String) :=
+  (∃ u, Chosen frames w u ∧ Contains caller u.frame ∧ ts = render u) ∨
   (¬marked '%' w ∧ Admissible frames caller w ∧ ts = [w])
 
-theorem exit_part (schemas : Collection ms fs) : exitPart fs caller w = .ok ts ↔ ResultPart fs caller w ts := by
+theorem exit_part (schemas : Collection ms fs) : exitPart fs caller w render = .ok ts ↔ ResultPart fs caller render w ts := by
   by_cases h : marked '%' w
-  · simp only [group_exit schemas h,ResultPart,h,not_true_eq_false,false_and,or_false]
+  · simp only [group_render schemas h,ResultPart,h,not_true_eq_false,false_and,or_false]
   · have no (u) : ¬Chosen fs w u := fun sel => h sel.marker
     simp [ordinary_exit schemas h,ResultPart,no,h]
 
 theorem exit_iff (schemas : Collection ms fs) :
-    exitTokens fs caller ws = .ok ts ↔ Segments (ResultPart fs caller) ws ts :=
+    exitTokens fs caller ws render = .ok ts ↔ Segments (ResultPart fs caller render) ws ts :=
   Segments.flatMapM_iff (fun _ _ => exit_part schemas)
 
-theorem exit_contains (schemas : Collection ms fs) (words : exitTokens fs caller ws = .ok ts)
+theorem exit_contains (schemas : Collection ms fs) (words : exitTokens fs caller ws render = .ok ts)
     (member : w ∈ ws) (sel : Chosen fs w u) : Contains caller u.frame := by
   obtain ⟨_,parts,_⟩ := (exit_iff schemas).mp words
   obtain ⟨_,_,part⟩ := parts.target member
@@ -54,7 +54,7 @@ theorem exit_contains (schemas : Collection ms fs) (words : exitTokens fs caller
     simpa [eq] using has
   · exact False.elim (off sel.marker)
 
-theorem exit_public (schemas : Collection ms fs) (words : exitTokens fs caller ws = .ok ts)
+theorem exit_public (schemas : Collection ms fs) (words : exitTokens fs caller ws render = .ok ts)
     (member : w ∈ ws) (off : ¬marked '%' w) (first : First caller.slots (fieldName w) slot) :
     ∀ n, ¬Encapsulated fs caller slot n := by
   obtain ⟨_,parts,_⟩ := (exit_iff schemas).mp words

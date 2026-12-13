@@ -12,9 +12,11 @@ open Vive.Source (Field Formal)
 
 def binding (ns : MemberNames) (name : String) := (ns.lookup name).getD name
 
-def occupancy (u : Use) (x : Vive.SourceSlots.Field) := u.live.contains x.name && x.kind != .vacant
+def occupancy (u : Use) (x : Vive.SourceSlots.Field) :=
+  (selectedNames u).contains x.name && x.kind != .vacant
 
-theorem occupancy_iff : occupancy u x ↔ Active u x := by simp [occupancy,Active]
+theorem active_eq (mem : x ∈ (u : Use).frame.fields) : u.active x = occupancy u x :=
+  Bool.eq_iff_iff.mpr (by simpa [occupancy] using active_iff mem)
 
 theorem typed (k : Vive.System.Kind) : memberType k = if k = .vacant then none else some (kind k) := by cases k <;> rfl
 
@@ -24,15 +26,19 @@ def formal (ns : MemberNames) (u : Use) (x : Vive.SourceSlots.Field) (i : Nat) :
   live := occupancy u x
   brand := some ⟨u.frame.name,i,u.frame.origin⟩ }
 
-theorem actual : member ns u x i = formal ns u x i := by
-  simp [member,formal,binding,MemberNames.physical,occupancy,typed,Vive.Frontend.Layouts.active]
-
 def fields (ns : MemberNames) (u : Use) := u.frame.fields.zipIdx.map fun (v,i) => Field.slot (formal ns u v i)
+
+theorem actual (ns : MemberNames) (u : Use) :
+    u.frame.fields.zipIdx.map (fun (x,i) => Field.slot (member ns u x i)) = fields ns u := by
+  apply List.map_congr_left
+  rintro ⟨x,i⟩ pair
+  have mem := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp pair)
+  simp [member,formal,binding,MemberNames.physical,active_eq mem,typed]
 
 theorem selected (schemas : Collection ms fs) (src : Chosen fs word u) :
     entryField fs ns (.group word) = .ok (fields ns u) := by
   have sign : word.startsWith "%" := marked_iff.mpr src.marker
-  simp [entryField, Text.isPrefixOf_eq,sign,(resolve_iff schemas sign).mpr src,fields,actual,pure,Except.pure,bind,Except.bind]
+  simp [entryField, Text.isPrefixOf_eq,sign,(resolve_iff schemas sign).mpr src,actual,pure,Except.pure,bind,Except.bind]
 
 theorem at_index {i : Nat} : (fields ns u)[i]? = some out ↔
     ∃ x, u.frame.fields[i]? = some x ∧ out = .slot (formal ns u x i) := by
