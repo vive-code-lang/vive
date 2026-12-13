@@ -119,7 +119,7 @@ private theorem short (b : Bank) : PC g pol 5 m (state v b) (ResultView v m) := 
 include a whole ready in
 private theorem inspect (large : 1 < v.n) (b : Bank) :
     PC g pol 7 m (state v b) (ResultView v m) := by
-  obtain ⟨fuel,_,_,_,ran,way,rfl,rfl,rfl,order⟩ := Direction.run g a ready whole (by omega)
+  obtain ⟨fuel,_,_,_,ran,way,rfl,rfl,rfl,order⟩ := Direction.run g a ready whole
   refine At.call g.h.direction (g.sort.site 7) (fun s => s.set 4 (way.bind (word ∘ Direction.code))) ran rfl
     (restore_set rfl) ?_
   cases way with
