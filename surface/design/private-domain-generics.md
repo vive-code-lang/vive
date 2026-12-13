@@ -1,59 +1,104 @@
-# Specializing a private numeric helper
+# Specialize a procedure for an integer type
 
-An ordinary private helper with omitted input types has one signature shared
-by its callers. To use a single body at several nominal domains, declare a
-numeric parameter such as `[T]` on a value function. At each call, the
-arguments and the expected result constrain a fresh `T`. [Numeric scheme rule](../spec/SPEC.md#s-infer-003) · [Complete example](../tests/inference/private-numeric-generics/candidate.vive)
+Use `<T:integer>` when the caller chooses the integer type. Each
+occurrence of `T` in one call has the same type. Parameters with a
+concrete type keep it. Here the two digits determine `T`. Changing
+`first` selects a different digit in the same instance.
 
+<!-- vive:check -->
 ```vive
-max[T](a b:T)->T => if a<b then b else a;
-pub run_count(a b:Count)->Count => max(a,b);
-pub run_byte(a b:Byte)->Byte => max(a,b);
-pub run_twin(a b:Twin)->Twin => max(a,b);
+pub domain Digit = 0..=9
+pub domain Count = 0..=12
+
+fn choose<T:integer>(first:bool, a b:T):T => if first then a else b
+fn adjust<T:integer>(value:T, extra:Count):T => value + T(extra)
+
+pub fn run(first:bool, a b:Digit, extra:Count):Digit
+  picked := choose(first, a, b)?
+  return adjust(picked, extra)?
 ```
 
-Here `Count` and `Twin` both span 0 through 2, yet their declarations are
-distinct. These three wrappers request three instances. Passing a `Count` and
-a `Twin` to the same call would give conflicting types for `T`. For
-`max(0,0)`, a known result domain resolves the literals. Without one, give
-an argument an explicit domain. [Conflicting arguments](../tests/inference/private-numeric-generics/mixed-actuals.vive) · [Fixed parameters beside `T`](private-template-auxiliaries.md)
+| Call | Outcome |
+| --- | --- |
+| `run(true, 3, 8, 2)` | Returns 5. |
+| `run(false, 3, 8, 2)` | Refuses because 10 is outside `Digit`. |
+| `run(true, 3, 8, 12)` | Refuses at `T(extra)` before adding. |
 
-## What the compiler reuses
-
-The compiler collects the template and solves ordinary call constraints.
-For each request it looks up the defining declaration and the resolved
-domain. The first request creates a closed body, which goes through ordinary
-type and constant checking. Further requests with the same key reuse that
-body and record each call site. Evaluating a call still evaluates its own
-arguments. A private template without a requested instance fails
-`S_INFERENCE`. [Instance loop](../../core/Vive/Surface/Elaboration.lean) · [Public schemes](public-numeric-schemes.md)
-
-Each instance must pass independently. A body returning a literal that fits
-`Byte` may fail for `Count`, and a dynamic result remains subject to the
-chosen domain's guards. When investigating a failure, check the instance
-argument, the originating call site and the template's own source site.
-[Per-instance literal case](../tests/inference/private-numeric-generics/per-instance-literal.vive) · [Recorded checks and original limits](../tests/inference/private-numeric-generics/QUALIFIED.md)
+The compiler checks the generic body, then checks its requirements
+at the concrete type. Two distinct domains with the same bounds still
+have different names and cannot stand for one `T` in the same call.
+When the types do not determine `T`, write it explicitly, as in
+`choose<Digit>(first, 3, 8)?`.
+[Integer parameters](../spec/SPEC.md#s-infer-003) ·
+[Fixed parameters](../spec/SPEC.md#s-infer-006) ·
+[Predicates](../spec/SPEC.md#s-infer-007)
 
 ## Share integer arithmetic in logical functions
 
-Use `Self` to require both operands and the result to have the same type.
-The declaration loop checks the formula once for each listed type.
+If an operation has separate implementations for particular types,
+use an interface. Here the loop defines the same checked subtraction
+for two types. Both operands and the result have type `Self`.
 
+<!-- vive:check -->
 ```vive
 interface Delta
-  fn subtract left right:Self -> :Self
+  fn subtract(left right:Self):Self
 
 static for T in [word i16]
-  private fn sub_{T} [checked] left right:T -> :T = left - right
+  fn sub_{T}(left right:T):T => left - right
   impl Delta for T
     subtract = sub_{T}
 
-fn difference<T> left right:T -> :T = Delta.subtract(..)?
+pub fn signed(a b:i16):i16 => Delta.subtract(a, b)?
+pub fn unsigned(a b:word):word => Delta.subtract(a, b)?
 ```
 
-With `i16` operands, subtracting 11 from 8 yields −3. With `word`
-operands, it refuses. Use `-%` for wrapping subtraction.
-Transparent aliases use their underlying type. List `word` and `u64` separately.
+For inputs 8 and 11, `signed` returns −3 and `unsigned` refuses.
 [Caller using record fields](../../core/tests/integration/integers/kernels.vive)
 
-[Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/private-domain-generics.md)
+## Import an integer procedure
+
+Create two [packages](../../core/design/packages.md), `steps` and
+`client`, in adjacent directories. Put one procedure in `steps/lib.vive`.
+
+<!-- vive:check -->
+```vive
+pub fn step<T:integer>(x:T):T => x + 1
+```
+
+In `client/vive.toml`, add the dependency.
+
+```toml
+[dependencies]
+steps = { path = "../steps" }
+```
+
+In `client/lib.vive`, select the public procedure and use a domain
+private to the client.
+
+```vive
+import steps (step)
+
+domain Count = 0..=9
+pub fn run():word => word(step(Count(6))?)
+```
+
+From the directory containing both packages, run these commands.
+
+```sh
+vive package contract steps
+vive package run client --entry run
+vive package pack steps -o steps.vpkg --no-summaries
+```
+
+The contract lists the requirements in `step.requires`. The run
+returns 7. Replace the dependency with
+`steps = { artifact = "../steps.vpkg" }` and repeat the run. The
+archive includes the required generic body even without optional
+optimizer summaries, so the client can still instantiate `step`
+without the producer’s sources.
+
+To prevent a library update from silently requiring a wider carrier
+or a narrower choice of domains, [pin its public contract](../../core/design/packages.md#pin-a-public-promise).
+[Archive rule](../spec/SPEC.md#s-infer-005) ·
+[Package checks](../../core/tests/integration/packages/import_contracts.py)

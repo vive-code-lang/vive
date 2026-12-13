@@ -6,14 +6,11 @@ supported forms. The [Surface plan](../PLAN.md) tracks open work.
 
 ## How does the compiler choose a type?
 
-- For a brace function with omitted contracts, follow the constraints from
-  annotations and uses through the solver. Inspect the proof for a single
-  resolved body or an entire selected entry. [Inference and proof coverage](inference-proof.md)
-- To use a helper with several nominal domains, follow the request for a
-  concrete instance. See how a declared Boolean or numeric parameter keeps
-  its own type beside the binder. [Private numeric helpers](private-domain-generics.md) · [Fixed scalar parameters](private-template-auxiliaries.md)
-- For a library, choose the guide for the form your client loads.
-  [Importing a public numeric scheme from source](public-numeric-schemes.md) · [Reading a definition from a package archive](package-numeric-schemes.md)
+- [Trace a recursive call](inference-proof.md) from its input declarations
+  to the proof report for the selected entry.
+- [Specialize an integer procedure](private-domain-generics.md) at a
+  nominal domain, mix fixed and generic parameters, or import a generic
+  body from a source package or archive.
 
 ## What happens when a match selects an arm?
 
