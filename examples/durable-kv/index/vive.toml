@@ -5,8 +5,8 @@ version = "1"
 
 [[module]]
 name = "index"
-surface = ["kv.vive"]
+sources = ["kv.vive"]
 
 [dependencies]
 wire = {path = "../wire"}
-std = {modules = ["map", "byte_buffer"]}
+std = {modules = ["map", "byte_buffer", "packed_bytes"]}

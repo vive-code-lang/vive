@@ -5,7 +5,7 @@ version = "1"
 
 [[module]]
 name = "journal"
-surface = ["journal.vive"]
+sources = ["journal.vive"]
 
 [dependencies]
 std = {modules = ["os", "byte_copy"]}

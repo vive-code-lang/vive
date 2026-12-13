@@ -21,45 +21,47 @@ class DurableKV(unittest.TestCase):
                         ignore=shutil.ignore_patterns('.vive-build'))
 
     def package(self, action, name, *args):
-        return subprocess.run([ROOT/'vive', 'package', action, self.root/name,
+        return subprocess.run([ROOT/'vive', action, self.root/name,
                                '--cache', self.root/'cache', *args], capture_output=True, text=True)
 
     def test_invalid_transfers_fail_at_the_call(self):
         journal = 'journal/journal.vive'
-        write = 'invoke os_write_pending(file,packet,written,error)?;'
-        sync = 'invoke os_sync_written(file,written,synced,error)?;'
-        commit = 'invoke commit(current,packet,receipt) else failed;'
-        ack = 'invoke acknowledge(current,receipt,response) else failed;'
-        lock = 'invoke shared_lock(share,held,store) either;'
-        unwrap = 'query := codec.key_bytes(..)?;'
+        write = 'invoke os_write_pending(file,packet,written,error)?'
+        sync = 'invoke os_sync_written(file,written,synced,error)?'
+        ack = 'invoke acknowledge(current,receipt,response) else failed'
+        lock = 'invoke shared_lock(share,held,store) either'
+        unwrap = 'query := codec.key_bytes(packet, move key)?'
         cases = [
             ('service/server.vive', 'write@store.file,sync@store.file', 'write@store.file',
              "effect 'sync' on store.file.fd"),
             (journal, 'db.put(table,packet,key,value)', 'db.put(table,packet,value,key)', 'found bytes'),
-            ('index/kv.vive', unwrap, 'let fake:codec.Utf8Key@packet; pack(fake,packet); ' + unwrap,
+            ('index/kv.vive', unwrap, 'let fake:codec.Utf8Key@packet\npack(fake,packet)\n' + unwrap,
              'private to its module'),
-            (journal, 'fn missing(', '''fn counterfeit(packet:bytes, take key:codec.Utf8Key@packet)
-    -> request:codec.Request@packet {
-  request = Get(move key);
-}
+            (journal, 'fn missing(', '''fn counterfeit(packet:bytes, take key:codec.Utf8Key@packet) -> request:codec.Request@packet
+  request = Get(move key)
 fn missing(''', 'private to its module'),
-            ('service/server.vive', lock, 'invoke receive(client,stop,packet,16,1) either; ' + lock, 'live record position'),
-            (journal, write, 'let written:Written@file;', 'not definitely live'),
-            (journal, sync + '\n  pack(receipt,synced);', 'pack(receipt,written);', 'found Written'),
-            (journal, sync, 'let synced:SyncedWrite@file;', 'not definitely live'),
-            (journal, sync, 'let synced:SyncedWrite@file; pack(synced);', 'private to its module'),
-            (journal, commit, 'let receipt:Receipt@current; ' + ack + commit, 'not definitely live'),
-            (journal, ack, ack + ack, 'not definitely live'),
-            (journal, ack, 'saved = &receipt; invoke acknowledge(current,saved,response)?; ' + ack,
+            ('service/server.vive', lock, 'invoke receive(client,stop,packet,16,1) either\n' + lock, 'live record position'),
+            (journal, write, 'let written:os.Written@file', 'not definitely live'),
+            (journal, sync + '\n  pack(receipt,synced)', 'pack(receipt,written)', 'found std@1/os.Written'),
+            (journal, sync, 'let synced:SyncedWrite@file', 'not definitely live'),
+            (journal, sync, 'let synced:SyncedWrite@file\npack(synced)', 'private to its module'),
+            (journal, 'fn missing(', """fn early(current:&Store, edit response:mutbytes)
+  let receipt:Receipt@current
+  invoke acknowledge(current,receipt,response)?
+fn missing(""", 'not definitely live'),
+            (journal, ack, ack + '\n' + ack, 'not definitely live'),
+            (journal, ack, 'saved := &receipt\ninvoke acknowledge(current,saved,response)?\n' + ack,
              'cannot be stored or used as a type argument'),
-            (journal, ack, 'with edit store as f t failed { with edit t { t.sequence = 0; } } ' + ack, 'live read'),
-            (journal, ack, 'other = &store; invoke acknowledge(other,receipt,response)?;', 'different view'),
+            (journal, ack, 'with edit store as f t failed\n  with edit t\n    t.sequence = 0\n' + ack, 'live read'),
+            (journal, ack, 'other := &store\ninvoke acknowledge(other,receipt,response)?', 'different view'),
         ]
         for path, old, new, diagnostic in cases:
             with self.subTest(change=new):
                 source = self.root / path
                 original = source.read_text()
-                source.write_text(original.replace(old, new, 1))
+                at = original.index(old)
+                indent = original[original.rfind("\n", 0, at) + 1:at]
+                source.write_text(original.replace(old, new.replace("\n", "\n" + indent), 1))
                 result = self.package('check', 'service')
                 source.write_text(original)
                 self.assertEqual(result.returncode, 1, result.stderr)
@@ -74,7 +76,7 @@ name = "observer"
 version = "1"
 [[module]]
 name = "observer"
-surface = ["probe.vive"]
+sources = ["probe.vive"]
 [dependencies]
 wire = {path="../wire"}
 [exports]
@@ -82,26 +84,25 @@ wire = {path="../wire"}
 [native]
 trust = ["observer@1/probe.vive"]
 ''')
-        (probe/'probe.vive').write_text('''module observer;
-import wire as w;
-extern c noescape fn same(packet:bytes, key:bytes, value:bytes) = kv_same;
-pub fn check(packet:bytes) -> length:word {
-  invoke w.request(packet,req)?;
-  match req {
-    Get(key) => { drop key; fail; }
-    Stop => { fail; }
-    Write(change) => {
-      match change {
-        Delete(key) => { drop key; fail; }
-        Put(token,value) => {
-          invoke w.key_bytes(packet,token,key)?;
-          invoke same(packet,key,value)?;
-          return value.len;
-        }
-      }
-    }
-  }
-}
+        (probe/'probe.vive').write_text('''module observer
+import wire.wire as w
+extern c noescape fn same(packet:bytes, key:bytes, value:bytes) = kv_same
+pub fn check(packet:bytes) -> length:word
+  req := w.request(packet)?
+  match req
+    Get(key) =>
+      drop key
+      fail
+    Stop => fail
+    Write(change) =>
+      match change
+        Delete(key) =>
+          drop key
+          fail
+        Put(token,value) =>
+          key := w.key_bytes(packet, move token)?
+          same(packet, key, value)?
+          return value.len
 ''')
         obj = probe / 'same.o'
         subprocess.run([os.environ.get('CC', 'cc'), '-x', 'c', '-c', '-fPIC', '-o', obj, '-'],
