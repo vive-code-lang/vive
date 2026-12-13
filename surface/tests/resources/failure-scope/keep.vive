@@ -1,0 +1,16 @@
+import std.result (Result)
+pub domain Number = 0..=10
+pub domain Code = 0..=3
+domain Cleanup = 7..=9
+resource Box number:Number
+
+fn finish(take owner:Box):Result<word,Cleanup>
+  unpack(owner, n)
+  if n == 0 return Ok(0)
+  return Err(Cleanup(n))
+
+pub fn run(n:Number):Result<Code,Code>
+  prior:Result<Code,Code> := Err(3)
+  held := Box(n)
+  settled := finish(move held)?
+  return prior

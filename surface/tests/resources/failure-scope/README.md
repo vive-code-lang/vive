@@ -1,4 +1,23 @@
-# Checked failure-scope experiment
+# Choose which error to return after cleanup
+
+In the [standalone example](keep.vive), `finish` consumes the owner and
+returns a stored result. The caller preserves its earlier error, even if
+`finish` returns a valid error of a different type. If `Cleanup(n)` is out
+of range, the invocation refuses and `?` propagates the refusal.
+
+```sh
+./vive run surface/tests/resources/failure-scope/keep.vive --entry run --inputs 8
+python3 -m unittest surface.tests.component.test_failure_scope_loader
+```
+
+Input 8 returns a stored `Err(3)`. Input 10 refuses. To replace the earlier
+error instead, match the stored result and map the `Cleanup` payload into
+`Code`. The [two-owner example](modules/README.md) shows where to install an
+`on fail` handler and when to stop it before transferring an owner.
+
+## Earlier checked failure-scope experiment
+
+The rest of this page records the [draft sources and qualifications](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/failure-scope).
 
 The isolated candidate removes repeated failure cleanup while keeping successful
 consumption and error precedence explicit. It is **not normal Surface syntax**.
