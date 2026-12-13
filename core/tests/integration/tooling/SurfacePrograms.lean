@@ -395,11 +395,11 @@ fn probe() -> out:word
     "  A\n  B action: Keep" "  A 4\n  B Keep 7 scale: 2\n  C action: Skip 2"
   if (Source.parse (filtered.replace "nameof(Action, value)" "nameof(Action, 6)")).isOk then
     throw (IO.userError "accepted an unassigned code")
-  let named := "fragment\tSet(v)
-  out = v
+  let named := "fragment\tSet(place dst, v)
+  dst = v
 family\tF(n,v)
   fn n() -> out:word
-    expand\tSet(v)
+    expand\tSet(out, v)
 instantiate\tF(probe,7)"
   let bound := "arithmetic wrapping
 static table Bytes
