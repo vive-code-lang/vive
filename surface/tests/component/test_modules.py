@@ -836,6 +836,29 @@ pub family Build name initial
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_generated_headings_follow_namespace_defaults_until_dedent(self):
+        source = """pub family Build name
+  places: word
+  namespace name
+    places: u16
+    static for suffix in [A B]
+      pub fn read_{suffix} x -> y => x
+  pub fn wide x -> y => x
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc\n'
+                    'pub fn answer():word => word(calc_read_A(300)?) + wide(65536)?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 65836)
+        args['files']['data.vive'] = source.replace('namespace name', 'namespace {name}')
+        self.assertEqual(before, request('api', **query)['fingerprint'])
+        for old, new in (('word', 'u16'), ('u16', 'u8'), ('A B', 'B'), ('namespace name', 'namespace old')):
+            args['files']['data.vive'] = source.replace(old, new)
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)

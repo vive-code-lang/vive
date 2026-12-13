@@ -80,6 +80,11 @@ private def expression (tokens : Array Token) : String := Id.run do
     space := ![".", "::", "(", "[", "..", "..=", "!", "~"].contains t.text
   return out
 
+/-- Only a bare binder has two interchangeable spellings. -/
+private def namePattern (bound : String → Bool) (key : String) :=
+  let bare := Frame.Family.unbraced key
+  if key.endsWith "}" && bound bare && !bound key then bare else key
+
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Option (Frame.Codes × String)) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
@@ -106,18 +111,22 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option (Frame.Codes × String)) : Scopes := Id.run do
-  if f.statements || !f.body.any (fun s => Frame.FamilyDirective.starts (s.toSubstring.drop f.indent) "static") then
-    return {}
+  if f.statements || !f.body.any (fun s =>
+      let row := s.toSubstring.drop f.indent
+      Frame.FamilyDirective.starts row "static" || Source.Bodies.isNamespace row) then return {}
   let mut groups : Array Scope := #[{indent := f.indent,bindings := identity.get}]
   let mut sites := Array.replicate f.body.size 0
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
     let s := f.body[i]!.toSubstring.drop g.indent
-    let some op := Frame.FamilyDirective.control? s | continue
+    let some op := if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
     let (next,.ok raw) := f.selector i | continue
     let tokens := Frame.rowTemplate raw
-    let selector := if op == "for" then "" else expression tokens
+    let selector := match op with
+      | "for" => ""
+      | "namespace" => expression (tokens.map fun t => {t with text := namePattern g.bindings.contains t.text})
+      | _ => expression tokens
     if op == "let" then
       let .ok (key,_) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
@@ -149,23 +158,6 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
 def dataHead (row : Substring) :=
   Source.Headers.productHead row || Source.codesHead row || Source.staticTable row
 
-/-- Use the same reader as admission for a family whose field groups,
-    defaults and code labels are available before instantiation. -/
-def dataHeaders (source file : String) (roles : Frame.PlaceTypes) (books : Frame.Codes) :
-    Array Source.Declaration × Array Nat := Id.run do
-  let ctx : Source.Headers.Context := {file := some file, exportedOnly := false, locate := id, imported := books}
-  let mut env : Source.Headers.Scope := {defaults := roles}
-  let mut result := #[]
-  let mut patterns := #[]
-  for row in Source.Rows.all source do
-    unless Source.Rows.topLevel row.slice && dataHead row.slice do continue
-    let .ok (next,.group _ ds) := ctx.plan env row | do
-      patterns := patterns.push (row.number-1)
-      continue
-    result := result ++ ds
-    env := next
-  return (result,patterns)
-
 def dataTypes (d : Source.Declaration) : String × List String :=
   match (Source.recordModifiers d.header.words).2.2 with
   | ["type",name,"=",ty] => (name,[ty])
@@ -184,11 +176,11 @@ private def declarationKey (row : String) :=
 
 /-- Preserve the boundary in a composed name such as `{op}_bytes`.
     A literal `op_bytes` would publish a different name. -/
-private def spelling (row name : String) := Id.run do
+private def spelling (bound : String → Bool) (row name : String) := Id.run do
   unless row.contains '{' do return name
   let key := (declarationKey row).takeWhile fun c => c != '<' && c != ':' && c != '('
   let root := name.takeWhile (· != '<')
-  return if key.contains '{' && key != "{" ++ root ++ "}" then key ++ name.drop root.length else name
+  return if key.contains '{' then namePattern bound key ++ name.drop root.length else name
 
 private def expanded (d : Source.Declaration) : Source.Declaration := Id.run do
   let kind :: _ :: tail := (Source.recordModifiers d.header.words).2.2 | return d
@@ -206,9 +198,9 @@ private def typeSpacing (s : String) :=
   if !s.contains '<' || !s.any Char.isWhitespace then s else
   ["<",",",">"].foldl (fun ty sep => sep.intercalate ((ty.splitOn sep).map (·.trim))) s
 
-private def dataText (source : String) (d : Source.Declaration) : String := Id.run do
+private def dataText (display : String → String) (d : Source.Declaration) : String := Id.run do
   let name := (dataTypes d).1
-  let words := ((expanded d).nominalWords.replace name (spelling source name)).map typeSpacing
+  let words := ((expanded d).nominalWords.replace name (display name)).map typeSpacing
   if d.header.words.head? == some "codes" && (Frame.CodeColumns.schema? d).isNone then
     if let .ok group := Frame.CodeGroup.read d.header d.body then
       let labels := group.members.toList.map fun (key,n) => s!"{key}={n}"
@@ -216,7 +208,7 @@ private def dataText (source : String) (d : Source.Declaration) : String := Id.r
   let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words
   return "\n".intercalate (" ".intercalate words :: rows)
 
-abbrev Heading := Nat × String × Bool × Frame.Logical.Header
+abbrev Heading := Nat × String × Bool × Option String × Frame.Logical.Header
 
 /-- Keep the declaration when its defaults, bounds or input splice need
     caller syntax. Exclude inline expressions and private Core bindings. -/
@@ -259,22 +251,26 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
   unless d.selections.isEmpty do out := out.setObjVal! "selections" (toJson d.selections)
   return out
 
-def Scopes.report (g : Scopes) (row : Json) (source : Array String) (spell : Frame.TypeNames) (headers : Array Heading)
+def Scopes.report (g : Scopes) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) (headers : Array Heading)
     (data : Array Source.Declaration) (patterns : Array (Nat × String)) : Json := Id.run do
   if headers.isEmpty && data.isEmpty && patterns.isEmpty then return row
+  let display := fun site =>
+    let bound := fun key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
+    spelling bound f.body[site]!
   let mut output : Array Declarations := Array.replicate (max 1 g.groups.size) {}
   let mut patterns := patterns
-  for (site,form,visible,h) in headers do
+  for (site,form,visible,mode,h) in headers do
     let .ok (name,fields) := headerFields h spell | do
-      if let some row := pattern source site then patterns := patterns.push row
+      if let some row := pattern f.body site then patterns := patterns.push row
       continue
-    let name := spelling source[site]! name
-    let json := Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++ fields
+    let name := display site name
+    let json := Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++
+      Json.opt "arithmetic" mode ++ fields
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with headers := d.headers.push json}
   for decl in data do
     let site := decl.header.number-1
     let group := g.sites[site]?.getD 0
-    output := output.modify group fun d => {d with data := d.data.push (dataText source[site]! decl)}
+    output := output.modify group fun d => {d with data := d.data.push (dataText (display site) decl)}
   for (site,text) in patterns.qsort (fun a b => a.1 < b.1) do
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with patterns := d.patterns.push text}
   for j in [1:g.groups.size] do

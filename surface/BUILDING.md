@@ -446,6 +446,9 @@ fields of the `Decoder` and `Encoder` records it generates.
 For its readers, open `selections`. The loop over the three formats
 shows one heading named `{Read}_{name}`. Substituting `decode_compact`
 and `bf16` gives `decode_compact_bf16`.
+For a `namespace scale` selection, a heading named `read` gives
+`scale_read`. Its input types reflect the block's `places`. A heading
+with a different policy from the family shows its own `arithmetic`.
 The same view shows the typed inputs and exits of a generated
 `asm fn` or a worker with an `= core` body.
 The report gives each grouped field its type, so `x y:word`

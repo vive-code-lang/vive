@@ -4172,7 +4172,10 @@ readable before instantiation. For example, removing `=300` in
 `pub record {name} n:word=300 derive copy forget` changes that entry
 and breaks `Cell()` after `instantiate Build Cell`. Check
 `referencedTypes` for private field types and alias targets.
-Check `selections` for declarations inside static blocks. A loop
+Check `selections` for declarations inside namespaces and static blocks.
+A heading named `read` in `namespace scale` gives `scale_read`.
+Review its input types after local `places` defaults and any
+`arithmetic` that differs from the family policy. A loop
 such as `static for suffix in Keys` shows the `rows` of a known
 collection and the heading pattern, such as `{name}{suffix}`.
 Removing `A` from a private `Keys` changes these rows and can break

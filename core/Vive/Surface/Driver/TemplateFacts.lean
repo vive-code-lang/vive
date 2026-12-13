@@ -151,7 +151,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBin
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
   for d in r.data do out := fields (d.header.number-1) (dataTypes d).2 true ++ out
   for (site,text) in r.patterns do out := collect ((r.scopes.at? site).elim [] (·.loops)) text ++ out
-  for (site,_,_,h) in r.headers do
+  for (site,_,_,_,h) in r.headers do
     out := fields site (h.declaration.procedure.get!.frame.formals.filterMap (·.type)) false ++ out
   return out
 
@@ -237,11 +237,17 @@ private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : C
   unless f.statements do return none
   return some (f,← Frame.DeclarationFamily.operands f.parameters)
 
-/-- Follow only known fragment calls. Remove the helper from this path
-    to stop recursion, and share identical calls across sibling paths. -/
-private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+private structure Region where
+  env : Source.Headers.Scope := {}
+  inputs : Captured := {}
+  settings : List Nat := []
+
+private instance : Inhabited Region := ⟨{}⟩
+
+private def scanHeaders (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
-    (available : Thunk (Std.HashSet Origin)) (passed : Captured) :
+    (available : Thunk (Std.HashSet Origin)) (passed : Captured)
+    (follow : (g : Frame.DeclarationFamily) → Captured → g.definitionId ∈ available.get → StateM Reads Unit) :
     StateM Reads Unit := do
   if f.signature?.isSome then return ()
   let scope := b.inputs?.getD {}
@@ -256,10 +262,11 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
   let candidate := fun (row : Substring) =>
     let starts := Frame.FamilyDirective.starts row.trimLeft
-    starts "expand" || (!f.statements && (["pub","fn","proc","asm","signature"].any starts))
+    starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
+      Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic"].any starts))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
-  let mut local_ := fixedInputs f b passed f.parameters.size
+  let local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => placeholders f
   let selected := scopes f identity fun key => do
     let arg ← fixedName f.definitionId local_ key
@@ -271,27 +278,54 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let issued := Thunk.mk fun _ => if f.statements then #[] else
     (Source.LocalNames.inventory source.get).nominal.map (·.1)
-  if products then
-    let (ds,patterns) := dataHeaders source.get f.file roles (b.books f.file)
-    let types := if !needed then [] else ds.toList.flatMap fun d =>
-      let (name,ts) := dataTypes d
-      annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
-        name issued (selected.at? (d.header.number-1))
-    modify fun r => {r with data := ds,patterns := patterns.filterMap (pattern f.body),types := types ++ r.types}
+  let rows := if products then Source.Rows.all source.get else #[]
+  let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
+    {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}
   let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
     fun _ name => do
       let a ← fixedName f.definitionId local_ name.text
       scope.signature? (some a.site) {name with text := a.text}⟩
-  let mut env : Frame.HeaderScope := {defaults := {roles with groups := scope.reader,issuer? := some issuer}}
+  let defaults := {roles.enter with groups := scope.reader,issuer? := some issuer}
+  let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
+  let mut unread := []
   let mut stop := 0
   for j in [:f.body.size] do
+    let k := selected.sites[j]?.getD 0
+    if k == regions.size then
+      let parent := regions[selected.groups[k]!.parent]!
+      regions := regions.push {parent with env.defaults := parent.env.defaults.enter}
     if j < stop then continue
-    unless groups || typed || candidate f.body[j]!.toSubstring do continue
+    let region := regions[k]!
+    let env := region.env
+    let local_ := region.inputs
+    if let some row := rows[j]? then
+      if Source.Rows.topLevel row.slice && dataHead row.slice then
+        let .ok (next,.group _ ds) := ctx.get.plan env row | do
+          unread := j :: region.settings ++ unread
+          continue
+        regions := regions.set! k {region with env := next}
+        let types := if !needed then [] else ds.toList.flatMap fun d =>
+          let (name,ts) := dataTypes d
+          annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
+            name issued (selected.at? j)
+        modify fun r => {r with data := r.data ++ ds,types := types ++ r.types}
+        continue
+    let raw := f.body[j]!.toSubstring.drop ((selected.at? j).elim f.indent (·.indent))
+    unless groups || typed || candidate raw do continue
     let (last,text) := Frame.FamilyBody.group f.body j
     let text := if !text.contains '{' then text else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
     let .ok ts := lex f.file text (j+1) | continue
     stop := last
+    if !f.statements && Source.Bodies.isPlaceDeclaration raw then
+      if let .ok (defaults,_) := Pass.finish (Frame.Logical.placeDefaults env.defaults) {path := f.file,tokens := ts} then
+        regions := regions.set! k {region with env.defaults := defaults,settings := j :: region.settings}
+      else unread := j :: unread
+      continue
+    if !f.statements then
+      if let some mode := Frame.arithmeticMode? raw then
+        regions := regions.set! k {region with env.arithmetic := mode,settings := j :: region.settings}
+        continue
     if ts[0]?.any (·.text == "expand") then
       let parser := nestedUse templates.get f.definitionId local_
       let .ok (some (g,operands),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
@@ -313,8 +347,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         unless annotations.isEmpty do
           let args := annotationTypes g (b.providers g.file) supplied b.providers annotations
           modify fun r => {r with types := args ++ r.types}
-        let remaining := Thunk.pure (available.get.erase g.definitionId)
-        headerReads g b roles true templates remaining supplied
+        follow g supplied _found
       continue
     for i in [:ts.size] do
       let head := ts[i]!
@@ -333,16 +366,20 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         if let .ok h := header then
           if emitted then
             let form := if assembly then "asm fn" else head.text
-            modify fun r => {r with headers := r.headers.push (j,form,public_,h)}
+            let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
+            modify fun r => {r with headers := r.headers.push (j,form,public_,mode,h)}
           if typed then
             let p := h.declaration.procedure.get!
             let annotations := p.frame.formals.filterMap (·.type)
             let args := annotationTypes f owner passed b.providers annotations p.name issued (selected.at? j)
             modify fun r => {r with types := args ++ r.types}
-        else if emitted then
-          if let some text := pattern f.body j then modify fun r => {r with patterns := r.patterns.push text}
+        else if emitted then unread := j :: region.settings ++ unread
       if !f.statements && head.text == "signature" then
-        if let .ok next := Frame.Logical.signatureScope env f.file ts then env := next
+        let current : Frame.HeaderScope := ⟨env.signatures,env.defaults⟩
+        let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
+        regions := regions.set! k {
+          inputs := local_.insert tail[0]!.text none,settings := j :: region.settings,
+          env := {env with signatures := next.signatures,defaults := next.defaults}}
       unless groups do continue
       let find? := fun n => (fixedName f.definitionId local_ n).bind fun a => scope.before a.site a.text
       let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId, fun _ n => do
@@ -350,13 +387,22 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
         return {tokens := Frame.Logical.captured n}⟩
       for t in headerGroups f.file ts issuer do
         if let some d := find? t.text then modify fun r => {r with signatures := r.signatures.push d}
-      if head.text == "signature" then local_ := local_.insert tail[0]!.text none
+  unless unread.isEmpty do
+    modify fun r => {r with patterns := unread.eraseDups.toArray.filterMap (pattern f.body)}
   if needed && !f.statements then
     for (site,text) in (← get).patterns do
       let group := selected.at? site
       let (name,types) := patternTypes text (group.elim identity.get (·.bindings))
       let args := annotationTypes f (b.providers f.file) passed b.providers types name issued group
       modify fun r => {r with types := args ++ r.types}
+
+/-- Remove the selected fragment from this path and share identical
+    calls across sibling paths. -/
+private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
+    (available : Thunk (Std.HashSet Origin)) (passed : Captured) : StateM Reads Unit :=
+  scanHeaders f b roles needed templates available passed fun g supplied _found =>
+    headerReads g b roles true templates (.pure (available.get.erase g.definitionId)) supplied
 termination_by available.get.size
 decreasing_by
   change (available.get.erase g.definitionId).size < available.get.size
@@ -407,7 +453,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      row := reads.scopes.report row f.body (display?.getD {}) reads.headers reads.data reads.patterns
+      row := reads.scopes.report row f (display?.getD {}) reads.headers reads.data reads.patterns
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
       let constants := templateConstants f bindings (decls? := some reads)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)

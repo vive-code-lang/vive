@@ -573,6 +573,19 @@ pub family Make name count=Cells
   pub domain {name} = 0..=maximum
 """
     assert capture(dynamic)["templates"] != capture(dynamic.replace("0..", "1.."))["templates"]
+    scoped = """pub family Make {name} count
+  places: word
+  pub record {name} n derive copy forget
+  namespace {name}
+    places: u8
+    arithmetic wrapping
+    pub fn next x -> y => x + 1
+    pub fn start(n=count):word => word(n)
+"""
+    old = capture(scoped)["templates"]
+    for edit in (("places: word", "places: u16"), ("wrapping", "checked"),
+                 ("record {name}", "record name"), ("namespace {name}", "namespace name")):
+        assert capture(scoped.replace(*edit))["templates"] != old
     leaves = """pub family Build name
   asm fn {name}Native n:word -> y:word
     target x86_64

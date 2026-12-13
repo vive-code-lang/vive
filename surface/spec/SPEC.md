@@ -367,14 +367,17 @@ For a declaration family, `headers` lists readable direct `fn`, `proc` and `asm 
 declarations in body order. Each gives its `name`, `header` kind,
 visibility, input and exit roles, defaults and physical frame. Template
 parameters stand for themselves. The reader uses earlier signatures
-and resolves names supplied by defaults in their original scope.
+and `places` in the declaration's scope. Names in syntax defaults
+resolve where the defaults were written. A heading's `arithmetic`
+appears when its policy differs from the family's.
 For a role signature with an `= core` body, the heading retains the
 caller's result labels. A name given to an anonymous result inside
 that body stays local.
 If the reader cannot resolve a heading or data declaration, `patterns`
 retains its written syntax in declaration order. For example, a caller
 can supply an input splice or the number in `n:word=initial`. Patterns
-omit inline worker bodies and private Core result bindings. Query the
+retain preceding local settings and signatures, and omit inline
+worker bodies and private Core result bindings. Query the
 instantiated worker for its typed contract.
 `data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
@@ -383,11 +386,15 @@ labels show their numbers. The reader expands shared field types and
 normalizes spacing in type arguments. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
-`selections` lists declaration-level `static for`, `static if` and
-`static else` blocks in source order. Each shows the `selector`
-and the block’s own `headers`, `data` and nested `selections`.
-The reader retains one symbolic copy of the declarations and preserves
-braces in composed names. It normalizes operator spacing and reads
+`selections` lists declaration-level `static for`, `static if`,
+`static else` and `namespace` blocks in source order. Each shows the
+`selector` and its own `headers`, `data`, `patterns` and nested `selections`.
+Names in a namespace heading are local. For example, `read` in
+`namespace scale` publishes `scale_read`. A child can replace
+inherited place types. Dedent restores the parent's settings.
+The reader retains one symbolic copy of the declarations. It keeps
+braces in composed names and for a binder declared as `{name}`.
+It normalizes operator spacing and reads
 literal row groups before displaying a selector. Literal cells keep
 their spelling because a cell can supply part of a generated name.
 A known named collection contributes its
