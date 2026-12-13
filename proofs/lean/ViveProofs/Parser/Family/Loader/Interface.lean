@@ -72,8 +72,8 @@ private theorem assign {items : List α} {f : σ → α → σ} {name : α → S
     · simp [eq]
     · simp [eq,Ne.symm eq]
 
-theorem published (p : HeaderProviders) (files plan seed) (key : String) :
-    (p.imports files plan seed)[key]?.map FrameInterface.templates =
+theorem published (p : HeaderProviders) (files plan seed symbol) (key : String) :
+    (p.imports files plan seed symbol)[key]?.map FrameInterface.templates =
       if key ∈ plan.scopes.map Prod.fst then some (plan.templates key) else none := by
   have empty : ({} : HashMap String FrameInterface)[key]?.map FrameInterface.templates = none := by simp
   rw [←empty]
