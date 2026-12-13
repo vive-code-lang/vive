@@ -30,7 +30,7 @@ theorem Body.checked (path lines i) : Result path (Frame.FamilyBody.read path li
   | empty => exact Result.syntaxError _ _
   | uneven => exact Result.syntaxError _ _
 
-private theorem capture (path lines i) : Result path (Frame.StaticBlock.header path lines i) := by
+private theorem headerChecked (path lines i) : Result path (Frame.StaticBlock.header path lines i) := by
   unfold Frame.StaticBlock.header
   refine (Result.lexFrame ..).bind ?_
   intro ts _
@@ -43,7 +43,7 @@ private theorem capture (path lines i) : Result path (Frame.StaticBlock.header p
 
 theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.read path lines i scope) := by
   unfold Frame.StaticBlock.read
-  refine (capture ..).bind ?_
+  refine (headerChecked ..).bind ?_
   rintro ⟨ts,at_⟩ h
   have term := ((Block.capture_iff live).mp h).scan live |>.terminal
   exact (finished (ends scope) term).bind fun _ _ => (Body.checked ..).bind (by intros; trivial)

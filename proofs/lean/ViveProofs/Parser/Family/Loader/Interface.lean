@@ -1,102 +1,86 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Resolution
+import ViveProofs.Parser.Family.Lines.Projection.Imports
+import ViveProofs.Diagnostics.Captured.Scope
 
-/-! Header publication records the collected family map for each
-    input file. Caller publication records the view of its direct
-    imports, independent of procedure and record-shape bindings. -/
-namespace ViveProofs.Parser.Family
-open Vive.Source (Files FrameInterface FamilyMap)
+/-! Lexical template bindings come from the name table installed before
+    dependency expansion. The published frame interface preserves that view. -/
+namespace ViveProofs.Parser.Family.Loader
+open Vive.Source (Files FileNames FrameInterface HeaderProviders FamilyMap)
+open Vive.Surface.Frame (Codes)
 open Vive.Core.Result (bind_ok)
-namespace Loader
+open Lines.Projection
 open Std (HashMap)
-open Scope (Headers Aligned Imported)
 
-theorem assign {items : List α} {f : σ → α → Except String σ} {name : α → String}
+structure Snapshot where
+  names : HashMap String FileNames
+  families : FamilyMap
+  codes : Codes
+
+def Snapshot.lexical (s : Snapshot) (files : Files) : Files :=
+  {files with names := s.names,families := s.families}
+
+def Snapshot.imports (s : Snapshot) (files : Files) (path : String) :=
+  (s.lexical files).templateScopes s.families {} path
+
+/-- An unbound loader reads the inventory itself. A supplied name table
+    must already describe the families declared by the retained texts. -/
+def SourceBacked (files : Files) :=
+  files.names.isEmpty ∨ files.availableFamilies = .ok files.families
+
+theorem inventory (ok : Files.bindFileNames files symbol = .ok linked) (source_ : SourceBacked files) :
+    linked.availableFamilies = .ok linked.families ∧ linked.texts = files.texts ∧
+      linked.templateBindings = files.templateBindings := by
+  simp only [Files.bindFileNames,pure_bind] at ok
+  split at ok
+  · rename_i bound_
+    cases Except.ok.inj ok
+    exact ⟨source_.resolve_left (by simpa using bound_),rfl,rfl⟩
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,read,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,_,rfl⟩ := Diagnostics.Captured.exported ok
+  exact ⟨read,rfl,rfl⟩
+
+theorem planned (ok : Files.planHeaders files keys templates codes types symbol = .ok plan)
+    (start : Books codes) : ∀ x ∈ plan.sources, SourceRead files plan.templates x := by
+  unfold Files.planHeaders at ok
+  obtain ⟨expanded,gen,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  exact (declarationCodes gen start).2
+
+theorem scopes (ok : Files.planHeaders files keys {} codes types symbol = .ok plan) :
+    plan.scopes.map Prod.fst = keys ∧ plan.templates = files.templateScopes files.families {} := by
+  unfold Files.planHeaders at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  constructor
+  · simp [List.map_map,Function.comp_def]
+  · simp
+
+private theorem assign {items : List α} {f : σ → α → σ} {name : α → String}
     {seen : σ → Option β} {want : β} {key : String}
-    (done : items.foldlM f start = .ok result)
-    (set : ∀ x s t, f s x = .ok t → seen t = if name x = key then some want else seen s) :
-    seen result = if key ∈ items.map name then some want else seen start := by
-  induction items generalizing start with
-  | nil => cases done; simp
-  | cons x xs ih =>
-    rw [List.foldlM_cons] at done
-    obtain ⟨_,one,rest⟩ := bind_ok done
-    rw [ih rest,set _ _ _ one,List.map_cons]
-    by_cases a : name x = key <;> by_cases b : key ∈ xs.map name <;> simp_all [eq_comm]
-
-theorem assignPure {items : List α} {f : σ → α → σ} {name : α → String}
-    {seen : σ → Option β} {want : β} {key : String} (empty : seen start = none)
     (set : ∀ x s, seen (f s x) = if name x = key then some want else seen s) :
-    seen (items.foldl f start) = if key ∈ items.map name then some want else none := by
-  have ok := List.foldlM_pure (m:=Except String) (l:=items) (b:=start) (f:=f)
+    seen (items.foldl f start) = if key ∈ items.map name then some want else seen start := by
+  induction items generalizing start with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.foldl_cons,ih,set]
+    by_cases eq : name x = key
+    · simp [eq]
+    · simp [eq,Ne.symm eq]
+
+theorem published (p : HeaderProviders) (files plan seed) (key : String) :
+    (p.imports files plan seed)[key]?.map FrameInterface.templates =
+      if key ∈ plan.scopes.map Prod.fst then some (plan.templates key) else none := by
+  have empty : ({} : HashMap String FrameInterface)[key]?.map FrameInterface.templates = none := by simp
   rw [←empty]
-  exact assign ok (by intro x s t eq; cases Except.ok.inj eq; exact set x s)
+  unfold HeaderProviders.imports
+  refine assign (name := Prod.fst) (seen := fun m : HashMap String FrameInterface => m[key]?.map FrameInterface.templates)
+    (start := {}) (items := plan.scopes) ?_
+  rintro ⟨file,paths⟩ s
+  by_cases eq : file = key <;> simp [HashMap.getElem?_insert,eq]
 
-theorem assigned {m : HashMap String α} {key file : String} {project : α → β} {value : String → β}
-    (installed : project x = value file) :
-    (m.insert file x)[key]?.map project = if file = key then some (value key) else m[key]?.map project := by
-  by_cases eq : file = key <;> simp [eq,HashMap.getElem?_insert,installed]
-
-def Provides (files : Files) (fs : FamilyMap) (headers : Headers) :=
-  ∀ k, headers[k]?.map FrameInterface.families = if k ∈ files.texts.map Prod.fst then some (fs.getD k {}) else none
-
-private theorem missing {files : Files} (loaded : files.availableFamilies = .ok env) (no : key ∉ files.texts.map Prod.fst) :
-    env[key]? = none := by
-  cases found : env[key]? with
-  | none => rfl
-  | some fs =>
-    obtain ⟨item,mem,eq,_⟩ := Scope.Last.hit ((Scope.available_iff loaded).mp found)
-    exact (no (List.mem_map.mpr ⟨item,mem,eq⟩)).elim
-
-theorem Provides.aligned (p : Provides files fs headers) (h : files.availableFamilies = .ok fs) : Aligned headers fs := by
-  intro k
-  have eq := p k
-  rw [HashMap.getD_eq_getD_getElem?]
-  split at eq
-  · cases hit : headers[k]? <;> rw [hit] at eq
-    · contradiction
-    · exact Option.some.inj eq
-  · rename_i no
-    rw [HashMap.getD_eq_getD_getElem?,missing h no]
-    cases hit : headers[k]? <;> rw [hit] at eq
-    · rfl
-    · contradiction
-
-def view (h : FrameInterface) (n : String) (d : Vive.Surface.Frame.DeclarationFamily) := h.templates.lookup? n = some d
-
-theorem imported {files : Files} (aligned : Aligned headers env) (loaded : files.availableFamilies = .ok env) :
-    view {FrameInterface.importProviders calls (files.dependencies.getD k []) headers origins paths
-       with published := files.publishedTemplates env (file:=k)} = Scope.Visible files k := by
-  funext n d
-  unfold view FrameInterface.templates Vive.Surface.Frame.TemplateScope.lookup?
-  dsimp only
-  rw [Scope.choose]
-  apply propext
-  simp only [Scope.Visible,Scope.Prefer,Scope.imported_interface aligned loaded,Scope.published_iff loaded]
-
-def Visible (files : Files) (names : List String) (headers : Headers) :=
-  ∀ k, headers[k]?.map view = if k ∈ names then some (Scope.Visible files k) else none
-
-theorem Visible.exists_iff (h : Visible f names headers) : (∃ x, headers[k]? = some x) ↔ k ∈ names := by
-  have eq := h k
-  split at eq <;> cases found : headers[k]? <;> simp_all
-
-theorem Visible.lookup_iff (h : Visible f names headers) :
-    (headers.getD k {}).templates.lookup? n = some d ↔ k ∈ names ∧ Scope.Visible f k n d := by
-  have eq := h k
-  rw [HashMap.getD_eq_getD_getElem?]
-  split at eq
-  · rename_i on
-    cases hit : headers[k]? <;> rw [hit] at eq
-    · contradiction
-    · rename_i x
-      have src : view x = Scope.Visible f k := Option.some.inj eq
-      rw [←src]; simp [view,on]
-  · rename_i off
-    cases hit : headers[k]? <;> rw [hit] at eq
-    · simp [off,FrameInterface.templates]
-    · contradiction
-
-end Loader
-
-end ViveProofs.Parser.Family
+end ViveProofs.Parser.Family.Loader

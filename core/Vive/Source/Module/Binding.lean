@@ -61,7 +61,8 @@ def Files.planHeaders (files : Files) (callers : List String)
     (types : String → Surface.Frame.TypeNames := fun _ => {})
     (symbol : String → String → String := fun _ n => n) :
     Except String HeaderPlan := do
-  let families := files.templateScopes files.families (templates.filter fun _ d => d.inputs?.isNone)
+  let external := if templates.isEmpty then templates else templates.filter fun _ d => d.inputs?.isNone
+  let families := files.templateScopes files.families external
   let expanded ← files.expandHeaders families codes symbol
   let files := expanded.files
   let sources := expanded.sources
