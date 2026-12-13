@@ -1,149 +1,59 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Imports
+import ViveProofs.Packages.BankWrites.Index
+import ViveProofs.Optimization.Parameters.Overrides
 
-/-! Published templates. Each retained file contributes at most one
-    declaration per name regardless of the number of paths to it. -/
+/-! A direct lookup must name a lexical grant for the exact issued
+    key. An importing alias never changes the body or defining file. -/
 namespace ViveProofs.Parser.Family.Scope
-open Vive.Source (Files FamilyMap TemplateIndex templateIndex)
-open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies PublishedTemplates TemplateScope)
+open Vive.Source (Files FamilyMap)
+open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies TemplateScope)
+open Collection (Origin)
 open Std (HashMap)
 
-private theorem singleton (xs : List α) (nodup : xs.Nodup) (x : α) :
-    xs = [x] ↔ x ∈ xs ∧ ∀ y ∈ xs, y = x := by
-  constructor
-  · rintro rfl; simp
-  · rintro ⟨mem,unique⟩
-    cases xs with
-    | nil => contradiction
-    | cons a rest =>
-      have first : a = x := unique a (by simp)
-      cases rest with
-      | nil => rw [first]
-      | cons b _ =>
-        have next : b = x := unique b (by simp)
-        rw [first,next] at nodup
-        simp at nodup
+private theorem filtered (m : DeclarationFamilies) (keep : String → DeclarationFamily → Bool) :
+    (m.filter keep)[name]? = some d ↔ m[name]? = some d ∧ keep name d := by
+  open Std.DHashMap.Internal in
+  let raw : Raw₀ String (fun _ => DeclarationFamily) := ⟨m.inner.val,m.inner.property.size_buckets_pos⟩
+  have entry (t : DeclarationFamilies) : t[name]? = some d ↔ ⟨name,d⟩ ∈ toListModel t.inner.val.buckets := by
+    change Std.DHashMap.Const.get? t.inner name = some d ↔ _
+    rw [Std.DHashMap.Const.get?_eq_get?,←Std.DHashMap.mem_toList_iff_get?_eq_some,Std.DHashMap.toList,Raw.toList_eq_toListModel]
+  rw [entry,entry]
+  change ⟨name,d⟩ ∈ toListModel (raw.filter keep).1.buckets ↔ _
+  rw [Raw₀.toListModel_filter.mem_iff,List.mem_filter]
 
-private def key (n : String) (entry : String × α) := if entry.1 = n then some entry.2 else none
+def Granted (files : Files) (table : FamilyMap) (file name : String) (d : DeclarationFamily) :=
+  ∃ key, (files.names.getD file {}).templates[name]? = some key ∧ Registered files table key d
 
-private theorem atKey (m : HashMap String α) (n : String) :
-    m.toList.filterMap (key n) = (m[n]?).toList := by
-  have mem (x : α) : x ∈ m.toList.filterMap (key n) ↔ m[n]? = some x := by
-    simp [List.mem_filterMap,key,HashMap.mem_toList_iff_getElem?_eq_some]
-  have nodup : (m.toList.filterMap (key n)).Nodup := by
-    apply List.Pairwise.filterMap _ ?_ HashMap.distinct_keys_toList
-    rintro ⟨a,_⟩ ⟨b,_⟩ diff x ha y hb
-    simp [key] at ha hb
-    simp [ha.1,hb.1] at diff
-  cases hit : m[n]? with
-  | none =>
-    apply List.eq_nil_iff_forall_not_mem.mpr
-    simp [mem,hit]
-  | some d =>
-    apply (singleton _ nodup d).mpr
-    simp [mem,hit,eq_comm]
+def Visible (files : Files) (file name : String) (d : DeclarationFamily) :=
+  ∃ table, files.availableFamilies = .ok table ∧ Granted files table file name d ∧
+    (table.getD file {})[name]? = none
 
-private theorem gather (xs : List α) (base : σ) (add : σ → α → σ)
-    (query : σ → List β) (pick : α → Option β)
-    (each : ∀ s a, query (add s a) = (pick a).toList ++ query s) :
-    query (xs.foldl add base) = (xs.filterMap pick).reverse ++ query base := by
-  induction xs generalizing base with
-  | nil => simp
-  | cons a xs ih =>
-    rw [List.foldl_cons,ih,each]
-    cases h : pick a <;> simp [h,List.append_assoc]
+theorem imported_iff (loaded : files.availableFamilies = .ok table) :
+    (files.templateScopes table {} file).lookup? name = some d ↔ Visible files file name d := by
+  simp only [Visible,loaded,Except.ok.injEq,exists_eq_left']
+  unfold Files.templateScopes
+  split
+  · rename_i empty
+    have nil : table.toList = [] := by
+      simpa [←HashMap.isEmpty_toList] using (Bool.and_eq_true_iff.mp empty).1
+    simp [TemplateScope.lookup?,Granted,Registered,issued,nil,Last]
+  · let scopes := files.names.map fun _ names =>
+      names.templates.filterMap fun _ key => (registry files table)[key]?
+    change ((scopes.getD file {}).filter _)[name]? = some d ↔ _
+    rw [filtered]
+    simp only [Bool.not_eq_true',HashMap.contains_eq_isSome_getElem?]
+    simp only [scopes,Granted,HashMap.getD_eq_getD_getElem?,Packages.BankWrites.mapped]
+    cases files.names[file]? with
+    | none => simp
+    | some names => simp [Optimization.Parameters.Overrides.filterMap,Option.bind_eq_some,registry_iff]
 
-private def add (idx : TemplateIndex) (n : String) (d : DeclarationFamily) :=
-  idx.insert n (d :: idx.getD n [])
-
-private theorem collect (defs : DeclarationFamilies) (idx : TemplateIndex) (n : String) :
-    (defs.fold add idx).getD n [] = (defs[n]?).toList ++ idx.getD n [] := by
-  rw [HashMap.fold_eq_foldl_toList,
-    gather defs.toList idx _ (fun (table : TemplateIndex) => table.getD n []) (key n),atKey]
-  · cases defs[n]? <;> rfl
-  · rintro s ⟨k,d⟩
-    by_cases same : k = n <;> simp [add,HashMap.getD_insert,key,same]
-
-private def entries (env : FamilyMap) (n : String) := env.toList.filterMap (fun p => p.2[n]?)
-
-private theorem index (env : FamilyMap) (n : String) : (templateIndex env).getD n [] = (entries env n).reverse := by
-  unfold templateIndex
-  rw [HashMap.fold_eq_foldl_toList,gather env.toList ({} : TemplateIndex) _ (fun table => table.getD n []) (fun p => p.2[n]?)]
-  · simp [entries]
-  · intro idx p; exact collect p.2 idx n
-
-private theorem offered {f : Files} (h : f.availableFamilies = .ok env) (n : String)
-    (entry : String × DeclarationFamilies) (member : entry ∈ env.toList) (hit : entry.2[n]? = some d) :
-    Offers f n entry.1 d := by
-  exact ⟨entry.2,(available_iff h).mp (HashMap.mem_toList_iff_getElem?_eq_some.mp member),hit⟩
-
-private theorem owner (h : Offers f n file d) : d.file = file := by
-  obtain ⟨_,_,src⟩ := h.origin
-  exact src.parameters.1
-
-private theorem member {f : Files} (h : f.availableFamilies = .ok env) :
-    d ∈ entries env n ↔ Offers f n d.file d := by
-  constructor
-  · intro mem
-    obtain ⟨entry,mem,hit⟩ := List.mem_filterMap.mp mem
-    have src := offered h n entry mem hit
-    rw [owner src]; exact src
-  · rintro ⟨defs,read,hit⟩
-    exact List.mem_filterMap.mpr ⟨(d.file,defs),HashMap.mem_toList_iff_getElem?_eq_some.mpr ((available_iff h).mpr read),hit⟩
-
-private theorem distinct {f : Files} (h : f.availableFamilies = .ok env) (n : String) :
-    (entries env n).Nodup := by
-  let different := fun (a b : String × DeclarationFamilies) =>
-    ∀ x ∈ a.2[n]?, ∀ y ∈ b.2[n]?, x ≠ y
-  have keys : env.toList.Pairwise different := by
-    refine List.Pairwise.imp_of_mem ?_ HashMap.distinct_keys_toList
-    intro a b ma mb diff x xa y yb eq
-    have ha := owner (offered h n a ma xa)
-    have hb := owner (offered h n b mb yb)
-    simp [←ha,←hb,eq] at diff
-  exact List.Pairwise.filterMap _ (fun _ _ h => h) keys
-
-def Reexported (files : Files) (file origin : String) : Bool :=
-  origin != file && files.publicImports.reexports (files.dependencies.getD file []) origin
-
-def Inherited (files : Files) (file n : String) (d : DeclarationFamily) :=
-  Offers files n d.file d ∧ Reexported files file d.file
-
-def Published (files : Files) (file n : String) (d : DeclarationFamily) :=
-  Inherited files file n d ∧ ∀ x, Inherited files file n x → x = d
-
-private theorem provider (env : PublishedTemplates) :
-    env.lookup? name = some d ↔ env.providers name = [d] := by
-  unfold PublishedTemplates.lookup?
-  cases env.providers name with
-  | nil => simp
-  | cons a xs => cases xs <;> simp
-
-theorem published_iff {files : Files} (table : files.availableFamilies = .ok env) :
-    (files.publishedTemplates env (file:=file)).lookup? n = some d ↔
-      Published files file n d := by
-  let pick := fun (d : DeclarationFamily) => Reexported files file d.file
-  rw [provider]
-  change ((templateIndex env).getD n []).filter pick = [d] ↔ _
-  rw [index,List.filter_reverse,List.reverse_eq_iff,show [d].reverse = [d] from rfl,
-    singleton _ (List.Pairwise.filter pick (distinct table n))]
-  simp [Published,Inherited,List.mem_filter,pick,member table]
-
-def Visible (files : Files) (file n : String) := Prefer (Imported files file n) (Published files file n)
-
-theorem imported_iff {files : Files} (table : files.availableFamilies = .ok env) :
-    (files.importedFamilies env file).lookup? n = some d ↔ Visible files file n d := by
-  unfold Files.importedFamilies TemplateScope.lookup?
-  rw [choose]
-  simp only [Visible,Prefer,direct_iff table,published_iff table]
-
-def Accessible (files : Files) (file origin : String) :=
-  origin ∈ files.dependencies.getD file [] ∨ Reexported files file origin
-
-theorem Visible.source (h : Visible files file n d) :
-    Accessible files file d.file ∧ ∃ text, (d.file,text) ∈ files.texts ∧ Collection.Origin d.file text n d := by
-  rcases h with direct | ⟨_,⟨offer,via⟩,_⟩
-  · exact ⟨.inl direct.source.1,direct.source.2⟩
-  · exact ⟨.inr via,offer.origin⟩
+theorem Visible.source (h : Visible files file name d) :
+    ∃ text original, (d.file,text) ∈ files.texts ∧
+      (files.names.getD file {}).templates[name]? = some (issuedKey files d.file original) ∧
+      Origin d.file text original d := by
+  obtain ⟨table,loaded,⟨key,selected,reg⟩,_⟩ := h
+  obtain ⟨text,original,mem,eq,src⟩ := reg.source loaded
+  exact ⟨text,original,mem,by rw [eq]; exact selected,src⟩
 
 end ViveProofs.Parser.Family.Scope

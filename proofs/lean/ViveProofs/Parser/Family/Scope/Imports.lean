@@ -1,65 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Discovery
 
-/-! Direct template imports. Among dependencies offering the name,
-    the last provider in the retained dependency sequence wins.
-    Recover its original defining file and collection walk. -/
-namespace ViveProofs.Parser.Family
+/-! Match each canonical template key with its defining declaration.
+    The name inside an importing scope can differ from both. -/
+namespace ViveProofs.Parser.Family.Scope
 open Vive.Source (Files FamilyMap)
 open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies)
 open Collection (Origin)
 
-namespace Scope
+def issuedKey (files : Files) (file name : String) :=
+  (files.names.getD file {}).own.templates.getD name name
 
-def Offers (files : Files) (name dep : String) (d : DeclarationFamily) :=
-  ∃ ds, Available files dep ds ∧ ds[name]? = some d
+def issued (files : Files) (table : FamilyMap) :=
+  table.toList.flatMap fun (file,defs) =>
+    defs.toList.map fun (name,d) => (issuedKey files file name,d)
 
-theorem Offers.origin (h : Offers files name dep d) : ∃ text, (dep,text) ∈ files.texts ∧ Origin dep text name d := by
-  obtain ⟨ds,choice,read⟩ := h
-  obtain ⟨⟨path,text⟩,member,equal,_,source⟩ := Last.hit choice
-  change path = dep at equal
+def Registered (files : Files) (table : FamilyMap) (key : String) (d : DeclarationFamily) :=
+  Last (fun row v => row.1 = key ∧ row.2 = v) (issued files table) d
+
+abbrev registry (files : Files) (table : FamilyMap) : DeclarationFamilies :=
+  table.fold (fun index file defs =>
+    defs.fold (fun acc name row => acc.insert (issuedKey files file name) row) index) {}
+
+theorem registry_iff (files : Files) (table : FamilyMap) :
+    (registry files table)[key]? = some d ↔ Registered files table key d := by
+  let store := fun (s : DeclarationFamilies) (row : String × DeclarationFamily) => s.insert row.1 row.2
+  have collect : registry files table = (issued files table).foldl store {} := by
+    simp only [registry,issued,store,Std.HashMap.fold_eq_foldl_toList,List.flatMap,List.foldl_flatten,List.foldl_map]
+  rw [collect]
+  let pick := fun (row : String × DeclarationFamily) v => row.1 = key ∧ row.2 = v
+  let lookup := fun (s : DeclarationFamilies) v => s[key]? = some v
+  have one (s row v) : lookup (store s row) v ↔ Prefer (pick row) (lookup s) v := by
+    by_cases hit : row.1 = key <;> simp [lookup,store,pick,Prefer,Empty,Std.HashMap.getElem?_insert,hit]
+  exact (fold one).trans (Search.no_initial (by simp [Empty,lookup]))
+
+theorem Registered.source (loaded : files.availableFamilies = .ok table) (h : Registered files table key d) :
+    ∃ text name, (d.file,text) ∈ files.texts ∧ issuedKey files d.file name = key ∧ Origin d.file text name d := by
+  obtain ⟨row,present,selected,same⟩ := Last.hit h
+  obtain ⟨⟨file,defs⟩,available,rows⟩ := List.mem_flatMap.mp present
+  obtain ⟨⟨name,decl⟩,defined,rfl⟩ := List.mem_map.mp rows
+  change decl = d at same
+  subst decl
+  have found := (available_iff loaded).mp (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp available)
+  obtain ⟨⟨path,text⟩,member,equal,_,source⟩ := Last.hit found
+  change path = file at equal
   subst path
-  exact ⟨text,member,(Collection.lookup_iff (Collection.collected_iff.mpr source)).mp read⟩
+  have read := (Collection.lookup_iff (Collection.collected_iff.mpr source)).mp
+    (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp defined)
+  rw [read.parameters.1]
+  exact ⟨text,name,member,selected,read⟩
 
-def Imported (files : Files) (file name : String) (d : DeclarationFamily) :=
-  Last (Offers files name) (files.dependencies.getD file []) d
-
-private def introduce (env : FamilyMap) (ds : DeclarationFamilies) (dep : String) : DeclarationFamilies :=
-  match env[dep]? with
-  | none => ds
-  | some f => ds.union f
-
-private theorem adopt {files : Files} (table : files.availableFamilies = .ok env) (n : String)
-    (ds : DeclarationFamilies) (dep : String) (d) :
-    (introduce env ds dep)[n]? = some d ↔ Prefer (Offers files n dep) (ds[n]? = some ·) d := by
-  unfold introduce
-  simp only [Prefer,Empty,Offers,←available_iff table]
-  cases env[dep]? with
-  | none => simp
-  | some defs => simp only [overlay,choose,Prefer,Empty,Option.some.injEq,exists_eq_left']
-
-theorem direct_iff {files : Files} (table : files.availableFamilies = .ok env) :
-    (files.directFamilies env file)[n]? = some d ↔ Imported files file n d := by
-  let deps := files.dependencies.getD file []
-  have h := fold (xs:=deps) (f:=introduce env) (s:=({} : DeclarationFamilies)) (pick:=Offers files n)
-    (lookup:=fun (m : DeclarationFamilies) d => m[n]? = some d) (adopt table n) (v:=d)
-  exact h.trans (Search.no_initial (by simp [Empty]))
-
-theorem Imported.source (h : Imported files file name d) :
-    d.file ∈ files.dependencies.getD file [] ∧ ∃ text, (d.file,text) ∈ files.texts ∧ Origin d.file text name d := by
-  obtain ⟨dep,mem,hit⟩ := Last.hit h
-  obtain ⟨text,where_,src⟩ := hit.origin
-  rw [src.parameters.1]
-  exact ⟨mem,text,where_,src⟩
-
-theorem Imported.last (h : Imported files file name d) :
-    ∃ left right, files.dependencies.getD file [] = left ++ d.file :: right ∧
-      Offers files name d.file d ∧ Absent (Offers files name) right := by
-  obtain ⟨left,dep,right,seq,hit,tail⟩ := h
-  obtain ⟨_,_,decl⟩ := hit.origin
-  rw [decl.parameters.1]
-  exact ⟨left,right,seq,hit,tail⟩
-
-end Scope
-
-end ViveProofs.Parser.Family
+end ViveProofs.Parser.Family.Scope
