@@ -11,16 +11,16 @@ def loop_helpers(work):
     src = work/"repeated"
     src.mkdir()
     (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="repeated"\nversion="1"\n[exports]\ntotal="vive_total"\n')
-    (src/"lib.vive").write_text("""import delta.vive
+    (src/"lib.vive").write_text("""import "delta.vive" (delta)
 places: word
-fn total n -> result
-  sum = 0
+pub fn total(n) -> result
+  sum := 0
   for i in 0..n
     sum += delta(i)?
   return sum
 """)
     for step in (1, 3):
-        (src/"delta.vive").write_text(f"places: word\nfn delta n -> value = n +% {step}\n")
+        (src/"delta.vive").write_text(f"places: word\npub fn delta(n) -> value => n +% {step}\n")
         lib = work/f"total-{step}.so"
         stats = invoke(src, work/"total-cache", "build", "-o", lib)
         assert any(stats["imported_bodies"].values())
@@ -42,14 +42,15 @@ def literal_objects(work):
     exports = 'read="vive_read"\nbump="vive_bump"\nsecond="vive_second"\n'
     manifest = f'[package]\nlanguage="1"\nname="readers"\nversion="1"\n[exports]\n{exports}[dependencies]\n'
     (app/"vive.toml").write_text(manifest + 'literal={path="../literal"}\n')
-    (app/"lib.vive").write_text("""fn read val i:word -> out:word
+    (app/"lib.vive").write_text("""import literal (prices)
+pub fn read(val i:word) -> out:word
   invoke prices i ?
   return i
-fn bump val i:word -> out:word
+pub fn bump(val i:word) -> out:word
   invoke prices i ?
   return i + 1
-fn second() -> out:word
-  let i:word = 1
+pub fn second() -> out:word
+  i:word := 1
   invoke prices i ?
   return i
 """)
@@ -76,9 +77,10 @@ fn second() -> out:word
 
     rows = [3, 65535]
     larger = [2**40, 1]
-    edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger), (64, [*larger, 12]), (64, larger[:1]), (16, rows)]
+    edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger),
+             (64, [*larger, 12]), (64, larger[:1]), (16, rows), (64, rows)]
     for step, (width, values) in enumerate(edits):
-        source.write_text(f'table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
+        source.write_text(f'pub table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
         changed = observe(step, values)
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
@@ -88,14 +90,20 @@ fn second() -> out:word
     (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
     observe("archive", rows)
 
-    # Exporting prices selects the live definition alongside the packed readers.
+    # Keep the public table width. The exported worker selects the live data
+    # while read, bump and second still run from the packed readers.
     consumer = work/"replacement"
     consumer.mkdir()
     (consumer/"vive.toml").write_text(
-        '[package]\nlanguage="1"\nname="replacement"\nversion="1"\nsources=[]\n'
+        '[package]\nlanguage="1"\nname="replacement"\nversion="1"\n'
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
-    source.write_text(f"table prices u64\n  {larger[0]}\nend\n")
+    (consumer/"lib.vive").write_text("""pub import readers (read, bump, second)
+import literal (prices as current)
+pub fn prices(edit index:word)
+  invoke current index ?
+""")
+    source.write_text(f"pub table prices u64\n  {larger[0]}\nend\n")
     observe("replacement", larger[:1], consumer)
 
 
@@ -103,19 +111,21 @@ def transpose_providers(work):
     data = bytes((i * 137 + (i >> 4) + (i >> 9)) & 255 for i in range(8192))
     u64 = ctypes.c_uint64
 
-    for provider in ("transpose", "native/transpose"):
-        native = provider.startswith("native/")
+    for provider in ("transpose", "native.transpose"):
+        native = provider.startswith("native.")
         src = work / provider
         src.mkdir(parents=True)
-        (src/"lib.vive").write_text("""
+        names = "load_transposed_panel, transpose_matrix" + (", transpose_strips" if native else "")
+        (src/"lib.vive").write_text(f"""pub import std.{provider} ({names})
+import std.transpose_api (ColumnPanelLayout)
 places: word
-fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
-  layout = ColumnPanelLayout(item, side, sp, dp, group, span)
+pub fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
+  layout := ColumnPanelLayout(item, side, sp, dp, group, span)
   load_transposed_panel(..)?
 """)
         manifest = src/"vive.toml"
         cfg = ('[package]\nlanguage="1"\nname="matrix"\nversion="1"\n'
-               f'[dependencies]\nstd={{modules=["{provider}"]}}\n'
+               f'[dependencies]\nstd={{modules=["{provider}", "transpose_api"]}}\n'
                '[exports]\ntranspose_matrix="vive_transpose"\npanel="vive_panel"\n')
         path = src/"matrix.so"
         if native:
@@ -237,9 +247,10 @@ def check_archive_reuse(project, cache):
 
     # Remarks bypass the library fast path and compare the inputs to the link.
     args = ["build", str(project), "--cache", str(cache), "--emit-dir", str(project / "remarks")]
+    imports = (project / "lib.vive").read_text()
     for reverse in (False, True):
         # Revisit the dependency graph without changing the workers being linked.
-        (project / "lib.vive").write_text(f"# reverse {reverse}\n")
+        (project / "lib.vive").write_text(imports + f"# reverse {reverse}\n")
         with patch.object(admission, "reader_pool", Readers), redirect_stdout(StringIO()) as output:
             assert package_driver.main(args) == 0
     assert not json.loads(output.getvalue())["linked"]
@@ -254,7 +265,7 @@ def helper_objects(work):
     archive = work/"helpers.vpkg"
     invoke(src, cache, "pack", "-o", archive)
     with ZipFile(archive) as ar:
-        members = {m["signature"]["name"].split("@")[0]: m for m in json.loads(ar.read("interface.json"))["members"]}
+        members = {m["signature"]["sourceName"]: m for m in json.loads(ar.read("interface.json"))["members"]}
         symbol = {n: m["abi"]["symbol"] for n, m in members.items()}
         assert set(json.loads(ar.read("package.json"))["objects"]) == {symbol["compute"], symbol["other"]}
 
@@ -275,7 +286,8 @@ def helper_objects(work):
         pkg = work/name
         pkg.mkdir()
         (pkg/"vive.toml").write_text(f'[package]\nlanguage="1"\nname="{name}"\nversion="1"\n[dependencies]\nhelpers={{path="../helpers"}}\n')
-        (pkg/"lib.vive").write_text("".join(f"proc {name}_{t} in n:word out?:word ok = out err =\n"
+        imports = f'import helpers ({", ".join(targets)})\n'
+        (pkg/"lib.vive").write_text(imports + "".join(f"pub proc {name}_{t} in n:word out?:word ok = out err =\n"
                                            f"  call {t} n out ?\n  return ok\nend\n" for t in targets))
         return pkg
 
@@ -305,7 +317,7 @@ def helper_objects(work):
         invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
     diamond = work/"helper-diamond"
     diamond.mkdir()
-    (diamond / "lib.vive").touch()
+    (diamond/"lib.vive").write_text("pub import single (single_compute)\npub import pair (pair_other)\n")
     (diamond/"vive.toml").write_text('[package]\nlanguage="1"\nname="diamond"\nversion="1"\n[dependencies]\n'
                                      'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
@@ -329,8 +341,9 @@ def helper_objects(work):
     invoke(both, cache, "build", "-o", work/"missing.so", error="unknown native.inline_in worker")
 
     body = both/"lib.vive"
-    body.write_text(body.read_text() + "private proc compute in n:word out?:word ok = out err =\n"
-                                      "  add out n 1\n  return ok\nend\n")
+    local = body.read_text().replace("(compute, other)", "(other)")
+    body.write_text(local + "proc compute in n:word out?:word ok = out err =\n"
+                            "  add out n 1\n  return ok\nend\n")
     policy.write_text(base)
     observe(both, "local-name", (8, 9))
     policy.write_text(base + selector.format("compute"))
@@ -347,8 +360,9 @@ def helper_objects(work):
     invoke(src, cache, "pack", "-o", archive, "--body", "compute", "--body", members["bump"]["signature"]["name"])
     consumer = work/"helper-consumer"
     consumer.mkdir()
-    (consumer/"vive.toml").write_text('[package]\nlanguage="1"\nname="consumer"\nversion="1"\nsources=[]\n'
+    (consumer/"vive.toml").write_text('[package]\nlanguage="1"\nname="consumer"\nversion="1"\n'
                                       '[dependencies]\nhelpers={artifact="../helpers.vpkg"}\n' + exports)
+    (consumer/"lib.vive").write_text("pub import helpers (compute, other)\n")
     assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
 
     # A selected host imports a shared helper. Its other caller still uses
@@ -400,9 +414,9 @@ def helper_objects(work):
 
     # Keep one source's workers under their own C compilation flags.
     arithmetic = src/"arithmetic.vive"
-    bump, others = source.read_text().split("private proc twice", 1)
-    arithmetic.write_text(bump.replace("private proc bump", "proc bump"))
-    source.write_text("import arithmetic.vive\nprivate proc twice" + others)
+    bump, others = source.read_text().split("proc twice", 1)
+    arithmetic.write_text(bump.replace("proc bump", "pub proc bump"))
+    source.write_text('import "arithmetic.vive" (bump)\nproc twice' + others)
     base = manifest.read_text().replace("[package]", '[package]\nsources=["lib.vive","arithmetic.vive"]')
     manifest.write_text(base + 'separate=["arithmetic.vive"]\n')
     observe(src, "separate", (15, 11))

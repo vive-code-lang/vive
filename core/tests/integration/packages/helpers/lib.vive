@@ -1,5 +1,5 @@
 # An increment that can refuse stays shared unless a caller imports it.
-private proc bump in n:word out?:word ok = out err =
+proc bump in n:word out?:word ok = out err =
   add out n 1
   lt out n else done
   drop out
@@ -8,19 +8,19 @@ private proc bump in n:word out?:word ok = out err =
   return ok
 end
 
-private proc twice in n:word out?:word ok = out err =
+proc twice in n:word out?:word ok = out err =
   locals next:word
   call bump n next ?
   call bump next out ?
   return ok
 end
 
-proc compute in n:word out?:word ok = out err =
+pub proc compute in n:word out?:word ok = out err =
   call twice n out ?
   return ok
 end
 
-proc other in n:word out?:word ok = out err =
+pub proc other in n:word out?:word ok = out err =
   add out n 10
   return ok
 end
