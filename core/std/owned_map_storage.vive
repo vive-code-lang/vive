@@ -59,7 +59,7 @@ namespace hm
 
   fn probe<K,V> cells:&slots<HmBucket<K,V>>, mask, key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
     invoke hm_digest<K> key hash either
-    expand ScanBuckets held
+    expand ScanBuckets held hm_home
       invoke hm_equal held key same either
     fail
 
@@ -286,7 +286,7 @@ namespace hm
   fn position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
     cells := &map.cells
     mask := map.mask
-    expand ScanQuery
+    expand ScanQuery hm_home
     fail
 
 namespace map

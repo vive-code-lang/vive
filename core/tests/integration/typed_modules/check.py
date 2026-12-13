@@ -242,6 +242,28 @@ pub fn mix(x:word):word
     run_native_and_reference(work, client, "mix", [(256, 256)])
 
 
+def typed_instance_scopes(work):
+    (work / "firm.vive").write_text("""pub record Mark old:word derive copy forget
+fn bump(n:word):word => n +% 1
+pub family Declare
+  pub fn score(x:Mark):word => bump(x.fresh)?
+  fn bump(n:word):word => n +% 9
+  pub record Mark fresh:word derive copy forget
+pub fragment Read(place dst) local cell
+  cell := Mark(dst)
+  dst = bump(cell.old)?
+""")
+    client = work / "client.vive"
+    client.write_text("""import firm (Declare, Read)
+instantiate Declare
+pub fn total(x:word):word
+  value := x
+  expand Read(value)
+  return score(Mark(value))?
+""")
+    run_native_and_reference(work, client, "total", [(42, 52)])
+
+
 def typed_receivers(work):
     (work / "box.vive").write_text("""pub record Box value:word derive copy forget
 pub fn Box_read(row:Box) -> n:word
@@ -573,6 +595,7 @@ if __name__ == '__main__':
         typed_template_paths(work)
         typed_helper_paths(work)
         typed_argument_origins(work)
+        typed_instance_scopes(work)
         typed_receivers(work)
         typed_catalogs(work)
         imported_marker_names(work)

@@ -208,17 +208,21 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
   return {calls with associated,privateCalls,definitions := defs,tables := {workers,privateOrigins}}
 
-/-- An instantiated family can name a sibling catalog. Other templates
+/-- An instantiated family can name a sibling type or catalog. Other templates
     from the same file continue to see the original declarations. -/
-def FrameSource.generatedCatalogs (input : FrameSource) (own : FileExports) (defs : ExportIndex) :
+def FrameSource.generatedBindings (input : FrameSource) (own : FileExports) (defs : ExportIndex) :
     Std.HashMap Nat FileExports := Id.run do
   let some e := input.expansion | return {}
-  let catalogs : FileExports := {codes := own.codes, tables := own.tables}
+  let siblings : FileExports := {nominals := own.nominals, codes := own.codes, tables := own.tables, inherent := own.inherent}
+  let mut sites := input.scope.calls.tables.sites
+  for (name,id) in own.nominals do
+    if let some h := (input.scope.calls.typeOrigins.getD id []).head? then
+      sites := sites.insert name h.number
   let mut result : Std.HashMap Nat FileExports := {}
-  for (name,line) in input.scope.calls.tables.sites do
+  for (name,line) in sites do
     let some ⟨file,some at_⟩ := e.sites[line-1]?.bind (·.owner? 1) | continue
     let some owner := result[at_]? <|> defs[file]? | continue
-    result := result.insert at_ (owner.select catalogs name name)
+    result := result.insert at_ (owner.select siblings name name)
   return result
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
@@ -240,7 +244,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
     let calls := ns.calls (providers.calls.forFile file scope)
-    let instances := providers.preparedFrames[file]?.elim {} (·.generatedCatalogs ns.own calls.definitions)
+    let instances := providers.preparedFrames[file]?.elim {} (·.generatedBindings ns.own calls.definitions)
     let calls := {calls with instances,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect

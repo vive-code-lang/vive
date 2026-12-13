@@ -8,4 +8,4 @@ places: word
 places dst:mutbytes src:bytes
 
 instantiate Int32Layout(integer, false, [], ..)
-instantiate Int32Rows([])
+instantiate Int32Rows([], ..)

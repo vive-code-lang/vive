@@ -30,6 +30,7 @@ def CallMode.parameter : CallMode → String
 structure Callable where
   modulePath : Option String
   origin : Source.Line
+  instance? : Option Nat := none
   typeParams : List String
   frame : Source.Signature
   deriving Inhabited
@@ -77,7 +78,7 @@ def checkName (origin : Source.Line) (name : String) : Except String Unit := do
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
   let d ← Core.declaredProc proc.name
   checkName origin d.name
-  return (d.name, ⟨origin.file, origin, d.params, proc.frame⟩)
+  return (d.name, {modulePath := origin.file,origin,typeParams := d.params,frame := proc.frame})
 
 /-- A physical body embedded in a scalar module can be parsed before the
     module's names and inferred signatures are available. Expression calls

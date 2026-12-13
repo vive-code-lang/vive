@@ -321,7 +321,7 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
     name := x.name, type := some x.ty.spelling, live := x.live,
     mode := if !x.live then .place else if x.ty == .mutbytes then .edit else .read}
   let frame : Signature := {entry,ok := ⟨true,["out"]⟩,err := ⟨true,[]⟩,spawn? := h.spawn?}
-  let calls := s.calls.declare p.name ⟨ctx.file,d.header,[],frame⟩ ctx.exportedOnly
+  let calls := s.calls.declare p.name {modulePath := ctx.file,origin := d.header,typeParams := [],frame} ctx.exportedOnly
   return ({s with calls},#[{d with procedure := some ⟨p.name,frame,false⟩}])
 
 def numericTableHead (row : Substring) : Bool :=

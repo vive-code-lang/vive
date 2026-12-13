@@ -85,14 +85,14 @@ def callTarget (name : String) : Compile String := do
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
 def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token) : Except String (Option String) := do
-  let some file := s.module? t.toSite | return none
-  let some scope := s.definitions[file]? | return none
+  let some owner := s.owner? t.toSite | return none
+  let some scope := s.scopeOf? owner | return none
   let name := Source.Targets.name t.text
   -- Members generated together belong to this instantiation. An unrelated
   -- declaration in the caller cannot supply a missing literal helper.
   let member := if name.startsWith qualifier then name else qualifier ++ name
   let member := (s.memberTarget? member).getD member
-  if (s.own[member]?).any (·.origin.file == some file) then
+  if (s.own[member]?).any (fun c => c.origin.file == some owner.file && c.instance? == owner.instance?) then
     return some (s.nominals.call (member ++ t.text.drop name.length))
   let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
   let target ← match scope.procedures[name]? <|> member? with

@@ -2233,9 +2233,10 @@ A template name can be a dotted path in the visible scope, as in
 identifies the template. Literal template calls, procedure calls and
 constructors use the defining file's bindings, including private helpers.
 Code members and static row selectors follow the same rule at declaration
-time and in procedure bodies. In a generated body, a sibling code family or table from the same
+time and in procedure bodies. A procedure, type, code family or table from the same
 `instantiate` takes precedence over the defining file's binding.
-Other template invocations keep their own bindings. In a generated
+A nested fragment from the defining file still uses its own bindings.
+A generated procedure can refer forward to a sibling type. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding a name or selecting it from a literal list preserves its origin
@@ -2266,6 +2267,12 @@ The fragment imports `order_small_partition` in its own file.
 Declaration families can use the same forwarding. For instance,
 [`instantiate ByteLookups(false, ..)`](../../core/std/byte_translate.vive)
 supplies the caller’s `byte_translate` and `translate_row_blocks` procedures.
+A fragment that needs a sibling takes it as an argument.
+[`HashBuckets`](../../core/std/hash_buckets.vive) forwards its `home` through
+`ScanQuery` to `ScanBuckets`. [`Float16Line`](../../core/std/float16_rows_api.vive)
+takes the prefix of the caller’s cell workers. A separate family can
+supply a worker too. [`instantiate Int32Rows([], ..)`](../../core/std/int32_rows.vive)
+passes the integer layout from an earlier `instantiate Int32Layout`.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 

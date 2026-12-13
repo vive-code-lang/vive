@@ -144,9 +144,10 @@ def module? (s : Callables) (site : Site) := (s.owner? site).map (·.file)
 
 /-- Each token belongs to the template or caller that supplied it.
     A receiver and its method can therefore use different scopes. -/
-def scopeAt? (s : Callables) (site : Site) : Option Source.FileExports := do
-  let owner ← s.owner? site
+def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
   owner.instance?.bind (s.instances[·]?) <|> s.definitions[owner.file]?
+
+def scopeAt? (s : Callables) (site : Site) := (s.owner? site).bind s.scopeOf?
 
 def nominalsAt (s : Callables) (site : Site) : TypeNames :=
   (s.scopeAt? site).elim s.nominals (fun ns => ns.nominals)
@@ -310,9 +311,10 @@ def toList (s : Callables) : List (String × Callable) :=
   names.toList.filterMap fun n => (s.find? n).map (n,·)
 
 /-- Map the locations in a file's declarations after macro expansion. -/
-def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
-  {s with own := s.own.map fun _ (c : Callable) => {c with origin := locate c.origin},
-          hidden := s.hidden.map fun _ line => locate line}
+def mapOrigins (s : Callables) (e : Expansion) :=
+  let own := s.own.map fun _ c =>
+    {c with origin := e.locate c.origin, instance? := (e.site? c.origin.number).bind (·.instance?)}
+  {s with own,hidden := s.hidden.map fun _ line => e.locate line}
 
 end Callables
 

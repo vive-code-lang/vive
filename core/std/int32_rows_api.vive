@@ -144,7 +144,7 @@ pub fragment Int32Select syntax want_load syntax input_signed
       return key | (signed != 0)
   fail
 
-pub family Int32Rows Providers
+pub family Int32Rows Providers int32_integer_layout
   pub fn int32_read_map(signed floating):word
     let precision signed_input:word
     expand Int32Select 1 0
@@ -157,7 +157,7 @@ pub family Int32Rows Providers
     if rows == 0 || count == 0 return
     static for provider in Providers
       if direction == Int32Rounding::Ambient
-        int32_{provider}_integer_layout(.., direction: 0)?
+        provider(.., direction: 0)?
         return
     guard direction <= IntegerRounding::Downward
     int32_integer_layout(..)?

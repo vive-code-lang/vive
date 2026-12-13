@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FrameInterface
+import Vive.Source.LocalNames
 import Vive.Source.Bodies.Dispatch
 
 namespace Vive.Source
@@ -10,19 +11,28 @@ structure HeaderBindings where
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
   providers : String → Surface.Frame.TypeNames := fun _ => {}
+  typeName? : Option (Surface.Site → String → String) := none
   deriving Inhabited
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
 
-def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
-  {b with sites := e.sites}
+/-- A generated header can refer forward to a type in its own instance.
+    Only a possible collision with a client binding requires this index. -/
+private def issuedTypes (e : Surface.Frame.Expansion) : Std.HashMap String Nat :=
+  Rows.foldHeaders e.source (Comments.hidden e.source) (fun out row => Id.run do
+    let some i := (e.site? row.number).bind (·.instance?) | return out
+    let some n := LocalNames.nominal? ⟨row.number,lineTokens row.slice,none,1⟩ | return out
+    return out.insert n i) {}
 
-/-- Resolve literals and supplied names in the same lexical environment
-    used when reading the corresponding procedure body. -/
-def HeaderBindings.typeName? (b : HeaderBindings) : Option (Surface.Site → String → String) :=
-  if b.sites.isEmpty then none else some fun site name =>
-    let provider := b.sites[site.line-1]?.bind (·.module? site.sourceColumn)
-    provider.elim name fun file => (b.providers file).resolve name
+def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
+  let issued := Thunk.mk fun _ => issuedTypes e
+  let resolve := fun (site : Surface.Site) name => Id.run do
+    let some owner := (e.site? site.sourceLine).bind (·.owner? site.sourceColumn) | return name
+    if let some i := owner.instance? then
+      if let some key := b.types.lookup? name then
+        if issued.get[name]? == some i then return key
+    return (b.providers owner.file).resolve name
+  {b with sites := e.sites, typeName? := some resolve}
 
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/

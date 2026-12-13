@@ -188,4 +188,4 @@ pub fn native_int32_load_inplace edit dst, count step width policy
   guard width == 32 || step == (width >> 3)
   int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?
 
-instantiate Int32Rows([ambient])
+instantiate Int32Rows([int32_ambient_integer_layout], ..)

@@ -13,7 +13,7 @@ pub fragment AllocateBuckets syntax Buckets
   mask = cap -% 1
 
 # Each matching bucket lends its key to the block under the supplied name.
-pub fragment ScanBuckets syntax held
+pub fragment ScanBuckets syntax held syntax home
   pos = home<K>(mask hash)?
   if try slots.borrow bucket cells pos
     repeat
@@ -26,8 +26,8 @@ pub fragment ScanBuckets syntax held
       pos = pos +% 1 & mask
     until !try slots.borrow bucket cells pos
 
-pub fragment ScanQuery
-  expand ScanBuckets held
+pub fragment ScanQuery syntax home
+  expand ScanBuckets held home
     using on fail bucket
     invoke ByteQuery.matches .. ?
 
@@ -67,7 +67,7 @@ pub family HashBuckets prefix Cell
   namespace prefix
     fn probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
       vacant = 0
-      expand ScanQuery
+      expand ScanQuery ..
       vacant = 1
       fail
 

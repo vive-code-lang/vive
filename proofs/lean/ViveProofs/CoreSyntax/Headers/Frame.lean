@@ -62,7 +62,7 @@ theorem Bound.ready (b : Bound text file exports types locate p codes) : File.Re
 
 def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
   {p with expansion := some e, scope := {p.scope with
-    calls := p.scope.calls.mapOrigins e.locate
+    calls := p.scope.calls.mapOrigins e
     codes := p.scope.codes.mapOrigins (Vive.Source.locateDeclaration e)}}
 
 def Prepared (text : String) (file : Option String) (families : TemplateScope) (exports : Bool)

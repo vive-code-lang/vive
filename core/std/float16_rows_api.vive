@@ -29,10 +29,10 @@ pub fragment Float16Native syntax Providers syntax input syntax value syntax adv
       if columns >= lanes && advance == 2
         if try invoke {provider}_{value}(edit dst, input, start, columns, total, pitch) return
 
-pub fragment Float16Line syntax Providers syntax input syntax mode syntax step syntax fill syntax Wideners=[]
+pub fragment Float16Line syntax cells syntax Providers syntax input syntax mode syntax step syntax fill syntax Wideners=[]
   static id := mode
   expand Float16Native Providers input {id} step 0 count count 0 fill Wideners
-  float16_cells_{(id)}(edit dst, input, count, 0, step, fill)?
+  {cells}_{(id)}(edit dst, input, count, 0, step, fill)?
 
 pub fragment Float16Words syntax input
   guard (dst.len & 3) == 0
@@ -105,21 +105,21 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
     expand Float16Words dst
     static for _ mode in Float16Map
       if policy == mode
-        expand Float16Line Providers "" mode 4 0
+        expand Float16Line float16_cells Providers "" mode 4 0
         return
     fail
 
   pub fn f16_to_f32_words edit dst
     let available count delta:word
     expand Float16Words dst
-    expand Float16Line Providers "" Float16Map::f16_bits_to_f32_bits 4 0
+    expand Float16Line float16_cells Providers "" Float16Map::f16_bits_to_f32_bits 4 0
 
   static for kind in [f32 canonical_f32 quiet_f32]
     pub fn f16_to_{kind}_row edit dst, src stride
       let available count delta:word
       expand Float16Words src
       guard available >= (count - 1) * stride + 2
-      expand Float16Line Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 Wideners
+      expand Float16Line float16_cells Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 Wideners
 
   pub fn f16_bits_to_signed_nan_bf16_bits bits -> narrow
     expand EncodeHalfBfloat ..
@@ -147,21 +147,21 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
     guard (src.len & 3) == 0, dst.len == src.len >> 1
     let available count:word
     available count = src.len, src.len >> 2
-    expand Float16Line Providers src Float16Map::f32_bits_to_f16_bits 4 0
+    expand Float16Line float16_cells Providers src Float16Map::f32_bits_to_f16_bits 4 0
 
   pub fn f32_to_f16_words edit dst, src upper
     let delta:word
     guard (src.len & 3) == 0, src.len == dst.len, upper <= 65535
     let available count high:word
     available count high = src.len, src.len >> 2, upper <<% 16
-    expand Float16Line Providers src Float16Map::boxed_f16 4 high
+    expand Float16Line float16_cells Providers src Float16Map::boxed_f16 4 high
 
   pub fn f32_to_f16_words_inplace edit dst, upper
     let available count delta:word
     guard upper <= 65535
     high := upper <<% 16
     expand Float16Words dst
-    expand Float16Line Providers "" Float16Map::boxed_f16 4 high
+    expand Float16Line float16_cells Providers "" Float16Map::boxed_f16 4 high
 
   pub fn f16_pairs_to_canonical_f32_rows edit dst, src
     count := max(1, src.len >> 2)
