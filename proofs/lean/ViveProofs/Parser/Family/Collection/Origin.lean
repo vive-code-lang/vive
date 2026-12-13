@@ -32,7 +32,7 @@ theorem Origin.assembly (h : Origin path source key d) (staged : d.assembly) : d
 
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
     ∃ lines ts name written, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
-      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly) path ts (name,d.parameters,written) ∧
+      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements d.assembly d.exported) path ts (name,d.parameters,written) ∧
       d.locals? = Vive.Surface.Frame.FragmentLocals.resolve d.parameters d.body written ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
   have marker := h.assembly

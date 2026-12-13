@@ -1,7 +1,10 @@
-"""Make the fragment expansions selected by the draft compiler explicit."""
+"""Preserve draft template visibility and fragment selection."""
 
 
 def rewrite(src):
+    for line in src.trace("template_headers"):
+        pos = src.offset(line)
+        src.replace(pos, pos, "pub ")
     choices = {}
     for line, col, expand in src.trace("templates"):
         choices.setdefault(src.offset(line, col), set()).add(expand)

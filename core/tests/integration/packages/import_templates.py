@@ -11,7 +11,7 @@ def public_templates(work):
     entry = "imports desk index\ninstantiate Answer run\n"
     pkg = package(work, "templates", entry)
     client = pkg / "lib.vive"
-    source = """family Answer name
+    source = """pub family Answer name
   fn name() -> value:word
     expand Fill value
 fragment Fill dst
