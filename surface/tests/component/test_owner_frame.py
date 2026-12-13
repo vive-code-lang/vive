@@ -1,35 +1,31 @@
-"""An ignored acquisition payload still gets its domain check without occupying a binding."""
-
+"""Check ignored payloads at every sequential acquisition site."""
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
-from surface.tools.native_frontend import request
-
+from surface.tests.fixtures.core import BIN
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'temporary-words/slot-budget'
-REFERENCE = FIXTURE.parents[3] / 'core/.lake/build/bin/nativeC'
+SITE = """  match acquire(tag)?
+    Ok(item) => close_it(move item)
+    Err(_) => goto next{i}
+  next{i}:
+"""
 
 
 class OwnerFrames(unittest.TestCase):
     def test_sequential_acquisitions_fit_the_frame_and_validate_ignored_errors(self):
         cases = json.loads((FIXTURE / 'cases.json').read_text())
-        template = (FIXTURE / 'program.vive.in').read_text()
+        template = (FIXTURE / 'typed.vive.in').read_text()
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source = root / 'source.vive'
-            source.write_text(template.replace('@MATCHES@', '\n'.join([cases['match']] * 32)))
-            for mode in ('inline', 'shared'):
-                with self.subTest(mode=mode):
-                    output = request('emit-core-export', path=str(source), entry='run', calls=mode,
-                                     profile='readonly-bytes', provider=str(FIXTURE / 'provider.vive'),
-                                     providerOptions={'outputDirectory': str(root)})
-                    core = root / (mode + '.vive')
-                    core.write_text(output['core'])
-                    for case in cases['cases']:
+            source = Path(directory) / 'owners.vive'
+            for sites in (32, 36):
+                calls = ''.join(SITE.format(i=i) for i in range(sites))
+                source.write_text(template.replace('@SITES@', calls))
+                for case in cases['cases']:
+                    with self.subTest(sites=sites, tag=case['input']):
                         result = subprocess.check_output(
-                            [REFERENCE, 'reference', core, output['core_entry'], str(case['input'])],
-                            text=True)
+                            [BIN / 'nativeC', 'reference', source, 'run', str(case['input'])], text=True)
                         self.assertEqual(json.loads(result), case['reference'])

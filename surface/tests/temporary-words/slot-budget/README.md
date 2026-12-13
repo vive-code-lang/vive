@@ -1,5 +1,13 @@
 # Ignored payloads must not shrink the source budget
 
+The [typed program](typed.vive.in) narrows the error code before the
+caller discards it. Run `python3 -m unittest surface.tests.component.test_owner_frame`
+to exercise 32 and 36 consecutive acquisitions with the original
+[expected results](cases.json). Tag 5 fits the input domain but fails
+the error-code check. Tag 6 fails the input check.
+
+## Draft controls
+
 Core's independent review of output-only candidate `5dcdcdfe` reported an
 admission regression: 32 sequential acquisition/close matches fit in the normal
 emitter's 256-slot budget but both temporary strategies reject them with `S_LIMIT`.

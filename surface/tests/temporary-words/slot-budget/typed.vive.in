@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+domain Tag = 0..=5
+domain Code = 0..=4
+resource Item value:word
+
+fn acquire(tag:Tag):Result<Item,Code>
+  if tag == 1
+    item := Item(word(tag))
+    return Result.Ok<Item,Code>(move item)
+  return Result.Err<Item,Code>(Code(word(tag)))
+
+fn close_it(take owner:Item)
+  unpack owner value
+  drop value
+
+pub fn run(input:word):word
+  tag := Tag(input)
+@SITES@
+  return 0
