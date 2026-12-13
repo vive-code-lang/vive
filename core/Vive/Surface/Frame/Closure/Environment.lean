@@ -84,7 +84,7 @@ def header (e : Environment) (site : Source.Line) (name : String)
     | _ => id
   let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
-  let logical := {m with consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
+  let logical := {m with consumed := .ofList (rest m.consumed.names), success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
   let frame : Source.Signature := {
     entry := formals.map fun a => .slot {a with name := key a.name}
@@ -165,7 +165,7 @@ def signature (sig : Source.Signature) (captures : List Capture) (env : Option E
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
   let logical := sig.logical.map fun m => {m with
-    consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
+    consumed := .ofList (m.consumed.names ++ (captures.filter (·.mode == .take)).map (·.name))}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
 end Vive.Surface.Frame.Closure

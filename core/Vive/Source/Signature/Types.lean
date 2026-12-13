@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashMap
+import Vive.Analysis.Membership
 import Vive.Core.IR.FieldIdentity
 import Vive.Core.IR.Interface
 
@@ -57,11 +58,28 @@ def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups := 
       members := g.members.insert (".".intercalate path) name}
   return g
 
+/-- Ordered transfers and their shared membership test. -/
+structure Transfers where
+  names : List String
+  contains : String → Bool
+  contains_eq : contains = names.contains
+
+attribute [simp] Transfers.contains_eq
+
+instance : DecidableEq Transfers := fun ⟨a,p,h⟩ ⟨b,q,i⟩ =>
+  decidable_of_iff (a = b) ⟨by rintro rfl; cases h; cases i; rfl, congrArg Transfers.names⟩
+
+def Transfers.ofList (names : List String) : Transfers :=
+  ⟨names, Analysis.withMembers names.length names id, rfl⟩
+
+instance : Inhabited Transfers := ⟨.ofList []⟩
+instance : Repr Transfers := ⟨fun t => reprPrec t.names⟩
+
 /-- Call-site modes and ordered results that physical frame occupancy alone
     cannot express. Package headers carry the same declaration as source. -/
 structure LogicalCall where
   inputPaths? : Option (List (String × List String)) := none
-  consumed : List String := []
+  consumed : Transfers := default
   success : List String := []
   failure : List String := []
   defaults? : Option (List (String × Int)) := none

@@ -58,7 +58,7 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     name := n.name, params := n.params, bounds := n.bounds,
     isPrivate := private_, origin := file, location := loc,
     valueInputs := (s.formals.filter (·.byValue)).map (·.name), requiredReadOnly := s.requiredReadOnly,
-    takenInputs? := s.logical.map (·.consumed), spawn? := Vive.Source.spawnPermission private_ s.spawn?,
+    takenInputs? := s.logical.map (·.consumed.names), spawn? := Vive.Source.spawnPermission private_ s.spawn?,
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 

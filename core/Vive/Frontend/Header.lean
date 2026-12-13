@@ -114,8 +114,7 @@ private def resultLender? (logical : Source.LogicalCall) (receiver? : Option Str
     Option (Slot → Option String) := do
   if let some receiver := receiver? then
     return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver
-  let taken := Std.HashSet.ofList logical.consumed
-  let retained := args.filter (fun x => x.live && !taken.contains x.name)
+  let retained := args.filter (fun x => x.live && !logical.consumed.contains x.name)
   let owners := retained.any fun x => x.origins.isNone && (x.binding matches some (.edit _)) && (x.ty matches .named ..)
   let source ← loanSource? (retained.filterMap fun x => if x.ty.isLoanResult then some x.toField else none)
   return fun slot => if owners && slot.ty.isWindow then none else source slot.ty
@@ -147,7 +146,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
            origin, isPrivate, bounds := declaration.bounds,
            valueInputs,
-           takenInputs? := signature.logical.map (·.consumed),
+           takenInputs? := signature.logical.map (·.consumed.names),
            requiredReadOnly := signature.requiredReadOnly, spawn? := Source.spawnPermission isPrivate signature.spawn? }
 
 end Vive.Frontend.Header

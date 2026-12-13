@@ -11,6 +11,8 @@ deriving instance ToJson, FromJson for SlotMode
 deriving instance ToJson, FromJson for Formal
 deriving instance ToJson, FromJson for Field
 deriving instance ToJson, FromJson for Exit
+private instance : ToJson Transfers := ⟨fun t => toJson t.names⟩
+private instance : FromJson Transfers := ⟨fun j => Transfers.ofList <$> fromJson? j⟩
 deriving instance ToJson, FromJson for LogicalCall
 deriving instance ToJson, FromJson for Signature
 instance : ToJson Line where

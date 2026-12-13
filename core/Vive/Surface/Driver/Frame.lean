@@ -73,8 +73,8 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
   let some caller := sig.logical | return describe d
   let frame := describe (d.writeFrame sig)
   let mut logical := json []
-  if !caller.consumed.isEmpty then
-    logical := json [("take",toJson caller.consumed), ("success",toJson caller.success),
+  if !caller.consumed.names.isEmpty then
+    logical := json [("take",toJson caller.consumed.names), ("success",toJson caller.success),
       ("failure",toJson caller.failure)]
   if let some defaults := caller.defaults? then
     logical := logical.setObjVal! "defaults" (json (defaults.map fun (n,v) => (n,toJson (toString v))))

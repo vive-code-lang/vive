@@ -134,23 +134,22 @@ def failureResults (c : Callable) := c.results false
     the callee keeps the caller's entry mask. -/
 def retainsOnRefusal (c : Callable) : Bool :=
   c.frame.logical.elim (c.frame.err.inheritEntry && c.frame.err.fields.isEmpty) fun m =>
-    if m.consumed.isEmpty then m.failure.isEmpty else
+    if m.consumed.names.isEmpty then m.failure.isEmpty else
       let restored := Std.HashSet.ofList m.failure
-      m.consumed.length == restored.size && m.consumed.all restored.contains
+      m.consumed.names.length == restored.size && m.consumed.names.all restored.contains
 
 /-- An invalid selection cannot supply a fresh value. It can dispose
     taken inputs or return them at the same positions. -/
 def preflightRefusal (c : Callable) : Bool :=
   c.frame.logical.any fun m =>
-    m.failure.isEmpty || m.failure.all (Std.HashSet.ofList m.consumed).contains
+    m.failure.all m.consumed.contains
 
 def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Source.Exit :=
   let logical := c.frame.logical.get!
   let results := if ok then logical.success else logical.failure
   if !ok && c.retainsOnRefusal then ⟨true,[]⟩
-  else if logical.consumed.isEmpty then ⟨true,results⟩ else
-    let moved := Std.HashSet.ofList logical.consumed
-    let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
+  else if logical.consumed.names.isEmpty then ⟨true,results⟩ else
+    let kept := inputs.filterMap fun f => if f.live && !logical.consumed.contains f.name then some f.name else none
     ⟨false,kept ++ results⟩
 
 def specialize (c : Callable) (args : List String)

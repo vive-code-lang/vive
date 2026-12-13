@@ -87,7 +87,7 @@ theorem signature_exit (sig : Source.Signature) (xs : List Capture) (env : Optio
 theorem signature_modes (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) :
     (Surface.Frame.Closure.signature sig xs env).logical =
       sig.logical.map fun l => {l with
-        consumed := l.consumed ++ (xs.filter (·.mode == .take)).map (·.name)} := rfl
+        consumed := .ofList (l.consumed.names ++ (xs.filter (·.mode == .take)).map (·.name))} := rfl
 
 inductive FrameOrigin where
   | authored

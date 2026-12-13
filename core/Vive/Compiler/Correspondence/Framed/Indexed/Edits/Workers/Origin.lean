@@ -37,7 +37,7 @@ def editor (s : EditorSource) (p : Checked) (q : CheckedProc) : Result (PLift (V
 abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
   q.decl.args.map (fun x => (x.name,x.live)) = r.signature.formals.map (fun x => (x.name,x.live)) ∧
   ∀ x ∈ q.decl.args,
-    q.decl.liveOnExit true x = ((x.live && !r.callee.frame.logical.get!.consumed.contains x.name) ||
+    q.decl.liveOnExit true x = ((x.live && !r.callee.frame.logical.get!.consumed.names.contains x.name) ||
       r.callee.frame.logical.get!.success.contains x.name) ∧ q.decl.liveOnExit false x = x.live
 
 /-- The byte writer is checked against its independently read opening, write,

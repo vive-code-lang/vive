@@ -209,7 +209,7 @@ private def scalarFrame (c : Config) (occupancy cleanup : Occupancy) (loans : Pl
 private def successState (c : Config) (pc : Nat) (held : Nat → Bool) (input : Payload) (op : Op) : Result Payload :=
   let ⟨s,occupancy,cleanup,loans⟩ := input
   match op with
-  | op@(.set i _) | op@(.bin _ i ..) | op@(.scalar i _) | op@(.countZeros _ i _) | op@(.select _ i ..) =>
+  | op@(.clear i) | op@(.set i _) | op@(.bin _ i ..) | op@(.scalar i _) | op@(.countZeros _ i _) | op@(.select _ i ..) =>
     let before := if c.loanStates then s[i]?.getD default else default
     (inline (transfer c.scope pc held s op)).map fun r =>
       scalarFrame c occupancy cleanup loans i before r.1

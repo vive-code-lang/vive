@@ -13,7 +13,7 @@ def namesWith (xs : List Parameter) (mode : String) :=
   (xs.filter (·.mode == mode)).map Parameter.name
 
 def contract (p : Ports) : LogicalCall :=
-  {consumed := namesWith p.declared "take",
+  {consumed := .ofList (namesWith p.declared "take"),
    defaults? := Schema.inputDefaults? p.declared,
    inputPaths? := Schema.inputPaths? (p.declared.filter (·.mode != "out")),
    success := p.outputs.map Parameter.name, failure := p.failure.map Prod.fst}

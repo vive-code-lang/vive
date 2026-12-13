@@ -154,7 +154,7 @@ private def closingAt (src : Core.Program) (body : Proc)
     if onSuccess then yes := yes.push op
     no := no.push op
   if let some frame := logical then
-    for n in frame.consumed do
+    for n in frame.consumed.names do
       let i ← operands.get.index n
       let slot := operands.get.slots[i]!
       unless slot.ty.isScalar do continue

@@ -30,7 +30,8 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
   let inputs := c.inputs
   let root? := fun (f : Source.Formal) => paths[f.name]?.bind List.head?
   -- A range cannot move an existing place. Spell out its whole group.
-  let taken := inputs.filterMap fun f => if c.mode f == .take then root? f else none
+  let taken : Std.HashSet String := if paths.isEmpty then {} else
+    .ofList (inputs.filterMap fun f => if c.mode f == .take then root? f else none)
   let mut args : Array String := #[]
   let mut named := false
   for f in inputs do

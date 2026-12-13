@@ -15,7 +15,7 @@ def Signature.relabel (frame : Signature) (name : String → String) : Signature
     | _ => name n
   let exit := fun (e : Exit) => {e with fields := e.fields.map field}
   let logical := frame.logical.map fun l => {l with
-    consumed := l.consumed.map name, success := l.success.map name, failure := l.failure.map name
+    consumed := .ofList (l.consumed.names.map name), success := l.success.map name, failure := l.failure.map name
     defaults? := l.defaults?.map (·.map fun (n,v) => (name n,v))
     inputPaths? := l.inputPaths?.map (·.map fun (n,path) => (name n,path))}
   {frame with entry, ok := exit frame.ok, err := exit frame.err, logical, openReceiver? := frame.openReceiver?.map name}

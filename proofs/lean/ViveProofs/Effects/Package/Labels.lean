@@ -23,7 +23,7 @@ theorem relabel_access (s : Signature) (rename : String → String) :
 
 theorem relabel_roles {s : Signature} {l : LogicalCall} (decl : s.logical = some l) (rename : String → String) :
     ∃ local_, (s.relabel rename).logical = some local_ ∧
-      local_.consumed = l.consumed.map rename ∧
+      local_.consumed.names = l.consumed.names.map rename ∧
       local_.success = l.success.map rename ∧
       local_.failure = l.failure.map rename ∧
       local_.defaults? = l.defaults?.map (·.map fun (n,v) => (rename n,v)) ∧

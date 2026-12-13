@@ -132,7 +132,7 @@ def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let logical : Source.LogicalCall := {
     inputPaths? := inputPaths? s.inputs
-    consumed := s.taken.map Parameter.name
+    consumed := .ofList (s.taken.map Parameter.name)
     defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }
   {frame with logical := some logical}
