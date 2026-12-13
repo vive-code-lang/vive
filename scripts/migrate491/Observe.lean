@@ -49,7 +49,8 @@ private def tokens (path source : String) : Except String Json := do
   let mut visible := #[]
   for (row,i) in rows.zipIdx do
     let r := row.toSubstring
-    if Source.Rows.topLevel r then asm := Surface.Frame.FamilyDirective.assembly r
+    if Source.Rows.topLevel r then
+      asm := Surface.Frame.FamilyDirective.assembly r || Source.RowHead.begins r ["private","asm"]
     let directive := Surface.Frame.FamilyDirective.control r.trimLeft ||
       Surface.Frame.FamilyDirective.invokes r
     let payload := literal.contains i || (asm && !Source.Rows.topLevel r) ||
