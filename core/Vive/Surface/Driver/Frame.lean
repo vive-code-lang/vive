@@ -119,15 +119,10 @@ private def api (i : Input) (name : Option String) : Except String Json := do
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
 
-private def exportName (target : Source.Declaration) (alias : String) : Except String String := do
-  let original := target.procedure.get!.name
-  let name := Source.Targets.name alias
+private def exportName (target : Source.Declaration) (name : String) : Except String String := do
   unless Identifier.valid name do throw "--export-name needs a plain ASCII identifier"
   Frame.Callable.checkName target.header name
-  let symbol := name ++ original.drop (Source.Targets.name original).length
-  unless alias == name || alias == symbol do
-    throw s!"--export-name must keep the type parameters of {original}. Use {name}."
-  return symbol
+  return name
 
 private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
   i.providers.toArray.mapIdx fun n (path : String) =>
@@ -270,7 +265,7 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
     let row : Source.FileImport := {
       name := path,relative := true,alias := some "_source",
       line := d.header.number,kind := .publish,
-      selected := #[(Source.Targets.name d.procedure.get!.name,Source.Targets.name alias)]}
+      selected := #[(Source.Targets.name d.procedure.get!.name,alias)]}
     let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
     ⟨alias,providers.push pick⟩
 
@@ -282,11 +277,10 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let physical := i.physical.get
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
-  let key := Source.Targets.name alias
-  if physical.occupied key || (i.files.names.getD i.root.file.get! {}).procedures.contains key then
+  if physical.occupied alias || (i.files.names.getD i.root.file.get! {}).procedures.contains alias then
     failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
-      "S_DUPLICATE" s!"export name {key} is already in the module or its public imports"
-  render i out alias (← rename declarations (Source.Targets.name name) key)
+      "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
+  render i out alias (← rename declarations name alias)
 
 /-- Admit the caller beside the already resolved source declarations. Its
     printed form names the same worker through a lexical import if needed. -/

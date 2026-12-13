@@ -287,13 +287,13 @@ pub fn g(x:Row<T>):word => 0
         def query(entry, text):
             return request('api', path='aliases.vive', source=text, entry=entry)
 
-        generic = query('f<T>', src)
+        generic = query('f', src)
         self.assertEqual(list(generic['aliases']), ['Row'])
         self.assertEqual(generic['aliases']['Row']['params'], ['A'])
         wider = src.replace('u16', 'u32')
-        self.assertEqual(query('f<T>', wider), generic)
+        self.assertEqual(query('f', wider), generic)
         self.assertNotEqual(query('g', wider)['fingerprint'], query('g', src)['fingerprint'])
-        self.assertNotEqual(query('f<T>', src.replace('[2]', '[3]'))['fingerprint'], generic['fingerprint'])
+        self.assertNotEqual(query('f', src.replace('[2]', '[3]'))['fingerprint'], generic['fingerprint'])
 
     def test_parallel_call_reports_logical_ownership_and_both_exits(self):
         result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])

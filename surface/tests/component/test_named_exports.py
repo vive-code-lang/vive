@@ -85,17 +85,19 @@ pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`uni
     def test_generic_alias_renames_local_calls_and_keeps_bounds(self):
         source = ('pub fn pass<K:key>(x:word):word\n  return x\n'
                   'pub fn go(x:word):word\n  return pass<word>(x)?\n')
-        entry = dict(path='app.vive', source=source, entry='pass<K:key>')
+        entry = dict(path='app.vive', source=source, entry='pass')
         unit = request('emit-core-export', exportName='keep', **entry)
-        self.assertEqual(unit['core_entry'], 'keep<K:key>')
+        row, = request('api', path=self.output, source=unit['core'], entry=unit['core_entry'])['functions']
+        self.assertEqual((row['name'], row['type_params']), ('keep', ['K']))
+        self.assertEqual([r['kind'] for r in row['requires']], ['key'])
         self.assertEqual(self.replay(unit, 25, entry='go')['result'], 25)
-        with self.assertRaisesRegex(RuntimeError, 'type parameters'):
-            request('emit-core-export', exportName='keep<Q>', **entry)
+        with self.assertRaisesRegex(RuntimeError, 'plain ASCII identifier'):
+            request('emit-core-export', exportName='keep<K:key>', **entry)
 
     def test_reexported_generic_keeps_its_definition(self):
         path = ROOT / 'core/tests/integration/callable/generic.vive'
         generic, concrete = request('export-group', path=path, outputDir=self.base,
-                                    entries=['round_trip<T>', 'exercise'])['entries']
+                                    entries=['round_trip', 'exercise'])['entries']
         request('check', path=self.output, source=generic['core'])
         self.assertEqual(self.replay(concrete, 12)['result'], 12)
 

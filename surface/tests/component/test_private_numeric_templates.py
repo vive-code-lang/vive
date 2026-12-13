@@ -94,7 +94,7 @@ class PrivateIntegers(unittest.TestCase):
             shutil.copyfile(GENERIC / "candidate.vive", path)
             selected = context.inspect(path, "run_count", expand=["max"])
             body = selected["functions"]["max"]["body"]
-            with self.assertRaisesRegex(Diagnostic, "S_ENTRY"):
+            with self.assertRaisesRegex(Diagnostic, "S_VISIBILITY"):
                 request("api", path=path, entry="max")
             with self.assertRaisesRegex(Diagnostic, "255.*outside"):
                 edit.apply(path, "max", selected["revision"], "  return 255")

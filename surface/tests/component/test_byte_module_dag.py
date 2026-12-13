@@ -101,7 +101,7 @@ pub fn tagged<T>(item:T, tag:Wide):word => word(tag)
             self.assertEqual(entry['api'], api)
         all_types = request('api', path=types)['domains']
         self.assertEqual(all_types['Wide']['bounds'], [0, '18446744073709551615'])
-        self.assertEqual(request('api', path=types, entry='tagged<T>')['domains'], {'Wide': all_types['Wide']})
+        self.assertEqual(request('api', path=types, entry='tagged')['domains'], {'Wide': all_types['Wide']})
 
     def test_api_keeps_caller_modes_defaults_and_returned_input_names(self):
         code = '''signature Input take x:word n:word=0x123456789abcdef
