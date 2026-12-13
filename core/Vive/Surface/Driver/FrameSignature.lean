@@ -177,16 +177,17 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths (!c.logical)),
       (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
-private def templateParameter (spell : String → String) (f : TemplateFormal) (bound? : Option String) : Json :=
-  let (mode,ty) := match f.input with
+def templateInput (input : TemplateInput) (spell : String → String) (bound? : Option String := none) :=
+  let (mode,ty) := match input with
     | .text => ("syntax",none)
     | .capture .place => ("place",none)
     | .capture .constant => ("static",none)
     | .capture (.value ty) => ("value",bound? <|> ty.map Subtype.val)
+  ("mode",toJson mode) :: Json.opt "type" (ty.map spell)
+
+private def templateParameter (spell : String → String) (f : TemplateFormal) (bound? : Option String) : Json :=
   let default? := if f.input.captured then f.default? else bound?.map spell <|> f.default?
-  Json.mkObj <| [("name", toJson f.key), ("mode", toJson mode)] ++
-    ty.toList.map (fun t => ("type",toJson (spell t))) ++
-    default?.toList.map (fun v => ("default",toJson v))
+  Json.mkObj <| ("name",toJson f.key) :: templateInput f.input spell bound? ++ Json.opt "default" default?
 
 def reportOpening (facts : Json) (selection : Option PlaceBinding) : Json :=
   selection.elim facts fun op =>

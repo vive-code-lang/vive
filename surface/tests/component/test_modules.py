@@ -587,6 +587,32 @@ pub fragment Fixed(place dst)
                 self.assertEqual(updated['templates'][key] == old['templates'][key], value == 5)
             self.assertEqual(updated['templates']['Fixed'], old['templates']['Fixed'])
 
+    def test_nested_captures_check_the_forwarded_array(self):
+        source = """type Item = word
+fragment First(place out, data:View, syntax View)
+  out = data[0]
+fragment Sized(place out, rows, syntax T, syntax N)
+  expand First out rows T[N]
+pub fragment Read(place out, rows)
+  expand Sized out rows Item 1
+"""
+        shared = dict(path='root.vive', files={'data.vive': source})
+        query = dict(shared, source='pub import data (Read)')
+        call = dict(shared, entry='answer', source="""import data (Read)
+pub fn answer():word
+  n := 0
+  expand Read n [7]
+  return n
+""")
+        old = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 7)
+        for change in (source.replace('Item 1', 'Item 2'), source.replace('= word', '= u8'),
+                       source.replace('data:View', 'static data')):
+            shared['files']['data.vive'] = change
+            self.assertNotEqual(request('api', **query)['fingerprint'], old)
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)

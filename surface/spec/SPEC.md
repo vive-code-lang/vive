@@ -310,9 +310,12 @@ defaults to their values, including masks, column cells and family lengths.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
-use. The query follows nested fragment calls once per set of fixed
-syntax arguments and omitted inputs. A forwarded name keeps the scope
-of the file that supplied it. Omitted inputs appear in `expansions` as
+use. The query follows known nested fragments once per set of fixed
+syntax arguments and implicit inputs. A forwarded name keeps the scope
+of the file that supplied it. Each `expansions` entry lists `inputs`
+in declaration order with their `mode` and optional `type`. Fixed
+syntax arguments substitute into the annotation. A required input
+supplied by `..` also gives its `name`. Omitted inputs appear as
 `defaults` pairs of zero-based argument position and expression. Each
 entry uses the helper's own `constants`. An explicit argument replaces
 the default. A default naming an input signature contributes its shape

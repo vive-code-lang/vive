@@ -520,6 +520,12 @@ pub fragment Read(place dst)
   expand Set dst
 """
     assert capture(delegated)["templates"] != capture(delegated.replace("=3", ""))["templates"]
+    # A helper's parameter name matters when .. supplies it.
+    body = "fragment Set(place out, input)\n  out = input\n"
+    for args in ("out input", ".."):
+        call = f"pub fragment Read(place out, input)\n  expand Set {args}\n"
+        renamed = body.replace("input", "data")
+        assert (capture(body + call) == capture(renamed + call)) == (args != "..")
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
