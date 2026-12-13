@@ -235,6 +235,12 @@ pub static table Groups =
 instantiate RowPolicy
 arithmetic wrapping
 places: word
+type Width = word
+static table Widths
+  Width
+pub family Measure(name, rows=Widths)
+  static for T in rows
+    fn name(value:T):word => word(value) + sizeof<T>()
 pub family Scorer(name, collection, ordinal)
   pub fn name(left) -> result
     right := left + 1
@@ -253,7 +259,13 @@ rules={path="../rules"}
 score="vive_score"
 position="vive_position"
 ''')
-    (app / 'lib.vive').write_text('''import rules (Scorer, Shape, Groups, Main, Extra, Single, Factors)
+    (app / 'lib.vive').write_text('''import rules (Scorer, Shape, Groups, Main, Extra, Single, Factors, Measure)
+type Width = u8
+static table Widths
+  Width
+instantiate Measure(wide)
+instantiate Measure(narrow, Widths)
+pub fn widths():word => wide(200)? - narrow(200)?
 static codes Ordinal
   static for rows in Groups
     static for name _ in rows
@@ -274,6 +286,10 @@ pub fn position():word
     def position():
         return invoke(app, cache, 'run', '--entry', 'position')['result']
 
+    def widths():
+        return invoke(app, cache, 'run', '--entry', 'widths')['result']
+
+    assert widths() == 7
     assert position() == 23
     table.write_text(table.read_text().replace('left 7, right 0', 'right 0, left 7'))
     assert position() == 13
@@ -284,6 +300,7 @@ pub fn position():word
     assert score() == 49
     invoke(api, cache, 'pack', '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
+    assert widths() == 7
     assert score() == 49 and position() == 13
     maximum = (1 << 64) - 1
     assert int(invoke(app, cache, 'run', '--entry', 'score', '--inputs', str(maximum))['result']) == maximum

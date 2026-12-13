@@ -29,6 +29,8 @@ structure Scope where
   sites : Array RowOrigin := #[]
   typeAt? : StaticWord.TypeAt := fun _ name _ => some name
 
+def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
+
 def Scope.fields? (s : Scope) (name : String) : Option (List (String × String)) := do
   return (← (← s.record? name).product).ordered
 
@@ -168,7 +170,7 @@ end Family
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
   let sites :=
-    if scope.any (fun s => !s.sites.isEmpty) && Identifier.valid first.text then
+    if scope.any (·.tracksSites) && Identifier.valid first.text then
       let origins := Std.HashMap.ofList (b.fields.toList.map fun key => (key,first.toSite))
       Array.replicate rows.size origins
     else #[]
@@ -176,7 +178,7 @@ def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
 
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
   let first ← peek
-  if scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty) && first.text == "[" then
+  if scope.any (·.tracksSites) && first.text == "[" then
     return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.catalog scope first rows

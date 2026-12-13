@@ -128,9 +128,29 @@ theorem Delivered.value (h : Delivered scope b s t rows f) :
     exact ⟨rfl,rfl⟩
   · subst f; exact ⟨rfl,rfl⟩
 
+private theorem sites (m : Frame.RowSites) (names : List String) (site : Site) (key : String) :
+    (m.insertMany (names.map fun n => (n,site)))[key]? =
+      if key ∈ names then some site else m[key]? := by
+  induction names generalizing m with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons,Std.HashMap.insertMany_cons,ih,Std.HashMap.getElem?_insert,List.mem_cons]
+    by_cases eq : key = x <;> by_cases mem : key ∈ xs <;> simp [eq,mem] <;> exact fun h => (eq h.symm).elim
+
+/-- Each named row binder retains the selector's lexical site while
+    expanding a declaration or statement template. -/
+theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : Token) (rows : Array (Array String))
+    (tracked : scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty)) (name : Vive.Identifier.valid first.text)
+    (key_ : key ∈ b.fields.toList) (live : i < rows.size) :
+    ((b.catalog scope first rows).origins i)[key]? = some first.toSite := by
+  unfold Frame.Family.Binders.catalog Frame.Family.Scope.tracksSites Frame.Family.origins
+  simp only [tracked,name,Bool.and_self,↓reduceIte]
+  have of_ (xs : List (String × Site)) : Std.HashMap.ofList xs = (∅ : Frame.RowSites).insertMany xs := rfl
+  simp [live,of_,sites,key_]
+
 theorem delivered_iff (b : Binders) : Reads (b.select scope) s f t ↔
     ∃ rows, HeaderRows scope b.tuple b.fields.size s rows t ∧ Delivered scope b s t rows f := by
-  unfold Binders.select HeaderRows Delivered
+  unfold Binders.select Frame.Family.Scope.tracksSites HeaderRows Delivered
   simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   by_cases yes : capture scope s
   · simp only [capture] at yes
