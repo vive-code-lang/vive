@@ -41,7 +41,7 @@ theorem procedure_shape (run : Linked.read v f raw = .ok p) : Bare p := by
 theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed source.program := by
   obtain ⟨_,_,plan⟩ := Linked.parseLinked_iff.mp ok
   intro d hit
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,read⟩ := plan.members.mp hit
+  obtain ⟨module_,_,file,_,decl,_,raw,_,read⟩ := plan.members.mp hit
   exact procedure_shape read
 
 theorem authored (ok : Vive.Frontend.packageDeclarations modules headers = .ok (source,hs)) :

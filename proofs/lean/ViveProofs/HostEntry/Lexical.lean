@@ -33,7 +33,9 @@ private theorem header (read : Header.read resolve imports loc file name private
 private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) : Canonical d := by
   simp only [procedure,pure_bind,bind_pure] at read
   split at read
-  · cases read; exact map_spec _ _ _ _ _
+  · rename_i spec _
+    cases read
+    exact map_spec spec raw.name file raw.header.location raw.isPrivate
   split at read
   · exact table_spec (by simpa only [bind_pure] using read)
   obtain ⟨_,_,read⟩ := bind_ok read
@@ -51,7 +53,7 @@ private theorem canonical (read : Vive.Frontend.fromFiles files = .ok source) (h
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,built⟩ := plan.members.mp hit
+  obtain ⟨module_,_,file,_,decl,_,raw,_,built⟩ := plan.members.mp hit
   exact issued built
 
 private theorem admits (read : Vive.Frontend.fromFiles files = .ok source)
