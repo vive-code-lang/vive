@@ -61,7 +61,7 @@ Tests exit 0. `./vive run demo --bin scores` **exits 16**. Public binary and tes
 
 ### Write indented blocks
 
-Declare in column 1. Indent bodies. Line breaks in parentheses count as spaces. Comment lines with `#` or `//`, blocks with `/* ... */`. Return values with `return x`. Omit braces, semicolons, `end` and the colon after `if`.
+Declare in column 1. Indent bodies. Newlines in parentheses separate tokens. Comment lines with `#` or `//`, blocks with `/* ... */`. Omit braces, semicolons, `end` and the colon after `if`.
 
 Beside `units.vive` (§13), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 
