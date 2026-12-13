@@ -1,4 +1,1 @@
-module left;
-import cell;
-import types as t;
-pub bump(edit input:Bytes)->t.Byte {return cell.bump(input);}
+pub import "cell.vive" (bump)

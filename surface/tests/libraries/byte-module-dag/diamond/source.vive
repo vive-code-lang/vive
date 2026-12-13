@@ -1,7 +1,13 @@
-module diamond;
-import left;
-import right;
-import types as t;
-pub twice(edit input:Bytes)->t.Byte {first:=left.bump(input);return right.bump(input);}
-pub once(edit input:Bytes)->t.Byte {first:=left.bump(input);return right.observe(input);}
-pub read(view input:Bytes)->t.Byte {return right.observe(input);}
+import "left.vive" as left
+import "right.vive" as right
+import "types.vive" (Byte)
+
+pub fn twice(edit input:mutbytes):Byte
+  left.bump(edit input)?
+  return right.bump(edit input)?
+
+pub fn once(edit input:mutbytes):Byte
+  left.bump(edit input)?
+  return right.observe(input)?
+
+pub fn read(input:bytes):Byte => right.observe(input)?

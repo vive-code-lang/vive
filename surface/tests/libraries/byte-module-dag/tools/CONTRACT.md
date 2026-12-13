@@ -1,18 +1,18 @@
-# Public editing across shared byte dependencies
+# Public editing across shared dependencies
 
-Freeze these tool events and six edited value/effect answers before writing the
-producer. Exercise the ordinary CLI, not a synthetic checker or editor mock.
-Use copies of the original sibling/diamond projects and maintained std sources.
-Changing an imported body must update transitive root revisions while preserving
-unchanged APIs. Both diamond arms must call the edited common implementation.
-Invalid and stale edits must not publish source. A qualified imported name does
-not authorize a root-file edit. Complete revision authority includes unused
-source declarations even when selective API/context omits them.
+Both diamond arms call the same edited `bump`. Their root keeps the same
+public callable contract. Its revision changes and the expanded context
+shows the edited body. An edit attempted with the old revision must fail
+without changing the root. A caller cannot replace an imported body by
+qualifying its name. A replacement that returns an unchecked word in place
+of a nominal byte must leave the original source intact.
 
-Run the six separately frozen edited cases through both ordinary export modes,
-Core admission, Reference and independently typed native consumers at O0/O3.
-Check full results, final bytes, trap-output sentinels and canaries. An ordinary
-refusal or later trap retains earlier writes. Keep these informed edits separate
-from the nineteen original histories, all tool failures and retained runtime
-attempts. Capture actual exits, inputs and tool identities; retire owned native
-outputs after their consumers finish. No compiler/ABI extension is assumed.
+Changing an unused domain invalidates the full graph revision while
+leaving the selected declarations unchanged. Changing the selected byte
+domain also changes its bounds in the checked public interface.
+
+The six [frozen runtime cases](CASES.json) check the edited increment and
+fill, including refusal after a partial edit. The current runner changes
+the fill value in the imported [paint function](../paint.vive). The
+[earlier runner](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/byte-module-dag/tools) edited a vendored library. The SDK remains
+unchanged in the current replay.

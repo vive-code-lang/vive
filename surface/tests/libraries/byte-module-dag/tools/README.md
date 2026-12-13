@@ -1,16 +1,21 @@
-# Editing a shared byte library
+# Editing a shared byte dependency
 
-A private helper can change the behavior of every caller that imports it while preserving their public signatures. The editor tracks the complete source graph, so an edit request made before the helper changed becomes stale. This fixture exercises a diamond, where two callers share one helper, and a client that imports both `std.bytes` and `std.be`. [Module fixtures](../README.md) · [Editor guide](../../../../EDITING.md)
+An edit to an imported function can change every caller while leaving the
+callable interface unchanged. Inspect the caller with `vive context
+--dependencies` to see the selected bodies. Edit the function in the file
+that defines it. Use the revision returned by `vive edit inspect` for that
+file and entry.
 
-## Check the current compiler
-
-From the repository root after [building the compiler](../../../../README.md), run the component suite.
+From the repository root, choose a new output directory.
 
 ```sh
-python3 -m unittest surface.tests.component.test_byte_module_dag
+python3 surface/tests/libraries/byte-module-dag/tools/run.py /tmp/vive-byte-edits
 ```
 
-The [tests](../../../component/test_byte_module_dag.py) reload changed dependencies, check that aliases resolve to the same declaration and exercise both `inline` and `shared` emission. For a provider failure, check which imported module declares the operation and which provider the client supplies. [Provider selection](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
+The [runner](run.py) edits temporary copies, exercises stale and invalid
+edits, then calls the [ordinary replay](../README.md#replay) with the
+six edited histories. The [contract](CONTRACT.md) describes which
+declarations affect the caller and which edits need a fresh revision.
 
 ## Inspect the original edit replay
 

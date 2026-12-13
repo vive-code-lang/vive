@@ -1,8 +1,17 @@
-module sibling;
-import std.bytes as b;
-import std.be as be;
-pub paint_put(edit input:Bytes,value:be.Word)->Result[be.Width,be.Error] {
-  painted:=b.fill(input,b.Byte(170));return be.write(input,be.Width(2),value);
-}
-pub flip(edit input:Bytes)->b.Count {return b.reverse(input);}
-pub read(view input:Bytes)->Result[be.Word,be.Error] {return be.read(input,be.Width(2));}
+import "paint.vive" (paint)
+import std.be
+pub import std.bytes (reverse as flip)
+
+pub fn paint_put(edit input:mutbytes, value:word) -> tag:word payload:word
+  paint(edit input)?
+  match try be.write(edit input, 2, value)
+    ok(used) => return 0, word(used)
+    err(reason) =>
+      match reason
+        Short => return 1, 0
+        Overflow => return 1, 1
+
+pub fn read(input:bytes) -> tag:word value:word
+  match try be.read(input, 2)
+    ok(n) => return 0, n
+    err => return 1, 0

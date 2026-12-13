@@ -1,29 +1,24 @@
-# Source-only byte module graphs
+# Byte and word views across imports
 
-Admit an entry-rooted acyclic graph of ordinary Source byte/value/domain modules
-within the existing loader budgets (32 modules, depth16, source/call/slot limits).
-Every function in this profile has an actual Source body; no Core binding,
-projection, operation unit, static forwarding or resource/record/host/Words graph
-is added. The root exposes a public defined explicit Bytes view/edit API. Pure
-value/domain dependencies need no invented byte API. Preserve current bound-Core
-and forwarding profiles separately; no global package search is introduced.
+The two arms in [the diamond](diamond/source.vive) select the same nominal
+type and callable. They expose only the names they import publicly.
+Private members remain private after bundling. Changing a dependency must
+change the result of the next check. A file import cycle can be valid when
+the resolved declarations are independent.
 
-Validate actual original declarations and complete reconstructed Linked partitions.
-Aliases must refer to distinct declared module identities, remain locally unique
-and resolve within the loaded graph. There is one root, every node is reachable
-from it, and no cycle is permitted. A shared diamond is legal; a disconnected
-cycle with one apparent root is not. Missing/stale/overlapping partitions, private
-members, shadowed Bytes and cached approval flags grant no capability.
+A caller can pass a window of a readonly byte or word view to another
+reader. Offsets inside the call are relative to that window. A replacement
+provider cannot gain edit access to a readonly view. A private
+`import proc` still needs a public implementation if no selected entry
+calls it.
 
-Individual functions retain one explicit incoming root, exact view/edit modes,
-ordinary scalar/outcome contracts, source order and descriptor nonescape. A
-readonly reborrow must keep the real checked frame/adapter. Whole-graph excluded
-declarations still reject even if unselected. Preserve earlier writes on later
-ordinary refusal or trap; output publication remains unchanged.
+The [19 independent outcomes](CASES.json) describe the complete final
+buffer and the returned words. A failed checked conversion publishes no
+outputs. Earlier completed edits remain visible on either exit. Reference
+also observes allocation and owner counts. Native replay checks untouched
+result slots on failure, every input byte and adjacent canaries.
 
-Freeze sibling and shared-diamond code/literal answers before admission changes.
-Use exact maintained std.bytes/std.be sources at the frozen Git revision. Exercise
-both normal routes through Core/Reference/native, full bytes/results/canaries,
-real module-graph negatives and edited/dependency freshness separately. Complete
-original/Linked authority is structural evidence, not authentication of invented
-Python objects. No new Core operation/ABI, native theorem or token/speed win.
+The [earlier profile](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/byte-module-dag) used a restricted loader, inline and shared
+emission and vendored sources. The [original refusal list](REFUSALS.json)
+and [vendor record](VENDOR.json) document that profile. The current
+[replay](README.md#replay) uses the SDK and the shared module loader.

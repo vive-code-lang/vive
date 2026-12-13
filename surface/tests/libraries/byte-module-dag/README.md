@@ -1,32 +1,40 @@
-# Byte libraries that work together
+# Passing byte views through imports
 
-Use these fixtures when changing imports or passing a byte view across module boundaries. A client can import two libraries that read or edit the same buffer. The diamond fixture goes a step further. Both imports call a common helper and refer to the same declared byte domain. [Sibling client](sibling.vive) · [Diamond client](diamond/source.vive)
+The [sibling client](sibling.vive) first calls an imported [paint function](paint.vive)
+that fills the buffer. It then calls `std.be.write` on the same buffer.
+If the value fits in two bytes and the buffer has room, the caller receives
+`0, 2`. A short buffer returns `1, 0`. A value that is too wide returns
+`1, 1`. Both refusals preserve the fill.
 
-## Check the module graph
+<!-- vive:run -->
+```sh
+./vive run surface/tests/libraries/byte-module-dag/sibling.vive paint_put hex:010203 4660
+```
 
-From the repository root with the pinned Core toolchain, build the tools and run the component tests. They load the sibling client against the current byte libraries and the checked Core byte-order provider, then exercise the diamond client with its own source modules. The tests inspect the public entries and generate both inline and shared calls. Missing dependencies, cycles, private members and borrow permissions have individual cases. [Toolchain setup](../../../../core/README.md#try-it) · [Component tests](../../component/test_byte_module_dag.py) · [Tests for editing a shared dependency](tools/README.md)
+```json
+{"status":"ok","result":[0,2],"mutableBytes":[[18,52,170]]}
+```
+
+The [diamond client](diamond/source.vive) reaches the
+[same increment](diamond/cell.vive) through two imports.
+Both calls return the same nominal `Byte` type. If the first byte starts at
+254, the first increment writes 255. The second fails and publishes no
+result. The earlier byte edit remains visible.
+
+## Replay
 
 ```sh
-./dev build
 python3 -m unittest surface.tests.component.test_byte_module_dag
+python3 surface/tests/libraries/byte-module-dag/runtime.py /tmp/vive-byte-graph
 ```
 
-## Check the bytes after each call
-
-The runtime corpus specifies the outputs and final buffer for 19 inputs. These three cases distinguish a successful edit, a returned error and a trap. The caller needs to inspect the bytes after each outcome. [Literal cases](CASES.json) · [Original contract](CONTRACT.md)
-
-| Call | Result | Caller’s final bytes |
-| --- | --- | --- |
-| `paint_put([1, 2, 3], 0x1234)` | `Ok(2)` after filling three bytes with `0xaa` and writing two in big-endian order | `[0x12, 0x34, 0xaa]` |
-| `paint_put([1], 0x1234)` | `Err(0)` because the two-byte write needs more space | `[0xaa]` from the completed fill |
-| `twice([254])` | The second increment traps when it tries to narrow 256 to a byte | `[255]` from the first increment |
-
-The [runtime runner](runtime.py) stages the frozen library sources from their [vendor revision](VENDOR.json) and checks the same expected bytes through Core Reference and a C caller. Run it in a checkout whose HEAD, fixtures and built tools stay stable for the duration. It needs the vendor revision available in Git, the pinned Lake on `PATH` and `cc`. After `./dev build`, select a new directory for the report and captured inputs.
-
-```sh
-run_dir=$(mktemp -d)
-python3 surface/tests/libraries/byte-module-dag/runtime.py "$run_dir/replay" --head "$(git rev-parse HEAD)"
-```
+The [component tests](../../component/test_byte_module_dag.py) exercise
+public aliases, private members, changed imports and shared byte and word
+providers. The [runtime runner](runtime.py) compares the source and a
+relocated bundle with [19 independent rows](CASES.json). Choose a new
+directory for generated programs and the Reference and O0/O3 native report.
+See the [contract](CONTRACT.md) for what each route observes and
+[dependency edits](tools/README.md) for six more cases.
 
 ## Inspect the original run
 
