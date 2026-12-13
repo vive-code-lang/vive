@@ -18,7 +18,7 @@ fn tree_words cap edit words
   words *%= 20
 
 # With zero capacity the first insertion grows the arenas and installs a root.
-fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
+fn tree_alloc<K,V> cap -> tree:BTreeMap<K,V>
   let nodes links:owner, entries:slots<KeyValue<K,V>>
   top_node, root, words := 0, 0, 0
   if cap != 0
@@ -1233,7 +1233,7 @@ namespace btree
     count := iter.left
     pack copy other count
 
-fn tree_iter_step<K,V> ..Items val reverse -> pair
+fn tree_iter_step<K,V> ..Items reverse -> pair
   invoke tree_range_step tree iter.range reverse pair?
   sub iter.left iter.left 1
 
@@ -1262,7 +1262,7 @@ namespace btree
       invoke iter_try_clone tree inner other?
       pack copy other
 
-fn tree_projection_step<K,V,M> ..Projection val reverse -> pair
+fn tree_projection_step<K,V,M> ..Projection reverse -> pair
   let inner:BTreeIter<K,V>@tree
   with edit iter as ..
     invoke tree_iter_step tree inner .. ?
@@ -1560,7 +1560,7 @@ static for field Mode Item Other left right in MapProjections
   pub fn btree_into_{field}s<K,V>(take table:BTreeMap<K,V>) -> iter:BTreeIntoProjection<K,V,BTree{Mode}> ! table
     invoke btree_into_iter table iter.inner?
 
-  fn tree_into_{field}s_step<K,V> edit iter:BTreeIntoProjection<K,V,BTree{Mode}> val reverse -> item:Item
+  fn tree_into_{field}s_step<K,V> edit iter:BTreeIntoProjection<K,V,BTree{Mode}>, reverse -> item:Item
     let pair:KeyValue<K,V>, other:Other
     invoke tree_into_step iter.inner .. ?
     unpack pair left right
@@ -1790,7 +1790,7 @@ namespace tree
   # A leaf contributes its whole key count in one load. Internal nodes add
   # their separators and visit children without borrowing any payload.
 
-  fn subtree_size edit nodes:&owner val node edit size
+  fn subtree_size edit nodes:&owner, node edit size
     let count child
     ref.load count nodes node ?
     size +%= count
@@ -1909,7 +1909,7 @@ namespace tree
 
   # The old index remains intact while the traversal writes descending chains
   # of occupied slot handles. Vacant slots keep their original free-list links.
-  fn chain_handles edit nodes:&owner edit path depth links val count edit head
+  fn chain_handles edit nodes:&owner edit path depth links, count edit head
     let forward i slot:word
     forward = slot = i = 0
     while i < count
@@ -1923,7 +1923,7 @@ namespace tree
   # The new node storage temporarily holds the traversal spine; no later
   # allocation can split the transaction. Each moved pair records its exact
   # old slot until all transfers succeed.
-  fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
+  fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, count high total)
     let nodes:owner
     let entries:slots<KeyValue<K,V>>
     let links:owner

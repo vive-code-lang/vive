@@ -180,7 +180,7 @@ namespace btree
       invoke iter_try_clone map inner other?
       pack copy other
 
-fn set_iter_step<K> ..Reader edit iter val reverse -> key
+fn set_iter_step<K> ..Reader edit iter, reverse -> key
   let inner:BTreeIter<K,word>@map, pair:&KeyValue<K,word>
   map := &set.map
   unpack iter inner
