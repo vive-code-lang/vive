@@ -97,27 +97,35 @@ private structure Nest where
   index : Nat
   stop : Arg
   test : Nat
+  start : Nat
   finish : Nat
+
+-- Return the edge where the index is below the bound first.
+private def below? : Instr → Option (Nat × Arg × Nat × Nat)
+  | .step (.cmp .lt (.reg i) bound) first finish
+  | .step (.cmp .le bound (.reg i)) finish first => some (i,bound,first,finish)
+  | _ => none
 
 private def geometry (p : CheckedProc) (outer inner : Region) : Option Nest := do
   let #[latch] := outer.latches | none
-  let .step (.cmp .lt (.reg channel) stride) first finish := p.code[latch]! | none
+  let bound := if p.code[outer.header]! matches .step (.cmp ..) .. then outer.header else latch
+  let (channel,stride,first,finish) ← below? p.code[bound]!
   let start ← p.followJumps? first
-  guard (start == outer.header && !outer.contains finish)
-  let (test,idx,stop,step,next) ← inner.members.findSome? fun pc => match p.code[pc]! with
-    | .step (.cmp .lt (.reg i) stop) step next =>
-      if inner.contains step && !inner.contains next then some (pc,i,stop,step,next) else none
-    | _ => none
+  guard (!outer.contains finish && (if bound == outer.header then outer.contains start else start == outer.header))
+  let (test,idx,stop,step,next) ← inner.members.findSome? fun pc => do
+    let (i,stop,step,next) ← below? p.code[pc]!
+    guard (inner.contains step && !inner.contains next)
+    return (pc,i,stop,step,next)
   let back ← increment p step idx stride
   let outerBack ← increment p next channel (.lit 1)
-  guard (idx != channel && back == inner.header && outerBack == latch)
-  return ⟨channel,stride,idx,stop,test,finish⟩
+  guard (idx != channel && back == inner.header && outerBack == bound)
+  return ⟨channel,stride,idx,stop,test,start,finish⟩
 
 private def initializers (p : CheckedProc) (outer inner : Region) (nest : Nest) :
     Option (List (Nat × UInt64)) := do
   let mut seeds : List (Nat × UInt64) := []
   let mut entered := false
-  let mut pc := outer.header
+  let mut pc := nest.start
   for _ in [:outer.size] do
     if pc == inner.header then break
     let .step (.set d x) to_ _ := p.code[pc]! | none

@@ -3,67 +3,48 @@ import std.channel_scan (channel_step, channel_scan)
 opaque record Rolling
 opaque record Reject255
 
-proc rolling in val left:word val above:word val corner:word sample:word ok = err =
-  xor sample sample left
-  add sample sample above
-  and sample sample 255
-  return ok
-end
+fn rolling(val left above corner:word, edit sample:word)
+  sample = ((sample ^ left) +% above) & 255
 
-proc rejecting in val left:word val above:word val corner:word sample:word ok = err =
-  lt sample 255 ?
-  call rolling left above corner sample ?
-  return ok
-end
+fn rejecting(val left above corner:word, edit sample:word)
+  guard sample < 255
+  rolling .. ?
 
 bind channel_step<Rolling> rolling
 bind channel_step<Reject255> rejecting
 
-pub proc rolling_row in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
-  call channel_scan<Rolling> src row n lanes ?
-  set done n
-  return ok
-end
+pub fn rolling_row(src:bytes, row:mutbytes, n lanes:word):word
+  channel_scan<Rolling> src row n lanes ?
+  return n
 
-pub proc partial in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
-  call channel_scan<Reject255> src row n lanes ?
-  set done n
-  return ok
-end
+pub fn partial(src:bytes, row:mutbytes, n lanes:word):word
+  channel_scan<Reject255> src row n lanes ?
+  return n
+
+pub fn channel_prefix(src:bytes, row:mutbytes, n lanes:word):word
+  guard n <= src.len, n <= row.len, lanes != 0
+  stride := min(n, lanes)
+  stop := n -% stride
+  for i in ..stride
+    total := 0
+    while true
+      total = (total +% src[i]) & 255
+      row[i] = total
+      if i >= stop break
+      i +%= stride
+  return n
 
 # The neighbouring channel was modified in source order. Grouping its
 # loads and stores requires a different dependence proof.
-pub proc neighbour in src:bytes row:mutbytes val n:word val lanes:word done?:word ok = done err =
-  locals cap:word count:word stop:word lane:word i:word x:word left:word prior:word at:word
-  bytes.len cap row
-  bytes.len count src
-  le n cap ?
-  le n count ?
-  lt 0 lanes ?
-  le lanes n ?
-  sub stop n lanes
-  set lane 0
-channel:
-  set i lane
-  set left 0
-point:
-  bytes.load x src i ?
-  select.eq at i 0 1 i
-  sub at at 1
-  bytes.load prior row at ?
-  add x x prior
-  add x x left
-  and x x 255
-  bytes.store row i x ?
-  set left x
-  lt i stop -> step next
-step:
-  add i i lanes
-  jump point
-next:
-  add lane lane 1
-  lt lane lanes -> channel finish
-finish:
-  set done n
-  return ok
-end
+pub fn neighbour(src:bytes, row:mutbytes, n lanes:word):word
+  guard n <= src.len, n <= row.len, lanes != 0, lanes <= n
+  stop := n -% lanes
+  for i in ..lanes
+    left := 0
+    while true
+      prior := row[max(1, i) -% 1]
+      left = (src[i] +% prior +% left) & 255
+      row[i] = left
+      if i >= stop break
+      i +%= lanes
+  return n

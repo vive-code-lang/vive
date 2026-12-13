@@ -2262,9 +2262,12 @@ or use `permute_last` to observe the final word.
 
 For [channel scans](../tests/integration/channel_recurrences/rows.vive),
 run `./dev check loops --test core/tests/integration/channel_recurrences/check.py`.
-The client checks all linked workers for channel scheduling. It compares
-Reference and C with an independent scan in lane order, including the
-writes before a refused step and reads from a neighbouring channel.
+The outer loop may test the channel index before entering the body
+(`for`) or after incrementing it (`repeat`). The inner loop may stop
+when the sample index reaches its bound or continue while it is below
+the bound. The client checks the linked workers and compares Reference
+and C with independent scans in channel order. A refused step or a
+read from a neighbouring channel keeps that order.
 
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.

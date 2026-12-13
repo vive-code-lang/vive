@@ -197,6 +197,21 @@ checked lookup as a single span. The root package grants
 [Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),
 [package configuration](../design/packages.md#select-a-native-standard-module).
 
+### Reconstruct interleaved samples
+
+Import `channel_step` and `channel_scan` from
+[`std.channel_scan`](channel_scan.vive). Bind `channel_step<P>` to a
+function with `val left above corner:word` and `edit sample:word` inputs.
+Call `channel_scan<P> src row count channels ?` to reconstruct the first
+`count` bytes in `row` using the samples from `src`.
+
+The scan visits one channel at a time. `above` is the byte about to be
+replaced. `left` and `corner` are the preceding output and preceding
+`above` in the same channel. Both start at zero. The final group can be
+incomplete. A zero channel count or a short view refuses before any
+write. If a step refuses, earlier writes remain visible.
+See the [rolling and refusing policies](../tests/integration/channel_recurrences/rows.vive).
+
 ### Prefetch a later read
 
 Use `prefetch_read(bytes)?` from `native/prefetch` when a batch of

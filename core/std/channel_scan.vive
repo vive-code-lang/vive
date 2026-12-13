@@ -1,33 +1,26 @@
-# Update one stream from its preceding output, preceding input, current input
-# and current sample. The policy specializes at its call site.
+# The policy replaces the current sample using the previous output in
+# this channel, the previous row's sample and its preceding sample.
 pub method channel_step<P>(val left above corner:word sample:word) ok = err =
 
 places: word
 
-# Each channel resumes its own state on the next row of interleaved samples.
-# A final incomplete group processes only its present channels.
-pub fn channel_scan<P> src:bytes row:mutbytes val count channels
-  n := src.len
-  cap := row.len
-  guard count <= n, count <= cap, 0 < channels
-  guard count == 0 -> done, start
-  start:
-  n = min(count, channels)
-  limit := count -% n
+# Start each channel at its first byte. Stop before an advance would
+# leave the row, even when the final group is incomplete.
+pub fn channel_scan<P> src:bytes row:mutbytes count channels
+  guard count <= src.len, count <= row.len, channels != 0
+  if count == 0 return
+  stride := min(count, channels)
+  limit := count -% stride
   lane := 0
-  channel:
-  let corner i left:word
-  i, left, corner = lane, 0, 0
-  point:
-  above := row[i]
-  sample := src[i]
-  invoke channel_step<P> .. ?
-  row[i] = sample
-  left, corner = sample, above
-  drop sample, above
-  if i < limit
-    i +%= n
-    goto point
-  lane +%= 1
-  guard lane < n -> channel, done
-  done:
+  repeat
+    i left corner := lane, 0, 0
+    while true
+      above := row[i]
+      sample := src[i]
+      invoke channel_step<P> .. ?
+      row[i] = sample
+      left corner = sample, above
+      if i >= limit break
+      i +%= stride
+    lane +%= 1
+  until lane >= stride
