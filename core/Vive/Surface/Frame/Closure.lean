@@ -74,25 +74,29 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
 
 private def wrap (r : EditResult) (compiled : State) : State :=
   let locals := r.outputs.map fun f => f.name ++ ":" ++ f.type.getD "word"
-  let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name)
-  let lines := compiled.lines.map fun l => if l.words == ["return","ok"] then {l with content := .text resume} else l
+  let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name) ++ r.kept EditExit.resume.tag
+  let lines := compiled.lines.map fun l => match l.words with
+    | ["return","ok"] => {l with content := .text resume}
+    | ["return",dst,tag] => if dst == r.destination.name then {l with content := .text (l.words ++ r.kept tag)} else l
+    | _ => l
   {compiled with lines, locals := compiled.locals ++ locals.toArray}
 
 private def dispatch (site : Site) (place : String) (result : EditResult) : Compile Unit := do
-  let arms ← result.arms.mapM fun (arm,types) => do
+  let arms ← result.arms.mapM fun arm => do
     let s ← get
-    let places ← match arm with
+    let places ← match arm.exit with
       | .resume => result.outputs.mapM (fun f => resolveArgument f.name)
       | .leave ok true =>
         if s.editor?.isNone then pure (if ok then s.logical.success else s.logical.failure)
-        else types.mapM fun ty => freshSlot (s.calls.resultPlace ty).ty
+        else arm.types.mapM fun ty => freshSlot (s.calls.resultPlace ty).ty
       | .leave _ false => pure []
     pure (arm,places, ← freshLabel)
-  let branches := arms.map fun (arm,places,dst) => arm.tag :: places ++ ["->",dst]
+  let branches := arms.map fun (arm,places,dst) =>
+    arm.exit.tag :: places ++ arm.kept.map (·.actual) ++ ["->",dst]
   emit site (["match",place] ++ List.intercalate ["|"] branches)
   for (arm,places,dst) in arms do
     Expressions.mark site dst
-    if let .leave ok _ := arm then
+    if let .leave ok _ := arm.exit then
       Statements.finishExit site ok places (← get).editor?
 
 def read (run : Compile Unit) : Compile Token := do
@@ -121,7 +125,7 @@ def read (run : Compile Unit) : Compile Token := do
   let proc := decl.procedure.get!
   let (_,original) ← liftM <| Callable.ofProcedure decl.header proc
   let result? := compiled.editor?.bind fun e =>
-    e.result? (Interface.applied (nominalName parent.calls stem "choice") parent.calls.parameters) proc.frame compiled.types
+    e.result? (Interface.applied (nominalName parent.calls stem "choice") parent.calls.parameters) proc.frame compiled.types captures
       (compiled.lines.any (·.words == ["return","ok"]))
   let (compiled,c) ← match result? with
     | none => pure (compiled,original)
@@ -130,7 +134,8 @@ def read (run : Compile Unit) : Compile Token := do
       modify fun s => {s with shapes := s.shapes.add shape, helpers := s.helpers.push {header := {site with content := .text shape}}}
       let (_,c) ← liftM <| Callable.ofProcedure decl.header {proc with frame := r.frame proc.frame}
       pure (wrap r compiled,c)
-  let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
+  let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
+  let lifted := Source.Declaration.worker decl.header worker (signature frame captures env) #[]
   let generated := compiled.procedureBody lifted
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
@@ -162,7 +167,8 @@ def read (run : Compile Unit) : Compile Token := do
         captureUse (← resolveArgument sel.store) .edit
         pure ("edit.call" :: target :: sel.store :: index :: names)
     let words ← resolveOperands args
-    for cap in captures do captureUse cap.actual cap.mode
+    for cap in captures do
+      captureAs cap.actual cap.mode (compiled.editor?.any fun e => !e.localMoves.contains cap.name)
     let exit := sel.failure?.elim ["?"] (fun name => ["else",name])
     let words := words ++ captures.map (·.actual)
     emit t.toSite (words ++ exit)

@@ -353,6 +353,22 @@ pub fn caller mode -> total edits_seen last
         assert observe(fn, 2) == (8, 1, 7)
         self.check_framed()
 
+    def test_match_consumes_captured_variant(self):
+        fn = self.export("""resource Job id:word
+variant Parcel = Empty | Full item:Job
+pub fn caller(k:word):word
+  parcel := Parcel.Full(Job(k))
+  receive := fn():word
+    match parcel
+      Empty => return 0
+      Full(item) =>
+        unpack item id
+        return id
+  return receive()?
+""", [WORD])
+        assert observe(fn, 17)[0] == 17
+        self.check_framed()
+
     def test_editor_transfers(self):
         fn = self.export("""record Pair points:word derive copy forget
 pub fn caller(mode:word):word
@@ -397,6 +413,36 @@ pub fn caller(mode:word):word
   return id + 10
 """, [WORD])
         assert [observe(fn, mode)[0] for mode in (0, 1)] == [18, 14]
+        self.check_framed()
+
+    def test_editor_routes_captured_owner(self):
+        fn = self.export("""resource Job id:word
+fn relay(take job:Job, key:word) -> result:Job, score:word ! job
+  markers:word[5] := [2,3,4,5,6]
+  edit markers[key] as n -> held:Job, bonus:word?
+    other:word[1] := [9]
+    edit other[0] as v?
+      with edit job as id
+        id = id +% 1
+      if key == 0 return move job, v
+      if key == 1
+        unpack job old
+        return Job(old +% 1), v
+      if key == 2 fail
+      if key == 3 yield fail
+    yield move job, n
+  return move held, bonus
+pub fn caller(k:word):word
+  current := Job(7)
+  match try relay(move current,k)
+    ok(result score) =>
+      unpack result id
+      return id *% 10 +% score
+    err(job) =>
+      unpack job id
+      return id +% 80
+""", [WORD])
+        assert [observe(fn, key)[0] for key in range(6)] == [89, 99, 88, 88, 86, 87]
         self.check_framed()
 
     def test_editor_returns_loan(self):

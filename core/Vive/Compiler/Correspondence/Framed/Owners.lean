@@ -70,7 +70,8 @@ theorem nested_scope (body : Read α) (ctx : Context) (outer : Environment)
     out.scope = outer.scope ∧
       ∃ child, (body.run ctx).run outer.inside = .ok (a, child) ∧
         out.program = child.program ∧ out.pending = child.pending := by
-  change ((body.run ctx).run outer.inside >>= fun p => Except.ok (p.1, {p.2 with scope := outer.scope})) = .ok (a, out) at run
+  change ((body.run ctx).run outer.inside >>= fun p =>
+    Except.ok (p.1, {p.2 with scope := outer.scope, editor? := p.2.resumeEditor outer.editor?})) = .ok (a, out) at run
   obtain ⟨⟨x, child⟩, got, eq⟩ := Core.Result.bind_ok run
   cases eq
   exact ⟨rfl, child, got, rfl, rfl⟩

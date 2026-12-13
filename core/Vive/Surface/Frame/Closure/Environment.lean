@@ -7,13 +7,6 @@ import Vive.Surface.Frame.Emit
     same lifted body as a lexical closure. -/
 namespace Vive.Surface.Frame.Closure
 
-structure Capture where
-  name : String
-  actual : String
-  ty : String
-  mode : CallMode
-  deriving Inhabited
-
 private def captureName (i : Nat) (used : String → Bool) : String := Id.run do
   let mut n := "_capture" ++ toString i
   while used n do n := n ++ "_"

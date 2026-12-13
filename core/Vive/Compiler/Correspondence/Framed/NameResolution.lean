@@ -28,24 +28,18 @@ private theorem merged_strength (old : Option CallMode) (request : CallMode) :
 private def note (s : State) (name : String) (request : CallMode) : State :=
   let old := s.captures[name]?
   let mode := merged old request
-  if s.outer.contains name ∧ old != some mode then
-    {s with captures := s.captures.insert name mode}
-  else s
+  let captures := if s.outer.contains name ∧ old != some mode then s.captures.insert name mode else s.captures
+  let editor? := if s.outer.contains name && request == .take then s.editor?.map (·.take name) else s.editor?
+  {s with captures,editor?}
 
 private theorem capture (s : State) : captureUse x mode s = .ok () (note s x mode) := by
-  unfold captureUse
-  change (if s.outer.contains x then
-    (if s.captures[x]? != some (merged s.captures[x]? mode) then _ else _) else _ : Compile Unit) s = _
-  simp only [note]
-  by_cases outer : s.outer.contains x = true
-  · by_cases different : (s.captures[x]? != some (merged s.captures[x]? mode)) = true <;>
-      simp only [outer, different, Bool.false_eq_true, true_and, ↓reduceIte] <;> rfl
-  · simp only [outer, Bool.false_eq_true, false_and, ↓reduceIte]
-    rfl
+  unfold captureUse captureAs
+  change (if s.outer.contains x then _ else _ : Compile Unit) s = _
+  by_cases outer : s.outer.contains x = true <;>
+    simp only [note,outer,Bool.not_false,Bool.false_eq_true,Bool.false_and,Bool.true_and,Bool.and_true,true_and,false_and,↓reduceIte] <;> rfl
 
-private theorem note_names : names (note s x m) = names s ∧ (note s x m).observations = s.observations := by
-  simp only [note]
-  split <;> exact ⟨rfl,rfl⟩
+private theorem note_names : names (note s x m) = names s ∧ (note s x m).observations = s.observations :=
+  ⟨rfl,rfl⟩
 
 private theorem equal_mode {x : Option CallMode} {y : CallMode} (h : ¬ (x != some y)) : x = some y := by
   cases x with
@@ -178,6 +172,7 @@ private def enter (s : State) : State := {s with scope := {}, nested := true}
 private def leave (parent child : State) : State :=
   {child with bindings := parent.bindings, scope := parent.scope, nested := parent.nested
               closing := parent.closing, recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
+              editor? := child.resumeEditor parent.editor?
               cursor := {child.cursor with placeNames := parent.cursor.placeNames, fieldNames := parent.cursor.fieldNames,
                                            values? := parent.cursor.values?}}
 

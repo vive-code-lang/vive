@@ -173,6 +173,7 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
     (block : Compile Unit) : Compile Unit := do
   let shapes := (← get).shapes
   let at_ := (← get).lines.size
+  unless shared do captureUse subject .take
   emit site ["match",subject]
   let arms ← closedArms site block name fun tag => do
     let fields ← liftM <| shapes.fields ty (some tag.text)

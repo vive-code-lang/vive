@@ -137,6 +137,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
+  if op == "unpack" then request (← name root) .take
   let some ty ← nameType root | return args
   let source := (← read).source
   let some fields := (source.environment.shapes.fields ty).toOption | return args

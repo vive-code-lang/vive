@@ -1400,11 +1400,15 @@ already live. `yield fail` refuses the edit. Local refusal follows the
 `return` and `fail` take the enclosing function's or closure's own exits.
 They can cross several nested edits. Each edit closes its scopes and
 restores its resident before the caller publishes the selected exit.
+If an arm returns a captured owner with `return move job`, a local yield
+can leave `job` live or move it into a named output with `yield move job`.
+When those exits are the only moves of `job`, a missing resident or
+local refusal leaves it live. Completed edits to a live capture persist.
 When an edit can leave the function, any borrowed payloads it carries
 must share [one exact view](../../core/spec/SPEC.md#positions-tied-to-one-or-two-views).
 A nested value match has its own `yield` destination.
-The resident and live captures retain completed edits on both exits. Fresh
-outputs become available on success. The ordinary
+The resident retains completed edits on both exits. Fresh outputs
+become available on success. The ordinary
 [indexed editor](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child)
 checks the places and exits. [Syntax](../SYNTAX.md#update-a-stored-record)
 and [checked example](../../core/tests/integration/source_forms/logical_calls/places.py).
@@ -5624,7 +5628,7 @@ An exported descriptor such as `pub dynamic Port = Read<word>` carries its inter
 
 #### Capturing places in a function
 
-A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
+A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. These uses include matching an owned variant and unpacking an owned record. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
 A stored `f:Transform<word> := fn` with an indented body constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 

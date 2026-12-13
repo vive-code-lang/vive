@@ -20,7 +20,10 @@ def yieldValue (t : Token) : Compile Unit := do
     expect ";"
     return ← emitFailure t.toSite
   match target with
-  | .resident => logicalExit (t.toSite.token "return") true
+  | .resident =>
+    let editor? := (← get).editor?
+    logicalExit (t.toSite.token "return") true
+    modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slot place? join keep =>
     let value ← syntaxP resultOperand

@@ -97,6 +97,7 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
 private def recordOperands (start : Token) (args : List String) (unpack : Bool) : Compile (List String) := do
   unless unpack || args.contains ".." do return args
   let record :: parts := args | problem start "expected a record place"
+  if unpack then captureUse (← resolveArgument record) .take
   let shapes := (← get).shapes
   let ty ← nameType record
   let fields? ←

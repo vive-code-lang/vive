@@ -23,7 +23,10 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
     if target matches .resident then return ← exitValue site false true values.tail
     return ← decline site
   match target with
-  | .resident => exitValue site true true values
+  | .resident =>
+    let editor? := (← get).editor?
+    exitValue site true true values
+    modify fun s => {s with editor? := editor?.map (·.yielded s.editor?)}
   | .exit ok => exitValue site ok false values
   | .slot place? join keep =>
     let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)

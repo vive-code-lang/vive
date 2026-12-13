@@ -1159,8 +1159,11 @@ increment. If the guard refuses, both increments are visible. On success,
 `yield points` binds `total` and continues below the block. `yield fail`
 refuses the block. Use `else label` in place of `?` to handle a local
 refusal. `return` and `fail` leave the enclosing function or closure,
-even through nested edits. Omit the output group for edits that return
-only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls/places.py)
+even through nested edits. An arm can `return move job` while another
+keeps the captured `job` or passes it to an output with `yield move job`.
+If only those transfers move `job`, a local refusal leaves it live.
+Omit the output group for edits that
+return only a status. [Counter and owner examples](../core/tests/integration/source_forms/logical_calls/places.py)
 
 Inside a fragment, the resident name can be local to each expansion.
 For example, `fragment Add rows i amount local row` can use

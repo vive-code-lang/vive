@@ -79,14 +79,17 @@ def State.refusal? (s : State) : Option String :=
 
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/
-def captureUse (n : String) (mode : CallMode) : Compile Unit := do
+def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := do
   let st ← get
   unless st.outer.contains n do return
+  let editor? := if mode == .take && !exiting then st.editor?.map (·.take n) else st.editor?
   let previous := st.captures[n]?
   let mode := if mode == .take || previous == some .take then CallMode.take
     else if mode == .edit || previous == some .edit then .edit else .read
-  if previous != some mode then
-    modify fun s => {s with captures := s.captures.insert n mode}
+  let captures := if previous != some mode then st.captures.insert n mode else st.captures
+  set {st with captures,editor?}
+
+abbrev captureUse (n : String) (mode : CallMode) := captureAs n mode false
 
 private def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
   let st ← get
@@ -233,12 +236,17 @@ def fallsThrough : Compile Bool := do
     | some "return" | some "jump" | some "fault" | some "tail" => false
     | _ => true
 
+def State.resumeEditor (s : State) (outer : Option EditTarget) :=
+  EditTarget.afterScope outer s.editor? fun place => match s.lines.back?.map (·.words) with
+    | some ("return" :: dst :: _) => dst == place
+    | _ => false
+
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames, fieldNames,values?,..},..} ← get
+  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,editor?,cursor := {placeNames, fieldNames,values?,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
   modify fun s => {s with
-    bindings, scope, nested, closing, recoveryLabel, calls, localCalls
+    bindings, scope, nested, closing, recoveryLabel, calls, localCalls, editor? := s.resumeEditor editor?
     cursor := {s.cursor with placeNames, fieldNames,values?}}
   return result
 

@@ -159,9 +159,11 @@ def internAs (kind : Surface.Frame.WorkerKind) (suffix identity : String)
 
 def intern (kind : Surface.Frame.WorkerKind) (suffix : String) := internAs kind suffix suffix (some suffix)
 
-def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
-  unless (← get).uses.outer.isEmpty do
-    modify fun s => {s with uses := s.uses.add place mode}
+def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) : Read Unit := do
+  let s ← get
+  if s.uses.outer.contains place then
+    let editor? := if mode == .take && !exiting then s.editor?.map (·.take place) else s.editor?
+    set {s with editor?,uses := s.uses.add place mode}
 
 private def mention (place : String) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
@@ -389,11 +391,17 @@ def endBody (site : Site) : Read Unit := do
 def Environment.inside (s : Environment) : Environment :=
   {s with scope := {s.scope with inner := true}}
 
+def Environment.resumeEditor (s : Environment) (outer : Option Surface.Frame.EditTarget) :=
+  Surface.Frame.EditTarget.afterScope outer s.editor? fun place => match s.program.commands.back? with
+    | some (_, .effect "return" (dst :: _) _) => dst == place
+    | _ => false
+
 def nested (action : Read α) : Read α := do
   let outer := (← get).scope
+  let editor? := (← get).editor?
   modify Environment.inside
   let a ← action
-  modify fun s => {s with scope := outer}
+  modify fun s => {s with scope := outer, editor? := s.resumeEditor editor?}
   return a
 
 def scopedBody (body : Read Unit) : Read Unit := nested do

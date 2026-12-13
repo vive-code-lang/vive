@@ -23,27 +23,32 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
 
 private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
   let locals := r.outputs.map fun f => (f.name,f.type.getD "word")
-  let yielding := Command.effect "return" ([r.destination.name, "Yield"] ++ r.outputs.map (·.name)) .next
-  let commands := p.commands.map fun (site,c) => (site, if c matches .finish true then yielding else c)
+  let yielding := Command.effect "return" ([r.destination.name, "Yield"] ++ r.outputs.map (·.name) ++ r.kept "Yield") .next
+  let commands := p.commands.map fun (site,c) => (site, match c with
+    | .finish true => yielding
+    | .effect "return" [dst,tag] edge =>
+      if dst == r.destination.name then .effect "return" ([dst,tag] ++ r.kept tag) edge else c
+    | _ => c)
   {p with locals := p.locals ++ locals.toArray, commands}
 
 private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditResult) : Read Unit := do
-  let routes ← r.arms.mapM fun (arm,types) => do
+  let routes ← r.arms.mapM fun arm => do
     let ctx ← read
-    let places ← match arm with
+    let places ← match arm.exit with
       | .resume => r.outputs.mapM (fun f => name f.name)
       | .leave ok true =>
         if (← get).editor?.isNone then
           let exits := ctx.source.body.logical
           pure (if ok then exits.success else exits.failure)
-        else types.mapM fun ty => temporary (ctx.calls.resultPlace ty).ty
+        else arm.types.mapM fun ty => temporary (ctx.calls.resultPlace ty).ty
       | .leave _ false => pure []
     return (arm, places, ← label)
-  let cases := routes.map fun (arm,args,dst) => arm.tag :: args ++ ["->",dst]
+  let cases := routes.map fun (arm,args,dst) =>
+    arm.exit.tag :: args ++ arm.kept.map (·.actual) ++ ["->",dst]
   effect site "match" (place :: List.intercalate ["|"] cases)
   for (arm,args,dst) in routes do
     mark site dst
-    if let .leave ok _ := arm then
+    if let .leave ok _ := arm.exit then
       if let some editor := (← get).editor? then leaveEdit site editor ok args
       else finish site ok
 
@@ -77,7 +82,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let proc := h.declaration.procedure.get!
   let (_,original) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header proc)
   let result? := done_.editor?.bind fun e =>
-    e.result? (Surface.Frame.Interface.applied (Surface.Frame.Closure.nominalName ctx.calls stem "choice") ctx.calls.parameters) proc.frame done_.types
+    e.result? (Surface.Frame.Interface.applied (Surface.Frame.Closure.nominalName ctx.calls stem "choice") ctx.calls.parameters) proc.frame done_.types captures
       (done_.program.commands.any fun (_,c) => c matches .finish true)
   let (program,sig) ← match result? with
     | none => pure (done_.program,original)
@@ -85,7 +90,8 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
       modify fun s => {s with helperCount := s.helperCount+1}
       let (_,sig) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header {proc with frame := r.frame proc.frame})
       pure (carried r done_.program,sig)
-  let plan := {program with origin := .lifted sig.frame capture recv}
+  let frame := done_.editor?.elim sig.frame (·.refusal sig.frame captures)
+  let plan := {program with origin := .lifted frame capture recv}
   modify fun s => {s with workers := s.workers.push (worker, plan) ++ done_.workers
                           nextChild := s.nextChild + 1
                           helperCount := s.helperCount + 1 + done_.helperCount}
@@ -104,7 +110,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
         pure ((sig.frame.formals.drop 1).dropLast.map (·.name) ++ [carrier])
     let (op,args) ← if sel.regionType?.isSome then do
         let ⟨_,driver,call⟩ := ctx.workerName .closure (toString parent.helperCount ++ "_at")
-        let lifted := Surface.Frame.Closure.signature sig.frame captures recv
+        let lifted := Surface.Frame.Closure.signature frame captures recv
         let declaration := Surface.Frame.Closure.atAddress site driver target lifted
         let written := declaration.procedure.get!.frame
         let adapter : Program := {origin := .lifted written ⟨[],capture.uses⟩ none}
@@ -113,7 +119,8 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
       else do
         request (← Framed.name sel.store) .edit
         pure ("edit.call",target :: sel.store :: index :: names)
-    for cap in captures do request cap.actual cap.mode
+    for cap in captures do
+      request cap.actual cap.mode (done_.editor?.any fun e => !e.localMoves.contains cap.name)
     let args := args ++ captures.map (·.actual)
     let edge := sel.failure?.elim Continuation.propagate .otherwise
     perform b.key.toSite ⟨.primitive,op,args,none⟩ edge

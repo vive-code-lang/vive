@@ -196,6 +196,7 @@ private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (
 private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : List Arm) : Read Unit := do
   let done_ ← label
   let entry := (← get).program.commands.size
+  unless shared do request x .take
   effect site "match" [x]
   let cases ← arms.mapM fun arm => variantArm site ty shared arm done_
   let header := Command.effect "match" (x :: List.intercalate ["|"] (cases.map Prod.fst)) .next
