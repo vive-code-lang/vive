@@ -29,7 +29,7 @@ removing their provider adaptation. That is a separate capability question.
 
 `Package.memberABI` derives physical slots, input groups, occupancy and range
 contracts once; `implementationHeader` supplies a Core body's frame. The
-[implementation](../../../core/Vive/Surface/Package/ABI.lean) and
+[implementation](https://github.com/vive-code-lang/vive/blob/9b7d6428b8ee3e0ea0de22ebce3dde6da0323fd0/core/Vive/Surface/Package/ABI.lean) and
 [package guide](../../../core/design/packages.md) already define these paths.
 Core/Surface domain names retain package/module identity across aliases and
 source/object imports; the existing mixed-package tests cover that separately.

@@ -38,7 +38,7 @@ Start with the caller. The source of its signature determines where to look when
 
 | What you’re compiling | Where the frame comes from | Where to trace it |
 | --- | --- | --- |
-| A member of a mixed package | A shared interface or typed definition supplies the logical contract. The manifest selects its implementation. Core and Surface callers use the same member. | [Package source reader](../core/Vive/Surface/Package/Sources.lean) · [Core frame matching](../core/Vive/Surface/Package/Core.lean) |
+| A member of a mixed package | A shared interface or typed definition supplies the logical contract. The manifest selects its implementation. Core and Surface callers use the same member. | [Package source reader](../core/Vive/Surface/Package/Sources.lean) · [Implementation binding](../core/Vive/Surface/Package/Implementations.lean) |
 | A logical `fn` or a physical `proc` | A logical signature names arguments, modes, results and returned origins. A physical signature spells out the places live on each exit. Lowering resolves calls against the actual frame. | [Typed CPU programs](spec/SPEC.md#typed-cpu-programs) · [logical signatures](../core/Vive/Surface/Frame/Logical.lean) · [physical frames](spec/SPEC.md#physical-frame-procedures) |
 
 Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on a package. Both loaders pass declarations in memory with their source locations. Use `./vive surface check FILE` for a source report. Its `core_admission` field records whether Core checked the lowered module. If the checker refuses a captured frame, the Surface driver reports [`S_CORE_REJECTED` with phase `core-admission`](BUILDING.md#call-the-frontend-from-a-tool).

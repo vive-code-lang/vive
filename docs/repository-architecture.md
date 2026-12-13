@@ -79,7 +79,7 @@ The [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a dis
 
 Import the Lean module that defines the type or operation you need. Lake rebuilds downstream importers even if they use only a small part of the changed module. For example, the editor uses the [Surface preamble](../core/Vive/Surface/Preamble.lean) to recognize a module before the rest of its source parses. Path operations live in [Source.Paths](../core/Vive/Source/Paths.lean). Neither task needs the full file loader.
 
-[Manifest.Traversal](../core/Vive/Surface/Package/Manifest/Traversal.lean) visits package units in manifest order using a supplied reader. [Package.Sources](../core/Vive/Surface/Package/Sources.lean) prepares their declarations. Import [Package.Manifest](../core/Vive/Surface/Package/Manifest.lean) for `inputFiles` when you need filesystem paths or editor buffers.
+[Package.Manifest](../core/Vive/Surface/Package/Manifest.lean) collects source paths and records which module owns each file. [Package.Sources](../core/Vive/Surface/Package/Sources.lean) binds each implementation to a declaration in its own module.
 
 A package can reach the same dependency through several paths. The [linker](../core/Vive/Compiler/Package/Imports.lean) compares [typed declarations](../core/Vive/Compiler/Package/Normalized/Declarations.lean) using the words stored for each source instruction. If you change an archive field, check the [comparison proofs](../proofs/lean/ViveProofs/Packages/Codec/Write.lean). They use each type’s reader and writer to show that the comparison agrees with equality of the encoded Lean JSON values.
 
