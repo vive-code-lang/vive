@@ -141,7 +141,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
   if x.term matches .name .. | .field .. | .index .. then
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
-      if shapes.isInteger ty then
+      if shapes.isInteger ty || shapes.boolean ty then
         let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
         if r.implicit then
           let out ← result dst ty

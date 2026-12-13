@@ -53,7 +53,10 @@ private def keyWord (subject : String) (mode : Surface.Frame.MatchKey) (e : Expr
     discard <| valueInto e slot
     pure slot
   match mode with
-  | .word | .boolean => word e
+  | .word => word e
+  | .boolean =>
+    if let .boolean _ b := e then return if b then "1" else "0"
+    (term e).toInput.conditionInput
   | .encoded ty _ bias =>
     if e matches .literal .. then return ← word e
     let slot ← typed ty
@@ -110,7 +113,7 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
     return if base == 0 then [bit] else [idx, bit]
 
 private def wordCases (site : Site) (subject : Expr) (family : Option Surface.Token)
-    (mode : Surface.Frame.MatchKey) (arms : List Arm) : Read Unit := do
+    (mode : Surface.Frame.MatchKey) (arms : List Arm) (total : Bool) : Read Unit := do
   let x ← temporary mode.captureType
   if let .encoded ty _ bias := mode then
     let v ← (term subject).toInput.readAs none (some ty)
@@ -124,35 +127,29 @@ private def wordCases (site : Site) (subject : Expr) (family : Option Surface.To
     return (name.text,group)
   let ctx ← syntaxContext
   let labels ← liftM (arms.mapM (armKeys ctx names mode))
-  let otherwise_ := if arms.any Arm.wild then fallback else done_
-  let values := if arms.any Arm.wild then arms.reverse.mapM Arm.result else none
+  -- The second distinct Boolean literal covers the remaining value.
+  let closed := (mode matches .boolean) && (match labels.getLast? with
+    | some [.boolean _ b] => labels.any (fun | [.boolean _ v] => b != v | _ => false)
+    | _ => false)
+  let labels := if closed then labels.dropLast ++ [[]] else labels
+  let full := closed || arms.any Arm.wild
+  if total && !full then throw "incomplete match value"
+  let otherwise_ := if full then fallback else done_
+  let values := if full then arms.reverse.mapM Arm.result else none
   let temps ← if mode matches .generic _ then pure []
     else prefilter site x first otherwise_ labels values
   mark site first
-  let mut joins := !arms.any Arm.wild
+  let mut joins := !full
   for (arm,keys) in arms.zip labels do
     let skip ← label
-    if arm.wild then mark site fallback
+    if keys.isEmpty then mark site fallback
     else words site x skip mode keys
     scopedBody arm.body
     let more ← joinArm site done_
     joins := joins || more
-    unless arm.wild do mark site skip
+    unless keys.isEmpty do mark site skip
   for place in temps do discard <| slot place "word"
   if joins then mark site done_
-
-private def booleanCases (site : Site) (expr : Expr) (arms : List Arm) : Read Unit := do
-  let x ← temporary
-  discard <| valueInto expr x
-  let routes ← arms.mapM fun arm => do pure (arm, ← label)
-  let target := fun value : String =>
-    (routes.find? fun (arm,_) => arm.wild || arm.pattern.map (·.val.text) == [value]).map Prod.snd
-  let some yes := target "true" | throw "missing true arm"
-  let some no := target "false" | throw "missing false arm"
-  effect site "eq" [x, "0"] (.branch no yes)
-  for (arm,enter) in routes do
-    mark site enter
-    scopedBody arm.body
 
 private def lengthGuard (site : Site) (n fail : String) (lengths : List Nat) : Read Unit := do
   let lo :: _ :: _ := lengths | return
@@ -316,7 +313,6 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false)
     return ← variantCases site (← word expr) v arms
   let env ← read
   let mode := env.source.environment.shapes.matchKey ty env.calls.storageType?
-  if total && family.isNone && (mode matches .boolean) then return ← booleanCases site expr arms
-  wordCases site expr family mode arms
+  wordCases site expr family mode arms total
 
 end Vive.Compiler.Correspondence.Framed

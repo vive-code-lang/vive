@@ -14,6 +14,7 @@ private structure MatchContext where
   doneLabel : String
   nextLabel : String
   fallback : Option String := none
+  seenBool : Option Nat := none
   literals : Option (List Nat) := some []
   results : Option (List (List Nat)) := some []
   arms : Nat := 0
@@ -36,7 +37,10 @@ private def encodeKey (bias : UInt64) (site : Site) (dst src : String) : Compile
     branch operand. Computed keys keep the source evaluation order. -/
 private def keyValue (ctx : MatchContext) (t : Token) (grouped : Bool) : Compile (String × Option Nat) := do
   if grouped && t.text == "=>" then problem t "expected a literal after '|'"
-  let e ← syntaxP (matchKeyExpression ctx.family)
+  let e ← if (ctx.mode matches .boolean) && (t.text == "true" || t.text == "false") &&
+             (← peekAt 1).text == "=>" then
+      pure (.boolean (← take).toSite (t.text == "true"))
+    else syntaxP (matchKeyExpression ctx.family)
   if !integerAtom e && (grouped || ctx.family.isSome || (← peek).text == "|") then
     problem t "invalid numeric literal in match alternatives"
   let typed := fun ty => do
@@ -44,7 +48,11 @@ private def keyValue (ctx : MatchContext) (t : Token) (grouped : Bool) : Compile
     expressionTo slot e
     pure slot
   match ctx.mode with
-  | .word | .boolean =>
+  | .boolean =>
+    if let .boolean _ b := e then return if b then ("1",some 1) else ("0",some 0)
+    if integerAtom e then problem t "use true or false for a Boolean literal"
+    return (← Expressions.evaluator.conditionInput e,none)
+  | .word =>
     if negativeAtom e then problem t "a negative label requires a signed integer selector"
     if let .literal _ n := e then
       if n > wordMax then problem t "integer does not fit in a word"
@@ -179,25 +187,6 @@ private def closedArms (site : Site) (block : Compile Unit) (head : Compile Toke
   if joins then mark site done_
   return arms
 
-/-- A Boolean selector has exactly two possible values. -/
-private def booleanMatch (site : Site) (subject : String) (block : Compile Unit) : Compile Unit := do
-  let entry := (← get).lines.size
-  emit site ["eq",subject,"0"]
-  let arms ← closedArms site block take fun key => do
-    unless ["true","false","_"].contains key.text do problem key "expected true, false or '_'"
-    let target ← freshLabel
-    mark key.toSite target
-    return (key,target)
-  let mut targets : Std.HashMap String String := {}
-  for (key,target) in arms do
-    if targets.contains "_" || targets.contains key.text then problem key "unreachable Boolean arm"
-    targets := targets.insert key.text target
-  let route := fun key => targets[key]? <|> targets["_"]?
-  let some no := route "false" | problem (site.token "match") "missing false arm"
-  let some yes := route "true" | problem (site.token "match") "missing true arm"
-  let branch := ["eq",subject,"0","->",no,yes]
-  modify fun s => {s with lines := s.lines.modify entry fun l => {l with content := .text branch}}
-
 @[specialize] private def exhaustive (site : Site) (kind : String) (keys : Array String)
     (written : Array (Token × α)) (keyOf : Token → α → String) : Compile Unit := do
   let types := (← get).calls.nominals
@@ -292,10 +281,12 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
   exhaustive site "exit" order written fun _ key => key
 
 private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : Compile MatchContext := do
-  if ctx.fallback.isSome then problem t "unreachable case after default"
+  if ctx.fallback.isSome then
+    problem t (if ctx.mode matches .boolean then "unreachable Boolean arm" else "unreachable case after default")
   let skip ← freshLabel
   mark t.toSite ctx.nextLabel
-  let wild ← accept "_"
+  let mut wild ← accept "_"
+  let mut seenBool := ctx.seenBool
   -- A generic key yields the Boolean test for the captured selector.
   let subject := if ctx.mode matches .generic _ then "1" else ctx.subject
   -- The guard depends only on membership and count. Prepend while the
@@ -306,6 +297,14 @@ private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : C
     repeat
       let tag ← peek
       let (key,value) ← keyValue ctx tag enter.isSome
+      if ctx.mode matches .boolean then
+        if let some b := value then
+          if seenBool == some b then problem tag "unreachable Boolean arm"
+          -- After the opposite literal missed, only this value remains.
+          if seenBool.isSome then
+            wild := true
+            break
+          seenBool := some b
       literals := literals.bind fun keys => value.map (· :: keys)
       if !(← accept "|") then
         emit tag.toSite ["eq",subject,key,"else",skip]
@@ -322,6 +321,7 @@ private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : C
     results := if literals.isNone then none else
       ctx.results.bind (fun prev => (literalResults? logical cursor).map (· :: prev))
     nextLabel := skip
+    seenBool
     literals
     arms := if wild then ctx.arms else ctx.arms+1
     fallback := if wild then some ctx.nextLabel else none}
@@ -353,11 +353,11 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
     let v ← Expressions.evaluator.word source none (some valueType)
     encodeKey bias source.site subject v
   else expressionTo subject source
-  if total && family.isNone && (mode matches .boolean) then return ← booleanMatch t.toSite subject block
   let done_ ← freshLabel
   let next_ ← freshLabel
   let entry := (← get).lines.size
-  let mut ctx : MatchContext := {subject, mode, family, doneLabel := done_, nextLabel := next_}
+  let literals := if mode matches .boolean then none else some []
+  let mut ctx : MatchContext := {subject, mode, family, literals, doneLabel := done_, nextLabel := next_}
   expect "<indent>"
   let mut depth := 1
   repeat
@@ -368,7 +368,9 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
     ctx ← readCase head ctx block
   if ctx.fallback.isNone then
     if ctx.arms == 0 then problem t "expected a match arm"
-    if total then problem t "a numeric match value needs a final '_' arm"
+    if total then
+      if mode matches .boolean then problem t (if ctx.seenBool == some 0 then "missing true arm" else "missing false arm")
+      problem t "a numeric match value needs a final '_' arm"
     mark t.toSite ctx.nextLabel
   matchGuard t.toSite entry {ctx with nextLabel := next_}
   if ctx.joins || ctx.fallback.isNone then mark t.toSite done_

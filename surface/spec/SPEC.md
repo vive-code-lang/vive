@@ -1398,7 +1398,10 @@ A signed integer, named domain or integer type parameter can select
 a match directly. Each key must fit the selector's type. A signed
 literal may be negative, including in a group such as `-2 | -1`.
 Integer limits work in the same groups, as in `i8.min | -1`. A shared
-reference selects by its value, including an exhaustive Boolean match.
+reference selects by its value. A Boolean match tests Boolean labels
+in order. Both literals (`true` and `false`) or a final `_` cover every
+value. A partial statement falls through on a miss. For numeric keys,
+convert the selector explicitly, as in `match word(ready)`.
 [Signed and nominal examples](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 A variant match names each tag once. The compiler reports an unknown or
@@ -1424,7 +1427,7 @@ A value after `=>` supplies the arm's result. In an indented arm, use `yield val
 
 A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => return 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => return 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
-Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A structural integer that admits 0 and 1 can receive a Boolean as 0 for false or 1 for true. This applies to predicates, places and a call’s sole fresh result on success. To use a Boolean in a nominal integer domain, write a conversion such as `Code(ready)` or `Code(x > 0)`. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.
+Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. A shared `&bool` supplies its current value. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A structural integer that admits 0 and 1 can receive a Boolean as 0 for false or 1 for true. This applies to predicates, places and a call’s sole fresh result on success. To use a Boolean in a nominal integer domain, write a conversion such as `Code(ready)` or `Code(x > 0)`. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.
 
 `guard i < limit` takes the procedure’s refusal exit when the test fails. `guard i < limit else exhausted` sends failure to a local label. `guard i < limit -> inside, exhausted` names both successors. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 

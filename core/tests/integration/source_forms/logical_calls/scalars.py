@@ -620,12 +620,30 @@ pub fn caller(k:i8):word
 
     def test_shared_boolean_match_is_exhaustive(self):
         fn = self.export("""fn choose(k:&bool):word
+  n := 6
+  if k then n += 1
   return match k
-    true => 7
+    true => n
     false => 9
 pub fn caller(k:bool):word => choose(&k)?
 """, [c.c_bool])
         assert [observe(fn, k)[0] for k in (True, False)] == [7, 9]
+        self.check_framed()
+
+    def test_boolean_statement_covers_both_exits(self):
+        fn = self.export("""fn bump(edit n:word):bool
+  n += 2
+  return false
+pub fn caller(k:bool):word
+  bonus := 0
+  match k
+    true => bonus += 10
+  match k
+    false => return bonus +% 9
+    bump(edit bonus)? => return 0
+    true => return bonus +% 7
+""", [c.c_bool])
+        assert [observe(fn, k)[0] for k in (True, False)] == [19, 9]
         self.check_framed()
 
     def test_match_through_a_named_domain_and_generic(self):

@@ -135,7 +135,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 ## 3. Choose arithmetic before writing expressions
 
-`word` is unsigned 64-bit. Use `u8` through `u64`, `i8` through `i64`, `bool f32 f64`. Conditions require `bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds. `domain Port = u16` requires explicit conversion. `domain Rank = 1..10` ends at 9, `1..=10` at 10. Convert intervals before bit operations.
+Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 f64`. Conditions read `bool` or `&bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds. `domain Port = u16` requires explicit conversion. `domain Rank = 1..10` ends at 9, `1..=10` at 10. Convert intervals before bit operations.
 
 ### Range, width and order of evaluation
 

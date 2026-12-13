@@ -274,13 +274,13 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     if t.isDecimal || ty.isSome then
       let out ← dest.elim (freshSlot (ty.getD "f64")) pure
       return ← floatConstant t e (some out)
-  -- An integer receiver can read a loan or widen a value. Typed
+  -- A scalar receiver can read a loan or widen an integer. Typed
   -- operations publish through scalarResult.
   if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
     let target := (← dest.mapM placeType).join <|> expected
     if let some ty := target then
       let shapes := (← get).shapes
-      if shapes.isInteger ty then
+      if shapes.isInteger ty || shapes.boolean ty then
         let from_ ← match e with
           | .name n => do
             let ty ← operandType n

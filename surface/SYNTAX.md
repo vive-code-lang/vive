@@ -730,7 +730,10 @@ missed. In a label, `1 | 4` matches 1 or 4 and `(1 | 4)` matches 5.
 Match a signed integer or a named domain directly. For example,
 an `i8` match can have an arm labeled `-2 | -1`. Each label must
 fit the selector's type. You can also match an integer type parameter
-or a shared reference to an integer or Boolean.
+or a shared reference to an integer or Boolean. Use `true` and `false`
+as Boolean literals. You can also compute a Boolean key. A statement
+with just `true => return 7` continues on false. Add `false => return 9`
+to return on either value.
 [Examples with edits and domains](../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 For a variant, give each tag one arm. The compiler points to `match`
