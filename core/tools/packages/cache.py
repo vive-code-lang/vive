@@ -100,6 +100,8 @@ class Store:
         self.waited = None
         self.db, self.seed_status = open_store(project, self.writer, source, trial)
         self.snapshot_version = self.db.execute("PRAGMA data_version").fetchone()[0]
+        # An empty snapshot pins every absent key at generation zero.
+        self.empty_snapshot = not populated(self.db)
         self.reads = {}
         self.writes = set()
         self.lock = threading.Lock()
@@ -128,7 +130,8 @@ class Store:
         with self.lock:
             if name in self.writes:
                 return self.db.execute("SELECT value FROM writes WHERE kind=? AND key=?", name).fetchone()[0]
-            row = self.db.execute("SELECT generation,value FROM artifacts WHERE kind=? AND key=?", name).fetchone()
+            row = None if self.empty_snapshot else self.db.execute(
+                "SELECT generation,value FROM artifacts WHERE kind=? AND key=?", name).fetchone()
             self.reads[name] = 0 if row is None else row[0]
             return default if row is None else row[1]
 
@@ -157,7 +160,7 @@ class Store:
 
     def _observe(self, name):
         if name not in self.reads:
-            self.reads[name] = self.generation(*name)
+            self.reads[name] = 0 if self.empty_snapshot else self.generation(*name)
         return self.reads[name]
 
     def expected(self, kind, key):
@@ -177,6 +180,7 @@ class Store:
         return value
 
     def commit(self):
+        self.empty_snapshot = False
         self.db.commit()
         if not self.writes:
             return
