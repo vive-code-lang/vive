@@ -23,7 +23,7 @@ fn replace(edit vec:Words, i was:word, val next:word):word
   return vec[i]
 
 fn local_snapshot(vec:&Words, i cap:word) -> missing saved:word
-  match try v.get(edit vec, i)
+  match try v.get(vec, i)
     ok(cell) =>
       copy:word := cell
       guard copy == word(cell)
