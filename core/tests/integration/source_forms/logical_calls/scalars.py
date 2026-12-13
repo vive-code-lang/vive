@@ -499,7 +499,7 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
   data[1] = u8.from_bits(low.bits).bits
   let rows:array<View,1> = ..0
   rows[0].value = Sample.value
-  return rows[0].value.bits, f64.from_bits(wide).bits, Sample.from_bits(offset.bits ^ low.bits)?
+  return rows[0].value.bits, f64.from_bits(wide.bits).bits, Sample.from_bits(offset.bits ^ low.bits)?
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 2)()
         mask = (1 << 64) - 1

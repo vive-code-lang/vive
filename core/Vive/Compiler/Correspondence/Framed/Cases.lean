@@ -245,8 +245,8 @@ private def matchSubject : Parse (Expr × Option String) := do
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   if arms.isEmpty then throw "expected a match arm"
-  if let marker :: rest := subject then
-    if marker.val.text == "try" || marker.val.text == "parallel" then
+  if let marker :: rest@(next :: _) := subject then
+    if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
       return ← exitCases site rest arms (marker.val.text == "parallel")
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
   let ty ← valueType expr
