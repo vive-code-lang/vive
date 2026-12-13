@@ -170,7 +170,13 @@ the types `l.Cell`, `Cell` and `h.Cell` and the procedures `l.read`,
 `get` and `h.read` from their respective providers. `Cell` and
 `l.Cell` denote the same type. Two qualifiers for one file preserve
 one identity. `pub import low (Cell as Row)` gives callers of this
-file access to `Row` with the original layout and permissions.
+file access to `Row` with the original layout, permissions and public
+inherent methods. Only the module declaring the type can supply those
+methods. Explicit receiver selections still apply in the caller.
+Selection and re-export also apply to published templates. If a
+declaration family and input group share a name, both retain that
+name through each binding. Group inputs are typed in the defining
+file even when the caller uses a different name.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 A protocol import such as `import std.channel` enables that library's

@@ -28,7 +28,7 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
 
 def applyTemplate (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin)
     (name : Token) : Parse Use := do
-  let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
+  let some family := families.lookup? name.text | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
   let args ← operands family.parameters origin
   return bound name.text family args origin

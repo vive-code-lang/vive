@@ -18,10 +18,7 @@ def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fu
   let key := Surface.Frame.Logical.publicKey name
   match s.imports.lookup? key with
   | some row => some <| row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
-  | none =>
-    match s.imports.published.providers key with
-    | a :: b :: _ => some (.error s!"ambiguous signature '{name}' from '{a.file}' and '{b.file}'")
-    | _ => none
+  | none => none
 
 def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
 
@@ -33,12 +30,8 @@ structure FrameInterface where
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
   codes : Surface.Frame.Codes := {}
-  families : Surface.Frame.DeclarationFamilies := {}
-  published : Surface.Frame.PublishedTemplates := {}
+  templates : Surface.Frame.TemplateScope := {}
   deriving Inhabited
-
-def FrameInterface.templates (env : FrameInterface) : Surface.Frame.TemplateScope :=
-  ⟨env.families,env.published⟩
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
@@ -55,12 +48,10 @@ def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationF
   env.inputs?.elim {} (·.own)
 
 def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
-  {inputs? := env.inputs?, calls := env.calls,
-   codes := env.codes.includeDirect provider.codes,
-   shapes := env.shapes.includeDirect provider.shapes,
-   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := env.families.union provider.families,
-   published := env.published}
+  {env with
+   codes := env.codes.includeDirect provider.codes
+   shapes := env.shapes.includeDirect provider.shapes
+   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   let calls := env.calls.withLocals provider.calls

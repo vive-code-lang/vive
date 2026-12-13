@@ -12,6 +12,11 @@ structure Local where
 
 def Local.isEmpty (scope : Local) := scope.selected.isEmpty
 
+/-- A resolved receiver call carries the worker directly through lowering.
+    The marker cannot be written as a source identifier. -/
+def bound (target : String) := "#`method_" ++ target
+def bound? (n : String) := (n.dropPrefix? (bound "")).map Substring.toString
+
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := word.takeWhile (· != '<')
 
