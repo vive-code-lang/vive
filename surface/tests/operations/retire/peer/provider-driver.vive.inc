@@ -1,17 +1,11 @@
 
-proc scripted_run in generation:word value?:word ok = value err =
-  locals home:buffer<word> slot:slice<word> ready:Ready@slot
-  buffer.init home 1 ?
-  slice.open slot home 0 0 else bad_home
-  call fixture_ready slot generation ready else bad_slot
-  call sink_gate slot ready value -> done bad_slot
-done:
-  drop slot
-  drop home
-  return ok
-bad_slot:
-  drop slot
-bad_home:
-  drop home
-  return err
-end
+import retire (report)
+
+pub fn scripted_run(generation:word):word
+  using home:buffer<word> := ..0
+  buffer.reserve home 1 ?
+  slot := home[..]
+  ready := fixture_ready(slot, generation)?
+  tag, payload := report(slot, move ready, 0)?
+  guard tag == 0 && payload == 0
+  return 73

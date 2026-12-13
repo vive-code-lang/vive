@@ -3,11 +3,13 @@ import ctypes as ct
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
 
 from core.tests.integration.native_workers import load_workers
+from surface.tests.operations.read_receiver import edit_procedure, replace_once
 from core.tests.integration.reference_cases import Call, check_calls
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +32,10 @@ pub fn fixture_observe(generation increment:word) -> tag value:word
 """
 
 
+def refusing_provider():
+    return edit_procedure(PROVIDER, "close_ready", lambda text: replace_once(text, "return ok", "return err"))
+
+
 def body(text):
     head, rest = SOURCE.split("  if try invoke close_ready", 1)
     return head + text + "\n\npub fn report" + rest.split("pub fn report", 1)[1]
@@ -45,10 +51,8 @@ class OperationUnits(unittest.TestCase):
 
     def test_terminal_exit_and_later_refusal(self):
         cases = json.loads(CASES.read_text())
-        before, terminal = PROVIDER.split("pub proc close_ready", 1)
-        refused = before + "pub proc close_ready" + terminal.replace("return ok", "return err", 1)
         word = ct.c_uint64
-        for profile, provider in [("actual", PROVIDER), ("refusal-control", refused)]:
+        for profile, provider in [("actual", PROVIDER), ("refusal-control", refusing_provider())]:
             self.provider.write_text(provider + DRIVER)
             image = load_workers(CORE, os.getenv("CC", "clang"), self.work, self.provider, names=["fixture_observe"])
             probe = image.vive_fixture_observe
@@ -63,6 +67,36 @@ class OperationUnits(unittest.TestCase):
                     calls.append(Call("fixture_observe", (generation, increment),
                                       expected["words"] if expected["ok"] else None))
             check_calls(self.provider, calls, CORE)
+
+    def test_independent_caller_observes_allocation_denial_before_minting(self):
+        peer = CASES.parent / "peer"
+        driver = (peer / "provider-driver.vive.inc").read_text()
+        units = []
+        for policy, provider in [("stock", PROVIDER), ("refusal", refusing_provider())]:
+            self.provider.write_text(provider + driver)
+            calls = [Call("scripted_run", (n,), 73 if policy == "stock" and deny == -1 else None,
+                          deny=deny, attempts=1)
+                     for deny in (-1, 0) for n in (0, 7, 2**64 - 1)]
+            check_calls(self.provider, calls, CORE)
+            unit = self.work / (policy + ".c")
+            with unit.open("w") as f:
+                subprocess.run([BIN / "nativeC", "export", self.provider, "scripted_run",
+                                "vive_scripted_" + policy], stdout=f, check=True)
+            units.append(unit)
+        host = self.work / "host"
+        subprocess.run([os.getenv("CC", "cc"), "-std=c11", *shlex.split(os.getenv("CFLAGS", "-O2")),
+                        "-I", CORE / "runtime", "-include", peer / "hooks.h",
+                        *units, peer / "host.c", "-o", host], check=True)
+        subprocess.run([host], check=True)
+        raw = subprocess.run([BIN / "nativeC", "export", self.client, "report", "vive_external_sink"],
+                             capture_output=True, text=True)
+        self.assertNotEqual(raw.returncode, 0)
+        self.assertIn("Ready", raw.stderr)
+        self.assertFalse(raw.stdout)
+        self.provider.write_text(PROVIDER + driver.replace("import retire (report)", "import retire (report, retire)"))
+        private = subprocess.run([BIN / "vive", "check", self.provider], capture_output=True, text=True)
+        self.assertNotEqual(private.returncode, 0)
+        self.assertIn("does not export 'retire'", private.stderr)
 
     def test_anchor_and_custody_survive_permutation(self):
         text = SOURCE.replace("retire(slot:word[], take ready:Ready@slot)", "retire(take task:Ready@home, home:word[])")

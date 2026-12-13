@@ -55,7 +55,12 @@ For each of the [five generations](cases.json), `report` checks a
 singleton domain after the terminal call. Adding zero preserves
 the payload. Adding one refuses. The Reference machine returns no
 value on refusal. Native C leaves both output pointers at 777 and
-888. The historical case file calls this second outcome `trapped`.
+888, as in the [earlier scalar caller](observer.c). The case file calls this outcome `trapped`.
+
+The same suite runs the [independent allocation observer](peer/README.md)
+against both terminal policies. It checks the scalar result and the
+release count when allocation succeeds, and an unchanged destination
+when allocation is denied.
 
 ## Earlier receivers
 
