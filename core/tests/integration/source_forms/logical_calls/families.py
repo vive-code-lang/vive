@@ -429,18 +429,19 @@ pub fn caller(input) -> choices matches snapshot
         fn = self.export("""family Sample operation
   places: word
   signature: tag:u8
-  fn operation(n):word => n - 1
+  fn operation(n tag):word => if tag == 0 then n else n - 1
 instantiate Sample checked
 arithmetic wrapping
 family Following
-  fn later(n):word => n - 1
-fn current(n):word => n - 1
+  fn later(n:word):word => n - 1
+fn current(n:word):word => n - 1
 
-arithmetic checked
-instantiate Following
-pub fn caller(n tag) -> inner outer inherited
+namespace
+  arithmetic checked
+  instantiate Following
+pub fn caller(n:word, tag:u8) -> inner outer inherited:word
   inner = word(tag)
-  if try invoke checked(n, hit)
+  if try invoke checked(n, tag, hit)
     inner = hit
   outer = current(n)?
   inherited = later(n)?
@@ -448,6 +449,7 @@ pub fn caller(n tag) -> inner outer inherited
         maximum = (1 << 64) - 1
         assert observe(fn, 0, 13) == (13, maximum, maximum)
         assert observe(fn, 2, 13) == (1, 1, 1)
+        assert observe(fn, 2, 0) == (2, 1, 1)
         self.check_framed()
 
     def test_imported_family_policy(self):

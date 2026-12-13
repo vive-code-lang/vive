@@ -422,19 +422,20 @@ fn caller x -> low high original
 
     def test_template_forwarding(self):
         source = """places: word
-fragment Combine(score, scale, saved:word, left:expr, right:expr)
+fragment Combine(place score, scale, saved, left, right)
   ..body
   score = saved * scale + left * 10 + right + left
-fragment Apply(worker, score, scale, saved:expr, left:expr, n)
+fragment Apply(syntax worker, place score, scale, saved, left, place n)
   expand worker(score, .., step(..)?)
     ..body
-private fn step edit n -> value
+fn step(edit n:word) -> value:word
   n += 1
   guard n != 3
   return n
 
 family Invoker(name, scale, worker, use)
-  fn name val n -> state result good
+  pub fn name(val n:word) -> state result good:word
+    let sum:word
     on fail goto failed
     use Apply(worker, sum, .., n, step(edit n)?, n)
       n += 1
@@ -455,16 +456,16 @@ static for name scale in [(caller,100)]
         self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
 
     def test_explicit_fragment(self):
-        (self.work / "rules.vive").write_text("""fragment bump dst
+        (self.work / "rules.vive").write_text("""fragment bump place dst
   dst +%= 7
-pub fragment twice dst
+pub fragment twice place dst
   expand bump dst
   expand bump dst
 """)
-        source = """imports rules
-private fn bump(edit dst:word)
+        source = """import rules (twice)
+fn bump(edit dst:word)
   dst +%= 1
-fn caller(n:word) -> before after last:word
+pub fn caller(n:word) -> before after last:word
   out := n
   bump(edit out)?
   first := out
