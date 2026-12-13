@@ -4,7 +4,9 @@ from benchmarks.studies.ffmpeg.sobel_frames.fixture import WIDTH, hd_inputs
 def write_source(root, work):
     original = root / "benchmarks/studies/ffmpeg/sobel_frames/rows.vive"
     source = work / "rows.vive"
-    source.write_text(original.read_text().replace("import storage\n", ""))
+    # The historical Sobel graph patches use the original worker headers.
+    text = original.read_text().replace("import storage\n", "")
+    source.write_text(text.replace("\nproc ", "\npub proc ").replace("\nprivate proc ", "\nproc "))
     return source
 
 
