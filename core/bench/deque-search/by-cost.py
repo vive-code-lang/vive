@@ -10,7 +10,7 @@ import sys
 here=Path(__file__).resolve().parent
 core=here.parents[1]
 sys.path.insert(0, str(core.parent))
-from core.bench.host_oracle import outline_worker, worker_symbol
+from core.bench.host_oracle import export_workers, outline_worker
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 sys.path.insert(0,str(core/"bench/owned-vector"))
@@ -29,20 +29,13 @@ rows,profiles,controls=[],[],[]
 for kind in ("word","owner"):
     folder=out/kind
     folder.mkdir()
-    src=folder/"queries.vive"
-    source=(here/"by-cost.vive.in").read_text()
-    make="set item key" if kind=="word" else "xor tail key 90\n  owner.from item key tail else refused"
-    get="ref.word key item" if kind=="word" else "ref.load key item 0 else bad_item"
-    cleanup="" if kind=="word" else "bad_item:\n  drop item"
-    for a,b in {"@T@":kind,
-                "@MAKE@":make,"@READ@":get,"@READ_FAILURE@":cleanup}.items():
-        source=source.replace(a,b)
-    src.write_text(source)
+    src=here/"by_cost.vive"
+    entry="searching_"+kind
     bins=issuer/".lake/build/bin"
     run([bins/"vive","check",src])
-    unit=run([bins/"nativeC","export",src,"searching","vive_searching"])
-    sym=worker_symbol(issuer,src,"searching","queries")
-    unit=outline_worker(unit,sym,"deque_queries")
+    queries="queries_"+kind
+    unit,symbols=export_workers(issuer,src,entry,"vive_searching",[queries])
+    unit=outline_worker(unit,symbols[queries],"deque_queries")
     (folder/"unit.c").write_text(unit)
     run([cc,*flags,"-std=c11","-I",issuer/"runtime",folder/"unit.c",out/"main.o","-o",folder/"vive"])
     run([cxx,*flags,"-std=c++20","-stdlib=libstdc++",*(["-DOWNED"] if kind=="owner" else []),

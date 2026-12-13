@@ -7,14 +7,12 @@ import sys
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 cases={
-    "probe":"""proc bad in left:ref<Deque<word>> right:ref<Deque<word>> scan:DequeSearch<word>@left pending?:DequeSearchProbe<word>@right item?:ref<word>@right ok left right pending item err left right scan
-  call deque_search_probe<word> right scan pending item ?
-  return ok
-end""",
-    "answer":"""proc bad in left:ref<Deque<word>> right:ref<Deque<word>> pending:DequeSearchProbe<word>@left order:word scan?:DequeSearch<word>@right ok left right order scan err left right pending order
-  call deque_search_answer<word> right pending order scan ?
-  return ok
-end"""
+    "probe": """fn bad left right:&Deque<word> take scan:DequeSearch<word>@left -> pending:DequeSearchProbe<word>@right item:&word@right ! scan
+  invoke deque_search_probe(right, move scan, pending, item) ?
+""",
+    "answer": """fn bad left right:&Deque<word> take pending:DequeSearchProbe<word>@left, order:word -> scan:DequeSearch<word>@right ! pending
+  return deque_search_answer(right, move pending, order)?
+"""
 }
 results={}
 for name,body in cases.items():
