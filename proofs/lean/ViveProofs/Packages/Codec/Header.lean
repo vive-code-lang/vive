@@ -13,6 +13,7 @@ open Vive.Source
 variant_codec SlotMode
 payload_codec SlotMode
 record_codec Formal
+record_codec ScopedPlace
 variant_codec Field
 record_codec Exit
 attribute [local simp] lookup_optional optional_default List.lookup_append
