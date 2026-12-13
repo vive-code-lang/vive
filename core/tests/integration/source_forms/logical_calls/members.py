@@ -17,6 +17,9 @@ pub fn sibling(x:word):word => x
 pub fn step(x:word):word => x + 7
 """, [WORD])
         assert observe(fn, 3) == (3, 4, 5)
+        call = subprocess.check_output([NATIVE, "reference", self.source, "--fuel", "30", "next_step", "3"])
+        assert json.loads(call) == {"status": "ok", "result": [3, 4, 5]}
+        assert b"add" in subprocess.check_output([VIVE, "ssa", self.source, "caller"])
         self.check_framed()
         interface = self.work / "api.json"
         subprocess.run([NATIVE, "export-many", "--interface", interface, self.source, self.work / "out",
