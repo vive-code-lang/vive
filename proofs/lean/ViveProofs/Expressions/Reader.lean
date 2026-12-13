@@ -9,7 +9,7 @@ import ViveProofs.Surface.Frontend
     certificate already ties the resolved syntax to the selected worker.
     The additional evidence lets clients use its tree-level semantics. -/
 namespace ViveProofs.Expressions
-open Vive.Surface (Expr Stmt)
+open Vive.Surface (Expr)
 open Vive.Core Vive.Core.Reference Vive.Compiler.Correspondence
 
 private def readTree (c : Expression.Source) (e : Expr) : Option (PLift (WordTree c e)) :=
@@ -32,60 +32,49 @@ private def readTree (c : Expression.Source) (e : Expr) : Option (PLift (WordTre
   | _ => none
 termination_by sizeOf e
 
-private def readBlock (c : Expression.Source) : (ss : List Stmt) → Option (PLift (WordBlock c ss))
-  | [.ret _ (some e)] => do return ⟨.ret (← readTree c e).down⟩
-  | .bind _ _ e :: ss => do return ⟨.bind (← readTree c e).down (← readBlock c ss).down⟩
-  | .assign _ e :: ss => do return ⟨.assign (← readTree c e).down (← readBlock c ss).down⟩
+private def readBlock (c : Expression.Source) : (ss : List Framed.Statement) → Option (PLift (WordBlock c ss))
+  | [.returnValues true [e]] => do return ⟨.ret (← readTree c e).down⟩
+  | .assign _ _ e :: ss => do return ⟨.assign (← readTree c e).down (← readBlock c ss).down⟩
   | _ => none
 
 structure WordProcedure (c : Expression.Source) (q : CheckedProc) where
   translation : Expression.Certificate c q
-  stmts : List Stmt
-  body : Body c stmts
-  fragment : WordBlock c stmts
-  params : WordParameters c
+  fragment : WordBlock c c.body
+  params : c.params.all (·.2.ty == .word)
 
 /-- Classify the original expression tree of a checked translation. -/
 def fromExpression (cert : Expression.Certificate c q) : Result (WordProcedure c q) := do
-  match h : c.fn.decl.value with
-  | .function d =>
-    match b : d.body with
-    | .statements stmts =>
-      let some fragment := readBlock c stmts.toList | throw "requires bindings, assignments and a return of word expressions"
-      if params : WordParameters c then
-        return ⟨cert, stmts.toList, ⟨d, h, by simpa using b⟩, fragment.down, params⟩
-      else throw "requires unsigned word parameters"
-    | _ => throw "requires a statement body"
-  | _ => throw "requires a function declaration"
+  let some fragment := readBlock c c.body | throw "requires assignments and a return of word expressions"
+  if params : c.params.all (·.2.ty == .word) then return ⟨cert,fragment.down,params⟩
+  else throw "requires unsigned word parameters"
 
-/-- The result specified by the argument domains and original Surface body.
+/-- The result specified by the original Surface body.
     A failed intermediate operation gives ordinary refusal. -/
-def WordProcedure.answer (proc : WordProcedure c q) (args : Slots) : Option UInt64 :=
-  result applyWord c args proc.stmts
+def WordProcedure.answer (_proc : WordProcedure c q) (args : Slots) : Option UInt64 :=
+  result applyWord c args
 
 /-- The selected Core worker terminates for every tuple of words. It takes
     the specified exit and leaves the physical result slot vacant on refusal.
     Sufficient fuel gives a stable frame and the entire original memory. -/
-theorem WordProcedure.exec (proc : WordProcedure c q) (count : args.size = c.fn.params.size + 1)
-    (words : Words c.fn.params.size args) (fresh : args[c.fn.params.size]? = some none) :
+theorem WordProcedure.exec (proc : WordProcedure c q) (count : args.size = c.params.size + 1)
+    (words : Words c.params.size args) (fresh : args[c.params.size]? = some none) :
     ∃ cost out, (∀ k, Machine.exec p policy (k + cost) (Machine.frame q args) [] m =
       .ok (.returned (proc.answer args).isSome out, m)) ∧
-      out[c.fn.params.size]? = some ((proc.answer args).map Value.word) := by
+      out[c.params.size]? = some ((proc.answer args).map Value.word) := by
   obtain ⟨cost, out, ran, word⟩ := procedure_of_tree (p := p) (policy := policy) (m := m)
-    (tree_of_operator operator) proc.translation proc.body proc.fragment proc.params count words fresh
+    (tree_of_operator operator) proc.translation proc.fragment count words fresh
   refine ⟨cost, out, ran, ?_⟩
   obtain ⟨_, path, _⟩ := history_of_exec (ran 0)
-  have inside : c.fn.params.size < out.size := by rw [path.frame_size]; simp [entrySlots, count]; omega
+  have inside : c.params.size < out.size := by rw [path.frame_size]; simp [entrySlots, count]; omega
   simpa [WordProcedure.answer, inside, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?] using word
 
 namespace WordProcedure
 
-/-- Look up the retained brace or logical definition and resolve its
+/-- Look up the retained procedure and resolve its
     expression names exactly as in the selected graph. -/
 def authored (tr : ViveProofs.Surface.Translation files root) : Result Expression.Source := do
-  let c ← match ← fileSources files tr.input root with
-    | .value c => pure c
-    | .framed s => s.expression tr.input
+  let s ← fileSources files tr.input root
+  let c ← s.expression tr.input
   return c.concrete tr.selected.named
 
 /-- An expression certificate tied to the source files and selected

@@ -1,106 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import Vive.Compiler.Correspondence.Sources.Packages
-import Vive.Compiler.Package.Link
-import Vive.Compiler.Package.Load
-import ViveProofs.ABI
+import ViveProofs.ABI.Tuple.Profiles
+import ViveProofs.ABI.Tuple.Services.Closed
 import ViveProofs.Exports.Axis
 
-/-! Exercise both call strategies and the package declaration for the
-same signed record and tagged outcome. Mutate the real emitted C to
-exercise the independent reader's rejection paths. -/
+/-! Exercise both C result conventions and both optimization profiles. -/
 open ViveProofs.ABI
 namespace ViveChecks.ABI
 
-private def dir := "../../surface/tests/records/native-outcome-inputs"
-private def unitName := "native_compound_inputs"
-private def entries := ["result_echo","unused_result","named_echo","unused_named","combine"]
-
-private def corruptReturns (p : Inputs.Prepared env fn graph req) : IO Unit := do
-  let q := p.proc
-  let base := p.layout.inputs.width
-  let cases_ : List (Bool × List UInt64) := [
-    (true,[1,(-2),0,1,0,0]), (false,[3,0,0,0,0,0]), (false,[0,0,0,0,1,0]),
-    (false,[1,(-1),0,1,0,0]), (false,[1,(-2),0,2,0,0])]
-  for (valid,words) in cases_ do
-    let mut code := q.code.map fun ins => match ins with
-      | .ret true => .jump q.code.size
-      | _ => ins
-    for (v,i) in words.zipIdx do
-      code := code.push (.step (.set (base+i) (.lit v)) (code.size+1) (code.size+1))
-    let changed := q.withCode (code.push (.ret true))
-    let test ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight p.layout changed).mapError (·.explain))
-    if (Vive.Compiler.ValueABI.Results.postflight p.graph test).isOk != valid then
-      throw (IO.userError s!"wrong result classification for {words}")
-
-private def direct : IO Unit := do
-  let p ← Vive.Surface.Program.load (dir ++ "/source.vive")
-  let files ← Vive.Source.load (dir ++ "/source.vive")
-  for name in entries do
-    for byValue in [false,true] do
-      if name == "result_echo" || name == "combine" then
-        let symbol := "vive_" ++ name
-        let req : Vive.Compiler.Rendered.Request := {symbol,options := {valueRoots := if byValue then [symbol] else []}}
-        discard <| IO.ofExcept (Document.certifyFiles files name req)
-      let source ← IO.ofExcept (Routes.origin p {name,byValue})
-      for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
-        let route ← IO.ofExcept (Routes.certify source mode)
-        discard <| IO.ofExcept (route.results.mapError (·.explain))
-        if mode == .inline && !byValue && name == "named_echo" then corruptReturns route.result
-        if mode == .shared || name == "named_echo" || name == "combine" then
-          let code ← IO.ofExcept route.result.render
-          if let .intermediate _ gap := code then
-            throw (IO.userError s!"{name}: missing original worker correspondence: {gap.reason}")
-        let image ← IO.ofExcept route.result.adapter
-        if byValue then
-          if let first :: second :: _ := image.adapter.outputs then
-            let text := route.result.callable.wrapper.code
-            if (Vive.C.Scalar.Parser.Tuple.parse (text.replace ("." ++ second ++ " =") ("." ++ first ++ " ="))).isSome then
-              throw (IO.userError s!"{name}: accepted an overwritten struct field")
-
-/-- The invalid tag is produced on the second iteration. Confirm
-that the changed worker really returns it, then ask for the proof. -/
-private def loopCarried : IO Unit := do
-  let files ← Vive.Source.load "../../surface/tests/numeric/signed/copyable-counts/source.vive"
-  for name in ["named","record_boundary"] do
-    let src ← IO.ofExcept (Inputs.certify files {name,symbol := "vive_result"})
-    discard <| IO.ofExcept (src.results.mapError (·.explain))
-    if name == "named" then
-      let c := src.certificate
-      let code := c.proc.code.map fun ins => match ins with
-        | .step (.set dst (.lit v)) yes no => if v == 2 then .step (.set dst (.lit 3)) yes no else ins
-        | _ => ins
-      let bad := c.proc.withCode code
-      let args := c.layout.args (Vive.Compiler.ValueABI.words [2,0])
-      let result := Vive.Core.Reference.Machine.exec c.graph {} (3*code.size) (Vive.Core.Reference.Machine.frame bad args) [] {}
-      let .ok (.returned true slots,_) := result | throw (IO.userError "expected a completed two-iteration loop")
-      let some (.word 3) := slots[c.layout.inputs.width]?.join | throw (IO.userError "missing changed loop tag")
-      let pre ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight c.layout bad).mapError (·.explain))
-      if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
-        throw (IO.userError "accepted a malformed loop-carried variant")
-
-private def orderedDifference : IO Unit := do
-  let text := "module bounds; pub diff(x y:u8) -> u8 { if x <= y { return 0; } return x - y; }"
-  let front ← IO.ofExcept (Vive.Compiler.Correspondence.Lexical.resolveText text)
-  let body ← IO.ofExcept (Routes.origin {toFrontend := front} {name := "diff"})
-  let src ← IO.ofExcept (Routes.certify body .inline)
-  discard <| IO.ofExcept (src.results.mapError (·.explain))
-  let c := src.result
-  let reversed := c.proc.code.map fun ins => match ins with
-    | .step (.bin .sub dst x y) ok err => .step (.bin .sub dst y x) ok err
-    | _ => ins
-  let pre ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight c.layout (c.proc.withCode reversed)).mapError (·.explain))
-  if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
-    throw (IO.userError "accepted y - x on the x > y branch")
-
-run_cmd
-  direct
-  loopCarried
-  orderedDifference
-  IO.println s!"Checked direct C value adapters for {entries.length} logical declarations."
-
-
-private def pair := "proc pair in seed:word limit:word first?:word second?:word ok = first second err =
+private def pair := "pub proc pair in seed:word limit:word first?:word second?:word ok = first second err =
   locals i:word total:word sample:word
   set i seed
   set total 1
@@ -171,20 +79,20 @@ run_cmd do
 
 -- Narrow arithmetic and a converted branch can occur in the same tuple worker.
 run_cmd
-  let text := "fn pair(a b:word) -> sum flag:word
-  low = (a +% b) & 0xffffffff
-  valid = if 0 < b && b <= 1024 then 1 else 0
+  let text := "pub fn pair(a b:word) -> sum flag:word
+  low := (a +% b) & 0xffffffff
+  valid := if 0 < b && b <= 1024 then 1 else 0
   return low, valid"
   let p ← IO.ofExcept (Vive.Compiler.fromSource text)
   let req : ViveProofs.Exports.Request := {symbol := "vive_pair"}
   discard <| IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readExport (.framed 2 2) p p "pair" req)
 
 private def supplied := "extern c proc obtain = vv_obtain in x:word a?:word b?:word ok = a b err =
-proc pair in x:word a?:word b?:word ok = a b err =
+pub proc pair in x:word a?:word b?:word ok = a b err =
   call obtain x a b ?
   return ok
 end
-proc check_pair in x:word ok = err =
+pub proc check_pair in x:word ok = err =
   locals a:word b:word
   call pair x a b ?
   return ok

@@ -13,7 +13,6 @@ guarded doubling loop whose zero state would repeat.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
 namespace WordBounds
 

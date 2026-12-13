@@ -7,7 +7,6 @@ import Vive.Core.Check.Resolve
 import Vive.Compiler.Correspondence.Frame.Bindings
 import Vive.Frontend.Body
 import Vive.Frontend.Inputs
-import Vive.Compiler.Correspondence.Frame.Operation
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/

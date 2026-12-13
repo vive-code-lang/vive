@@ -2,7 +2,7 @@
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Iteration.Check
 import Vive.Compiler.Correspondence.Catalog
-import Vive.Compiler.Correspondence.Values
+import Vive.Compiler.Correspondence.Control
 
 namespace Vive.Compiler.Correspondence.Iteration
 open Core Reference Frame Frame.Order
@@ -59,21 +59,16 @@ def checkBody (t : Expansion commands ctx graph q) : Result {n : Nat // CheckedB
     has no recorded Surface ranges. The number counts sites irrespective
     of how often their guards execute. -/
 def Covered (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
-    (source : Option Correspondence.Authored) (count : Nat) : Prop :=
+    (source : Option Frame.Source) (count : Nat) : Prop :=
   match source with
   | none => count = 0
-  | some (.framed s) => ∃ t : Frame.Translation s ctx graph q, CheckedBody t.toExpansion count
-  | some (.value s) => ∃ t : Values.Translation s ctx graph q, CheckedBody t.checked count
+  | some s => ∃ t : Frame.Translation s ctx graph q, CheckedBody t.toExpansion count
 
 abbrev Summary (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
-    (source : Option Correspondence.Authored) := Result {count : Nat // Covered ctx graph q source count}
+    (source : Option Frame.Source) := Result {count : Nat // Covered ctx graph q source count}
 
-def framed (t : Frame.Translation s ctx graph q) : Summary ctx graph q (some (.framed s)) := do
+def framed (t : Frame.Translation s ctx graph q) : Summary ctx graph q (some s) := do
   let ⟨n,proof⟩ ← checkBody t.toExpansion
-  return ⟨n,t,proof⟩
-
-def brace (t : Values.Translation s ctx graph q) : Summary ctx graph q (some (.value s)) := do
-  let ⟨n,proof⟩ ← checkBody t.checked
   return ⟨n,t,proof⟩
 
 end Vive.Compiler.Correspondence.Iteration

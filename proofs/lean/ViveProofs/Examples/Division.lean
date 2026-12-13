@@ -17,7 +17,7 @@ def body (rem : Bool) : Meaning :=
 
 structure Certificate (rem : Bool) (source : Expression.Source) (proc : CheckedProc) where
   translation : Expression.Certificate source proc
-  arity : source.fn.params.size = 2
+  arity : source.params.size = 2
   agreement : translation.body = body rem
 
 def inputs (a b : UInt64) : Slots := #[some (.word a),some (.word b),none]
@@ -70,7 +70,7 @@ theorem outcome (cert : Certificate rem source proc)
 /-- The procedure always terminates. It refuses exactly on divisor zero. -/
 theorem executes (cert : Certificate rem source proc) (p : Checked) (policy : RunPolicy)
     (mem : Memory) (a b : UInt64) : Returns p policy proc mem a b (answer rem a b) := by
-  have words : Words source.fn.params.size (inputs a b) := by
+  have words : Words source.params.size (inputs a b) := by
     intro i bound
     rw [cert.arity] at bound
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl

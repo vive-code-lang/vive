@@ -14,7 +14,6 @@ call hierarchy supplies normalization at each invoked name.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
 structure Domain (g : Checked) (q : CheckedProc) where
   State : Type

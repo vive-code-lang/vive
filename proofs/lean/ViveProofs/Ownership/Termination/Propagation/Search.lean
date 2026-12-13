@@ -38,7 +38,7 @@ private def next (read : Explore g) (step : Branch g q pc s) : Work (Summary g q
   let moves := step.compact
   return moves.finish (← follow read q moves.moves)
 
-abbrev Known (g : Checked) := Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination.Names (Quiet g)
+abbrev Known (g : Checked) := Names (Quiet g)
 
 private def rawCall (read : Explore g) (site : q.code[pc]? = some (.step op y n)) : Work (Branch g q pc s) := do
   match _known : op with

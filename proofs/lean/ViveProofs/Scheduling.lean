@@ -1,19 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Frontend
-import ViveProofs.Scheduling.Scope.Usage.Source
-import ViveProofs.Scheduling.Workers
-import ViveProofs.Scheduling.Copies.Run
+import ViveProofs.Scheduling.Copies.Recording
 import ViveProofs.Scheduling.Copies.Table
-import ViveProofs.Scheduling.Manifest
 import ViveProofs.Scheduling.Admission
-import ViveProofs.Scheduling.Lexical.Source
-import ViveProofs.Scheduling.Lexical.Host.Owned.Diagnostic
-import ViveProofs.Scheduling.Lexical.Host.Client
-import ViveProofs.Scheduling.Lexical.Host.Cost
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
-import Vive.Compiler.Correspondence.Tasks.History
-import Vive.Compiler.Correspondence.Tasks.Ordinary
 
 /-!
 VC-008, VC-015. The Reference scheduler chooses a leaf using the
@@ -28,8 +19,8 @@ open Vive.Core Reference Interleaving
 open Vive.Compiler.Correspondence
 open Vive.Compiler.Correspondence.Scheduling (observation output byLeaf admit)
 
-/-- Compare the interpretation and the selected graph from a file,
-    client or package query. A new or removed jump can change how many
+/-- Compare the interpretation and the selected graph from a file
+    or package query. A new or removed jump can change how many
     ticks a worker needs to execute an operation. -/
 def check (s : Surface.Selected input src catalog root) (pace : Scheduling.Pace := .clock) :=
   Scheduling.certify s.whole.meaning s.graph root pace

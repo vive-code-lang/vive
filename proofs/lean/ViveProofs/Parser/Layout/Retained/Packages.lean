@@ -14,7 +14,7 @@ def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
   ∃ text, a.sources.direct[file]? = some text ∧ FromText text file proc s
 
 private theorem package_read {lookup : SourceLookup}
-    (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some (.framed worker)))
+    (ok : packageSource names (PackageSources.of schemas a) proc lookup = .ok (some worker))
     (same : bare worker = bare s) : PackageBody a lookup.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
@@ -30,7 +30,7 @@ def publisher (sources : List Admitted) (name : String) :=
 
 /-- The retained file belongs to the first matching admitted image.
     Projections are traced to their original worker names. -/
-theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) :
+theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
       (Synthetic s ∨ ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s) := by
   unfold packageCatalog at ok
@@ -53,7 +53,7 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
     exact ⟨q,member,rfl,a,first,.inr ⟨proc.name,name,origin ▸ package_read body same⟩⟩
   · cases cell
 
-theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) (logical : Logical s) :
+theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some s)) (logical : Logical s) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
       ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s := by
   obtain ⟨q,mem,key,a,who,origin⟩ := package_frame ok

@@ -3,7 +3,6 @@ import Vive.Compiler.Rendered.Resources
 import ViveProofs.ABI.Resources.Execution
 import ViveProofs.ABI.Resources.Snapshots
 import Vive.C.Resources.Container
-import ViveProofs.ABI.Inputs
 import ViveProofs.Exports.Emission
 import ViveProofs.Exports.Source
 

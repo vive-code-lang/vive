@@ -7,7 +7,6 @@ namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
 open Scheduler (Activation)
-open Vive.Compiler.Correspondence.Lexical (denyOp)
 
 def gate (a : Activation) := a.frame.proc.code[a.frame.pc]? matches some (.step .joinStart ..)
 def mandatory (a : Activation) := a.frame.proc.decl.body[a.frame.pc]!.totalFork

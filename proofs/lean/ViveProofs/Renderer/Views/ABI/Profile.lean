@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Linked
-import ViveProofs.Renderer.Views.Document.Lexical
 
 /-! # Target-dependent public C calls
 
@@ -57,10 +56,4 @@ theorem configured_source_iff (policy : RunPolicy) :
   simp only [configured_eq contents profile issued a.toEmission]
   exact linked_source_iff a rt contents macros ok policy
 
-theorem configured_lexical_iff (l : Compiler.Correspondence.Lexical.Borrowed.Certificate program source name root) (policy : RunPolicy) :
-    (∃ fuel, configured raw env header macros fuel h m.regions = .returned reply heap) ↔
-      ∃ value final_, (program.serial policy).produces name (Document.arguments h) m value final_ ∧
-        Document.Delivery a.header.wrapper h m final_ value reply heap := by
-  simp only [configured_eq contents profile issued a.toEmission,linked_eq contents]
-  exact Document.lexical_iff a l ok rt macros policy
 end ViveProofs.Renderer.Views.ABI

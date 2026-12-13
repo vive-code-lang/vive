@@ -13,7 +13,6 @@ import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Coverage.RenderedCallbacks
 import Vive.Compiler.Coverage.RenderedSync
 import Vive.Compiler.Coverage.RenderedObjects
-import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -273,14 +272,13 @@ private def wordDecisions (l : Native.Lowering) (root : String) : Option Value :
     some (if retained then byValue l.graph report else report)
 
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
-    (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
-    (packet := Correspondence.Lexical.packetCheck catalog graph named root)
+    (units := products graph graph root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
     let workers := units.workers
     renderedCallbackReports graph root units ++ renderedSyncReports graph root units ++
     (renderedObjects? graph root units workers).toList.map ("renderedObjects", ·) ++
-    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match workers with
+    cancellation graph root units ++ match workers with
     | .error why =>
       let gap := unsupported graph root none why
       let pair := beforeLayout graph root checks links why
@@ -303,16 +301,15 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root workerChecks report).toList.map ("scheduledBounds", ·)
 
-theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
-    (checks : EntryChecks graph name) (concrete : Bool) (units : Products) (named : Correspondence.Selection.Names)
-    (packet := Correspondence.Lexical.packetCheck catalog graph named name)
+theorem nativeReports_no_sourceProgram (graph : Checked) (name : String)
+    (checks : EntryChecks graph name) (concrete : Bool) (units : Products)
     (links : List (String × Value) := []) :
-    (nativeReports graph name concrete checks catalog units named packet links).lookup "sourceProgram" = none := by
+    (nativeReports graph name concrete checks units links).lookup "sourceProgram" = none := by
   simp only [nativeReports]
   split
   · rfl
   · repeat' apply missing_append
-    all_goals try simp only [valueReports,cancellation,renderedCallbackReports,renderedSyncReports,Id.run]
+    all_goals try simp only [cancellation,renderedCallbackReports,renderedSyncReports,Id.run]
     all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage

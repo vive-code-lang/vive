@@ -41,7 +41,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition"]
+roots = ["CensusGrammar","CensusBatch","CensusKeys","CensusResident","CensusSlices","CensusComposition"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -60,18 +60,6 @@ root = "CensusProviders"
     else:
         # Build the shared per-file reader on compilers preceding the module API.
         shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
-    staged = {
-        'CensusTasks': ['sourceTasks (_ : Vive.Compiler.Coverage.FileInput)'],
-        'CensusText': ['fileText (_ : α)', 'clientText (_ : α) (_ : β)', 'packageText (_ : α) (_ : String)'],
-    }
-    for module, signatures in staged.items():
-        implementation = lib / f'tools/{module}.lean'
-        destination = work / implementation.name
-        if implementation.exists():
-            shutil.copyfile(implementation, destination)
-        else:
-            stubs = [f'def Census.{fn} : List (String × Vive.JsonOutput.Value) := []\n' for fn in signatures]
-            destination.write_text('import Vive.Compiler.Coverage.File\n' + ''.join(stubs))
     if not (lib / 'ViveProofs/CoreSyntax/Composition/Prepared.lean').is_file():
         (work / 'CensusComposition.lean').write_text(
             'import Vive.Compiler.Coverage.File\n'
@@ -90,24 +78,6 @@ root = "CensusProviders"
     targets = ['census', 'suppliers'] if discover else ['census']
     subprocess.run([lake, 'build', *targets], cwd=work, env=env, check=True, stdout=sys.stderr)
     return work / '.lake/build/bin/census', version
-
-
-def generate_clients(source, cohort, revision, env):
-    """Generate clients with the harness's declaration reader, once per fresh cohort."""
-    jobs = [job for job in cohort if job['kind'] == 'forwarding']
-    if not jobs:
-        return
-    lib = HERE.parent
-    lake = lake_for(lib, os.getenv('LAKE'))
-    subprocess.run([lake, 'build', '+ViveProofs.Libraries.Forwarding'], cwd=lib, env=env, check=True, stdout=sys.stderr)
-    command = [lake, 'env', 'lean', '--run', 'tools/GenerateForwarding.lean']
-    paths = [source / job['path'] for job in jobs]
-    results = subprocess.check_output([*command, *paths], text=True, cwd=lib, env=env)
-    for job, line in zip(jobs, results.splitlines(), strict=True):
-        client = json.loads(line)
-        job['generated'] = dict(revision=revision, **client)
-        if 'label' in client:
-            job['copies'] = {client['label']: job['path']}
 
 
 def query(source, prepared, exe, job, env):
@@ -186,8 +156,6 @@ def run(args, work):
         cohort = list(filter(wanted, cohort))
         if not cohort:
             raise ValueError('no input matched this selection')
-    if not previous:
-        generate_clients(source, cohort, harness, env)
     pack = not previous and any(job['kind'] == 'package' for job in cohort)
     exe, version = build(compiler, work / 'build', source, env, pack, discover=args.discover)
     if args.discover:

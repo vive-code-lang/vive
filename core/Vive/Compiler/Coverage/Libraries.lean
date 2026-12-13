@@ -86,12 +86,12 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
 
 
 /-- Each reader checks the selected graph against a functional specification. -/
-def librarySemantics (p : Checked) (proc : CheckedProc) (catalog? : Option Correspondence.Catalog := none) : Option Value :=
+def librarySemantics (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
   | _ => Libraries.set? p proc <|> Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
-    Libraries.order? p proc catalog?
+    Libraries.order? p proc
 
 end Vive.Compiler.Coverage

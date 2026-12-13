@@ -60,8 +60,7 @@ def composition (input : Vive.Compiler.Coverage.FileInput) : IO (List (String ×
         let some text := files.sourceTexts.lookup path | throw (IO.userError s!"missing source at {path}")
         let imports := files.frameImports.getD path {}
         pure (conclusion refs path text imports files.preparedFrames[path]?)
-      | .client _ => pure (conclusion refs path (← IO.FS.readFile path) {} none)
-      | _ => throw (IO.userError "expected source files or a client catalog")
+      | _ => throw (IO.userError "expected a file source")
     return [("composition",claim)]
 
 end Census

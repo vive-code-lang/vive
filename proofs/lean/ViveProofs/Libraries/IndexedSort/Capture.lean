@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Entry
+import ViveProofs.Specification.Executable
+import Vive.Core.Reference.Library.Execution
 import ViveProofs.Surface.Frontend
 import ViveProofs.Libraries.IndexedSort.Sorter
 
@@ -9,6 +10,9 @@ open Vive.Core Reference Library
 open ViveProofs.Objects (Window)
 
 section
+
+def ResultIs (ok : Bool) (out : Slots) (final : Memory) (host : σ) : Specification.Postcondition σ :=
+  fun result m last => m = final ∧ last = host ∧ ∃ slots, result = some (ok,slots) ∧ Library.Prefix out slots
 
 inductive Form where
   | borrowed
@@ -108,7 +112,7 @@ theorem Capture.words (c : Capture files root .borrowed (.scalar .word) Words.or
 def Capture.Readback (c : Capture files root form sh o) (policy : RunPolicy) (args : Slots) (m : Memory)
     (ok : Bool) (out : Slots) (final : Memory) :=
   (∀ (σ : Type) (oracle : Provider.Oracle σ) (host : σ),
-    Specification.Correct c.source.selected.whole.meaning root policy oracle args m host (Libraries.ResultIs ok out final host)) ∧
+    Specification.Correct c.source.selected.whole.meaning root policy oracle args m host (ResultIs ok out final host)) ∧
   ∃ cost slots, Prefix out slots ∧ ∀ fuel, cost ≤ fuel →
     Scheduler.callable c.graph c.proc args policy fuel m = .ok (.returned ok slots,final)
 

@@ -166,28 +166,12 @@ theorem entry : ∃ a b, t.whole.meaning.findProc? root = some a ∧ t.graph.fin
   simp only [target, Option.any_some, Option.isNone_iff_eq_none] at local_
   exact ⟨a, b, source, target, body.header.2.1.trans local_, local_⟩
 
-/-- A retained brace body has a derivation for its resolved header and all
-    statement branches. Its lexical expansion is the procedure in the source
-    graph at the corresponding instance, with verified operand and action order. -/
-theorem value (found : t.graph.findProc? name = some q)
-    (selected : Selection.instanceOf t.named name = some i)
-    (source : catalog i.name = .ok (some (.value s))) :
-    Vive.Surface.Annotation.WellTyped s.types s.templates s.fn ∧
-      ∃ v : Values.Translation (s.concrete t.named) t.selection.context t.graph q,
-        t.whole.meaning.findProc? name = some v.checked.proc := by
-  obtain ⟨_, same, v, read⟩ := t.whole.value (t.covered found).1 selected source
-  cases Option.some.inj (same.symm.trans found)
-  refine ⟨?_, v, read⟩
-  have typed := v.typed.body
-  unfold Expression.Source.concrete at typed
-  split at typed <;> exact typed
-
 /-- Framed syntax retains its authored contract after substituting the
     instance types. The interpretation and selected worker share the
     command expansion and are bound to the same physical name. -/
 theorem framed (found : t.graph.findProc? name = some q)
     (selected : Selection.instanceOf t.named name = some i)
-    (source : catalog i.name = .ok (some (.framed s))) :
+    (source : catalog i.name = .ok (some s)) :
     ∃ f : Frame.Translation (s.specialize i.types) t.selection.context t.graph q,
       t.whole.meaning.findProc? name = some f.proc := by
   obtain ⟨_, same, f, read⟩ := t.whole.framed (t.covered found).1 selected source

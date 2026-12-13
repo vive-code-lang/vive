@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Comparison.Proof
-import Vive.Compiler.Correspondence.Lexical.Scalar
 import Vive.Compiler.Correspondence.Equality
 
 /-! Symbolic values in one span of Reference execution. A term names
@@ -10,6 +9,9 @@ namespace Vive.Compiler.Correspondence.Lexical
 open Core.IR
 
 abbrev Inputs := Nat → UInt64
+
+instance (r : WordRelation) (a b : Nat) : Decidable (r.holds a b) := by
+  cases r <;> unfold WordRelation.holds <;> infer_instance
 
 inductive Term where
   | lit (w : UInt64)

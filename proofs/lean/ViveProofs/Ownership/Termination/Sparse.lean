@@ -83,7 +83,6 @@ def extract (q : CheckedProc) (slot i : Nat) : Effects g q (usingSlot mass slot)
     else .default_ _ slot q i
   | _ => .default_ _ slot q i
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
 def drains (names : Names (Quiet g)) (q : CheckedProc) : Proposer g q :=
   let cells := q.code.toList.filterMap fun ins => match ins with | .step (.stake i ..) .. => some i | _ => none

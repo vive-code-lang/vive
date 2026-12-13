@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Supplied
 import ViveProofs.Surface.Entry
 import Vive.Compiler.Coverage.Program
 import ViveProofs.Packages.Pipeline
@@ -155,64 +154,5 @@ theorem fileProgram_iff (loaded : fromFiles files configure = .ok p)
       have choice := s.selected
       rw [Except.ok.inj (s.loaded.symm.trans loaded)] at choice
       exact .of_selected accepted original local_ choice
-
-private theorem retained_reader {o : Supplied.Origin} {input : Coverage.FileInput}
-    (keep : o.retains input catalog) :
-    (input.evidence.reader input.program).src = Selection.standalone input.program ∧
-      (input.evidence.reader input.program).catalog = catalog := by
-  cases o with
-  | provider => rw [keep]; exact ⟨rfl,rfl⟩
-  | surface =>
-    obtain ⟨files,has,rfl⟩ := keep
-    rw [has]; exact ⟨rfl,rfl⟩
-
-/-- Recover the selection on a client with its captured paths, lexical
-    documents and any explicit provider. -/
-theorem ReportsProgram.capture (s : Supplied.Snapshot o) (compiled : s.compile = .ok input)
-    (proved : ReportsProgram input.program input.evidence root) :
-    ∃ t, Supplied.certify s root = .ok t := by
-  obtain ⟨catalog,keep⟩ := s.retained compiled
-  obtain ⟨src,cat⟩ := retained_reader keep
-  unfold ReportsProgram at proved
-  rw [src,cat] at proved
-  obtain ⟨v,_,_⟩ := proved
-  let t : Supplied.Translation s root := ⟨input,compiled,catalog,keep,v⟩
-  exact ⟨t,t.replay⟩
-
-private theorem checked_capture (s : Supplied.Snapshot o) (run : s.compile = .ok input) :
-    ∃ raw, Vive.Core.check raw = .ok input.program := by
-  cases o with
-  | surface =>
-    obtain ⟨files,_,loaded,_⟩ := Supplied.Snapshot.standalone run
-    exact checked_file loaded
-  | provider =>
-    rw [Supplied.Snapshot.compile] at run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨link⟩ := Coverage.ProviderSource.binding run
-    exact checked_program link.checked
-
-/-- Every actual supplied-client or source-only capture reports exactly
-    the verdict of its translation reader on each inventory entry. -/
-theorem captureProgram_iff (s : Supplied.Snapshot o) (run : s.compile = .ok input)
-    (done : Coverage.inventory input.program owned input.evidence = .ok output)
-    (at_ : (Coverage.inventoryEntries input.program owned)[i]? = some q) :
-    Coverage.programVerdict? output i = some (.string "proved") ↔
-      (Supplied.certify s q.decl.name).isOk := by
-  rw [inventoryProgram_iff done at_]
-  constructor
-  · intro proof_
-    obtain ⟨_,ok⟩ := proof_.capture s run
-    rw [ok]; rfl
-  · cases Supplied.certify s q.decl.name with
-    | error _ => intro failed; contradiction
-    | ok t =>
-      intro _
-      obtain ⟨_,accepted⟩ := checked_capture s run
-      obtain ⟨original,local_⟩ := inventory_local accepted at_
-      have sel := t.selected
-      obtain ⟨src,cat⟩ := retained_reader t.evidence
-      rw [← src,← cat,Except.ok.inj (t.compiled.symm.trans run)] at sel
-      exact .of_selected accepted original local_ sel
 
 end ViveProofs.Specification

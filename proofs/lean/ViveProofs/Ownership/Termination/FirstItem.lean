@@ -12,7 +12,6 @@ cycle without affecting termination from the allocation.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
 namespace FirstItem
 

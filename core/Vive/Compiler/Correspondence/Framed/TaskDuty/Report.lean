@@ -11,7 +11,7 @@ variable {catalog : Catalog} {v : Selection.Validation src linked graph named ro
 /-- Recover ticket names in the parent from its lexical declarations.
     Generated dispatchers have no observations of their own. -/
 def tickets (m : Whole.Member catalog v) : Result (List String) := do
-  let some (.framed s) := m.authored | return []
+  let some s := m.authored | return []
   if s.enclosing.isSome || !s.body.tokens.any (·.text == "scope") then return []
   let state ← s.elaborate m.actual.decl.origin
   return state.observations.values.map (·.ticket)

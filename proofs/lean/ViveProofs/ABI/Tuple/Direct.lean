@@ -2,9 +2,7 @@
 import ViveProofs.ABI.Tuple.Call
 import Vive.Compiler.ValueABI
 
-/-! Direct exports enforce the logical input schema inside the
-worker. The preflight proof covers all raw words, including malformed
-tags, nonzero padding and out-of-range signed leaves. -/
+/-! Compare the direct C export with its selected word worker. -/
 namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
 open Vive.Core Reference Reference.Machine
@@ -48,23 +46,6 @@ theorem direct (c : Call sig graph root style action) (objects : Objects c.publi
       (exec graph policy fuel (frame c.body.image.proc (sig.args w)) [] m)
       (run c w dst caller fuel) :=
   behavior c.public_ c.body (allowed c w) objects ranges fuel
-
-section Nominal
-variable {sig : Vive.Compiler.ValueABI.Signature env fn} (c : Call sig graph root style action mode)
-
-/-- Any malformed raw tuple refuses in the complete public function
-for all sufficient budgets. It preserves the caller's storage and
-returns zero fields for struct results. -/
-theorem malformed (bad : ¬sig.legal w) :
-    ∃ cost, ∀ dst caller fuel, run c w dst caller (fuel+cost) = declined style sig.output.width caller := by
-  obtain ⟨_,cost,_,reject⟩ := Vive.Compiler.ValueABI.Preflight.invalid_call c.input w bad
-  exact ⟨cost,fun _ _ fuel => refusal c.public_ c.body (allowed c w) (reject graph {} {} fuel)⟩
-
-theorem invalid_encoding (arity : xs.length = sig.inputs.width) (invalid : sig.inputs.decode? xs = none) :
-    ∃ cost, ∀ dst caller fuel, run c (words xs) dst caller (fuel+cost) = declined style sig.output.width caller :=
-  malformed c (by rw [sig.decode_iff arity,invalid]; decide)
-
-end Nominal
 
 theorem invalid_destination (bad : ¬DestinationsOK c.public_.adapter dst) (fuel : Nat) :
     run c w dst caller fuel = declined style sig.width caller := by

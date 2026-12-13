@@ -114,7 +114,6 @@ private theorem tree_eval (v : Words) (origin : Bool) :
   · rw [if_neg fits]
     split <;> (try split) <;> first | rfl | omega
 
-open Vive.Compiler.Correspondence.Lexical (emitted)
 open Vive.Compiler.Optimization (observed)
 open ABI.Tuple Vive.C.Scalar
 
@@ -129,7 +128,7 @@ theorem reference (w : Words) :
     ∃ slots, Machine.exec c.src.selected.graph policy c.first.fuel
       (Machine.frame c.code.origin.proc (entryArgs 3 5 w)) [] mem =
         .ok (.returned (axis w).packet.isSome slots,mem) ∧
-      (∀ xs, (axis w).packet = some xs → emitted 3 2 (some xs) slots) := by
+      (∀ xs, (axis w).packet = some xs → publishesPacket 3 2 (some xs) slots) := by
   have ready := ABI.Tuple.word_inputs (records := c.src.selected.graph.records) c.code.origin.physical w
   obtain ⟨ok,s,ran,first⟩ := Arithmetic.Conversion.program (extra := 0) (policy := policy) (m := mem) c.first ready
   obtain ⟨_,_,other,span⟩ := Arithmetic.Conversion.program (extra := 0) (policy := policy) (m := mem) c.span ready

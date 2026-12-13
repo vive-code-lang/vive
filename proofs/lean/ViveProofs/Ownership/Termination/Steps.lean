@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Divergence.Transitions
+import ViveProofs.Divergence.Caller
 import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.Refusal
 
 /-!
 # Returned calls within a supplied procedure
@@ -16,7 +17,11 @@ namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
 open ViveProofs.Divergence (Diverges Configuration)
-open Ownership.Divergence (Busy)
+
+def Busy (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (name : String) (args : Slots) (m : Memory) (h : σ) : Prop :=
+  ∃ q, Machine.findProc g name = .ok q ∧ q.decl.nativeLeaf.isSome = false ∧
+    Diverges g policy oracle ⟨Machine.frame q args,[],m,h⟩
 
 def Quiet (g : Checked) (name : String) :=
   ∀ {σ} policy (oracle : Provider.Oracle σ) args m h, ¬ Busy g policy oracle name args m h

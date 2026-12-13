@@ -2137,9 +2137,8 @@ The rules here never ask that question.
 The separate `sourceProgram` result concerns an entire selected entry
 graph. [`Whole.certify`](../../core/Vive/Compiler/Correspondence/Whole.lean)
 reads each retained definition, including numeric instances and generated
-adapters. For a brace body it checks the annotations and
-[reconstructs the typed commands](../../core/Vive/Compiler/Correspondence/Values.lean).
-It checks the expansion of both brace and framed bodies against the
+adapters. The [framed reader](../../core/Vive/Compiler/Correspondence/Framed.lean)
+checks the expansion of retained bodies against the
 selected Core instructions. A retained body that fails this check cannot
 fall back to the checked instructions.
 
@@ -2201,25 +2200,4 @@ From `core/`, run
 
 ```sh
 lake build +unit.SurfaceInference Vive.Surface.Frontend
-lake exe surfaceProofs
-lake exe surfaceProofs program
 ```
-
-The second command tries Git-tracked `.vive` files with brace-module
-headers through normal module loading and frontend admission. Local
-imports take precedence over `surface/std`. It uses no external
-provider or package manifest. It reports load failures, admission
-failures and admitted roots separately, then checks the statement bodies
-in each admitted closure, including private helpers and closed instances.
-In the third command, Core loads the same candidates with its ordinary
-standalone imports. This includes mixed framed and brace modules and
-gives a different set of admitted roots. For each retained brace entry
-and its generated adapters, the reader checks the entire selected graph.
-The report counts external and abstract method declarations separately.
-If a worker with a body cannot be classified, the scan reports the
-definition and fails. Any external reply is still a premise of a program
-that uses it.
-
-Both scans count imports once per root. Append `details` for the
-individual load and admission errors. Unsupported
-proofs always report their cause and fail the scan.

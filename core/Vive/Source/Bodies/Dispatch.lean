@@ -13,6 +13,10 @@ namespace Vive.Source
 def Declaration.isTypedAssembly (d : Declaration) :=
   d.words.head? == some "asm" && d.procedure.any (·.frame.logical.isSome)
 
+/-- Some prepared method and assembly headers introduce physical instructions. -/
+def Declaration.physicalBody (d : Declaration) (row : Rows.Row) :=
+  d.isTypedAssembly || (RowHead.begins row.slice ["implements"] && (lineTokens row.slice)[2]? == some "in")
+
 namespace Bodies
 
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome

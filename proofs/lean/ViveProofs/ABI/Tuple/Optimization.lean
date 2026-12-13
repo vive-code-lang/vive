@@ -9,7 +9,7 @@ namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
 open Vive.Core Reference Reference.Machine
 open Vive.Compiler.Optimization (observed)
-open Vive.Compiler.ValueABI (Signature WordFrame entryArgs)
+open Vive.Compiler.ValueABI (WordFrame entryArgs)
 open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin Schema)
 open Renderer.Optimization (Completed Observation completed_certificate)
 

@@ -5,8 +5,6 @@ import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
 import CensusComposition
-import CensusTasks
-import CensusText
 import CensusKeys
 import CensusResident
 import CensusSlices
@@ -41,8 +39,7 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
   let members := t.whole.members
   let authored := (members.find? (·.proc.decl.name == root)).bind (·.authored)
   let kind := match authored with
-    | some (.framed _) => "framed"
-    | some (.value _) => "value"
+    | some _ => "framed"
     | none => "core"
   let providers := members.filterMap fun m =>
     if m.actual.decl.nativeLeaf.isSome then some m.chosen.decl.sourceName else none
@@ -102,46 +99,12 @@ private def packageProbe (units : List Package.Unit) (sources : List Package.Adm
     | exact fallback ()
 
 open ViveProofs.Specification in
-private def specification (p : Checked) (evidence : Coverage.Evidence)
+private def specification (evidence : Coverage.Evidence)
     (configure : Program → Result Program := pure) (identity : String := "") : Probe :=
   match evidence with
   | .standalone (some files) => fileProbe files configure
   | .standalone none => direct fun _ => failure "missing source snapshot"
   | .package units sources => packageProbe units sources identity
-  | .client catalog =>
-    direct fun root => match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
-      | .error why => failure why
-      | .ok t =>
-        match check t with
-        | .ok c => selected c
-        | .error why => failure why
-
-/-- Record the starting point of the client proof. New readers replay both
-    sets of captured sources. Earlier revisions start from the admitted graph. -/
-private def clientProbe (_client _library : String) (_admitted : Coverage.FileInput)
-    (configure : Program → Result Program) :
-    IO (Probe × Value × List (String × Value)) := by
-  first
-  | exact do
-      let s ← ViveProofs.Supplied.Snapshot.load _client _library
-      let supplied (reader : String) := object [("reader", encode reader),
-        ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
-        ("library", encode (s.library.sourceTexts.map Prod.fst))]
-      -- A mixed client captures its providers inside one file graph.
-      if let .standalone _ := _admitted.evidence then
-        return (specification _admitted.program _admitted.evidence configure, supplied "Specification.certify", fileText _admitted)
-      let fallback := fun (_ : Unit) =>
-        direct fun root => match ViveProofs.Specification.certifyClient s root with
-          | .ok c => selected c.certificate
-          | .error why => failure why
-      let probe : Probe := by
-        first
-        | exact attempt fallback (ViveProofs.Specification.certifyClientModule s) fun c =>
-            complete c.roots fun n h => selected (c.get n h).certificate
-        | exact fallback ()
-      return (probe, supplied "Specification.certifyClient", clientText _admitted s)
-  | exact pure (specification _admitted.program _admitted.evidence configure,
-      object [("reader", encode "Specification.check")], [])
 
 private def classify (q : CheckedProc) : String :=
   if q.decl.isMethod then "method"
@@ -187,18 +150,13 @@ def query (job : Request) : IO Value := do
     let input ← Editor.Edits.load ⟨job.path,packages,[]⟩
     let identity := (packages.back?.map (·.request.identity)).getD ""
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
-    let probe := specification input.checked input.evidence (identity := identity)
-    let fields := sourceTasks ⟨input.checked,identity,input.evidence⟩ ++
-      packageText input identity
-    return survey input.checked owned input.evidence probe fields
+    let probe := specification input.evidence (identity := identity)
+    return survey input.checked owned input.evidence probe []
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
-  let fields := [("grammar", ← grammar input)] ++ (← composition input) ++ sourceTasks input
+  let fields := [("grammar", ← grammar input)] ++ (← composition input)
   let configure := job.grants.elim pure HostOwned.bindMetadata
-  if let some lib := job.provider then
-    let (probe, supplied, text) ← clientProbe job.path lib input configure
-    return scan probe (("supplied", supplied) :: fields ++ text)
-  return scan (specification input.program input.evidence configure) (fields ++ fileText input)
+  return scan (specification input.evidence configure) fields
 end Census
 
 def main : IO Unit := do

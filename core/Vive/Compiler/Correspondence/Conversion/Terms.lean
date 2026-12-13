@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Terms
 import Vive.Core.Reference.State
+import Vive.Core.IR.Program
+import Vive.IEEE
 
 /-!
 # Expressions for word and IEEE conversions

@@ -4,24 +4,23 @@ import Vive.Compiler.Correspondence.Framed.Publications
 import Vive.Compiler.Correspondence.Whole
 
 /-! Replace every retained framed definition by its interpretation
-    from lexical tokens. Brace expressions, original Core bodies and
-    generated workers keep their meanings from the mixed-program proof. -/
+    from lexical tokens. Original Core bodies and generated workers
+    keep their meanings from the whole-program proof. -/
 namespace Vive.Compiler.Correspondence.Framed
 
 open Core (Checked CheckedProc Result)
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names}
   {root : String} {catalog : Catalog} {v : Selection.Validation src linked graph named root}
 
-/-- The catalog stores operation declarations and synthetic slice
-    wrappers in the same carrier as regular frame blocks. Each has its
-    own interpretation. A projection of a lexical frame uses that frame. -/
-def retained : Option Authored → Option Frame.Source
-  | some (.framed s) => if s.operation?.isSome || s.slice?.any (·.original?.isNone) then none else some s
-  | _ => none
+/-- A generated slice wrapper can lack an original. For a projected
+    lexical frame, check the original frame. -/
+def retained : Option Frame.Source → Option Frame.Source
+  | some s => if s.slice?.any (·.original?.isNone) then none else some s
+  | none => none
 
 theorem retained_iff (s : Frame.Source) :
-    retained (some (.framed s)) = some s ↔ s.operation? = none ∧ ∀ b, s.slice? = some b → b.original? ≠ none := by
-  cases op : s.operation? <;> cases h : s.slice? <;> simp [retained,op,h]
+    retained (some s) = some s ↔ ∀ b, s.slice? = some b → b.original? ≠ none := by
+  cases h : s.slice? <;> simp [retained,h]
 
 inductive Reading (m : Whole.Member catalog v) : CheckedProc → Prop
   | original (h : retained m.authored = none) : Reading m m.proc

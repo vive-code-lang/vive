@@ -11,45 +11,8 @@ import Vive.Compiler.Correspondence.Expression.Source
 namespace Vive.Compiler.Correspondence.Expression
 open Core Reference
 
-private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
-  (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1
-
-private def unsigned (types : Surface.TypeEnv) (t : Surface.Ty) :=
-  (types.domain t).any fun d => 0 ≤ d.lower && d.lower ≤ d.upper && d.upper < 2^64
-
-private def argument (types : Surface.TypeEnv) (t : Surface.Ty) : Result Link.Place := do
-  let ty ← match t with
-    | .view .bytes => pure Ty.bytes
-    | .view .mutableBytes => pure Ty.mutbytes
-    | t => if unsigned types t then pure Ty.word else throw s!"unsupported expression input {t.spelling}"
-  return ⟨ty,true,true,true,ty == .word,none,none,none⟩
-
-def formals (c : Source) : Result (List Link.Place) := do
-  unless unsigned c.types c.fn.result do throw "expected an unsigned word result"
-  let args ← c.fn.params.toList.zipIdx.mapM fun ((_,ty),i) => do
-    let a ← argument c.types ty
-    return {a with byValue := c.frame?.elim a.byValue fun f => f.formals[i]?.any (·.byValue)}
-  return args ++ [⟨.word,false,true,false,false,none,none,none⟩]
-
-/-- Narrow unsigned inputs and explicit conversions enforce their nominal
-    bounds. An omitted dynamic check needs a separate bounds proof. -/
-def rangeCheck (types : Surface.TypeEnv) (ty : Surface.Ty) (x : Symbol) : Build Unit := do
-  let some domain := types.domain ty | return
-  if domain.lower > 0 then discard <| push (.test .le (.word domain.lower.toNat.toUInt64) x)
-  if domain.upper < 2^64-1 then discard <| push (.test .le x (.word domain.upper.toNat.toUInt64))
-
-private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
-    (values : List Symbol) : Build Symbol := do
-  let some sig := c.types.signatures[n]? | throw s!"unknown expression callee '{n}'"
-  let some target := c.names[n]? | throw s!"no unambiguous concrete target for '{n}'"
-  unless fullWord c.types sig.result do throw s!"callee '{n}' has a non-word result"
-  let t ← push (.call target (values ++ [.vacant]))
-  for ((_,ty),i) in sig.params.zipIdx do
-    if ty matches .view .bytes | .view .mutableBytes then
-      let .name v := args[i]! | throw "expected a named byte view"
-      modify fun st => {st with vars := st.vars.insert v.text (.value t i)}
-    else unless fullWord c.types ty do throw s!"unsupported argument of '{n}'"
-  return .value t args.size
+def formals (c : Source) : List Link.Place :=
+  c.params.toList.map Prod.snd ++ [⟨.word,false,true,false,false,none,none,none⟩]
 
 def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do
   let args ← op.arguments values (.word 0) fun
@@ -60,14 +23,13 @@ def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do
 def invoke (c : Source) (token : Surface.Token) (args : Array Surface.Expr)
     (values : List Symbol) : Build Symbol := do
   if let some op := c.packed? token then return ← packed op values
-  if unsigned c.types (.named token.text) then
-    let [v] := values | throw "conversion expects one expression"
-    rangeCheck c.types (.named token.text) v
-    return v
-  let target := match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
-    | some (.procedure n) => n
-    | _ => token.text
-  applyCall c target args values
+  let some (target,types) := c.names[token.text]? | throw s!"unknown expression callee '{token.text}'"
+  let t ← push (.call target (values ++ [.vacant]))
+  for (ty,i) in types.zipIdx do
+    if ty matches .bytes | .mutbytes then
+      let .name v := args[i]! | throw "expected a named byte view"
+      modify fun st => {st with vars := st.vars.insert v.text (.value t i)}
+  return .value t args.size
 
 def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
   match e with
@@ -77,23 +39,17 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     else throw "word literal out of range"
   | .unary op a =>
     if op.text == "~" then
-      unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
-      binary c.frame?.isSome c.wrapping "^" (← expr c a) (.word (-1))
+      binary true c.wrapping "^" (← expr c a) (.word (-1))
     else
       unless op.text == "-" do throw "unsupported unary word operator"
-      binary c.frame?.isSome c.wrapping op.text (.word 0) (← expr c a)
+      binary true c.wrapping op.text (.word 0) (← expr c a)
   | .binary op a b =>
-    unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
     let x ← expr c a
     let y ← expr c b
-    binary c.frame?.isSome c.wrapping op.text x y
-  | .propagate _ (.index (.name v) site index) | .index (.name v) site index =>
+    binary true c.wrapping op.text x y
+  | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
     let i ← expr c index
-    let word := Symbol.value (← push (.load (← name v.text) i)) 0
-    if let some ty := (c.fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? then
-      unless unsigned c.types ty do throw "expected an unsigned word conversion"
-      rangeCheck c.types ty word
-    return word
+    return .value (← push (.load (← name v.text) i)) 0
   | .propagate _ (.call token args) | .call token args =>
     let mut values := []
     for arg in args do
@@ -102,61 +58,52 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
   | _ => throw s!"unsupported expression at line {e.site.line}"
 termination_by sizeOf e
 
-def statements (c : Source) : List Surface.Stmt → Build Symbol
+def statements (c : Source) : List Framed.Statement → Build Symbol
   | [] => throw "missing result"
-  | [.ret _ (some e)] => expr c e
-  | .store n index value :: more => do
+  | [.returnValues true [e]] => expr c e
+  | .write (.index (.name n) _ index) value none :: more => do
     let i ← expr c index
     let x ← expr c value
     discard <| push (.store (← name n.text) i x)
     statements c more
-  | .bind n _ e :: more | .assign n e :: more => do
+  | .assign n _ e :: more => do
     let x ← expr c e
     modify fun st => {st with vars := st.vars.insert n.text x}
     statements c more
-  | s :: _ => throw s!"unsupported statement at line {s.site.line}"
+  | _ => throw "unsupported expression statement"
 
 def meaning (c : Source) : Result Meaning := do
-  let .function {body := .statements seq,..} := c.fn.decl.value
-    | throw "requires a Surface expression body"
-  let vars := Analysis.Indexed.toMap c.fn.params.toList fun i (n,_) => (n,Symbol.value 0 i)
-  let run : Build Symbol := do
-    for ((_,ty),i) in c.fn.params.zipIdx do rangeCheck c.types ty (.value 0 i)
-    statements c seq.toList
-  let (answer,state) ← run.run {vars}
+  let vars := Analysis.Indexed.toMap c.params.toList fun i (n,_) => (n,Symbol.value 0 i)
+  let (answer,state) ← (statements c c.body).run {vars}
   return ⟨state.actions.toList,answer⟩
 
 structure Certificate (c : Source) (q : CheckedProc) where
   body : Meaning
   authored : meaning c = .ok body
-  frame : formals c = .ok ((Link.places q.decl).take q.decl.args.length)
+  frame : formals c = (Link.places q.decl).take q.decl.args.length
   vacant : VacantLocals q q.decl.locals.length
-  trace : Derivation q.code c.fn.params.size 0 1 (Shape.initial c.fn.params.size q.decl.locals.length) body
+  trace : Derivation q.code c.params.size 0 1 (Shape.initial c.params.size q.decl.locals.length) body
 
 def certify (c : Source) (q : CheckedProc) : Result (Certificate c q) := do
-  if c.adapter?.isSome then throw "generated worker requires a command interpretation"
-  let n := c.fn.params.size
-  match fm : formals c with
-  | .error e => throw e
-  | .ok args =>
-    if same : args = (Link.places q.decl).take q.decl.args.length then
-      if live : VacantLocals q q.decl.locals.length then
-        match spec : meaning c with
-        | .error e => throw e
-        | .ok body =>
-          let trace ← derive q.code n q.code.size 0 1 (Shape.initial n q.decl.locals.length)
-          if agrees : trace.val = body then return ⟨body,spec,by rwa [same] at fm,live,agrees ▸ trace.property⟩
-          else throw "lowered operands, effects, guards or result differ from the source expressions"
-      else throw "expression frame has initialized local byte views"
-    else throw "parameter modes or result ownership differ from the source signature"
+  let n := c.params.size
+  if same : formals c = (Link.places q.decl).take q.decl.args.length then
+    if live : VacantLocals q q.decl.locals.length then
+      match spec : meaning c with
+      | .error e => throw e
+      | .ok body =>
+        let trace ← derive q.code n q.code.size 0 1 (Shape.initial n q.decl.locals.length)
+        if agrees : trace.val = body then return ⟨body,spec,same,live,agrees ▸ trace.property⟩
+        else throw "lowered operands, effects, guards or result differ from the source expressions"
+    else throw "expression frame has initialized local byte views"
+  else throw "parameter modes or result ownership differ from the source signature"
 
 theorem Certificate.run (cert : Certificate c q)
-    (count : args.size = c.fn.params.size+1) (fresh : args[c.fn.params.size]? = some none)
+    (count : args.size = c.params.size+1) (fresh : args[c.params.size]? = some none)
     (actual : Machine.exec p policy fuel (Machine.frame q args) [] initial =
       .ok (.returned ok slots,final)) :
     meaning c = .ok cert.body ∧
       Evaluation p policy cert.body.result cert.body.actions #[args] initial ok
-        (if ok then slots[c.fn.params.size]! else none) final :=
+        (if ok then slots[c.params.size]! else none) final :=
   ⟨cert.authored,cert.trace.sound rfl (Models.entry cert.vacant count fresh) (Run.of_exec actual)⟩
 
 end Vive.Compiler.Correspondence.Expression

@@ -34,8 +34,8 @@ theorem located_header (retained : Retained.FromText text file proc raw)
 
 /-- The original retained worker and its concrete instantiation. -/
 theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
-    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
-      retained (some (.framed raw)) = some raw ∧ s = raw.specialize inst.types := by
+    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some raw) ∧
+      retained (some raw) = some raw ∧ s = raw.specialize inst.types := by
   unfold Whole.read at found
   split at found
   · rename_i inst hit
@@ -45,29 +45,26 @@ theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n)
       rw [lookup] at found
       cases value with
       | none => cases found
-      | some a =>
-        cases a with
-        | value _ => cases found
-        | framed raw =>
-          refine ⟨inst,raw,hit,lookup,?_⟩
-          change Except.ok (retained (some (.framed (raw.specialize inst.types)))) = Except.ok (some s) at found
-          unfold retained Frame.Source.specialize at found
-          dsimp only at found
-          split at found
-          · cases found
-          · rename_i regular
-            exact ⟨by simp [retained,regular], (Option.some.inj (Except.ok.inj found)).symm⟩
+      | some raw =>
+        refine ⟨inst,raw,hit,lookup,?_⟩
+        change Except.ok (retained (some (raw.specialize inst.types))) = Except.ok (some s) at found
+        unfold retained Frame.Source.specialize at found
+        dsimp only at found
+        split at found
+        · cases found
+        · rename_i regular
+          exact ⟨by simp [retained,regular], (Option.some.inj (Except.ok.inj found)).symm⟩
   · cases found
 
 theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
-    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
+    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some raw) ∧
       s = raw.specialize inst.types := by
   obtain ⟨inst,raw,where_,look,_,rfl⟩ := lexical_source found
   exact ⟨inst,raw,where_,look,rfl⟩
 
-private theorem original (known : retained (some (.framed s)) = some s) : ¬Retained.Synthetic s := by
+private theorem original (known : retained (some s) = some s) : ¬Retained.Synthetic s := by
   rintro ⟨b,none_,rfl⟩
-  exact ((retained_iff _).mp known).2 b rfl none_
+  exact (retained_iff _).mp known b rfl none_
 
 variable {input : Checked}
 

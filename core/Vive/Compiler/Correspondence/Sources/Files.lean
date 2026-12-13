@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.FileSource
 import Vive.Compiler.Correspondence.Sources.Readers
-import Vive.Surface.Frontend
 
-/-! Restore the captured source closure of a file or provider client. -/
+/-! Restore the captured source closure of a file. -/
 namespace Vive.Compiler.Correspondence
 open Core
 
-open Catalog (declaredProvider frameLayouts missing)
+open Catalog (declaredProvider frameLayouts)
 
 def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
   {names := Definitions.index p,modules := src.parsed}
@@ -39,24 +38,6 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
       LogicalSource.find doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
-
-/-- Keep the client's admitted lexical types and provider call plans.
-    Workers from the library still use their own defining files. -/
-def clientCatalog (src : FileSource) (front : Surface.Frontend) (p : Checked) : Result Catalog := do
-  let origin := front.graph.modules[0]!.path
-  let resolve := (Definitions.index p).resolve origin
-  let (layouts,_) ← front.physical
-  let values := ValueSources.of front.toPipeline layouts resolve
-  let provider := src.catalog p
-  return Catalog.ofProgram p (tables := provider.tables) fun q => do
-    if q.decl.origin != origin then return ← provider q.decl.name
-    if let some units := front.operations then
-      let u ← units.member q.decl.sourceName
-      let d ← Frame.operation u origin
-      return some (.framed {signature := d.procedure.get!.frame,body := {tokens := #[]},
-                            declaration := d,operation? := some u,resolve})
-    let some c := values.lookup q.decl.name | missing
-    return some (.value c)
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained

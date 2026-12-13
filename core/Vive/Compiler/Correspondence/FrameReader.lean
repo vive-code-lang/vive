@@ -19,7 +19,6 @@ private def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody 
   | _ => ⟨#[],d.body,{},{}⟩
 
 private def readBody (s : Source) (origin : String) : Result Surface.Frame.ObservedBody := do
-  if let some u := s.operation? then return labelled (← operation u origin)
   if s.slice?.any (·.original?.isNone) then return ⟨#[],#[],{},{}⟩
   let st ← s.elaborate origin
   let some o := st.observed | throw "missing lexical observations"

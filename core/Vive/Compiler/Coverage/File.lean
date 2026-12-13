@@ -24,13 +24,12 @@ private def FileInput.external (input : FileInput) (name : String) (passes : Lis
   let options ← passes.foldlM Optimizer.Options.disable {}
   let key ← input.resolve name
   let p := input.program
-  let (graph,named) ← p.prepareRoots key
+  let (graph,_) ← p.prepareRoots key
   let q ← graph.procedure key
   let units := products p graph key options
   let types := Typing.certify graph q.decl.name
-  let src := input.evidence.reader p
   let claims := (renderedExport p graph q types units).toList.map ("renderedExport", ·) ++
-    (renderedViews src.catalog src.input graph q types units named).toList.map ("renderedViews", ·) ++
+    (renderedViews graph q types units).toList.map ("renderedViews", ·) ++
     (renderedHost p graph q units).toList.map ("renderedHost", ·)
   if claims.isEmpty then throw s!"no public export reader for '{name}'"
   let row := JsonOutput.object (entryLabel q.decl ++ [("proofs",JsonOutput.object claims)])

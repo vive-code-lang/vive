@@ -11,7 +11,7 @@ private def inspect (files : Vive.Source.Files) : IO (Vive.Core.Result Unit) := 
   let graph := t.selected.graph
   let names := t.selected.named
   let q ← IO.ofExcept (graph.procedure "walk")
-  let some (.framed source) ← IO.ofExcept (Whole.read (fileCatalog files t.input) names "walk")
+  let some source ← IO.ofExcept (Whole.read (fileCatalog files t.input) names "walk")
     | throw (IO.userError "missing walker source")
   let (name,types) ← IO.ofExcept (source.invocation "visit")
   let some target := Selection.symbolOf names ⟨name,types⟩ | throw (IO.userError "missing visitor")

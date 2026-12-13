@@ -9,7 +9,7 @@ private def soleRange (files : Vive.Source.Files) (name : String) : IO (Iteratio
   let graph := t.selected.graph
   let q ← IO.ofExcept (graph.procedure name)
   let ctx := t.selected.selection.context
-  let some (.framed s) ← IO.ofExcept (fileCatalog files t.input name)
+  let some s ← IO.ofExcept (fileCatalog files t.input name)
     | throw <| IO.userError s!"{name} has no retained source"
   let body := (← IO.ofExcept (Frame.translate s ctx graph q)).source
   let [loop] := body.script.counts | throw <| IO.userError s!"{name} should contain one range"

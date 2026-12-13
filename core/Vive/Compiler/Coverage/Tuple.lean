@@ -29,17 +29,10 @@ private def claims := ["The public word wrapper and its called workers parse fro
     "For multiple result pointers the wrapper checks each eight-byte extent and rejects every overlap before calling the worker",
     "Success delivers all initialized result words in order. Refusal preserves every caller cell"]
 
-private def assumptions (preflight : Bool) :=
-  let assumes := ["The default external C export with pointer results",
+private def assumptions := ["The default external C export with pointer results",
     "Live writable caller objects, disjoint automatic storage, 64-bit byte addresses and the modeled range helpers",
     "32-bit C int, exact-width two’s-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
     "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-  if preflight then "The retained Surface value declaration" :: assumes else assumes
-
-private def links (claims : List String) (canonical lexical : Bool) :=
-  let linked := if lexical then claims ++ ["The retained lexical program and the complete public C function have exactly the same finite replies, including refusal",
-    "If the source has no finite reply, the C call runs for every instruction budget"] else claims
-  if canonical then linked ++ ["The published result words form the canonical encoding of a value of the declared type"] else linked
 
 private def statusReport (call : Call schema graph root false action mode) (comparison : String) : Value :=
   let names := if comparison == "profiles" then ["selected_iff","selected_defined"] else ["status_iff","defined"]
@@ -49,18 +42,12 @@ private def statusReport (call : Call schema graph root false action mode) (comp
     ["C inputs are unsigned 64-bit words. Private automatic objects are disjoint and calls are synchronous",
      "The C toolchain implements the modeled operations, headers, macros and function attributes"])
 
-private def profileReport {schema : Schema} (w : ValueABI.Rendered.Profiled schema source root false action mode)
-    (canonical lexical : Bool) : Value :=
-  if schema matches .framed _ 0 then statusReport w.cold.call "profiles" else
-  let preflight := schema matches .nominal ..
+private def profileReport {schema : Schema} (w : ValueABI.Rendered.Profiled schema source root false action mode) : Value :=
+  if schema.width == 0 then statusReport w.cold.call "profiles" else
   let claims := claims ++ ["The public function and its worker resolve by name in either preprocessed unit",
     "Terminating C calls and the original graph agree on status and all outputs in both profiles, allowing different budgets"]
-  let facts := if preflight then claims ++ ["Malformed nominal inputs have a finite refusing call"] else claims
   let proofs := ["source_to_c","c_to_source","returns","defined","invalid_destination"]
-    ++ (if preflight then ["malformed"] else []) ++ (if canonical then ["canonical"] else [])
-    ++ (if lexical then ["lexical_iff","continues_iff"] else [])
-  describe w.cold.call "profiles" (proved (proofs.map ("ViveProofs.ABI.Tuple.Profiles." ++ ·))
-    (links facts canonical lexical) (assumptions preflight))
+  describe w.cold.call "profiles" (proved (proofs.map ("ViveProofs.ABI.Tuple.Profiles." ++ ·)) claims assumptions)
 
 def workerComparison (mode : Mode) (base : String) :=
   match mode with
@@ -68,36 +55,27 @@ def workerComparison (mode : Mode) (base : String) :=
   | .paired => "paired"
   | .tables _ => "optimized"
 
-private def report {schema : Schema} (w : Witness schema source target root false action mode)
-    (canonical lexical : Bool) : Value :=
-  let preflight := schema matches .nominal ..
+private def report {schema : Schema} (w : Witness schema source target root false action mode) : Value :=
   let fused := mode.width > 1
-  let claims := if preflight then claims ++ ["Every malformed nominal input, including an unknown tag or nonzero padding, refuses for all sufficient worker budgets"] else claims
   let claims := if fused then claims ++ [s!"Each C worker budget of n agrees with a typed worker budget between n and {mode.width}n"] else
     claims ++ ["The typed worker and its public C call agree at every worker block budget"]
   let proofs := ["ViveProofs.ABI.Tuple.definitions","ViveProofs.ABI.Tuple.invalid_destination",
     if fused then "ViveProofs.ABI.Tuple.direct_within" else "ViveProofs.ABI.Tuple.direct"]
-  let proofs := if preflight then proofs ++ ["ViveProofs.ABI.Tuple.invalid_encoding"] else proofs
-  let assumes := assumptions preflight
-  let linked := links claims canonical lexical
-  let extra := if lexical then ["ViveProofs.ABI.Tuple.lexical_iff","ViveProofs.ABI.Tuple.continues_iff"] else []
   match w with
   | .direct call =>
-    if schema matches .framed _ 0 then statusReport call "direct" else
-    let more := if canonical then ["ViveProofs.ABI.Tuple.direct_encoding"] else []
-    describe call (workerComparison mode "direct") (proved (proofs ++ more ++ extra)
-      (linked ++ ["The checked worker is the selected Reference procedure"]) assumes)
+    if schema.width == 0 then statusReport call "direct" else
+    describe call (workerComparison mode "direct") (proved proofs
+      (claims ++ ["The checked worker is the selected Reference procedure"]) assumptions)
   | .optimized code _ =>
-    if schema matches .framed _ 0 then statusReport code.call "optimized" else
-    let more := if canonical then ["ViveProofs.ABI.Tuple.optimized_encoding"] else []
+    if schema.width == 0 then statusReport code.call "optimized" else
     describe code.call (workerComparison mode "optimized")
-      (proved (proofs ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"] ++ more ++ extra)
-        (linked ++ ["Terminating calls in the selected Reference graph and emitted C agree on status and every result word, allowing different budgets"]) assumes)
+      (proved (proofs ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"])
+        (claims ++ ["Terminating calls in the selected Reference graph and emitted C agree on status and every result word, allowing different budgets"]) assumptions)
   | .intermediate code why =>
-    describe code.call "lowered" (withField (unsupported source why.procedure why.pc why.reason) "established" (proved proofs claims assumes))
+    describe code.call "lowered" (withField (unsupported source why.procedure why.pc why.reason) "established" (proved proofs claims assumptions))
 
 def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typing.CheckResult graph root)
-    (lowering : Result Native.Lowering) (external : Thunk (Result C.Export)) (canonical lexical : Bool := false) : Value := Id.run do
+    (lowering : Result Native.Lowering) (external : Thunk (Result C.Export)) : Value := Id.run do
   match lowering with
   | .error why => return unsupported graph root none why
   | .ok l =>
@@ -106,15 +84,15 @@ def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typ
     let action := external.get
     if action.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
       let both := fun mode => ValueABI.Rendered.profiled schema graph l.graph root false action types mode (Optimization.choices l)
-      if let .ok w := both .single then return profileReport w canonical lexical
+      if let .ok w := both .single then return profileReport w
       if let some mode := Mode.fused? l.graph then
-        if let .ok w := both mode then return profileReport w canonical lexical
+        if let .ok w := both mode then return profileReport w
     let read := fun mode => ValueABI.Rendered.verify schema graph l.graph root false action types mode (Optimization.choices l)
     match read .single with
-    | .ok w => return report w canonical lexical
+    | .ok w => return report w
     | .error why =>
       if let some mode := Mode.fused? l.graph then
-        if let .ok w := read mode then return report w canonical lexical
+        if let .ok w := read mode then return report w
       return renderGap l.graph root why
 
 end Vive.Compiler.Coverage

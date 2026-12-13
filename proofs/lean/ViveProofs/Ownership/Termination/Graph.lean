@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Steps
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination.Check
 import Vive.Core.Reference.Refusal
 
 /-!
@@ -15,7 +14,32 @@ allows arbitrary native responses and every initial store.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names Level)
+abbrev Names (permit : String → Prop) := (key : String) → Result (PLift (permit key))
+
+/-- One level of a bounded search. Keep the dependent lookup in a
+    value so repeated calls use the same table of lazy results. -/
+structure Level (α : String → Type) where
+  read : (n : String) → α n
+
+def Level.memo (names : List String) (f : (n : String) → α n) : Level α :=
+  let table := Std.DHashMap.ofList (β := fun n => Thunk (α n))
+    (names.map fun n => ⟨n,Thunk.mk (fun _ => f n)⟩)
+  ⟨fun n => match table.get? n with
+    | some result => result.get
+    | none => f n⟩
+
+/-- Delay construction of the preceding level until a callee is requested. -/
+@[noinline] private def previous (prior : Thunk (Level α)) (n : String) : α n :=
+  prior.get.read n
+
+/-- Cache separately at each remaining depth. The same callee may be
+    admissible at one depth and exhaust the search at another. -/
+def Level.hierarchy (keys : List String) (base : Level α)
+    (step : ((n : String) → α n) → (n : String) → α n) : Nat → Level α
+  | 0 => base
+  | depth+1 =>
+    let prior := Thunk.mk fun _ => Level.hierarchy keys base step depth
+    Level.memo keys (step (previous prior))
 
 def edges (q : CheckedProc) (pc : Nat) := (q.code[pc]?.map Instr.successors).getD []
 

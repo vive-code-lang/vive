@@ -1,37 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Expression.Source
 import Vive.Compiler.Correspondence.Frame.Contract
-import Vive.Compiler.Correspondence.Framed.Phrases
 
 /-! Read a single-result logical frame as a word expression. -/
 namespace Vive.Compiler.Correspondence
 open Core
 
-private def word := Surface.Ty.named "(unsigned word)"
-private def surfaceType : Ty → Option Surface.Ty
-  | .word => some word | .bytes => some (.view .bytes)
-  | .mutbytes => some (.view .mutableBytes) | _ => none
+private def accepts : Ty → Bool
+  | .word | .bytes | .mutbytes => true
+  | _ => false
 
-/-- Read straight-line logical assignments and returns in the framed
-    place scope. Each assignment introduces its place for subsequent
-    expressions, including names reserved in the brace grammar. -/
 private def expressionRows (places : List String) (tokens : Array Surface.Token) :
-    Option (Array Surface.Stmt) := do
+    Result (List Framed.Statement) := do
   let mut ctx : Framed.SyntaxContext := {path := "<frame>", logical := true, places := .ofList places}
-  let mut body := #[]
-  for row in ← Framed.block tokens do
-    let .statement words _ := row | none
-    match ← (Framed.Statement.parse ctx words).toOption with
-    | .assign token fresh e =>
-      let stmt := if fresh || !ctx.places.contains token.text then Surface.Stmt.bind token none e
-        else .assign token e
-      body := body.push stmt
+  let mut body := []
+  let some rows := Framed.block tokens | throw "expected a straight-line body"
+  for row in rows do
+    let .statement words _ := row | throw "expected a straight-line statement"
+    let stmt ← Framed.Statement.parse ctx words
+    if let .assign token _ _ := stmt then
       ctx := {ctx with places := ctx.places.insert token.text}
-    | .returnValues true [e] =>
-      let head ← words.head?
-      body := body.push (.ret head.val.toSite (some e))
-    | _ => none
-  return body
+    body := stmt :: body
+  return body.reverse
 
 /-- Interpret word-valued logical returns with the arithmetic mode at the
     defining site, including a local override of the enclosing file. -/
@@ -43,32 +33,19 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expres
   unless result.ty == Ty.word && !result.entry && result.yes && !result.no &&
         logical.success == [result.name] && logical.failure.isEmpty do throw "requires one fresh success word"
   let params ← ps.dropLast.mapM fun a => do
-    let some ty := surfaceType a.ty | throw "unsupported framed input"
+    unless accepts a.ty do throw "unsupported expression input"
     unless a.entry && a.yes && a.no && a.roots.isNone do throw "requires retained inputs"
-    pure (a.name,ty)
-  let parser := do
-    let stmts ← Surface.block
-    Surface.expect "<eof>"
-    pure stmts
-  let stmts ← match Surface.Pass.finish parser {path := "<frame>", tokens := s.body.tokens} with
-    | .ok (stmts, _) => pure stmts
-    | .error err =>
-      let some body := expressionRows (ps.map (·.name)) s.body.tokens | throw err
-      pure body
-  let f : Surface.CheckedFunction := {
-    path := "", params := params.toArray, result := word
-    decl := {name := default,isPublic := true,value := .function {body := .statements stmts}}}
-  let mut types : Surface.TypeEnv := {domains := Std.HashMap.ofList [(word.spelling,.interval 0 (2^64-1))]}
+    let place : Link.Place := ⟨a.ty,true,true,true,a.value,none,none,none⟩
+    pure (a.name,place)
+  let body ← expressionRows (ps.map (·.name)) s.body.tokens
   let mut names := {}
   for token in s.body.tokens do
     let some target := s.resolve token.text | continue
     let some q := input.findProc? target | continue
     let some out := q.decl.args.getLast? | continue
     if out.ty != Ty.word || out.live then continue
-    let args := q.decl.args.dropLast
-    let some params := args.mapM (fun a => (surfaceType a.ty).map (a.name,·)) | continue
-    types := {types with signatures := types.signatures.insert token.text {result := word,params := params.toArray}}
-    names := names.insert token.text target
-  return {types,fn := f,names,frame? := some s.signature,wrapping := logical.arithmetic.word == .wrapping}
+    let args := q.decl.args.dropLast.map (·.ty)
+    if args.all accepts then names := names.insert token.text (target,args)
+  return {params := params.toArray,body,names,wrapping := logical.arithmetic.word == .wrapping}
 
 end Vive.Compiler.Correspondence

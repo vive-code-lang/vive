@@ -3601,7 +3601,7 @@ transports it.
 
 #### Prelude and library types
 
-The [standard library proof](../../proofs/lean/ViveProofs/Libraries.lean) lists the operations of each maintained `surface/std` module and its documented Core provider. `Standard.load` captures the source closure. `Standard.certify` verifies each public declaration in that capture, deriving its functional contract for the expanded source and selected serial Reference worker. The checked inventory has 118 public operations across 11 modules. The integer ordering client instantiates the full unsigned word range. Collection laws assume their representation invariants and quantify over the indicated allocator policy. The deque iterator and range clients observe the loan’s length inside its scope. [Inventory and reader](../../proofs/lean/ViveProofs/Libraries/Standard.lean)
+The [authored library reader](../../proofs/lean/ViveProofs/Libraries/Authored.lean) recognizes selected library instances. Use a [coverage report](../../core/design/checked-declarations.md#check-proof-coverage) to identify the operation, evidence and assumptions for a concrete procedure. The collection models require the indicated storage invariant and allocator policy.
 
 The S0 prelude defines `Unit` with its sole value `()`, `Bool` with
 `true` and `false`, `Text` for valid UTF-8, and `Bytes` for octets.

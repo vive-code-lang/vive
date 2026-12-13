@@ -68,13 +68,6 @@ name = "ScannerControl"
 srcDir = "bench"
 roots = ["scanner.Rendering"]
 
-# The optional corpus reader runs shared imports and large layout proofs natively.
-[[lean_exe]]
-name = "surfaceProofs"
-srcDir = "tests/integration"
-root = "tooling.SourceTyping"
-moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
-
 # Compile the large replay clients against the same objects as viveCoverage.
 # The work happens in imported modules. Skip optimizing the fixture drivers.
 [[lean_exe]]

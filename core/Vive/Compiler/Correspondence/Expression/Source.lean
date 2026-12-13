@@ -1,34 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lanes
-import Vive.Surface.Frame.Origins
-import Vive.Surface.Lowering.Emit
+import Vive.Compiler.Correspondence.Framed.Phrases
+import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Compiler.Correspondence.Selection.Instances
 
-/-! Retain the checked declaration, lexical scope and physical layout
-    used to interpret a Surface expression or value procedure. -/
 namespace Vive.Compiler.Correspondence.Expression
 open Core
 
+/-- A straight-line body in its declaration's arithmetic and call scope. -/
 structure Source where
-  types : Surface.TypeEnv
-  fn : Surface.CheckedFunction
-  names : Std.HashMap String String
-  frame? : Option Vive.Source.Signature := none
-  wrapping : Bool := false
-  templates : Std.HashMap String Surface.TemplateOrigin := {}
-  layouts : Std.HashMap String Surface.ProcedureLayout := {}
-  providers : Std.HashMap String Surface.Provider.CallPlan := {}
-  operands : Surface.SiteMap (Array (Option Surface.Ownership.OperandTemp)) := {}
-  resolve : String → Option String := some
-  adapter? : Option Nat := none
-  expansion : Option Surface.Frame.Expansion := none
+  params : Array (String × Link.Place)
+  body : List Framed.Statement
+  names : Std.HashMap String (String × List Ty)
+  wrapping : Bool
 
-/-- A brace expression records the resolved builtin at its site. A
-    logical word frame uses its callable names to distinguish a local
-    procedure from a primitive with the same spelling. -/
 def Source.packed? (c : Source) (token : Surface.Token) : Option IR.LaneOp :=
-  match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
-  | some .lanes => Surface.Lanes.parse? token
-  | none => if c.frame?.isSome && !c.names.contains token.text then Surface.Lanes.parse? token else none
-  | _ => none
+  if c.names.contains token.text then none else Surface.Lanes.parse? token
+
+def Source.concrete (c : Source) (named : Selection.Names) : Source :=
+  if named.isEmpty then c else
+    let names := c.names.fold (fun m key (n,types) =>
+      match Selection.symbolOf named ⟨n,[]⟩ with
+      | some symbol => m.insert key (symbol,types)
+      | none => m) {}
+    {c with names}
 
 end Vive.Compiler.Correspondence.Expression
