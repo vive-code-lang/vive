@@ -1,12 +1,11 @@
 """Exercise a live read across disjoint edits, reversals and a nested split."""
-import json
 import os
 from itertools import product
 from pathlib import Path
 import subprocess
 import sys
 
-from check_bound_chunks import run
+from check_bound_chunks import replay, run
 
 HERE = Path(__file__).resolve().parent
 MAX = (1 << 64) - 1
@@ -35,7 +34,7 @@ def check(core, out):
     out.mkdir()
     bins = core / ".lake/build/bin"
     original = (HERE / "sibling.vive").read_text()
-    nested = ("private proc nested in a:mutslice<word> b:mutslice<word> v:slice<word> "
+    nested = ("proc nested in a:mutslice<word> b:mutslice<word> v:slice<word> "
               "i:word h:word ok = err =\n  call copy_one b v i h ?\n  return ok\nend\n")
     programs = {"edit": original, "reverse": original, "nested": original + "\n" + nested}
     for side in ("left", "right"):
@@ -71,11 +70,7 @@ int main(void) {
             run([os.environ["CC"], *flags, "-std=c11", "-I", core / "runtime", driver, "-o", exe])
             got = list(map(int, run([exe], tape).splitlines()))
             assert got == answers, [(case, a, b) for case, a, b in zip(cases, answers, got) if a != b][:3]
-        with (out / f"{mode}.tsv").open("w") as raw:
-            for case, value in zip(cases, answers):
-                observed = json.loads(run([bins / "nativeC", "reference", path, "sibling_case", *map(str, case)]))
-                assert observed == {"status": "ok", "result": value}, (case, observed, value)
-                print(*case, value, file=raw, sep="\t")
+        replay(core, path, "sibling_case", cases, answers, out / f"{mode}.tsv", sep="\t")
 
     for mode, source in programs.items():
         path = out / f"overlap-{mode}.vive"

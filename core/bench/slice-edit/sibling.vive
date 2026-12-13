@@ -1,4 +1,4 @@
-private proc assign in item:word sample:ref<word> halt:word ok = err =
+proc assign in item:word sample:ref<word> halt:word ok = err =
   ref.word item sample
   eq halt 1 -> refused done
 done:
@@ -7,7 +7,7 @@ refused:
   return err
 end
 
-private proc copy_one in dst:mutslice<word> src:slice<word> index:word halt:word ok = err =
+proc copy_one in dst:mutslice<word> src:slice<word> index:word halt:word ok = err =
   locals sample:ref<word>
   slice.get sample src index ?
   edit.call assign dst index sample halt -> done refused
@@ -19,7 +19,7 @@ refused:
   return err
 end
 
-private proc copy_sibling in left:mutslice<word> right:mutslice<word> dir:word index:word halt:word ok = err =
+proc copy_sibling in left:mutslice<word> right:mutslice<word> dir:word index:word halt:word ok = err =
   locals view:slice<word>
   eq dir 0 -> from_left from_right
 from_left:
@@ -36,7 +36,7 @@ refused:
   return err
 end
 
-proc sibling_case in cut:word dir:word index:word halt:word out?:word ok = out err =
+pub proc sibling_case in cut:word dir:word index:word halt:word out?:word ok = out err =
   locals data:buffer<word> w:word image:word
   buffer.init data 4 ?
   set w 9

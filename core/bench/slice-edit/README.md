@@ -10,13 +10,21 @@ A read of one child can stay live while a checked worker edits, reverses or spli
 
 ## Run the replacement and refusal checks
 
-From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+From `core/`, run `lake build vive nativeC nativeOwn referenceCases declarations` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
 lake env python3 bench/slice-edit/check.py "$PWD" "$out/visits"
+python3 bench/slice-edit/check_sibling_views.py "$PWD" "$out/siblings"
+python3 bench/slice-edit/check_bound_chunks.py "$PWD" "$out/chunks"
+python3 bench/slice-edit/check_owning.py "$PWD" "$out/owning" "$(git rev-parse HEAD)"
 ```
+
+The [owning provider](host.vive) re-exports just the constructor, push and
+pop procedures from the sort provider. It binds its own private handler and
+publishes the edit operation. The [Rust client](host_client.rs) uses all four
+through the same `Words` type.
 
 In the native, fatal ASan/UBSan and Rust 1.88 comparisons on `7a32dd4a`, based on public `838409f2`, 4,416 ordinary histories released 33,264 original owners. The visitor ran 1,624 times and installed 812 replacements. All 80 physical replacement-allocation denials and 21 setup denials matched the expected original identities and complete final images. The reference interpreter repeated 74 histories. Both the checker and the C exporter reject discarding the resident, calling foreign code directly, passing the owning buffer as a child, and editing during a live read. In the focused fault case all four owners were released once. The selected owner was released first, then the other three parked owners.
 

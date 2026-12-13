@@ -8,7 +8,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 SHARED=HERE.parent/"linked-extract"
 sys.path.insert(0,str(SHARED))
-from replay import run, tape, unpack
+from replay import check_events, run, tape, unpack
 
 
 def check_private_callback(bins, runtime, out):
@@ -16,10 +16,10 @@ def check_private_callback(bins, runtime, out):
     sibling = out / "sibling.vive"
     # Runtime lengths and split points keep the collision visible after Clang inlines the visitor.
     probe = HERE / "measure.vive"
-    root.write_text(f"import {os.path.relpath(probe, out)}\nimport sibling.vive\n")
+    root.write_text(f'pub import "{os.path.relpath(probe, out)}" (edit_words)\nimport sibling\n')
     objects = []
     for name in ("unused_resident", "edit_resident"):
-        sibling.write_text(f"private proc {name} in value:word ok = err =\n"
+        sibling.write_text(f"proc {name} in value:word ok = err =\n"
                            "  add value value 7\n  return ok\nend\n")
         unit = run([bins / "nativeC", "export", root, "edit_words", "vive_private_probe",
                     "--trust-foreign-module", probe])
@@ -109,9 +109,7 @@ def check(issuer,out):
                 stats["physical_setup_denials"]+=1
                 print(*c,at,*frame,events,file=raw)
                 references.append((*c,at,0,0))
-    rt=out/"reference.tsv";rt.write_text(tape(references))
-    answer=run(["lean","--run",SHARED/"Reference.lean",src,rt,"edit_case"])
-    stats["reference"]=int(answer.split()[0])
+    stats["reference"]=check_events(issuer,src,"edit_case",out,references)
     assert stats["reference"]==len(references)
     fault=HERE/"exception.vive"
     (out/"fault.c").write_text(run([bins/"nativeC","export",fault,"fault_case","vive_fault_case"]))

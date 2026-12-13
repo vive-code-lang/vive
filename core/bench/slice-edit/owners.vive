@@ -1,9 +1,9 @@
-import ../../std/slice_edit.vive
+import std.slice_edit (edit_mut_item, slice_first_mut, slice_last_mut, slice_get_mut, slice_iter_mut, slice_iter_mut_rev)
 
-resource Resident box:owner value:word
-private record Editor seen:word order:word halt:word replace:word
+pub resource Resident box:owner value:word
+record Editor seen:word order:word halt:word replace:word
 
-private proc edit in state:Editor item:Resident ok = err =
+proc edit in state:Editor item:Resident ok = err =
   locals old:owner fresh:owner seen:word order:word halt:word replace:word tag:word value:word next:word
   unpack state seen order halt replace
   unpack item old value
@@ -31,12 +31,12 @@ refused:
 end
 bind edit_mut_item<Editor,Resident> edit
 
-private proc first_right in left:mutslice<Resident> right:mutslice<Resident> state:Editor ok = err =
+proc first_right in left:mutslice<Resident> right:mutslice<Resident> state:Editor ok = err =
   call slice_first_mut<Editor,Resident> right state ?
   return ok
 end
 
-private proc visit in child:mutslice<Resident> val op:word val index:word state:Editor ok = err =
+proc visit in child:mutslice<Resident> val op:word val index:word state:Editor ok = err =
   eq op 0 -> first maybe_last
 first:
   call slice_first_mut<Editor,Resident> child state ?
@@ -66,7 +66,7 @@ nested:
   return ok
 end
 
-private proc choose in left:mutslice<Resident> right:mutslice<Resident> mode:word index:word state:Editor ok = err =
+proc choose in left:mutslice<Resident> right:mutslice<Resident> mode:word index:word state:Editor ok = err =
   locals side:word op:word
   and side mode 1
   shr op mode 1
@@ -79,7 +79,7 @@ suffix:
   return ok
 end
 
-private proc settle in vec:buffer<Resident> ok - err -
+proc settle in vec:buffer<Resident> ok - err -
   locals item:Resident box:owner value:word
 next:
   buffer.take vec item else empty
@@ -93,7 +93,7 @@ done:
   return ok
 end
 
-private proc emit in out:mutbytes pos:word val x:word ok = err =
+proc emit in out:mutbytes pos:word val x:word ok = err =
   locals offset:word
   shl offset pos 3
   bytes.write out offset u64le x ?
@@ -101,7 +101,7 @@ private proc emit in out:mutbytes pos:word val x:word ok = err =
   return ok
 end
 
-proc edit_case in out:mutbytes n:word cut:word mode:word index:word options:word result?:word ok = result err =
+pub proc edit_case in out:mutbytes n:word cut:word mode:word index:word options:word result?:word ok = result err =
   locals vec:buffer<Resident> state:Editor item:Resident box:owner id:word value:word seen:word order:word halt:word replace:word status:word pos:word
   buffer.init vec n ?
   set id 0

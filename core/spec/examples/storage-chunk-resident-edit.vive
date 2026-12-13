@@ -29,7 +29,7 @@ proc visit in part:mutslice<word> state:ChunkEdit ok = err =
 end
 bind visit_mut_chunk<ChunkEdit,word> visit
 
-proc chunk_edit_case in back:word index:word halt:word result?:word ok = result err =
+pub proc chunk_edit_case in back:word index:word halt:word result?:word ok = result err =
   locals data:buffer<word> iter:SliceChunksMut<word> state:ChunkEdit i:word dir:word word:word at:word fail:word visits:word edits:word code:word
   buffer.init data 4 ?
   set i 1

@@ -5,10 +5,20 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.tests.integration.reference_cases import Call, check_calls
 
 
 def run(args, data=None):
     return subprocess.run(args, input=data, text=True, capture_output=True, check=True).stdout
+
+
+def replay(core, source, entry, cases, answers, path, sep=" "):
+    calls = [Call(entry, case, value) for case, value in zip(cases, answers, strict=True)]
+    check_calls(source, calls, core)
+    with path.open('w') as raw:
+        for call in calls:
+            print(*call.args, call.result, sep=sep, file=raw)
 
 
 def expected(back, index, halt):
@@ -32,7 +42,7 @@ def check(core, out):
     bins = core/'.lake/build/bin'
     source = core/'spec/examples/storage-chunk-resident-edit.vive'
     checked = run([bins/'vive', 'check', source]).strip()
-    declarations = json.loads(run([bins/'declarations', source]))['procedures']
+    declarations = json.loads(run([bins/'declarations', '--within', source]))['procedures']
     bindings = {}
     for name in ('visit_mut_chunk', 'edit_mut_item'):
         entry = next(p for p in declarations if p['name'] == name)
@@ -58,11 +68,7 @@ int main(void) {
         run([os.environ['CC'], *flags, '-std=c11', '-I', core/'runtime', out/'driver.c', '-o', out/kind])
         actual = list(map(int,run([out/kind],tape).split()))
         assert actual == answers
-    with (out/'histories.tsv').open('w') as f:
-        for case, value in zip(cases, answers, strict=True):
-            ref = json.loads(run([bins/'nativeC','reference',source,'chunk_edit_case',*map(str,case)]))
-            assert ref == dict(status='ok',result=value)
-            print(*case,value,file=f)
+    replay(core, source, 'chunk_edit_case', cases, answers, out/'histories.tsv')
     result = dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(), cases=len(cases),
                   reference=len(cases), checker=checked, bindings=bindings)
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n')

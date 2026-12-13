@@ -1,10 +1,10 @@
-import ../../std/slice_edit.vive
+import std.slice_edit (edit_mut_item, slice_get_mut, slice_iter_mut, slice_iter_mut_rev)
 
-private foreign trusted nounwind proc mark c rotation_meter in active:word ok = err =
-private record Counter visits:word
-private record Layout
+extern c proc mark = rotation_meter in active:word ok = err =
+record Counter visits:word
+record Layout
 
-private proc add_word in state:Counter item:word ok = err =
+proc add_word in state:Counter item:word ok = err =
   locals i:word
   unpack state i
   add i i 1
@@ -14,7 +14,7 @@ private proc add_word in state:Counter item:word ok = err =
 end
 bind edit_mut_item<Counter,word> add_word
 
-private proc add_owner in state:Counter item:owner ok = err =
+proc add_owner in state:Counter item:owner ok = err =
   locals i:word value:word
   unpack state i
   add i i 1
@@ -29,22 +29,22 @@ restore:
 end
 bind edit_mut_item<Counter,owner> add_owner
 
-method measured_make<P,T> in policy:ref<P> i:word item?:T ok = item err =
-method measured_read<P,T> in policy:ref<P> item:T value?:word ok policy value err policy item
+pub method measured_make<P,T>(policy:ref<P> i:word item?:T) ok = item err =
+pub method measured_read<P,T>(policy:ref<P> item:T value?:word) ok policy value err policy item
 
-private proc make_word in policy:ref<Layout> i:word item?:word ok = item err =
+proc make_word in policy:ref<Layout> i:word item?:word ok = item err =
   set item i
   return ok
 end
-private proc make_owner in policy:ref<Layout> i:word item?:owner ok = item err =
+proc make_owner in policy:ref<Layout> i:word item?:owner ok = item err =
   owner.from item i ?
   return ok
 end
-private proc read_word in policy:ref<Layout> item:word value?:word ok policy value err policy item
+proc read_word in policy:ref<Layout> item:word value?:word ok policy value err policy item
   move item value
   return ok
 end
-private proc read_owner in policy:ref<Layout> item:owner value?:word ok policy value err policy item
+proc read_owner in policy:ref<Layout> item:owner value?:word ok policy value err policy item
   owner.load value item 0 ?
   drop item
   return ok
@@ -54,7 +54,7 @@ bind measured_make<Layout,owner> make_owner
 bind measured_read<Layout,word> read_word
 bind measured_read<Layout,owner> read_owner
 
-private proc edits<T> in left:mutslice<T> right:mutslice<T> dir:word state:Counter ok = err =
+proc edits<T> in left:mutslice<T> right:mutslice<T> dir:word state:Counter ok = err =
   locals i:word n:word mask:word pos:word
   eq dir 0 -> front choose
 front:
@@ -81,7 +81,7 @@ done:
   return ok
 end
 
-private proc measured<T> in n:word cut:word dir:word result?:word ok = result err =
+proc measured<T> in n:word cut:word dir:word result?:word ok = result err =
   locals vec:buffer<T> item:T state:Counter layout:Layout policy:ref<Layout> i:word gate:word h:word value:word
   buffer.init vec n ?
   pack layout
@@ -133,11 +133,11 @@ failed:
   return err
 end
 
-proc edit_words in n:word cut:word dir:word result?:word ok = result err =
+pub proc edit_words in n:word cut:word dir:word result?:word ok = result err =
   call measured<word> n cut dir result ?
   return ok
 end
-proc edit_boxes in n:word cut:word dir:word result?:word ok = result err =
+pub proc edit_boxes in n:word cut:word dir:word result?:word ok = result err =
   call measured<owner> n cut dir result ?
   return ok
 end

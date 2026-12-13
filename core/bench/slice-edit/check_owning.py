@@ -35,7 +35,7 @@ def check(issuer,out,issuer_revision):
             objects.append(obj)
         run(['ar','rcs',build/'libvive_host_owned.a',*objects])
         linker=['-Clinker='+cc]
-        if flavor=='fatal':linker.extend(['-Clink-arg=-fsanitize=address,undefined','-Clink-arg=-no-pie'])
+        if flavor=='fatal':linker.extend(['-Cdefault-linker-libraries=yes','-Clink-arg=-fsanitize=address,undefined','-Clink-arg=-no-pie'])
         exe=build/'client'
         subprocess.run([rust,'--edition=2024','-O',*linker,HERE/'host_client.rs','-L','native='+str(build),
                         '-l','static=vive_host_owned','-o',exe],env=dict(os.environ,VIVE_HOST_OWNED_API=str(api)),check=True)

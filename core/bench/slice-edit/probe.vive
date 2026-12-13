@@ -1,7 +1,7 @@
-import ../../std/slice_edit.vive
+import std.slice_edit (edit_mut_item, slice_iter_mut)
 
-private record Counter visits:word
-private proc increment in state:Counter item:word ok = err =
+record Counter visits:word
+proc increment in state:Counter item:word ok = err =
   locals visits:word
   unpack state visits
   add visits visits 1
@@ -11,12 +11,12 @@ private proc increment in state:Counter item:word ok = err =
 end
 bind edit_mut_item<Counter,word> increment
 
-private proc right in left:mutslice<word> child:mutslice<word> state:Counter ok = err =
+proc right in left:mutslice<word> child:mutslice<word> state:Counter ok = err =
   call slice_iter_mut<Counter,word> child state ?
   return ok
 end
 
-proc visit_probe in result?:word ok result err -
+pub proc visit_probe in result?:word ok result err -
   locals vec:buffer<word> state:Counter x:word visits:word
   buffer.init vec 3 ?
   set x 10
