@@ -57,6 +57,21 @@ theorem Cut.answers (c : Cut n key u) (asc : sorted n key) :
     have keyNe : key j≠1 := fun e=>v ((c.found asc).mpr ⟨j,h,e⟩)
     have both := c.side j h;omega
 def key (src : Slice) (f : Value→Nat) (i : Nat) := f (src.element i)
+
+theorem finalComparison (chosen : u-1<u ↔ test (u-1)≤1) :
+    (if test (u-1)=0 then u-1+1 else u-1, decide (test (u-1)=1)) = result test u := by
+  unfold result
+  by_cases nonempty : u>0
+  · have low := chosen.mp (by omega)
+    by_cases c : test (u-1)=1
+    · simp [hit,nonempty,c]
+    · have d : test (u-1)=0 := by omega
+      simp [hit,d];omega
+  · have z : u=0 := by omega
+    subst u
+    have neg : test 0>1 := by simp at chosen;omega
+    simp [hit,show test 0≠0 by omega,show test 0≠1 by omega]
+
 namespace Scan
 def final (s : Scan) (f : Value→Nat) : Scan :=
   if h : s.active then (s.after (f s.query) h).final f else s
@@ -86,17 +101,8 @@ private theorem singleton (s : Scan) (h : s.active) (e : s.remaining=0) (inv : s
   have mid_ : s.mid=u-1 := by simp [mid,half,b,len]
   change (s.where_ (test s.mid),s.matched (test s.mid))=_
   rw [mid_] at chosen ⊢
-  simp only [where_,matched,e,b,true_and,↓reduceIte,Decision.result]
-  by_cases nonempty : u>0
-  · have low := chosen.mp (by omega)
-    by_cases c : test (u-1)=1
-    · simp [Decision.hit,nonempty,c]
-    · have d : test (u-1)=0 := by omega
-      simp [Decision.hit,d];omega
-  · have z : u=0 := by omega
-    subst u
-    have neg : test 0>1 := by simp at chosen;omega
-    simp [Decision.hit,show test 0≠0 by omega,show test 0≠1 by omega]
+  simp only [where_,matched,e,b,true_and,↓reduceIte]
+  exact finalComparison chosen
 theorem reaches (s : Scan) (f : Value→Nat) (bound : Cut s.src.data.size (key s.src f) u)
     (inv : s.encloses u) : (s.final f).answer=Decision.result (key s.src f) u := by
   have h : s.active := by unfold encloses active at *;omega

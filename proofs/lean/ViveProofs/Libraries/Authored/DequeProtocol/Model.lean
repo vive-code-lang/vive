@@ -50,12 +50,14 @@ theorem Valid.probe (v : Data.Valid r) (h : s.Valid r) (a : s.active) :
 
 def trim (skip keep : Nat) (hit : Bool) : Scan :=
   ⟨s.base+skip,keep,0,hit,s.start,s.offset⟩
+theorem trimPos (start : s.start ≤ s.base) : (s.trim i n hit).pos = s.pos+i := by
+  simp only [trim,pos]; omega
 private theorem narrowed (h : s.Valid r) (fit : i+n ≤ s.size) (hit : Bool) :
     (s.trim i n hit).Valid r := by
   have ha := h.start
   have hp := h.physical
   have hr := h.range
-  have at_ : (s.trim i n hit).pos = s.pos+i := by simp only [trim,pos]; omega
+  have at_ : (s.trim i n hit).pos = s.pos+i := s.trimPos ha
   refine ⟨by simp only [trim]; omega,by simp only [trim]; omega,by rw [at_]; simp only [trim]; omega,?_,by simp [trim]⟩
   intro j low
   change j < n at low

@@ -17,6 +17,15 @@ On both sanitizer hosts, 4,163 stock Rust search cases, 4,984 native allocation/
 
 ## Caller comparisons and predicates
 
+For fixed comparisons sorted from Less through Equal to Greater, the
+[checked search proof](../../../proofs/lean/ViveProofs/Libraries/Authored/DequeProtocol/Family.lean)
+gives the exact duplicate rule. If the first resident of the second run
+compares Equal, its index wins. Otherwise the last match wins. If no
+resident matches, the position counts those that compare Less. A predicate
+that is true on a prefix returns the length of that prefix. These results
+cover the full sequence of checked calls on a valid ring. Stateful callbacks
+below are tested against Rust.
+
 Open a search with `deque_binary_search_by` and call `deque_search_probe` to borrow its next resident. The comparison runs in the caller, so it can read a field, compute a key or consult caller state. After releasing the resident borrow, pass Less, Equal or Greater (0, 1 or 2) to `deque_search_answer`. For a partition point, pass the caller's Boolean predicate to `deque_partition_answer`. When no probe remains, `deque_search_result` returns the logical position and found flag. The search and its pending comparison both borrow the originating deque. A search cannot resume on another deque. [Example client](by.vive) · [Static refusals](by-refusals.py)
 
 A wrapped search first probes the first resident of the second run. An equal comparison can end the search immediately. Otherwise the answer selects a single physical run for the remaining probes. Both scan implementations matched Rust 1.88 on 9,948 histories, including 7,566 wrapped rings. The comparisons matched all 51,185 requested resident indices and returned orderings, including a stateful projection and 487 immediate matches at the wrap. A partition point requires a partitioned input for its mathematical result. The included Lean proofs cover the probe's physical bounds; the typed Reference replay separately covers 105 histories. [Rust replay](by.rs) · [Native conformance](by-check.py) · [Bounds proofs](By.lean) · [Reference replay](ByReference.lean)

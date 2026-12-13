@@ -13,6 +13,7 @@ import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.Decision
+import ViveProofs.Libraries.Authored.DequeProtocol.Family
 import ViveProofs.Libraries.Authored.Separator
 import ViveProofs.Libraries.Authored.MutableRing
 import ViveProofs.Libraries.Authored.FixedRows
@@ -367,6 +368,11 @@ constructors with their exact representability checks.
     begins at the first resident in the second run. Each accepted reply keeps
     the interval in bounds and reduces the remaining step bound. An invalid
     comparison code leaves the pending role available for correction.
+    For fixed, sorted comparison replies, `DequeProtocol.Family.search`
+    follows the five checked workers through the final query. An equal
+    resident at the wrap wins immediately. Otherwise the search returns
+    the last equal index or the insertion point. `Family.partition`
+    identifies the length of a prefix of nonzero predicate replies.
 
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is
