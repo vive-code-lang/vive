@@ -140,7 +140,16 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     units := units.insert owner ((units.getD owner {}).merge public_)
     if files.interfaces.contains file then
       internal := internal.insert owner ((internal.getD owner {}).merge (declarations.getD file {}))
-  if complete.isSome then
+  if let some calls := complete then
+    -- Source and packed module APIs obey the same rule for constructors.
+    for (owner,members) in units do
+      for (name,key) in members.nominals do
+        let protocol := members.protocols.contains name
+        if !protocol && !members.procedures.contains name then continue
+        if (calls.byteDeclaration? key).isSome then continue
+        let site := ((calls.typeOrigins.getD key []).head?.map (·.location)).getD owner
+        let kind := if protocol then "interface" else "procedure"
+        throw s!"{site}: public {kind} '{name}' conflicts with a public type. Rename one declaration."
     for owner in Std.HashSet.ofList (files.texts.map (files.owner ·.1)) do
       units := units.insert owner (units.getD owner {}).indexMethods
   let base := units
@@ -162,10 +171,15 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let lexical := (scope.bind units (public_.merge shared)).merge own
     if let some calls := complete then
       scope.check units file owner shared own lexical fun key => (calls.byteDeclaration? key).isSome
-    let imports := (files.importsAt file src).foldl (fun (paths : Symbols) (row,dep) =>
+    let mut imports : Symbols := {}
+    for (row,dep) in files.importsAt file src do
+      let some alias := row.alias | continue
+      if let some calls := complete then
+        if lexical.protocols.contains alias || lexical.nominals[alias]?.any (fun k => (calls.byteDeclaration? k).isNone) then
+          throw s!"{importSite file row.line}: qualifier '{alias}' names a type or interface. Rename the qualifier with 'as'."
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
-      row.alias.elim paths (fun alias => paths.insert alias label)) {}
+      imports := imports.insert alias label
     let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
     let types : Surface.Frame.TypeNames := {bindings, entryTypes := if entry == some file then {} else entryTypes}
     names := names.insert file ({toFileExports := {lexical with imports},types,own,published := published.getD file {}} : FileNames)

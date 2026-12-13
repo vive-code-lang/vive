@@ -25,6 +25,17 @@ pub fn lend(x:&owner):word => 7
 pub fn size():word => sizeof<Row>() +% extent()? +% count()?
 """)
     assert invoke(reader, "run", "--entry", "size")["result"] == 13
+    source = firm / "lib.vive"
+    variant = "pub variant Event = Data n:word | End n:word\n"
+    source.write_text(variant)
+    client = reader / "lib.vive"
+    make = "pub fn make(x:word) -> value:Event\n  return Event.Data(x)\n"
+    client.write_text("import firm as Event (Event)\n" + make)
+    invoke(reader, error="qualifier 'Event' names a type or interface")
+    client.write_text("import firm as f (Event)\n" + make)
+    invoke(reader)
+    source.write_text(variant + "pub interface Event\n  fn Data(x:Self) -> result:Event\n")
+    invoke(reader, error="public interface 'Event' conflicts with a public type")
     for declaration, reason in (("type word = u8", "reserved type name 'word'"),
                                 ("packed u16le x:u8", "reserved name 'u16le'"),
                                 ("record 2Bad x:u8", "invalid name"),

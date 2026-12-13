@@ -270,7 +270,16 @@ pub fn sample(n:word) -> r:word => code(n, Counter(n))?
 """, "counter")
     args = ("run", "--entry", "sample", "--inputs", "3")
     assert invoke(app, *args)["result"] == 33
-    (provider / "lib.vive").write_text(declaration + "pub fn Counter(n:word) -> out:Counter => 7\n")
+    source = provider / "lib.vive"
+    worker = "(n:word) -> out:Counter => 7\n"
+    source.write_text(declaration + "fn Counter" + worker)
+    assert invoke(app, *args)["result"] == 33
+    source.write_text(declaration + "pub fn Counter" + worker)
+    invoke(app, *args, error="public procedure 'Counter' conflicts with a public type")
+    source.write_text(declaration + "pub fn make" + worker)
+    assert invoke(app, *args)["result"] == 33
+    client = app / "lib.vive"
+    client.write_text(client.read_text().replace("Counter(n)", "counter.make(n)"))
     for cache in ("cache", "cold"):
         assert invoke(app, *args, cache=cache)["result"] == 37
 

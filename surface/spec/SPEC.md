@@ -713,6 +713,12 @@ example, after `import wire (Header as owner)`, `owner.extent` gives the
 layout's size and `&owner` borrows a byte owner. A file or package
 qualifier cannot make an invalid declaration name legal. Adding an
 unselected export such as `min` leaves a call to the builtin unchanged.
+Within a module, a public value type cannot share its name with a public
+procedure or interface. Choose an import qualifier distinct from the
+file's declared or imported value types and interfaces. This keeps
+[`Counter(n)`](../../core/tests/integration/packages/import_methods.py) and
+[`Event.Data(x)`](../../core/tests/integration/packages/import_types.py)
+bound to the same conversion or constructor as a module adds exports.
 
 `pub import util.steps (Cell as Item, next)` also publishes `Item`
 and `next`. The list is required. The two names retain their defining
@@ -4086,8 +4092,9 @@ Built-in integer names are lowercase. In a module declaring
 `domain Word = 0..=7`,
 `Word(n)` checks that interval and `word(n)` selects the unsigned
 64-bit type. A conversion resolves qualified and selected imports in the
-same scope as a type annotation. A visible procedure takes precedence
-when the call uses its name.
+same scope as a type annotation. Within a file, a procedure takes
+precedence over a same-named alias at a call. At most one of the two
+can be public.
 
 #### Nominal integer domains
 

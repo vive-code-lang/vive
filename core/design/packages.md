@@ -481,6 +481,14 @@ declarations. If both keys later resolve to the same version and path,
 both imports still work and refer to the same declarations. The
 [scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
 traces each visible dependency to a manifest selection.
+A public value type cannot share its name with a public procedure or
+interface in the same module, even if they come from separate files.
+If you export `pub type Counter = u16`, use a procedure name like
+`make` to keep [`Counter(n)`](../tests/integration/packages/import_methods.py)
+a conversion. In a client, use `import events as e (Event)` to keep
+`e.Data(x)` distinct from the variant constructor `Event.Data(x)`.
+Choose a qualifier distinct from each declared or imported value type and
+interface name.
 A re-export keeps the identity of the selected declaration.
 Only direct dependencies are available by name. Re-exporting a nominal
 type or a transparent alias preserves the type’s public inherent methods.
