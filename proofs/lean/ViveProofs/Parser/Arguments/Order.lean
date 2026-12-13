@@ -151,22 +151,34 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
 def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callables.InputViews)
     (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
   let name := inputLabel (inputLabels c.frame.logical) f.name
-  match frameSources site gap c views s f with
+  match frameSources (gap.operand site.toSite) c views s f with
   | some input => some input
   | none =>
     match s.role? (rangeLabel (gap.operand site.toSite) name) with
     | none => none
     | some t => if name == anonymousResult || (f.live && !s.cursor.hasPlace t.text) then none else some (.atName t)
 
+private theorem present {xs : List α} {f : α → Option β} {out : List β}
+    (ok : xs.mapM f = some out) : out = xs.filterMap f := by
+  induction xs generalizing out with
+  | nil => simpa using ok.symm
+  | cons a xs ih =>
+    rw [List.mapM_cons] at ok
+    cases h : f a <;> cases k : xs.mapM f <;> simp [h,k] at ok
+    simp [h,←ok, ih k]
+
 /-- Overrides keep their modes and selectors. Unspecified positions
     use the range's source and preserve declaration order. -/
 theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
-    (ok : Reads (forwardFrame site args c views) s out t) :
+    (layout : c.layout.slots? = some fields)
+    (ok : Reads (forwardFrame site args c fields views) s out t) :
     t = s ∧ out.length = c.frame.formals.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
       Aligned (fun f => inputLabel (inputLabels c.frame.logical) f.name) (framePlace site gap c views s)
         ((c.frame.formals.drop pre.length).take (c.frame.formals.length - pre.length - post.length))
         (args.filterMap FrameActual.named?) ys := by
+  have order : fields = c.frame.formals := present layout
+  subst fields
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   simp only [pure_bind] at fill
   split at fill <;> try exact (refused fill).elim
@@ -176,7 +188,7 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     intro f u x v h
     unfold framePlace
     dsimp only at h ⊢
-    generalize frameSources site gap c views s f = value at h ⊢
+    generalize frameSources (gap.operand site.toSite) c views s f = value at h ⊢
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>
