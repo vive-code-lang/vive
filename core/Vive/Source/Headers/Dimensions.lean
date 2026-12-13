@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.LocalNames
-import Vive.Surface.Frame.ColumnTypes
+import Vive.Source.Comments
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.VariantCodes
@@ -32,10 +32,8 @@ def declarations (src : String) : CodeRows := Id.run do
     let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl⟩
     cursor := r.toRow.after
     let (next,header) := section_.advance r.slice
-    let defaults := header && Frame.ColumnTypes.starts r.slice
     let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice || Frame.variantHead r.slice)
     section_ := next
-    if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
     if group then
       if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
       else info := {info with groups := info.groups.push r}

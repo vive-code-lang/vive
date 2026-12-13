@@ -30,7 +30,7 @@ method = place-path, [ "as", CORE-NAME ] ;
 namespace-header = "namespace", [ IDENT ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
-                    | code-default | column-default | static-code-declaration
+                    | code-default | static-code-declaration
                     | namespace-header, NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
@@ -84,7 +84,6 @@ code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
 column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
-column-default = "columns", ":", { code-name, { code-name }, ":", column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)

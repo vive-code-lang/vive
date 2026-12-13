@@ -11,34 +11,29 @@ namespace Vive.Source
 def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surface.Frame.TypeNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
-  let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
-  let index := rows.foldl (init := initial) fun state r => Id.run do
+  rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     let words := lineTokens r.slice
     if staticTable r.slice && !generatedTable r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       let name := qualify d.header.words[2]!
       let d := {d with header := {d.header with content := .text ["static","table",name]}}
-      return (state.1.includeTable (expansion.elim d (locateDeclaration · d)),state.2)
-    if Surface.Frame.ColumnTypes.starts r.slice then
-      let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
-      return (state.1,types)
+      return state.includeTable (expansion.elim d (locateDeclaration · d))
     let head := (nominalHeader words).2
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
     let name := qualify (raw.splitOn "<").head!
     if kind == "variant" then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
-      return (state.1.includeVariant d.header qualify,state.2)
+      return state.includeVariant d.header qualify
     unless kind == "codes" do return state
     let (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩
     let header : Line := ⟨r.number,["codes",name],file,1⟩
-    let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
+    let body := Surface.Frame.CodeColumns.annotate raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d types.bindings | return state
-    return (updated,state.2)
-  index.1
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d types.bindings | return state
+    return updated
 
 /-- Only lexical selections enter source lookup. Column cells use their
     defining file's private catalog by identity. -/

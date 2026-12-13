@@ -24,7 +24,7 @@ Start with the [quick start](README.md#start-here) to build the tools, then run 
 | One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
 | A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
 | The same test for several inputs | [Combine the tests](#test-several-inputs) with `all [a b c]` or `any [a b c]` |
-| A lookup for each named code | [Read a column on the member](#share-column-types-across-tables) with `IOAction::Scan.cost` |
+| A lookup for each named code | [Read a column on the member](#read-code-columns) with `IOAction::Scan.cost` |
 | A hand-built table of numbers or records | [Compute its entries during the build](../core/design/packages.md#tabulate-an-indexed-value) with `tabulate Family.len`. |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
@@ -2066,37 +2066,24 @@ procedure is named `min` or `max`.
 Static conditions use the same lists, intervals and quoted byte sets.
 For example, `static eol := 10 in b"\r\n"` binds `true`.
 
-### Share column types across tables
+<a id="share-column-types-across-tables"></a>
 
-Code assignments and unsigned columns take decimal, `0x` hexadecimal
-or `0b` binary integers, or a nonnegative built-in scalar member.
-For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
-255, 256 and the largest unsigned word. A member assignment can have
-spaces around `=`, as in `Prefix = u8.max`.
+### Read code columns
 
-Write `codes Mode = Fast Slow` for an inline list. To spread the
-list over several rows, write `codes Mode` and indent the members.
-Put a column schema after the C and lookup options or on the first
-indented row. A dedent or the end of the file closes the declaration.
-The same rule applies to `static codes`. A name such as `end` or
-`columns` can occupy an indented member row of its own.
-
-Put shared types on a `columns:` line. You can write
-`columns: start stop:u16` to give both names the same type.
-Each table lists its own columns, in order, and can set a default
-for any of them. In `columns start low high:u32`, `start` keeps
-its declared type. The new names `low` and `high` share `u32`.
+List the fields and their types in row order on each table.
+Adjacent names share the next type. For example,
+`columns start:u16 low high:u32` gives `low` and `high` type `u32`.
+A default value belongs only to the field that names it.
 Use `word` or `u64` for a full-width unsigned column. For example,
 `flags:word<Mode.mask>` can store bit 63 for a member numbered 63.
 
 ```vive
 codes Mode
   Fast Slow
-columns: mode:u8<Mode> cost:u16
-codes IOAction c lookup io_action columns mode=Fast cost
+codes IOAction c lookup io_action columns mode:u8<Mode>=Fast cost:u16
   (Poll Check) 4
   Scan mode: Slow 12
-codes Timer columns cost mode
+codes Timer columns cost:u16 mode:u8<Mode>
   Tick 1 Slow
 ```
 

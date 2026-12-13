@@ -2,7 +2,6 @@
 import Vive.Source.Headers.Rows
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Render
-import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Family.Lookup.Single
 
 /-! Prepare a spelling lookup, choosing between literal comparisons
@@ -41,10 +40,9 @@ def vocabulary (path : String) (lines : Array String) (pos : Nat) (words : List 
   let rows := if form.isInline then #[] else members path lines (pos+1)
   (Source.Headers.catalogDeclaration form ⟨pos+1,.text words,some path,1⟩ rows).body
 
-def capture (path : String) (lines : Array String) (pos : Nat) (words : List String)
-    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
+def capture (path : String) (lines : Array String) (pos : Nat) (words : List String) : Source.Declaration :=
   {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
-   body:=CodeColumns.complete (ColumnTypes.capture types (vocabulary path lines pos words))}
+   body:=CodeColumns.complete (CodeColumns.annotate (vocabulary path lines pos words))}
 
 abbrev Key := Array UInt8 × Nat
 
@@ -111,12 +109,11 @@ where
 def publish (exported : Bool) (line : String) :=
   if exported && (line.startsWith "fn " || line.startsWith "codes ") then "pub " ++ line else line
 
-def expand (path : String) (lines : Array String) (pos : Nat)
-    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do
+def expand (path : String) (lines : Array String) (pos : Nat) : Except String (Array String) := do
   let header := Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
   let parts := Source.codeParts header
   let req ← request path (pos+1) parts.1
-  let doc := capture path lines pos header types
+  let doc := capture path lines pos header
   let labels ← keys doc req.field
   let group := "_codes_" ++ header[1]!
   let body ← standard req.operation group labels

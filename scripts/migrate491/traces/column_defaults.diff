@@ -1,0 +1,43 @@
+--- a/core/Vive/Source/Headers.lean
++++ b/core/Vive/Source/Headers.lean
+@@ -335,6 +335,8 @@
+     let ((defaults,_),_) ← Pass.finish (Frame.Logical.placeSettings s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+     return {s with defaults}
+   if Frame.ColumnTypes.starts slice then
++    let site := Lean.toJson (ctx.path,r.number,1)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "code_headers",site,.null]).compress)
+     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
+   if Bodies.isCodeSelection slice then
+     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
+@@ -362,9 +364,21 @@
+   if RowHead.begins row ["table"] then NumericTables.starts (lineTokens row)
+   else RowHead.begins row ["private","table"] && NumericTables.starts (lineTokens row).tail!
+ 
++private def Context.annotate (ctx : Context) (s : Scope) (body : Array Line) : Array Line := Id.run do
++  let rows := s.columnTypes.annotate body
++  let some row := body[0]? | return rows
++  let "columns" :: fields := row.words | return rows
++  let keys := Frame.CodeColumns.constants fields
++  let used := keys.any fun (k,_) => s.columnTypes.contains k
++  let resolved := Frame.CodeColumns.constants rows[0]!.words.tail
++  let site := Lean.toJson (ctx.path,row.number,row.column)
++  let data := Lean.toJson (used,keys.zip (resolved.map Prod.fst))
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "column_schemas",site,data]).compress)
++  return rows
++
+ def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
+   let d ← NumericTables.header r (ctx.line r)
+-  let d := {d with body := s.columnTypes.annotate d.body}
++  let d := {d with body := ctx.annotate s d.body}
+   let tables ← NumericTables.declare (if d.isPrivate then s.privateTables else s.tables) d
+   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
+   return (next,#[d])
+@@ -378,7 +392,7 @@
+     return (next,.group (NumericTables.stop slice.str r.after) ds)
+   if RowHead.begins slice ["codes"] then
+     let (stop,d) ← codeDeclaration slice.str r.after (ctx.line r)
+-    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body}
++    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := ctx.annotate s d.body}
+     return (next,.group stop ds)
+   if indentedHead slice then
+     let stop := Rows.endIndented slice.str r.after

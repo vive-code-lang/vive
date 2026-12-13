@@ -1,0 +1,22 @@
+codes Legacy columns x y
+  alpha
+codes Mode lookup mode_id = Fast=3 Slow
+columns: mode:u8<Mode> id:u8 label:bytes
+codes Keys lookup find by label columns mode=Fast label
+  A "first"
+table Points
+  columns offset id width:u16
+  500 5 300
+end
+static codes More
+  columns
+    id
+    mode=Slow label
+  B 7 "second"
+end
+columns: id:u16
+codes Other columns id
+  C 777
+fn main():word
+  guard mode_id("Fast")? == Keys::A.mode
+  return Keys.mode[find("first")?] + Points.id[0] + Points.offset[0] + More::B.mode + Other::C.id + Legacy::alpha

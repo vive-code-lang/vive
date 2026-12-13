@@ -35,7 +35,6 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,visibleHeader (lineTokens r.slice),ctx.file,1⟩
 
 structure Settings where
-  columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
   arithmetic : ArithmeticMode := .checked
@@ -280,8 +279,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
-  if Frame.ColumnTypes.starts slice then
-    return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
   if starts Bodies.ambientWords then
     let header := ctx.line r
     let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := header.words |
@@ -317,7 +314,6 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
 
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
-  let d := {d with body := s.columnTypes.annotate d.body}
   let tables := if d.isPrivate then s.privateTables else s.tables
   let tables ← if NumericTables.starts d.words then NumericTables.declare tables d
     else pure (addTable tables d.words)
@@ -342,7 +338,7 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     return (next,.group (Rows.endIndented slice.str r.after) ds)
   if codesHead slice then
     let (stop,d) := codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
-    let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := s.columnTypes.annotate d.body}
+    let (next,ds) ← ctx.codes s {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
     return (next,.group stop ds)
   if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after

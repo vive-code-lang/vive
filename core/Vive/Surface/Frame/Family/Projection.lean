@@ -13,7 +13,6 @@ open scoped Vive.Analysis.ResultOrder
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
-  types : ColumnTypes := {}
   region : Source.Rows.Section := .declarations
 
 def Prefix.codes (p : Prefix) := p.groups
@@ -32,9 +31,6 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
       next := {next with groups := next.groups.includeTable {d with header := expanded.locate d.header}}
       continue
-    if ColumnTypes.starts row.toSubstring then
-      next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
-      continue
     if variantHead row.toSubstring then
       let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
       let text := String.intercalate "\n" (lines.extract i stop).toList
@@ -42,7 +38,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       next := {next with groups := next.groups.includeVariant (expanded.locate d.header)}
       continue
     unless Source.codesHead row.toSubstring do continue
-    let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring) (Thunk.pure next.types)
+    let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
@@ -224,7 +220,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let rows := bodyRows (lines.extract (pos+1) stop) (pos+2)
     let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
-    let fields := index.types.words (layout.getD (Source.tokens schema.text))
+    let fields := layout.getD (Source.tokens schema.text)
     let attributes := fields.head? == some "columns"
     if attributes && !fields.tail.any (·.contains ':') then
       failAt path site "S_SYNTAX" "expected columns after static codes"
@@ -238,7 +234,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let data := if layout.isSome then entries else columns ++ entries
     let intro_ ← if ((Source.codeParts raw).1.drop 2).contains "lookup" then do
       let src := #[header] ++ data
-      let lookup ← (CodeLookup.expand path (src.map (·.text)) 0 (Thunk.pure index.types)).mapError ((Expansion.pack src).locateError (some path))
+      let lookup ← (CodeLookup.expand path (src.map (·.text)) 0).mapError ((Expansion.pack src).locateError (some path))
       pure (lookup.map fun text => {header with text})
       else pure #[header]
     have := FamilyBody.next_ge lines endAt (pos+1)

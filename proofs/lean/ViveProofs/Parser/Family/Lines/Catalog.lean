@@ -51,7 +51,9 @@ theorem form_written (input : Written ws) : FormWritten (Vive.Source.catalog ws)
     exact (List.forall_mem_cons.mp tail).2
   · rename_i h
     rw [h] at tail
-    exact tail
+    split
+    · exact tail
+    · simp [FormWritten,Written]
   · simp [FormWritten,Written]
 
 end ViveProofs.Parser.Family.Lines

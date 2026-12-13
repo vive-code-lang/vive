@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
 import Vive.Source.LocalNames
-import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Lexer.Lines
@@ -15,7 +14,7 @@ namespace Bodies
 
 def isHeaderDirective (s : Substring) :=
   isNamespace s || isNamespaceEnd s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
-    LocalNames.starts s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
+    LocalNames.starts s || isSignatureDeclaration s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)

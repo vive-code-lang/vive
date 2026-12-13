@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.ColumnTypes
+import Vive.Surface.Frame.CodeColumns.Schema
 import ViveProofs.Parser.Family.Lines.Text
 import ViveProofs.CodeColumns.Scope.Members
 import ViveProofs.CodeColumns.Scope.Qualification
@@ -191,83 +191,27 @@ theorem expandedMembers (h : Raw rows) : Raw (Vive.Surface.Frame.CodeColumns.exp
 
 theorem fill (h : Raw rows) : Raw (complete rows) := cells (expandedMembers h)
 
-open Vive.Surface.Frame (ColumnTypes)
-
-private theorem encoding (e : Vive.Surface.Frame.CodeColumns.Encoding) : Single (CodeColumns.typeName e) := by
-  cases e with
-  | bytes => decide
-  | unsigned w => cases w <;> decide
-  | floating p => cases p <;> decide
-
-private theorem role_spelling {s : String} (ok : Vive.Surface.Frame.Codes.familyName (Vive.Surface.Frame.CodeColumns.familyRole s).1) :
-    Single s := by
-  have safe : Single (Vive.Surface.Frame.CodeColumns.familyRole s).1 :=
-    ((Codes.familyName_iff _).mp ok).line
-  by_cases tagged : s.endsWith ".mask" = true
-  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at safe
-    have tail := (Text.endsWith_dropRight s ".mask").mp tagged
-    rw [show ".mask".length = 5 by decide] at tail
-    generalize s.dropRight 5 = key at tail safe
-    change '\n' ∉ s.toList
-    rw [tail]
-    exact List.not_mem_append safe (by decide)
-  · simpa [Vive.Surface.Frame.CodeColumns.familyRole,tagged] using safe
-
 theorem single_storage (s : String) : Single (Vive.Core.IR.WordWidth.storageName s) ↔ Single s := by
   by_cases eq : s = "word"
   · subst s; decide
   · simp [Vive.Core.IR.WordWidth.storageName,eq]
 
-private theorem width_spelling (h : Vive.Core.IR.WordWidth.storageName s = CodeColumns.typeName e) :
-    Single s := (single_storage _).mp (h.symm ▸ encoding e)
-
-private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1 = CodeColumns.typeName e) :
-    Single ty := by
-  unfold Vive.Surface.Frame.CodeColumns.storage at h
-  split at h
-  · rename_i width tail split_
-    dsimp only at h
-    split at h
-    · rename_i valid
-      simp only [Bool.and_eq_true] at valid
-      have suffix := (Text.endsWith_dropRight tail ">").mp valid.1.2
-      have family := role_spelling valid.2
-      have end_ : Single tail := by
-        change '\n' ∉ tail.toList
-        rw [suffix]
-        exact List.not_mem_append family (by decide)
-      rw [Text.Pattern.two split_]
-      exact ((width_spelling h).append (by decide : Single "<")).append end_
-    · dsimp only at h; exact h.symm ▸ encoding e
-  · exact width_spelling h
-
-private theorem selected_field (types : ColumnTypes) (key : Single k)
+private theorem selected_field (key : Single k)
     (value : ∀ x, v = some x → Single x) (next : Single suffix) :
-    Single (types.field (k,v) suffix) := by
-  let typed := if k.contains ':' then k else (types[k]?.map Subtype.val).getD (k ++ suffix)
-  have field : Single typed := by
-    unfold typed
-    split
-    · exact key
-    cases types[k]? with
-    | none => exact key.append next
-    | some t =>
-      obtain ⟨site,col,read⟩ := t.property
-      obtain ⟨key,ty,split_,enc,label,_⟩ := (CodeColumns.field_iff ..).mp read
-      change Single t.val
-      rw [Text.Pattern.two split_]
-      exact ((name label).append (by decide : Single ":")).append (type_spelling enc)
+    Single (Vive.Surface.Frame.CodeColumns.typedField (k,v) suffix) := by
+  have field : Single (if k.contains ':' then k else k ++ suffix) := by
+    split <;> first | exact key | exact key.append next
   cases v with
   | none => exact field
   | some v => exact (field.append (by decide : Single "=")).append (value v rfl)
 
-private theorem selected_group (types : ColumnTypes) (src : Fields fields) :
-    Written (types.group fields) := by
-  unfold ColumnTypes.group Vive.Source.groupTypes
+private theorem selected_group (src : Fields fields) :
+    Written (Vive.Surface.Frame.CodeColumns.typedFields fields) := by
+  unfold Vive.Surface.Frame.CodeColumns.typedFields Vive.Source.groupTypes
   dsimp only
   generalize hstep : (fun (entry : String × Option String) (suffix,rest) =>
     let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
-    (next,types.field entry suffix :: rest)) = step
+    (next,Vive.Surface.Frame.CodeColumns.typedField entry suffix :: rest)) = step
   suffices h : Single (fields.foldr step (":",[])).1 ∧ Written (fields.foldr step (":",[])).2 from h.2
   induction fields with
   | nil => exact ⟨(by decide : Single ":"),by simp [Written]⟩
@@ -280,7 +224,7 @@ private theorem selected_group (types : ColumnTypes) (src : Fields fields) :
     cases rest with
     | mk suffix xs =>
       rw [←hstep]
-      refine ⟨?_,List.forall_mem_cons.mpr ⟨selected_field types key value next,tail⟩⟩
+      refine ⟨?_,List.forall_mem_cons.mpr ⟨selected_field key value next,tail⟩⟩
       dsimp only
       split
       · rw [Text.dropWhile]
@@ -290,27 +234,22 @@ private theorem selected_group (types : ColumnTypes) (src : Fields fields) :
         exact List.mem_append_right _ mem
       · exact next
 
-private theorem selected_words (types : ColumnTypes) (src : Written xs) : Written (types.words xs) := by
-  unfold ColumnTypes.words
+theorem annotated (src : Raw rows) : Raw (Vive.Surface.Frame.CodeColumns.annotate rows) := by
+  unfold Vive.Surface.Frame.CodeColumns.annotate
   split <;> try exact src
-  split <;> try exact src
-  exact List.forall_mem_cons.mpr ⟨by decide,selected_group types (cols (List.forall_mem_cons.mp src).2)⟩
-
-theorem annotated (src : Raw rows) : Raw (ColumnTypes.annotate types rows) := by
-  unfold ColumnTypes.annotate
+  rename_i fields found
+  dsimp only
   split <;> try exact src
   intro r mem
   obtain ⟨i,at_⟩ := List.getElem?_of_mem mem
   rw [Array.getElem?_toList,Array.getElem?_modify] at at_
   split at at_
   · obtain ⟨old,hit,rfl⟩ := Option.map_eq_some'.mp at_
-    exact selected_words types (src old (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit)))
+    obtain ⟨row,read,words⟩ := Option.map_eq_some.mp found
+    have data := src row (Array.mem_toList_iff.mpr (Array.mem_of_getElem? read))
+    rw [words] at data
+    exact List.forall_mem_cons.mpr ⟨by decide,selected_group (cols (List.forall_mem_cons.mp data).2)⟩
   · exact src r (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
-
-theorem captured (src : Raw rows) : Raw (ColumnTypes.capture types rows) := by
-  unfold ColumnTypes.capture
-  split <;> try exact src
-  split <;> first | exact src | exact annotated src
 
 end Projection
 

@@ -183,9 +183,9 @@ theorem declaration_raw {header : Line} (form : FormWritten style) (body : Raw r
     exact fun r m => assigned_row r (body r m)
 
 theorem capture (input : Written lines.toList) (header : Written ws) :
-    Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws types).body := by
+    Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws).body := by
   apply fill
-  apply captured
+  apply annotated
   apply declaration_raw (form_written header)
   split
   · simp [Raw]

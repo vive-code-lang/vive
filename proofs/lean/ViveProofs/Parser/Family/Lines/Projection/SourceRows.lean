@@ -106,12 +106,10 @@ private theorem publicWords (row : Vive.Source.Headers.HeaderRow) :
 theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
   unfold codeHeaders
   dsimp only
-  apply Array.foldl_induction (fun _ (s : Vive.Surface.Frame.Codes × Vive.Surface.Frame.ColumnTypes) => Books s.1) init
+  apply Array.foldl_induction (fun _ s => Books s) init
   intro i codes inv
   generalize rows[i] = row
   dsimp only [Id.run]
-  split
-  · split <;> exact inv
   split
   · split <;> exact inv
   split <;> try exact inv
@@ -120,10 +118,14 @@ theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
     · exact inv.variant _ _
     · exact inv
   split <;> try exact inv
+  let site : Vive.Source.Line := ⟨row.number,Vive.Source.catalogWords row.slice,file,1⟩
+  have raw := codeDeclaration_rows (text := row.slice.str) (c := row.toRow.after) (line := site) (publicWords row)
+  generalize Vive.Source.Headers.codeDeclaration row.slice.str row.toRow.after site = pair at raw ⊢
+  obtain ⟨_,d⟩ := pair
   split <;> try exact inv
   rename_i dec
   refine declared inv ?_ dec
   apply remapped
-  exact expandedMembers (annotated (codeDeclaration_rows (publicWords row)))
+  exact expandedMembers (annotated raw)
 
 end ViveProofs.Parser.Family.Lines.Projection

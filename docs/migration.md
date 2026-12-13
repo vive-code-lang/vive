@@ -31,6 +31,13 @@ A package declares `language = "1"` in `[package]`. Its own version stays the sa
 
 File imports list the declarations the caller uses, including interfaces and the types of newly declared locals. For a call into a separate value module, the reader takes the argument modes from the published signature. If the draft reached a provider through another package, the patch adds a direct dependency with the same SDK selection or relative manifest path and features. When two dependencies have the same short name, the patch can introduce an alias such as `std.native.flushed_f32 as native_flushed_f32`. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
 
+A draft `columns:` directive supplied types to subsequent tables.
+Migration puts the resolved types on each schema. In the
+[defaults example](../tests/migration/column_defaults.vive491),
+`columns offset id width:u16` becomes `columns offset:u16 id:u8 width:u16`.
+If one template needs different types in different expansions, give each
+schema its type arguments explicitly.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

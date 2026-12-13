@@ -125,6 +125,9 @@ def _exits(src, rows, tokens):
     actions = defaultdict(set)
     bodies = set()
     for offset, (op, declaration) in src.trace("returns"):
+        # Generated lookup workers inherit the catalog header as their site.
+        if src.position(offset)[0] in src.catalogs:
+            continue
         parent = _offset(src, declaration)
         editor = parent in tokens and tokens[parent].text == "edit"
         token = tokens.get(offset)

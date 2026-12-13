@@ -9,10 +9,9 @@ import std.slot_state (state_install)
 import std.swap (swap)
 methods state_install as install
 places: word
-columns: label:bytes doc:bytes
-pub codes PyModule c columns path:bytes doc
+pub codes PyModule c columns path doc:bytes
   objects "objects" "Keep a Python object across calls."
-pub codes PyFunctions c columns label doc
+pub codes PyFunctions c columns label doc:bytes
   first first "Return the supplied positional argument."
   capsule capsule "Keep the last supplied object in a typed capsule."
   lookup lookup "Look up a key and run cleanup if the lookup fails."
@@ -23,23 +22,23 @@ pub codes PyTypes c columns label doc init_doc:bytes
   DEFAULT DefaultBox "A box made from shared default text." ""
 pub codes PyBases c columns parent:u32<PyTypes>
   DEFAULT BOX
-pub codes BoxMethods c columns label doc
+pub codes BoxMethods c columns label doc:bytes
   fetch __call__ "Return the item."
   apply apply "Apply a callback to this box or the supplied argument."
-pub codes LabelMethods c columns label doc
+pub codes LabelMethods c columns label doc:bytes
   label label "Return the label."
 
-pub codes PyCallbacks c columns label doc
+pub codes PyCallbacks c columns label doc:bytes
   read_item read_item "Look up a key in the captured object."
-pub codes PyReadOnly c columns owner:u32<PyTypes> label doc
+pub codes PyReadOnly c columns owner:u32<PyTypes> label doc:bytes
   reader BOX reader "Bind a reader to the current item."
   text LABEL text ""
-pub codes PyProperties c columns owner:u32<PyTypes> label doc
+pub codes PyProperties c columns owner:u32<PyTypes> label doc:bytes
   contents BOX contents "The retained item."
-pub codes PyStatics c columns owner:u32<PyTypes> label doc
+pub codes PyStatics c columns owner:u32<PyTypes> label doc:bytes
   from_label BOX from_label "Wrap the label's text."
   default_box BOX default "Wrap the shared default text."
-pub codes PyInstanceMethods c columns owner:u32<PyTypes> label doc
+pub codes PyInstanceMethods c columns owner:u32<PyTypes> label doc:bytes
   as_box LABEL as_box "Wrap this label in a box."
 pub codes PyProjections c columns owner:u32<PyTypes>
   label_value LABEL

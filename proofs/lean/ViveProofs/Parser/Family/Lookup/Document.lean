@@ -8,7 +8,6 @@ import ViveProofs.CodeColumns.Scope.Members
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
-open Vive.Surface.Frame (ColumnTypes)
 open Vive.Core.Result (bind_ok)
 namespace Lookup
 
@@ -49,15 +48,14 @@ theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
   | nil => simp [words,guard] at read; contradiction
   | cons x xs => simp [words] at read; cases read; exact List.cons_ne_nil _ _
 
-def block (path : String) (lines : Array String) (pos : Nat)
-    (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Source.Declaration :=
+def block (path : String) (lines : Array String) (pos : Nat) : Source.Declaration :=
   let words := Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)
   {exported:=Source.RowHead.begins lines[pos]!.toSubstring ["pub"],header:=⟨pos+1,.text words,some path,1⟩,
-   body:=Vive.Surface.Frame.CodeColumns.complete (ColumnTypes.capture types
+   body:=Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.CodeColumns.annotate
      (Source.Headers.catalogDeclaration (Source.catalog words) ⟨pos+1,.text words,some path,1⟩
        (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray).body)}
 
-theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)) types = block path lines pos types := by
+theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring)) = block path lines pos := by
   have eq : members path lines (pos+1) #[] = (rows path (lines.toList.drop (pos+1)) (pos+2)).toArray := by
     simpa using congrArg List.toArray (members_eq path lines (pos+1) #[])
   unfold capture block vocabulary
@@ -91,21 +89,16 @@ private theorem complete_filled {src : Array Source.Line}
 
 private theorem capture_filled {src : Array Source.Line}
     (all : ∀ row ∈ src.toList, row.words ≠ [])
-    (hit : row ∈ (ColumnTypes.capture types src).toList) : row.words ≠ [] := by
-  unfold ColumnTypes.capture at hit
+    (hit : row ∈ (Vive.Surface.Frame.CodeColumns.annotate src).toList) : row.words ≠ [] := by
+  unfold Vive.Surface.Frame.CodeColumns.annotate at hit
   split at hit <;> try exact all row hit
-  split at hit <;> try exact all row hit
-  unfold ColumnTypes.annotate at hit
+  dsimp only at hit
   split at hit <;> try exact all row hit
   obtain ⟨i,at_⟩ := List.getElem?_of_mem hit
   rw [Array.getElem?_toList,Array.getElem?_modify] at at_
   split at at_
   · obtain ⟨original,read,rfl⟩ := Option.map_eq_some'.mp at_
-    have old := all original (Array.mem_toList_iff.mpr (Array.mem_of_getElem? read))
-    change types.get.words original.words ≠ []
-    unfold ColumnTypes.words
-    split <;> try exact old
-    split <;> first | exact old | exact List.cons_ne_nil _ _
+    exact List.cons_ne_nil _ _
   · exact all _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
 
 theorem catalog_filled (orig : ∀ row ∈ body.toList, row.words ≠ [])
@@ -145,7 +138,7 @@ private theorem selected_filled {body : Array Source.Line}
     exact member_filled _ (List.cons_ne_nil _ _)
   | layout opts schema => exact catalog_filled mapped hit
 
-theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] := by
+theorem block_filled (hit : row ∈ (block path lines pos).body.toList) : row.words ≠ [] := by
   simp only [block] at hit
   refine complete_filled ?_ hit
   intro _ mem

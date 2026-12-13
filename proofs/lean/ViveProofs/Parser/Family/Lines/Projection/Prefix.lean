@@ -124,13 +124,10 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
     cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact inv
-  split at step
-  · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv.variant _ _
   split at step <;> try {cases step; exact inv}
-  have valid := capture (path:=path) (pos:=i) (types:=Thunk.pure next.types) safe (catalogWords (physical safe i))
-  generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) (Thunk.pure next.types) = d at step valid
+  have valid := capture (path:=path) (pos:=i) safe (catalogWords (physical safe i))
+  generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) = d at step valid
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step

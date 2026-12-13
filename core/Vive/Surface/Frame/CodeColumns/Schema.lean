@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Line
+import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.Codes.Data
@@ -66,6 +67,25 @@ def constants : List String → List (String × Option String)
     let name := field.takeWhile (· != '=')
     let value := if name == field then none else some (field.drop (name.length + 1))
     (name,value) :: constants rest
+
+/-- The next type on the schema row applies to each untyped name
+    before it. Initializers belong to their own names. -/
+def typedField (entry : String × Option String) (suffix : String) :=
+  let (name,value) := entry
+  let typed := if name.contains ':' then name else name ++ suffix
+  value.elim typed (fun v => typed ++ "=" ++ v)
+
+def typedFields (fields : List (String × Option String)) :=
+  Source.groupTypes Prod.fst typedField fields ":"
+
+def annotate (body : Array Line) : Array Line :=
+  match body[0]?.map (·.words) with
+  | some ("columns" :: fields) =>
+    let keys := constants fields
+    if keys.any (·.1.contains ':') && keys.any (!·.1.contains ':') then
+      body.modify 0 fun row => {row with content := .text ("columns" :: typedFields keys)}
+    else body
+  | _ => body
 
 def readColumns (family : String) (site : Line) (fields : List String) : Except String (Array Column) := do
   let mut cols := #[]

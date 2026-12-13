@@ -96,7 +96,67 @@ def _bind(src, choices):
                 src.replace(t.start, t.end, target)
 
 
+def _schema_edits(tokens, i, fields, literal):
+    """Locate draft fields, then preserve their types from right to left."""
+    marker = i - 1
+    names = []
+    for (field, value), typed in fields:
+        spelling = field + ("=" + value if value is not None else "")
+        first = i
+        while i < len(tokens) and spelling.startswith(tokens[i].text):
+            spelling = spelling[len(tokens[i].text):]
+            i += 1
+        if spelling:
+            return
+        names.append((tokens[first], field, typed))
+    if literal:
+        # Without types the draft counted the marker as a member too.
+        start = marker
+        while start and tokens[start - 1].line == tokens[marker].line:
+            start -= 1
+        return ((tokens[marker].start, "\n" + " " * (tokens[start].column + 1)),)
+    edits = []
+    following = ""
+    for name, field, typed in reversed(names):
+        suffix = typed[len(name.text):]
+        if field == name.text and suffix != following:
+            edits.append((name.end, suffix))
+        following = suffix
+    return tuple(edits)
+
+
+def _schemas(src):
+    # One template row can expand in files with different lexical selections.
+    uses = {}
+    for start, (selected, fields) in src.trace("column_schemas"):
+        line = src.position(start)[0]
+        literal = line in src.code_blocks and all(":" not in ty for _, ty in fields)
+        uses.setdefault(line, []).append((selected, literal, fields))
+    uses = {line: group for line, group in uses.items() if any(s or lit for s, lit, _ in group)}
+    if not uses:
+        return
+    starts = {}
+    for i, t in enumerate(src.tokens):
+        if t.text == "columns":
+            starts.setdefault(t.line, []).append(i + 1)
+    for line, group in uses.items():
+        choices = set()
+        for _, literal, fields in group:
+            found = {_schema_edits(src.tokens, i, fields, literal) for i in starts.get(line, ())}
+            choices.update(found - {None} or {None})
+        if len(choices) != 1 or None in choices:
+            src.review(src.offset(line), "Specify column types for each expansion of this schema")
+            continue
+        for end, suffix in choices.pop():
+            start = end
+            if suffix.startswith("\n"):
+                while src.text[start - 1] in " \t":
+                    start -= 1
+            src.replace(start, end, suffix)
+
+
 def rewrite(src):
+    _schemas(src)
     reads = src.trace("columns")
     if not reads:
         return

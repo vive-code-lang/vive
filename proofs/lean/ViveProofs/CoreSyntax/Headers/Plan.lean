@@ -85,16 +85,14 @@ theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
     simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at step
     obtain ⟨ts,_,rfl,rfl⟩ := step
     refine ⟨_,rfl,?_,?_⟩
-    · have size := numeric_header_size read
-      unfold Vive.Surface.Frame.ColumnTypes.annotate
-      split <;> simpa using size
+    · exact numeric_header_size read
     · split <;> rfl
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeForm text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩ stop d ∧
     ctx.codes s {d with
       exported := Vive.Source.RowHead.begins r.slice ["pub"]
-      body := s.columnTypes.annotate d.body} = .ok (t,ds)
+      body := Vive.Surface.Frame.CodeColumns.annotate d.body} = .ok (t,ds)
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)

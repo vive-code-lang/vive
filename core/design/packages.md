@@ -1031,8 +1031,7 @@ available.
 ### Attach attributes to named codes
 
 Adjacent columns can share a storage type in code families and numeric tables.
-For example, `columns start finish:f64` declares two binary64 fields. A
-module's `columns:` declaration supplies the type of a bare name first. Each
+For example, `columns start finish:f64` declares two binary64 fields. Each
 default value belongs to the column that names it.
 Selecting `A_B as values` exposes a numeric column `A_B.x` as `values.x[i]`.
 A different table `A` can declare a column `B_x` in the same module.

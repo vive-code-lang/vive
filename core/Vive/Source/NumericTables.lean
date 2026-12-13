@@ -34,7 +34,7 @@ private def columns (decl : Declaration) : Except String (Array Column) := do
   let some schema := decl.body[0]? | decl.header.problem "expected table columns"
   let "columns" :: fields := schema.words | schema.problem "expected table columns"
   if fields.isEmpty then schema.problem "expected a named table column"
-  let fields ← readColumns name schema fields
+  let fields ← readColumns name schema (sharedTypes fields)
   for col in fields do
     unless col.width.isSome do schema.problem s!"expected a numeric type for '{col.name}'"
   return fields
@@ -69,10 +69,7 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
   return result
 
 def authored (row : Rows.Row) (decl : Declaration) : Declaration :=
-  let (_,raw) := Headers.codeBody row.slice.str row.after {header := decl.header}
-  -- Keep type annotations from the lexical column defaults in the header.
-  let rows := if let some schema := decl.body[0]? then raw.body.set! 0 schema else raw.body
-  {raw with body := rows}
+  (Headers.codeBody row.slice.str row.after {header := decl.header}).2
 
 def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
   let d := authored row decl

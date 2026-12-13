@@ -55,7 +55,8 @@ inductive Catalog where
 def catalog (words : List String) : Catalog :=
   match codeParts words with
   | (opts, "=" :: first :: rest) => .row opts first rest
-  | (opts, fields@("columns" :: _ :: _)) => .layout opts fields
+  | (opts, fields@("columns" :: _ :: _)) =>
+    if fields.any (·.contains ':') then .layout opts fields else .layout words []
   | _ => .layout words []
 
 def Catalog.isInline : Catalog → Bool

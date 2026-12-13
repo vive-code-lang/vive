@@ -97,12 +97,12 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
     columns := columns.push {inputs last.pos with cells}
   return columns
 
-private def tokens (path source : String) : Except String (Array Surface.Token × Array (Nat × Bool × Bool)) := do
+private def tokens (path source : String) : Except String (Array Surface.Token × Array (Nat × Option (Bool × Bool))) := do
   let rows := (source.splitOn "\n").toArray
   let literal := Source.AssemblyText.literalRows rows
   let mut asm := false
   let mut visible := #[]
-  let mut codeBlocks := #[]
+  let mut catalogs := #[]
   for (row,i) in rows.zipIdx do
     let r := row.toSubstring
     if Source.Rows.topLevel r then
@@ -114,9 +114,9 @@ private def tokens (path source : String) : Except String (Array Surface.Token �
     visible := visible.push (if payload && !directive then "" else row)
     unless payload do
       if let some form := Source.catalogAt? r.trimLeft then
-        unless form.isInline do
-          codeBlocks := codeBlocks.push (i+1,form.schema?.isNone,Source.staticCodes r.trimLeft)
-  return (← Surface.lexFrame path (String.intercalate "\n" visible.toList) 1,codeBlocks)
+        let layout := if form.isInline then none else some (form.schema?.isNone,Source.staticCodes r.trimLeft)
+        catalogs := catalogs.push (i+1,layout)
+  return (← Surface.lexFrame path (String.intercalate "\n" visible.toList) 1,catalogs)
 
 /-- Positional separators inserted by draft 491 can carry an inherited edit. -/
 private def separators (ts : Array Surface.Token) : Json := Id.run do
@@ -141,7 +141,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
     (exports : Members) (frontend? : Option Surface.Frontend := none) : Except String Json := do
   let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
-  let (ts,codeBlocks) ← tokens path source
+  let (ts,catalogs) ← tokens path source
   let own := checked.procs.filter fun p =>
     p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
   let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
@@ -151,7 +151,7 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("embedded",← embedded files path source),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
     ("separators",separators ts),
-    ("codeBlocks",toJson codeBlocks),
+    ("catalogs",toJson catalogs),
     ("columnInputs",toJson (columnInputs files path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 

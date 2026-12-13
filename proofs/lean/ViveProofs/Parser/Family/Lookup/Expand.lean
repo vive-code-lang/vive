@@ -14,7 +14,7 @@ open Grammar.Lexical (Name)
 namespace Lookup
 open Vive.Surface.Frame (DeclarationFamily)
 
-theorem present_block : Present (block path lines pos types) := fun _ mem =>
+theorem present_block : Present (block path lines pos) := fun _ mem =>
   block_filled (List.mem_of_mem_drop mem)
 
 def groupName (d : Source.Declaration) := "_codes_" ++ d.header.words[1]!
@@ -25,9 +25,9 @@ def emitted (doc : Source.Declaration) (r : Request) (ks : List Key) (d : Declar
 def Expansion (doc : Source.Declaration) (rows : List String) :=
   ∃ r ks d, Prepared (Source.codeParts doc.header.words).1 r ∧ Plan doc r.field ks ∧ Library ks.toArray d ∧ rows = emitted doc r ks d
 
-private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines pos types)
+private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines pos)
     (read : request path (pos+1) (Source.codeParts doc.header.words).1 = .ok r) (layout : keys doc r.field = .ok labels) :
-    expand path lines pos types = (do
+    expand path lines pos = (do
       let body ← standard r.operation (groupName doc) labels
       return (body.push (String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2))).map (publish doc.exported)) := by
   subst doc
@@ -35,8 +35,8 @@ private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines
   simp only [expand,read,bind,Except.bind,capture_eq,layout]
   rfl
 
-theorem expand_iff : expand path lines pos types = .ok out ↔ Expansion (block path lines pos types) out.toList := by
-  let doc := block path lines pos types
+theorem expand_iff : expand path lines pos = .ok out ↔ Expansion (block path lines pos) out.toList := by
+  let doc := block path lines pos
   constructor
   · intro h
     obtain ⟨r,read,rest⟩ := bind_ok h

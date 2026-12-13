@@ -2432,7 +2432,7 @@ Include separators in the contributing cells. To insert one cell, use
 `Family::Member.field`. The member is selected by its assigned row
 number and the field must have type `bytes`. Both pieces can use loop
 bindings, as in `(Kind::tag.annotation ..Arg{kind}.label)`. The resulting cell is a literal for
-indexing, lookup and export. [Example](../SYNTAX.md#share-column-types-across-tables) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
+indexing, lookup and export. [Example](../SYNTAX.md#read-code-columns) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
 
 Write `Family.column[row]` in a logical procedure to read an attribute by index.
 A local place named `Family` takes precedence. Otherwise the family follows
@@ -2443,18 +2443,12 @@ Each unsigned column generates a `Family.column` table in source row order. The 
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
-A left-margin `columns: mode:u8<Mode> count:u16` supplies types for
-subsequent code tables and their lookup workers in this file, including
-`pub codes`. For example, `columns count mode=Slow`
-keeps that order, takes `count` from the row and uses `Mode::Slow`
-for every member. A type written on a table column overrides its
-default. Adjacent names can share the next written type in a code or
-numeric table and in the module declaration itself. A bare name in a
-table uses its lexical type first. For example, if `count` has type
-`u16` above, `columns count low high:u32` keeps `count` at `u16`
-and gives `low` and `high` type `u32`. An unresolved name still
-requires a type. A new
-`columns:` replaces the selection, and an empty one clears it.
+Each code or numeric table declares its own column types.
+Adjacent names share the next written type in that schema, so its last
+name must have a type. In `columns count:u16 low high:u32`, `low`
+and `high` both have type `u32`. A default applies only to its
+named column. For example, `columns count:u16 mode:u8<Mode>=Slow`
+takes `count` from the row and defaults `mode` to `Mode::Slow`.
 Imports and archives expose the resolved schema.
 Index a numeric column with `table.label[i]`. The table name and
 column label remain separate identifiers. For example, `A_B.x[i]`

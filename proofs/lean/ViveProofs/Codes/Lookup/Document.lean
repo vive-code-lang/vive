@@ -10,7 +10,6 @@ def boundary (line : String) := Source.Rows.topLevel line.toSubstring
 /-- Capture the original vocabulary block at a zero-based source row. -/
 def document (path text : String) (index : Nat) : Source.Declaration :=
   let lines := text.splitOn "\n"
-  let types := Thunk.mk fun _ => Surface.Frame.ColumnTypes.preceding lines.toArray index
   let words := Surface.Frame.Codes.namedMacro (Source.catalogWords lines[index]!.toSubstring)
   let rows : List Source.Line :=
     let body := ((lines.drop (index+1)).takeWhile (!boundary ·)).zipIdx (index+2)
@@ -22,7 +21,7 @@ def document (path text : String) (index : Nat) : Source.Declaration :=
     ⟨index+1,.text words,some path,1⟩ rows.toArray).body
   { exported := Source.RowHead.begins lines[index]!.toSubstring ["pub"]
     header := ⟨index+1, .text words, some path, 1⟩
-    body := Surface.Frame.CodeColumns.complete (Surface.Frame.ColumnTypes.capture types vocabulary) }
+    body := Surface.Frame.CodeColumns.complete (Surface.Frame.CodeColumns.annotate vocabulary) }
 
 def header? : List String → Option (String × String × Option String)
   | ["codes",family,"lookup",name] => some (family,name,none)

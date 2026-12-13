@@ -76,7 +76,7 @@ theorem spelling (hit : x ∈ (members grouped row).toList) :
     exact .inr ⟨_,(ViveProofs.CodeColumns.Members.origin mem).tokens,rfl⟩
 
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
-  ∃ types data out, Intro file ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) types data out ∧ row ∈ out.toList
+  ∃ data out, Intro file ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data out ∧ row ∈ out.toList
 
 theorem row_origin (plan : Expansion path lines pos previous fs books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :
@@ -87,7 +87,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data
-  · exact .inl ⟨_,_,_,title,pre⟩
+  · exact .inl ⟨_,_,title,pre⟩
   have parts : x = schema ∨ x ∈ entries.toList := by
     unfold dataRows at data
     by_cases layout : (layoutAt lines pos).isSome
@@ -112,7 +112,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
     exact .inr (.inr ⟨i,hi,env,_,scope,old,eq,derived⟩)
 
 theorem intro_site (h : intro path lines pos row) : row.origin = {number:=pos+1} := by
-  obtain ⟨types,data,rs,title,mem⟩ := h
+  obtain ⟨data,rs,title,mem⟩ := h
   unfold Intro at title
   split at title
   · obtain ⟨_,_,rfl⟩ := title

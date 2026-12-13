@@ -27,7 +27,6 @@ pub codes Limit c lookup read_limit columns id:u8 = 0 a:f32 b:f64
 pub codes Kind c VIVE_CODES_KIND lookup kind_decode = Other ITEM Small=0x21 Large Sqall FirstTag MultiwordTestCase=65535 MultiwordTestCode
 """)
     (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, kind_decode, read_limit)
-columns: kind fallback:u8<Kind> label:bytes
 fn advance(
   edit n:word
 ) = core
@@ -35,7 +34,7 @@ columns:
   add n n 1
 signature: return ok
 end
-pub codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
+pub codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback:u8<Kind> label:bytes = one
   First Small Other
   Second Other label: (b"\\xff" "A\\0" "7")
 pub codes ChannelKey lookup io_key by spelling columns spelling:bytes
@@ -59,10 +58,9 @@ pub static codes Groups
   static for group wire in BaseGroups
     group=wire
   Dark=3
-columns: key:bytes group:u8<Groups> id:u8 label:bytes
-pub codes ColorLight columns key=bright
+pub codes ColorLight columns key:bytes=bright
   Yellow
-pub static codes Index c lookup index_key by label columns group id:u16 label
+pub static codes Index c lookup index_key by label columns group:u8<Groups> id:u16 label:bytes
   order by name
   /* Hidden directives
   static for member in Unknown
@@ -229,7 +227,7 @@ pub fn sample(id:word) -> gain:word, delay:word
     getter = tags/'getter.vive'
     original = getter.read_text()
     for default, name, absent in (('bright', 'bright', 'Yellow'), ('..', 'Yellow', 'bright'), ('bright', 'bright', 'Yellow')):
-        getter.write_text(original.replace('key=bright', 'key=' + default))
+        getter.write_text(original.replace('key:bytes=bright', 'key:bytes=' + default))
         invoke(tags, cache, 'pack', '-o', tmp/'tags.vpkg')
         invoke(app, cache, 'build', '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
         for cc in ('cc', 'c++'):
@@ -274,7 +272,7 @@ pub fn sample(id:word) -> gain:word, delay:word
     invoke(tags, cache, 'check', error="duplicate value 3 in 'Groups'")
     getter.write_text(original.replace('  Yellow\n', '  Black\n'))
     invoke(tags, cache, 'check', error="duplicate code 'Index::Black'")
-    getter.write_text(original.replace('columns key', 'columns kind'))
+    getter.write_text(original.replace('key:bytes=bright', 'key:bytes=bright kind'))
     invoke(tags, cache, 'check', error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     invoke(tags, cache, 'check', error="column 'kind': 'Kind::MultiwordTestCode' does not fit u8")
@@ -283,7 +281,7 @@ pub fn sample(id:word) -> gain:word, delay:word
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
         invoke(tags, cache, 'check', error=error)
     for key, error in ((r'b"\xff\x41\07"', "duplicate"), ('""', "empty")):
-        getter.write_text(original.replace('label = one', 'label = ' + key))
+        getter.write_text(original.replace('label:bytes = one', 'label:bytes = ' + key))
         invoke(tags, cache, 'check', error=error + " lookup key")
     for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))

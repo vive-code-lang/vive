@@ -34,19 +34,22 @@ theorem owned_family (owner : TypeNames) (bound : owner.bindings[short]? = some 
   · simp [CodeGroup.Attributes.scope,Vive.Surface.Frame.Codes.inOwner,present,
       Vive.Surface.Frame.Codes.group?,found]
 
-/-- A file's selection can only annotate the schema. Every other row and
-    the schema's source location remain those of the authored table. -/
-theorem selected_rows (types : ColumnTypes) (body : Array Line) :
-    (types.annotate body).size = body.size ∧
-    ∀ i, (types.annotate body)[i]? =
-      if i = 0 ∧ (¬types.isEmpty ∨ body[0]?.any fun row =>
-          row.words.head? == some "columns" && (constants row.words.tail).any (!·.1.contains ':')) then
-        body[i]?.map (fun r => {r with content := .text (types.words r.words)})
-      else body[i]? := by
-  unfold ColumnTypes.annotate
-  generalize (body[0]?.any fun row =>
-    row.words.head? == some "columns" && (constants row.words.tail).any (!·.1.contains ':')) = grouped
-  cases grouped <;> cases types.isEmpty <;> simp [Array.getElem?_modify,eq_comm]
+/-- Type sharing can rewrite the schema at its original site.
+    It cannot add, remove or change any member row. -/
+theorem grouped_rows (body : Array Line) :
+    (annotate body).size = body.size ∧ ∀ i, (annotate body)[i]? = body[i]? ∨
+      ∃ fields, i = 0 ∧ body[0]?.map (·.words) = some ("columns" :: fields) ∧
+        (annotate body)[i]? = body[i]?.map (fun r =>
+          {r with content := .text ("columns" :: typedFields (constants fields))}) := by
+  unfold annotate
+  split <;> try exact ⟨rfl,fun _ => Or.inl rfl⟩
+  rename_i fields found
+  dsimp only
+  split <;> try exact ⟨rfl,fun _ => Or.inl rfl⟩
+  refine ⟨by simp,fun i => ?_⟩
+  by_cases first : i = 0
+  · exact Or.inr ⟨fields,first,found,by simp [Array.getElem?_modify,first]⟩
+  · exact Or.inl (by simp [Array.getElem?_modify,Ne.symm first])
 
 def bound (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) :=
   let resolve := fun n => ctx.types.getD n n

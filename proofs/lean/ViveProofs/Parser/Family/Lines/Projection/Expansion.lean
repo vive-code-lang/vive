@@ -27,13 +27,13 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
     | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
 
 private theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
-    Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0 types).header.words := by
+    Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0).header.words := by
   have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
     rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
   simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (catalogWords clean)
 
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
-  obtain ⟨types,data,rs,title_,mem⟩ := h
+  obtain ⟨data,rs,title_,mem⟩ := h
   let ws := (Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1
   have rest : Written ws := fun _ m => catalogWords (input.at_ pos) _ (List.mem_of_mem_drop m)
   have kept : Written (Vive.Surface.Frame.CodeProjection.published ws
