@@ -40,6 +40,7 @@ class Draft(Source):
         self.imports = report["imports"]
         self.origins = report["origins"]
         self.signatures = report["signatures"]
+        self.spawn = report["spawn"]
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))
         self.tokens = []

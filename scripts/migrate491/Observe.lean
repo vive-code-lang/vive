@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.FileSignature
+import Spawn
 
 /-! Built against draft 491, outside the current compiler. Read the same captured
     source closure that resolved the old caller, including generated row origins. -/
@@ -71,6 +72,7 @@ def report (root : String) : IO Json := do
     frame.expansion.map fun e => (file,origins e.sites)
   let own := checked.procs.filter fun p => p.decl.origin == path || p.decl.location.startsWith (path ++ ":")
   return Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
+    ("spawn",toJson (spawn checked)),
     ("imports",.arr ((files.importsAt path source).map importInfo)), ("origins",Json.mkObj sites),
     ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
     ("procedures",toJson (own.map fun p => proc p.decl))]

@@ -11,6 +11,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 REVISION = "909abda2d8ebb2e030e574c51fc78ad12e47ee42"
 TARGET = """
+[[lean_lib]]
+name = "Spawn"
+
 [[lean_exe]]
 name = "observe491"
 root = "Observe"
@@ -37,7 +40,8 @@ def prepare(directory: Path):
         if "import Lean.Data.Json\n" not in source:
             file.write_text("import Lean.Data.Json\n" + source)
     core = directory / "core"
-    shutil.copyfile(HERE / "Observe.lean", core / "Observe.lean")
+    for src in HERE.glob("*.lean"):
+        shutil.copyfile(src, core / src.name)
     with (core / "lakefile.toml").open("a") as manifest:
         manifest.write(TARGET)
 
