@@ -266,12 +266,13 @@ private def windowChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty))
     return if (← windowChoice? declared no) == some ty then some ty else none
   | .window place .. => do
     let some ty ← declared place | return none
+    if ty matches .owner | .ref .owner | .span then return some .span
     if let .view _ elem := ty then return some (.view false elem)
     if let .array _ elem := ty then
       if let some src := indexedSource? place then
         if (← declared src) matches some (.view ..) then return some (.view false elem)
     return (sharedElement? ty).map Core.Ty.slice
-  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view ..)
+  | e@(.name _) => do return (← declared e).filter (fun ty => ty matches .slice .. | .view .. | .span)
   | _ => pure none
 
 /-- The selected arm produces one descriptor. Check only the place types
@@ -419,6 +420,7 @@ def wholeRead? (s : Callables) (ty target : String) : Option (String × String) 
     match (s.storageType? ty).map Core.Ty.byteCarrier with
     | some .bytes | some .mutbytes => some ("bytes.len","bytes.window")
     | some (.slice _) => some ("slice.len","slice.open")
+    | some .span => some ("span.len","span.open")
     | some (.view ..) =>
       if (s.storageType? target).any Core.Ty.isTypedView then some ("view.len","view.open") else none
     | _ => none

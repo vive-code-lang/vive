@@ -511,11 +511,27 @@ pub fn caller(lo hi idx:word) -> result calls width:word
         self.check_framed("typing", "sourceOwnership")
 
     def test_chosen_window_receivers(self):
-        for ty in ("bytes", "view<word>"):
+        for ty in ("bytes", "view<word>", "span"):
             self.source.write_text(f"""pub fn caller(xs:u8[], a b:{ty}, n:word):word
   return xs[..n].len +% (if n == 0 then a else b)[..1][0]
 """)
             self.check_framed()
+
+    def test_span_or_owner_window(self):
+        fn = self.export("""fn issue(a b:word) -> item:owner
+  owner.from item a b ?
+pub fn caller(xs:span, mode start i:word) -> value width:word
+  using box := issue(31, 41)?
+  using other := &box
+  using left := xs
+  using chosen := if mode == 0 then left else other[start..]
+  return chosen[i], chosen.len
+""", [OUT, c.c_size_t, WORD, WORD, WORD])
+        data = (WORD * 3)(5, 8, 2)
+        assert observe(fn, data, 3, 0, 9, 1)[:2] == (8, 3)
+        assert observe(fn, data, 3, 1, 1, 0)[:2] == (41, 1)
+        assert not fn(data, 3, 1, 3, 0, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed("typing", "sourceOwnership")
 
     def test_shared_child_windows(self):
         fn = self.export("""fn span_count(a b:word[]):word

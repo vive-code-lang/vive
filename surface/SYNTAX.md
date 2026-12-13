@@ -3597,6 +3597,11 @@ Use `&rows[first..stop][i]` to lend the row without copying it.
 The window keeps the element type. For example, if `xs` holds
 typed octets, write `word(xs[first..stop][i])` for word arithmetic.
 
+For a word span `xs` and an owner `box`, write
+`using part := if mode == 0 then xs else box[start..]`. The first arm
+borrows all of `xs`. Only the second arm checks `start`.
+[Span selection](../core/tests/integration/source_forms/logical_calls/windows.py)
+
 In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
 lend a shared slice. For example, `view := right[..]` borrows the whole
 right child. `scan(right[1..3])?` lends its second and third residents.

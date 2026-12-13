@@ -5168,8 +5168,10 @@ its refusal edge without entering the callee.
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
 arm runs. It must succeed before `n` is evaluated. Both arms supply
-compatible shared byte views, typed views or slices. The selected
-descriptor keeps its backing storage borrowed.
+compatible shared byte views, typed views, slices or word spans.
+Assigning a named span to another span borrows its full range.
+A span arm can also open a range on an owner or a shared reference
+to an owner. The selected descriptor keeps its backing storage borrowed.
 An expression call checks the final window after its other arguments.
 
 In a frame, `data[first..stop]` excludes `stop` and has length
