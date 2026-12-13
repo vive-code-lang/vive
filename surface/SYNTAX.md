@@ -665,6 +665,14 @@ To bind both exits without listing vacant slots, use [`match try`](spec/SPEC.md#
 
 Each name belongs to its arm. For [two workers](spec/SPEC.md#join-two-procedures), use `match parallel left(inputs) | right(inputs)` with a pair of tags per arm and a separate `unstarted` arm.
 
+For several workers with retained inputs and disposable results, start a
+[`scope`](spec/SPEC.md#s-task-001) with `h := spawn f(inputs)?` for each
+child. A final `x := foreground g(inputs)?` runs in the calling thread.
+The next statement runs after every join. Use `await h` exactly once
+on each ordinary path. An `else` block handles denial of a launch.
+Workers that started may already have edited their inputs. A worker
+refusal takes precedence over a later denial. [Runnable example](spec/examples/tasks.vive)
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
 value, write `if try decode(0xff, 2.5, true, result)`.

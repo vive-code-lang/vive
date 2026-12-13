@@ -13,6 +13,8 @@ namespace Vive.Surface.Frame
 def resolve (name : String) : Compile String := do
   let s ← get
   let n := s.path name
+  if !s.observations.isEmpty && s.observations.contains n then
+    problem (← peek) s!"use 'await {name}' to consume this task's observation"
   unless s.outer.isEmpty do captureUse ((n.splitOn ".").head!) .read
   return n
 

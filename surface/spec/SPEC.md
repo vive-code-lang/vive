@@ -5771,7 +5771,7 @@ The parent keeps borrowed storage live until every started worker has joined. Wr
 | What the caller needs | Form | What comes back |
 | --- | --- | --- |
 | Two procedure calls, each with its own success and refusal places | [`parallel` in a logical `fn`](#join-two-procedures) | A continuation with the live places from each worker, or both incoming frames if launch fails |
-| Copyable results in a value function | [`scope`, `spawn` and `await`](#s-task-001) | A typed observation for each child, consumed inside the scope |
+| Results from one or more children | [`scope`, `spawn` and `await`](#s-task-001) | A typed observation for each child, consumed inside the scope |
 | Two jobs that can request cancellation | [`task_pair`](#run-jobs-with-cancellation) | A `TaskResult` for each job, or the original jobs if launch fails |
 | A buffer of independent jobs | [`task_group`](#run-jobs-with-cancellation) | The unstarted jobs and results indexed by the original positions of the started jobs |
 
@@ -5833,47 +5833,46 @@ If construction fails, the caller keeps the whole input. After successful constr
 A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:ref<destinations<T>>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. Pass that exact view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
 
 <a id="s-task-001"></a>
-#### S-TASK-001 - Scoped, copyable results
+#### S-TASK-001 - Scoped calls and observation
 
-A value function returning `Result` can use a task scope when its success value is copyable and its launch error has the single value zero. A scope can occur in a block, branch or loop, with further statements after it. Each launch names the enclosing group and binds an observation of the worker's exact nominal result type. Independently, a public function needs [spawn authority](#s-effect-001) whenever it can reach a launch, even if an early return skips it.
+A `scope` starts one or more children. Each `name := spawn f(inputs)?` binds an observation. An optional `foreground` call ends the launch list and runs on the calling thread. Ordinary statements following the list run after the join. Public callers require [spawn authority](#s-effect-001).
 
-The following fragment launches three children in order. The direct call binding `thousands := digit(d)` immediately after the launches selects a foreground worker because it is independent of every `await`. If that binding is absent, the caller has no foreground worker. [Complete module](../tests/concurrency/scopes/source.vive)
+[Complete example](examples/tasks.vive)
 
 ```vive
-scope digits {
-    units := (spawn digits { return digit(a); })?;
-    tens := (spawn digits { return optional(b); })?;
-    hundreds := (spawn digits { return digit(c); })?;
-    thousands := digit(d);
-    upper := (await hundreds)*100 + thousands*1000;
-    match await tens {
-        Ok(n) => { return Ok(upper + n*10 + (await units)); }
-        Err(e) => { unused := await units; return Err(e); }
-    }
-}
+fn square(x:word):word => x * x
+
+pub fn norm3(a b c:word):word
+  scope
+    first := spawn square(a)?
+    second := spawn square(b)?
+    z := foreground square(c)?
+    x := await first
+    y := await second
+    return x + y + z
 ```
 
-All started workers join before the parent computes `upper`. Each `await` then consumes an observation and yields its result wherever that type is expected. In the `Err` arm the parent consumes `units` before returning, even though the caller needs only the error. The check applies to every ordinary path.
+`norm3(2,3,6)` returns 49. A worker whose square overflows refuses. In either case the parent waits for every started worker.
 
 | Stage | Behavior |
 | --- | --- |
-| Capture | Before the first launch, the parent takes all snapshots and checked loans. A trapping guard here starts no worker. |
-| Launch | Dispatch selects the specialization established for each call. A refusal skips subsequent launches and the foreground worker. The foreground starts only after every launch succeeds. |
-| Join | The parent joins all started workers. If any started worker traps, the parent traps after joining, even if a later launch was refused. Otherwise a launch refusal returns error zero with canonical inactive padding, including for a wider parent result. |
-| Continue | A worker's own `Result` error is ordinary data, even when its representation equals the launch error. Postfix `?` forwards it only when the error type exactly matches the enclosing error type. A trapping continuation can discard unobserved copyable results because all workers have joined. |
+| Prepare | Evaluate the inputs of each call in written order, including the foreground, before any launch. Snapshot scalar reads, reserve loans and check window bounds and separation. An argument failure follows the caller’s refusal policy. Earlier explicit edits remain visible. |
+| Launch | Start the children in order. A denial skips the remaining launches and the foreground. Once all launches succeed, run the foreground concurrently with the children. |
+| Join | Wait for every started worker. Any worker refusal propagates to the caller, even when a later launch was denied. Otherwise a denial enters the optional `else` block following the scope or propagates if there is no handler. Earlier workers may have written to their inputs. |
+| Continue | On complete success, expose the foreground results and the child observations. Returning a variant that represents an application error counts as worker success. [Example](../tests/concurrency/scopes/source.vive) |
 
-**Observation lifetime.** A scope begins with one or more launch bindings. Its continuation can await children in any order, combine results, branch and edit outer values. Each ordinary path must consume every observation exactly once. Branches that rejoin must agree on which observations remain. An outer observation cannot be consumed in a repeating loop or only on the optional side of a short circuit. Before returning, propagating an error, leaving the scope, opening a new task scope or falling through its closing brace, consume every outstanding observation. Lexical identity determines which binding a shadowed name refers to. Scope-local names expire at the closing brace and a later scope may reuse them. Observations cannot be copied, assigned, captured, passed to helpers or returned. The join barrier gives the continuation all its results at once. This profile has no escaping handle, readiness query or independently resumable continuation.
+**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)?`.
 
-**Capture rules.** The frontend checks capture names and literals against the selected worker's closed, effect-free body. The same rules apply to the foreground and to all callees. A copyable payload can be a scalar, record or outcome with scalar leaves. Each capture gets an independent snapshot with its active tag and defined padding. A shared view must come from one original read-only `Bytes` or `Words` formal. Workers can reuse an incoming `Bytes` value. Lowering creates a separate checked span for each `Words` reader and checks the selected element's domain on access. The host retains the backing until join. This value-function profile excludes provider calls, arbitrary borrowed roots, owning results and nested launches inside a worker. Use a logical procedure for jobs and results that carry mandatory resources.
+**Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
+
+**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with `match parallel`.
 
 <a id="s-task-002"></a>
-#### S-TASK-002 - Disjoint mutable byte-window tasks
+#### S-TASK-002 - Disjoint mutable byte windows
 
-A mutable scope partitions one incoming `edit Bytes` root into adjacent windows. Each worker has one `edit Bytes` input and may write only through its window. In launch order, followed by the optional foreground, the windows must run in increasing or decreasing address order. The lowest begins at zero, each boundary names the same checked binding on both adjacent windows, and the highest ends at the original extent. Empty windows are allowed.
+Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Empty windows are valid. Shared readers can overlap one another.
 
-For example, a three-worker scope can pass `data[0..low]`, `data[low..high]` and `data[high..end]`, where `end := Number(data.len)` or `end:Number := data.len` binds the original extent. Changing or shadowing the extent invalidates the partition. An ordinary edit parameter passed to a read-only formal retains its original sharing restrictions. The checker follows reads and writes through all loaded callees before issuing Core splits. [Mutable window module](../tests/concurrency/scopes/partition.vive)
-
-All window guards run before dispatch. If the third launch fails, the parent joins the first two workers and recovers full access to the buffer, including their writes. The third window retains its incoming contents. [Launch, join and partial-write tests](../tests/component/test_scoped_tasks.py)
+For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 
 #### Evidence for earlier task profiles
 
@@ -5881,25 +5880,7 @@ The [scalar pair](../tests/concurrency/scalar-pair/README.md), [ordered holdout]
 
 #### Candidate extension for stored observations
 
-The proposed collection and tuple rules let an observation travel through helpers and ordinary collections while its scope retains responsibility for the job. `spawn group { ... }` would return `Result[Observation[T], SpawnError]`. Success registers the child and transfers its declared captures. Refusal leaves the captures with the caller and registers no child. Capture inference follows known uses and callable contracts. It cannot grant shared mutation or transfer a non-mobile value. The scope owns the job even when a helper creates its observation.
-
-A collection holding an observation must keep the scope live through its dependencies. Dropping the observation leaves the scope responsible for its child. `await observation` observes completion under the result policy. A linear result needs an explicit join or recovery operation, or an admitted terminal action owned by the scope. That duty covers completed but unobserved results on error, early return and cancellation. A discardable result needs an explicit discard contract. Runtime capabilities determine task limits, refusal and scheduling. General spawn cannot silently execute a potentially blocking child inline. Traversal has its own [fallback contract](#vc-014).
-
-The following candidate module illustrates the proposed `std.tasks` capability. The grammar probe checks its syntax. If the second spawn refuses, the scope must join the first child and settle its result before returning `Err`. [Candidate source](examples/tasks.vive)
-
-```vive
-module spec.tasks;
-import std.tasks;
-domain Flag = 0..1;
-
-pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
-    scope jobs {
-        left := (spawn jobs { return 1; })?;
-        right := (spawn jobs { return 0; })?;
-        return Ok((await left, await right));
-    }
-}
-```
+Storing a task observation in a collection remains experimental. The scope would need to own every job and settle every unobserved result on error or cancellation. See the [draft proposal](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#candidate-extension-for-stored-observations).
 
 ## Cancellation and quiescence
 
