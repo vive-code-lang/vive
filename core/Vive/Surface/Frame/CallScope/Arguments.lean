@@ -141,6 +141,13 @@ def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.For
 
 namespace Callables
 
+/-- A loan parameter gives the type of the storage to allocate and lend. -/
+def allocationResult? (s : Callables) (t : Token) (expected : Option String) : Option String := do
+  guard t.isIntrinsic
+  let ty ← allocationType? t.text
+  if ty != "buffer" && ty != "slots" then return ty
+  return ((expected.bind s.storageType?).map (·.referent.spelling)).getD ty
+
 def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
     Except String Callable := do
   let some scope := s.aliasScope | return ← c.inferStorage evidence s.associated s.captured (params := s.parameters)

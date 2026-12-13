@@ -89,7 +89,7 @@ OUTCOMES = {
     "static_operands": 67319,
     "value_operations": 203,
     "instruction_names": 84,
-    "instruction_exports": 178,
+    "instruction_exports": 196,
     "byte_writer": 107,
     "packed_receiver": 9110,
     "structural_reads": 285,

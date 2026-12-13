@@ -9,9 +9,17 @@ namespace Vive.Surface
 
 open scoped Pass.Recursion
 
-def ownerAllocation (name : String) := name == "owner.new" || name == "owner.from"
+/-- Bare storage initializers take their element type from context. -/
+def allocationType? (name : String) : Option String :=
+  let init? (ty : String) :=
+    let op := ty ++ ".init"
+    if name == op then some ty
+    else if name.startsWith (op ++ "<") then some (ty ++ name.drop op.length)
+    else none
+  if name == "owner.new" || name == "owner.from" then some "owner"
+  else init? "buffer" <|> init? "slots"
 
-def qualifiedIntrinsic (name : String) := ownerAllocation name || (Core.IR.LaneOp.parse? name).isSome
+def qualifiedIntrinsic (name : String) := (allocationType? name).isSome || (Core.IR.LaneOp.parse? name).isSome
 
 /-- Resolve reserved spellings after reading the full call target. -/
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
@@ -26,8 +34,8 @@ def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array T
     return t
   let selector := members.back!
   if selector.role matches .declared .. then return t
-  let builtinRoot := first.text == "lane" || first.text == "owner" ||
-    (t.role matches .qualified _ (some "lane") | .qualified _ (some "owner"))
+  let rootName := match t.role with | .qualified _ (some n) => n | _ => first.text
+  let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
   if builtinRoot then
     let name := (t.privateSpelling? t.text).getD t.text
     if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}

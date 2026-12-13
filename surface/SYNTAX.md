@@ -257,8 +257,9 @@ or test, as in `` `set`(dst, n)? ``. In expressions, `lane.avg(n, 3, 8)`
 computes a packed average without capturing a place named `lane`.
 To call `avg` through a module or receiver
 named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
-`T.from_bits(n)` available for scalar types and `owner.new(n)?` and
-`owner.from(x, y)?` for word allocations.
+`T.from_bits(n)` available for scalar types. It reserves `owner.new(n)?`,
+`owner.from(x, y)?`, `buffer.init<T>(n)?` and `slots.init<T>(n)?`
+for allocations. Omit `<T>` when the destination or parameter supplies it.
 If an import and a mutable byte view share a name, `buf.write(at, src)?`
 uses the module. Rename the import with `as` to write through the view.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)

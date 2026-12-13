@@ -202,7 +202,7 @@ def typeFor : Expr → Read String
     let resolved := {t with text := target}
     if t.floatIntrinsic?.isSome then return ← floatFor args
     if t.intrinsic "nameof" then return "bytes"
-    if t.isIntrinsic then return if Surface.ownerAllocation target then "owner" else "word"
+    if t.isIntrinsic then return (Surface.allocationType? target).getD "word"
     if let .fromBits ty := t.role then return ty
     if let some ty := ctx.numericConstructor? resolved then return ty
     if let .ok (some call) := if t.isConstructor || t.isReceiver then .ok none else ctx.calls.lookup target then

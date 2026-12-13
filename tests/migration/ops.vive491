@@ -10,3 +10,4 @@ pub fn new(n:word):word {
 pub fn from(x y:word):word => x *% y;
 pub fn avg(a b bits:word):word => a +% b +% bits;
 pub fn from_bits(n:word):word => n +% 100;
+pub fn init<T>(n:T):T => n;

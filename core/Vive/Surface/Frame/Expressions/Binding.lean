@@ -208,7 +208,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let resolved := {t with text := target}
     if t.floatIntrinsic?.isSome then return ← floatInputType (bindingHint true) args
     if t.intrinsic "nameof" then return "bytes"
-    if t.isIntrinsic then return if ownerAllocation target then "owner" else "word"
+    if t.isIntrinsic then return (allocationType? target).getD "word"
     if let .fromBits ty := t.role then return ty
     if let some ty ← numericConstructor? resolved then return ty
     if projecting then

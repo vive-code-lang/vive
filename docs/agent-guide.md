@@ -777,7 +777,7 @@ pub fn inspect(serial value:word): word
 | One shared call | `f(owner.from(n)?)?` lends to `&owner`. Both exits free it. Bind it if a result borrows it. |
 | Shorter lifetime | Indent a block under `scope` or `using v`. |
 | Transferred on success | `using on fail v := make(...)?`, then `return move v` or move it into a consumer |
-| Result initialized early | `out = create(...)?` then `on fail drop(out)` before fallible work. Keep `out` live on success. |
+| Result initialized early | `using on fail out = buffer.init(n)?` keeps the named result on success. |
 | Recover from subsequent refusal | `on fail return fallback`, `on fail drop(v)`, or `on fail` with an indented body |
 | End here | `drop v` or `drop(a, b)` in order, with no scheduled drop. |
 
@@ -878,9 +878,7 @@ fn visit(edit bucket:Bucket, index:word):word
   return word(bucket.bytes[index])
 
 pub fn probe(cell index:word) -> seen value:word
-  let table:slots<Bucket>
-  slots.init table 2 ?
-  using table
+  using table := slots.init<Bucket>(2)?
   let raw:buffer<u8>
   initial:u8 := 65
   count := 3
@@ -898,16 +896,16 @@ pub fn probe(cell index:word) -> seen value:word
 
 | Primitive | Effect on success |
 | --- | --- |
-| `buffer.init dst cap ?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. Compare `vector_reserve` (§9). |
+| `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
 | `buffer.repeat dst count seed ?` | Initialize count copies of seed. |
-| `buffer.put dst item ?`, `buffer.take dst item ?` | Move item to the end within capacity, or move the last item out. |
-| `slots.init store cap ?` | Create vacant slots. `.len` counts occupied slots. Indices must be below `.capacity`. |
-| `slots.put store i item ?`, `slots.take store i item ?` | Move into a vacancy or move out an occupied item. |
+| `buffer.put dst item ?`, `buffer.take dst item ?` | Append within capacity or pop the last item. Both transfer ownership. |
+| `store := slots.init<T>(cap)?` | Create vacant slots. `.len` counts occupied slots. Index below `.capacity`. |
+| `slots.put store i item ?`, `slots.take store i item ?` | Fill a vacancy or remove its occupant. |
 | `slots.borrow ref store i ?` | Lend an occupied item. Test presence with `if try slots.has(store, i)`. |
-| `slots.find i store start limit` | Find the first occupied slot in `[start,limit)` or return limit. Works through a shared reference. |
+| `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
 | `cell.new box item ?`, `cell.take box item` | Move into a stable heap cell, or consume the cell and recover its item. |
 
-Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer. Editing a resident avoids having to reinstall it on refusal.
+`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. On refusal a put keeps its offer and an edited resident stays in place.
 
 ## 9. Use the standard collections
 

@@ -1023,10 +1023,11 @@ Assigning a span in framed source lends its entire range with
 Only the selected arm evaluates its bounds.
 [Borrowing a span](../tests/integration/source_forms/logical_calls/windows.py)
 
-Surface value expressions `owner.new(n)?` and `owner.from(x, y)?` supply
-a vacant owner destination to the corresponding Core instruction. The
-count or initial words are evaluated before allocation. The refusal edge
-leaves that destination vacant.
+Surface allocation expressions supply a vacant destination to `owner.new`,
+`owner.from`, `buffer.init` or `slots.init`. A storage type argument on an
+initializer such as `buffer.init<T>(n)?` determines the element type of
+the destination. Core receives only the destination and its count or
+initial words. Refusal leaves the destination vacant.
 
 A Surface read of `row.data[i]` for an `owner` field borrows the field
 through the record and uses `ref.load` at word index `i`.

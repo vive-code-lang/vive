@@ -24,6 +24,27 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("find(row,", "find(Row(owner.from(n)?),"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_storage_initializers_use_context_and_vacant_places(self):
+        (self.work / "ops.vive").write_text("pub fn init<T>(n:word):word => n +% 2\n")
+        source = """import "ops.vive" as buffer
+fn cap(vec:&buffer<word>):word => vec.capacity
+pub fn caller(n:word):word
+  on fail return 99
+  using vec:buffer<word> := buffer.init(n + 1)?
+  using cells := slots.init<word>(vec.capacity)?
+  item := buffer.`init`<word>(n)?
+  slots.put cells n item ?
+  return cells[n] + cap(buffer.init(cells.len)?)?
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, n)[0] for n in (0, 4, 2**64 - 1)] == [3, 7, 99]
+        self.check_framed()
+
+        self.source.write_text(source.replace("using cells :=", "using cells:slots<owner> :="))
+        self.assert_rejected([VIVE, "check", self.source], "requires a slots<word> destination")
+        self.source.write_text(source.replace("  using cells", "  vec = buffer.init(n)?\n  using cells"))
+        self.assert_rejected([VIVE, "check", self.source], "must be vacant")
+
     def test_owner_allocation_saves_values_before_later_edits(self):
         fn = self.export("""fn advance(edit pos:word):word
   pos += 1

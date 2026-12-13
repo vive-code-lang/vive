@@ -210,11 +210,16 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if t.isIntrinsic && ownerAllocation t.text then
-    if t.text == "owner.new" && args.size != 1 then problem t "owner.new expects one word count"
+  if let some ty := (← get).calls.allocationResult? t expected then
+    let op := Source.Targets.name t.text
+    if op != "owner.from" && args.size != 1 then problem t s!"{op} expects one word count"
     let inputs ← eval.operands args
-    let out ← match dest with | some d => pure d | none => freshSlot "owner"
-    emit t.toSite (t.text :: out :: (inputs.toList ++ ["?"]))
+    let out ← match dest with | some d => pure d | none => freshSlot ty
+    if op != t.text && dest.isSome then
+      let actual ← placeType out
+      unless actual.any ((← get).calls.inlineResult ty) do
+        problem t s!"{t.text} requires a {ty} destination"
+    emit t.toSite (op :: out :: (inputs.toList ++ ["?"]))
     return out
   if t.wordBuiltin then
     if extremum t.text then problem t "min and max require at least two operands"

@@ -297,10 +297,10 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if ← floating ty then arg.wordInput else arg.numberInput
     return ← fromRawBits token.toSite ty kind bits dst expected
-  if resolved.isIntrinsic && Surface.ownerAllocation target then
+  if let some ty := ctx.calls.allocationResult? resolved expected then
     let values ← inputValues args
-    let out ← result dst "owner"
-    effect token.toSite target (out :: values) .propagate
+    let out ← result dst ty
+    effect token.toSite (Source.Targets.name target) (out :: values) .propagate
     return out
   if token.wordBuiltin then
     return ← builtin token.toSite target (← inputValues args) dst

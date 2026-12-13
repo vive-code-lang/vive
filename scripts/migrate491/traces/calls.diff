@@ -103,22 +103,25 @@
    return true
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -347,2 +347,18 @@
+@@ -347,2 +347,21 @@
      (test? : Option TestedCall := none) : Compile (Array String) := do
 +  let t := call.target
++  let reserved (n : String) := n == "lane" || n == "owner" || n == "buffer" || n == "slots"
 +  let receiver := call.args[0]?.any fun arg =>
 +    let value := if let .unary _ value := arg then value else arg
-+    if let .name r := value then r.text == "lane" || r.text == "owner" else false
++    if let .name r := value then reserved r.text else false
 +  let written := t.tagName
-+  if receiver || written.startsWith "lane." || written.startsWith "owner." || written.endsWith ".from_bits" then
++  if receiver || reserved (written.takeWhile (· != '.')) || written.endsWith ".from_bits" then
 +    let st ← get
 +    let ts := st.cursor.tokens
 +    if let some i := ts.findIdx? (fun x => x.line == t.line && x.column == t.column && x.text.front != '`') then
-+      if ts[i+1]?.any (·.text == ".") && ts[i+3]?.any (·.text == "(") then
++      if ts[i+1]?.any (·.text == ".") then
 +        let name := ts[i]!.text
 +        let key := name ++ "." ++ ts[i+2]!.text
-+        if key == "owner.from" || key == "owner.new" || (Core.IR.LaneOp.parse? key).isSome ||
-+            (written == key && (st.shapes.bitConstructor? st.calls key).isSome) then
++        let init := key == "buffer.init" || key == "slots.init"
++        let applied := ts[i+3]?.any fun t => t.text == "(" || (init && t.text == "<")
++        if applied && (init || key == "owner.from" || key == "owner.new" || (Core.IR.LaneOp.parse? key).isSome ||
++            (written == key && (st.shapes.bitConstructor? st.calls key).isSome)) then
 +          let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson (st.cursor.path,t.line,t.column),Lean.toJson (name,"`" ++ name ++ "`")]
 +          dbg_trace ("VIVE491 " ++ event.compress)
    let ⟨t,_,callee⟩ := call

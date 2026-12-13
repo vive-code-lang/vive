@@ -1435,6 +1435,15 @@ Both spellings keep their meaning if a module or receiver named `owner`
 adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
+`buffer.init<T>(cap)?` creates an empty `buffer<T>` and
+`slots.init<T>(cap)?` creates `cap` vacant slots. Both evaluate the
+capacity once and require a vacant destination. Refusal leaves it vacant.
+A matching destination or argument type supplies `T` when omitted,
+as in `using data:buffer<word> := buffer.init(src.len)?`. Passing the
+result to a shared parameter lends the fresh storage for that call.
+The qualified spellings are reserved in value position. Quote the
+member to call an export or method, as in `` buffer.`init`<word>(n)? ``.
+
 An `owner` field of a named record uses word indices. A shared record
 allows reads. An editable owner also allows writes and arithmetic updates.
 An out-of-bounds index refuses. The update saves the index before evaluating
