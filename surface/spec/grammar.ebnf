@@ -1,11 +1,11 @@
 (* Surface 1.0. The shared rules specify typing, ownership and execution. *)
-program = logical-program ;
+program = [ "module", path, NEWLINE ], logical-program ;
 reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "record" | "interface" | "impl" | "const" | "view" | "edit" | "take"
               | "using" | "return" | "if" | "else" | "while" | "for" | "parallel" | "in"
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
-logical-program = [ "module", path, NEWLINE ], logical-declaration, { logical-declaration } ;
+logical-program = logical-declaration, { logical-declaration } ;
 (* Private ambient primitives and formulas use a precision-qualified
    operation. Only native_expr accepts a group of results. *)
 ambient-name = CORE-NAME | family-name ;
