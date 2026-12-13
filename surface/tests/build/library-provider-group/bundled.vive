@@ -1,6 +1,6 @@
-module text;
-import std.utf8 as u;
-import std.bytes as b;
+module text
+pub import "../library-provider/utf8.vive" (valid)
+import std.bytes (equal as bytes_equal)
 
-pub valid(view input:Bytes)->Bool {return u.valid(input);}
-pub equal(view left:Bytes,view right:Bytes)->Bool {return b.equal(left,right);}
+pub fn equal(left right:bytes) -> v0:bool
+  return bytes_equal(left, right)? != 0

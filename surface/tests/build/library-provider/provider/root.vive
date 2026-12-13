@@ -1,19 +1,5 @@
-import left.vive
-import right.vive
-proc mix in val n:word out?:word ok n out err n
-  locals a:word b:word
-  call left a -> got_left failed
-got_left:
-  call right b -> both failed_left
-both:
-  add out a b
-  add out out n
-  add out out n
-  drop a
-  drop b
-  return ok
-failed_left:
-  drop a
-failed:
-  return err
-end
+import "left.vive"
+import "right.vive"
+
+pub fn mix(n:word):word
+  return left.left()? + right.right()? + n + n

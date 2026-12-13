@@ -1,6 +1,6 @@
 # Native builds from frozen providers
 
-This fixture binds the Surface declaration `mix` to a procedure in a Core provider. The builder stages both source graphs and checks their binding before generating C. The caller expects 42 and 44 for inputs 0 and 1 and checks failure on 30 and 101. Use the full runner for edits during staging and publication.
+The [client](source.vive) declares `import proc mix`. Select the public worker in the [provider](provider/root.vive) with `--core-library`. The builder stages both source graphs and checks their binding before generating C. The caller expects 42 and 44 for inputs 0 and 1 and checks failure on 30 and 101. The [native tests](../../component/test_provider_library_group.py) exercise edits during staging and publication.
 
 ## Compile and run the C caller
 
@@ -8,7 +8,7 @@ From the repository root on Linux, use the [built developer tools](../../../BUIL
 
 ```sh
 scratch=$(mktemp -d)
-./surface/vive build-lib surface/tests/build/library-provider/source.vive \
+./vive build-lib surface/tests/build/library-provider/source.vive \
   --entry run \
   --core-library surface/tests/build/library-provider/provider/root.vive --output "$scratch/lib"
 cc -std=c11 -I"$scratch/lib" surface/tests/build/library-provider/consumer.c \
@@ -20,7 +20,7 @@ The [caller](consumer.c) exits zero when its assertions pass. A failing assertio
 
 ## Review the recorded Linux run
 
-The [contract](CONTRACT.md), [cases](CASES.json) and [fixture corrections](CORRECTIONS.md) define the original qualification. The [full runner](check.py) includes additional builds and refusal controls. Follow the [recorded protocol](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/build/library-provider/README.md) with its specified revisions to reproduce that study. The [provider library report](../../../../docs/research/results/provider-library-linux.json) identifies the saved observations and their tool provenance.
+The [contract](CONTRACT.md), [cases](CASES.json) and [fixture corrections](CORRECTIONS.md) define the original qualification. Follow the [recorded protocol](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/build/library-provider/README.md) with its specified revisions to reproduce that study. The [provider library report](../../../../docs/research/results/provider-library-linux.json) identifies the saved observations and their tool provenance.
 
 To inspect the original receipts, use the [artifact restoration workflow](../../../../docs/artifacts/README.md) from the repository root.
 

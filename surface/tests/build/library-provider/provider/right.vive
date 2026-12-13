@@ -1,8 +1,5 @@
-private proc piece in out?:word ok out err -
-  set out 31
-  return ok
-end
-proc right in out?:word ok out err -
-  call piece out ?
-  return ok
-end
+fn piece():word
+  return 31
+
+pub fn right():word
+  return piece()?

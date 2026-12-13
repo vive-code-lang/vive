@@ -1,10 +1,8 @@
-module frozen_provider_client;
-pub domain N=0..100;
-domain Error=0..0;
-mix(n:N)->Result[N,Error];
-pub run(n:N)->N {
-  match mix(n) {
-    Ok(value)=>{return value;}
-    Err(code)=>{return 0;}
-  }
-}
+module frozen_provider_client
+import proc mix
+pub domain N = 0..=100
+
+pub fn run(n:N) -> v0:N
+  if try invoke mix(word(n), v)
+    return N(v)?
+  return 0

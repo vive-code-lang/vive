@@ -1,7 +1,14 @@
-module frozen_utf8_client;
-import std.utf8 as u;
-pub validate(view input:Bytes)->u.Validation {return u.validate(input);}
-pub valid(view input:Bytes)->Bool {return u.valid(input);}
-pub window(view input:Bytes,first:u.Count,last:u.Count)->u.Validation {
-  return u.validate(input[first..last]);
-}
+module frozen_utf8_client
+import std.utf8 (utf8_validate)
+
+pub fn validate(input:bytes) -> v0:word v1:word v2:word
+  if try invoke utf8_validate(input, prefix, error)
+    return 0, prefix, 0
+  return 1, prefix, error
+
+pub fn valid(input:bytes) -> v0:bool
+  if try invoke utf8_validate(input, prefix, error) return true
+  return false
+
+pub fn window(input:bytes, first last:word) -> v0:word v1:word v2:word
+  return validate(input[first..last])?
