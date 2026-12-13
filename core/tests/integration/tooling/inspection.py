@@ -85,38 +85,34 @@ bind digest<word> reject
 
 
 def provider_clients():
-    fixtures = CORE.parent / "surface/tests"
-    protocol = CORE / "bench/resource/owned-read/protocol.vive"
-    for source, provider, entry in (
-        ("operations/composition/continuation-candidate", protocol, "finish"),
-        ("operations/retire/candidate", protocol, "retire"),
-        ("host-fields/captures/indexed/candidate", fixtures / "host-fields/captures/provider.vive", "pair"),
-    ):
-        row, = query("coverage", fixtures / (source + ".vive"), entry, "--core-library", provider)["exports"]
-        claims = row["proofs"]
-        assert claims["selectedLink"]["status"] == claims["sourceProgram"]["status"] == "proved", row
-        if entry != "finish":
-            assert claims["sourceTyping"]["status"] == "proved", row
+    protocol = "bench/resource/owned-read/client.vive"
+    fields = "tests/integration/checked_optimizer/members.vive"
+    for source, entry in ((protocol, "finish"), (protocol, "retire"), (fields, "inspect")):
+        row, = query("coverage", source, entry)["exports"]
+        for key in ("selectedLink", "sourceProgram", "sourceContract", "sourceOwnership"):
+            assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
-    for entry in ("keep", "replace"):
-        row, = query("coverage", fixtures / "records/field-scopes/source.vive", entry,
-                     "--core-library", CORE / "std/owned_vector.vive")["exports"]
-        for claim in ("markedAcquisition", "markedCleanup", "renderedExport"):
-            assert row["proofs"][claim]["status"] == "proved", row
+    row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
+    for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):
+        assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
     with tempfile.TemporaryDirectory() as tmp:
         client, provider = (Path(tmp) / f"{n}.vive" for n in ("client", "provider"))
-        client.write_text("module app; domain Byte = 0..255; domain Code = 0..31; "
-                          "load_byte(edit input:Bytes,index:Byte)->Result[Byte,Code]; "
-                          "pub byte_length(edit input:Bytes,i:Byte)->Result[Byte,Code] { return load_byte(input,i); }")
-        library = (fixtures / "libraries/mutable-bytes/provider.vive").read_text()
-        provider.write_text(library)
-        args = ("coverage", client, "--core-library", provider, "byte_length")
-        own, = query(*args)["exports"]
-        assert own["proofs"]["sourceProgram"]["workers"]["core"] == ["load_byte"], own
-        provider.write_text(library.replace("proc load_byte", "private proc load_byte"))
+        client.write_text("import provider (load_byte)\n"
+                          "pub fn read(edit input:mutbytes, i:word) -> value:word ! value\n"
+                          "  invoke load_byte(input, i, value)?\n")
+        body = ("proc load_byte in input:mutbytes val index:word result?:word ok = result err = result\n"
+                "  bytes.load result input index else rejected\n  return ok\n"
+                "rejected:\n  set result 11\n  return err\nend\n")
+        provider.write_text("pub " + body)
+        args = ("coverage", client, "read")
+        row, = query(*args)["exports"]
+        proofs = row["proofs"]
+        assert proofs["sourceProgram"]["workers"]["core"] == ["load_byte"], proofs["sourceProgram"]
+        assert proofs["renderedViews"]["status"] == "proved", proofs["renderedViews"]
+        provider.write_text(body)
         refused = subprocess.run([VIVE, *args], cwd=CORE, capture_output=True, text=True)
-        assert refused.returncode == 1 and "load_byte: no public Core procedure" in refused.stderr, refused
+        assert refused.returncode == 1 and "does not export 'load_byte'" in refused.stderr, refused
 
 
 def protocol_scope(path):
