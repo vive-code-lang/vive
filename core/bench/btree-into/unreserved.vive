@@ -1,160 +1,97 @@
-import std.btree (BTreeCursor, BTreeIntoIter, BTreeMap, BTreeOccupied, BTreeRange, BTreeReadCursor, BTreeVacant, BTreeVisit, btree_bound, btree_clear, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_entry_recover_key, btree_init, btree_into_drop, btree_into_iter, btree_into_reuse_empty, btree_len, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_read_from, btree_read_next, btree_read_start, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert)
-import std.key_value (KeyValue)
+import std.btree (BTreeCursor, BTreeMap, BTreeRange, BTreeReadCursor, btree_bound, btree_clear, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_entry_recover_key, btree_init, btree_into_drop, btree_into_iter, btree_into_reuse_empty, btree_len, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_read_from, btree_read_next, btree_read_start, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert)
 
-# Empty bounds and cursors must still open and be fused. This also runs after
-# each possible first-insertion refusal, including partially grown backing.
-proc empty_shared in tree:ref<BTreeMap<word,word>> query:ref<word> direction:word ok = err =
-  locals size:word strict:word upper_value:word upper_strict:word upper_query:ref<word> cursor:BTreeReadCursor<word,word>@tree range:BTreeRange<word,word>@tree item:ref<KeyValue<word,word>>
-  call btree_len<word,word> tree size ?
-  eq size 0 else wrong
-  set strict 1
-  call btree_bound<word,word> tree query strict direction item -> found open
-found:
-  drop item
-  jump wrong
-open:
-  call btree_read_start<word,word> tree direction cursor ?
-  call btree_read_next<word,word> tree cursor item -> bad_cursor seek
-seek:
-  drop cursor
-  call btree_read_from<word,word> tree query strict direction cursor ?
-  call btree_read_next<word,word> tree cursor item -> bad_cursor full
-full:
-  drop cursor
-  call btree_range_all<word,word> tree range ?
-  call btree_range_next<word,word> tree range item -> bad_range lower
-lower:
-  drop range
-  call btree_range_from<word,word> tree query strict range ?
-  call btree_range_next_back<word,word> tree range item -> bad_range upper
-upper:
-  drop range
-  call btree_range_to<word,word> tree query strict range ?
-  call btree_range_next<word,word> tree range item -> bad_range both
-both:
-  drop range
-  ref.word upper_value query
-  set upper_strict strict
-  ref.local upper_query upper_value
-  call btree_range<word,word> tree query strict upper_query upper_strict range else bad_upper
-  drop upper_query
-  call btree_range_next_back<word,word> tree range item -> bad_range done
-done:
-  drop range
-  return ok
-bad_upper:
-  drop upper_query
-  jump wrong
-bad_cursor:
-  drop item
-  drop cursor
-  jump wrong
-bad_range:
-  drop item
-  drop range
-wrong:
-  return err
-end
+type Map = BTreeMap<word,word>
+type Reader = BTreeReadCursor<word,word>
+type Range = BTreeRange<word,word>
+type Cursor = BTreeCursor<word,word>
 
-proc empty_owned in tree:BTreeMap<word,word> query:word direction:word ok = err =
-  locals view:ref<BTreeMap<word,word>> needle:ref<word> found:word strict:word cursor:BTreeCursor<word,word> visit:BTreeVisit<word,word> value:word
-  ref.local view tree
-  ref.local needle query
-  call empty_shared view needle direction else bad_views
-  drop needle
-  drop view
-  call btree_contains<word,word> tree query found ?
-  eq found 0 else wrong
-  set strict 1
-  eq direction 0 -> first last
-first:
-  call btree_cursor_start<word,word> tree cursor -> step wrong
-last:
-  call btree_cursor_last<word,word> tree cursor -> step wrong
-step:
-  call btree_cursor_next<word,word> cursor visit value -> bad_visit closed
-closed:
-  call btree_cursor_close<word,word> cursor tree -> seek bad_cursor
-seek:
-  eq direction 0 -> lower upper
-lower:
-  call btree_cursor_seek<word,word> tree query strict cursor -> advance wrong
-upper:
-  call btree_cursor_seek_back<word,word> tree query strict cursor -> advance wrong
-advance:
-  call btree_cursor_next<word,word> cursor visit value -> bad_visit end_cursor
-end_cursor:
-  call btree_cursor_close<word,word> cursor tree -> done bad_cursor
-done:
-  return ok
-bad_views:
-  drop needle
-  drop view
-wrong:
-  return err
-bad_visit:
-  fault
-bad_cursor:
-  fault
-end
+places: word
+arithmetic wrapping
 
-# The empty query selects either a direct insertion or a vacant entry. One
-# denied first growth must return the original key and preserve empty views.
-pub proc first_after_clear in key:word mode:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> occupied:BTreeOccupied<word,word> vacant:BTreeVacant<word,word> cap:word candidate:word value:word prior:word direction:word via_entry:word attempts:word actual:word
-  set cap 4
-  call btree_init<word,word> tree cap ?
-  set candidate 1
-  set value 7
-  call btree_try_insert<word,word> tree candidate value else bad
-  call btree_clear<word,word> tree else bad
-  set attempts 0
-  and via_entry mode 1
-  set candidate key
-  xor value key 23
-try:
-  shr direction mode 1
-  xor direction direction attempts
-  call empty_owned tree key direction else bad
-  eq via_entry 0 -> insert open
-insert:
-  call btree_try_insert<word,word> tree candidate value -> lookup retry
-open:
-  call btree_entry_recover_key<word,word> tree candidate occupied prior vacant -> bad_occupied vacant_insert
-vacant_insert:
-  call btree_vacant_insert<word,word> vacant value tree -> lookup restore
-restore:
-  call btree_vacant_close<word,word> vacant tree candidate -> retry bad_vacant
-retry:
-  eq attempts 0 else bad
-  eq candidate key else bad
-  xor actual key 23
-  eq value actual else bad
-  call btree_into_iter<word,word> tree iter else bad
-  call btree_into_reuse_empty<word,word> iter tree -> retried bad_iter
-retried:
-  set attempts 1
-  jump try
-lookup:
-  call btree_remove_entry<word,word> tree key pair else bad
-  unpack pair candidate value
-  xor actual key 23
-  eq value actual else bad
-  eq candidate key else bad
-  drop tree
-  mul result key 33
-  add result result value
-  add result result attempts
-  return ok
-bad:
-  drop tree
-  return err
-bad_iter:
-  call btree_into_drop<word,word> iter -> failed failed
-failed:
-  return err
-bad_occupied:
-  fault
-bad_vacant:
-  fault
-end
+fn empty_reader tree:&Map take cursor:Reader@tree
+  using cursor
+  if try invoke btree_read_next(tree, edit cursor, pair)
+    drop(pair)
+    fail
+
+static table Ends
+  front btree_range_next
+  back btree_range_next_back
+
+static for end step in Ends
+  fn empty_{end} tree:&Map take range:Range@tree
+    using range
+    if try invoke step(tree, edit range, pair)
+      drop(pair)
+      fail
+
+# Exercise each open on unreserved and partially grown storage.
+fn empty_shared tree:&Map, query direction
+  guard btree_len(tree)? == 0
+  if try invoke btree_bound(tree, &query, 1, direction, pair)
+    drop(pair)
+    fail
+  empty_reader(tree, btree_read_start(tree, direction)?)?
+  empty_reader(tree, btree_read_from(tree, &query, 1, direction)?)?
+  empty_front(tree, btree_range_all(tree)?)?
+  empty_back(tree, btree_range_from(tree, &query, 1)?)?
+  empty_front(tree, btree_range_to(tree, &query, 1)?)?
+  upper := query
+  empty_back(tree, btree_range(tree, &query, 1, &upper, 1)?)?
+
+fn close_cursor take cursor:Cursor -> tree:Map
+  if try invoke btree_cursor_next(move cursor, visit, value) then fault()
+  if !try invoke btree_cursor_close(move cursor, tree) then fault()
+
+fn empty_owned edit tree:Map val query, direction
+  empty_shared(&tree, query, direction)?
+  guard btree_contains(&tree, &query)? == 0
+  let cursor:Cursor
+  if direction == 0
+    cursor = btree_cursor_start(move tree)?
+  else
+    cursor = btree_cursor_last(move tree)?
+  tree = close_cursor(move cursor)?
+  if direction == 0
+    cursor = btree_cursor_seek(move tree, edit query, 1)?
+  else
+    cursor = btree_cursor_seek_back(move tree, edit query, 1)?
+  tree = close_cursor(move cursor)?
+
+fn insert edit tree:Map take key value, via_entry ! key value
+  if via_entry == 0
+    btree_try_insert(edit tree, move key, move value)?
+    return
+  if try invoke btree_entry_recover_key(move tree, move key, occupied, prior, vacant) then fault()
+  if try invoke btree_vacant_insert(move vacant, move value, tree) return
+  if !try invoke btree_vacant_close(move vacant, tree, key) then fault()
+  fail
+
+fn recover take tree:Map -> tree
+  if !try invoke btree_into_iter(move tree, iter)
+    drop(tree)
+    fail
+  on fail btree_into_drop(move iter)?
+  tree = btree_into_reuse_empty(move iter)?
+
+# Both insertion paths must return the original candidate on first-growth refusal.
+pub fn first_after_clear key mode -> result
+  tree:Map := btree_init(4)?
+  scope
+    using on fail tree
+    btree_try_insert(edit tree, 1, 7)?
+    btree_clear(edit tree)?
+  attempts := 0
+  while true
+    scope
+      using on fail tree
+      empty_owned(edit tree, key, (mode >> 1) ^ attempts)?
+      candidate, value := key, key ^ 23
+      if try insert(edit tree, move candidate, move value, mode & 1) break
+      guard attempts == 0 && candidate == key && value == key ^ 23
+    tree = recover(move tree)?
+    attempts = 1
+  using tree
+  using pair := btree_remove_entry(edit tree, &key)?
+  guard pair.key == key && pair.value == key ^ 23
+  return key * 33 + pair.value + attempts
