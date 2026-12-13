@@ -169,7 +169,10 @@ def rewrite(src):
         if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
         if file != src.path or src.offset(line, col) <= start:
-            src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
+            # Both ends of an arm inside substituted syntax can map to
+            # the same formal. Its type alone requests no conversion.
+            if reason not in ("arm", "armMagnitude"):
+                src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
         if reason in ("arm", "offset", "amount"):
