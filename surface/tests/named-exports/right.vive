@@ -1,4 +1,5 @@
-module named.right;
-domain Small = 0..7;
-step(n:Small) -> Small { return n * 2; }
-pub right(n:Small) -> Small { return step(n); }
+pub domain Small = 0..=7
+fn step(n:Small):Small
+  return Small(word(n) * 2)?
+pub fn right(n:Small):Small
+  return step(n)?

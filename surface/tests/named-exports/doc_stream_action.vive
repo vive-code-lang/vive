@@ -1,15 +1,9 @@
-module defra.doc_stream;
-pub sum Event { Row, PullError, End, Close, Drop }
-pub sum Action { Keep, CloseThenRelease, ReleaseNow }
+pub variant Event = Row | PullError | End | Close | Drop derive copy forget
+pub variant Action = Keep | CloseThenRelease | ReleaseNow derive copy forget
 
-pub doc_stream_action(event: Event, has_inner: Bool) -> Action {
-    match event {
-        Row => { return Keep(); }
-        PullError => { return Keep(); }
-        Drop => { return ReleaseNow(); }
-        End => {}
-        Close => {}
-    }
-    if has_inner { return CloseThenRelease(); }
-    return ReleaseNow();
-}
+pub fn doc_stream_action(event:Event, has_inner:bool):Action
+  if event.tag == Event::Row || event.tag == Event::PullError
+    return Action.Keep()
+  if has_inner && event.tag != Event::Drop
+    return Action.CloseThenRelease()
+  return Action.ReleaseNow()

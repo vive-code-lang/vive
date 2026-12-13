@@ -1,12 +1,14 @@
-import left.vive
-import right.vive
+import "array_compatible.vive" (Kind, array_compatible)
+import "doc_stream_action.vive" (Event, doc_stream_action)
 
-proc pair in expected:word nullable:word actual:word wrapped:word empty:word event:word inner:word a?:word b?:word ok = a b err =
-  call left_entry expected nullable actual wrapped empty a else bad_first
-  call right_entry event inner b else bad_second
-  return ok
-bad_second:
-  drop a
-bad_first:
-  return err
-end
+fn decode(tag:word):Event
+  static for (member, value) in Event
+    if tag == value return Event.member()
+  fail
+
+pub fn pair(expected nullable actual wrapped empty event inner:word) -> a:word b:word
+  guard nullable <= 1 && wrapped <= 1 && empty <= 1
+  fits := array_compatible(Kind(expected)?, nullable == 1, Kind(actual)?, wrapped == 1, empty == 1)?
+  guard inner <= 1
+  action := doc_stream_action(decode(event)?, inner == 1)?
+  return word(fits), action.tag

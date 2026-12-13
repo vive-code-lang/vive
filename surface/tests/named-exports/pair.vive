@@ -1,12 +1,7 @@
-import left.vive
-import right.vive
+import "left.vive"
+import "right.vive"
 
-proc pair in n:word a?:word b?:word ok = a b err =
-  call left_entry n a else bad_first
-  call right_entry n b else bad_second
-  return ok
-bad_second:
-  drop a
-bad_first:
-  return err
-end
+pub fn pair(n:word) -> a:word b:word
+  x := left.left(left.Small(n)?)?
+  y := right.right(right.Small(n)?)?
+  return word(x), word(y)
