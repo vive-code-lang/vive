@@ -192,6 +192,12 @@ private def misplace : Instr → Instr
   | ins => ins
 
 private def specialized : IO Unit := do
+  -- Converting to the same precision preserves raw bits. The next read
+  -- must still match the original conversion's result in the template.
+  let numbers ← Compiler.load "tests/integration/integers/generic.vive"
+  for entry in ["encoded32","encoded64"] do
+    let (g,named) ← IO.ofExcept (numbers.prepareRoots entry)
+    discard <| IO.ofExcept (Selection.certify (Selection.standalone numbers) numbers g named entry)
   for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),
       ("objects/packets","packet_page"),("object_views/access","replace")] do
     let file := System.FilePath.mk ("tests/integration/" ++ path ++ ".vive")

@@ -17,13 +17,6 @@ structure Ordinary (labels : Value → Bool) (pc : Nat) : Prop where
   boolean : ∀ b, labels (.boolean b) = true
   result : ∀ i, labels (.result pc i true) = true
 
-private def provide (deferred : Nat → Bool) (pc : Nat) (op : Vive.Core.Op) (i : Nat) : Definition :=
-  match op with
-  | .set _ (.lit n) => .value (literalValue deferred pc i n)
-  | .scalar _ (.boolSet b) => .value (.boolean b)
-  | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
-  | _ => .value (.result pc i true)
-
 private theorem provided (color : Ordinary labels pc) (need : Needs f op) :
     eval labels (mark f) (provide deferred pc op i) = true := by
   unfold provide
@@ -32,6 +25,8 @@ private theorem provided (color : Ordinary labels pc) (need : Needs f op) :
     split <;> first | exact color.result _ | exact color.literal _
   · exact (present _).mpr (need.2 _ List.mem_cons_self)
   · exact (present _).mpr (need.1 _ (List.mem_cons_of_mem _ List.mem_cons_self) trivial)
+  split
+  · exact color.result _
   exact (present _).mpr (need.1 _ List.mem_cons_self trivial)
 
 def ReadsOf (e : SiteEffects) (s : Dynamic.Store Bool) := ∀ i ∈ e.reads, s i = true

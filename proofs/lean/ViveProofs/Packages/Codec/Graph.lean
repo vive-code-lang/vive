@@ -21,7 +21,7 @@ theorem build_same (d : Proc) (code : Array Instr) (calls : SSA.Signatures) (ret
     SSA.build (procedure d) code calls retained = SSA.build d code calls retained :=
   SSA.build_metadata _ _ (key_at d) (by
     funext pc
-    simp only [SSA.Builder.deferredLiteral,procedure,Array.getElem?_map]
+    simp only [SSA.Builder.deferredResult,procedure,Array.getElem?_map]
     cases d.body[pc]? <;> rfl) _ _ _
 
 theorem open_body (b : Body) (calls : SSA.Signatures) : (body b).open calls = worker (b.open calls) := by

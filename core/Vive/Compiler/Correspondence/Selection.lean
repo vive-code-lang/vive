@@ -69,14 +69,14 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
 /-- A literal changed by specialization had its own SSA identity in the template. -/
 theorem specializedLiteral_result
     (made : specializedLiteral src d (d.params.zip types) pc dst old = some value) (changed : old ≠ value) :
-    SSA.Builder.literalValue (SSA.Builder.deferredLiteral d) pc dst old = .result pc dst true := by
+    SSA.Builder.literalValue (SSA.Builder.deferredResult d) pc dst old = .result pc dst true := by
   obtain ⟨row,_,_,found,_,_,stride | layout⟩ := specializedLiteral_changed made changed
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
-    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words]
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
     have known := Source.LayoutQuery.fromOp?_iff.mpr (rfl : query.op = query.op)
     have distinct : query.op ≠ "read.place" := by cases query <;> decide
-    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,known,distinct]
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredResult,found,words,known,distinct]
 
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol

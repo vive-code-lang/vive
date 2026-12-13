@@ -9,13 +9,13 @@ import Vive.Source.LayoutQuery
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
 
-/-- Layout results can change during specialization. Keep each query's
-    identity, even when concrete queries yield the same word. -/
-def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
+/-- A layout query can change value and a precision conversion can
+    become a bitwise copy. Keep each result's original SSA identity. -/
+def deferredResult (d : Proc) (pc : Nat) : Bool :=
   d.body[pc]?.any fun row =>
     match row.words with
     | "read.place" :: _ :: _ :: "stride" :: _ => true
-    | op :: _ => (Source.LayoutQuery.fromOp? op).isSome
+    | op :: _ => op == "fp.convert" || (Source.LayoutQuery.fromOp? op).isSome
     | _ => false
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
@@ -31,6 +31,15 @@ def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (pres
       let live := f.occupied (if ok then .success else .refusal)
       Definition.value (if live then .result pc i ok else .vacant)
     effects.define i f.input (result true) (result false)
+
+/-- Name the value written on a primitive instruction’s success edge. -/
+@[inline] def provide (deferred : Nat → Bool) (pc : Nat) (op : Op) (i : Nat) : Definition :=
+  match op with
+  | .set _ (.lit n) => .value (literalValue deferred pc i n)
+  | .scalar _ (.boolSet b) => .value (.boolean b)
+  | .set _ (.reg src) | .move src _ => .copy src
+  | .scalar _ (.copy src) => if deferred pc then .value (.result pc i true) else .copy src
+  | _ => .value (.result pc i true)
 
 def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
@@ -49,18 +58,13 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
         for a in [win.start,win.count] do
           if let .reg i := a then effects := effects.read i
       return effects
-  let value := fun i => match op with
-    | .set _ (.lit n) => Definition.value (literalValue deferred pc i n)
-    | .scalar _ (.boolSet b) => Definition.value (.boolean b)
-    | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
-    | _ => .value (.result pc i true)
   -- Primitive operands write only the success edge and never need a table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
   let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
   let slot := fun (s : SiteEffects) role i => match role with
     | .read | .address => read s i
-    | .write => write s i (value i)
-    | .update => write (read s i) i (value i)
+    | .write => write s i (provide deferred pc op i)
+    | .update => write (read s i) i (provide deferred pc op i)
     | .take => write (read s i) i (.value .vacant)
     | .clear => write s i (.value .vacant)
     | .actual => unreachable!
@@ -144,6 +148,6 @@ def active (code : Array Core.Instr) :=
 
 def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
   let exits := ExitSlots.ofDecl d
-  configure (deferredLiteral d) d.slots.toArray code (active code) exits.read (cleanup d) calls retained
+  configure (deferredResult d) d.slots.toArray code (active code) exits.read (cleanup d) calls retained
 
 end Vive.Core.SSA.Builder

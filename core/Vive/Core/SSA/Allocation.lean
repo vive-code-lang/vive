@@ -272,7 +272,7 @@ theorem build_frame_congr (a b : Signatures) (d : Proc) (code : Array Core.Instr
     homes and the distinction between fixed and provisional literals. -/
 theorem build_metadata (d : Proc) (body : Array Line)
     (keys : ∀ pc : Nat, body[pc]?.any (·.keySnapshot) = d.body[pc]?.any (·.keySnapshot))
-    (literals : Builder.deferredLiteral {d with body} = Builder.deferredLiteral d)
+    (literals : Builder.deferredResult {d with body} = Builder.deferredResult d)
     (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :
     build {d with body} code calls retained = build d code calls retained := by
   have preserved (children slots) : preserveHome children body slots = preserveHome children d.body slots := by
@@ -315,11 +315,11 @@ theorem build_layout {d e : Proc}
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
     (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
     build d code calls retained = build e code calls retained := by
-  have same : Builder.configure (Builder.deferredLiteral d) d.slots.toArray = Builder.configure (Builder.deferredLiteral e) e.slots.toArray := by
+  have same : Builder.configure (Builder.deferredResult d) d.slots.toArray = Builder.configure (Builder.deferredResult e) e.slots.toArray := by
     funext code live ret clean calls kept
-    have literals : Builder.deferredLiteral d = Builder.deferredLiteral e := by
+    have literals : Builder.deferredResult d = Builder.deferredResult e := by
       funext pc
-      simp only [Builder.deferredLiteral,body]
+      simp only [Builder.deferredResult,body]
     simp only [Builder.configure,literals,entry]
   simp only [build,same,body,children,preserve_congr types,returns,release]
   simp only [assemble,assign_congr types,scope]
@@ -327,7 +327,7 @@ theorem build_layout {d e : Proc}
 theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained)
     (nonempty : 0 < code.size) :
     (build d code calls retained).fixedInputs =
-      Builder.unchangedInputs (d.slots.toArray.map (·.live)) (Builder.collect (Builder.deferredLiteral d) code (Builder.active code) (Builder.returned d) (Builder.cleanup d) calls retained).1 := by
+      Builder.unchangedInputs (d.slots.toArray.map (·.live)) (Builder.collect (Builder.deferredResult d) code (Builder.active code) (Builder.returned d) (Builder.cleanup d) calls retained).1 := by
   unfold build
   split
   · rename_i empty

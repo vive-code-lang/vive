@@ -71,18 +71,18 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
     cases r <;> first | exact ok | exact empty | skip
     all_goals
       refine ⟨cons ok.1 ?_, ok.2⟩
-      first | trivial | split <;> first | trivial | unfold literalValue; split <;> trivial
+      first | trivial | unfold provide; split <;> first | trivial | split <;> trivial | unfold literalValue; split <;> trivial
   intro e a ok
   cases a <;> exact ok
 
 theorem writes (d : Proc) (code : Array Vive.Core.Instr) (calls keep) : PrimitiveWrites (configuration d code calls keep) := by
   intro pc side i v mem
-  let effects := (collect (deferredLiteral d) code (active code) (returned d) (cleanup d) calls keep).1
+  let effects := (collect (deferredResult d) code (active code) (returned d) (cleanup d) calls keep).1
   change (i,.value v) ∈ changes effects[pc]! side at mem
   have ok : Good effects[pc]! := by
     by_cases bound : pc < effects.size
     · have found := Array.mem_toList_iff.mpr (Array.getElem_mem bound)
-      change effects[pc] ∈ (collect (deferredLiteral d) code _ _ _ _ _).1.toList at found
+      change effects[pc] ∈ (collect (deferredResult d) code _ _ _ _ _).1.toList at found
       rw [collected] at found
       obtain ⟨_,_,eq⟩ := List.mem_map.mp found
       rw [getElem!_pos effects pc bound,←eq,atPC]

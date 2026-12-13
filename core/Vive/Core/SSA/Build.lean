@@ -97,7 +97,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let live := Builder.active code
   let exits := ExitSlots.ofDecl d
   let returns := exits.read
-  let cfg := Builder.configure (Builder.deferredLiteral d) slots code live returns (Builder.cleanup d) calls retained
+  let cfg := Builder.configure (Builder.deferredResult d) slots code live returns (Builder.cleanup d) calls retained
   return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 
 /-- A site is determined by the source instruction, its footprint and
