@@ -1,4 +1,4 @@
-import std.btree (BTreeCursor, BTreeIntoIter, BTreeIter, BTreeMap, BTreeRange, BTreeReadCursor, BTreeReadVisit, BTreeRetain, BTreeVacant, BTreeVisit, btree_append, btree_bound, btree_clear, btree_clear_reuse, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_first_key_value, btree_get_key_value, btree_init, btree_insert_if_absent, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_iter, btree_iter_len, btree_iter_next, btree_iter_next_back, btree_iter_try_clone, btree_last_key_value, btree_len, btree_pop_first, btree_pop_last, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_range_try_clone, btree_read_empty, btree_read_next, btree_read_peek, btree_read_start, btree_read_try_clone, btree_replace_or_vacant, btree_retain, btree_retain_finish, btree_retain_read_keep, btree_retain_read_key, btree_retain_read_next, btree_retain_read_take, btree_split_off, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_visit_close)
+import std.btree (BTreeCursor, BTreeIntoIter, BTreeIter, BTreeMap, BTreeRange, BTreeReadCursor, BTreeReadVisit, BTreeRetain, BTreeVacant, BTreeVisit, btree_append, btree_bound, btree_clear, btree_clear_reuse, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_first_key_value, btree_get_key_value, btree_init, btree_insert_if_absent, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_iter, btree_iter_next, btree_iter_next_back, btree_iter_try_clone, btree_last_key_value, btree_len, btree_pop_first, btree_pop_last, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_range_try_clone, btree_read_empty, btree_read_next, btree_read_peek, btree_read_start, btree_read_try_clone, btree_replace_or_vacant, btree_retain, btree_retain_finish, btree_retain_read_keep, btree_retain_read_key, btree_retain_read_next, btree_retain_read_take, btree_split_off, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_visit_close)
 import std.option (Option)
 import std.iter_steps (IterSteps)
 import std.key_value (KeyValue)
@@ -171,11 +171,7 @@ namespace btree
     invoke iter map inner?
     pack iter inner
 
-  pub fn set_iter_len<K> ..Reader edit iter -> n
-    let inner:BTreeIter<K,word>@map
-    map := &set.map
-    with edit iter as ..
-      invoke iter_len map inner n?
+  pub fn set_iter_len<K> ..Reader iter -> n => iter.inner.left
 
   pub fn set_iter_try_clone<K> ..Reader edit iter -> copy:BTreeSetIter<K>@set
     let inner other:BTreeIter<K,word>@map

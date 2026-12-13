@@ -1213,7 +1213,7 @@ static for step reverse in IterSteps
     invoke tree_range_step .. reverse pair ?
 
 # A full traversal knows its exact length without walking an arbitrary range.
-pub opaque record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
+pub opaque record BTreeIter<K,V> open in btree_set.vive anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
 namespace btree
   pub fn iter<K,V> ..Reader -> iter:BTreeIter<K,V>@tree
@@ -1222,7 +1222,7 @@ namespace btree
     invoke range_all .. ?
     pack iter range count
 
-  pub fn iter_len<K,V> &tree edit iter:BTreeIter<K,V>@tree -> n => iter.left
+  pub fn iter_len<K,V> &tree iter:BTreeIter<K,V>@tree -> n => iter.left
 
 signature Items ..Reader edit iter:BTreeIter<K,V>@tree
 
@@ -1254,10 +1254,7 @@ fn tree_projection<K,V,M> ..Reader -> iter:BTreeProjection<K,V,M>@tree
 signature Projection ..Reader edit iter:BTreeProjection<K,V,M>@tree
 
 namespace btree
-  pub fn projection_len<K,V,M> ..Projection -> n
-    let inner:BTreeIter<K,V>@tree
-    with edit iter as ..
-      invoke iter_len tree inner n?
+  pub fn projection_len<K,V,M> ..Reader iter:BTreeProjection<K,V,M>@tree -> n => iter.inner.left
 
   pub fn projection_try_clone<K,V,M> ..Projection -> copy:BTreeProjection<K,V,M>@tree
     let inner other:BTreeIter<K,V>@tree
