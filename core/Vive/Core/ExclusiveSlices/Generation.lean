@@ -11,7 +11,7 @@ theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns
     (kernel : ∀ {d}, FreshSignature d → P d)
     (edited : ∀ {base scope n src name site issuer target d kind v r}, ProcedureScope.bind p.procs = .ok base →
       base.addImports (headers ++ interfaces.map (·.source)) = .ok scope → scope.resolveAt site issuer target = .ok d →
-      editWorker n src name d kind = .ok (v,r) → P (placed ns v))
+      editWorker n src name d kind = .ok (v,r) → P v)
     (grouped : ∀ {scope ids edits n pairs bound d group}, d ∈ p.procs →
       lowerProc p.records scope ids edits n pairs bound d = .ok group → ∀ q ∈ group.members, P q) :
     ∀ d ∈ q.procs, P d := by

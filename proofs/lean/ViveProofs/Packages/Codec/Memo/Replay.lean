@@ -26,7 +26,7 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
   refine Returned.then_.mpr ⟨input,t,files,?_⟩
   obtain ⟨_,ms,_,_,src,_⟩ := input
   dsimp only [Vive.Compiler.Package.LoadedSources.admit] at run ⊢
-  obtain ⟨q,_,done⟩ := Returned.before.mp run
+  obtain ⟨⟨q,children⟩,previous,done⟩ := Returned.before.mp run
   have info : a.product = q ∧ a.modules = ms ∧ a.sources = src := by
     repeat' first
       | (cases (Returned.given.mp done).1; exact ⟨rfl,rfl,rfl⟩)
@@ -35,8 +35,15 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
   unfold job at accepted
   rw [info.2.1,info.2.2] at accepted
   rw [info.1] at same
-  refine Returned.before.mpr ⟨p,?_,?_⟩
-  · exact congrArg (Except.mapError _) accepted
+  refine Returned.before.mpr ⟨(p,children),?_,?_⟩
+  · obtain ⟨dep,merged,built⟩ := Result.bind_ok (Result.of_mapError previous)
+    obtain ⟨⟨source,headers⟩,decls,built⟩ := Result.bind_ok built
+    obtain ⟨_,_,built⟩ := Result.bind_ok built
+    cases Except.ok.inj built
+    simp only [Request.produce,Vive.Compiler.Package.admit,Vive.Compiler.Package.withDeclarations,
+      merged,decls,bind,Except.bind] at accepted ⊢
+    rw [accepted]
+    rfl
   dsimp only
   rw [same]
   repeat' first

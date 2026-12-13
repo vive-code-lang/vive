@@ -11,25 +11,25 @@ import Vive.Core.ValueInputs
     the backing, and ordinary call return/refusal restores the single owner. -/
 namespace Vive.Core.ExclusiveSlices
 
-private def childWorker (name operation : String) (args locals : List Slot)
+private def childWorker (origin name operation : String) (args locals : List Slot)
     (steps : Array (List String)) : Proc :=
   let site := s!"<mutslice.{operation}>"
   let frame := args.map (·.name)
   {name, params := ["T"], args, locals, yes := frame, no := frame,
    labels := [("refused",steps.size-1)], body := steps.map fun words => {location := site,content := .text words},
-   location := site,origin := "<mutslice>",isPrivate := true,childWindows := [⟨1,2⟩]}
+   location := site,origin,isPrivate := true,childWindows := [⟨1,2⟩]}
 
 private def childArgs : List Slot :=
   [liveSlot "root" (.buf (.var "T")), liveSlot "first" .word, liveSlot "count" .word]
 
-private def exchange (name : String) : Proc :=
-  childWorker name "exchange" (childArgs ++ [liveSlot "i" .word, liveSlot "item" (.var "T")])
+private def exchange (origin name : String) : Proc :=
+  childWorker origin name "exchange" (childArgs ++ [liveSlot "i" .word, liveSlot "item" (.var "T")])
     [{name := "pos", ty := .word}]
     #[["lt","i","count","else","refused"],["add","pos","first","i"],
       ["buffer.exchange","root","pos","item","else","refused"],["return","ok"],["return","err"]]
 
-private def swap (name : String) : Proc :=
-  childWorker name "swap" (childArgs ++ [liveSlot "i" .word, liveSlot "j" .word])
+private def swap (origin name : String) : Proc :=
+  childWorker origin name "swap" (childArgs ++ [liveSlot "i" .word, liveSlot "j" .word])
     [{name := "left", ty := .word}, {name := "right", ty := .word}]
     #[["lt","i","count","else","refused"],["lt","j","count","else","refused"],
       ["add","left","first","i"],["add","right","first","j"],
@@ -251,20 +251,22 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
 
 /-- Adapter requests are literal operations. Ordinary structured calls
     keep their operands and exits separate throughout discovery. -/
-@[inline] private def requests (ps : List Proc) (select : String → Bool) : Bool :=
-  ps.any fun d => d.body.any fun line =>
+@[inline] private def requests (select : String → Bool) (d : Proc) : Bool :=
+  d.body.any fun line =>
     match line.content with
     | .text (op :: _) => select op
     | _ => false
+
+/-- An adapter can use imported children without introducing a local window. -/
+def needsWorker (imported : Bool) (d : Proc) :=
+  d.args.any (fun a => (element? a.ty).isSome) || requests (fun op =>
+    op == "buffer.repeat" || op == "edit.call" || (imported && ["split.call","ranges.call"].contains op)) d
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
     (packageName := "") (retain := false) (templates : Std.HashSet String := {}) :
     Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
-  let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
-  let usesWorker := requests p.procs fun op =>
-    op == "buffer.repeat" || op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
-  unless hasChild || usesWorker do return (p,[],none,[])
+  unless p.procs.any (needsWorker !external.isEmpty) do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
   let scope ← locals.addImports (headers ++ external.map (·.source))
   let stem := freshPrefix scope.procs
@@ -284,11 +286,11 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let groups ← p.procs.mapM emit
   let workers := (p.procs.zip groups).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group.members
-  let usesSwap := requests p.procs (· == "slice.swap")
-  let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
-  let operations := if packageName.isEmpty then operations else operations.map fun d =>
-    if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
-  let operations := if requests p.procs (· == "buffer.repeat") then
+  let origin := if packageName.isEmpty then "<mutslice>" else packageName ++ "/<mutslice>"
+  let operations := editWorkers.map Prod.fst
+  let operations := if p.procs.any (requests (· == "slice.swap")) then swap origin n.swap :: operations else operations
+  let operations := if p.procs.any (requests (· == "slice.exchange")) then exchange origin n.exchange :: operations else operations
+  let operations := if p.procs.any (requests (· == "buffer.repeat")) then
       BufferRepeat.worker (n.root ++ "_repeat") (packageName ++ "/<buffer.repeat>") :: operations
     else operations
   let targets := Group.targets locals.procs groups

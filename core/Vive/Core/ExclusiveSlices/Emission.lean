@@ -20,27 +20,6 @@ structure FreshSignature (d : Proc) : Prop where
   callback : d.callback = none
   mode : d.foreignMode = .localCall
 
-private def moveWorker (packageName : String) (d : Proc) :=
-  if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
-
-/-- Intrinsic workers belong to the publishing package's own
-    namespace. Resident editors retain their source position. -/
-def placed (packageName : String) (d : Proc) := if packageName.isEmpty then d else moveWorker packageName d
-
-private theorem placements (ns : String) (xs : List Proc) :
-    (if ns.isEmpty then xs else xs.map fun d =>
-      if d.origin == "<mutslice>" then {d with origin := ns ++ "/<mutslice>"} else d) = xs.map (placed ns) := by
-  by_cases h : ns.isEmpty
-  · have eq : placed ns = id := by funext d; simp [placed,h]
-    simp [eq,h]
-  have eq : placed ns = moveWorker ns := by funext d; simp [placed,h]
-  rw [eq,if_neg h]
-  rfl
-
-theorem placed_shape (ns : String) (d : Proc) : placed ns d = {d with origin := (placed ns d).origin} := by
-  unfold placed moveWorker
-  split <;> first | rfl | split <;> rfl
-
 /-- Built-in workers have one source site, no leading child parameters
     and only commands with operands. -/
 structure Builtin (d : Proc) : Prop extends FreshSignature d where
@@ -49,33 +28,15 @@ structure Builtin (d : Proc) : Prop extends FreshSignature d where
   operands : d.body.toList.all fun row => match row.words with | _ :: _ :: _ => true | _ => false
   locations : d.body.toList.map Line.location = List.replicate d.body.size d.location
 
-inductive Operation (ns : String) (editors : List (Proc × Option ResidentCall)) : Proc → Prop where
-  | kernel (ok : Builtin d) : Operation ns editors d
-  | editor (mem : (d,r) ∈ editors) : Operation ns editors (placed ns d)
+inductive Operation (editors : List (Proc × Option ResidentCall)) : Proc → Prop where
+  | kernel (ok : Builtin d) : Operation editors d
+  | editor (mem : (d,r) ∈ editors) : Operation editors d
 
-private theorem Builtin.publish (h : Builtin d) : Builtin (placed ns d) := by
-  rw [placed_shape]
-  obtain ⟨fresh,plain,site,args,loc⟩ := h
-  exact ⟨by cases fresh; constructor <;> assumption,plain,site,args,loc⟩
-
-private theorem operations (ns : String) (editors : List (Proc × Option ResidentCall)) (withSwap withRepeat : Bool)
-    (x y z : Proc) (exchange : Builtin x) (swap : Builtin y) (fill : Builtin z) :
-    let raw := x :: ((if withSwap then [y] else []) ++ editors.map Prod.fst)
-    let ops := if ns.isEmpty then raw else raw.map fun d =>
-      if d.origin == "<mutslice>" then {d with origin := ns ++ "/<mutslice>"} else d
-    ∀ d ∈ (if withRepeat then z :: ops else ops), Operation ns editors d := by
-  have edited : ∀ d ∈ editors.map Prod.fst, Operation ns editors (placed ns d) := by
-    intro d mem
-    obtain ⟨⟨v,r⟩,in_,rfl⟩ := List.mem_map.mp mem
-    exact .editor in_
-  dsimp only
-  rw [placements]
-  have left : Operation ns editors (placed ns x) := .kernel exchange.publish
-  have right : Operation ns editors (placed ns y) := .kernel swap.publish
-  have repeat_ : Operation ns editors z := .kernel fill
-  cases withSwap <;> cases withRepeat <;>
-    simp only [Bool.false_eq_true,if_true,if_false,List.forall_mem_cons,List.forall_mem_map,List.forall_mem_append]
-  all_goals simp_all; exact edited
+private theorem prepend {qs : List Proc} (active : Bool) (ok : Builtin d) (rest : ∀ q ∈ qs, Operation editors q) :
+    ∀ q ∈ (if active then d :: qs else qs), Operation editors q := by
+  split
+  · exact List.forall_mem_cons.mpr ⟨.kernel ok,rest⟩
+  · exact rest
 
 def scopedWorkers (ds : List Proc) (groups : List Group) :=
   (ds.zip groups).flatMap fun (src,g) => if (children src).isEmpty then [] else g.members
@@ -86,23 +47,23 @@ private theorem regular (d : Proc) (no : ∀ s ∈ d.args, ¬(element? s.ty).isS
   | nil => rfl
   | cons s rest => simp [no s (by simp [xs])]
 
-inductive Emission (p : Program) (headers : List Proc) (external : List SliceInterface) (ns : String) :
+inductive Emission (p : Program) (headers : List Proc) (external : List SliceInterface) :
     Program → List Proc → Option Authored → List (Proc × ResidentCall) → Prop where
   | unchanged (plain : ∀ d ∈ p.procs, (children d).isEmpty) :
-      Emission p headers external ns p [] none []
+      Emission p headers external p [] none []
   | expanded (locals : ProcedureScope) (groups : List Group)
       (bind_ : ProcedureScope.bind p.procs = .ok locals)
       (imports : locals.addImports (headers ++ external.map (·.source)) = .ok scope)
       (edits : editTargets p.records scope n stem p.procs = .ok (keys,editors))
       (made : p.procs.mapM (lowerProc p.records scope ids keys n pairs bound) = .ok groups)
-      (ops : ∀ d ∈ added, Operation ns editors d) :
-      Emission p headers external ns {p with procs := added ++ groups.flatMap Group.members}
+      (ops : ∀ d ∈ added, Operation editors d) :
+      Emission p headers external {p with procs := added ++ groups.flatMap Group.members}
         (added ++ scopedWorkers p.procs groups)
         (some ⟨scope,Group.targets locals.procs groups,aliases,replay,remembered⟩)
         (editors.filterMap fun (worker,edit) => edit.map (worker,·))
 
 theorem emission (run : lower p hs ext ns retain templates = .ok (q,workers,a,rs)) :
-    Emission p hs ext ns q workers a rs := by
+    Emission p hs ext q workers a rs := by
   simp only [lower,pure_bind] at run
   split at run
   · obtain ⟨_,bind_,run⟩ := bind_ok run
@@ -112,14 +73,17 @@ theorem emission (run : lower p hs ext ns retain templates = .ok (q,workers,a,rs
     obtain ⟨_,_,run⟩ := bind_ok run
     obtain ⟨_,made,run⟩ := bind_ok run
     cases run
-    refine .expanded _ _ bind_ imports edits made (operations _ _ _ _ _ _ _ ?_ ?_ ?_)
+    refine .expanded _ _ bind_ imports edits made (prepend _ ?_ (prepend _ ?_ (prepend _ ?_ ?_)))
+    · exact ⟨by constructor <;> rfl,rfl,.inr (.inr rfl),rfl,rfl⟩
     · exact ⟨by constructor <;> rfl,rfl,.inl rfl,rfl,rfl⟩
     · exact ⟨by constructor <;> rfl,rfl,.inr (.inl rfl),rfl,rfl⟩
-    · exact ⟨by constructor <;> rfl,rfl,.inr (.inr rfl),rfl,rfl⟩
+    · intro d mem
+      obtain ⟨⟨v,r⟩,hit,rfl⟩ := List.mem_map.mp mem
+      exact .editor hit
   · rename_i plain
     cases run
-    simp only [Bool.or_eq_true,List.any_eq_true,not_or,not_exists,not_and] at plain
-    exact .unchanged (fun d m => regular d (plain.1 d m))
+    simp only [List.any_eq_true,needsWorker,Bool.or_eq_true,not_or,not_exists,not_and] at plain
+    exact .unchanged (fun d m => regular d (plain d m).1)
 
 theorem ordinary_group (run : lowerProc records scope ids edits n pairs bound d = .ok group)
     (plain : (children d).isEmpty) :
@@ -131,7 +95,7 @@ theorem ordinary_group (run : lowerProc records scope ids edits n pairs bound d 
     simp [List.isEmpty_iff.mp plain] at h
 
 /-- A source member retains a primary worker in the output program. -/
-theorem Emission.primary {P : Proc → Prop} (h : Emission p hs ext ns q ws a rs) (mem : d ∈ p.procs)
+theorem Emission.primary {P : Proc → Prop} (h : Emission p hs ext q ws a rs) (mem : d ∈ p.procs)
     (plain : (children d).isEmpty → P d)
     (made : ∀ {scope ids edits n pairs bound g}, lowerProc p.records scope ids edits n pairs bound d = .ok g → P g.worker) :
     ∃ w ∈ q.procs, P w := by
@@ -142,7 +106,7 @@ theorem Emission.primary {P : Proc → Prop} (h : Emission p hs ext ns q ws a rs
     exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,hit,List.mem_cons_self⟩),made done⟩
 
 /-- Every worker exposed for linking belongs to the emitted program. -/
-theorem Emission.workers (h : Emission p hs ext ns q ws a rs) : ws ⊆ q.procs := by
+theorem Emission.workers (h : Emission p hs ext q ws a rs) : ws ⊆ q.procs := by
   cases h with
   | unchanged => simp
   | expanded =>

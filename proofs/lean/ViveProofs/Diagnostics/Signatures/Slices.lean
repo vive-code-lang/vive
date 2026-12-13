@@ -51,7 +51,6 @@ theorem sliced (ok : ExclusiveSlices.lower p hs es name keep templates = .ok (ou
       rcases h.site with e|e|e <;> rw [e] <;> constructor
     | editor hit =>
       obtain ⟨_,_,_,parent,found,site⟩ := editors added _ hit
-      rw [placed_shape]
       exact .adapter (ordinary site.wide) site.uniform (site.location ▸ declaration install scope found)
 
 theorem slices (ok : ExclusiveSlices.lower p hs es name keep templates = .ok (out,workers,authored,rs)) :

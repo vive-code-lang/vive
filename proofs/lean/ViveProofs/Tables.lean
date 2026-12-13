@@ -52,7 +52,7 @@ def certify (files : Vive.Source.Files) (root : String) (name : String := root) 
     match selected : input.prepareRoots root with
     | .error why => throw why
     | .ok (graph,named) =>
-      return ⟨input,loaded,graph,named,selected,
+      return ⟨input,(src.check_eq _).symm.trans loaded,graph,named,selected,
         ← Vive.Compiler.Correspondence.Tables.certify (src.tables input) graph named name⟩
 
 theorem Capture.retained (t : Capture files root name) :

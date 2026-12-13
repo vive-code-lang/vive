@@ -17,9 +17,12 @@ theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v
   obtain ⟨loaded,_,_,run⟩ := Returned.then_.mp run
   cases loaded
   dsimp only [LoadedSources.admit] at run
-  obtain ⟨value,produced,run⟩ := Returned.before.mp run
+  obtain ⟨⟨value,children⟩,produced,run⟩ := Returned.before.mp run
+  have made := congrArg (fun r : Vive.Core.Result (Product × Bool) => r >>= fun x => pure x.1)
+    (Vive.Core.Result.of_mapError produced)
+  simp only [withDeclarations,bind_assoc,pure_bind,bind_pure] at made
   repeat' first
-    | (cases (Returned.given.mp run).1; exact Vive.Core.Result.of_mapError produced)
+    | (cases (Returned.given.mp run).1; exact made)
     | obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
     | split at run
 

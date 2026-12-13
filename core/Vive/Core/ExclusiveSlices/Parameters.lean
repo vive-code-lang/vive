@@ -130,9 +130,7 @@ theorem lower_noChildren (done : lower p hs ext pkg retain templates = .ok (q,ws
     rcases List.mem_append.mp inside with op | member
     · cases ops _ op with
       | kernel ok => exact ok.plain
-      | editor hit =>
-        rw [placed_shape]
-        exact edit_all added _ hit
+      | editor hit => exact edit_all added _ hit
     obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp member
     obtain ⟨_,_,made⟩ := mapM_produced groups mem
     exact (group_all made).2 d hit

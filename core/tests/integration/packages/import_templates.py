@@ -210,7 +210,8 @@ pub fragment Touch(place vec, place size, syntax caller)
     invoke(app, error="recipes.change")
 
     provider = package(work, "recipes", recipes)
-    app = package(work, "use_recipes", client, provider.name)
+    # Only the provider needs a child window. Both private spellings still collide.
+    app = package(work, "use_recipes", client.replace("mutslice<word>", "word"), provider.name)
     assert invoke(app, "run", "--entry", "go")["result"] == 23
     prove(app)
     # A warm client cannot substitute its own change after the provider renames the handler.

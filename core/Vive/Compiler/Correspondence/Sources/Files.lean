@@ -21,8 +21,8 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let modules := tables.modules
   let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
   let children := deferredIndex fun _ => do
-    if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
-    Slices.index (← Frontend.declarations (← modules.get)).program
+    let program := (← src.declarations.get).program
+    if program.procs.any (ExclusiveSlices.needsWorker false) then Slices.index program else return {}
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty then none else

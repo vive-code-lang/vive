@@ -66,11 +66,12 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMa
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
   let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
-  let check := fun dep source headers => admitDeclared (r.issuer prepared) ⟨old,r.memoRecords⟩
-    prepared.origins prepared.hidden (r.dataSymbols.getD [])
-    dep source headers summaries
+  let check := fun dep source headers => do
+    let result ← admitDeclared (r.issuer prepared) ⟨old,r.memoRecords⟩
+      prepared.origins prepared.hidden (r.dataSymbols.getD []) dep source headers summaries
+    return (result,editor && source.program.procs.any (ExclusiveSlices.needsWorker !dep.slices.isEmpty))
   let report := moduleDiagnostic prepared.scope files.names deps
-  let result ← match openTables? with
+  let (result,children) ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
     | some supply => do
       let (dep,source,headers) ← IO.ofExcept (withDeclarations modules deps fun d s h => pure (d,s,h))
@@ -86,7 +87,6 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let published := Promises.publish r.identity (prepared.scope.modules.toList.map Prod.snd)
       (units.flatMap (·.members)) (units.flatMap fun u => u.headers.flatMap (·.declarations.toList)) (units.flatMap (·.slices))
     IO.ofExcept ((Promises.check published expected).mapError fun err => s!"{path}: {err}")
-  let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))

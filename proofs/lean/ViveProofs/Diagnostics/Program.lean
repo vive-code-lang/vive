@@ -43,7 +43,7 @@ def certify (files : Vive.Source.Files) (root : String) : Result (Report files r
   let translation ← Whole.certify catalog sel
   let locations ← check translation
   let original ← inspectOrigins files sel (← Result.attach src.parsed.get)
-  return ⟨input,loaded,specialized,named,resolved,catalog,rfl,sel,translation,locations.down,original.down⟩
+  return ⟨input,(src.check_eq _).symm.trans loaded,specialized,named,resolved,catalog,rfl,sel,translation,locations.down,original.down⟩
 
 theorem Report.host (c : Report files root) : lowerKeys c.input root = .ok c.specialized := by
   obtain ⟨_,instances,made⟩ := Result.bind_ok c.resolved

@@ -56,13 +56,13 @@ def certify (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) : Result (Translation files root configure) := do
   let src := FileSource.of files
   let ⟨input,loaded⟩ ← Result.attach (src.check configure)
-  return ⟨input,loaded,← select input (Selection.standalone input) (src.catalog input) root⟩
+  return ⟨input,(src.check_eq _).symm.trans loaded,← select input (Selection.standalone input) (src.catalog input) root⟩
 
 theorem Translation.replay (t : Translation files root configure) : certify files root configure = .ok t := by
   cases t with
   | mk p loaded s =>
     unfold certify
-    have checked : (FileSource.of files).check configure = .ok p := loaded
+    have checked := ((FileSource.of files).check_eq configure).trans loaded
     simp only [Result.attach_ok checked,bind,Except.bind,pure,s.replay]
     rfl
 
