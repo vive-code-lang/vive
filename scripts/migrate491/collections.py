@@ -208,7 +208,60 @@ fn {name}<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K> ! ke
     return src.stored_replacement
 
 
+def _hash_replacement(src, t, i):
+    """Fuse a physical replacement and the sole reader of its returned key."""
+    ts = src.tokens
+    call = next(j for j, x in enumerate(ts) if x.line == t.line)
+    if [x.text for x in ts[call:call + 2]] != ["call", "set_replace"]:
+        return False
+    match [x.text for x in ts[i:i + 6] if x.line == t.line]:
+        case [_, key, slot, "->", inserted, outcome]:
+            pass
+        case _:
+            return False
+    provider = dict(src.bindings["origins"]).get("set_replace_result")
+    if provider != str(src.draft / "core/std/owned_hash_set.vive"):
+        return False
+    start = next((j for j in reversed(range(call)) if ts[j].text in ("proc", "end")), call)
+    end = next((j for j in range(i, len(ts)) if ts[j].text == "end"), len(ts))
+    uses = [j for j in range(start, end) if ts[j].text == slot]
+    if ts[start].text != "proc" or len(uses) != 3 or uses[1] != i + 2:
+        return False
+    decl, _, read = uses
+    row = next(x for x in ts[start:decl + 1] if x.line == ts[decl].line)
+    if row.text != "locals" or [x.text for x in ts[decl + 1:decl + 4]] != [":", "HashSetReturned", "<"]:
+        return False
+    head = next(j for j in range(i, read + 1) if ts[j].line == ts[read].line)
+    if [x.text for x in ts[head - 2:head + 2]] != [outcome, ":", "call", "set_replace_result"]:
+        return False
+    tail = [x for x in ts[read + 1:read + 5] if x.line == ts[read].line]
+    match [x.text for x in tail]:
+        case [old, "->", displaced, refused]:
+            denied = outcome
+            body = (f"move {key} {old}\n  " if old != key else "") + f"jump {refused}"
+        case [old, "else", denied]:
+            displaced = outcome
+            body = ""
+            if old != key:
+                displaced = fresh({x.text for x in ts[start:end]}, outcome + "_displaced")
+                body = f"move {key} {old}\n  jump {denied}\n{displaced}:"
+                denied = outcome
+        case _:
+            return False
+    src.replace(ts[call].start, ts[call].start, "match ")
+    src.replace(ts[i + 2].start, ts[i + 5].end,
+                f"else {denied} with None -> {inserted} | Some {old} -> {displaced}")
+    src.replace(ts[head].start if body else src.offset(ts[head].line), tail[-1].end, body)
+    last = after_type_args(ts, decl + 3)
+    only = ts[decl - 1].text == "locals" and ts[last].line != ts[decl].line
+    src.replace(ts[decl - 1].start if only else ts[decl - 1].end, ts[last - 1].end, "")
+    src.bindings["used"] = [n for n in src.bindings["used"] if n not in ("HashSetReturned", "set_replace_result")]
+    return True
+
+
 def _replace_set(src, name, t, i):
+    if name == "set_replace" and _hash_replacement(src, t, i):
+        return
     if name == "btree_set_replace":
         row = []
         while i < len(src.tokens) and src.tokens[i].line == t.line:

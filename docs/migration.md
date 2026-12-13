@@ -109,6 +109,13 @@ If the tree refuses the insertion, `Refused` carries the offered key.
 The [draft client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/variant-results/client.vive)
 can still distinguish a refusal from an insertion.
 
+If a `proc` branches to `set_replace_result` as the sole reader of a
+local `HashSetReturned<K>`, the patch combines the two calls. The
+[hash set example](../core/bench/hash-set-replace/probe.vive) uses
+`match call` to branch on `None` for insertion and `Some` for displacement.
+On refusal, the caller keeps the offered key. If the draft used a separate
+place for that key, the refusal branch moves it there.
+
 A private lookup that lends a word returns `&word` anchored to its
 parent. The [draft vector lookup](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/resident-word-loans/candidate.vive)
 becomes `match try at(&vec, index)`. The `ok(cell)` arm copies the

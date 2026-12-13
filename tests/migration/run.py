@@ -211,6 +211,14 @@ def collection_owners(work, draft, vive):
     archived("surface/tests/resources/nominal-views", views, ("candidate.vive",))
     old = draft / "core/.lake/build/bin/surfaceCompiler"
     identity = direct / "identities.surface.vive"
+    # Insert an owner, replace it with an equal owner and drain the set.
+    archived("core/bench/hash-set-replace", work / "replace", ("probe.vive",))
+    replace = work / "replace/probe.vive"
+    replace.write_text(replace.read_text().replace("../../std/", "std/"))
+    entry = ["--entry", "set_replace_trace", "--inputs", "0", "0", "0", "5", "0", "2"]
+    assert run(old, "run", replace, *entry)["result"] == 9085418138
+    assert main(["--write", str(replace)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", replace, *entry)["result"] == 9085418138
     for file, storage, inputs, result in (
         (identity, "owned_vector", ["7"], 7),
         (vector / "application.vive", "vector_transfer", ["3", "1", "3", "false"],
