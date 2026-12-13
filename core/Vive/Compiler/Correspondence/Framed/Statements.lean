@@ -272,7 +272,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .join left right outcomes => joined site left right outcomes
   | .invoke e =>
     unless ← applyCall? e none do throw "expected a logical invocation"
-  | .operation op suffix => routed site suffix (perform site op)
+  | .operation op suffix => routed site suffix (readOperation site op)
   | .guard conditions suffix => guardList conditions suffix
   | .goto dest => Framed.goto site dest
   | .cleanup op places =>
@@ -295,9 +295,7 @@ def atom (words : Phrase) : Read Unit := do
   | .error e => throw e
   | .ok stmt =>
     if ← handleReturn ctx words first.val.toSite stmt h then return
-    if let .operation op suffix := stmt then
-      if let .edge route := suffix then
-        if ← localWindowCall? first.val.toSite op route then return
+    if let .operation op _ := stmt then
       if !op.invokes then
         if let .ok e := words.read ctx Surface.Frame.valueExpression then
           if ← applyCall? e none then return

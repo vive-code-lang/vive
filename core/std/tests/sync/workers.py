@@ -28,7 +28,8 @@ def workers(work):
     for module, *entries in [
         ("flight", "run", "vive_flight"),
         ("results", "outcomes", "vive_outcomes", "sum_byte", "vive_sum_byte", "sum_point", "vive_sum_point",
-         "snapshot_point", "vive_snapshot_point", "split_marks", "vive_split_marks"),
+         "snapshot_point", "vive_snapshot_point", "split_marks", "vive_split_marks",
+         "paint_jobs", "vive_paint_jobs"),
         ("store", "run", "vive_store"),
         ("stop", "cancel_join", "vive_cancel"),
         ("tasks", "pair", "vive_pair", "grouped", "vive_grouped"),

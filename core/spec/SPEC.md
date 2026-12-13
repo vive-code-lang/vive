@@ -2238,6 +2238,11 @@ A grant written in either arm of `parallel` asserts part of the cut derived from
 
 Slots that transfer custody must occur only once across both arms. A Source scalar value may supply several inputs only through distinct physical capture slots. Scalar and exclusive-custody actual slots must be pairwise disjoint, including within one arm; readonly certification does not waive scalar capture snapshots. The immutable incoming Bytes sharing rule below is a distinct typed exception. Materialize separate snapshots for repeated scalar names and repeated word literals, which ordinary elaboration otherwise interns into one slot.
 
+For an explicit Surface join, the caller acquires both workers’ windows
+together before dispatch. Private inputs requiring disposal get a checked
+`drop` on each edge where they remain live. A refused launch leaves all
+inputs live. A named transfer follows the worker’s declared exit mask.
+
 Each of the first four labels receives the precise combination of successful and refused worker outcomes. The fifth label receives the incoming state if dispatch cannot start. [Runnable example](examples/storage-parallel.vive) · [Overlapping captures are rejected](examples/storage-parallel-overlap.vive) · [Native worker observations](../../docs/spec/results/core-joined-workers.json)
 
 A worker may take either ordinary exit. A worker that can reach a fault or a foreign leaf lacking the concurrent-call contract is rejected. The reference machine can follow each worker in order or select the untouched launch-refusal edge with its dispatch policy. Native emission starts the right worker on a pthread, runs the left in the caller, joins the child and then selects the continuation. There is no author-visible job handle that can outlive this operation. [Worker outcomes and nested dispatch](../bench/concurrency/owned-channel/Reference.lean)

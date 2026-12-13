@@ -232,15 +232,6 @@ private def exitTags : Parse (List (String × List String)) := do
   if ← Surface.accept "," then return [left, ← payload]
   return [left]
 
-/-- Replace only granted input slots. Scalar snapshots and the closure's
-    hidden slots already carry the values read at worker preparation. -/
-private def granted (frame : CallFrame) (worker : List String) (inputs : Array NamedInput) : List String := Id.run do
-  let mut slots := worker.toArray
-  for (f,i) in frame.signature.frame.formals.zipIdx do
-    if let some x := inputs.find? (·.formal == f.name) then
-      if x.slot != x.actual then slots := slots.set! (i+1) x.slot
-  return slots.toList
-
 /-- Find the authored arm for each Core continuation independently of
     the order in which the arms appear in the source. -/
 private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parallel : Bool) : Read Unit := do
@@ -262,14 +253,8 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       let left ← workerSlots a.target.toSite a.target.text l.signature l.row
       let (b,second,r,_) ← first.preparing (matchFrame rhs none cuts)
       let right ← workerSlots b.target.toSite b.target.text r.signature r.row
-      let inputs := first.inputs ++ second.inputs
-      let (left,right) ← if inputs.any (·.bounds?.isSome) then do
-        let roles := l.signature.inputs ++ r.signature.inputs
-        let loans ← first.preparing (second.preparing (lend a.target.toSite roles inputs.toArray #[]))
-        let size := first.inputs.length
-        pure (granted l left (loans.extract 0 size), granted r right (loans.extract size loans.size))
-      else pure (left,right)
-      effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
+      let jobs ← parallelWorkers a.target.toSite ⟨left,some (first,l)⟩ ⟨right,some (second,r)⟩
+      effect site "parallel" (jobs ++ ["->"] ++ targets)
       pure ([l,r],second.untilEntry ++ first.untilEntry)
     else do
       let (_,inputs,frame,_) ← matchFrame selector (some (.branch targets[0]! targets[1]!))

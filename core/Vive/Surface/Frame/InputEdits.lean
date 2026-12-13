@@ -97,10 +97,11 @@ def targets (backing? : Option Backing) (path : String → String) (c : Callable
       out := some n :: out
   return out
 
-/-- After local, receiver and declared calls have been ruled out, the
-    visitor accounts for all edits in a scalar call's operands. -/
+/-- Once a declared target has been ruled out, a known constructor
+    can only edit through its operands. -/
 def unresolved (shapes : RecordShapes) (types : TypeNames) (t : Token) (args : Array Expr) : List (Option String) :=
-  if Id.run (shapes.numericBuiltin types (fun _ => pure false) t.text args.size) then [] else [none]
+  if (shapes.lookup? (types.resolve t.text)).isSome ||
+      Id.run (shapes.numericBuiltin types (fun _ => pure false) t.text args.size) then [] else [none]
 
 private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
     (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do
@@ -201,6 +202,17 @@ def collect {m} [Monad m] (path : String → String) (call : Token → Array Exp
 def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
   edits.toList.any fun (target,j) => i < j && target.any fun n =>
     n == place || n.startsWith (place ++ ".") || place.startsWith (n ++ ".")
+
+/-- A typed operand can update one cut while preserving a sibling cut.
+    Unresolved callees end sharing. A constructor only runs its inputs. -/
+def survivingCuts {m : Type → Type} [Monad m] {α : Type} (path : String → String)
+    (call : Token → Array Expr → m (List (Option String))) (e : Expr)
+    (cuts : Std.HashMap (String × Nat) α) : m (Std.HashMap (String × Nat) α) := do
+  if cuts.isEmpty || !mayEdit e then return cuts
+  let edits ← visit path call 1 {} e
+  if edits.isEmpty then return cuts
+  if edits.contains none then return {}
+  return cuts.filter fun k _ => !edits.changesAfter 0 k.1
 
 end InputEdits
 end Vive.Surface.Frame

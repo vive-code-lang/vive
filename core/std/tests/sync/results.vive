@@ -100,3 +100,34 @@ pub fn split_marks(edit bytes:mutbytes, cut:word):word !{spawn}
     err, ok(y) => return y
     err, err => return 0
     unstarted => return 4
+
+mobile record Paint code:u8 derive copy
+
+fn paint_left(val color:Paint, edit dst:mutbytes):word
+  unpack color code
+  dst[0] = code
+  return word(code)
+
+fn paint_right(take color:Paint, edit dst:mutbytes) -> n:word ! color
+  dst[0] = color.code
+  unpack color code
+  return word(code)
+
+fn next_code(edit color:Paint):u8
+  color.code = 2
+  return color.code
+
+pub fn paint_jobs(edit bytes:mutbytes, cut:word):word !{spawn}
+  using color := Paint(1)
+  invoke parallel paint_left(color, edit bytes[..cut], a) | paint_right(
+    Paint(next_code(edit color)?), edit bytes[cut..], b) -> both, left, right, neither, denied
+  both:
+  return a +% b
+  left:
+  return a
+  right:
+  return b
+  neither:
+  return 0
+  denied:
+  return word(color.code) +% 2

@@ -94,6 +94,12 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
     args results failure? first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
+def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
+  let frame := CallFrame.mk sig inputs outputs none
+  if !outputs.isEmpty then freshResults site sig frame.row
+  let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
+  return {frame with vacant}
+
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
@@ -101,44 +107,12 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
-    | some outputs => do
-      let frame := CallFrame.mk callee.signature row outputs none
-      if !outputs.isEmpty then freshResults site callee.signature frame.row
-      let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
-      pure {frame with vacant}
+    | some outputs => CallFrame.physical site callee.signature row outputs
   args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row})
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
   (term (c.signature.frameInput site f arg parent?)).toInput
-
-/-- The receiving signature assigns a mode to each live frame position.
-    Projected windows go directly to the callee. Vacant positions
-    already name their final destinations on the caller's success edge. -/
-private def issueResident (site : Site) (op : Operation) (args : List Surface.Frame.CallOperand)
-    (edge : Continuation) : Read Unit := do
-  let some c ← callee? (site.token op.target) | throw "missing indexed signature"
-  unless c.receiver.isNone && (op.policy matches .invoke) do throw "expected an ordinary call"
-  let fs := c.signature.frame.formals
-  let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
-  unless fs.length == xs.length do throw "indexed call arity"
-  let mut inputs := #[]
-  let mut places := []
-  for (f,arg) in fs.zip xs do
-    if let .place key := arg then places := (f.name,key) :: places
-    if !f.live then continue
-    inputs := inputs.push (c.inputAt site f arg)
-  let dest ← c.signature.successResults.mapM fun f => do
-    let some key := places.lookup f.name | throw "expected a result place"
-    if ← needsPlace key then return Destination.binding key true
-    return Destination.place (← name key)
-  if ← inputs.toList.anyM residentOperand then
-    discard <| c.resident inputs.toList (some dest) none (some edge)
-  else
-    let outputs ← (fs.filter (!·.live)).mapM fun f => do
-      let some key := places.lookup f.name | throw "expected a result place"
-      return (f.name,key)
-    issueFrame c site inputs.toList edge (some outputs)
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
@@ -230,10 +204,7 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
 
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
-  if op.invokes then
-    if op.windows?.isNone then
-      if let some args := op.selections? then return ← issueResident site op args edge
-    return ← op.invoke site target edge
+  if op.invokes then return ← op.invoke site target edge
   if target = "edit.call" then return ← op.issueEditor c site edge
   if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
   if target = "split.call" then return ← op.issuePair true c site edge
@@ -248,5 +219,70 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   op.performIn (← read) site edge
+
+private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
+  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
+
+/-- A byte member opens a full descriptor before the cut. An inline
+    array lends storage through an element grant even to a byte formal. -/
+private def grantedParent? (site : Surface.Site) (arg : Surface.Frame.CallOperand) : Read (Option Surface.Expr) := do
+  let root ← match arg with
+    | .place n | .window n .. => pure n
+    | .resident .. => return none
+  if root.contains '.' then
+    let field :: path := (root.splitOn ".").reverse | return none
+    let e := Surface.Expr.field (.name (site.token (".".intercalate path.reverse))) (site.token field)
+    if (← byteProjection? e).isSome then return some e
+  if arg matches .window .. then
+    let ty := (← nameType root).bind (← read).calls.storageType?
+    if ty.any (fun t => t.referent matches .array ..) then return some (.name (site.token root))
+  return none
+
+structure FrameInputs where
+  callee : Callee
+  inputs : List Input
+  places : Bindings
+  outputs : Bindings
+
+/-- A complete frame names vacant positions and evaluates occupied ones.
+    The ordinary, tested and joined forms use the same role mapping. -/
+def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
+    (worker := false) : Read (Option FrameInputs) := do
+  unless op.policy matches .invoke do return none
+  if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
+  let some c ← callee? (site.token op.target) | return none
+  unless c.receiver.isNone do return none
+  let some fs := c.signature.layout.slots? | return none
+  let written := op.selections?.getD (op.operands.map .place)
+  let xs ← liftM (forwarded written (fs.map fun f => .place f.name) Windows.key)
+  unless fs.length == xs.length do return none
+  let slots ← (fs.zip xs).mapM fun (f,x) => do
+    let parent? ← if f.live then grantedParent? site x else pure none
+    return (f,x,parent?)
+  let calls := (← read).calls
+  let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
+  let selected := slots.any fun (f,x,r) => r.isSome || (x matches .resident ..) ||
+    ((x matches .window ..) && localWindow calls f)
+  unless separate || selected || Windows.mayEdit xs do return none
+  let mut inputs := #[]
+  let mut outputs := #[]
+  let mut places := []
+  for (f,x,parent?) in slots do
+    if let .place key := x then places := (f.name,key) :: places
+    if f.live then inputs := inputs.push (c.inputAt site f x parent?)
+    else
+      let .place key := x | throw "expected a result place"
+      outputs := outputs.push (f.name,key)
+  return some ⟨c,inputs.toList,places,outputs.toList⟩
+
+def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  let some p ← op.frameInputs? site edge | return ← perform site op edge
+  if ← p.inputs.anyM residentOperand then
+    let dest ← p.callee.signature.successResults.mapM fun f => do
+      let some key := p.places.lookup f.name | throw "expected a result place"
+      if ← needsPlace key then return Destination.binding key true
+      return Destination.place (← name key)
+    discard <| p.callee.resident p.inputs (some dest) none (some edge)
+  else issueFrame p.callee site p.inputs edge (some p.outputs)
 
 end Vive.Compiler.Correspondence.Framed

@@ -58,6 +58,30 @@ def parallelHead : Parse (Option Site) := do
 def workerCut (target : String) (places : List String) :=
   target :: (if places.isEmpty then ["-"] else places)
 
+/-- A caller disposes of its private inputs in reverse evaluation order.
+    If launch fails, every offered transfer stays with the caller. -/
+structure WorkerRelease where
+  ok : List String := []
+  err : List String := []
+  unstarted : List String := []
+
+def WorkerRelease.prepare (c : Callable) (owners : List TemporaryOwner) : WorkerRelease :=
+  if owners.isEmpty then {} else
+  let exit := fun (fields : List Source.Formal) =>
+    let returned := TemporaryOwner.returned (Std.HashSet.ofList (fields.map (·.name)))
+    (owners.filter returned).map (·.place)
+  ⟨exit c.successResults,exit c.failureResults,owners.map (·.place)⟩
+
+/-- Grouped exits may share a destination after settling different slots. -/
+def WorkerRelease.routes {m : Type → Type} [Monad m] (left right : WorkerRelease)
+    (labels : List String) (fresh : m String) : m (List String × List ((String × List String) × String)) := do
+  if left.unstarted.isEmpty && right.unstarted.isEmpty then return (labels,[])
+  let slots := [right.ok ++ left.ok, right.err ++ left.ok, right.ok ++ left.err,
+                right.err ++ left.err, right.unstarted ++ left.unstarted]
+  let paths := labels.mapIdx fun i label => (label, slots[i]?.getD [])
+  let tails ← ((paths.filter (!·.2.isEmpty)).eraseDups).mapM fun p => do pure (p,← fresh)
+  return (paths.map (fun p => (tails.lookup p).getD p.1),tails)
+
 structure CallHead where
   start : Token
   policy : CallPrefix
@@ -134,8 +158,8 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
     let fields ← (records.fields value (some tag)).toOption
     return fields.map fun (_,t) => records.caseType value shared t
 
-/-- Snapshot scalar reads and private copies. An extra aggregate copy
-    remains after the join, so it must be safe to forget. -/
+/-- Copies made at dispatch can be forgotten. Private worker inputs
+    that need explicit disposal are captured with their cleanup earlier. -/
 def CallMode.workerCopy? (mode : CallMode) (calls : Callables) (shapes : RecordShapes)
     (ty : String) : Option String := do
   guard (mode == .read || mode == .value)

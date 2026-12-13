@@ -200,15 +200,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     return ← resolve (".".intercalate (n.text :: fields))
   eval.input a (some ((← get).shapes.inputType a f hint)) hint
 
-/-- Private copies stay with the caller on either exit. A computed
-    transfer needs cleanup only until entry or if returned on refusal. -/
-private structure TemporaryOwner where
-  formal : String
-  site : Site
-  place : String
-  retained : Bool
-
-private def TemporaryOwner.protect (owner : TemporaryOwner) : Compile Unit :=
+private def protect (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site ["drop",owner.place] owner.retained
 
 /-- Issue siblings together. Core can prove that two call windows are
@@ -345,7 +337,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       names := names.insert f.name name
       windows := windows.insert f.name (lo,n)
       continue
-    if mayEdit a then saved := {}
+    if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
     let prior ← get
     let before := if f.byValue && !hint.any prior.isScalar then some prior.types else none
@@ -362,7 +354,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         | some ty => pure (ty == "word")
         | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
     let mut snap? := none
-    if mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
+    if captures?.isSome && before.any (·.contains v) then
+      let s ← get
+      snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
+    if snap?.isNone && mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
       if let some ty ← placeType v then
         if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
           let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
@@ -382,7 +377,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let s ← get
       unless (← placeType value).any (s.calls.canForget s.shapes) do
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
-        owner.protect
+        protect owner
         owners := owners.push owner
   -- A later operand can edit the parent. Open the loans after it finishes.
   for (_,formal,ty) in views.windows do
@@ -509,15 +504,35 @@ def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := fal
   let args := frameArguments p.callee.frame.formals p.names (if deferWindows then {} else p.windows)
   Frame.workerFrame t.toSite t.text p.callee args
 
-/-- Both workers finish evaluating their operands before any window is lent.
-    A refused grant still follows the caller's active refusal handler. -/
-def parallelWorkers (t : Token) (left right : PreparedCall) (a b : WorkerFrame) : Compile (List String) := do
-  if left.windows.isEmpty && right.windows.isEmpty then return workerWords a ++ "|" :: workerWords b
-  let size := a.2.length
-  let places ← lendArguments t (a.2 ++ b.2) fun i f =>
+/-- Only visible roles can contribute a loan to the combined frame. -/
+inductive WorkerOperands where
+  | declared (frame : WorkerFrame) (windows : Extents)
+  | raw (words : List String)
+
+private def WorkerOperands.slots : WorkerOperands → List (Source.Formal × String)
+  | .declared frame _ => frame.2
+  | .raw _ => []
+
+private def WorkerOperands.windows : WorkerOperands → Extents
+  | .declared _ windows => windows
+  | .raw _ => {}
+
+private def WorkerOperands.words (worker : WorkerOperands) (places? : Option (List String) := none) :=
+  match worker with
+  | .declared frame _ => places?.elim (workerWords frame) (workerCut frame.1)
+  | .raw words => words
+
+def PreparedCall.worker (p : PreparedCall) (t : Token) : Compile WorkerOperands := do
+  return .declared (← p.workerFrame t true) p.windows
+
+/-- Acquire disjoint windows only after both workers finish evaluating inputs. -/
+def parallelWorkers (t : Token) (left right : WorkerOperands) : Compile (List String) := do
+  if left.windows.isEmpty && right.windows.isEmpty then return left.words ++ "|" :: right.words
+  let size := left.slots.length
+  let places ← lendArguments t (left.slots ++ right.slots) fun i f =>
     (if i < size then left.windows else right.windows)[f.name]?
-  let lhs := workerCut a.1 (places.extract 0 size).toList
-  let rhs := workerCut b.1 (places.extract size places.size).toList
+  let lhs := left.words (some (places.extract 0 size).toList)
+  let rhs := right.words (some (places.extract size places.size).toList)
   return lhs ++ "|" :: rhs
 
 /-- A returned take is already in the original input slot. -/
@@ -530,27 +545,11 @@ def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit 
 
 private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
     (failure : Std.HashSet String) : Compile Unit := do
-  let returned := fun (owner : TemporaryOwner) => owner.retained || failure.contains owner.formal
+  let returned := TemporaryOwner.returned failure
   unless owners.all returned do
     modify fun s => {s with closing := enclosing}
     for owner in owners do
-      if returned owner then owner.protect
-
-/-- A test observes the callee's exits. Before the test, propagation
-    still unwinds every input that has already been evaluated. -/
-def branchInputs (site : Site) (enclosing : List Close) (enter : String → String → Compile Unit)
-    (yes no : String) : Compile Unit := do
-  let keep := (enclosing.head?.map (·.id)).getD 0
-  if keep == (← get).mark then return ← enter yes no
-  let refused ← recoveryTarget ⟨no,keep⟩
-  if ((← get).closing.takeWhile (·.id != keep)).any (·.onSuccess) then
-    let ready ← freshLabel
-    enter ready refused
-    mark site ready
-    closeTo keep
-    jump site yes
-  else enter yes refused
-  modify fun s => {s with closing := enclosing}
+      if returned owner then protect owner
 
 def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
@@ -595,9 +594,14 @@ private def operandProjection? (target : Token) (arg : CallOperand) : Compile (O
   if (← byteProjection? expr).isSome then return some (name,expr)
   return none
 
+/-- Opaque physical roles stay in order until Core expands them. -/
+private inductive BoundFrame where
+  | places (args : List String)
+  | prepared (callee : Callable) (formals : List Source.Formal) (inputs : SuppliedInputs)
+
 /-- An opaque or grouped Core frame has no expanded input roles.
     Its operands are places and optional window coordinates. -/
-private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : List FrameActual) : Compile CallArguments := do
+private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : List FrameActual) : Compile BoundFrame := do
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
   let mut saved : WindowCaptures := {}
   let mut actuals := #[]
@@ -613,7 +617,8 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
-def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option CallLayout) : Compile CallArguments := do
+private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
+    (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do
   let written ← syntaxP (scopedCallOperands (← get).operand)
   let some ⟨c, some formals⟩ := known | do
     if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then
@@ -621,10 +626,10 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option C
     return ← Observe.group (eval.opaqueFrame target written)
   let args ← frameResidents target written c formals (← get).inputViews
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  let separate := (← peek).text != "?" || !c.retainsOnRefusal
-  let capture := !projections.isEmpty || args.any fun a => match a.value with
+  let separate := cuts?.isNone && ((← peek).text != "?" || !c.retainsOnRefusal)
+  let capture := (cuts?.isSome && formals.any (·.byValue)) || !projections.isEmpty || args.any fun a => match a.value with
     | .place _ => false
-    | .window .. => separate || a.value.edits != 0
+    | .window .. => cuts?.isSome || separate || a.value.edits != 0
     | .resident .. => true
   if capture || args.any (·.mode?.isSome) then
     unless args.length == formals.length do problem target "supply every frame position for this call"
@@ -644,17 +649,72 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option C
     else
       let .place n := arg | problem target s!"{f.name} requires a vacant place"
       outputs := outputs.push (f.name,n)
-  let enclosing := (← get).closing
-  let ⟨places,windows,residents,owners,_⟩ ← eval.captureInputs target c inputs {} separate true
-  unless owners.isEmpty do entered enclosing owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
-  let names := outputs.foldl (fun m (k,v) => m.insert k v) places
-  let actuals := frameArguments formals names windows
-  if residents.rows.isEmpty then return .places actuals
-  let dests := c.successResults.map fun f => Destination.place (names.get! f.name)
-  let c ← inferResultStorage residents target c names (some dests.toArray) none
-  declareCallOutputs target c formals actuals
-  let bound ← actuals.mapM resolveArgument
-  return .editor (← residents.operation target c bound)
+  let p ← eval.captureInputs target c inputs {} separate true cuts?
+  let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
+  return .prepared c formals {p with names}
+
+private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : CallPrefix)
+    (known : Option CallLayout) : Compile Operation := do
+  let site := target.toSite
+  let op (args : List String) : Compile (List String) := do
+    let raw ← callPlaces target known args
+    let places ← raw.mapM resolveArgument
+    match policy.opcode raw with
+    | .ok kind => return kind :: target.text :: "with" :: places
+    | .error why => problem target why
+  match ← eval.boundFrame target known with
+  | .places args => return .single site (← op args)
+  | .prepared c formals p =>
+    let actuals := frameArguments formals p.names p.windows
+    let words ← if p.residents.rows.isEmpty then op actuals else do
+      if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
+      let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
+      let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none
+      declareCallOutputs target layout formals actuals
+      p.residents.operation target layout (← actuals.mapM resolveArgument)
+    if p.owners.isEmpty then return .single site words
+    let enclosing := (← get).closing.drop p.owners.size
+    entered enclosing p.owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
+    return .single site words (some enclosing)
+
+private def callLayout (site : Site) (name : String) : Compile (Token × Option CallLayout) := do
+  let t := site.token name
+  return (t,(← lookupCall t).map Callable.layout)
+
+private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
+    Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
+  let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
+  let (t,c) ← callLayout start.toSite (← callAt name)
+  let places (args : List String) : Compile (List String) := do
+    (← callPlaces t c args).mapM resolveArgument
+  match ← eval.boundFrame t c (some cuts) with
+  | .places args =>
+    let row ← places args
+    if let some ⟨f,some slots⟩ := c then
+      if slots.length == row.length then
+        return (.declared (← Frame.workerFrame t.toSite t.text f row) {},{},cuts)
+    return (.raw (workerCut t.text row),{},cuts)
+  | .prepared f fields p =>
+    unless p.residents.rows.isEmpty do problem t "an indexed edit requires an ordinary call"
+    let row ← places (frameArguments fields p.names {})
+    let frame ← Frame.workerFrame t.toSite t.text f row
+    return (.declared frame p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
+
+def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
+  if let some site ← syntaxP parallelHead then
+    let enclosing := (← get).closing
+    let (a,left,cuts) ← eval.frameWorker {}
+    expect "|"
+    let (b,right,_) ← eval.frameWorker cuts
+    let jobs ← parallelWorkers (site.token "parallel") a b
+    modify fun s => {s with closing := enclosing}
+    return .joined site jobs left right
+  let ⟨start,policy,name⟩ ← syntaxP CallHead.read
+  let target ← callAt name
+  if policy matches .primitive then
+    return .single start.toSite (← primitiveOperation start target)
+  let (t,c) ← callLayout start.toSite target
+  eval.invocation t policy c
 
 end Expressions
 

@@ -5,57 +5,6 @@ import Vive.Compiler.Correspondence.Framed.Values
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
-private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
-  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
-
-/-- A byte member opens a full descriptor before the cut. An inline
-    array lends storage through an element grant even to a byte formal. -/
-private def grantedParent? (site : Surface.Site) (arg : Surface.Frame.CallOperand) : Read (Option Expr) := do
-  let root ← match arg with
-    | .place n | .window n .. => pure n
-    | .resident .. => return none
-  if root.contains '.' then
-    let field :: path := (root.splitOn ".").reverse | return none
-    let e := Expr.field (.name (site.token (".".intercalate path.reverse))) (site.token field)
-    if (← byteProjection? e).isSome then return some e
-  if arg matches .window .. then
-    let ty := (← nameType root).bind (← read).calls.storageType?
-    if ty.any (fun t => t.referent matches .array ..) then return some (.name (site.token root))
-  return none
-
-/-- The caller names vacant positions as well as inputs. -/
-private def positionalWindow (site : Surface.Site) (op : Operation) (args : List Surface.Frame.CallOperand)
-    (edge : Core.Check.Continuation) : Read Bool := do
-  let some c ← callee? (site.token op.target) | return false
-  let fs := c.signature.frame.formals
-  unless c.receiver.isNone do return false
-  let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
-  let calls := (← read).calls
-  unless fs.length == xs.length do return false
-  let slots ← (fs.zip xs).mapM fun (f,x) => do
-    let parent? ← if f.live then grantedParent? site x else pure none
-    return (f,x,parent?)
-  let separate := !(edge matches .propagate) || !c.signature.retainsOnRefusal
-  unless separate || Windows.mayEdit xs || slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
-  let mut inputs := #[]
-  let mut outputs := #[]
-  for (f,x,parent?) in slots do
-    if f.live then inputs := inputs.push (c.inputAt site f x parent?)
-    else
-      let .place key := x | throw "expected a result place"
-      outputs := outputs.push (f.name,key)
-  issueFrame c site inputs.toList edge (some outputs.toList)
-  return true
-
-/-- A clipped slice or typed view gives the worker a locally opened
-    descriptor. Its supplied coordinates and grant belong to the
-    positional invocation, including when the caller tests its exit. -/
-def localWindowCall? (site : Surface.Site) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
-  unless op.policy matches .invoke do return false
-  let fields := op.selections?.isNone && op.operands.any (fun key => key != ".." && key.contains '.')
-  let some written := op.windows? <|> (if fields then some (op.operands.map .place) else none) | return false
-  positionalWindow site op written edge
-
 private def logicalBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
   let .ok (.call t xs) := tokens.read ctx Surface.Frame.valueExpression | return false
   let some c ← callee? t xs[0]? | return false
@@ -80,8 +29,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
       if ← logicalBranch? ctx tail (.branch accepted refused) then return
       match ← liftM (Statement.parse ctx tail) with
       | .operation op (.edge .next) =>
-        if ← localWindowCall? t.val.toSite op (.branch accepted refused) then return
-        return ← perform t.val.toSite op (.branch accepted refused)
+        return ← readOperation t.val.toSite op (.branch accepted refused)
       | .join left right (.group (.edge .next)) =>
         return ← joined t.val.toSite left right (.group (.edge (.branch accepted refused)))
       | _ => throw "expected a tested operation"

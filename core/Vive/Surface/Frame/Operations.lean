@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Forwarding
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.OperationSyntax
 
 /-! Elaborate physical calls, worker launches and primitive operations.
@@ -64,7 +64,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
-private def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
+def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     (store : Option String := none) : Compile (List String) := do
   let named := args.contains ".."
   let some ⟨c,slots?⟩ := known
@@ -83,10 +83,6 @@ private def callPlaces (start : Token) (known : Option CallLayout) (args : List 
       promoteInteger start.toSite (← resolve x) ty d
   declareCallOutputs start callee fields actuals
   return values
-
-inductive CallArguments where
-  | places (args : List String)
-  | editor (operation : List String)
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args then
@@ -153,44 +149,87 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
 
 def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
 
-private def invocation (target : Token) (known : Option CallLayout) (policy : CallPrefix)
-    (worker : Bool) (binding : CallArguments) : Compile (List String) := do
-  match binding with
-  | .editor operation =>
-    if worker || (policy matches .isolated | .permit _) then
-      problem target "an indexed edit requires an ordinary call"
-    return operation
-  | .places args =>
-    let raw ← callPlaces target known args
-    let places ← raw.mapM resolveArgument
-    if worker then
-      if let some ⟨c,some slots⟩ := known then
-        if slots.length == places.length then
-          return workerWords (← workerFrame target.toSite target.text c places)
-      return workerCut target.text places
-    match policy.opcode raw with
-    | .ok kind => return kind :: target.text :: "with" :: places
-    | .error why => problem target why
+def primitiveOperation (start : Token) (op : String) : Compile (List String) := do
+  if op == "call" || op.startsWith "call." then
+    problem start "use 'invoke' for a physical call"
+  let raw ← primitiveOperands start op (← arguments)
+  let hasScope := !(← get).logical.qualifier.isEmpty
+  let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
+  let words ← resolveOperands words
+  if op == "tabulate" then return words.map (← get).codes.extent
+  return words
 
-def operationHead (callArgs : Token → Option CallLayout → Compile CallArguments) : Compile (Site × List String) := do
-  let one : Bool → Compile (Site × List String) := fun worker => do
-    let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
-    let op ← callAt target
-    unless policy matches .primitive do
-      let t := start.toSite.token op
-      let c := (← lookupCall t).map Callable.layout
-      let args ← callArgs t c
-      return (start.toSite, ← invocation t c policy worker args)
-    if op == "call" || op.startsWith "call." then
-      problem start "use 'invoke' for a physical call"
-    let raw ← primitiveOperands start op (← arguments)
-    let hasScope := !(← get).logical.qualifier.isEmpty
-    let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
-    return (start.toSite, ← resolveOperands words)
-  let some site ← syntaxP parallelHead | one false
-  let (_,left) ← one true
-  expect "|"
-  let (_,right) ← one true
-  return (site,"parallel" :: left ++ ["|"] ++ right)
+open Expressions (mark jump)
+
+inductive Operation where
+  | single (site : Site) (words : List String) (enclosing? : Option (List Close) := none)
+  | joined (site : Site) (jobs : List String) (left right : WorkerRelease)
+
+/-- A test observes the callee's exits. Before the test, propagation
+    still unwinds every input that has already been evaluated. -/
+def branchInputs (site : Site) (enclosing : List Close) (enter : String → String → Compile Unit)
+    (yes no : String) : Compile Unit := do
+  let keep := (enclosing.head?.map (·.id)).getD 0
+  if keep == (← get).mark then return ← enter yes no
+  let refused ← recoveryTarget ⟨no,keep⟩
+  if ((← get).closing.takeWhile (·.id != keep)).any (·.onSuccess) then
+    let ready ← freshLabel
+    enter ready refused
+    mark site ready
+    closeTo keep
+    jump site yes
+  else enter yes refused
+  modify fun s => {s with closing := enclosing}
+
+def Operation.site : Operation → Site
+  | .single site .. | .joined site .. => site
+
+def Operation.refusal (op : Operation) (label : String) : Compile String :=
+  match op with
+  | .single _ _ (some enclosing) => recoveryTarget ⟨label,(enclosing.head?.map (·.id)).getD 0⟩
+  | _ => pure label
+
+private def emitJoin (site : Site) (jobs : List String) (left right : WorkerRelease)
+    (targets : List String) : Compile Unit := do
+  let (labels,tails) ← left.routes right targets freshLabel
+  emit site ("parallel" :: jobs ++ "->" :: labels)
+  for ((target,slots),label) in tails do
+    mark site label
+    for slot in slots do emit site ["drop",slot]
+    jump site target
+
+def Operation.branch (op : Operation) (yes no : String) : Compile Unit :=
+  match op with
+  | .single site words none => emitBranch site words yes no
+  | .single site words (some enclosing) => branchInputs site enclosing (emitBranch site words) yes no
+  | .joined site jobs left right => emitJoin site jobs left right [yes,no,no,no,no]
+
+def Operation.dispatch (op : Operation) (suffix : List String) : Compile Unit := do
+  match op with
+  | .single site words none => emit site (words ++ suffix)
+  | .single site words (some enclosing) =>
+    match suffix with
+    | ["->",yes,no] => op.branch yes no
+    | ["->",both] => op.branch both both
+    | _ =>
+      emit site (words ++ suffix)
+      closeTo ((enclosing.head?.map (·.id)).getD 0)
+      modify fun s => {s with closing := enclosing}
+  | .joined site jobs left right =>
+    match suffix with
+    | ["?"] =>
+      let yes ← freshLabel
+      let no ← freshLabel
+      op.branch yes no
+      mark site no
+      emitFailure site
+      mark site yes
+    | ["else",no] =>
+      let yes ← freshLabel
+      op.branch yes no
+      mark site yes
+    | ["->",yes,no] => op.branch yes no
+    | "->" :: labels => emitJoin site jobs left right labels
+    | _ => emit site ("parallel" :: jobs ++ suffix)
 
 end Vive.Surface.Frame

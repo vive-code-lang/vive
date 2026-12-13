@@ -14,14 +14,14 @@ namespace Vive.Surface.Frame
 open Expressions (mark jump)
 open Statements
 
-private def continuation (keep : Nat) : Compile (List String) := do
+private def continuation (op : Operation) : Compile (List String) := do
   if ← accept "?" then return ["?"]
   if ← accept "or" then
     let site ← peek
     expect "retry"
     let some target := (← get).retryLabel | problem site "retry target outside a retry block"
     return ["else",← recoveryTarget target]
-  if ← accept "else" then return ["else",← recoveryTarget ⟨(← name).text,keep⟩]
+  if ← accept "else" then return ["else",← op.refusal (← name).text]
   if ← accept "->" then
     let mut labels := #[(← name).text]
     while ← accept "," do labels := labels.push (← name).text
@@ -43,42 +43,19 @@ private def readCleanup (t : Token) : Compile Unit := do
   cleanupPlaces t.toSite t.text places.toList
 
 private def operation : Compile Unit := do
-  let enclosing := (← get).closing
-  let keep := (← get).mark
-  let (site,words) ← operationHead callOperands
-  let codes := (← get).codes
-  let words := if words.head? == some "tabulate" then words.map codes.extent else words
-  if let op :: places := words then
-    if ["drop","clear"].contains op && places.length > 1 then
-      return ← cleanupPlaces site op places
-  let branch := Expressions.branchInputs site enclosing (emitBranch site words)
+  let op ← Expressions.evaluator.operationHead
+  if let .single site (name :: places) none := op then
+    if ["drop","clear"].contains name && places.length > 1 then
+      return ← cleanupPlaces site name places
   if ← accept "either" then
     expect ";"
     let next ← freshLabel
-    branch next next
-    mark site next
+    op.branch next next
+    mark op.site next
   else
-    let suffix ← continuation keep
+    let suffix ← continuation op
     expect ";"
-    match words.head?, suffix with
-    | some "parallel", ["?"] =>
-      let yes ← freshLabel
-      let no ← freshLabel
-      emitBranch site words yes no
-      mark site no
-      emitFailure site
-      mark site yes
-    | some "parallel", ["else",no] =>
-      let yes ← freshLabel
-      emitBranch site words yes no
-      mark site yes
-    | _, ["->",yes,no] => branch yes no
-    | _, ["->",both] =>
-      if keep == (← get).mark then emit site (words ++ suffix) else branch both both
-    | _, _ => emit site (words ++ suffix)
-    if keep != (← get).mark then
-      closeTo keep
-      modify fun s => {s with closing := enclosing}
+    op.dispatch suffix
 
 private def installRecovery (label : String) : Compile Unit :=
   modify fun s => {s with recoveryLabel := some ⟨label,s.mark⟩}

@@ -126,6 +126,17 @@ def compoundOperand (e : Expr) :=
   | .name .. | .literal .. | .index .. | .window .. => false
   | _ => true
 
+/-- Private copies stay with the caller on either exit. A computed
+    transfer needs cleanup only until entry or if returned on refusal. -/
+structure TemporaryOwner where
+  formal : String
+  site : Site
+  place : String
+  retained : Bool
+
+def TemporaryOwner.returned (fields : Std.HashSet String) (o : TemporaryOwner) :=
+  o.retained || fields.contains o.formal
+
 structure FrameActual where
   mode? : Option Token
   value : CallOperand

@@ -236,7 +236,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   arg.readAs (some (← temporary ty))
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
-    (arg : Input) (hint : Option String) (later : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
+    (arg : Input) (hint : Option String) (later worker : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
     let ready ← checkpoint arg.term.site
@@ -268,7 +268,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let capture ← if later && (generic || aggregate) then
       pure ((← liftM changes.get).changesAfter i value)
     else pure false
-  if copy || capture then
+  let retained := worker && aggregate && scope.types.contains value && !actual.any ((← read).calls.canForget scope.shapes)
+  if copy || capture || retained then
     let start := (← get).program.commands.size
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
@@ -276,7 +277,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let held ← hold arg.term value later
   finish held.saved trace (some held)
 
-private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later : Bool)
+private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let selected := arg.window?.bind (fun w => Surface.Frame.Callables.selectedWindow? w.parent)
@@ -307,7 +308,8 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     else pure w
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
-  let next := if mayWrite arg.term then {saved with slots := {}} else saved
+  let slots ← InputEdits.survivingCuts scope.names.place (editedOperands none) arg.term saved.slots
+  let next := {saved with slots}
   if let some (owner,_) ← byteProjection? e then
     -- A projection after a cut computes a local descriptor. Follow
     -- that value from the completed opening to this argument slot.
@@ -321,7 +323,7 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first scope c f arg hint later changes i
+  let (v,seen) ← argument first scope c f arg hint later worker changes i
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)
@@ -333,10 +335,11 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
   modify fun s => {s with scope.rescue.closing := steps}
 
-private def keepInput (site : Surface.Site) (place : String) (retained : Bool) : Read Unit :=
-  modify fun s =>
-    let id := s.lastClose + 1
-    {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],retained,site⟩}
+private def keepInput (o : Surface.Frame.TemporaryOwner) : Read Surface.Frame.Close := do
+  let id := (← get).lastClose + 1
+  let step : Surface.Frame.Close := ⟨id,["drop",o.place],o.retained,o.site⟩
+  modify fun s => {s with lastClose := id, scope.rescue := s.scope.rescue.enter step}
+  return step
 
 private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read α := do
   let outer := (← get).scope.rescue.closing
@@ -348,7 +351,7 @@ private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read
 /-- Until both workers enter, failure of a sibling operand still has to
     dispose of the computed inputs of the first worker. -/
 def Arguments.preparing (args : Arguments) (op : Read α) : Read α := do
-  if args.untilEntry.isEmpty then return ← op
+  if args.owners.isEmpty then return ← op
   withClosing (args.untilEntry ++ (← get).scope.rescue.closing) op
 
 def releaseInputs (steps : List Surface.Frame.Close) (unstarted := false) : Read Unit := do
@@ -544,13 +547,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next) ← parameter scope c.signature f arg hint later changes actual.size held
+      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome changes actual.size held
       let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
       let retained := saved || (f.byValue && !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (c.signature.mode f == .take && Surface.Frame.computedInput arg.term) then
         unless (← typeOf v.actual).any ((← read).calls.canForget scope.shapes) do
-          keepInput arg.term.site v.actual retained
-          owners := owners.push (if retained then none else some f.name,arg.term.site,v.actual)
+          let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
+          owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then
         views := views.add (← read).calls c.signature f (← get).types v.actual actual.size
       actual := actual.push v
@@ -577,14 +580,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         effect site "drop" [loan]
       actual ← lend site fields actual residents
     consumes held.reads.toList
-    let untilEntry := (← get).scope.rescue.closing.take owners.size
     let mut onRefusal := none
     if !owners.isEmpty then
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
-      unless owners.all (fun o => o.1.all restored.contains) do
+      unless owners.all (fun o => o.1.returned restored) do
         closing outer
-        for (f,site,place) in owners do
-          if f.all restored.contains then keepInput site place f.isNone
+        for (o,_) in owners do
+          if o.returned restored then discard <| keepInput o
       onRefusal := some (← get).scope.rescue.closing
       closing outer
     let inputs := actual.toList
@@ -597,7 +599,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
       let args : Arguments := ⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,
-        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,untilEntry⟩
+        inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList⟩
       return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,{slots := held.slots})
     else throw s!"input arity of '{c.target.text}'"
 

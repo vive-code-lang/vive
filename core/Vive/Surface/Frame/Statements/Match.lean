@@ -216,11 +216,11 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
   let order := if parallel then #["ok, ok","ok, err","err, ok","err, err","unstarted"] else #["ok","err"]
   let targets ← order.mapM fun _ => freshLabel
   let right? ← if parallel then do
-      let a ← left.workerFrame t true
+      let a ← left.worker t
       expect "|"
       let (u,right) ← matchedCall (some left.captures)
-      let b ← right.workerFrame u true
-      let jobs ← Expressions.parallelWorkers t left right a b
+      let b ← right.worker u
+      let jobs ← Expressions.parallelWorkers t a b
       emit site ("parallel" :: jobs ++ ["->"] ++ targets.toList)
       pure (some right)
     else do

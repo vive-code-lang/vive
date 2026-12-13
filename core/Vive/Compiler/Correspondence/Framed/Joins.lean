@@ -44,17 +44,62 @@ def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
   let (name,slots) ← workerFrame site target sig places
   return workerCut name (slots.map Prod.snd)
 
-private def worker (site : Site) (op : Operation) : Read (List String) := do
+structure WorkerOperands where
+  words : List String
+  bindings? : Option (Arguments × CallFrame) := none
+
+private def WorkerOperands.preparing (w : WorkerOperands) (op : Read α) : Read α :=
+  w.bindings?.elim op (fun (args,_) => args.preparing op)
+
+private def WorkerOperands.roles (w : WorkerOperands) :=
+  w.bindings?.elim [] (·.2.signature.inputs)
+
+private def WorkerOperands.inputs (w : WorkerOperands) :=
+  w.bindings?.elim [] (·.1.inputs)
+
+/-- Replace only granted input slots. Scalar snapshots and hidden closure
+    slots already carry the values read at worker preparation. -/
+private def WorkerOperands.granted (w : WorkerOperands) (inputs : Array NamedInput) : List String := Id.run do
+  let some (_,frame) := w.bindings? | return w.words
+  let mut slots := w.words.toArray
+  for (f,i) in frame.signature.frame.formals.zipIdx do
+    if let some x := inputs.find? (·.formal == f.name) then
+      if x.slot != x.actual then slots := slots.set! (i+1) x.slot
+  return slots.toList
+
+def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List String) := do
+  let inputs := left.inputs ++ right.inputs
+  unless inputs.any (·.bounds?.isSome) do return left.words ++ "|" :: right.words
+  let roles := left.roles ++ right.roles
+  let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[]))
+  let size := left.inputs.length
+  return left.granted (loans.extract 0 size) ++ "|" :: right.granted (loans.extract size loans.size)
+
+private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRelease :=
+  w.bindings?.elim {} fun (args,frame) => .prepare frame.signature (args.owners.map Prod.fst)
+
+private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
+    Read (WorkerOperands × Windows.Saved) := do
+  if let some p ← op.frameInputs? site .next true then
+    let (args,next) ← p.callee.taskInputs p.inputs cuts
+    let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
+    let words ← workerSlots site p.callee.target.text frame.signature frame.row
+    return (⟨words,some (args,frame)⟩,next)
   let target := resolveTarget (← read) op.target
   let args ← actuals site op target
-  let some sig := args.signature | return workerCut target args.places
-  workerSlots site target sig args.places
+  return (⟨workerCut target args.places,none⟩,cuts)
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
-  let left ← worker site lhs
-  let right ← worker site rhs
-  let args := left ++ "|" :: right
-  let call := fun labels => effect site "parallel" (args ++ "->" :: labels)
+  let (left,cuts) ← worker site lhs {}
+  let (right,_) ← left.preparing (worker site rhs cuts)
+  let args ← parallelWorkers site left right
+  let call := fun targets => do
+    let (labels,tails) ← left.release.routes right.release targets label
+    effect site "parallel" (args ++ "->" :: labels)
+    for ((target,slots),at_) in tails do
+      mark site at_
+      for slot in slots do effect site "drop" [slot]
+      goto site target
   match exit with
   | .distinct labels => call labels
   | .group edge =>
@@ -72,6 +117,7 @@ def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := 
         mark site no
         decline site
         mark site yes
+      | .target both => call (outcomes both both)
       | other => effect site "parallel" args other
 
 end Vive.Compiler.Correspondence.Framed

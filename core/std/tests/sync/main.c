@@ -51,9 +51,12 @@ int main(int argc, char **argv) {
     assert(vive_grouped(1, 1, &n) && n == 304);
     assert(vive_grouped(4, 0, &n) && n == 285);
     assert(vive_grouped(4, 1, &n) && n == 304);
+    uint8_t paint[4] = {0};
+    assert(!vive_paint_jobs(paint, 4, 5, &n) && !paint[0] && !paint[2]);
     uint8_t marks[4] = {0};
     assert(!vive_split_marks(marks, 4, 5, &n) && !marks[0] && !marks[2]);
 #ifdef REFUSE_LAUNCH
+    assert(vive_paint_jobs(paint, 4, 2, &n) && n == 4 && !paint[0] && !paint[2]);
     assert(vive_split_marks(marks, 4, 2, &n) && n == 4 && !marks[0] && !marks[2]);
     start_one = true;
     assert(vive_grouped(4, 0, &n) && n == 285 && !start_one);
@@ -68,6 +71,10 @@ int main(int argc, char **argv) {
 #else
     assert(vive_store(3, 1000, &n) && n == 8000);
     assert(vive_snapshot_point(4, &n) && n == 410);
+    assert(vive_paint_jobs(paint, 4, 2, &n) && n == 3 && paint[0] == 1 && paint[2] == 2);
+    assert(vive_paint_jobs(paint, 4, 0, &n) && n == 2 && paint[0] == 2);
+    assert(vive_paint_jobs(paint, 4, 4, &n) && n == 1 && paint[0] == 1);
+    assert(vive_paint_jobs(paint, 0, 0, &n) && n == 0);
     assert(vive_split_marks(marks, 4, 2, &n) && n == 3 && marks[0] == 1 && marks[2] == 2);
     assert(vive_split_marks(marks, 4, 0, &n) && n == 2 && marks[0] == 2);
     assert(vive_outcomes(0, 0, &n) && n == 39);
