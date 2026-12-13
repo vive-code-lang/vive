@@ -572,15 +572,15 @@ fn first<T>(a b:T):T => a
 pub fn caller(high:u16) -> inferred explicit fraction:word
   row := [first(u8(255), high)?, 0]
   value := first(first<u16>(u16(255), u8(7))?, 0)?
+  lo := first(first(u8(255), u16(7))?, 0)?
+  hi := first(first(u16(65535), u8(7))?, 0)?
   sample := first(pick(high, 1)?, f32(2))?
+  guard lo +% 1 == 256 && hi +% 1 == 0
   return word(row[0] +% 1), word(value +% 1), sample.bits
 """
         fn = self.export(source, [c.c_uint16])
         assert observe(fn, 7) == (256, 256, 0x3f800000)
         self.check_framed()
-        for args in ("u16(255), u8(7)", "u8(7), u16(255)"):
-            self.source.write_text(source.replace("first<u16>(u16(255), u8(7))", f"first({args})"))
-            self.assert_rejected([VIVE, "check", self.source], "u16", "u8", "type argument")
 
     def test_negative_literal_sets_the_default_integer_type(self):
         fn = self.export("""record Pair<T> a b:T derive copy forget
