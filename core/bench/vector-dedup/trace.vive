@@ -1,6 +1,7 @@
-import ../../std/dedup.vive
+import std.dedup (vector_dedup)
+import std.owned_vector (Vector)
 
-proc dedup_owners in input:bytes result?:word ok input result err input
+pub proc dedup_owners(input:bytes, result?:word) ok input result err input
   locals vec:Vector<owner> data:owner rank:word tail:word i:word n:word h:word
   bytes.len n input
   buffer.init vec n else refused
@@ -35,7 +36,7 @@ refused:
   return err
 end
 
-proc dedup_words in input:bytes result?:word ok input result err input
+pub proc dedup_words(input:bytes, result?:word) ok input result err input
   locals vec:Vector<word> rank:word i:word n:word h:word
   bytes.len n input
   buffer.init vec n else refused

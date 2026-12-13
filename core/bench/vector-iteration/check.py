@@ -92,14 +92,14 @@ def cases(raw):
 
 
 def rejections(tmp):
-    prefix = f'import {os.path.relpath(CORE / "std/vector_into_iter.vive", tmp)}\n'
+    prefix = "import std.vector_into_iter (VectorIntoIter)\n"
     programs = [
-        ("loan", "proc bad in c:compact<word> ok = err =\n  locals view:ref<word> item:word\n"
+        ("loan", "pub proc bad(c:compact<word>) ok = err =\n  locals view:ref<word> item:word\n"
          "  compact.last view c else absent\n  compact.next_back c item else absent\n"
          "  drop view\n  return ok\nabsent:\n  return err\nend", "live read span or reference"),
-        ("occupied", "proc bad in c:compact<owner> item:owner ok = err =\n"
+        ("occupied", "pub proc bad(c:compact<owner>, item:owner) ok = err =\n"
          "  compact.next_back c item else absent\n  return ok\nabsent:\n  return err\nend", "vacant"),
-        ("pending", "resource Pending data:owner\nproc bad in iter:VectorIntoIter<Pending> ok - err -\n"
+        ("pending", "resource Pending data:owner\npub proc bad(iter:VectorIntoIter<Pending>) ok - err -\n"
          "  drop iter\n  return ok\nend", "no implicit disposer"),
     ]
     for name, source, reason in programs:

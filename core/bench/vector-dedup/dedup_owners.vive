@@ -1,6 +1,8 @@
-import workload.vive
+import "workload.vive" (dedup_rank)
+import std.owned_vector (Vector)
+import std.dedup (vector_dedup)
 
-proc dedup_owners_run in n:word mode:word result?:word ok = result err =
+pub proc dedup_owners_run(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> data:owner i:word rank:word tail:word h:word
   buffer.init vec n else refused
   set i 0

@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (vector_remove)
 
-record NestedOwner payload:owner id:word
-record Aggregate nested:NestedOwner dense:buffer<owner> sparse:slots<owner>
+pub record NestedOwner payload:owner id:word
+pub record Aggregate nested:NestedOwner dense:buffer<owner> sparse:slots<owner>
 
-private proc make_aggregate in id:word item?:Aggregate ok id item err id
+proc make_aggregate(id:word, item?:Aggregate) ok id item err id
   locals nested:NestedOwner head:owner dense:buffer<owner> sparse:slots<owner> value:owner cap:word pos:word word:word check:word tag:word count:word slot:word
   xor check id 90
   owner.from head id check else refused
@@ -55,7 +55,7 @@ dense_value:
   jump dense_only
 end
 
-private proc fold_owner in value:owner h:word ok h err h
+proc fold_owner(value:owner, h:word) ok h err h
   locals first:word second:word
   owner.load first value 0 else invalid
   owner.load second value 1 else invalid
@@ -70,7 +70,7 @@ invalid:
   return err
 end
 
-private proc fold_aggregate in item:Aggregate h:word ok h err h
+proc fold_aggregate(item:Aggregate, h:word) ok h err h
   locals nested:NestedOwner head:owner dense:buffer<owner> sparse:slots<owner> value:owner id:word len:word cap:word pos:word slot:word
   unpack item nested dense sparse
   unpack nested head id
@@ -113,7 +113,7 @@ sparse_cleanup:
   return err
 end
 
-proc aggregate in kind:word index:word other:word result?:word ok = result err =
+pub proc aggregate(kind:word, index:word, other:word, result?:word) ok = result err =
   locals vec:buffer<Aggregate> item:Aggregate id:word h:word
   buffer.init vec 3 else failed
   set id 1
@@ -153,7 +153,7 @@ failed:
   return err
 end
 
-proc nested_remove in kind:word index:word other:word result?:word ok = result err =
+pub proc nested_remove(kind:word, index:word, other:word, result?:word) ok = result err =
   locals vec:buffer<Aggregate> item:Aggregate id:word h:word
   buffer.init vec 3 else failed
   set id 1

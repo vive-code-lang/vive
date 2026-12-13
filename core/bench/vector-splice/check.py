@@ -9,7 +9,7 @@ HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 SHARED=HERE.parent/'linked-extract'
 sys.path.insert(0,str(SHARED))
-from replay import run, tape, unpack
+from replay import check_events, run, tape, unpack
 
 
 def qualify(issuer,out):
@@ -66,8 +66,7 @@ def qualify(issuer,out):
             for i,(frame,events) in enumerate(native([(*case,i) for i in range(base[0])])):
                 assert frame==[i+1,0] and sorted(events)==sorted(e for e in original if e[0]<i),(i,case,events)
                 stats['setup_refusals']+=1;references.append((*case,i,0,0))
-    reference=out/'reference.tsv';reference.write_text(tape(references));answer=run(['lean','--run',SHARED/'Reference.lean',src,reference,'splice_case'])
-    stats['reference']=int(answer.split()[0]);assert stats['reference']==len(references)
+    stats['reference']=check_events(issuer,src,'splice_case',out,references)
     auto_source=HERE/'auto_close.vive'
     (out/'auto.c').write_text(run([bins/'nativeC','export',auto_source,'auto_close','vive_auto_close']))
     image=list(map(int,run([stock,'--auto-close'],'4 3 1 3 1\n').split()))

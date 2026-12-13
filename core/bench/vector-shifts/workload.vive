@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_init, vector_insert, vector_pop, vector_push, vector_release_empty, vector_remove, vector_swap_remove)
 
 # Two independent allocations and a scalar distinguish whole-record moves.
-record ShiftRecord first:owner tag:word second:owner
+pub record ShiftRecord first:owner tag:word second:owner
 
-private proc make_record in id:word item?:ShiftRecord ok id item err id
+proc make_record(id:word, item?:ShiftRecord) ok id item err id
   locals first:owner second:owner tag:word high:word check:word
   xor check id 90
   owner.from first id check else refused
@@ -19,7 +19,7 @@ refused:
   return err
 end
 
-private proc fold_owner in data:owner h:word ok h err h
+proc fold_owner(data:owner, h:word) ok h err h
   locals a:word b:word
   owner.load a data 0 else invalid
   owner.load b data 1 else invalid
@@ -34,7 +34,7 @@ invalid:
   return err
 end
 
-private proc fold_record in item:ShiftRecord h:word ok h err h
+proc fold_record(item:ShiftRecord, h:word) ok h err h
   locals first:owner second:owner tag:word
   unpack item first tag second
   call fold_owner first h else invalid
@@ -48,7 +48,7 @@ refused:
   return err
 end
 
-proc edit_vector in n:word mode:word unordered:word result?:word ok = result err =
+pub proc edit_vector(n:word, mode:word, unordered:word, result?:word) ok = result err =
   locals vec:Vector<ShiftRecord> item:ShiftRecord i:word count:word mask:word from:word to:word h:word
   call vector_init<ShiftRecord> vec n else refused
   set i 0

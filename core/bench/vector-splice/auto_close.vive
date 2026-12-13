@@ -1,6 +1,7 @@
-import ../../std/vector_splice.vive
+import std.vector_splice (VectorSplice, vector_splice, vector_splice_close, vector_splice_next)
+import std.owned_vector (Vector)
 
-private proc add_owner in vec:Vector<owner> val tag:word ok = err =
+proc add_owner in vec:Vector<owner> val tag:word ok = err =
   locals value:owner
   owner.from value tag ?
   buffer.put vec value else unplaced
@@ -11,7 +12,7 @@ unplaced:
 end
 
 # Yield the first removed owner, then automatically dispose of the unread one.
-proc auto_close in result?:word ok result err -
+pub proc auto_close(result?:word) ok result err -
   locals vec:Vector<owner> replacements:Vector<owner> handle:VectorSplice<owner> value:owner tag:word h:word
   buffer.init vec 4 ?
   call add_owner vec 1 else bad_vec

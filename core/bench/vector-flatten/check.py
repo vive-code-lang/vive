@@ -35,9 +35,8 @@ def qualify(issuer,out):
         src=source
         if observe:
             src=work/'owners.vive'
-            relative=os.path.relpath(HERE/'../../std/fixed_rows.vive',work)
-            text=source.read_text().replace('../../std/fixed_rows.vive',relative).replace(
-                'private proc checkpoint in val phase:word ok = err =\n  return ok\nend',
+            text=source.read_text().replace(
+                'proc checkpoint in val phase:word ok = err =\n  return ok\nend',
                 'extern c proc checkpoint = flatten_checkpoint in phase:word ok = err =')
             src.write_text(text)
             extra=['--trust-foreign-module',src]

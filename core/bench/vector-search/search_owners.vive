@@ -1,6 +1,7 @@
-import workload.vive
+import "workload.vive" (vector_search_probes, vector_search_rank)
+import std.owned_vector (Vector)
 
-proc search_owners_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc search_owners_run(n:word, mode:word, result?:word) ok n mode result err n mode
   locals data:Vector<owner> queries:Vector<owner> d:ref<Vector<owner>> q:ref<Vector<owner>> value:owner query:owner i:word group:word lane:word rank:word probe:word check:word
   buffer.init data n else refused
   buffer.init queries n else no_queries

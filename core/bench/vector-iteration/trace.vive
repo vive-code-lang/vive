@@ -1,8 +1,10 @@
-import ../../std/vector_into_iter.vive
+import std.vector_into_iter (VectorIntoIter, vector_into_iter, vector_into_len, vector_into_next, vector_into_next_back, vector_into_release_empty, vector_into_remaining)
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
+import std.compaction (compact_finish)
 
-resource IterPending payload:owner
+pub resource IterPending payload:owner
 
-private proc make_item in id:word item?:IterPending ok id item err id
+proc make_item(id:word, item?:IterPending) ok id item err id
   locals data:owner check:word
   xor check id 90
   owner.from data id check else refused
@@ -12,7 +14,7 @@ refused:
   return err
 end
 
-private proc settle in item:IterPending h:word ok h err h
+proc settle(item:IterPending, h:word) ok h err h
   locals data:owner id:word check:word
   unpack item data
   owner.load id data 0 else free
@@ -26,7 +28,7 @@ free:
   return ok
 end
 
-private proc drain in vec:Vector<IterPending> h:word ok h err h
+proc drain(vec:Vector<IterPending>, h:word) ok h err h
   locals item:IterPending
 next:
   call vector_pop<IterPending> vec item else empty
@@ -36,7 +38,7 @@ empty:
   return ok
 end
 
-private proc filled in n:word vec?:Vector<IterPending> ok n vec err n
+proc filled(n:word, vec?:Vector<IterPending>) ok n vec err n
   locals cap:word i:word item:IterPending h:word
   add cap n 3
   call vector_init<IterPending> vec cap else refused
@@ -61,7 +63,7 @@ end
 
 # Every requested step observes the exact remaining length, including after
 # exhaustion. Recover the interval as a vector or finish settling it forwards.
-proc iterator_trace in n:word steps:word pattern:word mode:word result?:word ok = result err =
+pub proc iterator_trace(n:word, steps:word, pattern:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<IterPending> iter:VectorIntoIter<IterPending> item:IterPending left:word h:word side:word cap:word
   call filled n vec else refused
   call vector_into_iter<IterPending> vec iter else bad_vec
@@ -129,7 +131,7 @@ end
 
 # Interleave either end with keep, so a back step may fill an old front hole
 # but cannot enable a new one. Read the last kept owner before finishing.
-proc compact_trace in n:word steps:word pattern:word mode:word result?:word ok = result err =
+pub proc compact_trace(n:word, steps:word, pattern:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<IterPending> cur:compact<IterPending> item:IterPending view:ref<IterPending> payload:ref<owner> id:word code:word h:word
   call filled n vec else refused
   compact.open cur vec

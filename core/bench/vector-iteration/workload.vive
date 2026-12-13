@@ -1,6 +1,7 @@
-import ../../std/vector_into_iter.vive
+import std.vector_into_iter (VectorIntoIter, vector_into_iter, vector_into_len, vector_into_next, vector_into_next_back, vector_into_remaining)
+import std.owned_vector (Vector, vector_pop, vector_release_empty)
 
-private proc observe<K:key> in item:K h:word ok h err h
+proc observe<K:key>(item:K, h:word) ok h err h
   locals loan:ref<K> fingerprint:word
   ref.local loan item
   ref.hash fingerprint loan
@@ -11,7 +12,7 @@ private proc observe<K:key> in item:K h:word ok h err h
   return ok
 end
 
-proc walk<K:key> in vec:Vector<K> n:word mode:word result?:word ok n mode result err n mode
+pub proc walk<K:key>(vec:Vector<K>, n:word, mode:word, result?:word) ok n mode result err n mode
   locals iter:VectorIntoIter<K> item:K limit:word i:word flag:word left:word h:word
   call vector_into_iter<K> vec iter else bad_vec
   set i 0

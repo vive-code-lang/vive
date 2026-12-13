@@ -1,8 +1,9 @@
-import ../../std/vector_search.vive
+import std.vector_search (vector_binary_search, vector_lower_bound, vector_upper_bound)
+import std.owned_vector (Vector, vector_get)
 
 # Data ranks 0,0,0,2,2,2,... . Queries alternate between even ranks and
 # adjacent odd misses. Inputs are built in order; probes can permute them.
-proc vector_search_rank in i:word group:word rank:word probe:word ok = err =
+pub proc vector_search_rank(i:word, group:word, rank:word, probe:word) ok = err =
   locals parity:word
   add rank group group
   and parity i 1
@@ -10,7 +11,7 @@ proc vector_search_rank in i:word group:word rank:word probe:word ok = err =
   return ok
 end
 
-proc vector_search_probes<T:key> in data:ref<Vector<T>> queries:ref<Vector<T>> n:word mode:word h:word ok = err =
+pub proc vector_search_probes<T:key>(data:ref<Vector<T>>, queries:ref<Vector<T>>, n:word, mode:word, h:word) ok = err =
   locals i:word index:word first:word end:word found:word pos:word op:word mix:word mask:word needle:ref<T>
   set i 0
   set op 0

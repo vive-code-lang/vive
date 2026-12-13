@@ -1,6 +1,4 @@
-import ../../std/dedup.vive
-
-proc dedup_rank in i:word mode:word rank?:word ok = rank err =
+pub proc dedup_rank(i:word, mode:word, rank?:word) ok = rank err =
   eq mode 0 -> distinct runs
 distinct:
   set rank i

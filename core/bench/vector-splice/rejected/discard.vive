@@ -1,6 +1,6 @@
-import ../../../std/vector_splice.vive
+import std.vector_splice (VectorSplice)
 
-proc discard in splice:VectorSplice<word> ok - err -
+pub proc discard(splice:VectorSplice<word>) ok - err -
   drop splice
   return ok
 end

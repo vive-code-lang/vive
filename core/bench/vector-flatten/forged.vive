@@ -1,6 +1,7 @@
-import ../../std/fixed_rows.vive
+import std.fixed_rows (FixedArray, WidthOne)
+import std.owned_vector (Vector)
 
-proc forge in data:Vector<word> row?:FixedArray<WidthOne,word> ok row err data
+pub proc forge(data:Vector<word>, row?:FixedArray<WidthOne,word>) ok row err data
   pack row data
   return ok
 end

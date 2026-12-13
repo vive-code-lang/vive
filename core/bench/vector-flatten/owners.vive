@@ -1,11 +1,12 @@
-import ../../std/fixed_rows.vive
+import std.fixed_rows (FixedArray, FixedWidth, RowVector, WidthEven, WidthOdd, WidthOne, WidthZero, fixed_array, fixed_array_into_vector, fixed_width, row_vector_capacity, row_vector_len, row_vector_push, row_vector_row, row_vector_width, row_vector_with_capacity, vector_into_flattened, width_even, width_odd, width_one, width_zero)
+import std.owned_vector (Vector)
 
-resource Ticket box:owner
-private proc checkpoint in val phase:word ok = err =
+pub resource Ticket box:owner
+proc checkpoint in val phase:word ok = err =
   return ok
 end
 
-private proc settle in vec:Vector<Ticket> ok - err -
+proc settle(vec:Vector<Ticket>) ok - err -
   locals item:Ticket box:owner
 next:
   buffer.take vec item else empty
@@ -18,7 +19,7 @@ done:
   return ok
 end
 
-private proc make_row<W> in width:ref<FixedWidth<W>> index:word bad:word row?:FixedArray<W,Ticket> why:word ok width index bad row why err width index bad why
+proc make_row<W>(width:ref<FixedWidth<W>>, index:word, bad:word, row?:FixedArray<W,Ticket>, why:word) ok width index bad row why err width index bad why
   locals size:word i:word item:Ticket box:owner vec:Vector<Ticket> value:word position:word
   set why 3
   call fixed_width<W> width size ?
@@ -54,7 +55,7 @@ done:
   return ok
 end
 
-private proc append_one<W> in table:RowVector<W,Ticket> index:word bad:word why:word ok = err =
+proc append_one<W>(table:RowVector<W,Ticket>, index:word, bad:word, why:word) ok = err =
   locals borrow:ref<RowVector<W,Ticket>> width:ref<FixedWidth<W>> row:FixedArray<W,Ticket> vec:Vector<Ticket>
   ref.local borrow table
   call row_vector_width<W,Ticket> borrow width else held
@@ -75,7 +76,7 @@ refused:
   return err
 end
 
-private proc report_rows<W> in table:ref<RowVector<W,Ticket>> out:mutbytes ok = err =
+proc report_rows<W>(table:ref<RowVector<W,Ticket>>, out:mutbytes) ok = err =
   locals n:word cap:word i:word span:word row:slice<Ticket> item:ref<Ticket> box:ref<owner> head:word
   call row_vector_len<W,Ticket> table n ?
   call row_vector_capacity<W,Ticket> table cap ?
@@ -107,7 +108,7 @@ row_held:
   return err
 end
 
-private proc flatten_rows<W> in out:mutbytes width:FixedWidth<W> target:word cap:word bad:word result?:word ok out target cap bad result err out target cap bad width
+proc flatten_rows<W>(out:mutbytes, width:FixedWidth<W>, target:word, cap:word, bad:word, result?:word) ok out target cap bad result err out target cap bad width
   locals table:RowVector<W,Ticket> borrow:ref<RowVector<W,Ticket>> flat:Vector<Ticket> i:word why:word n:word capacity:word
   call row_vector_with_capacity<W,Ticket> width cap table ?
   set i 0
@@ -145,7 +146,7 @@ broken:
   fault
 end
 
-proc flatten_case in out:mutbytes size:word target:word cap:word bad:word result?:word ok = result err =
+pub proc flatten_case(out:mutbytes, size:word, target:word, cap:word, bad:word, result?:word) ok = result err =
   locals zero:FixedWidth<WidthZero> one:FixedWidth<WidthOne> parent:ref<FixedWidth<WidthOne>> two:FixedWidth<WidthEven<WidthOne>> three:FixedWidth<WidthOdd<WidthOne>>
   eq size 0 -> z nonzero
 z:

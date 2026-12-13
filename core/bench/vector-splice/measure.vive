@@ -1,8 +1,9 @@
-import ../../std/vector_splice.vive
+import std.vector_splice (VectorSplice, vector_splice, vector_splice_finish_empty, vector_splice_next)
+import std.owned_vector (Vector)
 
-private foreign trusted nounwind proc mark c splice_mark in active:word ok = err =
+extern c proc mark = splice_mark in active:word ok = err =
 
-private proc fill in vec:Vector<word> n:word start:word ok = err =
+proc fill(vec:Vector<word>, n:word, start:word) ok = err =
   locals i:word item:word
   set i 0
 next:
@@ -18,7 +19,7 @@ done:
   return ok
 end
 
-proc splice_words in n:word first:word stop:word added:word result?:word ok = result err =
+pub proc splice_words(n:word, first:word, stop:word, added:word, result?:word) ok = result err =
   locals vec:Vector<word> donor:Vector<word> splice:VectorSplice<word> item:word h:word base:word gate:word
   buffer.init vec n ?
   call fill vec n 1 else bad_vec

@@ -1,8 +1,9 @@
-import ../../std/fixed_rows.vive
+import std.fixed_rows (FixedArray, FixedWidth, RowVector, WidthEven, WidthOdd, WidthOne, WidthZero, fixed_array, row_vector_push, row_vector_width, row_vector_with_capacity, vector_into_flattened, width_even, width_odd, width_one, width_zero)
+import std.owned_vector (Vector)
 
-private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
+extern c proc meter = rotation_meter in active:word ok = err =
 
-private proc append_words<W> in table:RowVector<W,word> index:word width:word ok = err =
+proc append_words<W>(table:RowVector<W,word>, index:word, width:word) ok = err =
   locals data:buffer<word> borrow:ref<RowVector<W,word>> shape:ref<FixedWidth<W>> row:FixedArray<W,word> i:word value:word base:word
   buffer.init data width ?
   set i 0
@@ -35,7 +36,7 @@ free:
   return err
 end
 
-private proc flatten_bench<W> in width:FixedWidth<W> n:word actual:word result?:word ok n actual result err width n actual
+proc flatten_bench<W>(width:FixedWidth<W>, n:word, actual:word, result?:word) ok n actual result err width n actual
   locals table:RowVector<W,word> flat:Vector<word> i:word item:word len:word cap:word digest:word
   call row_vector_with_capacity<W,word> width n table ?
   set i 0
@@ -69,7 +70,7 @@ aborted:
   fault
 end
 
-private proc width_eight in eight?:FixedWidth<WidthEven<WidthEven<WidthEven<WidthOne>>>> ok eight err -
+proc width_eight(eight?:FixedWidth<WidthEven<WidthEven<WidthEven<WidthOne>>>>) ok eight err -
   locals one:FixedWidth<WidthOne> two:FixedWidth<WidthEven<WidthOne>> four:FixedWidth<WidthEven<WidthEven<WidthOne>>> one_ref:ref<FixedWidth<WidthOne>> two_ref:ref<FixedWidth<WidthEven<WidthOne>>> four_ref:ref<FixedWidth<WidthEven<WidthEven<WidthOne>>>>
   call width_one one ?
   ref.local one_ref one
@@ -99,7 +100,7 @@ one_failed:
   return err
 end
 
-proc measure_flatten in size:word n:word result?:word ok = result err =
+pub proc measure_flatten(size:word, n:word, result?:word) ok = result err =
   locals zero:FixedWidth<WidthZero> one:FixedWidth<WidthOne> three:FixedWidth<WidthOdd<WidthOne>> eight:FixedWidth<WidthEven<WidthEven<WidthEven<WidthOne>>>> parent:ref<FixedWidth<WidthOne>>
   eq size 0 -> z check_eight
 z:

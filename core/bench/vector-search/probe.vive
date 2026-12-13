@@ -1,8 +1,9 @@
-import ../../std/vector_search.vive
+import std.vector_search (vector_binary_search, vector_lower_bound, vector_upper_bound)
+import std.owned_vector (Vector, vector_get)
 
-record SearchKey group:word words:owner
+pub record SearchKey group:word words:owner
 
-private proc make_key in rank:word key?:SearchKey ok rank key err rank
+proc make_key(rank:word, key?:SearchKey) ok rank key err rank
   locals group:word words:owner other:word
   shr group rank 2
   xor other rank 90
@@ -13,7 +14,7 @@ refused:
   return err
 end
 
-private proc search_probe<T:key> in view:ref<Vector<T>> first:word end:word needle:ref<T> result?:word ok view first end needle result err view first end needle
+proc search_probe<T:key>(view:ref<Vector<T>>, first:word, end:word, needle:ref<T>, result?:word) ok view first end needle result err view first end needle
   locals lo:word hi:word pos:word found:word
   call vector_lower_bound<T> view first end needle lo else invalid
   call vector_upper_bound<T> view first end needle hi else invalid
@@ -31,7 +32,7 @@ end
 
 # Mode 0 owns a separate query. Mode 1 borrows the query at an index of the
 # same vector that is being searched.
-proc probe in n:word first:word end:word query:word mode:word result?:word ok n first end query mode result err n first end query mode
+pub proc probe(n:word, first:word, end:word, query:word, mode:word, result?:word) ok n first end query mode result err n first end query mode
   locals vec:Vector<SearchKey> view:ref<Vector<SearchKey>> needle:ref<SearchKey> key:SearchKey rank:word i:word extra:word
   buffer.init vec n else refused
   set i 0

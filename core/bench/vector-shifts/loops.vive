@@ -1,6 +1,6 @@
 # Standalone permutations exercise full, short, empty and noncanonical loops.
 # The digest includes all live loop words as well as the final element order.
-proc loops in n:word start:word stop:word kind:word result?:word ok = result err =
+pub proc loops(n:word, start:word, stop:word, kind:word, result?:word) ok = result err =
   locals vec:buffer<word> i:word value:word cursor:word limit:word item:word next:word status:word
   buffer.init vec n else refused
   set i 0

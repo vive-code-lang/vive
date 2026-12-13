@@ -1,8 +1,9 @@
-import ../../std/vector_splice.vive
+import std.vector_splice (VectorSplice, vector_splice, vector_splice_finish_empty, vector_splice_len, vector_splice_next, vector_splice_next_back)
+import std.owned_vector (Vector)
 
-resource Cell payload:owner
+pub resource Cell payload:owner
 
-private proc write_event in out:mutbytes pos:word val kind:word val value:word ok = err =
+proc write_event in out:mutbytes pos:word val kind:word val value:word ok = err =
   locals code:word at:word
   shl code kind 16
   or code code value
@@ -12,7 +13,7 @@ private proc write_event in out:mutbytes pos:word val kind:word val value:word o
   return ok
 end
 
-private proc settle in vec:Vector<Cell> ok - err -
+proc settle(vec:Vector<Cell>) ok - err -
   locals item:Cell box:owner
 next:
   buffer.take vec item else empty
@@ -25,7 +26,7 @@ done:
   return ok
 end
 
-private proc fill in val n:word val base:word vec?:Vector<Cell> ok vec err -
+proc fill in val n:word val base:word vec?:Vector<Cell> ok vec err -
   locals i:word tag:word item:Cell box:owner
   buffer.init vec n ?
   set i 0
@@ -48,7 +49,7 @@ refused:
   return err
 end
 
-private proc report_cell in item:Cell out:mutbytes pos:word val kind:word ok out pos err out pos
+proc report_cell in item:Cell out:mutbytes pos:word val kind:word ok out pos err out pos
   locals box:owner tag:word
   unpack item box
   owner.load tag box 0 else failed
@@ -60,7 +61,7 @@ failed:
   return err
 end
 
-private proc report_vector in vec:Vector<Cell> out:mutbytes pos:word val kind:word ok out pos err out pos
+proc report_vector in vec:Vector<Cell> out:mutbytes pos:word val kind:word ok out pos err out pos
   locals item:Cell
 next:
   buffer.take vec item else empty
@@ -78,7 +79,7 @@ end
 
 # The first two input vectors have distinct heap owners. If growth refuses,
 # both vectors remain observable. A partial caller must settle the unread cells.
-proc splice_case in out:mutbytes n:word m:word first:word stop:word tape:word result?:word ok = result err =
+pub proc splice_case(out:mutbytes, n:word, m:word, first:word, stop:word, tape:word, result?:word) ok = result err =
   locals vec:Vector<Cell> replacements:Vector<Cell> splice:VectorSplice<Cell> loan:ref<VectorSplice<Cell>> left:word side:word pos:word item:Cell
   set pos 0
   call fill n 1 vec ?

@@ -1,6 +1,7 @@
-import workload.vive
+import "workload.vive" (walk)
+import std.owned_vector (Vector, vector_init, vector_push)
 
-proc iter_owners_run in n:word mode:word result?:word ok = result err =
+pub proc iter_owners_run(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> item:owner i:word rank:word guard:word
   call vector_init<owner> vec n else refused
   set i 0
