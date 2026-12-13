@@ -2570,7 +2570,18 @@ a symbolic alias. After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 
-A scalar initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader checks Boolean conditions on both paths, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
+A scalar initializer uses ordinary integer and Boolean literals, integer
+operators and conversions, conditional expressions and membership in sets
+or intervals. For example, `x in Op::[Read Write]` compares with two
+assigned values and `x in Op::*` uses the full family.
+Each operation follows the [operand width and widening rules](#fixed-integers-and-ranges).
+For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
+Intermediate results can be signed. A numeric result must fit a word.
+Ordinary arithmetic is checked regardless of file policy. Failure on
+an evaluated path rejects the expansion. The reader checks Boolean
+conditions on both paths and evaluates only the selected arm. `&&`
+and `||` short-circuit. An evaluated path cannot read runtime places or
+call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 of a built-in type after substitution of enclosing static bindings.

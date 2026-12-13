@@ -8,12 +8,13 @@ import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.Rows
+import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.IntegerConstant
 
-/-! Check an unsigned constant after applying the enclosing row bindings.
-    Expressions use the logical precedence and constant arithmetic rules. -/
+/-! Resolve scalar widths after row substitution. A static row receives
+    an unsigned word, even when its initializer uses signed intermediates. -/
 namespace Vive.Surface.Frame.StaticWord
 
 def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
@@ -52,6 +53,48 @@ def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int
   let some group := codes.group? name | throw (Codes.unknownFamily name)
   return .ofNat group.members.size
 
+def integer? (name : String) : Option Core.IntRep :=
+  if name == "word" then some ⟨false,.u64⟩ else Core.IntRep.ofName? name
+
+/-- A literal expression can still receive a width from its enclosing
+    operation. A conversion fixes the width at its own boundary. -/
+inductive Hint where
+  | literal (negative : Bool)
+  | fixed (name : String) (rep : Core.IntRep)
+  | conflict (left right : String)
+
+def Hint.join : Hint → Hint → Hint
+  | .literal p, .literal q => .literal (p || q)
+  | .literal _, h | h, .literal _ => h
+  | left@(.fixed a _), right@(.fixed b _) =>
+    let shapes : RecordShapes := {}
+    if a == b || (shapes.widening? b a).isSome then left
+    else if (shapes.widening? a b).isSome then right
+    else .conflict a b
+  | h@(.conflict ..), _ | _, h@(.conflict ..) => h
+
+def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
+  if negativeAtom (.unary op x) then .literal true else if op.text == "!" then .literal false else h
+
+def dataHint (op : Token) (a b : Hint) :=
+  if (IntegerOp.shift? op.text).isSome then a else a.join b
+
+def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
+  if h : op.text = "if word" ∧ n = 3 then (arg ⟨1,by omega⟩).join (arg ⟨2,by omega⟩)
+  else (integer? op.text).elim (.literal false) (.fixed op.text)
+
+def Hint.resolve (path : String) (op : Token) (context : Option Core.IntRep) : Hint → Except String Core.IntRep
+  | .literal signed => pure (context.getD ⟨signed,.u64⟩)
+  | .fixed _ r => pure r
+  | .conflict x y => failAt path op.toSite "S_SYNTAX" s!"convert {x} and {y} to a common integer type"
+
+def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
+
+def checkRep (path : String) (site : Site) (r : Core.IntRep) (n : Int) : Except String Int :=
+  if r == ⟨false,.u64⟩ then checked path site n
+  else if r.lower ≤ n && n ≤ r.upper then .ok n
+  else failAt path site "S_SYNTAX" s!"static value is outside {typeName r}"
+
 def includes (op : String) : List Int → Option Bool
   | [] => none
   | x :: rest =>
@@ -64,7 +107,10 @@ def includes (op : String) : List Int → Option Bool
     all the supplied words, even if an earlier member already matched. -/
 def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
     Except String Int := do
-  if h : op.text = "if word" ∧ n = 3 then
+  if let some r := integer? op.text then
+    if h : n = 1 then checkRep path op.toSite r (← arg ⟨0,by omega⟩)
+    else failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
+  else if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
     if x == 0 then arg ⟨2,by omega⟩ else arg ⟨1,by omega⟩
   else
@@ -111,33 +157,65 @@ def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token
   if op.text == "maskof" then applyMask books path op args arg
   else applyWord path op args.size arg
 
-def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Except String Int
-  | .literal t n => checked path t.toSite n
-  | .boolean _ b => pure (if b then 1 else 0)
-  | .unary op x => do
-    let n ← eval books path x
+def callContext (op : Token) (rep : Core.IntRep) (i : Nat) : Option Core.IntRep :=
+  if op.text == "if word" && i != 0 then some rep else integer? op.text
+
+/-- Determine operand widths once, then evaluate only selected paths. -/
+structure Plan where
+  hint : Hint
+  run : Option Core.IntRep → Except String Int
+
+def unary (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
+  let h := unaryHint op x arg.hint
+  ⟨h,fun ctx => do
+    let r ← h.resolve path op ctx
+    let n ← arg.run (if op.text == "!" || negativeAtom (.unary op x) then none else some r)
     if op.text == "!" then return if n == 0 then 1 else 0
-    if op.text == "~" then return (UInt64.size : Int) - 1 - n
-    if op.text == "-" then checked path op.toSite (-n)
-    else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
-  | .binary op lhs rhs => do
-    let x ← eval books path lhs
-    if op.text == "&&" && x == 0 then return 0
-    if op.text == "||" && x != 0 then return 1
-    let y ← eval books path rhs
-    let .ok n := IntegerConstant.evaluate path op x y false
-      | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
-    checked path op.toSite n
-  | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
-  | e => match property books e with
-    | .ok n => checked path e.site n
-    | .error msg => failAt path e.site "S_SYNTAX" msg
+    if op.text == "~" then return (if r.signed then -1 else r.upper) - n
+    if op.text == "-" then checkRep path op.toSite r (-n)
+    else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"⟩
+
+def calculate (path : String) (op : Token) (a b : Plan) (r : Core.IntRep) : Except String Int := do
+  let x ← a.run (some r)
+  if op.text == "&&" && x == 0 then return 0
+  if op.text == "||" && x != 0 then return 1
+  let y ← b.run (if (IntegerOp.shift? op.text).isSome then none else some r)
+  match IntegerConstant.evaluate path op x y r.signed r.width with
+  | .ok n => checkRep path op.toSite r n
+  | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {typeName r} operation: {x} {op.text} {y}"
+
+def binary (path : String) (op : Token) (a b : Plan) : Plan :=
+  let data := dataHint op a.hint b.hint
+  let numeric := (IntegerOp.parse? op.text).isSome
+  let result := if numeric then data else Hint.literal false
+  ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate path op a b⟩
+
+def call (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+    (children : Fin args.size → Plan) : Plan :=
+  let inputs := Vector.ofFn children
+  let h := callHint op args.size fun i => (inputs.get i).hint
+  ⟨h,fun ctx => do
+    let r ← h.resolve path op ctx
+    applyCall books path op args fun i => (inputs.get i).run (callContext op r i)⟩
+
+def plan (books : DeclarationFamily.BookSource) (path : String) : Expr → Plan
+  | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite (ctx.getD ⟨false,.u64⟩) n⟩
+  | .boolean _ b => ⟨.literal false, fun _ => pure (if b then 1 else 0)⟩
+  | .unary op x => unary path op x (plan books path x)
+  | .binary op lhs rhs => binary path op (plan books path lhs) (plan books path rhs)
+  | .call op args => call books path op args fun i => plan books path (callOperand op args[i.val])
+  | e => ⟨.literal ((endpoint? e).any (· < 0)), fun ctx => match property books e with
+    | .ok n => checkRep path e.site (ctx.getD ⟨n < 0,.u64⟩) n
+    | .error msg => failAt path e.site "S_SYNTAX" msg⟩
 termination_by e => sizeOf e
 decreasing_by
   all_goals first
     | decreasing_tactic
     | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
         (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
+
+def eval (books : DeclarationFamily.BookSource) (path : String) (e : Expr) : Except String Int := do
+  checked path e.site (← (plan books path e).run none)
 
 /-- Only a mask call can contain positional columns in a static word. -/
 def arguments (ts : Array Token) :=

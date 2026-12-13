@@ -278,6 +278,10 @@ Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
 
+Static row expressions can use built-in integer conversions and
+signed intermediates. Surface checks each selected operation at its
+resolved width and substitutes the resulting word before Core admission.
+
 An implicit Surface widening preserves signedness and storage width
 or increases the width. A conversion to a containing interval
 [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).
