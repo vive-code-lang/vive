@@ -1,0 +1,30 @@
+import std.result (Result)
+
+pub domain Gate = 0..=1
+pub domain Done = 0
+pub domain Code = 0..=63
+pub type Reply = Result<Done,Code>
+pub resource R handle:word
+
+pub fn acquire() -> held:R ! code:Code
+  return R(100)
+
+pub fn finish(take held:R) -> done:Done ! code:Code
+  unpack held handle
+  return 0
+
+fn repack(take held:R) -> next:R ! code:Code
+  unpack held handle
+  pack next handle
+
+pub fn round_trip(take held:R):Reply
+  if !try invoke repack held next issue
+    return Reply.Err(issue)
+  return match try finish(move next)
+    ok(done) => Reply.Ok(done)
+    err(code) => Reply.Err(code)
+
+pub fn probe(gate:Gate) -> passed:Gate ! missed:Gate
+  if gate == 0
+    return gate
+  fail gate

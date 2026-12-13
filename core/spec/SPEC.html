@@ -2295,21 +2295,7 @@ The <a href="../../docs/spec/results/surface-module-lexical.json">lexical-name r
 separately checks contextual Result constructors and defining-module scalar
 calls. This frontend correction preserves the same Core operations and ABI;
 Core admission alone cannot detect a well-typed call to the wrong lexical helper.</p>
-<p>Surface's <a href="../../surface/spec/SPEC.html#s-module-002">S-MODULE-002</a> additionally
-resolves public nominal sums with closed scalar payloads. Their declaration-order
-tag and maximum-payload word transport reuse the existing named-outcome ABI;
-inactive payload words are zero and traps publish no result. Both emitters still
-submit complete generated Core to admission. Nominal identity, constructor
-context and public API closure remain frontend obligations. The
-<a href="../../docs/spec/results/surface-module-outcomes.json">named-module evidence</a>
-records finite Reference/native output and refused/mutated controls. Public
-outcome inputs, nested payloads and borrowed connectors remain outside this
-Surface profile. Private resource composition has the S-MODULE-003 boundary below.
-The <a href="../../docs/spec/results/surface-inference-contexts.json">definite-context inference repair</a>
-restores valid helper calls inside expressions and different-outcome bindings.
-It changes neither these Core contracts nor the reviewed source inventory.
-Later <a href="../../docs/spec/results/surface-inference-assignment.json">isolated assignment holdouts</a>
-retain that boundary; assignment-context discovery remains a Surface obligation.</p>
+<p>An <a href="../../surface/spec/SPEC.html#s-module-002">imported variant</a> keeps its declaring type and case order. The selected case determines which fields are initialized. A C caller must use the tag to select the active fields. A <a href="../../surface/tests/fixtures/match_results.vive">word adapter</a> can map a stored tag and payload into fixed scalar outputs and explicitly fill unused positions. That mapping belongs to the adapter. Refusal leaves fresh pointer outputs untouched.</p>
 <p>Surface's <a href="../../surface/spec/SPEC.html#s-module-003">S-MODULE-003</a> admits private
 resource bindings behind public scalar/copyable wrappers, using one explicitly
 supplied checked Core provider. Canonical Surface nominals remain distinct from

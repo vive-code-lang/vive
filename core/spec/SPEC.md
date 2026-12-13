@@ -2694,21 +2694,7 @@ separately checks contextual Result constructors and defining-module scalar
 calls. This frontend correction preserves the same Core operations and ABI;
 Core admission alone cannot detect a well-typed call to the wrong lexical helper.
 
-Surface's [S-MODULE-002](../../surface/spec/SPEC.md#s-module-002) additionally
-resolves public nominal sums with closed scalar payloads. Their declaration-order
-tag and maximum-payload word transport reuse the existing named-outcome ABI;
-inactive payload words are zero and traps publish no result. Both emitters still
-submit complete generated Core to admission. Nominal identity, constructor
-context and public API closure remain frontend obligations. The
-[named-module evidence](../../docs/spec/results/surface-module-outcomes.json)
-records finite Reference/native output and refused/mutated controls. Public
-outcome inputs, nested payloads and borrowed connectors remain outside this
-Surface profile. Private resource composition has the S-MODULE-003 boundary below.
-The [definite-context inference repair](../../docs/spec/results/surface-inference-contexts.json)
-restores valid helper calls inside expressions and different-outcome bindings.
-It changes neither these Core contracts nor the reviewed source inventory.
-Later [isolated assignment holdouts](../../docs/spec/results/surface-inference-assignment.json)
-retain that boundary; assignment-context discovery remains a Surface obligation.
+An [imported variant](../../surface/spec/SPEC.md#s-module-002) keeps its declaring type and case order. The selected case determines which fields are initialized. A C caller must use the tag to select the active fields. A [word adapter](../../surface/tests/fixtures/match_results.vive) can map a stored tag and payload into fixed scalar outputs and explicitly fill unused positions. That mapping belongs to the adapter. Refusal leaves fresh pointer outputs untouched.
 
 Surface's [S-MODULE-003](../../surface/spec/SPEC.md#s-module-003) admits private
 resource bindings behind public scalar/copyable wrappers, using one explicitly

@@ -4972,9 +4972,11 @@ A record or variant can request `derive copy forget`. The checker derives each p
 
 #### Records and outcomes in value functions
 
-The value-function syntax uses `record Pair[T]` and `sum Selected { Found(Count), Missing }`. Records and named sums may contain scalars, records, named sums, Results and finalized resources. Their by-value type graph must be acyclic. `Result[A,E]` takes two type names. To nest outcomes, use a named aggregate for the inner payload. The value grammar excludes the direct spelling `Result[Result[...],...]`. [Record and sum example](examples/records.vive) · [Record bindings](#s-record-001) · [Compound outcomes](#s-outcome-008)
+Declare a product with `record Pair<T> left right:T` and alternatives with `variant Choice = Empty | Have pair:Pair<word>`. A by-value layout must be finite. Import `std.result (Result)` for the two cases `Ok` and `Err`. The [snapshot example](examples/outcome-match-value.vive) stores a pair in a named variant or in `Result<Pair,Code>`. Updating the original pair leaves the selected copy intact.
 
-A copyable alternative uses a tag followed by its active payload. Unused words up to the largest payload are zero, recursively. A named alternative supplied by a Core provider occupies a typed Core place. Its active payload determines its duties. A provider can expose case inspection while keeping construction private. A caller can read a copyable stored value repeatedly. Matching an owning stored value consumes it through Core's checked case transfer. Ordinary scalar exports retain their checked scalar contracts.
+A tag selects the active payload and its duties. Do not read an inactive payload through a host binding. For an interface that always returns the same number of words, [match the value and return a word for each output](../tests/fixtures/match_results.vive). This adapter writes zero for a missing field. A refusal publishes no fresh output through a status-and-pointer export. [Compound payloads](#s-outcome-008) · [Record bindings](#s-record-001)
+
+A match can run [with an owner live](examples/unchanged-scalar-match.vive), [inside a generic helper](examples/independent-scalar-match.vive) or [after the owner has been settled](examples/scalar-match-after-settlement.vive). In the first example, the arm name `held` refers to a scalar only in that arm. The outer `held` still refers to the resource. The [provider](examples/support/repack.vive) moves the same handle to a fresh output and consumes it in `finish`.
 
 #### Generic arguments and interfaces
 
