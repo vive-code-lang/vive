@@ -98,7 +98,6 @@ private def definition (entry : Proc) (embedded : Bool) (signature : String) : S
 /-- Admission and storage shared by an entry and its prepared companions. -/
 structure FrameOptions where
   protectCancellation : Bool
-  invalidInputs : List String := []
   reborrow : List Nat := []
   sharedFrame : Bool := false
   storageDeclared : Bool := false
@@ -240,7 +239,7 @@ private def activation (module : Module) (entry : Proc) (options : WrapperOption
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (options : WrapperOptions) : Result Wrapper := do
   let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
-  let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
+  let {protectCancellation, reborrow, sharedFrame, storageDeclared} := toFrameOptions
   let layout := module.layout
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
@@ -268,8 +267,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let abi := host.parameters ++ host.destinations
   let failure := publication.decline
-  let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
-    (if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
+  let values := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans

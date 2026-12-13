@@ -4,7 +4,7 @@ import Vive.Compiler.Package.Link
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
-import Vive.Compiler.Package.ValueCall
+import Vive.Compiler.Package.Reference
 import Vive.Compiler.LoopReport.Profiles
 import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
@@ -26,20 +26,11 @@ structure RunRequest where
   packages : List String
   root : String
   inputs : List String
-  entryRanges : List WordContract := []
-  valueCall : Option ValueCall := none
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
-/-- A logical call reports diagnostics in the reply. A physical call propagates
-    an invalid request to the command's error handler. -/
 def RunRequest.reply (bytes : BytePayloads) (r : RunRequest) (units : List Unit) : Result Json :=
-  match r.valueCall with
-  | none => invokeReference units r.root r.inputs r.entryRanges (bytes := bytes)
-  | some call =>
-    match call.invoke units r.inputs r.entryRanges bytes with
-    | .ok result => .ok result
-    | .error why => .ok (Surface.Driver.failure (IO.userError why)).2
+  invokeReference units r.root r.inputs (bytes := bytes)
 
 structure DataRequest where
   packages : List String
@@ -189,15 +180,14 @@ private def dataReads (image : Unit) : Json :=
 /-- Name resolution observes both selected declarations and higher-priority
     spellings whose absence determined the selection. -/
 private structure NameQueries where
-  modules : List String
   calls : List String
   types : List String
   members : List (Ty × String)
 
-private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQueries) : NameQueries := Id.run do
+private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls := expanded.calls
-  let mut types := expanded.types
+  let mut calls : Std.HashSet String := {}
+  let mut types : Std.HashSet String := {}
   let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
@@ -205,34 +195,29 @@ private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQuerie
     match a.kind with
     | .nominal => types := types.insert a.target
     | .procedure => calls := (calls.insert a.name).insert a.target
-  let mut moduleNames : Std.HashSet String := {}
-  for info in prepared.infos do
-    for (_,name) in info.aliases do moduleNames := moduleNames.insert name
   for m in result.modules do
     for d in m.declarations do
-      if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
       for name in d.missingTypes?.getD [] do
         types := types.insert name
       for member in d.memberLookups?.getD [] do
         members := members.insert member
-  return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
+  return ⟨calls.toList,types.toList,members.toList⟩
 
-def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
-  let queries := result.nameQueries result.expanded
-  let ⟨result,_,paths,prepared,_,localFiles,expanded⟩ := result
+def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json :=
+  let queries := admitted.nameQueries
+  let result := admitted.product
+  let prepared := admitted.sources
   let clients := clientSignatures result.image
-  let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
   -- labels after expanding parameters, before positional normalization.
   let names := clients.filterMap fun (symbol,_) =>
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
-  Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
-    ("moduleNames",toJson queries.modules),("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("missingTemplates",toJson expanded.templates.toList),
-    ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
+  Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
+    ("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
+    ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) (openTables? : Option OpenTables := none) : IO Json := do
@@ -262,11 +247,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let deps ← request.imports.mapM readImage
       inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming request.explain
     | "contract" => do
-      let j ← JsonInput.readFile input
-      let image : Unit ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
-      let logical ← IO.ofExcept (j.getObjVal? "logical")
-      let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
-      IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
+      let r : ContractRequest ← decodeImage (← JsonInput.readFile input)
+      IO.ofExcept r.report
     | "signature" => do
       let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
       IO.ofExcept r.report

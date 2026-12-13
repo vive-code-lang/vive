@@ -1,6 +1,5 @@
 """Index shared declarations, project scoped imports and record semantic reads."""
 from collections import defaultdict
-import re
 
 from .images import admission_bodies, method_targets
 from .manifest import encode
@@ -36,42 +35,16 @@ class Scope:
         return False
 
 
-def module_aliases(module):
-    name = module["module"]
-    return (name, module["package"].partition("@")[0] + "." + name)
-
-
-def module_references(module):
-    # Imports used only in an implementation have disappeared from the
-    # published signatures. Follow the qualifiers that remain in types.
-    bindings = module.get("typeBindings", {})
-
-    def types(value):
-        if isinstance(value, str):
-            prefix, dot, _ = value.rpartition(".")
-            if dot and prefix in bindings:
-                yield "module/" + bindings[prefix]
-            elif dot:
-                yield "lookup/" + module["imports"].get(prefix, prefix)
-        elif isinstance(value, list):
-            for item in value:
-                yield from types(item)
-        elif isinstance(value, dict):
-            for item in value.values():
-                yield from types(item)
-    yield from types(module["types"])
-    for f in (*module["functions"], *module.get("privateFinalizers", ())):
-        yield from types(f["result"])
-        for _, _, ty in f["params"]:
-            yield from types(ty)
-
-
 def import_edges(product):
     """An opaque call ends at its frame. Open definitions keep their callees."""
     image = product["image"]
     edges = {"type/" + n for n in product["interfaceTypes"]}
+    # A reexport may be the only reference to its defining package.
+    own = {m["signature"]["name"] for m in image["members"]}
     for module in product["logical"].values():
-        edges.update(module_references(module))
+        edges.update("proc/" + n for n in module["core"].values() if n not in own)
+        edges.update("type/" + n for n in module.get("nominals", {}).values())
+        edges.update("template/" + n for n in module.get("templates", {}).values())
     for name, row in image["methods"]:
         edges.add("proc/" + name)
         edges.update("proc/" + n for n in method_targets(row))
@@ -151,9 +124,6 @@ class Visibility:
                     # bodies and summaries whenever either image changes.
                     self.owners["overlap"][i] = self.revisions[i]
                     self.owners["overlap"][j] = self.revisions[j]
-                if key.startswith("module/"):
-                    for name in module_aliases(value):
-                        self.owners["lookup/" + name].setdefault(i, []).append(key)
             self.owners[key][i] = value
         for n, value in native.items():
             self.owners["native/" + n][i] = value
@@ -167,7 +137,7 @@ class Visibility:
     def lookup(self, scope, key):
         values = self.owners.get(key, {})
         matches = self.matches(scope, key)
-        if key.startswith(("lookup/", "overrides/", "member/", "provider/")):
+        if key.startswith(("overrides/", "member/", "provider/")):
             return sorted({name for i in matches for name in values[i]})
         if key == "overlap":
             owners = [values[i] for i in sorted(matches)]
@@ -198,26 +168,6 @@ class Visibility:
         return [self.packages[i] for i in sorted(selected)]
 
 
-def import_hints(p):
-    # A transitive reference can skip every direct dependency. On a failed
-    # lookup try the providers of spellings in the authored roots before
-    # asking Lean for a diagnostic against the complete environment.
-    files = set(p.sources)
-    for m in p.modules:
-        files.update(m.get("core", ()))
-        files.update(m.get("surface", ()))
-        if "interface" in m:
-            files.add(m["interface"])
-    for name in files:
-        path = p.path.parent / p.providers.get(name, name)
-        if path.is_file():
-            for word in re.findall(r"[\w.]+", path.read_text()):
-                yield "proc/" + word
-                yield "type/" + word
-                yield "lookup/" + word
-                yield "template/" + word
-
-
 def binding_keys(name, types):
     """Lookups whose presence can change Core's selected implementation."""
     yield "targets/" + encode([name, types])
@@ -239,7 +189,6 @@ def observations(product, lookup, edges, full, tables=frozenset()):
     # obligations and the absence of higher-priority matches.
     probes = {"vocabulary", "overlap"} | {"proc/" + n for n in product["missingCalls"]}
     probes.update("type/" + n for n in product["missingTypes"])
-    probes.update("template/" + n for n in product["missingTemplates"])
     # Adding a bound interface member can outrank a free procedure, or
     # create a conflict with a method supplied by another interface.
     for receiver, name in product["memberLookups"]:
@@ -267,31 +216,8 @@ def observations(product, lookup, edges, full, tables=frozenset()):
         use_body = full or name in tables
         used.update(("proc/" + name, "impl/" + name, ("full/" if use_body else "body/") + name))
 
-    # A signature can mention a nominal declared in another logical module.
-    visited = set()
-    pending = list(product["logicalUses"])
-    while pending:
-        key = pending.pop()
-        if key in visited:
-            continue
-        visited.add(key)
-        used.add(key)
-        for ref in module_references(lookup(key)):
-            if ref.startswith("module/"):
-                pending.append(ref)
-            else:
-                used.add(ref)
-                pending.extend(lookup(ref))
+    used.update(product["logicalUses"])
     observed = {key: value for key in used if (value := lookup(key)) is not None}
-
-    # Keep the original spelling as well as the resolved module. Another
-    # provider can make a previously unique short name ambiguous.
-    modules = set(product["moduleNames"]) if product["logical"] else set()
-    for m in product["logical"].values():
-        modules.update(m["imports"].values())
-    for m in product["logical"].values():
-        modules.difference_update(module_aliases(m))
-    probes.update("lookup/" + name for name in modules)
     observed.update({key: lookup(key) for key in probes})
     native = {n: value for n in names if (value := lookup("native/" + n)) is not None}
     return observed, native

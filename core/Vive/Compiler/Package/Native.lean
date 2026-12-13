@@ -123,16 +123,6 @@ private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lo
   let live ← r.runtimeMembers done (fun n => edges procs[l.procedureIds[n]!]!) l.graph.coEntries
   return {l with workerFrames := l.workerFrames.filter (live.contains ·.proc.decl.name)}
 
-/-- The host supplies raw words. Check the same interval and active constructor
-    that an admitted Core caller must establish statically. -/
-def WordContract.invalidInput (r : WordContract) : String :=
-  let word := s!"x{r.slot}"
-  let low := s!"{word} < UINT64_C({r.low})"
-  let high := s!"{word} > UINT64_C({r.high})"
-  let test := if r.low == 0 then high else if r.high == StoredWord.wordMax then low
-              else "(" ++ low ++ (if r.wraps then " && " else " || ") ++ high ++ ")"
-  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"x{i} == UINT64_C({tag})") ++ [test])
-
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy) :
     Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty || policy.masked.contains recipe.symbol then return none
@@ -165,7 +155,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let layout ← layout.withMembers graph policy.sourceMembers
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
-    {protectCancellation := false, embedded := true, invalidInputs := recipe.entryRanges.map WordContract.invalidInput}
+    {protectCancellation := false, embedded := true}
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies)
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
@@ -262,7 +252,6 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
     let frame : Native.HostABI.FrameOptions :=
       { protectCancellation := concurrent || options.masked.contains symbol
-        invalidInputs := recipe.entryRanges.map WordContract.invalidInput
         reborrow := recipe.reborrow, sharedFrame := recipe.sharedFrame, storageDeclared := seen.frames.contains symbol }
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol {toFrameOptions := frame, cleanupFP}
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
