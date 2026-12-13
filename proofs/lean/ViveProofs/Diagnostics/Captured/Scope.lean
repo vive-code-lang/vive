@@ -11,14 +11,14 @@ open Vive.Core.Result
 
 def Named (before after_ : Files) :=
   after_.texts = before.texts ∧ after_.preparedFrames = before.preparedFrames ∧
-    after_.aliases = before.aliases ∧ ∀ k : String, before.frames[k]? = none → after_.frames[k]? = none
+    after_.aliases = before.aliases
 
-theorem Named.refl (fs : Files) : Named fs fs := ⟨rfl,rfl,rfl,fun _ x => x⟩
+theorem Named.refl (fs : Files) : Named fs fs := ⟨rfl,rfl,rfl⟩
 
 def Installed (before after_ : Files) :=
-  Named before after_ ∧ after_.dependencies = before.dependencies ∧ after_.frames = before.frames
+  Named before after_ ∧ after_.dependencies = before.dependencies
 
-theorem Installed.refl (fs : Files) : Installed fs fs := ⟨.refl fs,rfl,rfl⟩
+theorem Installed.refl (fs : Files) : Installed fs fs := ⟨.refl fs,rfl⟩
 
 /-- Publishing symbols can only replace the three declaration maps. -/
 def Published (before after_ : Files) :=
@@ -41,7 +41,7 @@ theorem installed (ok : Files.bindFileNames start symbol = .ok out) : Installed 
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,_,rfl⟩ := exported ok
-  exact ⟨⟨rfl,rfl,rfl,fun _ x => x⟩,rfl,rfl⟩
+  exact ⟨⟨rfl,rfl,rfl⟩,rfl⟩
 
 theorem named (ok : Files.bindFileNames start symbol = .ok out) : Named start out := (installed ok).1
 
@@ -103,7 +103,7 @@ def Resolved (start out : Files) (calls : Vive.Surface.Frame.Callables)
 
 theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types codes templates retain = .ok out) :
     Resolved start out calls symbol types codes templates ∧ out.texts = start.texts ∧
-      out.frames = start.frames ∧ out.aliases = start.aliases := by
+      out.dependencies = start.dependencies ∧ out.aliases = start.aliases := by
   unfold Files.bindHeaders at ok
   rcases choice ok with done | ok
   · cases Except.ok.inj done; exact ⟨.inl rfl,rfl,rfl,rfl⟩
@@ -117,17 +117,18 @@ theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types cod
   obtain ⟨_,rfl⟩ := composed link
   obtain ⟨_,_,_,rfl⟩ := exported publish
   obtain ⟨_,_,_,eq⟩ := planned prepare
-  change plan.files.texts = start.texts ∧ plan.files.frames = start.frames ∧ plan.files.aliases = start.aliases
+  change plan.files.texts = start.texts ∧ plan.files.dependencies = start.dependencies ∧ plan.files.aliases = start.aliases
   rw [eq]
   exact ⟨rfl,rfl,rfl⟩
 
 theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types codes templates retain = .ok out) :
     ∃ linked, start.bindFileNames symbol = .ok linked ∧ Resolved linked out calls symbol types codes templates ∧
-      out.texts = start.texts ∧ out.frames = linked.frames ∧ out.aliases = linked.aliases := by
+      out.texts = start.texts ∧ out.dependencies = start.dependencies ∧ out.aliases = start.aliases := by
   unfold Files.bindFrameImports at ok
   obtain ⟨linked,names,ok⟩ := bind_ok ok
-  obtain ⟨symbols,text,frames,modules⟩ := bound_headers ok
-  exact ⟨linked,names,symbols,text.trans (named names).1,frames,modules⟩
+  obtain ⟨symbols,text,deps,aliases⟩ := bound_headers ok
+  have scope := installed names
+  exact ⟨linked,names,symbols,text.trans scope.1.1,deps.trans scope.2,aliases.trans scope.1.2.2⟩
 
 theorem bound (ok : Files.bindFrameImports start focus calls symbol types codes templates retain = .ok out) :
     out.texts = start.texts := by
