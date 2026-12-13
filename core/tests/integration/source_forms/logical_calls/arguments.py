@@ -132,6 +132,26 @@ pub fn caller(n:word) -> old now ran:word
         self.source.write_text(source.replace("compare(r.inner,", "compare(&r.inner,"))
         self.assert_rejected([VIVE, "check", self.source], "live loan")
 
+    def test_forwarded_reads_use_the_type_known_to_the_caller(self):
+        fn = self.export("""record Row n:word derive copy forget
+type Sample<T> = T
+record Box<T> item:Sample<T> derive copy forget
+fn replace<T>(edit box:Box<T>, next:T):word
+  box.item = next
+  return 1
+fn first<T>(item:T, tick:word) => item
+fn relay<T>(edit box:Box<T>, next:T) -> saved:T
+  return first(..box, tick:replace(edit box,next)?)?
+pub fn caller(seed:word) -> earlier saved current:word
+  box := Box(Row(seed))
+  a := relay(edit box, Row(6))?
+  saved = box.item.n
+  b := first(..box, tick:replace(edit box,Row(9))?)?
+  return a.n, saved, b.n
+""", [WORD])
+        assert observe(fn, 2) == (2, 6, 9)
+        self.check_framed("sourceContract", "sourceProgram")
+
     def test_repeated_generic_inputs_require_copy_and_forget(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn second<T>(a b:T) => b

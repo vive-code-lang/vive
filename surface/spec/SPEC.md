@@ -776,7 +776,12 @@ a bare path in a reference position names the original storage.
 [Field loans and snapshots](../../core/tests/integration/checked_optimizer/snapshots.vive)
 
 When a later argument can edit an earlier input of type `T`, saving
-that value requires a copy. The compiler infers this requirement from
+that value requires a copy. If a mutable field still has abstract type
+`T` in the calling body, an ordinary read saves its earlier value even
+when the body is later instantiated with a record. When the caller
+already knows the field has record type `Row`, it reads the place at
+entry. Naming either type through an alias preserves this timing.
+The compiler infers the copy requirement from
 the declared permissions, including forwarded inputs and captured edits.
 The caller releases a private copy after either exit or if preparation
 refuses. A record can derive `copy` alone when its fields permit
