@@ -2,7 +2,7 @@
 
 Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
-Start with the project below. Find storage and collections in §§5–9, native bindings in §16 and compiler diagnostics in §17.
+See §§5–9 for storage, §16 for native bindings and §17 for diagnostics.
 
 ## 1. Choose a source form and run it
 
@@ -33,7 +33,7 @@ pub fn test_score()
 
 ### Smallest useful project
 
-Beside `lib.vive`, declare source major `language` and your package's `version`.
+Set `language` to the source major version and `version` to your package version.
 
 `demo/vive.toml`
 
