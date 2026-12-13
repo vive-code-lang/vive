@@ -52,6 +52,10 @@ class MutableBytes(ByteCalls):
                      'compatible incoming view')
 
     def test_mutable_borrows_cannot_be_duplicated(self):
-        for body in ('other := src', 'src = src'):
-            self.rejects(self.project(f'pub fn caller(edit src:mutbytes)\n  {body}\n'),
-                         'does not permit copying')
+        self.rejects(self.project('pub fn duplicate(edit src:mutbytes) -> left right:mutbytes\n'
+                                  '  return src, src\n'), 'live mutable window')
+        self.rejects(self.project("""pub fn read(edit src:mutbytes):word
+  other := src
+  src[0] = 3
+  return other[0]
+"""), 'live mutable window')

@@ -34,10 +34,12 @@ pub fn peek(x:bytes)
   touch(edit x)?
 """,
             """pub fn save(edit x:mutbytes)
-  saved := x
+  saved := x[..]
   saved[0] = 3
 """,
-            """pub fn duplicate(edit x:mutbytes):mutbytes => x""",
+            """pub fn rebind(edit x:mutbytes)
+  x = x
+""",
             """pub fn observe(edit x:mutbytes):word
   saved := x[..]
   x[0] = 3
@@ -65,6 +67,19 @@ pub fn peek(x:bytes)
                 with self.subTest(actor=actor['id'], claimed=kind):
                     with self.assertRaisesRegex(Diagnostic, 'expected mutbytes, found bytes'):
                         request('check', path=path, providerFiles=[provider], providerInterface=decls)
+
+    def test_whole_loans_restore_parent_access_after_last_use(self):
+        source = """fn same(edit src:mutbytes):mutbytes => src
+pub fn run(edit src:mutbytes, i:word):word
+  local := src
+  local[0] = 3
+  returned := same(edit src)?
+  returned[i] = 4
+  return src[0]
+"""
+        for i, status, result, edit in [(0, 'ok', 4, 4), (1, 'err', None, 3)]:
+            reply = request('run', path='<source>', source=source, entry='run', inputs=['hex:02', i])
+            self.assertEqual(reply['observation'], dict(status=status, result=result, mutableBytes=[[edit]]))
 
     def test_shared_and_mutable_roots_can_coexist(self):
         source = """fn unused(input:bytes):bool => true

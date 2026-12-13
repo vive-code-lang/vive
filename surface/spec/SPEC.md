@@ -4906,8 +4906,10 @@ pub fn skip(src:bytes, i:word) -> tail:bytes ! original:bytes
 
 Both results infer `@src`. A whole loan keeps its lender and extent,
 including an empty range. For an unpacked window or slice,
-`src[..]` on a named input has the same effect. For packed bytes,
-`src[..]` selects complete cells, while `src` includes trailing bytes.
+`src[..]` selects the same range. A local inferred from `src` keeps
+its access mode. Use `src[..]` to infer a shared local from a mutable
+window. For packed bytes, `src[..]` selects complete cells, while
+`src` includes trailing bytes.
 An exclusive result needs an exclusive lender. Typed windows retain
 their element type.
 
