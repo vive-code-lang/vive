@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from check import invoke
 
 
-HELPERS = """proc locate in data:bytes i:word result?:word ok = result err =
+HELPERS = """pub proc locate in data:bytes i:word result?:word ok = result err =
   locals length:word room:word
   bytes.len length data
   le i length ?
@@ -17,14 +17,14 @@ HELPERS = """proc locate in data:bytes i:word result?:word ok = result err =
   return ok
 end
 
-proc relay in data:bytes i:word result?:word ok = result err =
+pub proc relay in data:bytes i:word result?:word ok = result err =
   locals found:word
   call locate data i found ?
   set result found
   return ok
 end
 
-proc outside in data:bytes i:word ok = err =
+pub proc outside in data:bytes i:word ok = err =
   locals length:word
   bytes.len length data
   lt i length -> inside miss
@@ -81,13 +81,15 @@ def suite(work):
     source = provider/"lib.vive"
     source.write_text(HELPERS)
     manifest = client/"vive.toml"
-    manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n[dependencies]\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
+                        f'sources="{" ".join(CASES)}"\n[dependencies]\n'
                         'index={path="../index", version="1"}\n[exports]\n'
                         + "".join(f'{n}="vive_{n}"\n' for n in CASES))
-    (client/"lib.vive").write_text("\n".join(
-        f"proc {name} in data:bytes other:bytes i:word out?:word ok = out err =\n"
-        f"  locals k:word t:word part:bytes\n  {body}\n  return ok\nend\n"
-        for name, body in CASES.items()))
+    for name, body in CASES.items():
+        (client/f"{name}.vive").write_text(
+            "import index (locate, relay, outside)\n"
+            f"pub proc {name} in data:bytes other:bytes i:word out?:word ok = out err =\n"
+            f"  locals k:word t:word part:bytes\n  {body}\n  return ok\nend\n")
 
     def build(stage, minimum, summaries=True):
         output = work/f"{stage}.so"
@@ -98,7 +100,7 @@ def suite(work):
             assert not any(plan["imported_bodies"].values()), plan
         sites = json.loads((work/stage/"bounds.json").read_text())
         for name in CASES:
-            checks = [s["proved"] for s in sites if s["procedure"].endswith(f"{len(name)}_{name}")]
+            checks = [s["proved"] for s in sites if s["location"].startswith(f"client@1/{name}.vive:")]
             expected = ([summaries and minimum >= 4, True] if name == "reader"
                         else [summaries and name == "inside"])
             assert checks == expected, (stage, name, sites)
