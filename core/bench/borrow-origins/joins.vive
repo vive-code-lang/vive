@@ -1,8 +1,10 @@
-import choose.vive
-import slices.vive
+import "choose.vive" (OriginBox, OriginItem, choose)
+import std.owned_vector (Vector)
+import std.slice (slice_sub)
+import "slices.vive" (window_item)
 
 # The one local is written on three distinct edges and projected after the join.
-proc joined in a:ref<OriginBox> b:ref<OriginBox> c:ref<OriginBox> side:word result?:ref<word>@a|b|c ok = result err =
+pub proc joined(a:ref<OriginBox>, b:ref<OriginBox>, c:ref<OriginBox>, side:word, result?:ref<word>@a|b|c) ok = result err =
   locals selected:ref<OriginItem>
   eq side 0 -> left rest
 rest:
@@ -21,7 +23,7 @@ read:
   return ok
 end
 
-proc joined_slice in a:slice<word> b:slice<word> side:word length:word item?:ref<word>@a|b ok = item err =
+pub proc joined_slice(a:slice<word>, b:slice<word>, side:word, length:word, item?:ref<word>@a|b) ok = item err =
   locals window:slice<word> zero:word
   set zero 0
   eq side 0 -> left right
@@ -39,7 +41,7 @@ empty:
   return err
 end
 
-proc read_join in x:word y:word z:word side:word result?:word ok = result err =
+pub proc read_join(x:word, y:word, z:word, side:word, result?:word) ok = result err =
   locals ax:OriginBox bx:OriginBox cx:OriginBox a:ref<OriginBox> b:ref<OriginBox> c:ref<OriginBox> cell:OriginItem word:word v:ref<word>
   set word x
   pack cell word
@@ -73,7 +75,7 @@ empty:
   return err
 end
 
-private proc two_words in base:word data?:Vector<word> ok = data err =
+proc two_words(base:word, data?:Vector<word>) ok = data err =
   locals word:word
   buffer.init data 2 ?
   set word base
@@ -86,7 +88,7 @@ bad:
   return err
 end
 
-proc read_windows in x:word y:word side:word argument:word joined:word result?:word ok = result err =
+pub proc read_windows(x:word, y:word, side:word, argument:word, joined:word, result?:word) ok = result err =
   locals left:Vector<word> right:Vector<word> a:slice<word> b:slice<word> item:ref<word>
   call two_words x left ?
   call two_words y right else bad_left

@@ -1,10 +1,10 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, btree_set_first, btree_set_init, btree_set_try_insert)
 
-record OriginKey rank:word
+pub record OriginKey rank:word
 
 # Borrow the rank field of the first union member. On equality Rust's union
 # returns the left resident, even when the two keys live in distinct trees.
-proc union_first_rank in a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> rank?:ref<word>@a|b ok = rank err =
+pub proc union_first_rank(a:ref<BTreeSet<OriginKey>>, b:ref<BTreeSet<OriginKey>>, rank?:ref<word>@a|b) ok = rank err =
   locals x:ref<OriginKey> y:ref<OriginKey> order:word
   call btree_set_first<OriginKey> a x else right_only
   call btree_set_first<OriginKey> b y else left_only
@@ -27,7 +27,7 @@ right_rank:
   return ok
 end
 
-private proc make in n:word base:word tree?:BTreeSet<OriginKey> ok = tree err =
+proc make(n:word, base:word, tree?:BTreeSet<OriginKey>) ok = tree err =
   locals i:word rank:word key:OriginKey
   call btree_set_init<OriginKey> tree n ?
   set i n
@@ -47,7 +47,7 @@ bad:
   return err
 end
 
-private proc minimum in a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> result?:word ok = result err =
+proc minimum(a:ref<BTreeSet<OriginKey>>, b:ref<BTreeSet<OriginKey>>, result?:word) ok = result err =
   locals item:ref<word>
   call union_first_rank a b item ?
   ref.word result item
@@ -55,7 +55,7 @@ private proc minimum in a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> re
   return ok
 end
 
-proc ordered_min in n:word m:word x:word y:word alias:word result?:word ok = result err =
+pub proc ordered_min(n:word, m:word, x:word, y:word, alias:word, result?:word) ok = result err =
   locals left:BTreeSet<OriginKey> right:BTreeSet<OriginKey> a:ref<BTreeSet<OriginKey>> b:ref<BTreeSet<OriginKey>> second_a:ref<BTreeSet<OriginKey>>
   call make n x left ?
   call make m y right else bad_left
