@@ -18,8 +18,14 @@ theorem Scoped.private_owner (scope_ : Scoped scope) (found : scope.resolve orig
   let ⟨_,_,_,_,first,more⟩ := scope_; (ProcedureScope.resolve_private first more found hidden).1
 
 theorem Authorizes.private_owner (scope_ : Scoped scope) (h : Authorizes rs scope b n i m d) :
-    (m.isPrivate → m.origin = b.origin) ∧ (d.isPrivate → d.origin = b.origin) :=
-  ⟨scope_.private_owner h.method,scope_.private_owner h.target⟩
+    (m.isPrivate → m.origin = b.methodIssuer?.getD b.origin) ∧
+    (d.isPrivate → d.origin = b.targetIssuer?.getD b.origin) := by
+  have owner {name issuer q} (found : scope.resolveBinding b.origin name issuer = .ok q)
+      (hidden : q.isPrivate) : q.origin = issuer.getD b.origin := by
+    cases issuer with
+    | none => exact scope_.private_owner found hidden
+    | some _ => exact (ProcedureScope.resolveAt_private (site := b.origin) found).1
+  exact ⟨owner h.method,owner h.target⟩
 
 private theorem lower (hit : Admission.lowerSlices mode p headers deps memo = .ok (q,workers,authored,residents)) :
     q.bindings = p.bindings ∧ ∀ a, authored = some a → Scoped a.scope := by
