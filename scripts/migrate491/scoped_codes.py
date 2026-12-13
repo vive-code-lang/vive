@@ -48,6 +48,8 @@ def rewrite(src):
                 fallbacks[i] = {t.text: t.start for t in defaults(tokens, i, tokens[i].text)}
             if key in fallbacks[i]:
                 start = fallbacks[i][key]
+                line = tokens[indices[start]].line
+                src.qualified_defaults.setdefault(line, {})[tokens[i].text, key] = family + "::" + key
             elif key != tokens[i].text:
                 dynamic.add(start)
         names[start].add((family, True))

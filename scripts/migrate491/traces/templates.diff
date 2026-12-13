@@ -51,7 +51,7 @@
  import Vive.Surface.Frame.Family.Cells
  import Vive.Surface.Frame.Family.Declarations
  import Vive.Surface.Frame.Range
-@@ -168,8 +169,17 @@
+@@ -168,8 +169,19 @@
    if statements then input (← annotation statements) else return .text
  
  def formal (statements : Bool) : Parse TemplateFormal := do
@@ -60,6 +60,8 @@
 +  let keyEnd := (← get).pos
    let kind ← formalInput statements
 +  let s ← get
++  let site := Lean.toJson (first.line,key,first.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_formal",.str s.path,site]).compress)
 +  if statements && s.tokens[0]!.text != "asm" && !(kind matches .capture (some _)) then
 +    let (begin_,stop) := if kind.captured then
 +      (s.tokens[keyEnd-1]!.endColumn,s.tokens[s.pos-1]!.endColumn)
@@ -69,7 +71,7 @@
    return ⟨key,kind⟩
  
  def moreFormals (paren : Bool) : Parse Bool :=
-@@ -213,10 +223,14 @@
+@@ -213,10 +225,14 @@
  def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
    let (name,args) ← header statements
    if !statements then return (name,args,none)
@@ -84,7 +86,7 @@
    return (name,args,some keys)
  
  def spelling (capture bare : Bool) : Parse String :=
-@@ -297,6 +311,13 @@
+@@ -297,6 +313,13 @@
      (i : Nat) : Parse (List Operand) := do
    let args ← actuals paren false (provided fields i omitted.length)
    let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"

@@ -5,6 +5,8 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
+from . import templates
+
 
 @dataclass
 class Fragment:
@@ -19,6 +21,7 @@ class Fragment:
     declared: dict = field(default_factory=dict)
     composed: dict = field(default_factory=dict)
     literal_reads: set = field(default_factory=set)
+    default_names: set = field(default_factory=set)
     inputs: set = field(default_factory=set)
     conflicts: set = field(default_factory=set)
 
@@ -52,7 +55,7 @@ def insert_inputs(src, row, first, values, front):
     (left if front else right).extend(values)
 
 
-def _expose(fragment, src, row, rows, gaps):
+def _expose(fragment, src, row, rows, gaps, scopes):
     for site, name in sorted(fragment.literal_reads):
         provider, tokens = rows[site]
         root = fragment.composed[name]
@@ -80,6 +83,12 @@ def _expose(fragment, src, row, rows, gaps):
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
     inputs = names if family else [("syntax " if n in fragment.syntax else "place ") + n for n in names]
+    private, mixed = _private_owners(fragment, src, rows, scopes)
+    if mixed:
+        roles = dict(zip(names, inputs))
+        for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed):
+            _insert_around(*plan)
+        return
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
@@ -87,8 +96,37 @@ def _expose(fragment, src, row, rows, gaps):
             last = args[-2] if args[-1].text == ")" else args[-1]
             if last.column == gaps[site]:
                 continue
-        first = {"expand": 2, "instantiate": 2, "defaults": 3}.get(args[0].text, 1)
+        first = templates.argument_start(args)
         insert_inputs(caller, args, first, names if family or front or site in gaps else [".."], front)
+
+
+def _private_owners(fragment, src, rows, scopes):
+    provider = src.bindings["syntax"]
+    lexical = fragment.inputs & fragment.syntax & provider.keys()
+    if not lexical or len(fragment.callers) < 2:
+        return {}, set()
+    private = {}
+    for site in fragment.callers:
+        caller = rows[site][0]
+        same = {k for k in lexical if caller.bindings["syntax"].get(k) == provider[k]}
+        if parent := scopes.get(site):
+            same -= parent.bound | parent.inputs
+        private[site] = same
+    return private, set.union(*private.values()) - set.intersection(*private.values())
+
+
+def _insert_around(src, row, first, fields):
+    parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
+    sep = ", " if parens else " "
+    pending = []
+    for arg in fields:
+        if isinstance(arg, str):
+            pending.append(arg)
+        elif pending:
+            src.replace(arg.start, arg.start, sep.join(pending) + sep, order=-2)
+            pending.clear()
+    if pending:
+        insert_inputs(src, row, first, pending, False)
 
 
 def operands(op):
@@ -220,9 +258,9 @@ def _syntax_reads(files, owner, words):
                 continue
             names = {t.partition(".")[0] for t in re.findall(r"[A-Za-z_][\w.]*", value)}
             # The qualifier may have been inserted before a short code member.
-            # Other substituted names already have a fragment parameter.
+            # A substituted default can also read its caller's selected family.
             if pos not in qualified:
-                names.intersection_update(words[site])
+                names.intersection_update(words[site] | fragment.default_names)
             selected = {n for n in names if n in bindings[caller] and
                         bindings[caller][n] != bindings[src].get(n)}
             # A local annotation was collected with the places before :=.
@@ -278,6 +316,8 @@ def rewrite(files, sdk=()):
             elif site in fragments and any(t.text in ("fragment", "family") for t in row[:2]):
                 active, margin = fragments[site], row[0].column
                 family = any(t.text == "family" for t in row[:2])
+                begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
+                active.default_names = {t.text for t in row[begin:]}
             else:
                 active = None
         for line, col, _, required, optional in src.trace("template_ranges"):
@@ -321,12 +361,13 @@ def rewrite(files, sdk=()):
                                       if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
-    _syntax_reads(files, owner | families, words)
+    scopes = owner | families
+    _syntax_reads(files, scopes, words)
     for src in files.values():
         for pos, (path, name, declaration) in src.trace("signature_read"):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
-            template = owner.get(site) or families.get(site)
+            template = scopes.get(site)
             if not template or name not in words[site]:
                 continue
             # Local contracts retain their declaration site. Imported groups
@@ -362,4 +403,4 @@ def rewrite(files, sdk=()):
                     f.scratch.add(name)
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.conflicts or fragment.scratch or fragment.literal_reads:
-            _expose(fragment, *rows[site], rows, gaps)
+            _expose(fragment, *rows[site], rows, gaps, scopes)

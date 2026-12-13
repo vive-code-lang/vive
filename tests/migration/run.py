@@ -681,7 +681,8 @@ def check(draft, vive):
         for name, word in [*OUTCOMES.items(), ("permit", 763), ("buffer", 8)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
-            if aux := {"scopes": "units", "family_captures": "catalog", "signature_names": "signature_provider"}.get(name):
+            for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
+                        "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):
                 path.rename(path.with_name("client.vive"))

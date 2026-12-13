@@ -1,9 +1,21 @@
 import catalog.vive
+import fallback.vive
 codes Order = A B C
 codes: Order::*
 instantiate Build(read)
+instantiate Score(client_score)
+fn next(edit counter:word):word
+  counter += 1
+  return counter
 fn main():word
   dst := 0
   Compute dst
   guard read_C()? == 5
+  guard client_score()? == 1 && provider_score()? == 12
+  subtotal := 0
+  Append subtotal 2
+  Append subtotal 3
+  counter := 0
+  Sum subtotal next(edit counter)?
+  guard counter == 1 && subtotal == 30 && provider_sum()? == 75
   return dst

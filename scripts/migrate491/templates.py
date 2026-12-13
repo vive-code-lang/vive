@@ -1,5 +1,6 @@
 """Preserve draft template visibility, operand evaluation and fragment selection."""
-from itertools import groupby
+from itertools import groupby, pairwise
+import re
 
 from .products import indent_rows
 
@@ -45,7 +46,8 @@ def rewrite(src):
         # with explicit operands, keeping the marker for any required prefix.
         names = ([".."] if required else []) + keys
         spelling = (", " if paren else " ").join(names) if keys else ".."
-        ranges.setdefault(src.offset(line, col), set()).add(spelling)
+        pos = src.offset(line, col)
+        ranges.setdefault(pos, set()).add(src.forwarded_heads.get(pos, spelling))
     for pos, spellings in ranges.items():
         if spellings == {".."}:
             continue
@@ -54,6 +56,121 @@ def rewrite(src):
         else:
             src.replace(pos, pos+2, spellings.pop())
     _bindings(src)
+
+
+def _actuals(caller, row, qualified):
+    tokens = {t.column: t for t in row}
+    supplied, defaults = {}, {}
+    for key, (col, value) in dict(caller.trace("template_actuals"))[row[0].line]:
+        if col is None:
+            defaults[key] = qualified.get((key, value), value)
+        else:
+            # Every forwarded operand shares the draft's one marker.
+            operand = tokens.pop(col, key)
+            if not isinstance(operand, str) and operand.text == "..":
+                caller.forwarded_heads[operand.start] = key
+            supplied[key] = operand
+    return supplied, defaults
+
+
+def _arguments(order, added, inherited, supplied, defaults):
+    later = added - inherited
+    given, hidden = supplied.keys() | later, set(inherited)
+    for key in order:
+        later.discard(key)
+        if key not in defaults:
+            continue
+        value = defaults[key]
+        refers = set(re.findall(r"\w+", value))
+        # Only the provider can name a private declaration or a saved
+        # argument. A caller override binds subsequent defaults.
+        if refers & inherited or "\n" in value:
+            hidden.add(key)
+        if refers & later:
+            given.add(key)
+    spaces = (list(keys) for fixed, keys in groupby(order, given.__contains__) if not fixed)
+    gap = max((s for s in spaces if hidden.issubset(s)),
+              key=lambda s: (len(s), s[-1] == order[-1]), default=[])
+    if hidden and not gap:
+        return None
+    values = {k: k for k in added} | defaults | supplied
+    if gap:
+        start = order.index(gap[0])
+        tail = order[start + len(gap):]
+        order = order[:start] + ([".."] if tail else []) + tail
+        values[".."] = ".."
+    return [values[k] for k in order]
+
+
+def _orders(row, first, header, mixed, actuals):
+    # Declare an owner before the first default that needs it, or append
+    # it and make the earlier defaults explicit at the affected calls.
+    dependencies = {}
+    for _, defaults in actuals.values():
+        for key, value in defaults.items():
+            dependencies.setdefault(key, set()).update(re.findall(r"\w+", value))
+    order = []
+    for key in header:
+        needed = mixed.intersection(dependencies.get(key, ()))
+        order.extend(sorted(needed.difference(order)))
+        order.append(key)
+    order.extend(sorted(mixed - set(order)))
+    added = [k for k in order if k in mixed]
+    yield order, None
+    yield list(header) + added, None
+
+    # Group independent defaults omitted by every caller next to the
+    # lexical owners. This keeps saved arguments inside the one gap,
+    # without changing any caller's explicit operand order.
+    omitted = [set(d) for _, d in actuals.values()]
+    shared, defaulted = set.intersection(*omitted), set.union(*omitted)
+    fixed = [k for k in header if k not in defaulted]
+    keys = [k for k in header if k in defaulted]
+    ordered = sorted(keys, key=lambda k: k not in shared)
+    if not fixed or ordered == keys:
+        return
+    bounds = []
+    for key in keys:
+        prev = row[row.index(header[key])-1]
+        bounds.append(prev.start if prev.text == "," else prev.end)
+    parens = row[first].text == "(" and row[first].start == row[first-1].end
+    bounds.append(row[-1].start if parens else row[-1].end)
+    cells = dict(zip(keys, pairwise(bounds)))
+    for k, (_, stop) in cells.items():
+        if any(t.text in defaulted for t in row if header[k].end <= t.start < stop):
+            return
+
+    def move(render):
+        return "".join(render(*cells[k]) for k in ordered)
+
+    yield fixed + added + ordered, (bounds[0], bounds[-1], move)
+
+
+def lexical_defaults(src, row, first, inputs, rows, private, mixed):
+    """Retain lexical owners for some callers and supply overrides for others."""
+    columns = {col: key for line, (key, col) in src.trace("template_formal") if line == row[0].line}
+    header = {columns[t.column]: t for t in row[first:] if t.column in columns}
+    required = [k for k in inputs if k not in mixed]
+    qualified = src.qualified_defaults.get(row[0].line, {})
+    actuals = {s: _actuals(*rows[s], qualified) for s in private}
+    for order, move in _orders(row, first, header, mixed, actuals):
+        plans = {s: _arguments(order, mixed, private[s] & mixed, *a) for s, a in actuals.items()}
+        if any(a is None for a in plans.values()):
+            continue
+        if move:
+            src.replace(*move)
+        formals = [inputs[n] for n in required]
+        formals.extend(header[k] if k in header else inputs[k] + "=" + k for k in order)
+        yield src, row, first, formals
+        for site, fields in plans.items():
+            caller, actual = rows[site]
+            yield caller, actual, argument_start(actual), required + fields
+        return
+    src.review(row[0].start, "Give these callers separate templates to retain their private defaults.")
+
+
+def argument_start(row):
+    return {"expand": 2, "instantiate": 2, "defaults": 3}.get(row[0].text, 1)
 
 
 def _private(src, row, col):
