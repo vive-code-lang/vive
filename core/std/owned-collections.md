@@ -104,7 +104,7 @@ Choose the write operation by deciding what should happen when a key is already 
 | `map_intern_row` | Return the ID and drop the offered key and initial row. | Intern the key and use the row at its ID, appending the initial row if needed. |
 | `map_intern_empty_row` | Return the ID and drop the offered key. | Use the prefilled row or append the row from `EmptyValue<T>`. |
 | `map_put` | Keep the original key, replace its value and dispose of the old value and offered key. | Insert the offered pair. |
-| `map_merge<P,K,V>` | Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
+| `map_merge<P>` | Infer `K,V` from the map. Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
 | `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
 
 For `HashMap<PackedBytes,V>`, `map_put_bytes(edit map, key, move value)?` packs

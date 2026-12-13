@@ -29,10 +29,10 @@ signature: value:V
 places query:&K
 
 namespace map
-  pub fn len<K,V> map:&HashMap<K,V> -> size => map.cells.len
+  pub fn len<K,V> ..ReadMap -> size => map.cells.len
 
   # The map grows before inserting a new key into a three-quarters-full table.
-  pub fn capacity<K,V> map:&HashMap<K,V> -> count => hm_live_capacity(map.cells.capacity)?
+  pub fn capacity<K,V> ..ReadMap -> count => hm_live_capacity(map.cells.capacity)?
 
   pub fn clear<K,V> edit map
     with edit map
@@ -57,8 +57,8 @@ bind hm_equal<word> hm_equal_word
 namespace hm
   instantiate BufferRoom buffer
 
-  fn probe<K,V> cells:&slots<HmBucket<K,V>>, mask, key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
-    invoke hm_digest<K> key hash either
+  fn probe<K,V> &cells, mask, &key -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
+    invoke hm_digest key hash either
     expand ScanBuckets held hm_home same ..
       invoke hm_equal held key same either
     fail
@@ -75,8 +75,7 @@ namespace map
     with edit map as ..
       cap := mask +% 1
       if hm_live_capacity(cap)? > minimum
-        live := cells.len
-        need := max(live, minimum)
+        need := max(cells.len, minimum)
         cap = 0
         hm_buckets .. ?
         hm_rehash .. cap ?
@@ -102,12 +101,10 @@ namespace hm
 pub method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
 
 pub fn map_merge<P,K,V> edit map take key value ! key value
-  let old:&V
   with edit map as ..
     if try invoke hm_probe(..)
-      old = &bucket.value
-      map_merge_values<P,V> old value ?
-      drop old, bucket
+      invoke map_merge_values<P>(&bucket.value, value)?
+      drop bucket
       slots.exchange_field cells pos value value ?
       drop value, key
       return
@@ -121,7 +118,7 @@ bind map_merge_values<ReplaceValue,_> replace_value
 
 namespace map
   pub fn put<K,V> edit map take key value ! key value
-    invoke map_merge<ReplaceValue,K,V> .. ?
+    invoke map_merge<ReplaceValue> .. ?
 
   pub fn try_insert<K,V> edit map take key value ! key value
     with edit map as ..
@@ -231,8 +228,7 @@ fn hm_take_at<K,V> edit map pos -> stored value
 
 namespace map
   pub fn remove_entry<K,V> edit map, query -> stored value
-    view := &map
-    invoke hm_lookup view .. ?
+    invoke hm_lookup(&map, ..)?
     invoke hm_take_at .. ?
 
   pub fn remove<K,V> edit map, query -> value
@@ -294,8 +290,7 @@ namespace map
 
   pub fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
     invoke hm_lookup .. ?
-    key = &bucket.key
-    value = &bucket.value
+    return &bucket.key, &bucket.value
 
   pub fn get<K,V> ..KeyQuery -> value:&V@map
     invoke get_key_value .. ?
@@ -309,8 +304,7 @@ namespace map
   pub fn get_key_value_by<P,K,V> ..ReadMap ..ByteSearch -> key:&K@map, value:&V@map
     hash := ByteQuery.digest<P,K>(..)?
     invoke hm_probe_by map.cells map.mask .. ?
-    key = &bucket.key
-    value = &bucket.value
+    return &bucket.key, &bucket.value
 
   pub fn remove_entry_by<P,K,V> edit map ..ByteSearch -> stored value
     hash := ByteQuery.digest<P,K>(..)?
