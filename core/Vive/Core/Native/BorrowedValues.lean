@@ -74,18 +74,23 @@ private def rustValues (records : List Record) (types : List Ty) (label : String
   return {names, rust := array ++
     ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
 
-/-- Admit the inline layout once. Only Rust bindings need the source labels. -/
+/-- Check each specialization as it enters the binding's dependency order. -/
+def Values.layouts (records : List Record) (input : Bool) (roots : List Ty) : Result (List Ty) := do
+  if roots.isEmpty then return []
+  let step := Foreign.headerStep (Foreign.snapshotRecords records input) false (snapshot := true)
+  match Analysis.Postorder.ofRoots roots (ParamStep.children step) with
+  | .ok (types,_) => return types
+  | .error _ =>
+    throw (if input then "a value input needs constructible, copyable fields"
+      else "a value result needs public, copyable fields")
+
+/-- Only the Rust declarations need source labels. -/
 def Values.prepare (p : Checked) (inputs roots : List Ty) :
     Result (List Ty × ((String → String) → Values)) := do
   if roots.isEmpty && inputs.isEmpty then return ([],fun _ => {})
-  unless inputs.isEmpty do
-    let publicInputs := Foreign.snapshotRecords p.records (input := true)
-    for t in inputs.eraseDups do
-      unless Foreign.admitsSnapshot publicInputs t do throw "a value input needs constructible, copyable fields"
-  let public_ := Foreign.snapshotRecords p.records (input := false)
-  for t in roots do
-    unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"
-  let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
+  let incoming ← Values.layouts p.records true inputs
+  let returned ← Values.layouts p.records false roots
+  let types := Analysis.unique ((incoming ++ returned).filter (!·.isScalar))
   return (types, rustValues p.records types)
 
 end Vive.Core.Native.BorrowedABI

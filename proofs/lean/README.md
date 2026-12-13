@@ -116,7 +116,10 @@ Follow a declaration to its exact hypotheses. For a link under `core/Vive/`, imp
 
 For a fixed record table, [`NativeLayout.snapshot_iff`](ViveProofs/Cost/NativeLayout/Snapshot.lean)
 shows that the host admits a snapshot exactly when the type permits both
-copying and forgetting and has an inline host layout.
+copying and forgetting and has an inline host layout. In the same file,
+`NativeLayout.layouts_iff` shows that a list of Rust input or result
+layouts is admitted exactly when each type passes these checks under
+the corresponding visibility rule.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
 in the same order as checking each type separately.

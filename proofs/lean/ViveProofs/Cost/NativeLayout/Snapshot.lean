@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Foreign.Storage
+import Vive.Analysis.Postorder.Closure
+import Vive.Core.Native.BorrowedValues
 import Vive.Core.Requirements.StructuralProof
 
 /-! The host checks a snapshot in one walk. Each accepted node must admit
@@ -69,5 +70,50 @@ theorem snapshot_iff (rs : List Record) (t : Ty) :
     subst ys
     subst zs
     exact ⟨xs,hs,fun v n => by simp [kept,hall v n,dall v n,fall v n]⟩
+
+private theorem layouts_all (rs : List Record) (roots : List Ty) :
+    (∃ types cycle, Vive.Analysis.Postorder.ofRoots roots (ParamStep.children (snapshot rs)) = .ok (types,cycle)) ↔
+      ∀ t ∈ roots, admitsSnapshot rs t := by
+  rw [Vive.Analysis.Postorder.admits]
+  constructor
+  · rintro ⟨all,seed,closed⟩ t member
+    apply Ty.collectParams_iff.mpr
+    apply admits_iff_finite_solution.mpr
+    exact ⟨all,by simpa using seed member,closed⟩
+  · induction roots with
+    | nil => exact fun _ => ⟨[],by simp,by simp [Vive.Analysis.Postorder.Closed]⟩
+    | cons t ts ih =>
+      intro every
+      obtain ⟨head,member,first⟩ := admits_iff_finite_solution.mp (Ty.collectParams_iff.mp (every t (by simp)))
+      obtain ⟨rest,seed,more⟩ := ih (fun u hu => every u (by simp [hu]))
+      refine ⟨head ++ rest,?_,?_⟩
+      · intro u hu
+        rcases List.mem_cons.mp hu with rfl | after
+        · exact List.mem_append_left _ (member _ (by simp))
+        · exact List.mem_append_right _ (seed after)
+      · intro u hu
+        rcases List.mem_append.mp hu with a | b
+        · obtain ⟨xs,ok,sub⟩ := first u a
+          exact ⟨xs,ok,fun _ x => List.mem_append_left _ (sub _ x)⟩
+        · obtain ⟨xs,ok,sub⟩ := more u b
+          exact ⟨xs,ok,fun _ x => List.mem_append_right _ (sub x)⟩
+
+/-- A binding inventory succeeds exactly when every root is an admitted
+    snapshot under the selected construction or matching permissions. -/
+theorem layouts_iff (rs : List Record) (input : Bool) (roots : List Ty) :
+    (∃ types, Native.BorrowedABI.Values.layouts rs input roots = .ok types) ↔
+      ∀ t ∈ roots, admitsSnapshot (snapshotRecords rs input) t := by
+  cases roots with
+  | nil =>
+    constructor
+    · simp
+    · exact fun _ => ⟨[],rfl⟩
+  | cons t ts =>
+    rw [← layouts_all]
+    simp only [Native.BorrowedABI.Values.layouts,List.isEmpty_cons,Bool.false_eq_true,↓reduceIte,snapshot]
+    cases Vive.Analysis.Postorder.ofRoots (t::ts)
+      (ParamStep.children (headerStep (snapshotRecords rs input) false true)) with
+    | error _ => simp
+    | ok pair => exact ⟨fun _ => ⟨pair.1,pair.2,rfl⟩,fun _ => ⟨pair.1,rfl⟩⟩
 
 end ViveProofs.Cost.NativeLayout

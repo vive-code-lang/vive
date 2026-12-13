@@ -160,8 +160,9 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
     | .array .. | .named .. => some s.ty
     | _ => none
   if roots.isEmpty && snapshots.isEmpty then return ([],[])
+  -- Public products and arrays get their checked geometry in objectDeclaration.
   for t in roots do
-    unless Foreign.isInterface p.records t do ObjectShape.validate p.records t
+    unless l.isPublicObject t do ObjectShape.validate p.records t
   let direct ← aggregates p roots
   -- Both dependency lists already precede their users.
   let types := if direct.isEmpty then snapshots else if snapshots.isEmpty then direct else
