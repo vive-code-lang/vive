@@ -11,8 +11,12 @@ scratch=$(mktemp -d)
 ./surface/vive emit-core-export surface/tests/build/call-planning/source.vive \
   --entry deep8 --output "$scratch/export.vive" --map "$scratch/map.json"
 core/.lake/build/bin/vive check "$scratch/export.vive"
-python3 -m unittest surface.tests.component.test_call_planning
+python3 -m unittest surface.tests.component.test_call_planning surface.tests.component.test_call_plan_diagnostics
 ```
+
+In the map, the two calls to `d7` in `d8` share a source line.
+Each points to its own operand's column. The emitted `deep8` returns 256
+when its input is 0.
 
 ## Review the original comparison
 
