@@ -126,9 +126,4 @@ def declared (codes : Codes) (name? : Site → String → Option String) : TypeL
     | some (_,value) => pure (some value)
     | none => throw count[0]!
 
-/-- Braced nominal declarations can fold arithmetic on integer literals
-    before the file's names have been published. -/
-def constants (ts : Array Token) : TypeNames :=
-  (uses ts).foldl (fun env (first,last) => bind {} env (ts.extract first last)) {}
-
 end Vive.Surface.Frame.Dimension

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature.Types
 
-/-! Slot mode words shared by the physical and braced header readers. -/
+/-! Slot modes and spawn bounds for Core and Surface procedure headers. -/
 namespace Vive.Source
 
 def splitSpawn (words : List String) : Option Bool × List String :=

@@ -27,45 +27,6 @@ def expandFrame (file : Option String) (source : String) (families : Surface.Fra
     return expanded.map fun e => {e with localFamilyFile}
   else pure none
 
-/-- Braced declarations are parsed before imports supply symbolic counts.
-    Apply the dimension bindings without rebinding their published names. -/
-def Module.bindCounts (m : Module) (types : Surface.Frame.TypeNames) : Module :=
-  let sizes : Surface.Frame.TypeNames := {
-    bindings := types.bindings.filter (fun key _ => key.startsWith (Surface.Frame.TypeNames.dimensionKey ""))}
-  if sizes.isEmpty then m else {m with declarations := m.declarations.map (fun d => sizes.declaration d)}
-
-/-- Already parsed module headers supply the same lexical information as the
-    line-oriented declaration pass, including forward references. -/
-def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do
-  let mut calls := {}
-  let mut shapes := {}
-  let mut tables := {}
-  let mut codes : Surface.Frame.Codes := {}
-  for d in m.declarations do
-    if exportedOnly && !d.exported && ["codes","static"].contains d.words.head! then continue
-    let mut d := d
-    if d.header.words.head? == some "codes" then
-      d ← Surface.Frame.CodeColumns.qualify d id
-      let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
-      let _ ← Surface.Frame.CodeColumns.header group d id
-      codes := updated
-    calls := (calls.withType d).withImplementation d
-    let labels := d.publicLabels
-    if let some p ← labels.procedure? then
-      let (name,c) ← Surface.Frame.Callable.ofProcedure labels.header p
-      calls := if d.emptyValue?.isSome then calls.hide name d.header else calls.declare name c exportedOnly d.peer?
-    if exportedOnly then
-      shapes ← Headers.importShape shapes d
-      if d.isPrivate then continue
-    else shapes := shapes.declare d
-    codes := (codes.includeTable d).includeVariant d.header
-    for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
-    if NumericTables.starts d.words then
-      tables ← NumericTables.declare tables d
-    else if let "table" :: n :: _ := d.words then
-      unless tables.contains n do tables := Headers.addTable tables d.tableHeader
-  return {calls,shapes,tables,codes}
-
 /-- Include references as well as declarations when choosing private
     worker names. A forward call cannot acquire an implicit worker.
     All worker names begin with an underscore. Scan the expanded file
