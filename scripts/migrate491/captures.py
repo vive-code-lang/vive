@@ -6,7 +6,7 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from . import templates
+from . import substitutions, templates
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
 
@@ -47,6 +47,7 @@ class Fragment:
     def observe(self, slots, syntax, written, forwarded):
         self.conflicts.update(self.rebound & forwarded & slots)
         required = ((written | forwarded) & (slots | syntax)) - self.bound
+        required.update(self.conflicts)
         changed = bool(required - self.inputs or slots - self.slots or syntax - self.syntax)
         self.inputs.update(required)
         self.slots.update(slots)
@@ -61,9 +62,6 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         for i, t in enumerate(tokens):
             if t.text == name and (i == 0 or tokens[i-1].text not in (".", "::")):
                 provider.replace(t.start, t.end, "{" + root + "}" + name[len(root):])
-    for name in sorted(fragment.conflicts):
-        src.review(row[0].start, f"the draft selected the caller's place {name}. "
-                   f"Rename the fragment input {name} and pass the caller's place separately.")
     first, end = parameter_range(row)
     family = row[first - 2].text == "family"
     if fragment.scratch:
@@ -615,7 +613,7 @@ def rewrite(files, sdk=()):
             f.instances.append((src, dict(bindings), defaults))
             for name, value in bindings:
                 f.bound.add(name)
-                if value != name:
+                if value != name or name in defaults:
                     f.rebound.add(name)
     if not fragments:
         return
@@ -790,6 +788,7 @@ def rewrite(files, sdk=()):
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
+    substitutions.separate_inputs(files, fragments, rows, gaps)
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.worker_uses or fragment.conflicts or fragment.scratch or fragment.literal_reads:

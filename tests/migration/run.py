@@ -25,6 +25,7 @@ OUTCOMES = {
     "call_order": 11,
     "checked_slots": 3,
     "captures": 1561,
+    "rebound_places": 1031,
     "workers": 63202,
     "code_blocks": 16,
     "column_defaults": 1292,
@@ -698,8 +699,8 @@ def word_constructor(path, draft, vive):
 
 
 def fragment_range(path, draft, vive):
-    # A range written inside the fragment changed scope. The same expression
-    # supplied by its caller retains that caller's scope.
+    # Both spellings edit the caller's n, even when the fragment received
+    # a different argument for n.
     src = (HERE / "captures.vive491").read_text()
     src = src.replace("Advance destination", "Advance n destination")
     src = src.replace("expand Advance total", "expand Advance step total")
@@ -707,8 +708,8 @@ def fragment_range(path, draft, vive):
     args = ["--write", str(path)]
     path.write_text(src)
     assert run(old, "run", path, "--entry", "main")["value"] == 1561
-    assert main(args, draft=draft, vive=vive) == 1
-    assert path.read_text() == src
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 1561
     src = src.replace("destination\n  destination = next(..)?", "destination term\n  destination = term")
     src = src.replace("expand Advance step total", "expand Advance step total (next(..)?)")
     path.write_text(src)
@@ -735,12 +736,18 @@ pub fn main():word => low(200)? + high(200)?
 def sdk_capture(path, draft, vive):
     src = (HERE / "sdk_fragments.vive491").read_text()
     rebound = src.replace("fragment Align\n", "fragment Align fraction\n").replace("expand Align\n", "expand Align 3\n")
+    rebound = rebound.replace("precision headroom\n", "precision headroom\n  value += fraction\n", 1)
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    args = ["--write", str(path)]
+    path.write_text(rebound)
+    assert run(old, "run", path, "--entry", "main")["value"] == 357
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 357
     worker = src.replace("fn main():word\n", "fn main():word\n  clz := fn(x:word) => 61\n")
-    for source, value in ((rebound, 354), (worker, 434)):
-        path.write_text(source)
-        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == value
-        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-        assert path.read_text() == source
+    path.write_text(worker)
+    assert run(old, "run", path, "--entry", "main")["value"] == 434
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == worker
 
 
 def check(draft, vive):

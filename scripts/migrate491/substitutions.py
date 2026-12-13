@@ -2,6 +2,8 @@
 from collections import defaultdict
 from itertools import groupby
 
+from .edits import fresh
+
 
 def _members(tokens):
     """Locate bare member and label tokens, including split :: qualifiers."""
@@ -86,6 +88,67 @@ def _origins(src):
     # may already contain member names selected by a static loop.
     for _, _, _, row in src.trace("fragment_read"):
         yield row
+
+
+def _rename_formals(src, header, fragment):
+    columns = {key: col for row, (key, col) in src.trace("template_formal") if row == header[0].line}
+    taken = {t.text for t in src.tokens} | fragment.inputs
+    renamed = {}
+    for key in sorted(fragment.conflicts):
+        if key in columns:
+            renamed[key] = fresh(taken, key + "_arg")
+        else:
+            src.review(header[0].start, f"pass the caller's place {key} as a separate input")
+    # In n=n the default reads the caller. Later defaults can use the argument.
+    literal = set(_members(header)[header[0].line])
+    current = 0
+    for t in header:
+        if t.column in columns.values():
+            current = t.column
+        if t.text not in renamed:
+            continue
+        declared = columns[t.text]
+        refers = current > declared and t not in literal and t.start not in src.member_labels
+        if t.column == declared or refers:
+            src.replace(t.start, t.end, renamed[t.text])
+    return renamed
+
+
+def separate_inputs(files, fragments, rows, gaps):
+    """Keep the caller's place name on implicit calls. Rename the bound argument."""
+    renamed, providers = defaultdict(dict), defaultdict(set)
+    for site, fragment in fragments.items():
+        if not fragment.conflicts:
+            continue
+        src, row = rows[site]
+        aliases = _rename_formals(src, row, fragment)
+        renamed[src][row[0].line] = aliases
+        for call in fragment.callers:
+            providers[call].update(aliases)
+    if not renamed:
+        return
+    for src, headers in renamed.items():
+        for _, line, edits, _, bindings in _origins(src):
+            aliases = headers.get(src.template_lines.get(line))
+            if not aliases:
+                continue
+            row = rows[f"{src.path}:{line}"][1]
+            for i, t in enumerate(row):
+                if t.text not in aliases or t.text not in bindings:
+                    continue
+                if _replaced(t, edits) or i and row[i-1].text == "{":
+                    src.replace(t.start, t.end, aliases[t.text])
+    # A range that supplied the old formal still passes that argument,
+    # even if the surrounding template renamed its own input too.
+    for src in files.values():
+        for line, col, paren, required, optional in src.trace("template_ranges"):
+            site = f"{src.path}:{line}"
+            enclosing = renamed.get(src, {}).get(src.template_lines.get(line), {})
+            keys = required + optional
+            if set(keys) & (providers[site] | enclosing.keys()):
+                sep = ", " if paren else " "
+                src.forwarded_heads[src.offset(line, col)] = sep.join(enclosing.get(k, k) for k in keys)
+                gaps.pop(site, None)
 
 
 def rewrite(src):

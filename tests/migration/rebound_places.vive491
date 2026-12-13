@@ -1,0 +1,13 @@
+fn next(edit n:word):word
+  n += 1
+  return n
+fragment Add n out
+  out += next(..)? + n
+fragment Twice n out
+  Add 5 out
+  Add(.., out)
+fn main():word
+  n := 8
+  out := 0
+  Twice 7 out
+  return 100 * n + out
