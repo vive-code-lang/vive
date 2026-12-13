@@ -1,8 +1,8 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_close, heap_drain_finish_empty, heap_drain_next, heap_drain_next_back, heap_init, heap_len, heap_push)
 
 # Choose how many originals to transfer before early close. Both full
 # directions explicitly finish the exhausted drain.
-private proc drain_cutoff in n:word mode:word limit?:word ok = limit err =
+proc drain_cutoff(n:word, mode:word, limit?:word) ok = limit err =
   set limit n
   eq mode 4 -> zero early
 early:
@@ -20,7 +20,7 @@ done:
   return ok
 end
 
-private proc drain_step<T> in drain:HeapDrain<T> mode:word step:word item?:T ok = item err =
+proc drain_step<T>(drain:HeapDrain<T>, mode:word, step:word, item?:T) ok = item err =
   locals back:word
   eq mode 1 -> front fixed
 fixed:
@@ -36,7 +36,7 @@ tail:
   return ok
 end
 
-private proc recover<T> in drain:HeapDrain<T> n:word limit:word heap?:BinaryHeap<T> ok n limit heap err drain n limit
+proc recover<T>(drain:HeapDrain<T>, n:word, limit:word, heap?:BinaryHeap<T>) ok n limit heap err drain n limit
   eq n limit -> exhaust close
 exhaust:
   call heap_drain_finish_empty<T> drain heap ?
@@ -46,7 +46,7 @@ close:
   return ok
 end
 
-proc drain_word in n:word mode:word h?:word ok = h err =
+pub proc drain_word(n:word, mode:word, h?:word) ok = h err =
   locals heap:BinaryHeap<word> drain:HeapDrain<word> item:word value:word i:word limit:word size:word step:word
   call heap_init<word> heap n ?
   set h 7
@@ -102,7 +102,7 @@ cleanup:
   return err
 end
 
-proc drain_owner in n:word mode:word h?:word ok = h err =
+pub proc drain_owner(n:word, mode:word, h?:word) ok = h err =
   locals heap:BinaryHeap<owner> drain:HeapDrain<owner> item:owner value:word tail:word i:word limit:word size:word step:word
   call heap_init<owner> heap n ?
   set h 7

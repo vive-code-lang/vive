@@ -1,8 +1,9 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_finish_empty, heap_drain_next, heap_drain_next_back, heap_from_vector, heap_init, heap_into_vector, heap_pop, heap_push)
+import std.owned_vector (Vector, vector_release_empty)
 
-resource Duty order rank:word payload:owner
+pub resource Duty order rank:word payload:owner
 
-private proc make_duty in tag:word d?:Duty ok = d err =
+proc make_duty(tag:word, d?:Duty) ok = d err =
   locals copy:word tail:word box:owner
   xor tail tag 90
   owner.from box tag tail ?
@@ -11,7 +12,7 @@ private proc make_duty in tag:word d?:Duty ok = d err =
   return ok
 end
 
-private proc settle in d:Duty h:word ok h err h
+proc settle(d:Duty, h:word) ok h err h
   locals rank:word tag:word box:owner
   unpack d rank box
   owner.load tag box 0 else bad
@@ -26,7 +27,7 @@ end
 
 # The first obligation lives outside the heap while the same backing takes
 # and returns a different one. Only the explicit settlement consumes either.
-proc held_trace in first:word second:word mode:word unused:word result?:word ok = result err =
+pub proc held_trace(first:word, second:word, mode:word, unused:word, result?:word) ok = result err =
   locals heap:BinaryHeap<Duty> drain:HeapDrain<Duty> cells:Vector<Duty> held:Duty item:Duty cap:word h:word ok:word
   set cap 2
   set ok 0

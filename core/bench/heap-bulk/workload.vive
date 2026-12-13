@@ -1,6 +1,7 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_from_vector, heap_into_sorted_vector, heap_pop)
+import std.owned_vector (Vector)
 
-private proc rank in n:word mode:word i:word key:word ok = err =
+proc rank(n:word, mode:word, i:word, key:word) ok = err =
   locals mask:word
   eq mode 0 -> mixed other
 mixed:
@@ -27,14 +28,14 @@ repeated:
   return ok
 end
 
-private proc observe_word in item:word h:word ok h err h
+proc observe_word(item:word, h:word) ok h err h
   mul h h 33
   add h h item
   drop item
   return ok
 end
 
-private proc observe_owner in item:owner h:word ok h err h
+proc observe_owner(item:owner, h:word) ok h err h
   locals first:word second:word
   owner.load first item 0 else bad
   owner.load second item 1 else bad
@@ -48,7 +49,7 @@ bad:
   fault
 end
 
-proc bulk_words in n:word mode:word sorted:word result?:word ok n mode sorted result err n mode sorted
+pub proc bulk_words(n:word, mode:word, sorted:word, result?:word) ok n mode sorted result err n mode sorted
   locals vec:Vector<word> heap:BinaryHeap<word> i:word key:word other:word item:word
   buffer.init vec n else refused
   set result 0
@@ -95,7 +96,7 @@ bad_heap:
   fault
 end
 
-proc bulk_owners in n:word mode:word sorted:word result?:word ok n mode sorted result err n mode sorted
+pub proc bulk_owners(n:word, mode:word, sorted:word, result?:word) ok n mode sorted result err n mode sorted
   locals vec:Vector<owner> heap:BinaryHeap<owner> i:word key:word other:word item:owner
   buffer.init vec n else refused
   set result 0

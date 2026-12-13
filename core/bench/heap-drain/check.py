@@ -88,13 +88,13 @@ def check(tmp,sanitize):
     print(len(cases),'held stock;',len(trials),'held original ownership histories;',refs,'held Reference')
 
 def refusals(tmp):
-    module=os.path.relpath(CORE/'std/binary_heap.vive',tmp)
+    module='std.binary_heap (BinaryHeap, HeapDrain, heap_drain, heap_drain_close, heap_len)\nimport std.vector_into_iter (VectorDrain)'
     examples=[
-        ('drop','proc bad in d:HeapDrain<word> ok - err -\n  drop d\n  return ok','no implicit disposer'),
-        ('close obligation','resource Duty order rank:word\nproc bad in d:HeapDrain<Duty> h?:BinaryHeap<Duty> ok h err d\n  call heap_drain_close<Duty> d h ?\n  return ok','no implicit disposer'),
-        ('forge','proc bad in v:VectorDrain<word> d?:HeapDrain<word> ok d err v\n  pack d v\n  return ok','private'),
-        ('heap loan','proc bad in h:BinaryHeap<word> d?:HeapDrain<word> ok d err h\n  locals r:ref<BinaryHeap<word>>\n  ref.local r h\n  call heap_drain<word> h d -> done fail\ndone:\n  drop r\n  return ok\nfail:\n  drop r\n  return err','live read span or reference'),
-        ('reuse','proc bad in h:BinaryHeap<word> d?:HeapDrain<word> ok d err h\n  locals sz:word\n  call heap_drain<word> h d ?\n  call heap_len<word> h sz -> done done\ndone:\n  return ok','not definitely live'),
+        ('drop','pub proc bad(d:HeapDrain<word>) ok - err -\n  drop d\n  return ok','no implicit disposer'),
+        ('close obligation','resource Duty order rank:word\npub proc bad(d:HeapDrain<Duty>, h?:BinaryHeap<Duty>) ok h err d\n  call heap_drain_close<Duty> d h ?\n  return ok','no implicit disposer'),
+        ('forge','pub proc bad(v:VectorDrain<word>, d?:HeapDrain<word>) ok d err v\n  pack d v\n  return ok','private'),
+        ('heap loan','pub proc bad(h:BinaryHeap<word>, d?:HeapDrain<word>) ok d err h\n  locals r:ref<BinaryHeap<word>>\n  ref.local r h\n  call heap_drain<word> h d -> done fail\ndone:\n  drop r\n  return ok\nfail:\n  drop r\n  return err','live read span or reference'),
+        ('reuse','pub proc bad(h:BinaryHeap<word>, d?:HeapDrain<word>) ok d err h\n  locals sz:word\n  call heap_drain<word> h d ?\n  call heap_len<word> h sz -> done done\ndone:\n  return ok','not definitely live'),
     ]
     for name,body,diagnostic in examples:
         f=tmp/'bad.vive';f.write_text('import '+module+'\n'+body+'\nend\n')

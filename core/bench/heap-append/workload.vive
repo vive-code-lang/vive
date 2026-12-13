@@ -1,8 +1,6 @@
-import append.vive
-
 # Mode 0 splits evenly, 1 has a small donor, and 2/3 have a small receiver.
 # Mode 3 reserves the combined size in the receiver before filling it.
-proc append_split in n:word mode:word split:word cap:word ok = err =
+pub proc append_split(n:word, mode:word, split:word, cap:word) ok = err =
   shr split n 1
   eq mode 0 -> capacity asym
 asym:

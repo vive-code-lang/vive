@@ -1,6 +1,6 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapRetain, heap_as_slice, heap_capacity_ref, heap_init, heap_pop, heap_push, heap_retain, heap_retain_close, heap_retain_discard, heap_retain_item, heap_retain_keep, heap_retain_remove)
 
-private proc snapshot in heap:ref<BinaryHeap<owner>> h:word ok = err =
+proc snapshot(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals view:slice<owner> len:word cap:word
   call heap_as_slice<owner> heap view ?
   slice.len len view
@@ -13,7 +13,7 @@ private proc snapshot in heap:ref<BinaryHeap<owner>> h:word ok = err =
   return ok
 end
 
-private proc decide in item:ref<owner> mode:word step:word yes?:word ok = yes err =
+proc decide(item:ref<owner>, mode:word, step:word, yes?:word) ok = yes err =
   locals id:word key:word
   ref.load id item 0 else failed
   add key id step
@@ -31,7 +31,7 @@ failed:
   return err
 end
 
-proc retain_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
+pub proc retain_trace(n:word, shape:word, limit:word, mode:word, h?:word) ok = h err =
   locals heap:BinaryHeap<owner> scan:HeapRetain<owner> heap_ref:ref<BinaryHeap<owner>> scan_ref:ref<HeapRetain<owner>> item:ref<owner> box:owner i:word id:word tail:word size:word yes:word k:word
   add size n 2
   call heap_init<owner> heap size ?

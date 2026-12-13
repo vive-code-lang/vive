@@ -1,6 +1,6 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_append)
 
-proc merge_heaps<T:key> in a:BinaryHeap<T> b:BinaryHeap<T> ok = err =
+pub proc merge_heaps<T:key>(a:BinaryHeap<T>, b:BinaryHeap<T>) ok = err =
   call heap_append<T> a b else refused
   return ok
 refused:

@@ -1,8 +1,9 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapPeekMut, HeapRootEdit, heap_edit_close, heap_edit_pop, heap_init, heap_into_vector, heap_len, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get, heap_peek_mut_pop, heap_peek_mut_release, heap_pop, heap_push)
+import std.owned_vector (Vector)
 
-resource HeapJob order rank:word order id:word payload:owner
+pub resource HeapJob order rank:word order id:word payload:owner
 
-private proc observe in job:ref<HeapJob> h:word ok = err =
+proc observe(job:ref<HeapJob>, h:word) ok = err =
   locals r:ref<word> d:ref<owner> x:word
   ref.field r job rank
   ref.word x r
@@ -28,7 +29,7 @@ bad:
   return err
 end
 
-proc heap_edit_run in n:word steps:word mode:word seed:word result?:word ok = result err =
+pub proc heap_edit_run(n:word, steps:word, mode:word, seed:word, result?:word) ok = result err =
   locals heap:BinaryHeap<HeapJob> guard:HeapPeekMut<HeapJob> edit:HeapRootEdit<HeapJob> view:ref<HeapPeekMut<HeapJob>> member:ref<HeapJob> job:HeapJob data:owner cells:Vector<HeapJob> i:word rank:word id:word tag:word flag:word h:word size:word
   set h 7
   call heap_init<HeapJob> heap n else refused

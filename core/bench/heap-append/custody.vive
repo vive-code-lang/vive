@@ -1,8 +1,8 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_append, heap_init, heap_into_vector, heap_len, heap_pop, heap_push)
 
-private record HeapTask rank:word data:owner
+pub opaque record HeapTask rank:word data:owner
 
-private proc fill in heap:BinaryHeap<HeapTask> n:word side:word ok = err =
+proc fill(heap:BinaryHeap<HeapTask>, n:word, side:word) ok = err =
   locals i:word id:word check:word rank:word data:owner task:HeapTask
   set i 0
 again:
@@ -24,7 +24,7 @@ broken_0:
   fault
 end
 
-private proc settle in heap:BinaryHeap<HeapTask> hash:word ok hash err =
+proc settle(heap:BinaryHeap<HeapTask>, hash:word) ok hash err =
   locals task:HeapTask data:owner rank:word id:word check:word cells:buffer<HeapTask>
 again:
   call heap_pop<HeapTask> heap task else empty
@@ -53,7 +53,7 @@ broken_3:
   fault
 end
 
-proc heap_append_trace in n:word m:word reserve:word retry:word result?:word ok = result err =
+pub proc heap_append_trace(n:word, m:word, reserve:word, retry:word, result?:word) ok = result err =
   locals a:BinaryHeap<HeapTask> b:BinaryHeap<HeapTask> ca:word cb:word total:word flag:word side:word na:word nb:word
   set ca n
   set cb m

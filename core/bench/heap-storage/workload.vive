@@ -1,6 +1,6 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, heap_as_slice, heap_clear, heap_drop, heap_init, heap_len_ref, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
-private proc dimensions in n:word mode:word cap?:word first?:word ok = cap first err =
+proc dimensions(n:word, mode:word, cap?:word, first?:word) ok = cap first err =
   set cap n
   set first n
   eq mode 4 -> half exact
@@ -18,7 +18,7 @@ done:
   return ok
 end
 
-private proc change<T> in heap:BinaryHeap<T> n:word first:word mode:word extra?:word ok = extra err =
+proc change<T>(heap:BinaryHeap<T>, n:word, first:word, mode:word, extra?:word) ok = extra err =
   locals amount:word
   set extra 0
   eq mode 2 -> clear refill
@@ -55,7 +55,7 @@ refused:
   return err
 end
 
-private proc fill_word in heap:BinaryHeap<word> base:word count:word ok = err =
+proc fill_word(heap:BinaryHeap<word>, base:word, count:word) ok = err =
   locals i:word tag:word item:word
   set i 0
 next:
@@ -75,7 +75,7 @@ done:
   return ok
 end
 
-private proc scan_word in heap:ref<BinaryHeap<word>> h:word ok = err =
+proc scan_word(heap:ref<BinaryHeap<word>>, h:word) ok = err =
   locals s:slice<word> item:ref<word> len:word i:word sum:word value:word
   call heap_as_slice<word> heap s ?
   slice.len len s
@@ -99,7 +99,7 @@ bad_slice:
   return err
 end
 
-proc heap_word in n:word mode:word result?:word ok = result err =
+pub proc heap_word(n:word, mode:word, result?:word) ok = result err =
   locals heap:BinaryHeap<word> root:ref<BinaryHeap<word>> item:word cap:word first:word extra:word base:word held_len:word value:word h:word
   call dimensions n mode cap first ?
   call heap_init<word> heap cap ?
@@ -140,7 +140,7 @@ refused:
   return err
 end
 
-private proc fill_owner in heap:BinaryHeap<owner> base:word count:word ok = err =
+proc fill_owner(heap:BinaryHeap<owner>, base:word, count:word) ok = err =
   locals i:word tag:word item:owner tail:word
   set i 0
 next:
@@ -161,7 +161,7 @@ done:
   return ok
 end
 
-private proc scan_owner in heap:ref<BinaryHeap<owner>> h:word ok = err =
+proc scan_owner(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals s:slice<owner> item:ref<owner> len:word i:word sum:word value:word
   call heap_as_slice<owner> heap s ?
   slice.len len s
@@ -188,7 +188,7 @@ bad_slice:
   return err
 end
 
-proc heap_owner in n:word mode:word result?:word ok = result err =
+pub proc heap_owner(n:word, mode:word, result?:word) ok = result err =
   locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> item:owner cap:word first:word extra:word base:word held_len:word value:word h:word
   call dimensions n mode cap first ?
   call heap_init<owner> heap cap ?

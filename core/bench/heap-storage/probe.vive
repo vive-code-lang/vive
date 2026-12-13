@@ -1,6 +1,6 @@
-import ../../std/binary_heap.vive
+import std.binary_heap (BinaryHeap, HeapIter, heap_as_slice, heap_capacity_ref, heap_clear, heap_drop, heap_init, heap_is_empty, heap_iter, heap_iter_clone, heap_iter_len, heap_iter_next, heap_iter_next_back, heap_len_ref, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
-private proc insert in heap:BinaryHeap<owner> id:word ok = err =
+proc insert(heap:BinaryHeap<owner>, id:word) ok = err =
   locals x:owner tail:word
   xor tail id 90
   owner.from x id tail ?
@@ -13,7 +13,7 @@ end
 
 # Heap storage order need not agree across implementations. Check that each
 # parent dominates its children and fold an order-independent sum of IDs.
-private proc observe in heap:ref<BinaryHeap<owner>> h:word ok = err =
+proc observe(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals view:slice<owner> count:word cap:word size:word i:word j:word id:word sum:word first:word item:ref<owner> parent:ref<owner> cmp:word
   call heap_len_ref<owner> heap count ?
   call heap_capacity_ref<owner> heap cap ?
@@ -63,7 +63,7 @@ invalid:
   return err
 end
 
-proc heap_storage_trace in n:word cap:word extra:word mode:word result?:word ok = result err =
+pub proc heap_storage_trace(n:word, cap:word, extra:word, mode:word, result?:word) ok = result err =
   locals heap:BinaryHeap<owner> view:ref<BinaryHeap<owner>> i:word ok_flag:word exact:word item:owner id:word h:word
   call heap_init<owner> heap cap ?
   set i 0
@@ -126,7 +126,7 @@ end
 
 # Each observation encodes presence, the resident's ID and the exact count
 # after the read. The count is zero on either fused end.
-private proc heap_frame in root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root val direction:word frame?:word ok = frame err =
+proc heap_frame in root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root val direction:word frame?:word ok = frame err =
   locals item:ref<owner> id:word left:word
   eq direction 0 -> front back
 front:
@@ -153,7 +153,7 @@ refused:
   return err
 end
 
-proc heap_iter_trace in n:word plan:word fork:word rank:word result?:word ok = result err =
+pub proc heap_iter_trace(n:word, plan:word, fork:word, rank:word, result?:word) ok = result err =
   locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root copy:HeapIter<owner>@root i:word id:word code:word direction:word target:word frame:word empty:word expected:word
   call heap_init<owner> heap n ?
   set i 0

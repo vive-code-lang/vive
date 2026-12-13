@@ -3,7 +3,6 @@ import argparse
 from functools import cache
 from itertools import product
 import json
-import os
 from pathlib import Path
 import shutil
 import sys
@@ -37,7 +36,7 @@ def controls(out):
         src.mkdir()
         dest.mkdir()
         code = (HERE/"lifecycle.vive.in").read_text()
-        text = dict(STD=os.path.relpath(CORE/"std/binary_heap.vive",src),KIND=kind,T="owner" if owned else "word",
+        text = dict(KIND=kind,T="owner" if owned else "word",
                     MAKE="xor tail tag 90\n  owner.from box tag tail else failed_cells" if owned else "set box tag",
                     READ="ref.load tag item 0 else failed_item" if owned else "ref.word tag item",
                     READ_ERROR="failed_item:\n  drop item\n  drop r" if owned else "",
