@@ -58,7 +58,7 @@ theorem header (x : Current) : (val x leading).toNat = head x.f := by
 
 def shifted (i : Nat) := data >>> imm (Endian.bits (7-i))
 def second := shifted 1 &&& 255
-def test (i lo hi : Nat) := if i=1 then le (second-imm lo) (imm hi-imm lo) else eq (shifted i &&& 192) 128
+def test (i lo hi : Nat) := if i=1 then le (second-imm lo) (imm hi-imm lo) else eq ((shifted i &&& 255) &&& 192) 128
 
 private theorem get (x : Current) (i : Nat) : val x (shifted i) = Endian.remaining x.w (7-i) := by
   have lt : 7-i<8 := by omega
@@ -91,11 +91,10 @@ set_option maxRecDepth 2048 in
 theorem mark (b : UInt8) : b.toUInt64 &&& 192 = 128 ↔ continuation b.toNat :=
   Bytes.Lanes.byByte (P := fun v => v.toUInt64 &&& 192 = 128 ↔ continuation v.toNat) (by decide +kernel) b
 
-private theorem cont (x : Current) (i) : truth x (eq (shifted i &&& 192) 128) ↔ continuation (x.f i).toNat := by
+private theorem cont (x : Current) (i) : truth x (eq ((shifted i &&& 255) &&& 192) 128) ↔ continuation (x.f i).toNat := by
   rw [eq_,UInt64.toNat_inj]
-  change val x (shifted i) &&& 192 = 128 ↔ _
-  have mask (v : UInt64) : v &&& 192 = (v &&& 255) &&& 192 := by rw [UInt64.and_assoc]; rfl
-  rw [mask,octet,mark]
+  change (val x (shifted i) &&& 255) &&& 192 = 128 ↔ _
+  rw [octet,mark]
 
 theorem tested (x : Current) (i) : truth x (test i (low (head x.f)) (high (head x.f))) ↔ validByte x.f i := by
   by_cases e : i=1

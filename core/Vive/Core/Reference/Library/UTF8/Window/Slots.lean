@@ -44,13 +44,14 @@ theorem routeCorrect (k : Phase) (x : Input k) : assumed k.first (cur k x) k.rou
 abbrev Frame := Template Term Unit
 def key (t : Term) : Symbol Term Unit := .word t.asNumber
 def args_ : Frame := #[key input,key room,.vacant,.vacant]
+def locals (bits room used error limit work : α) (save : Nat → α) : Array α :=
+  ([bits,room,used,error,limit] ++ (List.range' 5 19).map save ++ [work,save 25]).toArray
 def mid (u l w : Term) : Flow.Site Frame Nat :=
-  ⟨8,#[key input,key room,key u,.vacant,.saved 4,key l,.saved 6,.saved 7,.saved 8,.saved 9,.saved 10,.saved 11,
-       .saved 12,.saved 13,.saved 14,.saved 15,key w,.saved 17],0⟩
+  ⟨8,locals (key input) (key room) (key u) .vacant (key l) (key w) .saved,0⟩
 def fin (u : Term) (e : Option Nat) : Flow.End Frame Nat :=
   let last := match e with | none => Symbol.vacant | some k => Symbol.word (.lit k.toUInt64)
   ⟨e.isNone,#[key input,key room,key u,last],0⟩
-def site (k : Phase) : Flow.Site Frame Nat := if k.first then ⟨0,args_.enter 14,0⟩ else mid used stop data
+def site (k : Phase) : Flow.Site Frame Nat := if k.first then ⟨0,args_.enter 22,0⟩ else mid used stop data
 def dst : Transition → Flow.Target Frame Nat
   | .final u e => .done (fin u e)
   | .again u l w => .more (mid u l w)

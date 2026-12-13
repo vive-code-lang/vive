@@ -9,13 +9,12 @@ namespace Vive.Core.Reference.Library.UTF8.Window
 open Adapter
 
 private def render (p : Packet) (s : Slots) (u l w : UInt64) : Flow.Site Slots Memory :=
-  ⟨8,#[word p.bits,word p.room,word u,none,s[4]!,word l,s[6]!,s[7]!,s[8]!,s[9]!,s[10]!,s[11]!,
-       s[12]!,s[13]!,s[14]!,s[15]!,word w,s[17]!],p.mem⟩
+  ⟨8,locals (word p.bits) (word p.room) (word u) none (word l) (word w) (s[·]!),p.mem⟩
 private theorem rendered (x : Input k) (s) (u l w) :
     (mid u l w).eval ((world k x).withSaved s) =
       render (cur k x).p s (val (cur k x) u) (val (cur k x) l) (val (cur k x) w) := by
   rw [←num,←num,←num]
-  simp only [Flow.Site.eval,mid,render,Env.slots,List.map_toArray,List.map_cons,List.map_nil]
+  simp only [Flow.Site.eval,mid,render,locals,Env.slots,List.map_toArray,List.map_append,List.map_map,List.map_cons,List.map_nil]
   rfl
 private theorem resumed_state (x : Current) (s) :
     scheme.invariant.state (resumed x s) = render x.p s x.used.toUInt64 x.p.limit.toUInt64 x.w :=

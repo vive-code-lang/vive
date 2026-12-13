@@ -16,11 +16,10 @@ def done (n : Term) (error : Option Nat := none) : Tree Transition := .leaf (.fi
 def shift (q : Term) := data <<< (q <<< 3)
 def proceed : Move → Tree Transition
   | .done => done used
-  | .full => done (imm 8)
   | .bad k => if k=0 then .branch (lt stop room) (done used) (done used (some 0)) else done used (some k)
   | .skip n =>
     let p := used+n
-    .branch (eq p stop) (done p) (.leaf (.again p stop (shift n)))
+    .branch (lt p stop) (.leaf (.again p stop (shift n))) (done p)
 def loop := body.bind proceed
 
 def assumed (first : Bool) (x : Current) : Transition → Prop
@@ -51,13 +50,13 @@ private theorem skip (x : Current) (a : Term) (c : Sound x (.skip a)) : assumed 
   have val_ := add x a le
   have balance := x.sum
   let k := (val x a).toNat
-  have test : truth x (eq (used+a) stop) ↔ k=x.left := by rw [eq_,val_,stop_]; omega
+  have test : truth x (lt (used+a) stop) ↔ k≠x.left := by rw [lt_,val_,stop_]; omega
   simp only [proceed,branch,done,leaf,test]
   by_cases z : k=x.left
-  · rw [if_pos z,assumed,val_]
+  · rw [if_neg (not_not_intro z),assumed,val_]
     change x.result = valid (x.used+k)
     rw [z]; exact x.atEnd (z ▸ clean)
-  rw [if_neg z]
+  rw [if_pos z]
   have lt : k < 8 := by have := x.length; omega
   let y := x.next k le #[]
   refine ⟨y,rfl,x.advanced le clean _,?_,rfl,(shift_ x _ lt).symm,?_⟩
@@ -71,12 +70,6 @@ private theorem finish (x : Current) (ok : Sound x m) : assumed false x (read x 
     change x.left=0 at ok
     have v := x.atEnd (by rw [ok]; exact .empty _)
     simp only [proceed,done,leaf,assumed,used_]; rw [v,ok]; rfl
-  | full =>
-    obtain ⟨room,h⟩ := ok
-    have v := x.atEnd (by rw [room]; exact h)
-    have used : x.used=0 := by have := x.p.le; have := x.sum; omega
-    change x.result = valid 8
-    rw [v,used,room]
   | bad k =>
     have status := x.faulty ok.1 ok.2
     unfold proceed

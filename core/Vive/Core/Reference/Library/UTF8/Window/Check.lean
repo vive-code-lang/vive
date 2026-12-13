@@ -8,18 +8,34 @@ namespace Vive.Core.Reference.Library.UTF8.Window
 
 open Adapter
 inductive Move where
-  | done | full | bad (step : Nat) | skip (n : Term)
+  | done | bad (step : Nat) | skip (n : Term)
 
 def Sound (x : Current) : Move → Prop
   | .done => x.left=0
-  | .full => x.left=8 ∧ Clean x.f 8
   | .bad k => 0<x.left ∧ probe x.f x.left=some k
   | .skip n => let k := (val x n).toNat; 0<k ∧ k≤x.left ∧ Clean x.f k
 def malformed (n : Nat) : Tree Move := .leaf (.bad n)
+
+/-- The worker branches on insufficient room or an out-of-range byte. -/
+private def inverted (t : Test) (yes no : Tree Move) : Tree Move := match t with
+  | ⟨.lt,a,b⟩ => .branch (le b a) no yes
+  | ⟨.le,a,b⟩ => .branch (lt b a) no yes
+  | ⟨.eq,a,b⟩ => .branch (eq a b) yes no
+
+private theorem reversed (x : Current) (t : Test) (yes no : Tree Move) :
+    read x (inverted t yes no) = read x (.branch t yes no) := by
+  obtain ⟨cmp,a,b⟩ := t
+  cases cmp
+  · rfl
+  · change read x (.branch (le b a) no yes) = read x (.branch (lt a b) yes no)
+    simp only [branch,lt_,le_]; split <;> split <;> first | rfl | omega
+  · change read x (.branch (lt b a) no yes) = read x (.branch (le a b) yes no)
+    simp only [branch,lt_,le_]; split <;> split <;> first | rfl | omega
+
 def checks (width lo hi i : Nat) : Nat → Tree Move
   | 0 => .leaf (.skip (imm width))
-  | k+1 => .branch (lt (imm i) left)
-    (.branch (test i lo hi) (checks width lo hi (i+1) k) (malformed i)) (malformed 0)
+  | k+1 => inverted (lt (imm i) left)
+    (inverted (test i lo hi) (checks width lo hi (i+1) k) (malformed i)) (malformed 0)
 def trail (width lo hi : Nat) := checks width lo hi 1 (width-1)
 def resolve (w : Nat) : Option Nat → Move | none => .skip (imm w) | some i => .bad i
 
@@ -29,7 +45,7 @@ theorem evaluate (x : Current) (bound : i+k ≤ 4) :
   | zero => rfl
   | succ k ih =>
     have self := nat x (show i<2^64 by omega)
-    simp only [checks,branch,lt_,self,remaining,tested,inspect]
+    simp only [checks,reversed,branch,lt_,self,remaining,tested,inspect]
     by_cases ok : i < x.left
     · simp only [ok,Nat.not_le.mpr ok,↓reduceIte]
       split
@@ -61,30 +77,27 @@ theorem refused (x : Current) (pos : 0 < x.left) (h : ¬lead (head x.f)) : Sound
   change 0<x.left ∧ probe x.f x.left=some 1
   exact ⟨pos,by simp [probe,h,Nat.ne_of_gt pos]⟩
 
-def restricted (n a b lower upper : Nat) :=
-  let p : Tree Nat := .branch (eq leading (imm a)) (.leaf lower) (.leaf 128)
-  let t : Tree Nat := .branch (eq leading (imm b)) (.leaf upper) (.leaf 191)
-  p.bind fun lo => t.bind (trail n lo)
-def triple := restricted 3 224 237 160 159
-def quadruple := restricted 4 240 244 144 143
+def selectBound (a b lo hi otherwise : Nat) : Tree Nat :=
+  .branch (eq leading (imm a)) (.leaf lo) (.branch (eq leading (imm b)) (.leaf hi) (.leaf otherwise))
 
-theorem ranges (x : Current) (ha : a<2^64) (hb : b<2^64) :
-    read x (restricted n a b lo hi) =
-      read x (trail n (if head x.f=a then lo else 128) (if head x.f=b then hi else 191)) := by
-  simp [restricted,eq_,header,nat x ha,nat x hb]
+def sizeOfLead : Tree Nat :=
+  .branch (lt leading (imm 224)) (.leaf 2) (.branch (lt leading (imm 240)) (.leaf 3) (.leaf 4))
 
-theorem three (x : Current) (pos : 0<x.left) (lo : 224≤head x.f) (hi : head x.f<240) : Sound x (read x triple) := by
-  rw [triple,ranges x (by decide) (by decide)]
-  refine validatedTrail x pos (.inr ⟨by omega,by omega⟩) ?_ ?_ ?_
-  · simp [width,hi,show ¬head x.f<128 by omega,show ¬head x.f<224 by omega]
-  · simp [low,show head x.f≠240 by omega]
-  · simp [high,show head x.f≠244 by omega]
+def restricted := sizeOfLead.bind fun w =>
+  (selectBound 224 240 160 144 128).bind fun lo =>
+  (selectBound 237 244 159 143 191).bind (trail w lo)
 
-theorem four (x : Current) (pos : 0<x.left) (lo : 240≤head x.f) (hi : head x.f≤244) : Sound x (read x quadruple) := by
-  rw [quadruple,ranges x (by decide) (by decide)]
-  refine validatedTrail x pos (.inr ⟨by omega,hi⟩) ?_ ?_ ?_
-  · simp [width,show ¬head x.f<128 by omega,show ¬head x.f<224 by omega,show ¬head x.f<240 by omega]
-  · simp [low,show head x.f≠224 by omega]
-  · simp [high,show head x.f≠237 by omega]
+theorem bounds_ (x : Current) (ha : a<2^64) (hb : b<2^64) :
+    read x (selectBound a b lo hi fallback) =
+      if head x.f=a then lo else if head x.f=b then hi else fallback := by
+  simp [selectBound,eq_,header,nat x ha,nat x hb]
+
+theorem restricted_ (x : Current) (pos : 0<x.left) (lo : 194≤head x.f) (hi : head x.f≤244) :
+    Sound x (read x restricted) := by
+  have sized : read x sizeOfLead = width (head x.f) := by
+    simp [sizeOfLead,lt_,header,nat x (n:=224) (by decide),nat x (n:=240) (by decide),
+      width,show ¬head x.f<128 by omega]
+  rw [restricted,bind,sized,bind,bounds_ x (by decide) (by decide),bind,bounds_ x (by decide) (by decide)]
+  exact validatedTrail x pos (.inr ⟨lo,hi⟩) rfl rfl rfl
 
 end Vive.Core.Reference.Library.UTF8.Window
