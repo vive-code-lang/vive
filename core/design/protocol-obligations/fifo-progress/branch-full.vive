@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import channel
+import std.channel
 
-proc main in value @tx @rx ok value:word err value:word
+pub proc main in value @tx @rx ok value:word err value:word
   set value 11
   channel.send value else failed
   branch drain fill

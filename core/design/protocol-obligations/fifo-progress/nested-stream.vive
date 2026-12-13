@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import channel
+import std.channel
 
-proc main in value received marker @tx @rx ok value:word received:word marker:word err value:word received:word marker:word
+pub proc main in value received marker @tx @rx ok value:word received:word marker:word err value:word received:word marker:word !{spawn}
   set value 11
   set received 0
   fork write readers with value @tx -> done failed

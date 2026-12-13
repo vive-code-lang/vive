@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-proc main in value ok value:word err value:word
+pub proc main in value ok value:word err value:word
   set value 3
 loop:
   sub value value 1

@@ -90,7 +90,7 @@ def corpus():
             path = root / ("_".join(ops) + ".vive")
             body = "".join(f"  channel.{op} value else failed\n" for op in ops)
             failure = "failed:\n  channel.close-tx\n  channel.close-rx\n  return err\n" if ops else ""
-            path.write_text("import channel\nproc main in value @tx @rx ok value:word err value:word\n"
+            path.write_text("import std.channel\npub proc main in value @tx @rx ok value:word err value:word\n"
                             "  set value 11\n" + body +
                             "  channel.close-tx\n  channel.close-rx\n  return ok\n" + failure + "end\n")
             cases[str(path)] = expected(ops)

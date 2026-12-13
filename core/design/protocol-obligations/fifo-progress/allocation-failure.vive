@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import channel
+import std.channel
 
-proc main in value buffer @tx @rx ok value:word err value:word
+pub proc main in value buffer @tx @rx ok value:word err value:word
   set value 11
   alloc buffer 1 else denied
   release buffer
