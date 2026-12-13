@@ -229,12 +229,11 @@ def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   | none => "word"
   | some peer => if untyped e then peer else ty
 
-/-- A conditional or extremum selects in the common operand type.
-    Only untyped arms can inherit their destination's width. -/
-def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b : Expr)
+/-- The receiver supplies precision to decimal literals. Integer
+    selections keep the common operand width unless both arms are untyped. -/
+def RecordShapes.selectionType? (shapes : RecordShapes) (a b : Expr)
     (x y : String) (context : Option String := none) : Option String := do
-  if floating then
-    if let some ty := shapes.floatPair? x y then return ty
+  if let some ty := context.bind shapes.floatName? <|> shapes.floatPair? x y then return ty
   if let some ty := context.filter shapes.fixedInteger then
     if contextualInteger a && contextualInteger b then return ty
   (some (shapes.operandType a b x y)).filter shapes.fixedInteger

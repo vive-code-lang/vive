@@ -40,6 +40,11 @@ pub fn probe():word
 """)
     # The first argument fixes binary32, so the second rounds to zero.
     assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'probe']))['result'] == 0x41100000
+    src.write_text('pub fn probe():f32 => max(1, 18014399583223809, 2)\n')
+    assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'probe']))['result'] == 0x5a800001
+    src.write_text('pub fn mixed(x:f32, y:f64):bool => x <= y\n')
+    p = subprocess.run([NATIVE, 'export', src, 'mixed', 'vive_mixed'], capture_output=True)
+    assert p.returncode and b'same precision' in p.stderr, p.stderr
 
 
 def literals(work):

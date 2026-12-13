@@ -112,8 +112,10 @@ def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
   | .call t ⟨args⟩ => do
     if ← staticFloat t then return true
-    if (Source.FloatIntrinsic.ofName? t.text).isNone then return false
-    unless (← floatIntrinsic? (← callAt t)).isSome do return false
+    let operator := fun n => extremum n || (Source.FloatIntrinsic.ofName? n).isSome
+    unless operator t.text do return false
+    let name ← callAt t
+    unless operator name && (← intrinsicAvailable name) do return false
     for arg in args do
       unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
     return true
@@ -245,8 +247,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if extremum target && !(← hasCall target) then
       if let #[a,b] := extremumOperands t args then
-        let s ← get
-        if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
+        if let some ty := (← get).shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then

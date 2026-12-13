@@ -90,6 +90,19 @@ private def comparisonField (site : Site) (row ty : String) (path : List String)
   emit site (Core.FieldProjection.words slot row path borrow)
   return slot
 
+/-- Reflect negative magnitudes below the shared zero. Ordered keys are
+    strictly between the two NaN sentinels. -/
+private def numberKey (s : Site) (p : IEEE.Precision) (x : String) (nan : Nat) : Compile String := do
+  let value := floatResult s "word" none
+  let top := 2 ^ (p.width - 1)
+  let sign := toString top
+  let bits ← value "fp.bits" [x]
+  let mag ← value "and" [bits,toString (top - 1)]
+  let pos ← value "add" [sign,mag]
+  let neg ← value "sub" [sign,mag]
+  let key ← value "select.lt" [bits,sign,pos,neg]
+  value "select.lt" [toString (p.special * p.unit),mag,toString nan,key]
+
 private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   let left ← placeType x
   let right ← placeType y
@@ -111,10 +124,13 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compi
         return ("eq",same,"1")
   let (x,y) ← (← get).shapes.integerOperands x y left right (promoteInteger site)
   let (op,l,r) := cmp.operands x y
-  if (← get).ambientArithmetic then
-    if let some ty ← floatType? x then
-      let pred ← ambient site ty op [l,r] "word"
-      return ("eq",pred,"1")
+  if let some ty ← floatType? x then
+    unless (← floatType? y) == some ty do
+      let other := right.getD "word"
+      syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
+    if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
+    let some p := (← get).shapes.floatPrecision? ty | problem (site.token x) "comparison needs a concrete floating precision"
+    return (op,← numberKey site p l (2^p.width - 1),← numberKey site p r 0)
   if (← integerType? x).isSome || (← integerType? y).isSome then
     return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)

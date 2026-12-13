@@ -134,8 +134,10 @@ def floatIntrinsic? (ctx : Context) (target : String) : Option Source.FloatIntri
 
 def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
-  | .call t ⟨args⟩ => staticFloat ctx t.text ||
-    ((floatIntrinsic? ctx (resolveTarget ctx t.text)).isSome && all args)
+  | .call t ⟨args⟩ =>
+    let target := resolveTarget ctx t.text
+    let builtin := (floatIntrinsic? ctx target).isSome || (Surface.Frame.extremum target && reflectionAvailable ctx target)
+    staticFloat ctx t.text || (builtin && all args)
   | .unary _ x => contextualFloat ctx x
   | .binary _ x y =>
     if contextualFloat ctx x then (Surface.Frame.decimalAtom? y).isSome || contextualFloat ctx y
@@ -245,7 +247,7 @@ where
     | [] => pure lhs
     | b :: bs => do
       let shapes := (← read).source.environment.shapes
-      let ty := shapes.selectionType? (← get).scope.ambient a b lhs (← typeFor b)
+      let ty := shapes.selectionType? a b lhs (← typeFor b)
       extremumFor t (.call t #[a,b]) (ty.getD "word") bs
 
 def boolPlace (place : String) : Read Bool := do

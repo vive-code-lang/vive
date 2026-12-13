@@ -38,6 +38,20 @@ fn square_add<T:float>(x k:T):T => fma(x, x, k)
 pub fn shifted(x:f32):f32 => square_add(x, static(sqrt(2)))?
 ```
 
+## Compare floating values
+
+Use `==`, `!=`, `<`, `<=`, `>` or `>=` on operands of the same precision.
+Ordinary comparisons leave host exception flags untouched, even for a
+signaling NaN. The two zeros compare equal. If either operand is a NaN,
+only `!=` is true. For example, `guard x >= 0` refuses a NaN while
+`guard !(x < 0)` admits one.
+
+`min(x,y)` and `max(x,y)` preserve `x` bit for bit on ties and unordered
+pairs. To prefer the number when exactly one input is NaN, use the
+[number extrema](../../std/ieee_order.vive) on the encodings.
+[Example](../../tests/integration/ieee_bits/order.vive) ·
+[Numerical key model](../../../proofs/lean/ViveProofs/Arithmetic/Order/Key.lean)
+
 ## Call a floating procedure
 
 For `f32` and `f64` parameters, use a decimal rounded directly to the

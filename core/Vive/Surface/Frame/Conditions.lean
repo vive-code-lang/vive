@@ -1,9 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Bounds
-import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Numeric
-import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Range
 
 /-! Select the representation and operands of a condition before emitting
     its result or either of its continuations. -/
@@ -19,7 +16,7 @@ def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 
 def RecordShapes.choiceType (shapes : RecordShapes) (a b : Expr) (x y : String) : String :=
   if shapes.boolean x && shapes.boolean y then "bool"
-  else (shapes.selectionType? true a b x y).getD "word"
+  else (shapes.selectionType? a b x y).getD "word"
 
 inductive PredicateForm where
   | bits | literals

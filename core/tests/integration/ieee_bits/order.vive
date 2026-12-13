@@ -2,3 +2,10 @@
 import std.ieee_order (FloatNumberKey)
 instantiate FloatNumberKey rank32 u32 f32.inf.bits
 instantiate FloatNumberKey rank64 u64 f64.inf.bits
+
+static for F in [f32, f64]
+  pub fn {F}_compare(a b:F) -> eq ne lt le gt ge:bool low high:F
+    return a == b, a != b, a < b, a <= b, a > b, a >= b, min(a,b), max(a,b)
+
+  pub fn {F}_not_less(a b:F)
+    guard !(a < b)

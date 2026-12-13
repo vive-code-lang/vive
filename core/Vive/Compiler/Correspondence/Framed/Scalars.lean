@@ -122,11 +122,24 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
+private def orderedKey (s : Site) (p : IEEE.Precision) (x : String) (unordered : Nat) : Read String := do
+  let word := typed s none "word"
+  let sign := (IEEE.zero p true).toNat
+  let raw ← word "fp.bits" [x]
+  let magnitude ← word "and" [raw,toString (sign-1)]
+  let above ← word "add" [toString sign,magnitude]
+  let below ← word "sub" [toString sign,magnitude]
+  let ordered ← word "select.lt" [raw,toString sign,above,below]
+  word "select.lt" [toString (IEEE.infinity p false).toNat,magnitude,toString unordered,ordered]
+
 private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let (a,b) ← integerOperands site a b
   let (operator, l, r) := cmp.operands a b
-  if (← get).scope.ambient then
-    if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
+  if let some ty ← floatPlace? a then
+    unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
+    if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
+    let some p := (← read).source.environment.shapes.floatPrecision? ty | throw "expected concrete floating operands"
+    return (operator, ← orderedKey site p l (2^p.width - 1), ← orderedKey site p r 0)
   if operator == "eq" then
     if let some ty ← typeOf a then
       if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)

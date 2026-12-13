@@ -351,7 +351,14 @@ The [binary16 module](../std/binary16.vive) converts IEEE half-precision encodin
 
 The raw narrowings `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` keep a NaN’s sign and its ten high fraction bits. If these bits are all zero, the result has fraction 1. Finite inputs round once to nearest with ties to even. [Binary16 conversions](../std/primitives.md#convert-numeric-encodings)
 
-In the [ambient binary32](../std/ambient_f32.vive) and [binary64](../std/ambient_f64.vive) modules, `min_first` and `max_first` compare under the host’s floating-point environment. They keep the first operand on ties and unordered comparisons. A tie between signed zeros thus selects the first sign.
+[Ordinary floating comparisons](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
+use `fp.bits` and unsigned word comparisons. The two zeros have equal
+keys. A NaN on the left of `eq`, `lt` or `le` ranks above all numbers,
+and one on the right below all numbers. This makes all three tests false
+for any unordered pair. Ordinary `min` and `max` keep the first operand's
+bits on ties and unordered pairs. In the [ambient binary32](../std/ambient_f32.vive)
+and [binary64](../std/ambient_f64.vive) modules, `min_first` and `max_first`
+use the same selection rule under the host’s floating-point environment.
 
 On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, placing the supplied halfword in its upper 16 bits. It checks the destination length and upper halfword before the first write. `f16_pairs_to_canonical_f32_rows` reads pairs of halfwords into two consecutive binary32 rows. The low halves fill the first row and the high halves the second. For n pairs the views have lengths 4n and 8n bytes. [Conversion contracts](../std/primitives.md#convert-numeric-encodings)
 

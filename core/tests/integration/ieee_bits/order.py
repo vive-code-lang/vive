@@ -22,6 +22,14 @@ def order(lib, width, infinity, quiet):
     rank = getattr(lib, f'vive_rank{width}')
     lane = C.c_uint32 if width == 32 else C.c_uint64
     rank.argtypes, rank.restype = [lane, lane, C.POINTER(lane)], C.c_bool
+    compare = getattr(lib, f'vive_f{width}_compare')
+    results = [C.c_bool() for _ in range(6)] + [lane(), lane()]
+    compare.argtypes = [lane, lane] + [C.POINTER(type(v)) for v in results]
+    compare.restype = C.c_bool
+    not_less = getattr(lib, f'vive_f{width}_not_less')
+    not_less.argtypes, not_less.restype = [lane, lane], C.c_bool
+    lib.seed_round()
+    assert compare(infinity + 1, 0, *results) and lib.retained_flags()
     score = lane()
     previous = -1
     # Negative NaNs precede -infinity. Each payload and each zero has its own rank.
@@ -45,6 +53,10 @@ def order(lib, width, infinity, quiet):
 
     for x, y in product(cases, repeat=2):
         a, b = decode(x), decode(y)
+        expected = [a == b, a != b, a < b, a <= b, a > b, a >= b,
+                    y if b < a else x, y if a < b else x]
+        assert compare(x, y, *results) and [v.value for v in results] == expected, (width, x, y)
+        assert not_less(x, y) == (not a < b)
         if math.isnan(a) or math.isnan(b):
             lo = hi = quiet if math.isnan(a) and math.isnan(b) else y if math.isnan(a) else x
         elif a == b == 0:
@@ -98,7 +110,7 @@ def check(work):
     export(STD/'ieee_bits.vive', work)
     export(STD/'ieee_order.vive', work)
     export(Path(__file__).with_suffix('.vive'), work)
-    lib = library(work)
+    lib = library(work, 'order', Path(__file__).with_name('round_flags.c'))
     order(lib, 32, 0x7f800000, 0x7fc00000)
     order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
     classify16(lib)

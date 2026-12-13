@@ -70,6 +70,35 @@ theorem extrema_lt (h : Valid p v) (t : Valid p w) (a : ¬nan p v) (b : ¬nan p 
     index p true v < index p true w ↔ Earlier p v w := by
   simp [index_lt h t, Earlier, before_iff h t a b, equal_iff h t a b]
 
+/-- Ordinary comparisons reflect each masked magnitude about the sign bit.
+    Both intermediate sums and differences fit in the Core word. -/
+theorem word_key (h : Valid p v) (raw sign low infinity sentinel : UInt64)
+    (x : raw.toNat = encoding p v) (s : sign.toNat = signWeight p)
+    (k : low.toNat = signWeight p - 1) (i : infinity.toNat = p.special * p.unit) :
+    let mag := raw &&& low
+    (if infinity < mag then sentinel else if raw < sign then sign + mag else sign - mag).toNat =
+      key p false v sentinel.toNat := by
+  let mag := raw &&& low
+  have small := magnitude_lt h
+  have m : mag.toNat = magnitude p v := by
+    rw [show mag = raw &&& low from rfl, UInt64.toNat_and, x, k, signWeight,
+      Nat.and_two_pow_sub_one_eq_mod, ← signWeight, whole]
+    cases v.negative <;> simp [Nat.mod_eq_of_lt small]
+  have below : mag ≤ sign := UInt64.le_iff_toNat_le.mpr (by rw [m, s]; omega)
+  have size : 2 * signWeight p ≤ 2^64 := by cases p <;> decide
+  have fits : signWeight p + magnitude p v < 2^64 := by omega
+  have negative : ¬ signWeight p + magnitude p v < signWeight p := by omega
+  have unordered : infinity < mag ↔ nan p v := by
+    rw [UInt64.lt_iff_toNat_lt, i, m]
+    exact Floating.magnitude_nan h
+  change (if infinity < mag then sentinel else if raw < sign then sign + mag else sign - mag).toNat = _
+  simp only [key, unordered]
+  split
+  · rfl
+  · simp only [UInt64.lt_iff_toNat_lt, x, whole, s, index]
+    cases v.negative <;>
+      simp [small, negative, UInt64.toNat_sub_of_le _ _ below, UInt64.toNat_add, s, m, Nat.mod_eq_of_lt fits]
+
 theorem key_lt (h : Valid p v) (t : Valid p w) :
     key p false v (ceiling p) < key p false w 0 ↔ Before (atFields p v) (atFields p w) := by
   rw [less h t]
@@ -99,6 +128,12 @@ theorem key_le (h : Valid p v) (t : Valid p w) :
     · simp [key, a, b]
       have cmp := ordinary_lt t h
       omega
+
+theorem key_eq (h : Valid p v) (t : Valid p w) :
+    key p false v (ceiling p) = key p false w 0 ↔ Equal (atFields p v) (atFields p w) := by
+  have tie (a b : Nat) : a = b ↔ a ≤ b ∧ ¬ a < b := by omega
+  rw [tie, key_lt h t, key_le h t, less h t, le h t, same h t]
+  by_cases a : nan p v <;> by_cases b : nan p w <;> simp [a, b] <;> omega
 
 theorem code_eq (h : Valid p v) (t : Valid p w) : code p v = code p w ↔
     encoding p v = encoding p w ∨ magnitude p v = 0 ∧ magnitude p w = 0 := by

@@ -25,7 +25,7 @@ private def extremumType? (target : String) (args : List Input) (context : Optio
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
   let shapes := (← read).source.environment.shapes
-  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true) context
+  return shapes.selectionType? a.term b.term (← a.typeHint true) (← b.typeHint true) context
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -246,20 +246,21 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if intrinsic ctx target then
     if let some ty ← extremumType? target args ((← dst.mapM typeOf).join <|> expected) then
       let [a,b] := args | throw "expected two operands"
-      if (ctx.source.environment.shapes.floatName? ty).isSome then
-        let (x,y) ← a.pair b dst
-        let p := (← floatPlace? x).getD ty
-        return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
       let s := token.toSite
+      let pick := fun x y out => do
+        let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
+        let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
+        alternatives s test (put s (some out) y) (put s (some out) x)
+      if (ctx.source.environment.shapes.floatName? ty).isSome then
+        let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+        if (← get).scope.ambient then return ← ambient s ty (target ++ "_first") inputs ty dst
+        return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
       return ← receiveNumber s ty dst expected fun out => do
         let (x,y) ← a.pair b (some out)
         let x ← if Surface.Frame.integerAtom a.term && Surface.Frame.integerAtom b.term then
           put a.term.site (some (← temporary ty)) x else pure x
         let (y,x) ← integerOperands s y x
-        let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
-        let (u,v) := if target == "min" then (x,y) else (y,x)
-        let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
-        alternatives s test (put s (some out) u) (put s (some out) v)
+        pick x y out
     return ← builtin token.toSite target (← inputValues args) dst
   let invoke (callee : Callee) (want : Option String) : Read String := do
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
@@ -421,7 +422,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let context := (← dst.mapM typeOf).join <|> expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
-        if let some ty := shapes.selectionType? false yes.term no.term (← yes.toInput.typeHint true) (← no.toInput.typeHint true) then
+        if let some ty := shapes.selectionType? yes.term no.term (← yes.toInput.typeHint true) (← no.toInput.typeHint true) then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)

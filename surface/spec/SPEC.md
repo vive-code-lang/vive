@@ -1293,7 +1293,20 @@ The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
 always yields 0. A conditional evaluates only the selected arm.
 An extremum evaluates both operands once, in source order.
 
-In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
+Floating comparisons require operands of the same precision. Under ordinary
+arithmetic, signed zeros compare equal. If either operand is a quiet or
+signaling NaN, only `!=` is true. Thus `!(a < b)` and `a >= b` differ
+for an unordered pair.
+
+`min(a,b)` selects `b` exactly when `b < a`, and `max(a,b)` selects
+`b` exactly when `a < b`. A float operand or destination supplies the
+precision of decimal literals. Ties and unordered pairs preserve the first
+operand's exact bits. A visible callable of the same name wins. Ordinary
+comparisons and extrema operate on encoded bits and leave floating-point
+flags unchanged. In ambient arithmetic, comparisons and the private
+`min_first` and `max_first` leaves observe the caller's environment.
+[Ordinary comparisons](../../core/tests/integration/ieee_bits/order.vive) ·
+[Ambient comparisons and flags](../../core/tests/integration/ambient_f32/wide.c)
 
 Append `ambient` to a file's word policy to select the same floating
 operators for subsequent logical bodies. The complete policies are

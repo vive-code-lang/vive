@@ -135,7 +135,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let shapes := (← get).shapes
     let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
-      if let some ty := shapes.selectionType? false yes no (← bindingHint true yes) (← bindingHint true no) then
+      if let some ty := shapes.selectionType? yes no (← bindingHint true yes) (← bindingHint true no) then
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
@@ -184,19 +184,20 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let #[a,b] := args | problem t "min and max require at least two operands"
       let s ← get
       let target := (← dest.mapM placeType).join <|> expected
-      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) target then
+      if let some ty := s.shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) target then
+        let pick := fun x y out => do
+          let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
+          choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
+            (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
         if (s.shapes.floatName? ty).isSome then
-          let (x,y) ← eval.pair a b dest
-          let p := (← floatType? x).getD ty
-          return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
+          let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
+          if s.ambientArithmetic then return ← ambient t.toSite ty (t.text ++ "_first") inputs.toList ty dest
+          return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
         return ← scalarResult t.toSite ty dest expected fun out => do
           let (x,y) ← eval.pair a b (some out)
           let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
           let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
-          let p ← integerPredicate t.toSite "lt" x y
-          let (u,v) := if t.text == "min" then (x,y) else (y,x)
-          choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
-            (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
+          pick x y out
       if let some ty := (← dest.mapM integerType?).join then
         problem t s!"{t.text} operand does not fit {ty}"
       let #[x,y] ← eval.operands args | problem t "min and max take two words"
