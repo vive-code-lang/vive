@@ -4,11 +4,11 @@ import mirror as m
 
 family Observe name origin target
   pub fn name(a b x y flow:word) -> tag payload:word
-    result := e.target(origin.Arm(a), origin.Arm(b), origin.Value(x), origin.Value(y), origin.Flow(flow))?
+    result := target(origin.Arm(a), origin.Arm(b), origin.Value(x), origin.Value(y), origin.Flow(flow))?
     ordinal := result.tag
     match result
       Ok(value) => return ordinal, word(value)
       Err(code) => return ordinal, word(code)
 
-instantiate Observe replace w run
-instantiate Observe keep m mirrored
+instantiate Observe replace w e.run
+instantiate Observe keep m e.mirrored
