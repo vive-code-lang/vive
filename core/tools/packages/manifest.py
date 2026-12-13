@@ -53,12 +53,16 @@ def public_names(identity, logical, field):
                 yield prefix + label.removeprefix(".."), symbol
 
 
-def exported_member(pkg, image, name):
+def selected_member(pkg, image, name):
     module, _, label = name.rpartition(".")
     api = image.get("logical", {}).get(pkg.identity + "/" + module)
     if api and label in api["core"]:
-        return api["core"][label]
+        return api["core"][label], api
     raise ValueError(f"{pkg.path}: unknown or private export {name}")
+
+
+def exported_member(pkg, image, name):
+    return selected_member(pkg, image, name)[0]
 
 
 def provider_headers(native):

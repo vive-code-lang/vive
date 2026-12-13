@@ -43,9 +43,14 @@ private def entryDecl (m : Source.Module) (name : String) : Except String Source
   let pos ← publicPosition m name (position? m name)
   return m.declarations[pos]!
 
+private def Input.typeNames (i : Input) : Frame.TypeNames :=
+  preferredNames (i.files.names.getD i.root.file.get! {}).nominals
+
+private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
+  i.typeNames.bindings[symbol]?
+
 private def frameApi (i : Input) : Array Source.Declaration → Json :=
-  let file := i.root.file.get!
-  let types : Frame.TypeNames := preferredNames (i.files.names.getD file {}).nominals
+  let types := i.typeNames
   let describe := fun (d : Source.Declaration) =>
     let d := types.declaration d.publicLabels
     json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]
@@ -241,7 +246,8 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let root ← entryDecl i.entries.get name
   let symbol := i.symbol name
   let values ← entryInput root inputs
-  let abi ← entryInput root (Compiler.HostCall.prepareWith i.checked symbol values.toList Compiler.HostCall.Argument.ofJson)
+  let abi ← entryInput root (Compiler.HostCall.prepareWith i.checked symbol values.toList
+    (fun s v => Compiler.HostCall.Argument.ofJson s v i.typeLabel))
   let d := (← i.checked.entry symbol).decl
   let main ← entryInput root (scalarMain root.header d abi)
   let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
@@ -269,7 +275,7 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   let decl ← entryDecl view entry
   let args ← entryInput decl (requestInputs r)
   let host ← Compiler.HostCall.prepareTyped i.checked symbol
-  let bound ← entryInput decl (Compiler.HostCall.bindTyped host args)
+  let bound ← entryInput decl (Compiler.HostCall.bindTyped host args i.typeLabel)
   Compiler.HostCall.runTyped host bound
 
 /-- A bundle selects checked names without synthesizing procedure bodies. -/

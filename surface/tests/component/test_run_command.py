@@ -77,6 +77,15 @@ pub fn other():word
                 self.assertTrue(out.ok)
                 self.assertEqual(out.value, expected)
 
+            archive = root / "digits.vpkg"
+            (root / "vive.toml").write_text('[package]\nlanguage="1"\nname="digits"\nversion="1"\nsources=["root.vive"]\n')
+            subprocess.check_output([ROOT / "vive", "package", "pack", root, "--body", "*", "-o", archive])
+            for target in (src, root, archive):
+                bad = subprocess.run([ROOT / "vive", "run", target, "--entry", "choose", "--inputs", "10"],
+                                     capture_output=True, text=True)
+                self.assertNotEqual(bad.returncode, 0)
+                self.assertIn("outside Number (0..=9)", bad.stderr)
+
     def test_closed_main_keeps_its_rows_and_receipts(self):
         with tempfile.TemporaryDirectory() as cwd:
             program = Path(cwd) / 'service'

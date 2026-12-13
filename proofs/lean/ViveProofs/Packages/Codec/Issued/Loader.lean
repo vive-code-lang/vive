@@ -21,8 +21,8 @@ theorem loaded_selection (files : Serialized deps) (ran : Returned (admitSources
 
 theorem loaded_reference (files : Serialized deps) (ran : Returned (admitSources r deps old overlay) s a t)
     (root : String) :
-    (reopen (a.product.image :: deps) >>= fun units => invokeReference units root ins fuel bytes) =
-      invokeReference (a.product.image :: deps) root ins fuel bytes :=
+    (reopen (a.product.image :: deps) >>= fun units => invokeReference units root ins fuel bytes names) =
+      invokeReference (a.product.image :: deps) root ins fuel bytes names :=
   reference files (Loader.admitted_product ran) root
 
 end ViveProofs.Packages.Codec.Issued

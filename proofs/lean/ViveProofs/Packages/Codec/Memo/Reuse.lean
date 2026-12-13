@@ -79,11 +79,11 @@ theorem checked_iff (saved : Image) (ok : Returned (admitSources req deps prior 
       restore (image saved) (reply r c p) = .ok (image p.product.image) :=
   (reusable_iff ..).trans (restoration_iff ok).symm
 
-theorem reference (saved : Image) (files : Serialized deps) (ok : Returned (admitSources req deps prior overlay) u p v)
+theorem reference {names : String → Option String} (saved : Image) (files : Serialized deps) (ok : Returned (admitSources req deps prior overlay) u p v)
     (bodies : reusable saved (publication p.product c (incremental r))) (fuel : Nat) :
-    (restore (image saved) (reply r c p) >>= fun next => invokeReference (next :: deps) root ins fuel bytes) =
-      invokeReference (p.product.image :: deps) root ins fuel bytes := by
-  have equal := Issued.loaded_reference (ins := ins) (fuel := fuel) (bytes := bytes) files ok root
+    (restore (image saved) (reply r c p) >>= fun next => invokeReference (next :: deps) root ins fuel bytes names) =
+      invokeReference (p.product.image :: deps) root ins fuel bytes names := by
+  have equal := Issued.loaded_reference (ins := ins) (fuel := fuel) (bytes := bytes) (names := names) files ok root
   have deps_ : deps.map image = deps := Except.ok.inj ((reopen_image deps).symm.trans (reopen_eq files))
   rw [reopen_image,List.map_cons,deps_] at equal
   rw [(checked_iff _ ok).mp bodies]

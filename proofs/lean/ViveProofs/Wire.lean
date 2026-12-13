@@ -11,14 +11,14 @@ variable {s : Slot} {t : Ty} {d : IntDomain} {n : Int} {j : Json}
 
 theorem integer_input (ty : s.ty.intDomain? = some d) (json : Integer n j)
     (word : InWord n) (allowed : d.contains n) :
-    Argument.ofJson s j = .ok ⟨s.name,.word d.rep (intWord n)⟩ := by
+    Argument.ofJson s j names = .ok ⟨s.name,.word d.rep (intWord n)⟩ := by
   have input := (inputInteger_iff j n).2 ⟨json,word⟩
   delta Argument.ofJson
   rw [ty, input]
   simp only [allowed, ↓reduceIte]
 
 theorem accepts_integer (ty : s.ty.intDomain? = some d) :
-    (Argument.ofJson s j).isOk ↔ ∃ n, Integer n j ∧ InWord n ∧ d.contains n := by
+    (Argument.ofJson s j names).isOk ↔ ∃ n, Integer n j ∧ InWord n ∧ d.contains n := by
   constructor
   · delta Argument.ofJson
     rw [ty]
@@ -42,14 +42,14 @@ theorem integer_output (ty : t.intDomain? = some d) (w : UInt64) :
     type, the host gets the same JSON integer back. -/
 theorem integer_call (ty : s.ty.intDomain? = some d) (json : Integer n j)
     (word : InWord n) (fits : d.rep.lower ≤ n ∧ n ≤ d.rep.upper) (allowed : d.contains n) :
-    Argument.ofJson s j = .ok ⟨s.name,.word d.rep (intWord n)⟩ ∧
+    Argument.ofJson s j names = .ok ⟨s.name,.word d.rep (intWord n)⟩ ∧
       scalarJson s.ty (intWord n) = j := by
   refine ⟨integer_input ty json word allowed, ?_⟩
   rw [integer_output ty, IntRep.decode_intWord _ _ fits]
   exact ((integerJson_iff ..).1 json).symm
 
 theorem boolean_call (ty : s.ty = .boolean) (b : Bool) :
-    Argument.ofJson s (.bool b) = .ok ⟨s.name,.boolean b⟩ ∧
+    Argument.ofJson s (.bool b) names = .ok ⟨s.name,.boolean b⟩ ∧
       scalarJson s.ty (if b then 1 else 0) = .bool b := by
   delta Argument.ofJson
   rw [ty]

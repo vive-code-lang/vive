@@ -38,10 +38,11 @@ def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result C
   bindByteData (← link units) bytes
 
 def invokeReference (units : List Unit) (root : String) (inputs : List String)
-    (fuel := 100000) (bytes : BytePayloads := {}) : Result Lean.Json := do
+    (fuel := 100000) (bytes : BytePayloads := {}) (names : String → Option String := fun _ => none) :
+    Result Lean.Json := do
   let p ← referenceProgram units bytes
   let host ← HostCall.prepareTyped p root
-  let bound ← (Surface.Driver.inputArray inputs >>= HostCall.bindTyped host).mapError fun why =>
+  let bound ← (Surface.Driver.inputArray inputs >>= fun vs => HostCall.bindTyped host vs names).mapError fun why =>
     s!"{host.proc.decl.location}: S_INPUT: {why}"
   HostCall.runTyped host bound fuel
 

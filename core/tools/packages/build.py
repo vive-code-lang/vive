@@ -22,7 +22,7 @@ from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, public_interface
 from .images import bounded_worker
-from .manifest import SDK_ROOT, lock, manifest_path, exported_member, public_names, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -67,7 +67,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        entry = exported_member(root, images.header(root), entry)
+        entry, module = selected_member(root, images.header(root), entry)
         if args.action in ("inspect", "calls"):
             slices = (s for pkg in reversed(packages) for s in images.header(pkg)["slices"])
             entry = next((bounded_worker(s) for s in slices if s["source"]["name"] == entry), entry)
@@ -90,6 +90,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
         needed = images.call_index(packages).reachable([entry])
         query = dict(packages=images.link_inputs(packages, needed), root=entry, inputs=args.inputs)
+        if args.action == "run":
+            query["nominals"] = list(module["nominals"].items())
         if args.action == "run" and data.versions:
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}

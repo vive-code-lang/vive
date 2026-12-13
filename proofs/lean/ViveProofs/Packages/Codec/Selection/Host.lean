@@ -133,10 +133,10 @@ theorem reference (us : List Image) :
     | ok p => exact bound p bytes
 
 theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) (root : String) :
-    (reopen us >>= fun units => invokeReference units root inputs fuel bytes) =
-      invokeReference us root inputs fuel bytes := by
+    (reopen us >>= fun units => invokeReference units root inputs fuel bytes names) =
+      invokeReference us root inputs fuel bytes names := by
   rw [reopen_image]
-  change invokeReference (us.map image) root inputs fuel bytes = invokeReference us root inputs fuel bytes
+  change invokeReference (us.map image) root inputs fuel bytes names = invokeReference us root inputs fuel bytes names
   unfold invokeReference
   rw [reference,then_map]
   apply Replay.bind_same

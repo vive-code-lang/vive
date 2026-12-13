@@ -8,13 +8,20 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Compiler.HostCall
 open Core Lean
 
-def Argument.ofJson (s : Slot) (v : Json) : Result Argument :=
+private def domainLabel (names : String → Option String) (t : Ty) (d : IntDomain) :=
+  let range := s!"{d.lo}..={d.hi}"
+  let label := match t with
+    | .integer i => i.name?.elim (some i.spelling) names
+    | _ => some t.spelling
+  label.elim range fun n => s!"{n} ({range})"
+
+def Argument.ofJson (s : Slot) (v : Json) (names : String → Option String := fun _ => none) : Result Argument :=
   match s.ty.intDomain? with
   | some d =>
     match Surface.Driver.inputInteger? v with
     | some n =>
       if d.contains n then .ok ⟨s.name,.word d.rep (intWord n)⟩
-      else .error s!"{s.name}: {n} is outside {s.ty.spelling}"
+      else .error s!"{s.name}: {n} is outside {domainLabel names s.ty d}"
     | none => .error s!"{s.name} expects an integer. In JSON, quote only integers outside ±(2^53−1)."
   | none =>
     if s.ty == .boolean then
@@ -28,18 +35,18 @@ def Argument.ofJson (s : Slot) (v : Json) : Result Argument :=
       | .num ⟨0,_⟩ => "0"
       | _ => v.compress
 
-private partial def ofJson (rs : List Record) (name : String) (t : Ty) (v : Json) : Result Reference.Value := do
+private partial def ofJson (rs : List Record) (names : String → Option String) (name : String) (t : Ty) (v : Json) : Result Reference.Value := do
   if let .array n elem := t then
     let .arr xs := v | throw s!"{name} expects an array"
     unless xs.size == n do throw s!"{name} expects {n} elements"
-    return .record (← xs.toList.mapIdxM fun i x => ofJson rs s!"{name}[{i}]" elem x)
+    return .record (← xs.toList.mapIdxM fun i x => ofJson rs names s!"{name}[{i}]" elem x)
   if let .named id args := t then
     let r := (rs.find? (·.name == id)).get!
     let .obj obj := v | throw s!"{name} expects an object"
     if r.cases.isEmpty then
       let fields ← (r.fieldsAt args).mapM fun f => do
         let some item := Surface.Driver.field? v f.name | throw s!"{name} needs field '{f.name}'"
-        ofJson rs (name ++ "." ++ f.name) f.ty item
+        ofJson rs names (name ++ "." ++ f.name) f.ty item
       unless obj.size == fields.length do throw s!"{name} contains an unknown field"
       return .record fields
     let some (.str label) := Surface.Driver.field? v "tag" | throw s!"{name} expects a variant tag"
@@ -50,9 +57,9 @@ private partial def ofJson (rs : List Record) (name : String) (t : Ty) (v : Json
     let fields := r.caseFields args tag
     unless fields.length == items.size do throw s!"{name}.{label} expects {fields.length} fields"
     let values ← (fields.zip items.toList).mapIdxM fun i ((f,_),item) =>
-      ofJson rs s!"{name}.{label}[{i}]" f.ty item
+      ofJson rs names s!"{name}.{label}[{i}]" f.ty item
     return .record (.word tag.toUInt64 :: values)
-  let arg ← Argument.ofJson {name,ty := t} v
+  let arg ← Argument.ofJson {name,ty := t} v names
   return (← arg.input.bindAtom t #[]).1
 
 /-- Encode an ABI carrier so a JSON reader can return it without losing bits. -/
@@ -87,7 +94,8 @@ def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
         throw s!"{d.location}:1: S_ENTRY: '{d.sourceName}' needs a public copyable {role} for a JSON call"
   return entry
 
-def bindTyped (entry : HostEntry) (inputs : Array Json) : Result (Reference.Slots × Reference.Memory) := do
+def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Option String := fun _ => none) :
+    Result (Reference.Slots × Reference.Memory) := do
   let d := entry.proc.decl
   let label := d.hostLabel
   let live := d.args.filter (·.live)
@@ -95,9 +103,9 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) : Result (Reference.Slot
   entry.bindWith inputs.toList fun s v regions => do
     let s := {s with name := label s.name}
     if s.ty.isScalar || s.ty.isMemoryView then
-      let arg ← Argument.ofJson s v
+      let arg ← Argument.ofJson s v names
       return ← arg.input.bindAtom s.ty regions
-    return (← ofJson entry.program.records s.name s.ty v,regions)
+    return (← ofJson entry.program.records names s.name s.ty v,regions)
 
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
 def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000) :

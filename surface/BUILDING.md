@@ -40,7 +40,9 @@ Choose a public name from `./vive api FILE`. If the file declares
 `run`, `build` or `emit-core-export`. In a library bundle use
 `--entries advance`. Each call reaches `next` in its defining file.
 The typed `run` command accepts a [package](#call-a-package-function-by-its-declared-types)
-or an archive. Arguments follow the declaration order. Check `status` even when
+or an archive. Arguments follow the declaration order. For an
+out-of-range integer, the diagnostic gives the bounds and the type name
+available to the caller. Check `status` even when
 the command exits 0.
 
 | Status | Meaning |
