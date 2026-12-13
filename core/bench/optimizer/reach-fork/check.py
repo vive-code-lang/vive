@@ -17,8 +17,8 @@ from native import check
 SOURCE = HERE / "forks.vive"
 EXPORTED = {"both_ok": 11, "both_failed": 11, "active_left": 41, "active_right": 36}
 DYNAMIC = ("unknown", "other_entry")
-MAIN = """import forks.vive
-proc main in data result scratch ok result:word err result:word
+MAIN = """import forks ({name})
+pub proc main in data result scratch ok result:word err result:word !{{spawn}}
   alloc data 1 else early
   call {name} -> completed failed
 completed:

@@ -33,6 +33,8 @@ run_cmd
   let opt ← IO.ofExcept (Optimizer.run chosen root)
   let args := (Optimizer.wordInputs opt.graph root opt.effects {}).arguments
   discard <| IO.ofExcept (inspectProgram opt.graph root args true)
-  let altered := fun n => if n == "sws_yuv_rgb" then (args n).set! 5 (some 89831) else args n
+  let some rgb := opt.graph.procs.find? (·.decl.sourceName == "sws_yuv_rgb") |
+    throwError "missing nested RGB worker"
+  let altered := fun n => if n == rgb.decl.name then (args n).set! 5 (some 89831) else args n
   if (inspectProgram opt.graph root altered true).isOk then
     throwError "accepted a different coefficient after nested helper returns"

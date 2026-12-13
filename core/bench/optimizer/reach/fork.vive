@@ -1,8 +1,8 @@
-import channel
+import std.channel
 
 # The condition excludes a transitive dependency on channel TLS. Both live
 # siblings compute independently and can finish if the host refuses a thread.
-proc main in a b ok a:word b:word err a:word b:word
+pub proc main in a b ok a:word b:word err a:word b:word !{spawn}
   set a 7
   set b 11
   eq a 7 -> workers skipped
