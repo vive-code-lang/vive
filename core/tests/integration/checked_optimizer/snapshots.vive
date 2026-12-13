@@ -1,50 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-struct Point2D x y:word
-struct Cursor2D position:Point2D
+pub record Point2D repr C x y:word derive copy forget
+pub record Cursor2D repr C position:Point2D derive copy forget
 
-fn measure(p:&Point2D, offset:word) -> value:word = p.x +% p.y +% offset
-fn shared(cursor(position):&Cursor2D) -> score:word = measure(position, 7)?
+fn measure(p:&Point2D, offset:word) -> value:word => p.x +% p.y +% offset
+pub fn shared(cursor(position):&Cursor2D) -> score:word => measure(position, 7)?
 
-struct Path points:Point2D[8]
-struct Tracks left right:Path stamp:word
+pub record Path repr C points:Point2D[8] derive copy forget
+pub record Tracks repr C left right:Path stamp:word derive copy forget
 
-fn distance(a b:&Path, i:word) -> value:word = a.points[i].x -% b.points[i].y
-fn adjacent(edit tracks:Tracks, i:word) -> score:word
+fn distance(a b:&Path, i:word) -> value:word => a.points[i].x -% b.points[i].y
+pub fn adjacent(edit tracks:Tracks, i:word) -> score:word
   saved := &tracks
   score = distance(saved.left, saved.right, i)?
   score +%= saved.stamp
   tracks.stamp = score
 
-fn shifted(i offset:word, a b:&Path) -> score:word = distance(b, a, i)? +% offset
-fn delegated(edit tracks:Tracks, i:word) -> score:word
+fn shifted(i offset:word, a b:&Path) -> score:word => distance(b, a, i)? +% offset
+pub fn delegated(edit tracks:Tracks, i:word) -> score:word
   score = shifted(i, tracks.stamp, tracks.left, tracks.right)?
   tracks.stamp = score
 
-fn fields(edit cursor:Cursor2D) -> score:word = measure(cursor.position, 7)?
+pub fn fields(edit cursor:Cursor2D) -> score:word => measure(cursor.position, 7)?
 
 fn advance(edit cursor:Cursor2D) -> offset:word
   cursor.position.x +%= 1
   return cursor.position.x
 
-fn mutable(edit cursor:Cursor2D) -> score:word
+pub fn mutable(edit cursor:Cursor2D) -> score:word
   saved := &cursor
   return measure(saved.position, advance(edit cursor)?)?
 
-fn first(p:&Point2D) -> x:&word@p = &p.x
-fn escaped(cursor:&Cursor2D) -> value:word
+fn first(p:&Point2D) -> x:&word@p => &p.x
+pub fn escaped(cursor:&Cursor2D) -> value:word
   field := first(cursor.position)?
   dup value field
 
-extern c noescape equal(fp:word, left right:ref<Point2D>) -> matched:word = *fp(const void*, const void*) value
-fn observed(cursor:&Cursor2D, fp:word) -> same:word
+extern c noescape fn equal(fp:word, left right:ref<Point2D>) -> matched:word = *fp(const void*, const void*) value
+pub fn observed(cursor:&Cursor2D, fp:word) -> same:word
   return equal(fp, cursor.position, &cursor.position)?
 
-fn shared_twice(cursor:&Cursor2D) -> score:word
+pub fn shared_twice(cursor:&Cursor2D) -> score:word
   value := cursor.position
   loan := &value
   return measure(loan, 7)? +% measure(loan, 3)?
 
-fn observed_after_read(cursor:&Cursor2D, fp:word) -> score:word
+pub fn observed_after_read(cursor:&Cursor2D, fp:word) -> score:word
   value := cursor.position
   loan := &value
   return measure(loan, 7)? +% equal(fp, loan, &cursor.position)?
@@ -53,27 +53,28 @@ fn remember(edit p:Point2D, snapshot:&Point2D) -> value:word
   p.x = 7
   return snapshot.x
 
-fn sibling(edit cursor:Cursor2D) -> value:word
+pub fn sibling(edit cursor:Cursor2D) -> value:word
   return remember(edit cursor.position, cursor.position)?
 
-fn joined(edit cursor:Cursor2D, edit_point:word) -> value:word
+pub fn joined(edit cursor:Cursor2D, edit_point:word) -> value:word
   before := cursor.position
-  if edit_point then cursor.position.x = 7
+  if edit_point != 0
+    cursor.position.x = 7
   return measure(before, 0)?
 
-private replace_x(edit point:Point2D, x:word)
+fn replace_x(edit point:Point2D, x:word)
   point.x = x
-  guard x
+  guard x != 0
 
-fn repeated_field(fixed:&Point2D, edit current:Point2D, count:word) -> score:word
+pub fn repeated_field(fixed:&Point2D, edit current:Point2D, count:word) -> score:word
   score = 0
-  tag = fixed.x
-  copy = tag
+  tag := fixed.x
+  copy := tag
   tag = count
   if copy == 7 && current.x == 7
     for i in ..tag
       copy = i
-      if try replace_x current copy
+      if try replace_x(edit current, copy)
         score +%= fixed.x +% current.x
       else
         score +%= fixed.x +% current.x +% fixed.y

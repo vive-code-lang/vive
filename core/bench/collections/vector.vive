@@ -1,6 +1,6 @@
-import ../../std/vector.vive
+import std.sequence (vec_init, vec_push, vec_pop, vec_get, vec_drop)
 
-proc main in %Vector.empty digest i n state limit_n ok digest:word err -
+pub proc main in %Vector.empty digest i n state limit_n ok digest:word err -
   branch small large
 small:
   set n 32

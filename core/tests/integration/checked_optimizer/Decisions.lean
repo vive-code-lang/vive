@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.Compiler.Optimization.Banks.Plan
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.KeyLower
@@ -68,15 +69,15 @@ private def arrayTaps (path : System.FilePath) : IO Unit := do
   let bad := (q.code.set! first (.step (.scalar z (.copy a)) y n)).set! second (.step (.scalar x (.copy b)) v w)
   if let .ok _ := inspect (q.withCode bad) then throw (IO.userError "accepted swapped array cells")
 
-  let aliases ← IO.ofExcept (Vive.Compiler.fromSource "private fn next_value(x:f32) -> :f32 = x + 1.0
-fn copied_sample(x:f32) -> :f32
-  let cells:f32[3] = ..0
+  let aliases ← IO.ofExcept (Vive.Compiler.fromSource "fn next_value(x:f32):f32 => x + 1.0
+pub fn copied_sample(x:f32):f32
+  cells:f32[3] := ..0
   cells[0] = x
   cells[1] = next_value(x)?
   return cells[0] + cells[1] + cells[2] + cells[0]
 
-fn copied_word(x n:word) -> :word
-  let cells:word[3] = ..0
+pub fn copied_word(x n:word):word
+  cells:word[3] := ..0
   cells[0] = x
   cells[2] = x
   for i in ..n
@@ -105,10 +106,10 @@ private def importCalls (graph : Checked) (name : String) : Checked :=
   {graph with procs}
 
 private def predicates (source : Checked) : IO Unit := do
-  let sizes ← IO.ofExcept (Vive.Compiler.fromSource "private fn power(size:word)
-  mask = size -% 1
-  guard size, !(size & mask)
-fn sizes()
+  let sizes ← IO.ofExcept (Vive.Compiler.fromSource "fn power(size:word)
+  mask := size -% 1
+  guard size != 0 && (size & mask) == 0
+pub fn sizes()
   power(4)?
   if try power(3) fail")
   certified (← IO.ofExcept (lowerKeys sizes "sizes")) "sizes"
@@ -140,7 +141,9 @@ def BoundsTests.decisions (path : String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
   collections ((System.FilePath.mk path).withFileName "../../../bench/collections")
-  let source ← Vive.Compiler.load path
+  let files ← Vive.Source.load path
+  let source ← Vive.Compiler.checkFiles files
+  let resolve := Vive.Compiler.Entries.inspectFile source files files.texts.head!.1
   predicates source
   for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do
     certified (← IO.ofExcept (lowerKeys source name)) name
@@ -149,7 +152,7 @@ def BoundsTests.decisions (path : String) : IO Unit := do
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
-    let decisions ← IO.ofExcept (bounds source name)
+    let decisions ← IO.ofExcept (resolve name >>= bounds source)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")
   let painted ← IO.ofExcept (lowerKeys source "repainted" >>= (Optimizer.run · "repainted"))
   let entry ← IO.ofExcept (painted.graph.procedure "repainted")
