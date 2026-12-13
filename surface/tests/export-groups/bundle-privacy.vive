@@ -1,4 +1,7 @@
-module bundle_privacy;
-domain N=0..100;
-helper(x:N)->N { return x; }
-pub twice(x:N)->N { return helper(x)+helper(x); }
+pub domain N = 0..=100
+
+fn helper(x:N):N
+  return x
+
+pub fn twice(x:N):N
+  return N(word(helper(x)?) + word(helper(x)?))?

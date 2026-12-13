@@ -4,9 +4,10 @@ Use `emit-core-exports` to emit several distinct public entries from one checked
 
 ```sh
 scratch=$(mktemp -d)
-./surface/vive emit-core-exports surface/tests/export-groups/program.vive \
+./vive emit-core-exports surface/tests/export-groups/program.vive \
   --entry square --entry classify --output-dir "$scratch/separate"
-core/.lake/build/bin/vive check "$scratch/separate/0-square.vive"
+./vive check "$scratch/separate/0-square.vive"
+./vive run "$scratch/separate/0-square.vive" --entry square --inputs 7
 ```
 
 ## One library, several entries
@@ -15,21 +16,27 @@ With `--bundle`, the compiler gives the entries distinct Core names and emits an
 
 ```sh
 scratch=$(mktemp -d)
-./surface/vive emit-core-exports surface/tests/export-groups/program.vive \
+./vive emit-core-exports surface/tests/export-groups/program.vive \
   --entry square --entry classify --bundle --output-dir "$scratch/group"
-core/.lake/build/bin/vive check "$scratch/group/exports.vive"
+./vive check "$scratch/group/exports.vive"
+./vive run "$scratch/group/exports.vive" --entry bundle_entry_1 --inputs 2
 python3 -m unittest surface.tests.component.test_export_groups
 ```
+
+The first call returns 49. The second returns `{"tag":"Err","payload":[2]}`
+as a successful `Result` value. Bundled entries use `pub import` and need
+the original source and any explicitly selected providers at their
+emitted relative paths.
 
 ## Products and completion
 
 | File | What to inspect |
 | --- | --- |
-| `0-square.vive` | The first Core procedure. It is named `surface_export` for separate emission and `bundle_entry_0` in a bundle. |
+| `0-square.vive` | The first Core procedure. It is named `square` for separate emission and `bundle_entry_0` in a bundle. |
 | `0-square.map.json` | Locations in the authored source for the emitted procedure. |
-| `manifest.json` | Ordered entry names, file paths, APIs, strategy and revision. The bundle also names its importing module. |
+| `manifest.json` | Ordered entry names, file paths, APIs and revision. The bundle also names its importing module. |
 
-The [publisher](../../tools/export_groups.py) requires a new output directory. It checks the original graph again before linking the complete manifest. A directory left by an interrupted process can contain incomplete files. Look for `manifest.json` before consuming it. The manifest records `core_admission` as `not-run` because admission is the subsequent Core command.
+The [publisher](../../tools/export_groups.py) requires a new output directory. It checks the original graph again before linking the complete manifest. A directory left by an interrupted process can contain incomplete files. Look for `manifest.json` before consuming it. The manifest records `core_admission: checked` for the original source graph. Use `./vive check` on the output to admit the emitted graph at its new location.
 
 ## Qualified behavior
 

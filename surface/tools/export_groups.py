@@ -11,11 +11,9 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools.authored_source import Graph
-from surface.tools.provider_snapshot import ProviderSnapshot, capture
+from surface.tools.provider_snapshot import capture
 from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.edit import EditError, source_revision, revision_scope
-
-PROFILE = 'scalar-0'
 
 
 class ExportGroupError(Exception):
@@ -49,22 +47,16 @@ class ExportSource(Graph):
         return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
 
 
-def prepare(source, entries, *, bundle=False, library=None,
-            allow_provider=False, output_dir=None, source_maps=True):
+def prepare(source, entries, *, bundle=False, library=None, output_dir=None, source_maps=True):
     validate_entries(entries)
     if not isinstance(bundle, bool):
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
-    if type(allow_provider) is not bool or (allow_provider and library is None):
-        raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
-    roots, provider = (), {}
-    if library is not None:
-        roots = library.roots if isinstance(library, ProviderSnapshot) else (str(library.entry),)
-        provider = dict(providerFiles=roots, providerInterface=library.interface)
+    roots = library.roots if library else ()
     graph = source if isinstance(source, Graph) else ExportSource(source, roots)
     logical = graph.requested_entry
-    response = graph.query('export-group', path=str(logical), files=graph.physical_files(),
-                           entries=entries, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
-                           **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
+    response = graph.query('export-group', path=str(graph.entry), files=graph.physical_files(), providerFiles=roots,
+                           entries=entries, bundle=bundle, includeMap=source_maps,
+                           outputDir=str(output_dir or Path.cwd()))
     files, products = {}, []
     for index, product in enumerate(response['entries']):
         entry = product['entry']
@@ -77,15 +69,15 @@ def prepare(source, entries, *, bundle=False, library=None,
             files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']), indent=2) + '\n'
         item.update(core_entry=product['core_entry'], api=product['api'])
         products.append(item)
-    manifest = dict(schema_version=1,status='emitted-core-exports',profile=response.get("profile",PROFILE),
+    manifest = dict(schema_version=1,status='emitted-core-exports',profile=response['profile'],
                     source=logical.name,revision=source_revision(graph,graph.root),
-                    core_admission=response.get('core_admission','not-run'),entries=products,**revision_scope(graph.root))
+                    core_admission=response['core_admission'],entries=products,**revision_scope(graph.root))
     if bundle:
         manifest['core_module'] = 'exports.vive'
         files['exports.vive'] = ''.join(
             f'pub import "{p["core"]}" as _unit{ix} ({p["core_entry"]})\n' for ix, p in enumerate(products))
-    plan = dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=response.get('bindings',{}))
-    if isinstance(library, ProviderSnapshot):
+    plan = dict(logical=logical, graph=graph, files=files, manifest=manifest)
+    if library:
         plan['provider'] = library
         manifest['provider_revision'] = library.revision
     fresh(plan)
@@ -166,7 +158,7 @@ def main(argv=None):
         roots = graph.providers
         provider = capture(*roots, engine='surface') if roots else None
         plan = prepare(graph, args.entry, bundle=args.bundle, output_dir=args.output_dir,
-                       library=provider, allow_provider=provider is not None)
+                       library=provider)
         print(json.dumps(publish(plan, args.output_dir)))
         return 0
     except Diagnostic as error:
@@ -177,7 +169,7 @@ def main(argv=None):
         diagnostic=dict(code='S_IO',message=error.strerror or str(error))
     except subprocess.CalledProcessError:
         diagnostic=dict(code='S_TOOL',message='could not capture checked source revision')
-    print(json.dumps(dict(status='rejected-core-exports',profile=PROFILE,diagnostic=diagnostic)),file=sys.stderr)
+    print(json.dumps(dict(status='rejected-core-exports',profile='frame',diagnostic=diagnostic)),file=sys.stderr)
     return 2
 
 

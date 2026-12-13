@@ -1,6 +1,11 @@
-module values;
-pub domain N=0..100;
-pub domain R=0..10000;
-helper(x:N)->R { return R(x)*R(x); }
-pub squared(x:N)->R { return helper(x); }
-pub stepped(x:N)->N { return x+1; }
+pub domain N = 0..=100
+pub domain R = 0..=10000
+
+fn helper(x:N):R
+  return R(word(x) * word(x))?
+
+pub fn squared(x:N):R
+  return helper(x)?
+
+pub fn stepped(x:N):N
+  return N(word(x) + 1)?

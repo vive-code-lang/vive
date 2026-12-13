@@ -1,6 +1,4 @@
-"""Pure candidate groups preserve normal exports and reject stale publication."""
-from contextlib import redirect_stdout,redirect_stderr
-import io
+"""Replay grouped calls and preserve ownership of published files."""
 import json
 from pathlib import Path
 import shutil
@@ -10,240 +8,138 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tests.native import Diagnostic, export, load
 from surface.tools import export_groups as groups
+from surface.tools.native_frontend import Diagnostic, request
 
-HERE=Path(__file__).parents[1]/'export-groups'
-ENTRIES=['square','small','doubled','classify']
+HERE = Path(__file__).parents[1] / 'export-groups'
+VIVE = HERE.parents[2] / 'vive'
+ENTRIES = ['square', 'small', 'doubled', 'classify']
 
 
 class ExportGroups(unittest.TestCase):
-    def source(self,directory):
-        path=directory/'program.vive';shutil.copyfile(HERE/'program.vive',path);return path
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix='vive groups ')
+        self.addCleanup(scratch.cleanup)
+        self.base = Path(scratch.name)
+        self.source = self.base / 'program.vive'
+        shutil.copyfile(HERE / 'program.vive', self.source)
 
-    def test_every_entry_uses_normal_core_api_and_map_with_portable_paths(self):
-        for calls in ('inline','shared'):
-            plan=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls)
-            checked=load(HERE/'program.vive')
-            self.assertEqual(plan['manifest']['core_admission'],'not-run')
-            for item in plan['manifest']['entries']:
-                text,mapping=export(checked, item['entry'], calls=calls)
-                self.assertEqual(plan['files'][item['core']],text)
-                self.assertEqual(json.loads(plan['files'][item['source_map']]),dict(source='program.vive',mappings=mapping))
-                self.assertEqual(item['api'],checked.api(item['entry']))
-            with tempfile.TemporaryDirectory() as path:
-                source=Path(path)/'case.vive'
-                source.write_text('module case;domain N=0..1;pub A(x:N)->N{return x;}pub a(x:N)->N{return x;}')
-                product=groups.prepare(source,['A','a'])
-                names=list(product['files']);self.assertEqual(len(names),len({n.casefold() for n in names}))
+    def test_separate_and_bundled_entries_replay_the_independent_histories(self):
+        cohorts = [('program.vive', 'cases.json', ENTRIES),
+                   ('modules/entry.vive', 'modules/cases.json', ['square', 'next']),
+                   ('bundle-privacy.vive', 'bundle-privacy.json', ['twice'])]
+        for source, table, names in cohorts:
+            source = HERE / source
+            cases = json.loads((HERE / table).read_text())['cases']
+            for bundle in (False, True):
+                work = self.base / f'{source.stem}-{bundle}'
+                plan = groups.prepare(source, names, output_dir=work, bundle=bundle)
+                groups.publish(plan, work)
+                manifest = json.loads((work / 'manifest.json').read_text())
+                entries = {row['entry']: row for row in manifest['entries']}
+                self.assertEqual(list(entries), names)
+                for name, row in entries.items():
+                    self.assertEqual(row['api'], request('api', path=source, entry=name))
+                    mapping = json.loads((work / row['source_map']).read_text())
+                    lines = (work / row['core']).read_text().splitlines()
+                    self.assertTrue(all(1 <= item['core_line'] <= len(lines) for item in mapping['mappings']))
+                for case in cases:
+                    row = entries[case['entry']]
+                    path = work / manifest.get('core_module', row['core'])
+                    args = dict(path=path, entry=row['core_entry'], inputs=[case['input']])
+                    with self.subTest(source=source, bundle=bundle, case=case):
+                        if case['input'] > 100:
+                            self.assertFalse(case['ok'])
+                            with self.assertRaisesRegex(Diagnostic, 'S_INPUT'):
+                                request('run', **args)
+                            continue
+                        result = request('run', **args)['observation']
+                        self.assertEqual(result['status'], 'ok' if case['ok'] else 'err')
+                        value = result['result']
+                        if isinstance(value, dict):
+                            words = [{'Ok': 0, 'Err': 1}[value['tag']], *value['payload']]
+                        else:
+                            words = [] if value is None else [int(value)]
+                        self.assertEqual(words, case['words'])
 
-    def test_internal_bundle_uses_existing_named_exports_and_ordered_imports(self):
-        for calls in ('inline','shared'):
-            plan=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls,bundle=True)
-            default=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls)
-            checked=load(HERE/'program.vive')
-            self.assertEqual(plan['files']['exports.vive'],
-                'import 0-square.vive\nimport 1-small.vive\nimport 2-doubled.vive\nimport 3-classify.vive\n')
-            self.assertEqual(plan['manifest']['core_module'],'exports.vive')
-            self.assertEqual(plan['manifest']['revision'],default['manifest']['revision'])
-            self.assertNotIn('core_module',default['manifest']);self.assertNotIn('exports.vive',default['files'])
-            for index,item in enumerate(plan['manifest']['entries']):
-                root='bundle_entry_'+str(index)
-                text,mapping=export(checked, item['entry'], calls=calls, export_name=root)
-                self.assertEqual(item['core_entry'],root)
-                self.assertEqual(plan['files'][item['core']],text)
-                self.assertEqual(json.loads(plan['files'][item['source_map']])['mappings'],mapping)
-                self.assertEqual(item['api'],default['manifest']['entries'][index]['api'])
-        private=groups.prepare(HERE/'bundle-privacy.vive',['twice'],calls='shared',bundle=True)
-        self.assertIn('private proc surface_fn_1 ',private['files']['0-twice.vive'])
+    def test_invalid_final_selection_never_publishes(self):
+        output = self.base / 'group'
+        args = [VIVE, 'emit-core-exports', self.source, '--entry', 'square', '--output-dir', output, '--entry']
+        for entry in ['hidden', 'unknown', 'square', '../square']:
+            result = subprocess.run([*args, entry], cwd=self.base, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(output.exists())
+        receipt = json.loads(subprocess.check_output([*args, 'classify', '--bundle'], cwd=self.base))
+        self.assertEqual(receipt['entries'], ['square', 'classify'])
+        self.assertTrue((output / receipt['core_module']).is_file())
 
-    def test_internal_bundle_completion_includes_module_and_refuses_late_failures(self):
-        for fault in ('none','source','io'):
-            with self.subTest(fault=fault),tempfile.TemporaryDirectory() as path:
-                directory=Path(path);source=self.source(directory);destination=directory/'bundle'
-                plan=groups.prepare(source,ENTRIES,bundle=True);original=Path.open
-                def open_file(file,*args,**kwargs):
-                    if file==destination/'exports.vive':
-                        if fault=='io':raise OSError('independent aggregation write failure')
-                        if fault=='source':
-                            with original(source,'a') as stream:stream.write('\n// source changed before completion\n')
-                    return original(file,*args,**kwargs)
-                with patch.object(Path,'open',open_file):
-                    if fault=='none':receipt=groups.publish(plan,destination)
-                    else:
-                        with self.assertRaises((OSError,groups.ExportGroupError)):groups.publish(plan,destination)
-                if fault=='none':
-                    self.assertEqual(receipt['core_module'],'exports.vive')
-                    self.assertEqual(json.loads((destination/'manifest.json').read_text()),plan['manifest'])
-                    self.assertEqual((destination/'exports.vive').read_text(),plan['files']['exports.vive'])
-                else:self.assertFalse(destination.exists())
+    def test_plans_follow_the_original_import_targets(self):
+        shutil.copytree(HERE / 'modules', self.base / 'modules')
+        root = self.base / 'modules/entry.vive'
+        values = root.parent / 'values.vive'
+        for path in [root, values]:
+            old = path.with_suffix('.original.vive')
+            new = path.with_suffix('.copy.vive')
+            path.rename(old)
+            shutil.copyfile(old, new)
+            path.symlink_to(old)
+            plan = groups.prepare(root, ['square'])
+            path.unlink()
+            path.symlink_to(new)
+            with self.assertRaises(groups.ExportGroupError):
+                groups.publish(plan, self.base / 'stale')
+            self.assertFalse((self.base / 'stale').exists())
 
-    def test_bundle_requires_boolean_selection_and_normal_launcher_returns_module(self):
-        for value in ('true',1,None):
-            with self.subTest(value=value),self.assertRaises(groups.ExportGroupError):
-                groups.prepare(HERE/'program.vive',['square'],bundle=value)
-        with tempfile.TemporaryDirectory() as path:
-            destination=Path(path)/'bundle'
-            result=subprocess.run([str(HERE.parents[2]/'surface/vive'),'emit-core-exports',str(HERE/'program.vive'),
-                '--entry','square','--bundle','--output-dir',str(destination)],capture_output=True,text=True,timeout=10)
-            self.assertEqual((result.returncode,result.stderr),(0,''))
-            self.assertEqual(json.loads(result.stdout)['core_module'],'exports.vive')
-            self.assertEqual(json.loads((destination/'manifest.json').read_text())['entries'][0]['core_entry'],'bundle_entry_0')
+        plan = groups.prepare(root, ['square'])
+        values.write_text(values.read_text().replace('word(x) * word(x)', 'word(x) + word(x)'))
+        with self.assertRaises(groups.ExportGroupError):
+            groups.publish(plan, self.base / 'stale')
+        updated = self.base / 'updated'
+        plan = groups.prepare(root, ['square'], output_dir=updated)
+        groups.publish(plan, updated)
+        entry, = plan['manifest']['entries']
+        result = request('run', path=updated / entry['core'], entry=entry['core_entry'], inputs=[5])
+        self.assertEqual(result['observation']['result'], 10)
 
-    def test_bundle_crash_during_module_write_cannot_complete_or_replace(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory);destination=directory/'interrupted'
-            script='''import os,sys
+    def test_late_change_or_io_failure_retires_incomplete_outputs(self):
+        destination = self.base / 'out'
+        for failure in ['change', 'io']:
+            plan = groups.prepare(self.source, ENTRIES, bundle=True, output_dir=destination)
+            original = Path.open
+            def open_file(path, *args, **kwargs):
+                if path == destination / 'exports.vive':
+                    if failure == 'io':
+                        raise OSError('interrupted output')
+                    with original(self.source, 'a') as stream:
+                        stream.write('\n# changed before publication\n')
+                return original(path, *args, **kwargs)
+            with patch.object(Path, 'open', open_file), self.assertRaises((OSError, groups.ExportGroupError)):
+                groups.publish(plan, destination)
+            self.assertFalse(destination.exists())
+
+    def test_process_crash_leaves_no_manifest_and_existing_files_survive(self):
+        destination = self.base / 'out'
+        script = '''import os,sys
 from pathlib import Path
-from surface.tools import export_groups as g
-original=Path.open
-def abrupt(file,*args,**kwargs):
-    if file==Path(sys.argv[2])/'exports.vive':os._exit(47)
-    return original(file,*args,**kwargs)
-plan=g.prepare(sys.argv[1],['square','classify'],bundle=True)
-Path.open=abrupt
-g.publish(plan,sys.argv[2])
+from surface.tools import export_groups as groups
+plan = groups.prepare(sys.argv[1], ['square','classify'], bundle=True, output_dir=sys.argv[2])
+original = Path.open
+def terminate(file, *args, **kwargs):
+    if file.name == 'exports.vive':
+        os._exit(47)
+    return original(file, *args, **kwargs)
+Path.open = terminate
+groups.publish(plan, sys.argv[2])
 '''
-            result=subprocess.run([sys.executable,'-c',script,str(source),str(destination)],
-                cwd=HERE.parents[2],capture_output=True,text=True,timeout=10)
-            self.assertEqual((result.returncode,result.stdout,result.stderr),(47,'',''))
-            self.assertTrue(destination.is_dir());self.assertFalse((destination/'manifest.json').exists())
-            with self.assertRaises(FileExistsError):groups.publish(groups.prepare(source,['square'],bundle=True),destination)
-
-    def test_invalid_last_private_duplicate_and_over_budget_entries_publish_nothing(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory)
-            for entries in ([],['square','square'],['square','hidden'],['square','missing'],
-                    ['../square'],['square;'],[f'entry{i}' for i in range(9)]):
-                with self.subTest(entries=entries),self.assertRaises((Diagnostic,groups.ExportGroupError)):
-                    groups.prepare(source,entries)
-                self.assertEqual(set(directory.iterdir()),{source})
-
-    def test_modules_are_fresh_between_requests_and_old_plans_refuse(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);shutil.copytree(HERE/'modules',directory/'modules')
-            source=directory/'modules/entry.vive';dependency=source.parent/'values.vive'
-            before=groups.prepare(source,['square','next'])
-            self.assertEqual(before['manifest']['revision_scope'],'complete-module-source-graph')
-            dependency.write_text(dependency.read_text().replace('return R(x)*R(x);','return R(x)+R(x);'))
-            with self.assertRaises(groups.ExportGroupError):groups.publish(before,directory/'old')
-            self.assertFalse((directory/'old').exists())
-            after=groups.prepare(source,['square','next'])
-            self.assertNotEqual(before['manifest']['revision'],after['manifest']['revision'])
-            self.assertNotEqual(before['files']['0-square.vive'],after['files']['0-square.vive'])
-
-    def test_root_and_dependency_symlink_retargets_refuse_old_plans(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);first=self.source(directory);second=directory/'second.vive'
-            second.write_text(first.read_text().replace('return R(x)*R(x);','return R(x)+R(x);'))
-            link=directory/'source.vive';link.symlink_to(first)
-            plan=groups.prepare(link,['square']);link.unlink();link.symlink_to(second)
-            with self.assertRaises(groups.ExportGroupError):groups.publish(plan,directory/'root-retarget')
-            self.assertFalse((directory/'root-retarget').exists())
-            shutil.copytree(HERE/'modules',directory/'modules');root=directory/'modules/entry.vive'
-            original=root.parent/'values.vive';a=root.parent/'first.vive';original.rename(a)
-            b=root.parent/'second.vive';b.write_text(a.read_text().replace('return R(x)*R(x);','return R(x)+R(x);'))
-            original.symlink_to(a);plan=groups.prepare(root,['square'])
-            original.unlink();original.symlink_to(b)
-            with self.assertRaises(groups.ExportGroupError):groups.publish(plan,directory/'dependency-retarget')
-            self.assertFalse((directory/'dependency-retarget').exists())
-
-    def test_late_source_change_or_io_error_cannot_complete_a_group(self):
-        for fault in ('source','io'):
-            with self.subTest(fault=fault),tempfile.TemporaryDirectory() as path:
-                directory=Path(path);source=self.source(directory);destination=directory/'out'
-                plan=groups.prepare(source,ENTRIES);original=Path.open;changed=False
-                def open_file(file,*args,**kwargs):
-                    nonlocal changed
-                    if file.parent==destination and file.name.endswith('.map.json') and not changed:
-                        changed=True
-                        if fault=='io':raise OSError('independent late write failure')
-                        with original(source,'a') as stream:stream.write('\n// concurrent source edit\n')
-                    return original(file,*args,**kwargs)
-                with patch.object(Path,'open',open_file),self.assertRaises((OSError,groups.ExportGroupError)):
-                    groups.publish(plan,destination)
-                self.assertFalse(destination.exists())
-
-    def test_existing_destinations_survive_and_manifest_is_complete(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory);plan=groups.prepare(source,ENTRIES)
-            occupied=directory/'occupied';occupied.mkdir();marker=occupied/'original';marker.write_text('keep')
-            empty=directory/'empty';empty.mkdir();file=directory/'file';file.write_text('keep')
-            link=directory/'link';link.symlink_to(occupied,target_is_directory=True)
-            for destination in (occupied,empty,file,link):
-                with self.subTest(destination=destination.name),self.assertRaises(FileExistsError):groups.publish(plan,destination)
-            self.assertEqual(marker.read_text(),'keep');self.assertEqual(file.read_text(),'keep');self.assertTrue(link.is_symlink())
-            destination=directory/'exports';receipt=groups.publish(plan,destination)
-            self.assertEqual(receipt['entries'],ENTRIES)
-            self.assertEqual(json.loads((destination/'manifest.json').read_text()),plan['manifest'])
-            self.assertFalse((destination/'.manifest.pending').exists())
-            self.assertEqual({p.name for p in destination.iterdir()},set(plan['files'])|{'manifest.json'})
-
-    def test_normal_profile_stays_closed_to_providers_bytes_and_bad_source(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=directory/'input.vive'
-            for text in ('module m;domain N=0..1;raw(x:N)->N;pub main(x:N)->N{return raw(x);}',
-                    (HERE.parent/'libraries/borrowed-bytes/av1/program.vive').read_text(),
-                    'module m;pub main( -> broken;'):
-                source.write_text(text)
-                with self.assertRaises((Diagnostic,groups.ExportGroupError)):groups.prepare(source,['main'])
-            source.write_text('module m;domain Bytes=0..1;pub main(x:Bytes)->Bytes{return x;}')
-            self.assertEqual(groups.prepare(source,['main'])['manifest']['profile'],'scalar-0')
-
-    def test_abrupt_process_exit_never_leaves_a_completed_manifest(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory);destination=directory/'interrupted'
-            script='''import os,sys
-from pathlib import Path
-from surface.tools import export_groups as g
-original=Path.open
-def abrupt(file,*args,**kwargs):
-    if file.parent==Path(sys.argv[2]) and file.name.endswith('.map.json'):os._exit(47)
-    return original(file,*args,**kwargs)
-plan=g.prepare(sys.argv[1],['square','classify'])
-Path.open=abrupt
-g.publish(plan,sys.argv[2])
-'''
-            result=subprocess.run([sys.executable,'-c',script,str(source),str(destination)],
-                cwd=HERE.parents[2],capture_output=True,text=True,timeout=10)
-            self.assertEqual((result.returncode,result.stdout,result.stderr),(47,'',''))
-            self.assertTrue(destination.is_dir());self.assertFalse((destination/'manifest.json').exists())
-            with self.assertRaises(FileExistsError):groups.publish(groups.prepare(source,['square']),destination)
-
-    def test_cli_has_concise_success_and_failure(self):
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory);destination=directory/'out'
-            stdout,stderr=io.StringIO(),io.StringIO()
-            with redirect_stdout(stdout),redirect_stderr(stderr):
-                code=groups.main([str(source),'--entry','square','--entry','classify','--output-dir',str(destination)])
-            self.assertEqual(code,0);self.assertFalse(stderr.getvalue())
-            self.assertEqual(json.loads(stdout.getvalue())['core_admission'],'not-run')
-            stdout,stderr=io.StringIO(),io.StringIO()
-            with redirect_stdout(stdout),redirect_stderr(stderr):
-                code=groups.main([str(source),'--entry','square','--output-dir',str(destination)])
-            self.assertEqual(code,2);self.assertFalse(stdout.getvalue())
-            self.assertEqual(json.loads(stderr.getvalue())['diagnostic']['code'],'S_OUTPUT_EXISTS')
-
-    def test_normal_dispatch_uses_the_same_checked_export_group(self):
-        from surface.tools.cli import main
-        with tempfile.TemporaryDirectory() as path:
-            directory=Path(path);source=self.source(directory);destination=directory/'normal'
-            stdout,stderr=io.StringIO(),io.StringIO()
-            with redirect_stdout(stdout),redirect_stderr(stderr):
-                code=main(['emit-core-exports',str(source),'--entry','square','--entry','classify','--output-dir',str(destination)])
-            self.assertEqual(code,0);self.assertFalse(stderr.getvalue())
-            self.assertEqual(json.loads(stdout.getvalue())['entries'],['square','classify'])
-            self.assertEqual(json.loads((destination/'manifest.json').read_text())['core_admission'],'not-run')
-
-    def test_actual_launcher_works_outside_the_repository_with_spaced_paths(self):
-        with tempfile.TemporaryDirectory(prefix='vive export group ') as path:
-            directory=Path(path);source=self.source(directory);destination=directory/'normal exports'
-            result=subprocess.run([str(HERE.parents[2]/'surface/vive'),'emit-core-exports',str(source),
-                '--entry','square','--entry','classify','--output-dir',str(destination)],cwd=directory,
-                capture_output=True,text=True,timeout=10)
-            self.assertEqual((result.returncode,result.stderr),(0,''))
-            self.assertEqual(json.loads(result.stdout)['entries'],['square','classify'])
-            self.assertTrue((destination/'manifest.json').is_file())
+        run = subprocess.run([sys.executable, '-c', script, self.source, destination], cwd=VIVE.parent)
+        self.assertEqual(run.returncode, 47)
+        self.assertFalse((destination / 'manifest.json').exists())
+        marker = destination / 'keep'
+        marker.write_text('previous')
+        with self.assertRaises(FileExistsError):
+            groups.publish(groups.prepare(self.source, ['square']), destination)
+        self.assertEqual(marker.read_text(), 'previous')
 
 
-if __name__=='__main__':unittest.main()
+if __name__ == '__main__':
+    unittest.main()

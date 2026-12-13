@@ -276,7 +276,7 @@ Some frames need their defining file. For example, [`slice_match.vive`](../core/
 
 To inspect a private helper, use `./vive signature FILE --entry NAME` in its defining file. Its checked input and exit contracts remain available there. See [how a helper consumes a permit and retains its view](tests/operations/retire/README.md).
 
-For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. See [call sharing](CALL_SHARING.md) for an example.
+For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. See [grouped exports](tests/export-groups/README.md) for an example.
 
 In both `emit-core-exports` and `build-lib`, select a provider with
 `--core-library FILE`. Use a dotted standard name such as `std.utf8`

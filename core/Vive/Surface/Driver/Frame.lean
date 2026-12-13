@@ -309,7 +309,7 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
     let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
     let out ← outputDir r
     let rows ← IO.ofExcept <| groupEntries i out entries bundled mapped
-    return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
+    return json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
@@ -337,7 +337,7 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
       else pure (json [])
     if op == "emit-core" then return report
     let checked ← if direct then pure i.checked else IO.ofExcept (Compiler.check (unit :: i.dependencies))
-    return report.setObjVal! "observation" (← buildCore checked r "frame" (if direct then root else "main"))
+    return report.setObjVal! "observation" (← buildCore checked r (if direct then root else "main"))
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

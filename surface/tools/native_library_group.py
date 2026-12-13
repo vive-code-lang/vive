@@ -29,8 +29,7 @@ class Selection:
 
     def prepare(self, source, *, library=None, output_dir=None):
         return export_groups.prepare(source, self.entries, bundle=self.grouped,
-                                     library=library, allow_provider=library is not None, output_dir=output_dir,
-                                     source_maps=False)
+                                     library=library, output_dir=output_dir, source_maps=False)
 
     def interface(self, products, exports):
         """Keep each checked API beside its generated header in selection order."""

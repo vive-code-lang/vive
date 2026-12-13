@@ -47,10 +47,9 @@ def prepare(args, stage, selection):
             relocated = export_groups.ExportSource(entry, provider.staged.roots, query=reader.request)
             staged = selection.prepare(relocated, library=provider.staged, output_dir=stage)
         staged['library_root'] = provider.library_root
-    if (original['bindings'] != staged['bindings'] or
-            [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
+    if ([(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
-        raise ValueError('provider relocation changed admitted call plans or public Source contracts')
+        raise ValueError('provider relocation changed a public source contract')
 
     def recheck():
         # Reload both provider trees at publication to catch retargeted imports.
@@ -66,7 +65,7 @@ def prepare(args, stage, selection):
     provider_count = len(provider.original.sources)
     provenance = dict(provider_revision=provider.original.revision,
         provider_files=provider_count, source_files=len(provider.mapping) - provider_count,
-        inputs='Frozen Source and Core closures; staged authority and exact admitted call plans rechecked')
+        inputs='Source and provider snapshots with public contracts checked after relocation')
     return original, staged, provenance, recheck
 
 
