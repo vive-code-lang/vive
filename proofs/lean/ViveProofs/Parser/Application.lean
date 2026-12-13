@@ -163,8 +163,11 @@ theorem Candidate.call (h : Candidate s stop) :
   exact ⟨by omega,b,c⟩
 
 def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
-  let args := ((s.tokens.toList.drop s.pos).take (stop-s.pos)).map (·.callee.text)
-  {root.unquoted.callee with text := root.unquoted.callee.text ++ String.join args}
+  let args := (s.tokens.toList.drop s.pos).take (stop-s.pos)
+  let suffix := match s.typeName? with
+    | some resolve => Vive.Surface.bindTypeNames resolve args
+    | none => String.join (args.map (·.callee.text))
+  {root.unquoted.callee with text := root.unquoted.callee.text ++ suffix}
 
 def plainName (root : Token) (s : Cursor) :=
   if !s.logicalFrame then root else if (token s).text == "(" then root.unquoted.callee else root.unquoted
