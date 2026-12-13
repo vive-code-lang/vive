@@ -297,6 +297,11 @@ derive `copy` or `forget`.
   where the draft read a declaration, annotation or application. Keep the colons together in `Color::Red`.
   A grouped call inside a fragment uses that fragment’s places. Pass
   any caller places it needs as arguments.
+- Check inferred widths when a nested call forwards input groups or replaces
+  a forwarded value. Given `fn keep<T>(value:T):T => value`,
+  `[keep(.., value: 2)?, -1]` has type `i64[2]`. Write
+  `keep<word>(.., value: 2)?` to keep the word row and its checked
+  refusal at `-1`.
 - Export a [byte map](../core/spec/SPEC.md#packed-byte-maps) with `pub map`.
   Select the mapper by its local or qualified name. If it needs spawn
   authority, end the public declaration with `!{spawn}`.

@@ -12,6 +12,7 @@ namespace Vive.Surface.Frame
 structure OperandHints (m : Type → Type) (α : Type) where
   calls : Callables
   shapes : RecordShapes
+  groups : Source.InputGroups
   term : α → Expr
   declared : Expr → Option String
   ordinary : α → m String
@@ -27,34 +28,47 @@ private def Callables.formalType? (s : Callables) (c : Callable) (ty : String) :
   if c.typeParams.contains ty then some (.var ty) else
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve c.typeParams (unanchored ty)).toOption
 
+/-- Bind forwarded and named inputs while keeping the position of each
+    explicit operand. Group members and defaults have no written position. -/
+private def writtenInputs? (groups : Source.InputGroups) (c : Callable)
+    (args : List Expr) : Option (List (Option Nat)) := do
+  let slots := c.inputs
+  let roles := c.frame.logical
+  let indexed := args.zipIdx.map fun (e, i) => (e, some i)
+  let indexed ← (groupArguments groups roles indexed slots Prod.fst (fun x e => (e, x.2))
+    (fun e _ => (e, none)) (·.name) (fun _ _ => "")).toOption
+  let named := fun (x : Expr × Option Nat) => (namedArgument? x.1).map fun (t,_) => (t, x.2)
+  let positional := indexed.filter fun x => (named x).isNone
+  let (front, range?, missing, tail) ← match alignArguments positional slots (fun x => (operandRange? x.1).isSome) with
+    | .invalid => none
+    | .direct => some (positional, none, slots.drop positional.length, [])
+    | .gap head gap middle last => some (head, gap.2, middle, last)
+  let names := inputLabels roles
+  let middle ← selectOverrides (fun f => inputLabel names f.name)
+    (fun _ _ => some range?) (fun _ => none) missing (indexed.filterMap named) #[]
+  return front.map Prod.snd ++ middle.toList ++ tail.map Prod.snd
+
 /-- Only inputs sharing a type parameter with the result can fix its type.
     Return their mask in written order. An empty mask selects all inputs. -/
-private def Callables.resultInputs? (s : Callables) (c : Callable) (args : List Expr) : Option (List Bool) := do
+private def Callables.resultInputs? (s : Callables) (groups : Source.InputGroups)
+    (c : Callable) (args : List Expr) : Option (List Bool) := do
   guard !c.typeParams.isEmpty
   let [out] := c.successResults | none
   let ty ← out.type.bind (s.formalType? c)
   let params := (Core.TypeGrowth.variables ty).map Prod.fst
   guard !params.isEmpty
   let slots := c.inputs
-  if slots.all (·.type == out.type) then return []
   let dependent := fun (f : Source.Formal) => f.type == out.type ||
     (f.type.bind (s.formalType? c)).any fun t => (Core.TypeGrowth.variables t).any fun (p,_) => params.contains p
-  if !args.any rangeArgument then return slots.map dependent
-  -- Labels follow declaration order. A range covers only the remaining slots.
-  let names := inputLabels c.frame.logical
-  let keys := Std.HashSet.ofList (args.filterMap fun x => (namedArgument? x).map (·.1.text))
-  let labeled := fun (f : Source.Formal) => keys.contains (inputLabel names f.name)
-  let named := (slots.filter labeled).map dependent
-  guard (named.length == keys.size)
-  let positional := args.filter fun x => (namedArgument? x).isNone
-  let front := fun n => (slots.take n).map dependent
-  match alignArguments positional slots (fun x => (operandRange? x).isSome) with
-  | .invalid => none
-  | .direct => return front positional.length ++ named
-  | .gap before _ middle after_ =>
-    let forwarded := middle.any fun f => !labeled f && dependent f
-    let back := (slots.drop (slots.length-after_.length)).map dependent
-    return front before.length ++ [forwarded] ++ named ++ back
+  if !args.any rangeArgument then
+    return if slots.all (·.type == out.type) then [] else slots.map dependent
+  let written ← writtenInputs? groups c args
+  let mut mask := Array.replicate args.length false
+  for (f,i?) in slots.zip written do
+    -- Only concrete inputs allow defaults. A dependent input without a
+    -- written position is a typed group member, so return none for the mask.
+    if dependent f then mask := mask.set! (← i?) true
+  return mask.toList
 
 private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHints m α) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
@@ -67,7 +81,7 @@ private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHint
     let mut peers := []
     unless t.text == "[]" do
       let .ok (some c) := h.calls.lookup (← h.target t) | return .typed
-      let some selected := h.calls.resultInputs? c args | return .typed
+      let some selected := h.calls.resultInputs? h.groups c args | return .typed
       peers := selected
     let mut k := Evidence.literal
     for x in args do

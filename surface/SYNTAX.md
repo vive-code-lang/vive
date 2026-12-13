@@ -590,6 +590,9 @@ With `fn first<T>(a b:T):T => a`, write
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
 This works through a nested call. With `fn pick<U,T>(key:U value:T):T => value`,
 `first(pick(n, 1)?, f32(2))?` gives `1` the type `f32` even if `n` is a word.
+If input groups `keys` and `items` supply `key` and `value`,
+`first(pick(..keys, ..items, value: 1)?, f32(2))?` also returns an `f32`.
+The override replaces `items.value` before type inference.
 With `high:u16`, `[first(u8(255), high)?, 0]` has type `u16[2]`.
 If neither the destination nor a declared input sets the width, use
 a type argument for mixed widths, as in `[first<u16>(u16(255), u8(7))?, 0]`.

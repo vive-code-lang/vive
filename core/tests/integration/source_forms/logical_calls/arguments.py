@@ -551,6 +551,20 @@ pub fn caller() -> item cell fill:word
         assert observe(fn) == (0x3f800001, 32767, 0x3f800000)
         self.check_framed()
 
+    def test_nested_group_overrides_set_context(self):
+        fn = self.export("""signature Clock(tick:word)
+signature Byte(value:u8)
+fn pick<T>(..clock:Clock, value:T):T => value
+fn keep<T>(value:T):T => value
+pub fn caller(..clock:Clock, ..cell:Byte) -> read wrapped fraction:word
+  row := [pick(..clock, ..cell)?, 1]
+  filled := [keep(.., value: 65535)?, u16(3)]
+  samples := [pick(..clock, ..cell, value: 1.000000059604644775390626)?, sqrt(f32(1))]
+  return word(row[0] +% 1), word(filled[0] +% 1), samples[0].bits
+""", [WORD, c.c_uint8])
+        assert observe(fn, 10, 255) == (0, 0, 0x3f800001)
+        self.check_framed()
+
     def test_nested_input_width_is_independent_of_order(self):
         source = """type Choice<K,V> = V
 fn pick<K,V>(tag:K value:V):Choice<K,V> => value

@@ -22,7 +22,8 @@ structure Callee where
   inputGroups : Source.InputGroups := {}
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true),
+  ⟨ctx.calls,scope.shapes,ctx.source.body.logical.inputGroups,Input.term,
+    scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true),
     pure ∘ contextualFloat ctx,fun t => liftM (ctx.targetAt t)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
