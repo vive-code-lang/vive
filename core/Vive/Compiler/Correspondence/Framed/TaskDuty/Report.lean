@@ -12,9 +12,8 @@ variable {catalog : Catalog} {v : Selection.Validation src linked graph named ro
     Generated dispatchers have no observations of their own. -/
 def tickets (m : Whole.Member catalog v) : Result (List String) := do
   let some s := m.authored | return []
-  if s.enclosing.isSome || !s.body.tokens.any (·.text == "scope") then return []
-  let state ← s.elaborate m.actual.decl.origin
-  return state.observations.values.map (·.ticket)
+  if m.proc.decl.locals.isEmpty || !s.body.tokens.any (·.text == "scope") then return []
+  return (← Frame.readBody s m.actual.decl.origin).tickets
 
 def place (q : CheckedProc) (ticket : String) := q.decl.slots.findIdx? (·.name == ticket)
 
@@ -62,7 +61,7 @@ def report (c : Whole.Certificate catalog v) : List (String × JsonOutput.Value)
     let proof := ProofReport.proved (names.map ("Vive.Compiler.Correspondence.Framed.TaskDuty." ++ ·))
       ["On every ordinary returning Reference history of a parent, each issued ticket is consumed exactly once. Repeated visits to a binding alternate issuance and consumption"]
       ["Ticket names from the retained lexical parent and the selected graph’s slots. Issuance and consumption are the successful empty pack and unpack of that slot",
-       "This check covers directly declared parents. It makes no claim about termination, native scheduling or the values a worker returns"]
+       "The lexical parent can be a top-level or local function. It makes no claim about termination, native scheduling or the values a worker returns"]
     [("sourceTaskObservations",ProofReport.counted proof [("sites",JsonOutput.encode count)])]
 
 end Vive.Compiler.Correspondence.Framed.TaskDuty

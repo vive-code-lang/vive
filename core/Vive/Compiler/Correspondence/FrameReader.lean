@@ -15,14 +15,14 @@ def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State
 
 private def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
   match d.body[0]?.map (·.words) with
-  | some ("locals" :: locals) => ⟨locals.toArray,d.body.extract 1 d.body.size,{},{}⟩
-  | _ => ⟨#[],d.body,{},{}⟩
+  | some ("locals" :: locals) => ⟨locals.toArray,d.body.extract 1 d.body.size,{},{},[]⟩
+  | _ => ⟨#[],d.body,{},{},[]⟩
 
-private def readBody (s : Source) (origin : String) : Result Surface.Frame.ObservedBody := do
-  if s.slice?.any (·.original?.isNone) then return ⟨#[],#[],{},{}⟩
+def readBody (s : Source) (origin : String) : Result Surface.Frame.ObservedBody := do
+  if s.slice?.any (·.original?.isNone) then return ⟨#[],#[],{},{},[]⟩
   let st ← s.elaborate origin
   let some o := st.observed | throw "missing lexical observations"
-  if s.enclosing.isNone then return ⟨st.locals,st.lines,st.matchGuards,o.toObserved⟩
+  if s.enclosing.isNone then return st.observedBody o
   let name := s.declaration.procedure.get!.name
   if let some inner := o.workers[name]? then return inner
   -- An environment adapter is generated alongside the lifted body.

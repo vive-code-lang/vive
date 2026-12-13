@@ -125,7 +125,7 @@ def read (run : Compile Unit) : Compile Token := do
   let generated := compiled.procedureBody lifted
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
-    let inner : ObservedBody := ⟨compiled.locals,compiled.lines,compiled.matchGuards,trace.toObserved⟩
+    let inner := compiled.observedBody trace
     modify fun s =>
       let observed := s.observed.map fun outer =>
         {outer with workers := (outer.workers.insertMany trace.workers.toList).insert worker inner}

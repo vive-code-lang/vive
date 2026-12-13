@@ -9,7 +9,7 @@ import Vive.Source.Module
 open Vive Vive.Compiler.Correspondence
 
 run_cmd
-  for name in ["source","partition","inputs"] do
+  for (name,count) in [("source",3),("partition",3),("inputs",3),("nested",2)] do
     let file := FileSource.of (← Source.load s!"../../surface/tests/concurrency/scopes/{name}.vive")
     let input ← IO.ofExcept file.check
     let reader := report (some file) input
@@ -18,7 +18,7 @@ run_cmd
     let cert ← IO.ofExcept (Whole.certify reader.catalog v)
     discard <| IO.ofExcept (Framed.certify cert)
     let table ← IO.ofExcept (Framed.TaskDuty.inventory cert)
-    unless (table.val.map (·.bindings.length)).sum == 3 do throwError "missing scoped observation"
+    unless (table.val.map (·.bindings.length)).sum == count do throwError "missing scoped observation"
 
 /- Disposal is legal for an ordinary empty product. It cannot witness
     consumption of an observation on the branch that skipped unpack. -/

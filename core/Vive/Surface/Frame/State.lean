@@ -53,6 +53,7 @@ structure ObservedBody where
   lines : Array Source.Line
   matchGuards : Std.HashMap Nat (Array Source.Line)
   expressions : Observed
+  tickets : List String
 
 structure ObservedFrame extends Observed where
   workers : Std.HashMap String ObservedBody := {}
@@ -141,6 +142,9 @@ structure State where
   faults : Array (Site × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
+
+def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
+  ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values.map (·.ticket)⟩
 
 abbrev Compile := Pass State
 

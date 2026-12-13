@@ -561,7 +561,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
-| `sourceTaskObservations` | On every ordinary return from a directly declared parent, was [each issued observation](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) consumed once, even if the group ran repeatedly? |
+| `sourceTaskObservations` | On an ordinary return from a top-level or local function, was [each issued observation](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) consumed once, even if the group ran repeatedly? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
@@ -726,7 +726,9 @@ agrees at every fuel budget. The comparison erases PCs and fault location text.
 
 Run `./vive coverage surface/spec/examples/tasks.vive norm3` to check both
 child observations. `sourceTaskObservations` recovers the local tickets from
-each directly declared lexical parent and finds them in the selected graph.
+each lexical parent and finds them in the selected graph. A [local function
+that launches its own child](../../surface/tests/concurrency/scopes/nested.vive)
+has a separate ticket, even when both parents use the same name.
 On every returning Reference path, the empty packs and unpacks of each ticket
 form pairs. These operations succeed, so each issuance has exactly one
 consumption before the next issuance or return. A skipped scope issues no

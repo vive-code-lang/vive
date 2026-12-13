@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn square(n:word):word
+  return n*n
+
+pub fn run(n:word):word !{spawn}
+  local := fn(x:word) -> value:word
+    scope
+      task := spawn square(x)?
+      return await task
+  scope
+    task := spawn local(n)?
+    return await task
