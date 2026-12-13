@@ -194,9 +194,10 @@ contribute to the API fingerprint. Physical declarations omit `logical`.
 A generic procedure or method uses its ordinary name, including for
 `--entry`. Its API row has ordered `type_params` and a sorted `requires`
 list. The list includes declared bounds and inferred obligations on the
-caller, including those forwarded by private helpers. Requirements and
-the types they expose contribute to the fingerprint. An obligation that
-depends on a hidden implementation can name the public call as
+caller, including those forwarded by private helpers. If a parameter
+requires both `key` and `ord` unconditionally, `key` covers both.
+Requirements and the types they expose contribute to the fingerprint.
+An obligation that depends on a hidden implementation can name the public call as
 `selectedCall`. The header-only `signature` query reports any written
 bounds on remaining parameters in `type_bounds`.
 

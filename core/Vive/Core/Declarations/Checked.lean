@@ -17,18 +17,15 @@ private def receiverBinding (params : List String) (procs : Std.HashMap String P
 
 def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
   let binding := view.methods.lookup d.name
-  let uses := view.forProcedure d
-  let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
-  let keys := d.params.filter fun n => d.bounds.contains (.key,n) || unconditional .key n
-  let orders := d.params.filter fun n => !keys.contains n && (d.bounds.contains (.order,n) || unconditional .order n)
-  let requirements := uses.filter fun u => match u.selectedBody, u.goal with
-    | none, .property .order (.var n) => !keys.contains n
-    | _, _ => true
+  let requirements := view.forProcedure d
+  let required := parameterBound d requirements
+  let keys := d.params.filter (required .key)
+  let orders := d.params.filter fun n => !keys.contains n && required .order n
   { name, params := d.params, keyParams := keys, orderParams := orders, requirements, explainRequirements := explain
     deadlockFree := d.deadlockFree
     spawn := d.spawn? == some true
     defaultOverrides := (binding.filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
-    floatParams := d.params.filter fun n => d.bounds.contains (.floating,n) || unconditional .floating n
+    floatParams := d.params.filter (required .floating)
     methodBindings? := if d.isMethod then binding.map fun b => b.targets.reverse.map (·.1) else none
     interfaceMember? := d.interfaceMember
     methodFamilies? := do

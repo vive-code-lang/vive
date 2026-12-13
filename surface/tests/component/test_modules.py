@@ -56,6 +56,11 @@ pub fn visit<T>():word => pick<Left,T>()?
         with self.assertRaisesRegex(Diagnostic, 'no implementation'):
             request('check', files={'model.vive': model.replace('Left,T', 'Right,T')}, **caller)
 
+    def test_key_supplies_order_through_a_private_helper(self):
+        head = 'fn ordered<O:ord>(v:O):word => 0\npub fn visit<K:key>(x:K):word => '
+        self.assertEqual(request('api', path='model.vive', source=head + '0'),
+                         request('api', path='model.vive', source=head + 'ordered(x)?'))
+
     def test_signature_keeps_declared_bounds_while_a_body_is_unfinished(self):
         fields = dict(path='draft.vive', source='pub fn cast<X:integer,Y:float>(x:X):Y => missing(x)?')
         sig, = request('signature', entry='cast', **fields)['signatures']

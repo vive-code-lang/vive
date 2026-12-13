@@ -118,8 +118,15 @@ private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use :
     | _, _ => some (v.publish root u)
   return (rows.foldl Use.insertReported []).reverse
 
+def parameterBound (d : Proc) (uses : List Use) (kind : TypeBound) (n : String) :=
+  d.bounds.contains (kind,n) || uses.any fun u =>
+    u.selectedBody.isNone && u.goal == .property (Requirements.propertyOf kind) (.var n)
+
 def RequirementView.forProcedure (v : RequirementView) (d : Proc) : List Use :=
-  let row := v.duties d
+  let uses := v.duties d
+  let row := uses.filter fun u => match u.selectedBody, u.goal with
+    | none, .property .order (.var n) => !parameterBound d uses .key n
+    | _, _ => true
   match v.caller with
   | none => row
   | some local_ => row.map (·.rename fun n => local_.names[n]?.getD n)
