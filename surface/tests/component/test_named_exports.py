@@ -110,6 +110,22 @@ class NamedExports(unittest.TestCase):
         with self.assertRaisesRegex(Diagnostic, 'adjust'):
             request('check', path=self.output, source=peer.read_text())
 
+    def test_selected_provider_survives_relocation(self):
+        (self.base / 'step.vive').write_text('pub fn next(n:word):word\n  return n + 1\n')
+        provider = self.base / 'worker "A".vive'
+        provider.write_text('pub import "step.vive" (next as adjust)\n')
+        source = self.base / 'source.vive'
+        source.write_text('import proc adjust\npub fn run(n:word):word\n  return adjust(n)?\n')
+        moved = self.base / 'moved'
+        moved.mkdir()
+        args = dict(path=source, providerFiles=[str(provider)], entry='run', outputDir=moved)
+        exported = request('emit-core-export', exportName='visit', **args)
+        bound = request('emit-core', inputs=[19], **args)
+        for unit, inputs in [(exported, [19]), (bound, [])]:
+            result = request('run', path=moved / 'entry.vive', entry=unit['core_entry'],
+                             source=unit['core'], inputs=inputs)
+            self.assertEqual(result['observation']['result'], 20)
+
     def test_generated_service_keeps_launch_grants(self):
         service = ROOT / 'core/examples/service.vive'
         item, = request('export-group', path=service, entries=['main'], bundle=True, outputDir=self.base)['entries']

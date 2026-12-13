@@ -28,7 +28,11 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. For example, the [private forwarding client](tests/operations/split/forwarding-candidate.vive) reports `S_LIBRARY` at `finish` without its [owned-read provider](../core/bench/resource/owned-read/protocol.vive). The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
+For a selectable procedure, declare `import proc adjust` in the client.
+Pass `--core-library FILE` to select a file that publishes `adjust`.
+Callable exports and generated callers import that provider and the original
+client. Keep both files available at the emitted relative paths.
+[Provider and relocation example](tests/component/test_named_exports.py)
 
 Use `./vive run FILE --entry NAME --inputs VALUE...` to call a checked entry.
 Choose a public name from `./vive api FILE`. If the file declares

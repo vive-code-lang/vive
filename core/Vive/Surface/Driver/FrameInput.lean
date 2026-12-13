@@ -69,11 +69,11 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (root : Source.Module) (program : Core.Program) : Physical := Id.run do
+private def physicalModule (root : Source.Module) (program : Core.Program) (bound : Bool) : Physical := Id.run do
   let origin := root.file.getD ""
   let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
-  let mut retainSource := program.records.any (·.peer == some origin)
+  let mut retainSource := bound || program.records.any (·.peer == some origin)
   let mut members := false
   for p in program.procs do
     if p.origin == origin then
@@ -117,7 +117,11 @@ def load (path : FilePath) (source : String) (r : Json) : IO Input := do
   let some root := modules.head? | throw (IO.userError "missing frame module")
   return ⟨moduleName files path,root,modules.tail,files,providers,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
-    Thunk.mk (fun _ => physicalModule root program)⟩
+    Thunk.mk (fun _ =>
+      -- A lowered header omits import proc. Keep the declarations that
+      -- supplied its worker, including bindings in a dependent file.
+      let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.localScope.calls.bindings.isEmpty
+      physicalModule root program bound)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

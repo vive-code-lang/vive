@@ -74,9 +74,9 @@ private def exportName (target : Source.Declaration) (alias : String) : Except S
   return symbol
 
 private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
-  if i.providers.isEmpty then #[] else
-    let paths := i.providers.map fun (path : String) => Source.relativeImport path out
-    #[{header := ⟨1,"providers" :: paths,i.root.file,1⟩}]
+  i.providers.toArray.mapIdx fun n (path : String) =>
+    let words := ["import",Source.relativeImport path out,"as",s!"_provider{n}"]
+    {header := ⟨1,words,i.root.file,1⟩}
 
 /-- Imported identities are relative to the generated file. Use the root's
     public spellings for types it exports, and relocate physical symbols
@@ -119,10 +119,9 @@ private def relocated (i : Input) (out : FilePath) (decls : Array Source.Declara
   let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
   for (d,index) in imports, (dep,path) in i.files.importsAt file src do
     let alias := dep.alias.elim [] fun name => ["as",name]
-    let directive := if dep.kind == .provider then "providers" else "import"
-    let header := {d.header with content := [directive,Source.relativeImport path out] ++ alias}
+    let header := {d.header with content := ["import",Source.relativeImport path out] ++ alias}
     ds := ds.set! index {d with header}
-  return selectedProviders i out ++ ds
+  return ds
 
 private def importWords (dep : Source.FileImport) (label : String) : List String :=
   let installed := !dep.relative && dep.name.startsWith "std."
