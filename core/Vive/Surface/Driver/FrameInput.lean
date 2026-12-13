@@ -33,13 +33,13 @@ structure Input where
   physical : Thunk Physical
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (source : String) (r : Json) :
+def capture (path : FilePath) (source : String) (r : Json) (retainReaderTypes := false) :
     IO (Source.Files × List String) := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
   let buffers ← providerBuffers entry (← IO.ofExcept (Authoring.fileOverrides r))
   let supplied := (entry.toString,source) :: buffers.toList
   let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r)) buffers
-  let files ← Source.loadEntry entry supplied providers
+  let files ← Source.loadEntry entry supplied providers retainReaderTypes
   let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
   return (files,selected)
 
@@ -128,8 +128,8 @@ private def admitted (files : Source.Files) (result : Except String α) : IO α 
 def moduleName (files : Source.Files) (path : FilePath) : String :=
   (files.preambles[files.texts.head!.1]?.bind (·.owner?)).getD (path.fileStem.getD path.toString)
 
-def load (path : FilePath) (source : String) (r : Json) : IO Input := do
-  let (files,providers) ← capture path source r
+def load (path : FilePath) (source : String) (r : Json) (retainReaderTypes := false) : IO Input := do
+  let (files,providers) ← capture path source r retainReaderTypes
   let modules ← admitted files files.modules
   let declarations ← admitted files (Frontend.declarations modules)
   let program := declarations.program

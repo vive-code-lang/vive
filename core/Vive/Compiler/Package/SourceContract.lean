@@ -6,7 +6,7 @@ import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
 import Vive.Source.Module.Files
-import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.TemplateFacts
 
 /-! Caller-visible facts for reviewing an entire standard module, including
     the declarations and implementations supplied by its import closure. -/
@@ -107,36 +107,6 @@ private def dataName? (d : Source.Declaration) : Option String := do
 private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
   Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
 
-private def roleFacts (r : Surface.Frame.PlaceTypes) : Json :=
-  let named := r.named.toList.map fun (name,ty) =>
-    let row := Json.mkObj <| [("type",toJson ty),("edit",toJson (r.editInputs.contains name))] ++
-      Json.opt "local" r.forBody.named[name]?
-    (name,Surface.Driver.reportOpening row r.inputOpenings[name]?)
-  Json.mkObj <| Json.opt "default" r.defaultType ++ [("named",Json.mkObj named)]
-
-private def templateFacts (files : Source.Files) (selected : Source.Symbols) : Result (Json × List String) := do
-  let wanted := Std.HashSet.ofList selected.values
-  let mut facts : Std.HashMap String Json := {}
-  let mut types := []
-  for (file,names) in files.names do
-    let defs := files.families.getD file {}
-    let groups := (files.frameImports.getD file {}).ownInputs
-    for (name,symbol) in names.own.templates do
-      unless wanted.contains symbol do continue
-      let some f := defs[name]? <|> groups[name]? | continue
-      let captures := Surface.Driver.templateCaptures f names.nominals
-      types := captures.values ++ types
-      let mut row := (Surface.Driver.templateSchema f (captures := captures)).mergeObj <| Json.mkObj [
-        ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
-      if let some g := f.inputs? then types := g.val.map (·.ty) ++ types
-      unless f.roles.isEmpty do
-        let bindings := (files.readerInputs?.map (·.bindings file)).get!
-        let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
-        row := row.setObjVal! "roles" (roleFacts roles)
-        types := roles.defaultType.toList ++ roles.named.values ++ types
-      facts := facts.insert symbol row
-  return (rows selected fun symbol => facts[symbol]?,Surface.Driver.typeRoots types)
-
 /-- Numeric tables, including offsets, lower to checked lookup workers.
     Package headers retain at most the schema of these tables. -/
 private def cells (m : Member) : Option WordTable := do
@@ -185,7 +155,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let shapes := u.records.map (Declarations.nominal u.records none)
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
-  let (templates,roots) ← templateFacts files visible.templates
+  let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let reachable := api.reachableTypes (published.toList ++ roots) scope
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)

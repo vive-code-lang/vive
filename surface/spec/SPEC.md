@@ -217,8 +217,10 @@ contribute to the module fingerprint.
 
 The `templates` object describes each published family, fragment and
 input signature. An input signature uses its splice name, such as
-`..Row`. Each entry gives its `kind`, ordered `parameters` and
-`requires_body`. Assembly fragments also set `assembly` to true.
+`..Row`. Each entry gives its `kind`, ordered `parameters`,
+`requires_body` and declared `arithmetic` mode. The optional `roles`
+object gives the captured default place type and named input roles,
+including their edit permissions and field bindings. Assembly fragments also set `assembly` to true.
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. Both `signature` and `api` display the caller’s
 name for that type. Syntax parameters keep their own names. Types

@@ -410,6 +410,10 @@ For example, `templates["..Row"]` describes the inputs spliced by
 import a fragment’s parameter type as `Size`, both queries show `Size`.
 [Aliased fragment example](tests/component/test_modules.py)
 
+For a declaration family whose generated inputs omit their types, check
+`roles.default` and `roles.named` on the family’s API entry. These
+types and the `arithmetic` mode come from the family’s defining file.
+
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or
 ambiguous, they show the chain of import qualifiers leading to it. For

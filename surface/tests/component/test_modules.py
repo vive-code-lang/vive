@@ -204,6 +204,25 @@ pub signature Row n:Width
         self.assertEqual(after['aliases']['model.Width']['resolved']['kind'], 'u32')
         self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_family_default_width_tracks_actual_instantiations(self):
+        files = {'data.vive': """type Width = u16
+places: Width
+pub family Typed name
+  pub fn name(x):word => word(x)
+"""}
+        common = dict(path='root.vive', files=files)
+        query = dict(common, source='pub import data (Typed as Copy)')
+        call = dict(common, source='import data (Typed)\ninstantiate Typed(value_of)',
+                    entry='value_of', inputs=[70000])
+        old = request('api', **query)
+        self.assertEqual(old['templates']['Copy']['roles']['default'], 'data.Width')
+        with self.assertRaisesRegex(Diagnostic, 'outside u16'):
+            request('run', **call)
+        files['data.vive'] = files['data.vive'].replace('u16', 'u32')
+        new = request('api', **query)
+        self.assertNotEqual(new['fingerprint'], old['fingerprint'])
+        self.assertEqual(request('run', **call)['observation']['result'], 70000)
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'

@@ -82,15 +82,15 @@ private def apiDeclaration (d : Source.Declaration) : Json := Id.run do
     logical := logical.setObjVal! "defaults" (json (defaults.map fun (n,v) => (n,toJson (toString v))))
   return frame.setObjVal! "logical" logical
 
-private def frameApi (i : Input) (whole : Bool) : Array Source.Declaration → Json :=
+private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let public_ := Source.preferredNames (i.files.exports.getD file {}).nominals
   let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file
   let types := (hidden.insertMany i.typeNames).insertMany public_
-  let (data,roots) := if whole then exportedData i types else ([],[])
+  let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameTypes i types whole roots
   let describe := fun (d : Source.Declaration) => apiDeclaration (types.declaration d.publicLabels)
-  fun ds =>
+  return fun ds =>
     let contract := json <| data ++ metadata ds ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (ds.map describe))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
@@ -102,7 +102,7 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     | none =>
       let public_ := view.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone
       pure (public_.qsort fun a b => a.procedure.get!.name < b.procedure.get!.name)
-  return frameApi i name.isNone ds
+  return (← frameApi i name.isNone) ds
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
@@ -325,7 +325,7 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
   let selected ← entries.mapM fun n => publicPosition authored n <| match index with
     | none => position? authored n
     | some index => index[n]?
-  let contract := frameApi i false
+  let contract ← frameApi i false
   let describe := fun (row : Json) (n : String) (pos : Nat) =>
     row.mergeObj (json [("entry",n),("api",contract #[authored.declarations[pos]!])])
   unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do
@@ -340,7 +340,8 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
 
 def handle (path : String) (source : String) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   if op == "authoring-graph" then return ← graph path source r
-  let i ← load path source r
+  let whole := op == "api" && (field? r "entry").isNone
+  let i ← load path source r (retainReaderTypes := whole)
   match op with
   | "export-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"

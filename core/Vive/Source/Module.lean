@@ -103,9 +103,10 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
   IO.ofExcept (files.bindFrameImports none seed symbol types)
 
 /-- File commands and the editor share a capture, including explicit provider roots. -/
-def loadEntry (path : System.FilePath) (supplied : Texts) (providers : List System.FilePath := []) : IO Files := do
+def loadEntry (path : System.FilePath) (supplied : Texts) (providers : List System.FilePath := [])
+    (retainReaderTypes := false) : IO Files := do
   let snap ← Snapshot.capture [path] supplied {} {} providers
-  IO.ofExcept snap.toFiles.bindFrameImports
+  IO.ofExcept (snap.toFiles.bindFrameImports (retainReaderTypes := retainReaderTypes))
 
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
   loadRoots [path] supplied choices
