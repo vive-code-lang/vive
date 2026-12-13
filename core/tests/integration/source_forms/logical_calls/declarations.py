@@ -829,14 +829,12 @@ namespace scope
         subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
 
     def test_extraction(self):
-        helper = """places: word
-pub fn choose(x) -> value ! value
+        helper = """pub fn choose(x:word) -> value:word ! value
   value = 99
   guard x != 0
   value = x +% 1
 """
-        body = """places: word
-pub fn caller(x) -> value accepted input
+        body = """pub fn caller(x:word) -> value accepted input:word
   accepted, input = 0, x
   invoke choose x value else done
   accepted = 1
@@ -858,10 +856,11 @@ pub fn caller(x:word) -> a b c:word => reader.caller(x)?
                 entry = self.work / "entry.vive"
                 entry.write_text(text)
                 self.assert_rejected([VIVE, "check", entry], "unknown procedure 'choose'")
-                reader.write_text("import\tproc\tchoose\n" + body)
+                reader.write_text("import\tprovider\t(choose)\n" + body)
             fn = self.export(text, [WORD])
             assert observe(fn, 0) == (99, 0, 0)
             assert observe(fn, 4) == (5, 1, 4)
+            self.check_framed()
 
     def test_imported_pair(self):
         provider = self.work / "pair.vive"
