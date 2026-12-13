@@ -1,227 +1,87 @@
-import std.binary_heap (BinaryHeap, HeapIter, heap_as_slice, heap_capacity, heap_clear, heap_drop, heap_init, heap_is_empty, heap_iter, heap_iter_clone, heap_iter_len, heap_iter_next, heap_iter_next_back, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
+import std.binary_heap (BinaryHeap, HeapIter, heap_as_slice, heap_capacity, heap_clear, heap_init, heap_is_empty, heap_iter, heap_iter_clone, heap_iter_len, heap_iter_next, heap_iter_next_back, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
-proc insert(heap:BinaryHeap<owner>, id:word) ok = err =
-  locals x:owner tail:word
-  xor tail id 90
-  owner.from x id tail ?
-  call heap_push<owner> heap x else held
-  return ok
-held:
-  drop x
-  return err
-end
+type Heap = BinaryHeap<owner>
+places: word
+arithmetic wrapping
 
-# Heap storage order need not agree across implementations. Check that each
-# parent dominates its children and fold an order-independent sum of IDs.
-proc observe(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
-  locals view:slice<owner> count:word cap:word size:word i:word j:word id:word sum:word first:word item:ref<owner> parent:ref<owner> cmp:word
-  call heap_len<owner> heap count ?
-  call heap_capacity<owner> heap cap ?
-  le count cap else invalid
-  call heap_as_slice<owner> heap view else invalid
-  slice.len size view
-  eq count size else bad_view
-  set i 0
-  set sum 0
-  set first 0
-next:
-  lt i size else finish
-  slice.get item view i else bad_view
-  ref.load id item 0 else bad_item
-  add id id 1
-  eq i 0 -> root child
-root:
-  set first id
-  jump collect
-child:
-  sub j i 1
-  shr j j 1
-  slice.get parent view j else bad_item
-  ref.cmp cmp parent item
-  drop parent
-  lt cmp 1 -> bad_item collect
-collect:
-  drop item
-  mul id id id
-  add sum sum id
-  add i i 1
-  jump next
-finish:
-  drop view
-  mul h h 33
-  add h h count
-  mul h h 33
-  add h h first
-  mul h h 33
-  add h h sum
-  return ok
-bad_item:
-  drop item
-bad_view:
-  drop view
-invalid:
-  return err
-end
+fn insert edit heap:Heap, id
+  let item:owner
+  tail := id ^ 90
+  owner.from item id tail ?
+  using on fail item
+  heap_push(edit heap, move item)?
 
-pub proc heap_storage_trace(n:word, cap:word, extra:word, mode:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<owner> view:ref<BinaryHeap<owner>> i:word ok_flag:word exact:word item:owner id:word h:word
-  call heap_init<owner> heap cap ?
-  set i 0
-fill:
-  lt i n else before
-  call insert heap i else bad_heap
-  add i i 1
-  jump fill
-before:
-  set h 7
-  ref.local view heap
-  call observe view h else bad_view
-  drop view
-  lt mode 2 -> capacity clear
-clear:
-  call heap_clear<owner> heap else bad_heap
-capacity:
-  and exact mode 1
-  eq exact 0 -> geometric precise
-geometric:
-  call heap_reserve<owner> heap extra -> reserved refused_grow
-precise:
-  call heap_reserve_exact<owner> heap extra -> reserved refused_grow
-reserved:
-  set ok_flag 1
-  jump after
-refused_grow:
-  set ok_flag 0
-after:
-  mul h h 33
-  add h h ok_flag
-  ref.local view heap
-  call observe view h else bad_view
-  drop view
-  call insert heap n else bad_heap
-  ref.local view heap
-  call observe view h else bad_view
-  drop view
-drain:
-  call heap_pop<owner> heap item else done
-  owner.load id item 0 else bad_item
-  mul h h 33
-  add h h id
-  drop item
-  jump drain
-done:
-  call heap_drop<owner> heap else invalid
-  set result h
-  return ok
-bad_item:
-  drop item
-  jump bad_heap
-bad_view:
-  drop view
-bad_heap:
-  call heap_drop<owner> heap -> invalid invalid
-invalid:
-  return err
-end
+# Check each parent against its children. The sum is independent of heap layout.
+fn observe heap:&Heap edit h
+  count := heap_len(heap)
+  guard count <= heap_capacity(heap)
+  using view := heap_as_slice(heap)?
+  guard view.len == count
+  first, sum := 0, 0
+  for i in ..count
+    using item := &view[i]
+    id := item[0] + 1
+    if i == 0
+      first = id
+    else
+      using parent := &view[(i - 1) >> 1]
+      let cmp
+      ref.cmp cmp parent item
+      guard cmp >= 1
+    sum += id * id
+  h = ((h * 33 + count) * 33 + first) * 33 + sum
 
-# Each observation encodes presence, the resident's ID and the exact count
-# after the read. The count is zero on either fused end.
-proc heap_frame in root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root val direction:word frame?:word ok = frame err =
-  locals item:ref<owner> id:word left:word
-  eq direction 0 -> front back
-front:
-  call heap_iter_next<owner> root iter item -> found empty
-back:
-  call heap_iter_next_back<owner> root iter item -> found empty
-found:
-  ref.load id item 0 else bad
-  drop item
-  shl frame id 16
-  or frame frame 0x8000000000000000
-  jump length
-empty:
-  set frame 0
-length:
-  call heap_iter_len<owner> root iter left else refused
-  or frame frame left
-  return ok
-bad:
-  drop item
-  return err
-refused:
-  drop frame
-  return err
-end
+fn reserve_more edit heap:Heap, count mode
+  if mode & 1 == 0 then heap_reserve(edit heap, count)?
+  else heap_reserve_exact(edit heap, count)?
 
-pub proc heap_iter_trace(n:word, plan:word, fork:word, rank:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> iter:HeapIter<owner>@root copy:HeapIter<owner>@root i:word id:word code:word direction:word target:word frame:word empty:word expected:word
-  call heap_init<owner> heap n ?
-  set i 0
-fill:
-  lt i n else borrow
-  mul id i 37
-  add id id 19
-  and id id 255
-  call insert heap id else held_heap
-  add i i 1
-  jump fill
-borrow:
-  ref.local root heap
-  call heap_is_empty<owner> root empty else held_root
-  select.eq expected n 0 1 0
-  eq empty expected else held_root
-  call heap_iter<owner> root iter else held_root
-  set i 0
-prefix:
-  lt i fork else clone
-  and code i 31
-  shl code code 1
-  shr code plan code
-  and direction code 1
-  call heap_frame root iter direction frame else held_iter
-  eq i rank -> single advance
-advance:
-  drop frame
-  add i i 1
-  jump prefix
-single:
-  set result frame
-  drop iter
-  jump ready
-clone:
-  call heap_iter_clone<owner> root iter copy else held_iter
-next:
-  and code i 31
-  shl code code 1
-  shr code plan code
-  and direction code 1
-  and target code 2
-  eq target 0 -> original cloned
-original:
-  call heap_frame root iter direction frame -> picked held_copy
-cloned:
-  call heap_frame root copy direction frame else held_copy
-picked:
-  eq i rank -> both more
-more:
-  drop frame
-  add i i 1
-  jump next
-both:
-  set result frame
-  drop copy
-  drop iter
-ready:
-  drop root
-  drop heap
-  return ok
-held_copy:
-  drop copy
-held_iter:
-  drop iter
-held_root:
-  drop root
-held_heap:
-  drop heap
-  return err
-end
+pub fn heap_storage_trace n cap extra mode -> result
+  using heap := heap_init<owner>(cap)?
+  for i in ..n
+    insert(edit heap, i)?
+  h := 7
+  observe(&heap, edit h)?
+  if mode >= 2 then heap_clear(edit heap)?
+  h *= 33
+  if try reserve_more(edit heap, extra, mode) then h += 1
+  observe(&heap, edit h)?
+  insert(edit heap, n)?
+  observe(&heap, edit h)?
+  while try invoke heap_pop(edit heap, item)
+    using item
+    h = h * 33 + item[0]
+  return h
+
+fn next_at root:&Heap edit iter:HeapIter<owner>@root, code -> item:&owner@root
+  if code & 1 == 0 return heap_iter_next(root, edit iter)?
+  return heap_iter_next_back(root, edit iter)?
+
+# Presence, resident ID and exact remaining length from either end.
+fn heap_frame root:&Heap edit iter:HeapIter<owner>@root, code -> frame
+  bits := 0
+  if try invoke next_at(root, edit iter, code, item)
+    using item
+    bits = 0x8000000000000000 | (item[0] << 16)
+  return bits | heap_iter_len(root, iter)
+
+pub fn heap_iter_trace n plan fork rank -> result
+  using heap := heap_init<owner>(n)?
+  for i in ..n
+    insert(edit heap, (i * 37 + 19) & 255)?
+  using root := &heap
+  guard heap_is_empty(root) == word(n == 0)
+  using iter := heap_iter(root)?
+  for i in ..fork
+    code := plan >> ((i & 31) * 2)
+    frame := heap_frame(root, edit iter, code)?
+    if i == rank return frame
+
+  using copy := heap_iter_clone(root, iter)?
+  i := fork
+  while true
+    code := plan >> ((i & 31) * 2)
+    let frame
+    if code & 2 == 0 then frame = heap_frame(root, edit iter, code)?
+    else frame = heap_frame(root, edit copy, code)?
+    if i == rank return frame
+    i += 1

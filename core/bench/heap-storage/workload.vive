@@ -1,234 +1,60 @@
-import std.binary_heap (BinaryHeap, heap_as_slice, heap_clear, heap_drop, heap_init, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
+import std.heap_storage (BinaryHeap, heap_as_slice, heap_clear, heap_init, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
-proc dimensions(n:word, mode:word, cap?:word, first?:word) ok = cap first err =
-  set cap n
-  set first n
-  eq mode 4 -> half exact
-exact:
-  eq mode 5 -> half empty_scan
-half:
-  shr first n 1
-  set cap first
-  return ok
-empty_scan:
-  eq mode 7 -> empty done
-empty:
-  set first 0
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc change<T>(heap:BinaryHeap<T>, n:word, first:word, mode:word, extra?:word) ok = extra err =
-  locals amount:word
-  set extra 0
-  eq mode 2 -> clear refill
-refill:
-  eq mode 3 -> all reserve
-all:
-  set extra n
-clear:
-  call heap_clear<T> heap -> done refused
-reserve:
-  eq mode 4 -> grow exact
-exact:
-  eq mode 5 -> grow_exact spare
-spare:
-  eq mode 6 -> no_growth empty_scan
-empty_scan:
-  eq mode 7 -> fill done
-fill:
-  set extra n
-  return ok
-no_growth:
-  set amount 0
-  call heap_reserve<T> heap amount -> done refused
-grow:
-  sub extra n first
-  call heap_reserve<T> heap extra -> done refused
-grow_exact:
-  sub extra n first
-  call heap_reserve_exact<T> heap extra -> done refused
-done:
-  return ok
-refused:
-  drop extra
-  return err
-end
+# Return the number of new keys to insert after changing the backing.
+fn change<T> edit heap:BinaryHeap<T>, n first mode -> extra
+  if mode == 2 || mode == 3
+    heap_clear(edit heap)?
+    return if mode == 3 then n else 0
+  if mode == 4 || mode == 5
+    count := n - first
+    if mode == 4 then heap_reserve(edit heap, count)?
+    else heap_reserve_exact(edit heap, count)?
+    return count
+  if mode == 6 then heap_reserve(edit heap, 0)?
+  return if mode == 7 then n else 0
 
-proc fill_word(heap:BinaryHeap<word>, base:word, count:word) ok = err =
-  locals i:word tag:word item:word
-  set i 0
-next:
-  lt i count else done
-  add tag base i
-  mul tag tag 2654435761
-  add tag tag 97
-  set item tag
-  call heap_push<word> heap item else held
-  add i i 1
-  jump next
-held:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
+static for T owned in [word false, owner true]
+  fn fill_{T} edit heap:BinaryHeap<T>, base count
+    for i in ..count
+      tag := (base + i) * 2654435761 + 97
+      static if owned
+        let item:owner
+        tail := tag ^ 90
+        owner.from item tag tail ?
+        using on fail item
+        heap_push(edit heap, move item)?
+      static else
+        heap_push(edit heap, move tag)?
 
-proc scan_word(heap:ref<BinaryHeap<word>>, h:word) ok = err =
-  locals s:slice<word> item:ref<word> len:word i:word sum:word value:word
-  call heap_as_slice<word> heap s ?
-  slice.len len s
-  set i 0
-  set sum 0
-next:
-  lt i len else done
-  slice.get item s i else bad_slice
-  ref.word value item
-  add sum sum value
-  drop item
-  add i i 1
-  jump next
-done:
-  drop s
-  mul h h 33
-  add h h sum
-  return ok
-bad_slice:
-  drop s
-  return err
-end
+  fn scan_{T} heap:&BinaryHeap<T> -> total
+    using cells := heap_as_slice(heap)?
+    sum := 0
+    for i in ..cells.len
+      static if owned
+        using item := &cells[i]
+        sum += item[0]
+      static else
+        sum += cells[i]
+    return sum
 
-pub proc heap_word(n:word, mode:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<word> root:ref<BinaryHeap<word>> item:word cap:word first:word extra:word base:word held_len:word value:word h:word
-  call dimensions n mode cap first ?
-  call heap_init<word> heap cap ?
-  set base 0
-  call fill_word heap base first else bad_heap
-  set h 7
-  eq mode 1 -> scan empty_scan
-empty_scan:
-  eq mode 7 else apply
-scan:
-  ref.local root heap
-  call scan_word root h else bad_root
-  drop root
-apply:
-  call change<word> heap n first mode extra else bad_heap
-  ref.local root heap
-  call heap_len<word> root held_len else bad_root
-  drop root
-  mul h h 33
-  add h h held_len
-  call fill_word heap first extra else bad_heap
-drain:
-  call heap_pop<word> heap item else done
-  set value item
-  mul h h 33
-  add h h value
-  drop item
-  jump drain
-done:
-  call heap_drop<word> heap else refused
-  set result h
-  return ok
-bad_root:
-  drop root
-bad_heap:
-  call heap_drop<word> heap -> refused refused
-refused:
-  return err
-end
-
-proc fill_owner(heap:BinaryHeap<owner>, base:word, count:word) ok = err =
-  locals i:word tag:word item:owner tail:word
-  set i 0
-next:
-  lt i count else done
-  add tag base i
-  mul tag tag 2654435761
-  add tag tag 97
-  xor tail tag 90
-  owner.from item tag tail else refused
-  call heap_push<owner> heap item else held
-  add i i 1
-  jump next
-held:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
-
-proc scan_owner(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
-  locals s:slice<owner> item:ref<owner> len:word i:word sum:word value:word
-  call heap_as_slice<owner> heap s ?
-  slice.len len s
-  set i 0
-  set sum 0
-next:
-  lt i len else done
-  slice.get item s i else bad_slice
-  ref.load value item 0 else bad_item
-  add sum sum value
-  drop item
-  add i i 1
-  jump next
-done:
-  drop s
-  mul h h 33
-  add h h sum
-  return ok
-bad_item:
-  drop item
-  jump bad_slice
-bad_slice:
-  drop s
-  return err
-end
-
-pub proc heap_owner(n:word, mode:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<owner> root:ref<BinaryHeap<owner>> item:owner cap:word first:word extra:word base:word held_len:word value:word h:word
-  call dimensions n mode cap first ?
-  call heap_init<owner> heap cap ?
-  set base 0
-  call fill_owner heap base first else bad_heap
-  set h 7
-  eq mode 1 -> scan empty_scan
-empty_scan:
-  eq mode 7 else apply
-scan:
-  ref.local root heap
-  call scan_owner root h else bad_root
-  drop root
-apply:
-  call change<owner> heap n first mode extra else bad_heap
-  ref.local root heap
-  call heap_len<owner> root held_len else bad_root
-  drop root
-  mul h h 33
-  add h h held_len
-  call fill_owner heap first extra else bad_heap
-drain:
-  call heap_pop<owner> heap item else done
-  owner.load value item 0 else held
-  mul h h 33
-  add h h value
-  drop item
-  jump drain
-done:
-  call heap_drop<owner> heap else refused
-  set result h
-  return ok
-held:
-  drop item
-  jump bad_heap
-bad_root:
-  drop root
-bad_heap:
-  call heap_drop<owner> heap -> refused refused
-refused:
-  return err
-end
-
+  pub fn heap_{T} n mode -> result
+    cap := if mode == 4 || mode == 5 then n >> 1 else n
+    first := if mode == 7 then 0 else cap
+    using heap := heap_init<T>(cap)?
+    fill_{T}(edit heap, 0, first)?
+    h := 7
+    if mode == 1 || mode == 7
+      h = h * 33 + scan_{T}(&heap)?
+    count := change(edit heap, n, first, mode)?
+    h = h * 33 + heap_len(&heap)
+    fill_{T}(edit heap, first, count)?
+    while try invoke heap_pop(edit heap, item)
+      using item
+      static if owned
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    return h

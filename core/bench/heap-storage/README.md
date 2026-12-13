@@ -1,8 +1,8 @@
 # BinaryHeap storage and borrowed slices
 
-Use `heap-owner-build-pop` to measure construction and extraction of owning elements in priority order. The other heap cases insert a scan, clear or reserve operation between construction and extraction. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/queues/std_queue_heap_owner/case.toml)
+Use [`heap-owner-build-pop`](workload.vive) to measure construction and extraction of owning elements in priority order. The other heap cases insert a scan, clear or reserve operation between construction and extraction. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/queues/std_queue_heap_owner/case.toml)
 
-The shared heap slice spans the initialized array in heap order. Its first element is the maximum. Each element borrows its original resident. Clearing drops the residents and retains the backing allocation. Both reserve operations interpret their argument relative to the current length. A failed reserve retains the original heap and capacity.
+The [shared heap slice](probe.vive) spans the initialized array in heap order. Its first element is the maximum. Each element borrows its original resident. Clearing drops the residents and retains the backing allocation. Both reserve operations interpret their argument relative to the current length. A failed reserve retains the original heap and capacity.
 
 Run `python3 bench/heap-storage/check.py --sanitize` from `core/` after the [collection setup](../collections/README.md#check-the-operation). The rejection cases read the slice length after attempting to reserve or clear the heap, keeping the loan live across the call. The Rust 1.88 oracle exercises the corresponding stock operations.
 
