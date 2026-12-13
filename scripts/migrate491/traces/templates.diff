@@ -23,7 +23,7 @@
 +      let (owner,header,_) := u.family.declarationSite
 +      let use := Lean.toJson (r.origin.number, owner, header, u.bindings.toList)
 +      let event := Lean.Json.arr #[.str "fragment_use", Lean.toJson (file path r), use]
-+      let u := dbgTrace ("VIVE491 " ++ event.compress) fun _ => u
++      let u := dbgTrace ("VIVE491 " ++ event.compress) fun _ => u.invoked (file path r) r.origin
        let kids ← inserted u r (active.enter r u) []
        let marker := hole u
        let before := start items marker out.rows
@@ -82,7 +82,7 @@
 +    let extent := Lean.Json.arr #[Lean.toJson first.line,Lean.toJson begin_,Lean.toJson stop]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_inputs",Lean.toJson s.path,extent]).compress)
 +  let sites := if kind matches .fallback _ then
-+    tokenSites s.tokens (keyEnd+1) s.pos (fun t => (true,s.path,t.line,t.column))
++    tokenSites s.tokens (keyEnd+1) s.pos (fun t => (s.pos == keyEnd+2,s.path,t.line,t.column))
 +    else []
 +  return ⟨key,kind,sites⟩
  

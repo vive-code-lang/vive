@@ -1,14 +1,11 @@
 """Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import cache
 from itertools import groupby
-from pathlib import Path
 import re
 
-from .captures import syntax_names, syntax_scope
 from .draft import Token
-from .numbers import instance_arguments, instance_key
+from .numbers import instance_arguments, observed_instance, shared_value
 
 PHYSICAL = {"proc": "proc", "raw_method": "method", "map": "map"}
 
@@ -340,16 +337,8 @@ def _family_types(src, declarations):
     if not src.template_lines and not src.column_types:
         return {}, {}
 
-    @cache
-    def scope(file):
-        return syntax_scope(src.files.get(Path(file), src))
-
-    # The operands may repeat under two namespaces in the same caller.
-    uses = {(f.path, line): head for f in src.files.values()
-            for line, (owner, (head, _)) in f.trace("family_use") if f.locate(owner) == str(src.path)}
-    families = set(uses.values())
-    origins = {(file, row): line for (file, row, _), (_, (caller, line, _)) in src.arguments.items()
-               if str(caller) == file and (caller, line) in uses}
+    families = {head for f in src.files.values()
+                for _, (owner, (head, _)) in f.trace("family_use") if f.locate(owner) == str(src.path)}
     slots = {t.start: (h, i) for h in declarations if h.kind == "fn" and not h.physical
              and src.template_lines.get(h.tokens[0].line) in families
              for i, t in enumerate(h.tokens)}
@@ -370,15 +359,13 @@ def _family_types(src, declarations):
                 observations[t.start].add((*site, ty))
     selected, requests = {}, {}
     for key, rows in observations.items():
-        types = {ty for _, _, ty in rows}
-        if len(types) == 1 and all(scope(file).get(n) == scope(str(src.path)).get(n)
-                                   for file, _, ty in rows for n in syntax_names(ty)):
-            selected[key] = types.pop()
+        instances = defaultdict(set)
+        for file, line, ty in rows:
+            _, instance = observed_instance(src, file, line)
+            instances[instance].add(ty)
+        if (ty := shared_value(src, instances)) is not None:
+            selected[key] = ty
         else:
-            instances = defaultdict(set)
-            for file, line, ty in rows:
-                binding = src.origins[file][line - 1][4]
-                instances[instance_key(file, binding, origins.get((file, line)))].add(ty)
             requests[key] = key, "T", instances
     selected.update(instance_arguments(src, requests))
     for end in src.column_types.keys() & selected.keys():

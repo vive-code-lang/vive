@@ -1,16 +1,18 @@
 --- a/core/Vive/Surface/Frame/Origins.lean
 +++ b/core/Vive/Surface/Frame/Origins.lean
-@@ -50,4 +50,7 @@
+@@ -50,4 +50,8 @@
    source : String
    keys : LocalKeys
 +
++abbrev Invocations := List ((String × Nat) × List (String × String))
 +abbrev ArgumentSites := List (Nat × Bool × String × Nat × Nat)
 +abbrev ArgumentMap := Std.HashMap String ArgumentSites
  
  /-- The template owning a generated row. Replaying replacements in
-@@ -60,5 +63,27 @@
+@@ -60,5 +64,28 @@
    caller : Substitution.Bindings := {}
    privateRoots : PrivateRoots := .pure {}
++  invocations : Invocations := []
 +  template : String := ""
 +  arguments : ArgumentMap := {}
    deriving Inhabited
@@ -44,10 +46,14 @@
 +  defaultSites : ArgumentSites := []
    deriving Inhabited
  
-@@ -116,4 +117,5 @@
+@@ -116,4 +117,9 @@
    scope : TemplateScope := {}
    privateRoots : PrivateRoots := .pure {}
 +  arguments : Substitution.Bindings → ArgumentMap := fun _ => {}
++  invocations : Invocations := []
++
++def Use.invoked (u : Use) (path : String) (site : RowOrigin) : Use :=
++  {u with invocations := ((path,site.number),u.bindings.toList) :: site.invocations}
  
  def Use.privateKeys (u : Use) :=
 --- a/core/Vive/Surface/Frame/Family/Named.lean
@@ -92,7 +98,7 @@
      else none
    ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
 -    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
-+    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap family origin args⟩
++    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap family origin args,[]⟩
  
  def callHead (statements : Bool) : Parse Bool := do
 --- a/core/Vive/Surface/Frame/Family/Render.lean
@@ -102,7 +108,7 @@
  
 +def DeclarationFamily.Use.expandRow (u : DeclarationFamily.Use) (j : Nat) (pad : String) : Except String ExpandedRow := do
 +  let r ← u.family.expandRow j u.bindings pad u.keys u.privateRoots
-+  return {r with origin := {r.origin with template := u.family.body[j]!,arguments := u.arguments u.bindings}}
++  return {r with origin := {r.origin with template := u.family.body[j]!,arguments := u.arguments u.bindings,invocations := u.invocations}}
 +
  def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
      (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=

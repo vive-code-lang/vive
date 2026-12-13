@@ -69,6 +69,6 @@
 +  unless statements do
 +    let use := Lean.toJson (name.line,owner,header,u.bindings.toList)
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "family_use",.str path,use]).compress)
-+  return u
++  return u.invoked path row
  
  def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=

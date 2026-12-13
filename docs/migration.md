@@ -56,10 +56,17 @@ types. List the entry files together so the patch can preserve each choice,
 including a type alias local to one caller. For the
 [Advance family](../tests/migration/caller_widths.vive491), the item and
 result have the same type, but the carry can have a different width.
-The migrated header is `pub fn op({item}:T, carry:T1):T`. Each
-`instantiate` supplies both types. With both inputs set to 255 and
-`T=word`, an eight-bit carry wraps to zero and the worker returns the
-original item. A word carry lets the worker increment the item to 256.
+Each `instantiate` supplies both types. The worker uses the item type
+for its input, the conversion of `1.bits` and its result. With a word
+item and both inputs set to 255, an eight-bit carry wraps to zero and
+the worker returns the original item. A word carry lets the worker
+increment the item to 256.
+
+Even two identical `instantiate` lines can choose different widths.
+In [Step](../tests/migration/numbers.vive491), each caller supplies the
+type for `n`. The family passes that type to the `Increment` fragment
+for the addition. With 255 as input, `small_next` wraps to 0 and
+`wide_next` returns 256.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
@@ -253,7 +260,7 @@ derive `copy` or `forget`.
 | [Offsets outside a refined type](../tests/migration/numbers.vive491) | With `type Scale = range<4,70,u8>`, migration writes `Scale(4) + 1.bits` as `Scale(4) + 1` and `1 << Scale(4)` as `Scale(1 << Scale(4))`. Both check the result against the interval. In `Pick`, the tool passes 127 to the signed instance and 255 to the unsigned one. When one `instantiate` line needs different offsets in a static loop, pass the offset as another column of the loop. |
 | [A family uses signed and unsigned inputs](../tests/migration/numbers.vive491) | In `Pick`, the draft evaluated `max(x,0)` at `i8` for a signed byte and at `word` for an unsigned byte. Converting a negative byte to a word before choosing would refuse. Migration passes the calculation type to each family instance and reuses it wherever the same choices occur. Include all callers when migrating the family. |
 | [Booleans in arithmetic](../tests/migration/numbers.vive491) | With `flag:bool` set to `true`, the draft computed `u8(255) +% flag` at word width and returned 256. Migration writes `word(flag)` to keep that result. The immediate `u8(255) +% true` still wraps to 0. A bitwise complement uses `~word(flag == true)`. If a refined type excludes a Boolean value, the tool can write the numeric offset as `0` or `1`. |
-| [Reading predicate bits](../tests/migration/numbers.vive491) | Read the numeric encoding of a comparison with `word(flag == true).bits`. In `Reading`, the literal 1 kept the sum in `Scale`, so 71 was refused. The computed predicate widened the sum to a word. Migration passes `1`, `word(value == 0)` and `value.bits` to the literal, computed and signed instances. |
+| [Reading predicate bits](../tests/migration/numbers.vive491) | Read the numeric encoding of a comparison with `word(flag == true).bits`. In `Reading`, the literal 1 kept the sum in `Scale`, so 71 was refused. The default `(!value)` widened the sum to a word. Migration passes `1`, `word(value == 0)` and `value.bits` to the literal, defaulted and signed instances. |
 | [Negative integer inputs](../tests/migration/numbers.vive491) | In `word(1) > -1`, the draft subtracted 1 from zero in a word. The explicit `word(-1)` still refuses in checked arithmetic and yields `word.max` in wrapping arithmetic. In `word(i64(1) + -1)`, the addition stays signed and returns 0. |
 | A family procedure ended its header with `=>` | Include a caller that instantiates the family so the reader can recover the return type and the final expression. |
 | [An imported template used a code family from its caller](../tests/migration/family_captures.vive491) | The [provider](../tests/migration/catalog.vive491) defines its own private `Order`. The draft read the caller’s three members and assigned `B` the value 1. Migration passes `Order` into `Build` and through the nested fragments. The loop still emits `read_C`, and lengths, member values and masks still come from the caller. |

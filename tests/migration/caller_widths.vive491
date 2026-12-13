@@ -2,4 +2,4 @@ places: word
 family Advance op item
   fn op item carry =>
     if carry +% 1 == 0 return item
-    item +% 1
+    item +% 1.bits

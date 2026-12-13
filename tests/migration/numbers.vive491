@@ -31,17 +31,24 @@ family Prefix name width
 instantiate Prefix part 8
 instantiate Prefix whole 64
 
-family Reading name test
+family Reading name test=(!value)
   fn name(value:i64):word
     fallback := word(u8(255) +% test.bits)
     on fail return fallback
     return word(Scale(70) + test.bits)
 instantiate Reading immediate true
-instantiate Reading computed (!value)
+instantiate Reading computed
 instantiate Reading stored value
 
 fragment Bounds result T
   result = (-T.min +% T(4)).bits
+
+fragment Increment dst n
+  dst = (n +% 1.bits).bits
+
+family Step
+  fn next(n) -> r:word
+    expand Increment r n
 
 fragment Lower dst T
   dst = T.min
@@ -72,6 +79,7 @@ pub fn main():word
   low := i8.min
   guard (-low).bits == 128
   guard rise()? == 1
+  guard small_next(255)? == 0 && wide_next(255)? == 256
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
   guard left(-1,255)? == 582 && right(255,-1)? == 710
@@ -123,3 +131,10 @@ defaults word wrapping
 private fn wrapped_bound() -> result:word
   guard word(i8.min) == i8.min.bits
   expand Lower result i8
+
+namespace small
+places: u8
+instantiate Step
+namespace wide
+places: u16
+instantiate Step

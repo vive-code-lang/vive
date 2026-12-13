@@ -5,15 +5,14 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from .captures import insert_inputs, parameter_range
+from .captures import insert_inputs, parameter_range, syntax_names, syntax_scope
 from .templates import argument_start
 
 _PROPERTIES = {"min", "max", "bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
                "fraction_bits", "exponent_bits", "exponent_bias"}
 _SLOTS = {"masked", "maskedShift", "predicate", "storedBits"}
 _LITERALS = {"bound", "naturalBound", "wrappedMagnitude", "magnitude"}
-_WIDTHS = _SLOTS | _LITERALS | {"materialized"}
-_ADVISORY = _WIDTHS | {"arm", "receiver"}
+_ADVISORY = _SLOTS | _LITERALS | {"materialized", "arm", "receiver"}
 _BOUND = re.compile(r"(\.\s*(?:min|max))\s*\)*$")
 
 
@@ -106,21 +105,32 @@ def _fixed_encoding(expr, caller):
 
 @dataclass(frozen=True)
 class _Encoding:
+    formal: str
     actual: str
     selector: str
 
-    def argument(self, src, row, first):
-        # Copy the migrated expression, including any new Boolean condition.
+    def argument(self, src, row, first, provider, header):
+        # Use the authored operand, even when its caller omitted a
+        # default. Its nested edits include any new Boolean condition.
+        fields = dict(dict(src.trace("template_actuals")).get(row[0].line, ()))
+        col, default = fields.get(self.formal, (None, ""))
+        if default:
+            src, row = provider, header
+            formals = dict(field for line, field in src.trace("template_formal") if line == row[0].line)
+            at = formals[self.formal]
+            first = next(i + 1 for i, t in enumerate(row) if t.column > at and t.text == "=")
+            col = row[first].column
         tokens = row[first:]
         stops = {t.end for t in tokens}
         pattern = re.compile(r"\s+".join(map(re.escape, self.actual.split())))
-        spans = [m.span() for t in tokens if (m := pattern.match(src.text, t.start)) and m.end() in stops]
+        spans = [m.span() for t in tokens if (col is None or col == t.column)
+                 and (m := pattern.match(src.text, t.start)) and m.end() in stops]
         if len(spans) != 1:
             src.review(row[0].start, "pass the encoded value as a separate template input")
             return self.actual
         span, = spans
         if self.selector:
-            return lambda: f"(({src.apply(span)}){self.selector})"
+            return lambda: f"word(({src.apply(span)}){self.selector})"
         return lambda: f"word({src.apply(span)})"
 
 
@@ -132,64 +142,109 @@ def _encoding(expr, caller, predicate):
     if not match or match[1] not in caller:
         return None
     selector = re.sub(r"\{(\w+)\}", lambda m: caller.get(m[1], m[0]), match[2])
-    return _Encoding(caller[match[1]], "" if predicate else selector)
+    return _Encoding(match[1], caller[match[1]], "" if predicate else selector)
 
 
-def instance_key(file, bindings, line=None):
-    # Identical written operands can denote different types in different callers.
-    return str(file), line, tuple(sorted(bindings.items()))
+@dataclass(frozen=True)
+class _Instance:
+    site: tuple[Path, int] | None
+    bindings: tuple[tuple[str, str], ...]
+    parent: "_Instance | None" = None
+
+
+def observed_instance(src, file, line):
+    """Recover the enclosing calls from the row that supplied a checked operand."""
+    origins = src.origins.get(file)
+    bindings = origins[line - 1][4] if origins else {}
+    instance = None
+    for (caller, row), args in reversed(src.invocations.get((file, line), ())):
+        site = Path(src.locate(caller)), row
+        instance = _Instance(site, tuple(sorted(dict(args).items())), instance)
+    return bindings, instance or _Instance(None, tuple(sorted(bindings.items())))
+
+
+def shared_value(src, instances):
+    """Return a spelling that denotes the same value in the provider and each caller."""
+    values = set().union(*instances.values())
+    if len(values) != 1:
+        return None
+    value = values.pop()
+    if isinstance(value, _Encoding):
+        return value
+    # Two callers can write the same local alias for different types.
+    for use in instances:
+        while use and use.parent:
+            use = use.parent
+        if use and use.site and use.site[0] != src.path:
+            here, there = syntax_scope(src), syntax_scope(src.files[use.site[0]])
+            if any(here.get(n) != there.get(n) for n in syntax_names(value)):
+                return None
+    return value
 
 
 def instance_arguments(src, requests):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
         return {}
-    rows, calls = {}, defaultdict(list)
+    rows, calls = {}, defaultdict(set)
     for file in src.files.values():
         for line, tokens in groupby(file.tokens, key=lambda t: t.line):
             rows[file.path, line] = list(tokens)
         for call, (owner, (header, bindings)) in chain(file.trace("family_use"), file.trace("fragment_use")):
-            if Path(file.locate(owner)) == src.path:
-                calls[header].append(((file.path, call), instance_key(file.path, dict(bindings))))
-    used = {t.text for t in src.tokens}
-    parameters, result = {}, {}
-    for role, (pos, base, instances) in requests.items():
-        common = set.intersection(*({key + suffix for key, arg in binding for suffix in ("", ".from_bits")
+            calls[Path(file.locate(owner)), header].add(((file.path, call), tuple(sorted(dict(bindings).items()))))
+
+    def select(provider, pos, base, instances):
+        common = set.intersection(*({key + suffix for key, arg in use.bindings for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
-                                    for (_, _, binding), values in instances.items()))
+                                    for use, values in instances.items()))
         if len(common) == 1:
-            result[role], = common
-            continue
-        head = src.template_lines.get(src.position(pos)[0])
-        inputs = defaultdict(set)
-        for site, key in calls[head]:
-            exact = key[0], site[1], key[2]
-            inputs[site].update(instances.get(exact, instances.get(key, {None})))
-        if not inputs or any(len(ts) != 1 or None in ts for ts in inputs.values()):
-            src.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
-            continue
-        actual = tuple(sorted((site, next(iter(ts))) for site, ts in inputs.items()))
-        if (head, actual) not in parameters:
+            return common.pop()
+        head = provider.path, provider.template_lines.get(provider.position(pos)[0])
+        observed = {(u.site, u.bindings) for u in instances}
+        if not calls[head] or calls[head] != observed:
+            provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
+            return
+        inputs = defaultdict(dict)
+        for use, values in instances.items():
+            inputs[use.site].setdefault(use.parent, set()).update(values)
+        actual = []
+        for site, parents in sorted(inputs.items()):
+            caller = src.files[site[0]]
+            value = shared_value(caller, parents)
+            if value is None:
+                # The same expand line ran inside several instances of a
+                # family. Pass its enclosing formal through to the fragment.
+                if None in parents:
+                    provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
+                    return
+                value = select(caller, rows[site][0].start, base, parents)
+                if value is None:
+                    return
+            actual.append((site, value))
+        key = head, tuple(actual)
+        if key not in provider.instance_inputs:
+            used = {t.text for t in provider.tokens} | set(provider.instance_inputs.values())
             name, index = base, 1
             while name in used:
                 name, index = f"{base}{index}", index + 1
-            used.add(name)
-            parameters[head, actual] = name
-            row = rows[src.path, head]
+            provider.instance_inputs[key] = name
+            row = rows[head]
             first, end = parameter_range(row)
             family = row[first - 2].text == "family"
             row = row[:end]
             front = any(t.text == "=" for t in row[first:])
-            insert_inputs(src, row, first, [name if family else "syntax " + name], front)
+            insert_inputs(provider, row, first, [name if family else "syntax " + name], front)
             for site, value in actual:
                 args = rows[site]
                 first = argument_start(args)
                 file = src.files[site[0]]
                 if isinstance(value, _Encoding):
-                    value = value.argument(file, args, first)
+                    value = value.argument(file, args, first, provider, row)
                 insert_inputs(file, args, first, [value], front)
-        result[role] = parameters[head, actual]
-    return result
+        return provider.instance_inputs[key]
+
+    return {role: value for role, request in requests.items()
+            if (value := select(src, *request)) is not None}
 
 
 def _static_bounds(src):
@@ -214,7 +269,7 @@ def _bound_carriers(instances, wrapping):
 def _fixed_value(src, raw, span, instances):
     expr = raw.get(span[1]) or src.text[span[0]:span[1]]
     values = set().union(*instances.values())
-    if len(values) == 1 and all(_fixed_encoding(expr, dict(key)) for _, _, key in instances):
+    if len(values) == 1 and all(_fixed_encoding(expr, dict(use.bindings)) for use in instances):
         return values.pop()
     return None
 
@@ -237,8 +292,7 @@ def _observations(src, events, raw):
             continue
         filename, (line, col) = last
         source = src.files.get(Path(filename), src)
-        origins = source.origins.get(source.locate(filename))
-        caller = origins[line - 1][4] if origins else {}
+        caller, key = observed_instance(source, source.locate(filename), line)
         file, line, col = source.authored(filename, line, col)
         if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
@@ -249,7 +303,7 @@ def _observations(src, events, raw):
                 src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
-        yield span, ty, reason, caller, instance_key(source.locate(filename), caller)
+        yield span, ty, reason, caller, key
 
 
 def rewrite(src):
@@ -266,13 +320,12 @@ def rewrite(src):
     offsets, amounts = set(), {}
     events = src.trace("numbers")
     raw = _properties(src) if events else {}
-    slots = {start for start, (_, (reason, _)) in events if reason in _WIDTHS}
     widths, overrides = defaultdict(dict), defaultdict(dict)
     bounds = set(_static_bounds(src))
     naturals, operands = defaultdict(dict), defaultdict(dict)
     wrapping, checked = defaultdict(set), defaultdict(set)
     for span in bounds:
-        widths[span, "value"][instance_key(src.path, {})] = {"word"}
+        widths[span, "value"][_Instance(None, ())] = {"word"}
     predicates, receivers = set(), {}
     negative = set()
     arms = {}
@@ -331,8 +384,7 @@ def rewrite(src):
                 negative.add(span)
         suffix = ".from_bits" if reason == "representation" else ""
         role = span, "shift" if reason == "shift" else "value"
-        if start in slots:
-            overrides[role].setdefault(key, set()).add(ty + suffix)
+        overrides[role].setdefault(key, set()).add(ty + suffix)
         aliases = {key + suffix for key, value in caller.items() if value == ty}
         if reason == "literal":
             # A conversion may itself have supplied the observed slot.
@@ -357,7 +409,7 @@ def rewrite(src):
             src.replace(*span, value)
         else:
             requests[span, "value"] = span[0], "integer_offset", instances
-    for role in sorted(widths.keys() | {(span, "value") for span in operands}):
+    for role in sorted(widths.keys() | overrides.keys()):
         span, kind = role
         shift = kind == "shift"
         if not shift and span in offsets:
@@ -378,7 +430,7 @@ def rewrite(src):
                 casts.setdefault(role, (types, set()))
         if role not in casts:
             continue
-        if len(types) > 1 and len(instances) > 1:
+        if (len(types) == 1 or len(instances) > 1) and shared_value(src, instances) is None:
             requests[role] = span[0], "operand_type", instances
         if not shift and span in negative and span in operands:
             signed = any(t.startswith("-(-") for ts in operands[span].values() for t in ts)

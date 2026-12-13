@@ -59,6 +59,8 @@ class Draft(Source):
         self.static_lists = {}
         self.added_inputs = {}
         self.template_lines = {}
+        self.instance_inputs = {}
+        self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.origins = report["origins"]
         self.indents = {}
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))
@@ -170,16 +172,17 @@ def observe(path: Path, draft: Path) -> Draft:
 
 def collect(sources, events):
     """A template's authored arguments and body can belong to different files."""
-    origins = {}
-    arguments = {}
+    origins, arguments, invocations = {}, {}, {}
     for src in sources.values():
         origins.update(src.origins)
+        invocations.update(src.invocations)
         arguments.update(src.arguments)
     indents = {}
     refusals = {site for src in sources.values() for site in src.refusals}
     for src in sources.values():
         src.refusals = refusals
         src.origins = origins
+        src.invocations = invocations
         src.arguments = arguments
         src.files = sources
         src.indents = indents

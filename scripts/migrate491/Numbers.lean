@@ -46,6 +46,10 @@ def encodingInput (field : Token) (base : Expr) (ty : String) (predicate : Bool)
 def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := none) : Compile Unit := do
   if let some n := masked? e then preserve e.site s!"word({n})" "masked"
   let shapes := (← get).shapes
+  let literal := immediate? e
+  -- An imported alias can mean a byte for one caller and a word for another.
+  if literal.isSome && !(e matches .literal ..) then
+    if let some peer := target.filter shapes.isWord then preserve e.site peer "materialized"
   -- Resolved endpoints became literals with no spelling. Their sign
   -- determined the default type when no fixed-width peer intervened.
   match e with
@@ -62,7 +66,6 @@ def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := non
     preserve e.site (toString n) (if wrapping then "wrappedMagnitude" else "magnitude")
   let some ty := target.filter shapes.fixedInteger | return
   let some d := shapes.integerDomain? ty | return
-  let literal := immediate? e
   if !d.unrestricted then
     let n? := literal.map Int.ofNat <|> negated.map fun n => -(Int.ofNat n)
     if let some n := n? then
