@@ -2,8 +2,8 @@
 import ViveProofs.Libraries.Authored.Catalog.Projection
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.WordVector.Read.Reader
-import Vive.Core.Reference.Library.WordVector.Edit.Reader
-import Vive.Core.Reference.Library.WordVector.Erase.Reader
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Endpoints
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Overwrite.Reader
@@ -40,13 +40,26 @@ def capacity (q : WordVector.Capacity.Operation) (result : String) :=
     result "Refuses unrepresentable size or denied growth, retaining the original vector"
     "Retains all items in order and the scalar arguments; tracks the exact held count and request history"
     "constant" (q.spec true) (fun p proc => WordVector.Capacity.worker? p proc q)
-def edit (q : WordVector.Edit.Operation) (layout : Layout) (result refusal : String) :=
-  project (model "Edit.Operation.spec" result refusal (if q=.release then "Consumes the vector and releases its capacity"
-    else "Retains capacity and memory, preserving the owner on refusal") "input length")
-    layout q.spec (fun p => WordVector.Edit.cases_ p q)
-def erase (q : WordVector.Erase.Operation) (n) (result : String) :=
-  project (model "Erase.Operation.spec" result (if q=.remove then "Refuses an out-of-range index" else "Always succeeds")
-    "Retains capacity and memory" "suffix length") (scalar n (q==.remove)) q.spec (fun p => WordVector.Erase.cases_ p q)
+private def dense := "arbitrary vector residents with length ≤ capacity < 2^64"
+private def held := "retains the capacity, indices and memory"
+def pop := rule "Collection.Dense.Edit.Request.pop" dense
+  "transfers the last resident and retains the earlier ones"
+  "an empty vector leaves the result vacant" held "constant"
+  Collection.Dense.Edit.Request.pop Collection.Dense.Edit.pop?
+def swap := rule "Collection.Dense.Edit.Request.swap" dense
+  "exchanges the indexed residents, including a swap with itself"
+  "an index outside the live sequence leaves every resident in place" held "constant"
+  Collection.Dense.Edit.Request.swap Collection.Dense.Edit.swap?
+def remove (ordered : Bool) :=
+  let bad := "an invalid index leaves every resident in place and the result vacant"
+  if ordered then
+    rule "Collection.Dense.Edit.Request.remove true" dense
+      "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
+      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?
+  else
+    rule "Collection.Dense.Edit.Request.remove false" dense
+      "transfers the indexed resident and fills its position with the last one" bad held "constant"
+      (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?
 def append :=
   project (model "Transfer.Request.spec" "Appends the donor's items in order, leaving the donor empty"
     "Refuses size overflow or denied growth, retaining both owners"
@@ -142,7 +155,6 @@ def resize (w exactGrowth : Bool) :=
 def dedup :=
   project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
     "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
-private def bad := "Refuses an out-of-range index"
 def get : Registry
   | "vector_init",[.word] => some init
   | "vector_split_off",[.word] => some splitOff
@@ -161,12 +173,12 @@ def get : Registry
   | "vector_push_slice",[_] => some pushSlice
   | "vector_assign",[_] => some assign
   | "vector_write_reserved",[_] => some write
-  | "vector_remove",[.word] => some (erase .remove 2 "Returns and removes the selected word, shifting the suffix left")
+  | "vector_remove",[_] => some (remove true)
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear
-  | "vector_pop",[.word] => some (edit .pop (scalar 1 true) "Returns and removes the last item" "Refuses an empty vector")
-  | "vector_swap_remove",[.word] => some (edit .swapRemove (scalar 2 true) "Replaces the removed word with the last item" bad)
-  | "vector_swap",[.word] => some (edit .swap (scalar 3) "Swaps the two selected words" bad)
+  | "vector_pop",[_] => some pop
+  | "vector_swap_remove",[_] => some (remove false)
+  | "vector_swap",[_] => some swap
   | "vector_append",[.word] => some append
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))

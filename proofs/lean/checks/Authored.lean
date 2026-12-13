@@ -59,6 +59,8 @@ run_cmd
   for (name,ty) in [("vector_init",Vive.Core.Ty.word),("vector_get",.word),("vector_clear",.owner),
                     ("vector_drop",.owner),("vector_push",.owner),("vector_insert",.owner),
                     ("vector_push_reserved",.owner),("vector_insert_reserved",.owner),
+                    ("vector_pop",.owner),("vector_remove",.owner),
+                    ("vector_swap",.owner),("vector_swap_remove",.owner),
                     ("vector_extend",pair),("vector_assign",pair),
                     ("vector_push_slice",pair),("vector_write_reserved",pair),
                     ("vector_fill_reserved",.word),("vector_fill_reserved",pair)] do

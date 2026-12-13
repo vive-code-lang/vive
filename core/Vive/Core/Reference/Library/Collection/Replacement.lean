@@ -60,9 +60,9 @@ private theorem put_exact (r : Input) (item : Term) :
   change Mutation.Edit.replace.perform (.buffer _ _) _ _ = _
   by_cases h : index r pos < (r.store buffer).2.size <;> simp [Mutation.Edit.perform,IndexedBuffer.exchange,h]
 
-private theorem revised (r : Input) (q : Mutation.Request) : value r q.revised = (q.result r).table := rfl
-private theorem removed (r : Input) (q : Mutation.Request) : value r q.removed = (q.result r).item := rfl
-private theorem decided (r : Input) (q : Mutation.Request) : Question.test r (.edit q) = (q.result r).ok := rfl
+theorem revised (r : Input) (q : Mutation.Request) : value r q.revised = (q.result r).table := rfl
+theorem removed (r : Input) (q : Mutation.Request) : value r q.removed = (q.result r).item := rfl
+theorem decided (r : Input) (q : Mutation.Request) : Question.test r (.edit q) = (q.result r).ok := rfl
 
 theorem exchange_exact (r : Input) (item : Term) :
     (exchange item).spec r = displaced r item false := by

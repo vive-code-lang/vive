@@ -349,6 +349,12 @@ The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
 visits residents from last to first and releases each one’s children before
 its backing. One `drop` step can therefore release many allocations.
 
+The [edit models](../Vive/Core/Reference/Library/Collection/Dense/Edit/Model.lean)
+track the transferred resident and the surviving sequence, including
+nested owners. The selected Reference bounds are 2 steps for a pop or
+swap, 6 for swap removal and $10+2k$ for ordered removal with $k$
+survivors after the removed index. Refusal changes no resident or memory.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both
