@@ -80,7 +80,7 @@ The [1.0 clients](../../docs/spec/CPU.md#replay-unchanged-1x-source) exercise bo
 A source file or package can combine functions and physical procedures. Each has one checked entry and two ordinary exits. A native entry must also satisfy the [host interface](../../docs/spec/CPU.md) on the selected target.
 
 <a id="s-frame-002"></a>
-**S-FRAME-002 - Typed modules.** Indent a function body under its header. Use `=>` for a single expression on the header line. For example, `fn next(n:word):word => n +% 1` returns one wrapping sum. To name success results, list them after `->`. Use `!` for refusal results. The [input and exit rules](#declare-inputs-and-the-two-exits) specify the modes, defaults and origins on each path.
+**S-FRAME-002 - Typed modules.** Indent a function body under its header. Use `=>` for a single expression on the header line. For example, `fn next(n:word):word => n +% 1` returns one wrapping sum. A function such as `fn done()` can omit its body if the entry state satisfies its success contract. To name success results, list them after `->`. Use `!` for refusal results. The [input and exit rules](#declare-inputs-and-the-two-exits) specify the modes, defaults and origins on each path.
 
 A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
@@ -1928,7 +1928,7 @@ types of the fields reached through it.
 
 Use `pub` to export a type name. A body can use records, resources, variants and transparent aliases declared later in the file. An alias preserves the target’s permissions and constructor defaults. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
 
-A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+A record or resource header with no fields may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Put the `derive` clause on the header or on the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
 Choose a record's permissions independently of its layout. For example,
 `pub record Point repr C x y:word derive copy forget` requests C layout
@@ -3142,6 +3142,11 @@ index or branch label. It can also form a name such as `byte_{root}` or
 `{head}{i}`. A name in a fixed array length must resolve to a static value.
 For example, [WithScratch](../../core/std/scratch.vive) declares
 `fixed:Item[capacity] := ..0` and lends the caller a view named `{rows}`.
+
+A family can bind a method to a generated function. For example,
+[HashBuckets](../../core/std/hash_buckets.vive) uses
+`bind {prefix}_home<word> {prefix}_word_home`. Both names use the
+family parameter `prefix`, and the method specializes on `word`.
 
 A static family can use a qualified operation name, such as `buffer.put`, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as `family AnnexB(codec)`, has an indented body of declarations. `instantiate AnnexB(hevc)` emits those declarations in the instantiating module using the same symbol and `{parameter}` substitutions as a static row. Imports expose the families of the named file and those it re-exports. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.
 

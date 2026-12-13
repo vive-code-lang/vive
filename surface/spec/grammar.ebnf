@@ -214,7 +214,7 @@ frame-contract = ( frame-signature | ":", place-path, frame-exits ), [ authority
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
 frame-exits = "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
-frame-formal = frame-state | [ "take" | "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", role-type ) ;
+frame-formal = frame-state | [ "take" | "val" | "read" | "edit" ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
@@ -242,7 +242,8 @@ authority = "!", "{", [ "spawn" ], "}" ;
 procedure-signature = ( logical-signature | ":", place-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
 function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
-logical-procedure = function-header, logical-body ;
+(* A function with no statements still has to satisfy its return contract. *)
+logical-procedure = function-header, ( logical-body | NEWLINE ) ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
 logical-body = "=>", logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
@@ -386,7 +387,11 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
+(* A raw match passes its branch separators as individual operands. *)
+frame-branch = name-part, { ",", name-part }, ",", "->", ",", name-part ;
+frame-match = "match", "(", name-part, ",", frame-branch, { ",", "|", ",", frame-branch }, ")" ;
 logical-line = "on", "fail", logical-line
+             | frame-match, NEWLINE
              | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", name-part ), NEWLINE
              | ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
@@ -404,7 +409,8 @@ logical-line = "on", "fail", logical-line
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
-logical-control = scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
+logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
+                | scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
@@ -497,7 +503,8 @@ product-field = record-field | field-prefix, "..", catalog-name, ":", place-type
 product-fields = product-field, { product-field }, [ default-fields ] | default-fields ;
 logical-type-decl = indented-impl | [ "pub" ], ( indented-interface | indented-dynamic | indented-variant
                   | record-header, ( [ product-fields ], [ permissions ], NEWLINE
-                    | NEWLINE, INDENT, { product-fields, NEWLINE }, [ permissions, NEWLINE ], DEDENT )
+                    | NEWLINE, INDENT, { product-fields, NEWLINE }, [ permissions, NEWLINE ], DEDENT
+                    | permissions, NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
                   | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
                   | domain-decl, NEWLINE | "type", place-name, "=", place-type, NEWLINE ) ;

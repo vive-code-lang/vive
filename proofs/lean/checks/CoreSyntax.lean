@@ -161,6 +161,17 @@ static for bank isa in Banks
   discard <| IO.ofExcept (pair.read "tables" sourceTemplate)
   unless @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" sourceTemplate) do
     throw <| IO.userError "the emitted storage declarations must derive on the same trees as their templates"
+  let binding := "pub opaque record Row derive zero
+  index:word
+method lookup<T>(value:T result?:word) ok value result err =
+family Bind prefix
+  fn {prefix}_get(value:word) -> result:word => value
+  bind {prefix}<word> {prefix}_get
+instantiate Bind lookup"
+  discard <| IO.ofExcept (pair.read "method family" binding)
+  discard <| IO.ofExcept (pair.prepare "method family" binding)
+  if (pair.read "unbound method" (binding.replace "{prefix}<word>" "{other}<word>")).isOk then
+    throw <| IO.userError "a generated method name must use a bound parameter"
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throw <| IO.userError "the second substitution produces a table entry outside the Core grammar"

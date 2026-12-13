@@ -172,9 +172,12 @@ family Probe()
     expand Select(dark, Palette, Dark)
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
-  for name in ["scratch","indexed_sort","view_fold","set"] do
+  for name in ["scratch","indexed_sort","view_fold","set","byte_translate","tests/collections/scratch"] do
     let path := s!"../../core/std/{name}.vive"
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path (← IO.FS.readFile path))
+
+  discard <| IO.ofExcept (Grammar.recognize grammar "frame-header" "opened frame" "proc next(edit iter(..), item?) -> item" .mixed)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "branches" "match(c, Done, n, ->, selected, |, Missing, ->, absent)")
 
   let columns := "codes Event = First Last
 codes Action c lookup action_id by label columns value:u16 label:bytes=.. flags:u8<Event.mask>=0

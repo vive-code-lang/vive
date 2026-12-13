@@ -13,7 +13,7 @@ namespace ViveProofs.CoreSyntax.Composition
 open Vive.Surface.Frame (FamilyBody)
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_ | namespace_ | function | instantiate
+  | logical | immediate | assembly | table | procedure | frame | indented | namespace_ | function | instantiate
   deriving Repr, DecidableEq
 
 /-- Choose the interval by its declaration kind. Grammar derivations
@@ -35,9 +35,8 @@ def classify (s : String) : Kind :=
     | "table"::_ => .table
     | "map"::_ => .immediate
     | "frame"::_ => .frame
-    | "fragment"::_ | "asm"::"fragment"::_ => .fragment
-    | "family"::_ => .family
-    | "static"::"for"::_ => .static_
+    | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_
+    | "opaque"::"record"::_ | "opaque"::"mobile"::"record"::_ => .indented
     | "namespace"::_ => .namespace_
     | "instantiate"::_ => .instantiate
     | "fn"::_ | "policy"::"fn"::_ => bodyKind s
@@ -87,7 +86,7 @@ def width (hd : String) (rest : List String) :=
     afterHeader hd rest (fun s => words false s == ["end"]) (fun s => Vive.Source.AssemblyText.selectorDepth s.toSubstring)
   | .procedure => throughEnd rest
   | .frame | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
-  | .fragment | .family | .static_ => indented hd rest
+  | .indented => indented hd rest
   | .namespace_ => groupWidth rest
 
 structure Part where

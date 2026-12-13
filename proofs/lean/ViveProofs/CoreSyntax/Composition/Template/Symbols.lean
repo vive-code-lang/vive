@@ -3,7 +3,8 @@ import ViveProofs.CoreSyntax.Composition.Decision
 import ViveProofs.CoreSyntax.Ebnf.Words
 
 /-! A symbolic storage name is an original Surface family-name
-    with every interpolation bound by the selecting header. In
+    with every interpolation bound by the selecting header. Generic
+    targets can also carry a parameter list. In
     table value positions a complete parameter can supply the
     literal in each copy. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
@@ -14,14 +15,15 @@ def Bound (names : Array String) (a b : Vive.Surface.Token) := a.text = "{" → 
 
 instance : Decidable (Bound names a b) := by unfold Bound; infer_instance
 
-def Name (sg : Rules) (names : Array String) (text : String) :=
+def Name (sg : Rules) (names : Array String) (text : String) (generic := false) :=
   ∃ ts, lex "<name>" text 1 = .ok ts ∧ (∀ p ∈ ts.toList.zip ts.toList.tail, Bound names p.1 p.2) ∧
-    Derives sg Grammar.Lexical.vocabulary (.ref "family-name") ts.toList.dropLast
+    Derives sg Grammar.Lexical.vocabulary (.ref (if generic then "place-name" else "family-name")) ts.toList.dropLast
 
-instance : Decidable (Name sg names text) := found _ _ (fun _ => inferInstance)
+instance : Decidable (Name sg names text generic) := found _ _ (fun _ => inferInstance)
 
 def Slot (sg : Rules) (names : Array String) (kind text : String) :=
-  (kind ∈ ["NAME","SYMBOL","GENERIC-NAME","MODULE"] ∧ text.contains '{' ∧ Name sg names text) ∨
+  (kind ∈ ["NAME","SYMBOL","GENERIC-NAME","MODULE"] ∧ text.contains '{' ∧
+      Name sg names text (kind == "GENERIC-NAME")) ∨
     (kind ∈ ["WORD-LITERAL","QUOTED-BYTES","BE-QUOTED-BYTES"] ∧ text ∈ names)
 
 instance : Decidable (Slot sg names kind text) := by unfold Slot; infer_instance
