@@ -26,6 +26,7 @@ pub fn caller(x:word) -> local helper client:word
   return a, b, inner(x)?
 """, [WORD])
         self.assertEqual(observe(fn, 3), (3, 13, 23))
+        self.check_framed("sourceProgram")
 
     def test_fragment_forwarding_scope(self):
         source = """fn update(edit n:word):word
