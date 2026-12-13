@@ -1,175 +1,67 @@
-import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push)
+import std.owned_vector (vector_drop, vector_init, vector_pop, vector_push)
 
 pub record Entry tag:word payload:owner
 pub record Pair left:owner right:owner
 
-pub proc make_entry(seed:word, item?:Entry) ok item err -
-  locals child:owner
-  owner.new child 2 else no_child
-  owner.store child 1 seed else bad_owner
-  pack item seed child
-  return ok
-bad_owner:
-  drop child
-no_child:
-  drop seed
-  return err
-end
+pub fn make_entry(take seed:word) -> item:Entry
+  using on fail seed
+  using on fail child := owner.new(2)?
+  child[1] = seed
+  return .(move seed, move child)
 
-pub proc read_entry(item:Entry, result?:word) ok result err -
-  locals tag:word child:owner
+pub fn read_entry(take item:Entry) -> result:word
   unpack item tag child
-  owner.load result child 1 else bad_owner
-  add result result tag
-  drop child
-  return ok
-bad_owner:
-  drop child
-  return err
-end
+  using child
+  return tag +% child[1]
 
-# The second push must grow. A refused push returns the original record
-# and leaves the first in the vector; read both on that path.
-pub proc probe_entry(result?:word) ok result err -
-  locals vec:Vector<Entry> item:Entry cap:word seed:word returned:word
-  set cap 1
-  call vector_init<Entry> vec cap else failed
-  set seed 3
-  call make_entry seed item else discard
-  call vector_push<Entry> vec item else discard_item
-  set seed 7
-  call make_entry seed item else discard
-  call vector_push<Entry> vec item -> pushed refused
-pushed:
-  call vector_pop<Entry> vec item else discard
-  call read_entry item result else discard
-  call vector_drop<Entry> vec -> done drop_error
-refused:
-  call read_entry item returned else discard
-  call vector_pop<Entry> vec item else discard
-  call read_entry item result else discard
-  add result result returned
-  add result result 1000
-  call vector_drop<Entry> vec -> done drop_error
-done:
-  return ok
-drop_error:
-  drop result
-  return err
-discard_item:
-  drop item
-discard:
-  call vector_drop<Entry> vec -> failed failed
-failed:
-  return err
-end
+# The second push must grow. If it refuses, read both the returned
+# entry and the one still in the vector.
+pub fn probe_entry() -> result:word
+  using vec := vector_init<Entry>(1)?
+  vector_push(edit vec, make_entry(3)?)?
+  item := make_entry(7)?
+  if try vector_push(edit vec, move item)
+    return read_entry(vector_pop(edit vec)?)?
+  returned := read_entry(move item)?
+  first := read_entry(vector_pop(edit vec)?)?
+  return 1000 + first + returned
 
-# No Pair exists yet if the second allocation fails; the first owner is
-# still the constructor's responsibility.
-pub proc make_pair(item?:Pair) ok item err -
-  locals left:owner right:owner
-  owner.new left 2 else failed
-  owner.store left 1 31 else left_only
-  owner.new right 3 else left_only
-  owner.store right 2 47 else both
-  pack item left right
-  return ok
-both:
-  drop right
-left_only:
-  drop left
-failed:
-  return err
-end
+# If the second allocation fails, the first owner still belongs here.
+pub fn make_pair() -> item:Pair
+  using on fail left := owner.new(2)?
+  left[1] = 31
+  using on fail right := owner.new(3)?
+  right[2] = 47
+  return .(move left, move right)
 
-pub proc probe_pair(result?:word) ok result err -
-  locals vec:Vector<Pair> item:Pair left:owner right:owner cap:word a:word b:word
-  set cap 1
-  call vector_init<Pair> vec cap else failed
-  call make_pair item else discard
-  call vector_push<Pair> vec item else item_only
-  call vector_pop<Pair> vec item else discard
+pub fn probe_pair() -> result:word
+  using vec := vector_init<Pair>(1)?
+  vector_push(edit vec, make_pair()?)?
+  item := vector_pop(edit vec)?
   unpack item left right
-  owner.load a left 1 else both
-  owner.load b right 2 else both
-  drop left
-  drop right
-  add result a b
-  call vector_drop<Pair> vec -> done drop_error
-done:
-  return ok
-drop_error:
-  drop result
-  return err
-both:
-  drop right
-  drop left
-  jump discard
-item_only:
-  drop item
-discard:
-  call vector_drop<Pair> vec -> failed failed
-failed:
-  return err
-end
+  using on fail left
+  using on fail right
+  result = left[1] + right[2]
+  drop(left, right)
 
-# Neither child is popped manually. Vector disposal drops the inline record.
-pub proc probe_pair_drop(result?:word) ok result err -
-  locals vec:Vector<Pair> item:Pair cap:word
-  set cap 1
-  call vector_init<Pair> vec cap else failed
-  call make_pair item else discard
-  call vector_push<Pair> vec item else refused
-  call vector_drop<Pair> vec -> done failed
-done:
-  set result 1
-  return ok
-refused:
-  drop item
-discard:
-  call vector_drop<Pair> vec -> failed failed
-failed:
-  return err
-end
+# Neither child is popped manually. Vector disposal drops the inline pair.
+pub fn probe_pair_drop() -> result:word
+  vec := vector_init<Pair>(1)?
+  using on fail vec
+    vector_push(edit vec, make_pair()?)?
+  vector_drop(move vec)?
+  return 1
 
-pub proc probe_empty(result?:word) ok result err -
-  locals vec:Vector<Pair> item:Pair cap:word
-  set cap 0
-  call vector_init<Pair> vec cap else failed
-  call vector_pop<Pair> vec item -> unexpected empty
-unexpected:
-  drop item
-  call vector_drop<Pair> vec -> failed failed
-empty:
-  set result 23
-  call vector_drop<Pair> vec -> done drop_error
-done:
-  return ok
-drop_error:
-  drop result
-  return err
-failed:
-  return err
-end
+pub fn probe_empty() -> result:word
+  using vec := vector_init<Pair>(0)?
+  on fail return 23
+  using item := vector_pop(edit vec)?
+  fail
 
-# All three element layouts must coexist in a single native translation unit.
-pub proc probe_mixed(result?:word) ok result err -
-  locals first:word second:word total:word vec:Vector<word> cap:word
-  call probe_entry first else failed
-  call probe_pair second else failed
-  set cap 1
-  call vector_init<word> vec cap else failed
-  add total first second
-  call vector_push<word> vec total else discard
-  call vector_pop<word> vec result else discard
-  call vector_drop<word> vec -> done drop_error
-done:
-  return ok
-drop_error:
-  drop result
-  return err
-discard:
-  call vector_drop<word> vec -> failed failed
-failed:
-  return err
-end
+# All three layouts share one native translation unit.
+pub fn probe_mixed() -> result:word
+  first := probe_entry()?
+  second := probe_pair()?
+  using vec := vector_init<word>(1)?
+  vector_push(edit vec, first + second)?
+  return vector_pop(edit vec)?
