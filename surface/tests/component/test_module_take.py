@@ -27,12 +27,13 @@ class ModuleTake(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_client_cannot_unpack_dispose_or_reuse_the_resource(self):
+        source = SOURCE.read_text().replace('import ownerlib', 'import std.owned_vector (Vector)\nimport ownerlib')
         for body, reason in [
-            ('unpack x backing\n  drop backing', 'private to its module'),
+            ('let backing:Vector<word>\n  unpack x backing\n  drop backing', 'private to its module'),
             ('drop x', 'no implicit disposer'),
             ('o.finish(move x, 0, false)?\n  o.finish(move x, 0, false)?', 'not definitely live'),
         ]:
-            code = SOURCE.read_text() + '\nfn misuse(take x:o.Numbers)\n  ' + body + '\n'
+            code = source + '\nfn misuse(take x:o.Numbers)\n  ' + body + '\n'
             with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
                 request('run', path=SOURCE, source=code, entry='observe', inputs=[3, 7, 0, 0])
 
