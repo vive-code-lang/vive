@@ -1,0 +1,23 @@
+module client;
+resource Permit using close;
+open(n:word)->Result[Permit,word] = create_permit;
+close(take permit:Permit)->Result[word,word] = close_permit;
+keep(n:word, abort:bool)->Result[word,word] {
+    using keep permit := open(n);
+    if abort { return Err(3); }
+    done := close(permit)?;
+    return Ok(n);
+}
+replace(n:word, abort:bool)->Result[word,word] {
+    using replace permit := open(n);
+    if abort { return Err(3); }
+    done := close(permit)?;
+    return Ok(n);
+}
+pub score(n:word)->word {
+    a := match keep(n, true) { Ok(x)=>0; Err(e)=>e; };
+    b := match replace(n, true) { Ok(x)=>0; Err(e)=>e; };
+    c := match replace(n, false) { Ok(x)=>0; Err(e)=>e; };
+    return 100 * a + 10 * b + c;
+}
+pub main()->word => score(0) + score(1) + score(2);

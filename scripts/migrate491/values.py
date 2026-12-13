@@ -2,7 +2,8 @@
 import re
 from collections import defaultdict
 
-from . import braced
+from . import braced, providers
+from .providers import Review
 
 
 def site(node):
@@ -29,10 +30,6 @@ def reference(ref):
     return ref["name"]["text"]
 
 
-class Review(ValueError):
-    pass
-
-
 class Module:
     def __init__(self, report, signatures=()):
         tree = report["tree"]
@@ -41,6 +38,9 @@ class Module:
         self.prefixes = {i["path"]["text"]: i["alias"]["text"] + "." for i in tree["imports"]}
         self.prefixes[tree["module"]["text"]] = ""
         self.functions = {self.lexical(n): f for n, f in checked.get("functions", {}).items()}
+        self.plans = {self.lexical(n): p for n, p in report.get("providers", {}).items()}
+        self.resources = {d["name"]["text"]: d["finalizer"]["text"]
+                          for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
         self.domains = {self.lexical(n): t for n, t in checked.get("domains", {}).items()}
         self.products = {self.lexical(n) for n in checked.get("records", {})}
@@ -92,6 +92,10 @@ class Module:
                     fields = "".join(f" field{i}:{self.type(reference(t))}" for i, t in enumerate(v["payload"]))
                     arms.append(v["tag"]["text"] + fields)
                 return f"{visibility}variant {name} = {' | '.join(arms)} derive copy forget"
+            case "resource" if self.resources.get(name) in self.plans:
+                plan = self.plans[self.resources[name]]
+                ty = plan["formals"][plan["inputs"][0]]["type"]
+                return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
                 return Function(self, d).render(visibility, spawn)
             case _:
@@ -106,6 +110,17 @@ class Function:
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
         self.lines = []
+        self.names = set(module.names)
+        self.duties = providers.Duties(self)
+
+    def fresh(self, name):
+        trial = name
+        i = 0
+        while trial in self.names:
+            i += 1
+            trial = f"{name}_{i}"
+        self.names.add(trial)
+        return trial
 
     def emit(self, depth, text):
         self.lines.append("  " * depth + text)
@@ -128,7 +143,7 @@ class Function:
             name = "Result." + name + result[6:]
         elif name in tags:
             name = result + "." + name
-        elif name in m.frames:
+        elif name in m.frames and name not in m.plans:
             fn = m.frames[name]
             for pos, param in enumerate(fn["parameters"]):
                 mode, typ = param["mode"], param["type"]
@@ -188,13 +203,22 @@ class Function:
 
     def value(self, depth, prefix, e):
         if e["kind"] == "matchValue":
-            self.emit(depth, prefix + "match " + self.expr(e["value"]))
+            if prefix.endswith(" := "):
+                place = prefix.removesuffix(" := ")
+                self.emit(depth, "let " + place)
+                prefix = place.partition(":")[0] + " = "
+            self.emit(depth, "match " + self.expr(e["value"]))
             for arm in e["arms"]:
-                self.value(depth + 1, self.pattern(arm) + " => ", arm["value"])
+                self.emit(depth + 1, self.pattern(arm) + " =>")
+                self.value(depth + 2, prefix, arm["value"])
+        elif (prefix == "return " and self.duties.live and e["kind"] == "call" and
+              e["name"]["text"] == "Err"):
+            self.duties.error(depth, self.expr(e["args"][0]))
         else:
             self.emit(depth, prefix + self.expr(e))
 
     def statements(self, depth, body):
+        incoming = self.duties.live
         for s in body:
             value = s.get("value")
             name = s.get("name", {}).get("text")
@@ -205,11 +229,16 @@ class Function:
                     else:
                         self.value(depth, "return ", value)
                 case "bind":
+                    if value["kind"] == "propagate":
+                        self.duties.bind(depth, name, value["arg"])
+                        continue
                     annotation = s["annotation"]
                     ty = self.ty(annotation["text"]) if annotation else self.expr_type(value)
                     if ty:
                         name += ":" + ty
                     self.value(depth, name + " := ", value)
+                case "using":
+                    self.duties.bind(depth, name, value, s["policy"]["text"])
                 case "assign":
                     self.value(depth, name + " = ", value)
                 case "assignField":
@@ -243,6 +272,7 @@ class Function:
                     self.emit(depth, f"unpack({self.expr(value)}, {names})")
                 case _:
                     raise Review(f"translate {s['kind']} at {site(s)}")
+        self.duties.live = incoming
 
     def render(self, visibility, spawn):
         d, f = self.decl, self.checked
@@ -268,6 +298,9 @@ class Function:
             if spawn and visibility:
                 header += " !{spawn}"
         self.emit(0, header)
+        if self.name in self.module.plans:
+            providers.wrapper(self, self.module.plans[self.name])
+            return "\n".join(self.lines)
         match d["body"]["kind"]:
             case "signature":
                 pass
@@ -283,7 +316,9 @@ def rewrite(src):
     if not src.braced:
         return
     report = src.request({"operation": "migration"})
+    report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
+    module.names = {t.text for t in src.tokens}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end

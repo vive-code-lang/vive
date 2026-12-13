@@ -55,15 +55,22 @@ def check(draft, vive):
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         binary = Path(tmp) / "main"
-        for name, word in OUTCOMES.items():
+        for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
+            options = []
+            if name == "permit":
+                library = Path(tmp) / "library.vive"
+                shutil.copyfile(HERE / "permit-provider.vive491", library)
+                options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
             for compiler in (old, vive):
-                if compiler == vive and main(["--write", str(path)], draft=draft, vive=vive):
-                    raise RuntimeError(f"{name} needs migration review")
-                result = run(compiler, "run", path, "--entry", "main")
+                if compiler == vive:
+                    if main(["--write", str(path), *options], draft=draft, vive=vive):
+                        raise RuntimeError(f"{name} needs migration review")
+                    options = []
+                result = run(compiler, "run", path, "--entry", "main", *options)
                 assert result["status"] == "ok" and result["value"] == word, (name, result)
-                run(compiler, "build", path, "-o", binary, "--entry", "main")
+                run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
             print(f"{name} returned {word} on both compilers and both targets.")
