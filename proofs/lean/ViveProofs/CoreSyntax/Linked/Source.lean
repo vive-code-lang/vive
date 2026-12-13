@@ -24,13 +24,15 @@ structure Worker (v : Vocabulary) (m : Module) (d : Declaration) (p : Proc) wher
 theorem Worker.identity (w : Worker v m d p) :
     ∃ s, d.procedure = some s ∧ Lexical w.input d s p ∧
       Types.Declaration s.name ⟨p.name,p.params,p.bounds,p.floatFamily⟩ := by
-  obtain ⟨q,parsed,name,cold⟩ := w.retained.proc w.parsed
+  obtain ⟨q,parsed,name,cold,logical⟩ := w.retained.proc w.parsed
   have info := w.typed.lexical
   have shape := w.typed.signature.1
   rw [name] at shape
   have priv : w.declaration.isPrivate = d.isPrivate := by simp only [Declaration.isPrivate,w.retained.header]
   unfold Lexical at info
-  rw [w.retained.header,w.retained.names.1,w.retained.names.2,priv,cold] at info
+  have labels : Inputs.sourceSlots w.declaration w.source = Inputs.sourceSlots d q := by
+    simp only [Inputs.sourceSlots,w.retained.names.2,logical]
+  rw [w.retained.header,w.retained.names.1,labels,priv,cold] at info
   exact ⟨q,parsed,info,shape⟩
 
 def Worker.assigned (w : Worker v m d p) (i pc : Nat) (ln : Line) := AtPC v w.input w.declaration p i pc ln
