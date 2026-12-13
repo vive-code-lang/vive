@@ -1,12 +1,29 @@
-# Function-local count owner budgets
+# Count while a caller holds two vectors
 
-The original test compared two identical callers holding a pair of vector owners. Each calls a helper after draining both vectors. One helper uses `while`, the other a counted loop. The experiment isolated an admission bug where a counted helper reduced the allowed number of owners in its caller. The ten runtime inputs reuse the transfer corpus. [Inputs](INPUTS.json) · [Original cases](REUSE.json) · [Recorded run and tool pins](QUALIFIED.md)
+The [shared caller](pair.vive) appends a donor to a receiver, drains
+both and reuses the donor. Each vector remains live while a
+[`for` helper](candidate/bag.vive) or a [`while` helper](control/bag.vive)
+counts through a shared loan. `using` releases both on return or refusal.
+[A second example](fences/count-two-owner-candidate.vive) holds a loan
+and a fresh vector across a loop.
 
-The language has since retired the numeric owner caps in that experiment. A counted body must preserve the required duties on its back edge and account for the owners at each exit. From the repository root after `./dev build`, exercise the paired programs and the current ownership rules. [Iteration rules](../../../spec/SPEC.md#s-iter-005) · [Compiler tests](../../component/test_function_count_owner_limit.py)
+After building Vive, run both checks from the repository root.
+The second needs the pinned Lean toolchain and a C compiler with
+AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ```sh
-python3 -m unittest surface.tests.component.test_function_count_owner_limit \
-  surface.tests.component.test_iteration_local_transitions
+python3 -m unittest surface.tests.component.test_function_count_owner_limit
+python3 surface/tests/iteration/function-count-owner-limit/check.py
 ```
 
-For the earlier limits and the explicit raw-cap refusals, use the packet and tool revisions from the recorded run. The physical observer checks trap sentinels internally and reports allocation, free and live counts. [Original study design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/iteration/function-count-owner-limit/README.md) · [Refusal cases](FENCES.json) · [Raw-cap probe](RawCaps.lean)
+The component tests reopen both exports, call the loan examples and
+reject a taking formal whose owner remains live. The second command
+replays [ten saved schedules](CASES.json) for each helper. They include
+failed allocation, failed growth and a refused conversion with both
+owners live. The native observer checks allocation sizes, final releases
+and untouched outputs. Reference checks the values, allocation attempts
+and remaining elements.
+
+The [earlier experiment](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/iteration/function-count-owner-limit)
+records the former numeric owner limits. Current checks track each
+owner's custody.

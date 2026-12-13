@@ -1,28 +1,9 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module bag;
-pub domain Count = 0..2;
-pub domain Capacity = 0..4;
-pub domain Item = 0..255;
-pub domain Done = 0..0;
-pub resource Numbers using release;
-pub acquire(cap:Capacity)->Result[Numbers,Done] = vector_init[word];
-pub push(edit numbers:Numbers,item:Item)->Result[Done,Done] = vector_push[word];
-pub pop(edit numbers:Numbers)->Result[Item,Done] = vector_pop[word];
-pub release(take numbers:Numbers)->Result[Done,Done] = vector_drop[word];
-append_impl(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];
-pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] {
-  return append_impl(vec,donor);
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../pair.vive" (Vector, Count, vector_len)
 
-length(view numbers:Numbers)->Result[Capacity,Done] = vector_len[word];
-
-pub count_empty(view numbers:Numbers,limit:Count)->Count {
-  empty:Count := 0;
-  for index in 0..limit {
-    match length(numbers) {
-      Err(_) => { return 0; }
-      Ok(size) => { if size==0 { empty = empty+1; } }
-    }
-  }
-  return empty;
-}
+pub fn count_empty(vec:&Vector<word>, limit:Count):Count
+  empty:Count := 0
+  for i in 0..word(limit)
+    if vector_len(vec)? == 0
+      empty += 1
+  return empty

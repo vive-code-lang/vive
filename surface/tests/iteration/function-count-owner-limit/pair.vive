@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import std.owned_vector (Vector, vector_init, vector_len, vector_push, vector_pop)
+import std.vector_transfer (vector_append)
+
+pub domain Count = 0..=2
+pub domain Code = 0..=1099511627775
+domain Tiny = 0
+pub variant Report = Complete appended:bool receiver:Code donor:Code | OpenRefused | BuildRefused | InvariantFailed derive copy forget
+
+fn drain(edit vec:Vector<word>):Code
+  score:Code := 1
+  while true
+    match try vector_pop(edit vec)
+      ok(value) => score = score * 257 + Code(value)
+      err => break
+  return score
+
+fn reuse(edit donor:Vector<word>):bool
+  if !try vector_push(edit donor, 7) return false
+  return match try vector_pop(edit donor)
+    ok(value) => value == 7
+    err => false
+
+pub fragment Exercise syntax count_empty place n place m place spare place check
+  let vec donor:Vector<word>
+  capacity := word(n) + word(spare)
+  if !try invoke vector_init<word>(vec, capacity)
+    return Report.OpenRefused()
+  using vec
+  size := word(m)
+  if !try invoke vector_init<word>(donor, size)
+    return Report.OpenRefused()
+  using donor
+  for i in 0..word(n)
+    if !try vector_push(edit vec, word(i) + 1)
+      return Report.BuildRefused()
+  for i in 0..word(m)
+    if !try vector_push(edit donor, word(i) + 101)
+      return Report.BuildRefused()
+  appended := false
+  if try vector_append(edit vec, edit donor)
+    appended = true
+  if check
+    guarded := Tiny(m)
+  receiver_code := drain(edit vec)?
+  donor_code := drain(edit donor)?
+  if m > 0
+    if !reuse(edit donor)? return Report.InvariantFailed()
+  if count_empty(&vec, n)? != n return Report.InvariantFailed()
+  if count_empty(&donor, m)? != m return Report.InvariantFailed()
+  return Report.Complete(appended, receiver_code, donor_code)
