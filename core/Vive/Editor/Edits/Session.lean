@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits.Program
 import Vive.Compiler.Inspect.Site
-import Vive.Compiler.HostCall
+import Vive.Compiler.HostCall.Typed
 
 namespace Vive.Editor.Edits
 
@@ -78,9 +78,10 @@ private def contracts (input : Program) (members : Array Member) (names : Option
     rows := rows.push (p.name,(toJson api).mergeObj (Json.mkObj facts))
   return Json.mkObj [("workers",toJson rows)]
 
-private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
-  let abi ← Compiler.HostCall.prepare input.checked name args
-  abi.reference input.checked name
+private def observe (input : Program) (name : String) (args : Array Json) : Except String Json := do
+  let entry ← Compiler.HostCall.prepareTyped input.checked name
+  let bound ← Compiler.HostCall.bindTyped entry args
+  Compiler.HostCall.runTyped entry bound (positional := true)
 
 /-- Select contracts after resolving authored names in the inventory. Reference
     checks and optional proof reports share the same admitted graph. -/
@@ -88,21 +89,21 @@ def serve (reports : Option (Program → List String → Json)) : IO UInt32 := d
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   try
-    let r : Input ← IO.ofExcept ((Json.parse (← stdin.getLine)).bind fromJson?)
+    let r : Input ← IO.ofExcept ((JsonInput.parse (← stdin.getLine)).bind fromJson?)
     let input ← load r
     let (inventory,members) ← IO.ofExcept (index input)
     stdout.putStrLn inventory.compress
     stdout.flush
     let projection ← stdin.getLine
     if projection.isEmpty then return (0 : UInt32)
-    let names ← IO.ofExcept ((Json.parse projection).bind fromJson?)
+    let names ← IO.ofExcept ((JsonInput.parse projection).bind fromJson?)
     stdout.putStrLn (← IO.ofExcept (contracts input members names)).compress
     stdout.flush
     let selection ← stdin.getLine
     unless selection.isEmpty do
-      let query ← IO.ofExcept (Json.parse selection)
+      let query ← IO.ofExcept (JsonInput.parse selection)
       let names ← IO.ofExcept (query.getObjValAs? (List String) "proofs")
-      let checks ← IO.ofExcept (query.getObjValAs? (List (String × List String)) "checks")
+      let checks ← IO.ofExcept (query.getObjValAs? (List (String × Array Json)) "checks")
       let proofs := reports.elim Json.null fun report => report input names
       let observations := checks.map fun (name,args) =>
         match observe input name args with

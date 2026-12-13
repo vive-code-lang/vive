@@ -118,16 +118,17 @@ Choose the outermost caller file or package as the root. The editor checks every
 
 ### Try a move
 
-Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive` puts it in a file with checked arithmetic by default. The plan includes a test through the caller `go` at the largest word, where adding one must wrap to zero.
+Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive` puts it in a file with checked arithmetic by default. The plan changes `go` to call the local `step` and tests it at the largest word, where adding one must wrap to zero.
 
 ```sh
 d=$(mktemp -d)
-printf 'arithmetic wrapping\nfn step(val x:word) -> y:word = x + 1\n' > "$d/helper.vive"
-printf 'import helper.vive\nfn go(val x:word) -> y:word = step(x)?\n' > "$d/main.vive"
-./dev edit inspect "$d/main.vive" step > "$d/before.json"
+printf 'arithmetic wrapping\npub fn step(x:word):word => x + 1\n' > "$d/helper.vive"
+printf 'import "helper.vive"\npub fn go(x:word):word => helper.step(x)?\n' > "$d/main.vive"
+./dev edit inspect "$d/main.vive" step go > "$d/before.json"
 cat > "$d/plan.json" <<'PLAN'
 {
-  "edits": {"helper.vive::step": {"move_to": "main.vive"}},
+  "edits": {"helper.vive::step": {"move_to": "main.vive"},
+            "main.vive::go": {"body": "=> step(x)?"}},
   "checks": [{"entry": "go", "inputs": ["18446744073709551615"],
               "expect": {"status": "ok", "result": 0}}]
 }
@@ -165,6 +166,8 @@ For `fn count(x:word) -> n:word, flags:word=u8.max => x`, set `body` to
 
 To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
 
+Each check takes [typed JSON inputs](BUILDING.md#pass-inputs-to-an-entry). Use JSON Booleans and numbers, quoting integers outside the safe integer range. Records, variants and arrays can appear directly. The observation uses the positional CLI's numeric scalar outputs and typed aggregates. In the editor's report, large integers are decimal strings. An expected refusal can include the procedure's `error` payload and edits. A fault or a binding error always rejects the plan.
+
 The plan addresses declarations in loaded files. Make import or manifest changes through ordinary source editing before inspecting the resulting program.
 
 ### Read the result
@@ -176,7 +179,7 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | `changed_contracts` | Before and after values for changed fields such as slot occupancy, loan origins, ordered exits, effects and permissions |
 | `changed_calls`, `affected_callers` | Changed call targets and transitive callers found across both graphs, including possible dispatch targets |
 | `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. With `--no-coverage` on preview or apply, this field is `null`. The editor still admits the program and runs every Reference check. |
-| `tests.reference` | Expected and actual observations through the public probe ABI. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
+| `tests.reference` | Expected and actual Reference observations. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
 | `tests.native` | Affected manifest tests. Run them separately using the [package test workflow](../core/design/packages.md). |
 
 The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 2 with a diagnostic on stderr. For `E_STALE`, inspect the changed revision fields and reconstruct the affected rows. For `E_ADMISSION`, look at `phase` to locate the diagnostic in the current or proposed source. For `E_REFERENCE`, compare `actual` with `expect`. Editor I/O and process failures exit 3. See [interruption and recovery](#concurrent-work-and-interruption) if a write was in progress.

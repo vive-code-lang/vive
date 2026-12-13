@@ -26,6 +26,18 @@ def rejected(path, code, *plans, **options):
     raise AssertionError('unexpected publication')
 
 
+def json_values(directory):
+    source = directory/'observations.vive'
+    shutil.copyfile(ROOT/'surface/spec/examples/observations.vive', source)
+    hit = dict(tag='Hit', payload=[dict(count=2**64-1, temp='bits:2147483648', flags=[True, False])])
+    checks = [case('echo', [hit], hit),
+              dict(entry='reset', inputs=['-0.0', False],
+                   expect=dict(status='ok', result=0, edits={'x': 2**63})),
+              dict(entry='replace', inputs=['hex:aa', 9],
+                   expect=dict(status='err', result=None, error=11, mutableBytes=[[42]]))]
+    batch.apply(source, dict(edits={}, checks=checks), preview=True, coverage=False)
+
+
 def scalar(directory):
     root = directory/'main.vive'
     helper = directory/'helper.vive'
@@ -219,6 +231,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp).resolve()
         scalar(directory)
+        json_values(directory)
         logical_bodies(directory)
         callee_permission(directory)
         templates()

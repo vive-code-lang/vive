@@ -359,12 +359,12 @@ def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
              for (pkg, kind, name), entry in current.items() if kind == 'test' and entry in affected]
     roots = [r['symbol'] for k in sorted(affected) for r in after.rows.get(k, ())
              if r['public'] or k in targets] if coverage else []
-    trials = [(after.entry(case['entry']), [str(i) for i in case.get('inputs', [])]) for case in checks]
+    trials = [(after.entry(case['entry']), case.get('inputs', [])) for case in checks]
     observations = exchange(proc, dict(proofs=roots, checks=trials))
     results = []
     for case, observed in zip(checks, observations['checks'], strict=True):
         matches = json.dumps(observed, sort_keys=True) == json.dumps(case['expect'], sort_keys=True)
-        results.append(dict(case, actual=observed, passed=matches and 'error' not in observed))
+        results.append(dict(case, actual=observed, passed=matches and 'status' in observed))
     proofs = {name: dict(selector=after.symbols[name], **row)
               for name, row in observations['proofs'].items()} if coverage else None
     modes = {k: after.arithmetic(k) for k in targets if k in after.spans and after.arithmetic(k)}
