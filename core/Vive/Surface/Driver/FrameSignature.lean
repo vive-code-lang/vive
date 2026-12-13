@@ -195,15 +195,17 @@ private def groupParameters (inputs : PublishedInputs) (types : TypeNames) (spel
     let param : SignatureParameter := ⟨name,spell ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     reportOpening param.report p.opening?
 
-/-- Keep aliases inside references and arrays even when a template
-    also contains type parameters that only the caller can resolve. -/
-private def constructors : Core.TypeExpr → List String
-  | .app n args => n :: args.flatMap constructors
-  | .array _ t => constructors t
-  | .integer _ => []
-
+/-- A template can name a fixed element type while its array length
+    still depends on the caller. Only constructor arguments name types. -/
 def typeRoots (types : List String) : List String :=
-  (types.filterMap fun t => (Core.TypeExpr.read (unanchored t)).toOption).flatMap constructors
+  types.flatMap fun t => names t.length (unanchored t)
+where
+  names : Nat → String → List String
+    | 0, _ => []
+    | fuel+1, t => match Core.typeApplication t with
+      | .ok ("array",[elem,_]) => names fuel elem
+      | .ok ("range",_) | .error _ => []
+      | .ok (name,args) => name :: args.flatMap (names fuel)
 
 /-- Literal annotations belong to the definition. All syntax parameters
     are visible in an annotation. Only earlier ones are visible in a default. -/

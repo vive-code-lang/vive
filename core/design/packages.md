@@ -507,7 +507,9 @@ For example, after
 `Update` shows `Inventory` as the type of a `StoreCell` input.
 In a fragment with `syntax T, input:T`, the query keeps the spelling
 `T` because the caller supplies that type. With `input:T, syntax T=StoreCell`,
-the query shows `Inventory` as the default for `T`.
+the query shows `Inventory` as the default for `T`. With an array
+default such as `StoreCell[N]`, it shows `Inventory[N]` and leaves
+the length parameter `N` for the caller.
 The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template

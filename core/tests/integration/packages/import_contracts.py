@@ -444,7 +444,10 @@ pub fragment Copy(v, place dest)
     assert capture(fragment) != capture(fragment.replace("u16", "u32"))
     supplied = fragment.replace("input:Width", "syntax Width, input:Width")
     assert capture(supplied) == capture(supplied.replace("u16", "u32"))
-    defaulted = fragment.replace("type Width", "type Width<P>").replace("input:Width", "input:T, syntax T=Width<word>")
+    defaulted = """type Width<P> = u16
+pub fragment Convert(place dst, input:T, syntax N=1, syntax T=Width<word>[N])
+  dst = word(input[0])
+"""
     assert capture(defaulted) != capture(defaulted.replace("u16", "u32"))
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"
     old = capture(group)
