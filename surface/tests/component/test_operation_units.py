@@ -109,7 +109,7 @@ fn finish(slot:word[], take ready:Ready@slot):Done
             ("invoke close_ready(slot, ready)?", "'ready' is not definitely live"),
             ("invoke close_ready(ready, slot)?", "expected slice<word>"),
             ("duplicate := ready", "does not permit copying"),
-            ("unpack ready permit", "private to its module"),
+            ("unpack ready _", "private to its module"),
             ("n:Done := 1", "outside range"),
         ]:
             cases.append((SOURCE.replace("  if try invoke", f"  {statement}\n  if try invoke"), reason))
