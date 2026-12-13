@@ -1,131 +1,78 @@
-import std.binary_heap (BinaryHeap, HeapPeekMut, HeapRootEdit, heap_edit_close, heap_edit_pop, heap_init, heap_into_vector, heap_len, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get, heap_peek_mut_pop, heap_peek_mut_release, heap_pop, heap_push)
-import std.owned_vector (Vector)
+import std.binary_heap (BinaryHeap, heap_edit_close, heap_edit_pop, heap_init, heap_into_vector, heap_len, heap_peek_mut, heap_peek_mut_edit, heap_peek_mut_get, heap_peek_mut_pop, heap_peek_mut_release, heap_pop, heap_push)
 
 pub resource HeapJob order rank:word order id:word payload:owner
+type Jobs = BinaryHeap<HeapJob>
+places: word
+arithmetic wrapping
 
-proc observe(job:ref<HeapJob>, h:word) ok = err =
-  locals r:ref<word> d:ref<owner> x:word
-  ref.field r job rank
-  ref.word x r
-  drop r
-  mul h h 33
-  add h h x
-  ref.field r job id
-  ref.word x r
-  drop r
-  mul h h 33
-  add h h x
-  ref.field d job payload
-  ref.load x d 0 else bad
-  mul h h 33
-  add h h x
-  ref.load x d 1 else bad
-  mul h h 33
-  add h h x
-  drop d
-  return ok
-bad:
-  drop d
-  return err
-end
+fn observe job:&HeapJob edit h
+  using data := &job.payload
+  h = (h * 33 + job.rank) * 33 + job.id
+  h = h * 33 + data[0]
+  h = h * 33 + data[1]
 
-pub proc heap_edit_run(n:word, steps:word, mode:word, seed:word, result?:word) ok = result err =
-  locals heap:BinaryHeap<HeapJob> guard:HeapPeekMut<HeapJob> edit:HeapRootEdit<HeapJob> view:ref<HeapPeekMut<HeapJob>> member:ref<HeapJob> job:HeapJob data:owner cells:Vector<HeapJob> i:word rank:word id:word tag:word flag:word h:word size:word
-  set h 7
-  call heap_init<HeapJob> heap n else refused
-  set i 0
-fill:
-  lt i n else ready
-  xor tag i 90
-  owner.from data i tag else partial
-  mul rank i 13
-  xor rank rank seed
-  and rank rank 15
-  set id i
-  pack job rank id data
-  call heap_push<HeapJob> heap job else uninserted
-  add i i 1
-  jump fill
-partial:
-  set h 37
-  jump finish
-ready:
-  set i 0
-again:
-  lt i steps else finish
-  call heap_peek_mut<HeapJob> heap guard else empty
-  ref.local view guard
-read:
-  call heap_peek_mut_get<HeapJob> view member else read
-  call observe member h -> observed observed
-observed:
+fn release_job take job:HeapJob
+  unpack job rank id data
+  drop data
+
+fn fill edit heap:Jobs, n seed
+  for i in ..n
+    tag := i ^ 90
+    let data:owner
+    owner.from data i tag ?
+    job := HeapJob((i * 13 ^ seed) & 15, i, move data)
+    on fail
+      invoke release_job job either
+    heap_push(edit heap, move job)?
+
+fn step edit heap:Jobs, mode i edit h
+  peek := heap_peek_mut(move heap)?
+  while !try invoke heap_peek_mut_get(&peek, member)
+    continue
+  invoke observe member h either
   drop member
-  drop view
-  eq mode 0 -> unchanged maybe_pop
-unchanged:
-  call heap_peek_mut_release<HeapJob> guard heap -> advance unchanged
-maybe_pop:
-  eq mode 4 -> pop_root edit_root
-pop_root:
-  call heap_peek_mut_pop<HeapJob> guard heap job else pop_root
+  if mode == 0
+    while !try invoke heap_peek_mut_release(move peek, heap)
+      continue
+    return
+  if mode == 4
+    while !try invoke heap_peek_mut_pop(move peek, heap, removed)
+      continue
+    release_job(move removed)
+    return
+
+  while !try invoke heap_peek_mut_edit(move peek, root, job)
+    continue
+  if mode == 3 && i & 1 != 0
+    release_job(move job)
+    while !try invoke heap_edit_pop(move root, heap)
+      continue
+    return
+
   unpack job rank id data
-  drop data
-  jump advance
-edit_root:
-  call heap_peek_mut_edit<HeapJob> guard edit job else edit_root
-  unpack job rank id data
-alternating:
-  eq mode 3 -> choose policy
-choose:
-  and flag i 1
-  eq flag 1 -> remove lower
-policy:
-  eq mode 1 -> lower maybe_raise
-maybe_raise:
-  eq mode 2 -> raise close
-lower:
-  and rank i 3
-  jump close
-raise:
-  add rank rank 17
-  add rank rank i
-close:
+  if mode == 1 || mode == 3 then rank = i & 3
+  if mode == 2 then rank += 17 + i
   pack job rank id data
-restore:
-  call heap_edit_close<HeapJob> edit job heap -> advance restore
-remove:
-  drop data
-pop:
-  call heap_edit_pop<HeapJob> edit heap else pop
-advance:
-  add i i 1
-  jump again
-empty:
-  mul h h 33
-  add h h 225
-finish:
-  call heap_len<HeapJob> heap size else finish
-  mul h h 33
-  add h h size
-drain:
-  call heap_pop<HeapJob> heap job else done
-  ref.local member job
-  call observe member h -> release release
-release:
-  drop member
-  unpack job rank id data
-  drop data
-  jump drain
-done:
-  call heap_into_vector<HeapJob> heap cells else done
-release_empty:
-  buffer.release_empty cells else release_empty
-  set result h
-  return ok
-refused:
-  return err
-uninserted:
-  unpack job rank id data
-  drop data
-  jump partial
-end
+  while !try invoke heap_edit_close(move root, move job, heap)
+    continue
+
+pub fn heap_edit_run n steps mode seed -> result
+  heap := heap_init<HeapJob>(n)?
+  h := 7
+  if try fill(edit heap, n, seed)
+    for i in ..steps
+      if !try step(edit heap, mode, i, edit h)
+        h = h * 33 + 225
+        break
+  else
+    h = 37
+
+  h = h * 33 + heap_len(&heap)
+  while try invoke heap_pop(edit heap, job)
+    invoke observe(&job, h) either
+    release_job(move job)
+  while !try invoke heap_into_vector(move heap, cells)
+    continue
+  while !try buffer.release_empty cells
+    continue
+  return h
