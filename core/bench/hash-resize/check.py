@@ -14,32 +14,19 @@ from client import BIN, CORE, prepare, prepare_owners
 from hash_backing import BACKING
 
 MAX = (1 << 64) - 1
-WORDS = """set i 0
-query:
-  le i count else finish
-  set key i
-  call @CONTAINS@ table key present else bad_query
-  drop key
-  mul h h 33
-  add h h present
-  drop present
-  add i i 1
-  jump query
-bad_query:
-  drop key
-  jump discard"""
+WORDS = """i := 0
+  while i <= count
+    h = h * 33 + collection.contains(&table, &i)
+    i++"""
 
 
 def source(tmp, kind, owned):
     src = (prepare_owners if owned else prepare)(tmp, kind)
     value = "owner" if owned else "word"
     ty = f"<word,{value}>" if kind == "map" else f"<{value}>"
-    text = (HERE / "trace.vive.in").read_text().replace("@OBSERVE@", "jump finish" if owned else WORDS)
-    names = dict(TABLE=("HashMap" if kind == "map" else "HashSet")+ty,
+    text = (HERE / "trace.vive.in").read_text().replace("@OBSERVE@", "" if owned else WORDS)
+    names = dict(TABLE="collection."+kind.title()+ty,
                  FILL="fill_owners" if owned else "put_range", CUT="cut_owners" if owned else "remove_range")
-    names.update({k:kind+"_"+name+ty for k,name in
-                  (("INIT","init"),("LEN","len"),("CAP","capacity"),("RESERVE","reserve"),
-                   ("SHRINK","shrink_to"),("FIT","shrink_to_fit"),("CONTAINS","contains"))})
     for key, word in names.items():
         text = text.replace("@"+key+"@",word)
     with src.open("a") as f:
@@ -111,13 +98,12 @@ def run_rows(exe, rows):
 
 
 def custody(tmp, kind):
-    stem = "HashMap<word,Duty>" if kind == "map" else "HashSet<Resident>"
+    stem = "collection.Map<word,Duty>" if kind == "map" else "collection.Set<Resident>"
     args = "<word,Duty>" if kind == "map" else "<Resident>"
-    path = os.path.relpath(CORE / f"std/owned_hash_{kind}.vive", tmp.resolve())
     for name in ("reserve","shrink_to","shrink_to_fit"):
         extra = "" if name == "shrink_to_fit" else " n"
-        base = f"import {path}\nresource Duty payload:owner\nrecord Resident tag:word payload:owner\nproc resize in t:{stem} n:word ok = err =\n"
-        op = f"  call {kind}_{name}{args} t{extra} -> done miss\n"
+        base = f"import std.{kind} as collection\nresource Duty payload:owner\nrecord Resident tag:word payload:owner\npub proc resize in t:{stem} n:word ok = err =\n"
+        op = f"  call collection.{name}{args} t{extra} -> done miss\n"
         text = base+op+"done:\n  return ok\nmiss:\n  return err\nend\n"
         test = tmp / f"{kind}-{name}.vive"
         test.write_text(text)
@@ -125,7 +111,7 @@ def custody(tmp, kind):
         if kind == "set":
             # A buffer is disposable but has no structural key. Isolate the key
             # refusal from the independent disposal requirement of a rehash.
-            test.write_text(text.replace("HashSet<Resident>","HashSet<buffer<word>>")
+            test.write_text(text.replace("collection.Set<Resident>","collection.Set<buffer<word>>")
                             .replace(args,"<buffer<word>>"))
             unkeyed=sp.run([BIN/"vive","check",test],text=True,capture_output=True)
             assert unkeyed.returncode==1 and "does not satisfy the key bound" in unkeyed.stderr,unkeyed.stderr

@@ -11,6 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"hash-storage"))
 from client import CORE, prepare, prepare_owners
+from hash_backing import BACKING
 sys.path.insert(0,str(HERE.parent/"owned-vector"))
 from paired_lifecycle import ARMS, LAYOUTS, SIZES, build, check, measure, write_ratios
 
@@ -29,11 +30,8 @@ def source(tmp,kind):
     owned=payload=="owner"
     ty=("<word,"+payload+">") if family=="map" else "<"+payload+">"
     src=(prepare_owners if owned else prepare)(tmp,family)
-    values=dict(KIND=kind,TABLE=("HashMap" if family=="map" else "HashSet")+ty,
+    values=dict(KIND=kind,TABLE="collection."+family.title()+ty,
                 FILL="fill_owners" if owned else "put_range",CUT="cut_owners" if owned else "remove_range")
-    values.update({k:family+"_"+op+ty for k,op in
-                   (("INIT","init"),("CAP","capacity"),("LEN","len"),("RESERVE","reserve"),
-                    ("FIT","shrink_to_fit"),("SHRINK","shrink_to"))})
     text=(HERE/"lifecycle.vive.in").read_text()
     for k,v in values.items():text=text.replace("@"+k+"@",v)
     (tmp/"workload.vive").write_text(src.read_text()+"\n"+text)
@@ -41,9 +39,8 @@ def source(tmp,kind):
 
 
 def backings(kind,mode,arm):
-    stores=2 if arm=="vive" and kind.startswith("set_") else 1
-    if mode==1:
-        return (stores*2 if arm=="vive" else 1,0)
+    stores=BACKING[kind.split("_")[0]].allocations if arm=="vive" else 1
+    # Mode 1 starts empty. Only its reserve acquires backing.
     return (stores*(2 if mode in (2,3,4) else 1),0)
 
 

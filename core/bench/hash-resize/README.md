@@ -14,7 +14,22 @@ On the original candidate at `dc16e4c9`, GCC 13 and Clang 18 each passed the fol
 | Original owner releases | 1,681 | 2,922 |
 | Resize refusals | 104 | 124 |
 
-Run `python3 bench/hash-resize/check.py --sanitize` from `core/` for these cases. The timing driver separately compares construction, reservation, hashing, relocation, observation and destruction in complete lifetimes. [Timing driver](measure.py) · [Checked operations](lifecycle.vive.in)
+From `core/`, run the [resize histories](trace.vive.in) and verify the
+[timed clients](lifecycle.vive.in) in both link orders. Choose a fresh
+output directory for the second command.
+
+```sh
+python3 bench/hash-resize/check.py --sanitize
+python3 bench/hash-resize/measure.py --out /tmp/hash-resize
+```
+
+The clients use `std.map` and `std.set`. Starting empty acquires no
+backing. The first nonempty reservation acquires one map allocation
+or two set allocations. The [driver](measure.py) verifies allocation
+histories and digests before any timing. Add `--cpu N` to time
+construction, reservation, hashing, relocation, observation and destruction
+as a complete lifetime. For the checked word operations and their
+instruction bounds, see [map and set coverage](../../std/map.md#check-a-word-operation).
 
 ## Performance
 
