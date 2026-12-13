@@ -33,12 +33,19 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
+/-- Static bodies omit the sentinel expected by the declaration reader. -/
+private def localInBody (ts : Array Token) (i : Nat) :=
+  let line := ts[i]!.line
+  let first := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == line) 0
+  let last := Logical.Calls.through ts.size (fun j => ts[j]!.line == line) (i+1)
+  localLabel ((ts.extract first last).push (ts[i]!.toSite.token "<eof>")) (i-first)
+
 /-- Fields and qualified members follow their selector. A bare label
     precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
 def memberSite (ts : Array Token) (i : Nat) :=
   let after := i > 0 && (ts[i-1]!.text matches "." | "::")
   after || (ts[i+1]?.any (·.text == ":") &&
-    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")))
+    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody ts i)
 
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}

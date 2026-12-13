@@ -3198,6 +3198,15 @@ can continue a declaration on another physical line. Both branches of an inline
 conditional contribute their declarations. The rule excludes `_`,
 parameters and explicit locals in either spelling.
 
+A family argument, fragment syntax input or static binder can supply a
+declaration name before its type. With `key` bound to `score`,
+`let other key:u8` declares `other` and `score`. In
+`key:word := read(key:n)?`, the destination is `score` and the input
+label is `key`. The same rule applies to typed `using` bindings and
+indexed edit results such as `-> key:word?`. To declare the literal
+name `key`, give the template input a different name or discard an
+unused static column with `_`.
+
 A composed declaration such as `cell_{i}:word := i` makes
 its literal prefix `cell_` private. With `i = 0`, `{cell_}0` refers
 to that place. To expose names under a caller-chosen prefix, declare

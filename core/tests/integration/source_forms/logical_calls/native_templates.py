@@ -50,6 +50,28 @@ pub fn caller(val n:word) -> changed original result:word
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "needs an input for 'n'")
 
+    def test_typed_destinations_keep_call_labels(self):
+        fn = self.export("""fn read(item:u8):word => word(item) +% 1
+family Build(declare, item)
+  fn next(n:u8):word
+    declare unused item:u8
+    item = n
+    return read(item:item)?
+instantiate Build(let, stored)
+fragment Save(syntax item, n:u8)
+  item:word := read(item:n)?
+pub fn caller(item:u8) -> first second third:word
+  after := next(item)?
+  expand Save(total, item)
+  buffer:array<u8,2> := [17, 9]
+  static expand key in [chosen]
+    edit buffer[0] as entry -> key:word?
+      yield read(item:entry)?
+  return after, total, chosen
+""", [c.c_uint8])
+        self.assertEqual(observe(fn, 255), (256, 256, 18))
+        self.check_framed("sourceProgram")
+
     def test_fragment_private_labels(self):
         source = """fragment Count(place n, syntax target)
   again:

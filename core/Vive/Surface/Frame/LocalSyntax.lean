@@ -72,6 +72,29 @@ def localNames (key : Parse Token) : Parse (Token × List Token) := do
   while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
   return (first,rest.reverse)
 
+open scoped Vive.Surface.Pass.Recursion in
+private def groupLabel (i : Nat) : Parse Bool := do
+  repeat
+    discard <| localNames Surface.take
+    if (← get).pos == i+1 then return true
+    discard localAnnotation
+    unless ← Surface.accept "," do return false
+  return false
+
+/-- A colon can type an initializer or the final name of a declaration group.
+    Read the groups before substituting names so an operand label in the
+    same row keeps its literal spelling. -/
+def localLabel (ts : Array Token) (i : Nat) (keyword : String → String := id) : Bool := Id.run do
+  let head := Logical.Calls.inlineStart ts 0 (ts.size-1)
+  let start ← match keyword ts[head]!.text with
+    | "let" => pure (head+1)
+    | "edit" =>
+      let some arrow := (ts.extract head i).findIdx? (·.text == "->") | return false
+      pure (head+arrow+1)
+    | "using" => return i == Logical.Layout.Line.usingName ts head
+    | _ => return (Logical.typedInitializer? ts i).isSome
+  return groupLabel i {path := "",tokens := ts,pos := start} matches .ok true _
+
 /-- Names sharing an annotation copy a single initializer. An
     unannotated tuple uses the ordered operands of its own head. -/
 def matchDestination : Parse (Token × List Token × Option String × Bool) := do

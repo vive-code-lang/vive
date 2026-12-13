@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
+import Vive.Surface.Frame.LocalSyntax
 
 namespace Vive.Surface.Frame
 
@@ -39,13 +40,23 @@ def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure || q
 @[inline] def Qualifier.replaced (q : Qualifier) (value : String) :=
   if q == .attached && procedureHead value then .procedure else q
 
+private def localAt (env : Bindings) (source : String) (remaining : Nat) : Bool := Id.run do
+  let pos := ⟨source.utf8ByteSize - remaining⟩
+  if source.get (source.prev pos) == '(' then return false
+  let .ok ts := lex "" source 1 | return false
+  let ts := rowTemplate ts
+  let column := (source.extract 0 pos).length + 1
+  return (ts.findIdx? (·.column == column)).any fun i =>
+    localLabel ts i fun k => (env[k]? <|> env[Family.unbraced k]?).getD k
+
 /-- Bare members and call labels are literal. A colon can also introduce the type
     of a private local. Preserve its identity and let the operand reader
     recover its authored spelling when the colon names an argument. -/
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
-    (locals : Option LocalRow) (remaining : Nat) :=
+    (locals : Option LocalRow) (remaining : Nat) (source : String) :=
   env[name]?.filter fun _ =>
-    (q != .dot && q != .code && (q.headerName || !label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
+    (q != .dot && q != .code && (q.headerName || !label () ||
+      (locals.bind (·.keys[name]?)).any (·.declared) || localAt env source remaining)) ||
       locals.any (·.supplied remaining)
 
 /-- A discarded column still occupies its position in the selected row. -/
@@ -111,7 +122,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
     let stop := nameEnd s j
     let name := s.extract i stop
     if (name == "b" || name == "be") && s.get stop == '"' then {stop}
-    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx)).map (fun v => (name.length,v))⟩
+    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx) s).map (fun v => (name.length,v))⟩
   else if c.isDigit then {stop := nameEnd s j}
   else if c == '{' then
     let stop := nameEnd s j
