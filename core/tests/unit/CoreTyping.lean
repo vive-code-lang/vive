@@ -19,6 +19,14 @@ private def embeddedImport : Result Bool := do
 
 #guard embeddedImport.toOption == some true
 
+private def closingFragment : Result Bool := do
+  let defs ← Vive.Surface.Frame.declarationFamilies "provider" "pub fragment Answer x\n  return x\n"
+  let text := "pub fn run():word\n  /*\n*/expand Answer 7\n"
+  let some body ← Vive.Surface.Frame.expandFamilies "client" text defs | return false
+  return (Vive.Compiler.fromSource body.source).isOk
+
+#guard closingFragment.toOption == some true
+
 /-- A forged restoration freed the materialized region before the read.
     Both operands were live, so occupancy alone admitted this program. -/
 private def forgedRestoration : Bool := Id.run do

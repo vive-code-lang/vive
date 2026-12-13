@@ -22,15 +22,16 @@ def Collected (path source : String) (out : DeclarationFamilies) :=
   ∃ lines entries last, Document path source lines entries last ∧ last.families = out
 
 theorem Document.run (h : Document path source lines entries last) : declarationFamilies path source = .ok last.families := by
-  change Vive.Surface.Frame.Collection.run path (templateRows source).1 (templateMask (templateRows source)) {} = _
-  rw [rows_iff.mpr h.input]
+  change Vive.Surface.Frame.Collection.run path (templateRows source) (templateMask (templateRows source)) {} = _
+  have same := rows_iff.mpr h.input
+  subst lines
   exact h.walk.read (Nat.le_of_eq h.eof.symm) (fun _ => template_mask)
 
 theorem collected_iff : declarationFamilies path source = .ok fs ↔ Collected path source fs := by
   constructor
   · intro read
     have mask : Mask (templateMask (templateRows source)) (Protected source) := fun _ => template_mask
-    have bound : ({} : State).pos ≤ (templateRows source).1.size := Nat.zero_le _
+    have bound : ({} : State).pos ≤ (templateRows source).size := Nat.zero_le _
     obtain ⟨es,last,h,stop,eq⟩ := (run_iff mask bound).mp read
     exact ⟨_,es,last,⟨rows_iff.mp rfl,h,stop⟩,eq⟩
   · rintro ⟨_,_,_,doc,rfl⟩; exact doc.run

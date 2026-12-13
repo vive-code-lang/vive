@@ -22,11 +22,9 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
-  let hidden := Source.Comments.hidden expanded.source
   let mut next := p
   for i in [:lines.size] do
     let row := lines[i]!
-    if hidden.contains (i+1) then continue
     let (region,header) := next.region.advance row.toSubstring
     next := {next with region}
     if !header then continue
@@ -128,7 +126,7 @@ def fragmentScope (codes : Codes) (source : Expansion) : Codes :=
     body at its authored site. Generated members identify their invocation. -/
 def contribution (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (row : ExpandedRow) (body : List ExpandedRow) : Except String (Array ExpandedRow) := do
-  let prepared : FamilyPass.Prepared := ⟨families,{},false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
+  let prepared : FamilyPass.Prepared := ⟨families,false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared | return #[row]
   let lines := (source.source.splitOn "\n").toArray
   let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1) #[]).mapError

@@ -116,8 +116,6 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   rw [Std.Range.forIn_eq_forIn_range'] at loop
   apply forIn_inv loop (fun s => Books s.groups) old
   intro i _ next s inv step
-  split at step
-  · cases step; exact inv
   simp only [pure_bind] at step
   split at step
   · cases step; exact inv

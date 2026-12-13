@@ -109,9 +109,9 @@ def prepare (path source : String) (imports : TemplateScope)
     (codes : Codes := {}) : Except String Prepared := do
   let input := Source.Comments.templateRows source
   let masked := Source.Comments.templateMask input
-  let families ← Collection.scope path input.1 masked imports
-  let out ← run path input.1 masked families {books := {groups := codes}}
-  return ⟨families,input.2,out.expanded,out.output.rows,out.collections path⟩
+  let families ← Collection.scope path input masked imports
+  let out ← run path input masked families {books := {groups := codes}}
+  return ⟨families,out.expanded,out.output.rows,out.collections path⟩
 
 end FamilyPass
 end Vive.Surface.Frame

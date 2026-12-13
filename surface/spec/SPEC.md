@@ -2614,7 +2614,7 @@ generated procedures and expanded fragments.
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
 
-Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Region.lean)
+Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. An `expand` after `*/` still runs at its written indentation. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Effect.lean)
 
 For an indented declaration template, the first content row determines the indentation. A left-margin `#` or `//` comment between indented members belongs to the template. A trailing comment before the next module-level declaration retains its original site. [Template extent](../../proofs/lean/ViveProofs/Parser/Family/Block/Read.lean)
 

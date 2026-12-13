@@ -4,7 +4,7 @@ import ViveProofs.Text.Split
 
 /-! The collection and expansion passes receive one common view.
     Every line in it has the original scalar width and ordinal.
-    The accompanying mask gives the starts inside multiline comments. -/
+    The mask keeps catalog members literal during expansion. -/
 namespace ViveProofs.CoreSyntax.Comments
 open Vive.Source.Comments (templateRows)
 open Text (Delimited splitOn_iff)
@@ -12,7 +12,7 @@ open Text (Delimited splitOn_iff)
 def Input (source : String) (lines : Array String) :=
   ∃ spans visible, Inventory source spans ∧ Render 0 spans source.toList visible ∧ Delimited '\n' visible lines.toList
 
-theorem rows_iff : (templateRows source).1 = rows ↔ Input source rows := by
+theorem rows_iff : templateRows source = rows ↔ Input source rows := by
   let visible := (Vive.Source.Comments.inspect source).render source
   change (visible.splitOn "\n").toArray = rows ↔ _
   constructor
@@ -23,13 +23,11 @@ theorem rows_iff : (templateRows source).1 = rows ↔ Input source rows := by
     rw [eq]
     exact congrArg List.toArray ((splitOn_iff (String.mk shown) '\n').mpr lines)
 
-theorem hidden_rows : (templateRows source).2.contains i ↔ Masked source i := hidden_iff _
-
 def Protected (source : String) (i : Nat) :=
-  Masked source i ∨ (Vive.Source.Catalog.literalRows (templateRows source).1 id (templateRows source).2).contains i
+  i ∈ Vive.Source.Catalog.literalRows (templateRows source) id
 
 theorem template_mask : (Vive.Source.Comments.templateMask (templateRows source)).contains i ↔ Protected source i := by
-  simp only [Vive.Source.Comments.templateMask,Std.HashSet.contains_insertMany_list,Bool.or_eq_true,hidden_rows,Protected]
+  simp [Vive.Source.Comments.templateMask,Protected]
 
 private def widths (start : Nat) : List Bool → List Nat
   | [] => [start]
@@ -63,7 +61,7 @@ theorem Input.widths (h : Input source rows) :
   rfl
 
 theorem widths_agree (source : String) :
-    (templateRows source).1.toList.map String.length = (source.splitOn "\n").map String.length :=
+    (templateRows source).toList.map String.length = (source.splitOn "\n").map String.length :=
   (rows_iff.mp rfl).widths
 
 end ViveProofs.CoreSyntax.Comments

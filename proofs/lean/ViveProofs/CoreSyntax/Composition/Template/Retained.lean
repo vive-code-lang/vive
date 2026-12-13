@@ -26,7 +26,7 @@ structure Retained (sg cg : Rules) (trees : List Tree) (root : Nat) (name : Stri
   written : leaves trees = leaves (trees.take root) ++ (rs ++ leaves (trees.drop (root+rs.length)))
 
 theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pass.Document path text deps prepared src es last)
-    (roots : Roots path text prepared trees) (hit : es[k]? = some e) (select : e.cause = .selection b)
+    (roots : Roots path prepared trees) (hit : es[k]? = some e) (select : e.cause = .selection b)
     (part : (parts b)[i]? = some p) (label : rule p = some name) (live : j < b.family.rows.size) :
     Retained sg cg trees (first es b k j i) name p b (interval e b j i p) := by
   have ev := List.mem_of_getElem? hit
@@ -90,7 +90,7 @@ theorem Emitted.ordinary (h : Emitted path deps prep trees out) (plain : Ordinar
 
 theorem Verified.expansion (h : Verified sg cg path text) (output : Vive.Source.expandFrame (some path) text deps = .ok (some out)) :
     ∃ prepared src es last trees, Parser.Family.Pass.Document path text deps prepared src es last ∧
-      Roots path text prepared trees ∧ Emitted path deps prepared trees out ∧
+      Roots path prepared trees ∧ Emitted path deps prepared trees out ∧
       ∀ (k j i : Nat) e b p name, es[k]? = some e → e.cause = .selection b → (parts b)[i]? = some p →
         rule p = some name → j < b.family.rows.size →
         Retained sg cg trees (first es b k j i) name p b (interval e b j i p) := by

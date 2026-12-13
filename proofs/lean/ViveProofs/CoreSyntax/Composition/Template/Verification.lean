@@ -33,12 +33,12 @@ instance : Decidable (Trigger src hidden i) := by unfold Trigger; infer_instance
 
 def Verified (sg cg : Rules) (path text : String) :=
   let input := templateRows text
-  ∀ i ∈ List.range input.1.size, Trigger input.1 (templateMask input) i → Matched sg cg path input.1 i
+  ∀ i ∈ List.range input.size, Trigger input (templateMask input) i → Matched sg cg path input i
 
 def verified (c : Closed sg) (cg path text) : Decidable (Verified sg cg path text) :=
-  letI : DecidablePred (Matched sg cg path (templateRows text).1) := matched c cg path _
-  inferInstanceAs (Decidable (∀ i ∈ List.range (templateRows text).1.size, Trigger (templateRows text).1 (templateMask (templateRows text)) i →
-    Matched sg cg path (templateRows text).1 i))
+  letI : DecidablePred (Matched sg cg path (templateRows text)) := matched c cg path _
+  inferInstanceAs (Decidable (∀ i ∈ List.range (templateRows text).size, Trigger (templateRows text) (templateMask (templateRows text)) i →
+    Matched sg cg path (templateRows text) i))
 
 private theorem selected (h : Parser.Family.Pass.Step path src mask fs s e t) (pick : e.cause = .selection b) :
     Parser.Family.Pass.route mask src e.first = .selection := by cases h <;> cases pick; assumption
@@ -53,7 +53,8 @@ theorem Verified.event (ok : Verified sg cg path text) (doc : Parser.Family.Pass
   obtain ⟨read,_,_,_,emit_,_,closed⟩ := doc.copied member_ pick
   unfold Verified at ok
   dsimp only at ok
-  rw [Comments.rows_iff.mpr doc.input] at ok
+  have same := Comments.rows_iff.mpr doc.input
+  subst src
   obtain ⟨good,checked⟩ := ok e.first (List.mem_range.mpr live) t b ((Parser.Family.Block.read_iff live).mpr read) storage
   refine ⟨good,?_⟩
   rintro ⟨p,i⟩ mem

@@ -19,7 +19,7 @@ namespace Scope
 
 def Own (src : String) := ∃ lines row, Input src lines ∧ row ∈ lines ∧ Directive.Defines row
 
-private theorem own_iff : (templateRows src).1.any (fun line => defines line.toSubstring) ↔ Own src := by
+private theorem own_iff : (templateRows src).any (fun line => defines line.toSubstring) ↔ Own src := by
   simp only [Own,←rows_iff,Array.any_eq_true,Directive.defines_row]
   simp [Array.mem_iff_getElem]
   constructor
@@ -33,7 +33,7 @@ theorem own_of_origin (h : Origin file src key d) : Own src := by
   exact ⟨lines,_,input,Array.getElem_mem pub.live,tag⟩
 
 def prepare (file src : String) (imports : TemplateScope) :=
-  Vive.Surface.Frame.Collection.scope file (templateRows src).1 (templateMask (templateRows src)) imports
+  Vive.Surface.Frame.Collection.scope file (templateRows src) (templateMask (templateRows src)) imports
 
 inductive Layers (file src : String) (imports : TemplateScope) : TemplateScope → Prop
   | imported (no : ¬Own src) : Layers file src imports imports

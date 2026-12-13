@@ -109,11 +109,10 @@ def read (path source : String) : Except String String :=
   | none => .ok (s.render source)
 
 def templateRows (source : String) :=
-  let input := inspect source
-  (((input.render source).splitOn "\n").toArray,input.hidden)
+  (((inspect source).render source).splitOn "\n").toArray
 
-def templateMask (input : Array String × Std.HashSet Nat) :=
-  input.2.insertMany (Catalog.literalRows input.1 id input.2)
+def templateMask (rows : Array String) : Std.HashSet Nat :=
+  .ofList (Catalog.literalRows rows id)
 
 end Comments
 

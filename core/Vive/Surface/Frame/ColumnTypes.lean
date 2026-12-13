@@ -55,13 +55,11 @@ def annotate (types : ColumnTypes) (body : Array Line) : Array Line :=
     once per file, on demand for the first abbreviated schema. -/
 def index (lines : Array String) : Thunk (Std.HashMap Nat ColumnTypes) :=
   Thunk.mk fun _ => Id.run do
-    let hidden := Source.Comments.hidden (String.intercalate "\n" lines.toList)
     let mut types : ColumnTypes := {}
     let mut sites : Std.HashMap Nat ColumnTypes := {}
     let mut region := Source.Rows.Section.declarations
     for i in [:lines.size] do
       let row := lines[i]!.toSubstring
-      if hidden.contains (i+1) then continue
       let (next,header) := region.advance row
       region := next
       if !header then continue

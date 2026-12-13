@@ -182,49 +182,49 @@ termination_by sizeOf ts
 theorem Ordinary.blocks (h : Ordinary ts) : blocks p ts = none := by
   simp [Fragment.blocks,skipped ts h]
 
-private theorem Roots.issue (roots : Roots path src p ts) (input : Pass.Record path src deps p codes) :
+private theorem Roots.issue (roots : Roots path p ts) :
     readBlocks path p = .ok (extend (initial p) ts,blocks p ts) := by
   unfold readBlocks blocks
   dsimp only [interested]
   split
-  · have step := Series.blocks roots (mask input) [] (initial p) none
+  · have step := Series.blocks roots (mask p) [] (initial p) none
     rw [List.append_nil,done] at step
     simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
   · rename_i no
     change ¬interested p at no
-    obtain ⟨_,plain,copy⟩ := idle (path:=path) (src:=src) no
+    obtain ⟨_,plain,copy⟩ := idle (path:=path) no
     rw [Series.unique roots plain,copy]
 
-private theorem Interrupted.issue (issue : Interrupted path src p msg) (input : Pass.Record path src deps p codes) :
+private theorem Interrupted.issue (issue : Interrupted path p msg) :
     readBlocks path p = .error msg := by
   unfold readBlocks
   dsimp only
   split
-  · have step := Failure.blocks issue (mask input) (b:=initial p) (out:=none)
+  · have step := Failure.blocks issue (mask p) (b:=initial p) (out:=none)
     simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
   · rename_i no
     change ¬interested p at no
-    obtain ⟨_,plain,_⟩ := idle (path:=path) (src:=src) no
-    have step := Series.blocks plain (mask input) [] (initial p) none
-    rw [List.append_nil,done,Failure.blocks issue (mask input)] at step
+    obtain ⟨_,plain,_⟩ := idle (path:=path) no
+    have step := Series.blocks plain (mask p) [] (initial p) none
+    rw [List.append_nil,done,Failure.blocks issue (mask p)] at step
     cases step
 
-theorem read_iff (h : Pass.Record path src deps p codes) :
-    readBlocks path p = .ok pair ↔ ∃ ts, Roots path src p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
+theorem read_iff :
+    readBlocks path p = .ok pair ↔ ∃ ts, Roots path p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected src p) 1 p.rows.toList with ⟨ts,roots⟩ | ⟨_,bad⟩
-    · exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (Roots.issue roots h))⟩
-    · rw [Interrupted.issue bad h] at hit; cases hit
-  · rintro ⟨_,roots,rfl⟩; exact roots.issue h
+    rcases seriesOutcome path p (Protected p) 1 p.rows.toList with ⟨ts,roots⟩ | ⟨_,bad⟩
+    · exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (Roots.issue roots))⟩
+    · rw [Interrupted.issue bad] at hit; cases hit
+  · rintro ⟨_,roots,rfl⟩; exact roots.issue
 
-theorem read_failed (h : Pass.Record path src deps p codes) :
-    readBlocks path p = .error msg ↔ Interrupted path src p msg := by
+theorem read_failed :
+    readBlocks path p = .error msg ↔ Interrupted path p msg := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected src p) 1 p.rows.toList with ⟨_,roots⟩ | ⟨_,bad⟩
-    · rw [Roots.issue roots h] at hit; cases hit
-    · rw [Interrupted.issue bad h] at hit; cases hit; exact bad
-  · exact fun issue => issue.issue h
+    rcases seriesOutcome path p (Protected p) 1 p.rows.toList with ⟨_,roots⟩ | ⟨_,bad⟩
+    · rw [Roots.issue roots] at hit; cases hit
+    · rw [Interrupted.issue bad] at hit; cases hit; exact bad
+  · exact fun issue => issue.issue
 
 end ViveProofs.Parser.Family.Fragment

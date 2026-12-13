@@ -19,9 +19,8 @@ private structure FamilyRange where
   name? : Option String := none
 
 private def familyRanges (path src : String) : Except String (Array FamilyRange) := do
-  let input := Source.Comments.templateRows src
-  let lines := input.1
-  let hidden := Source.Comments.templateMask input
+  let lines := Source.Comments.templateRows src
+  let hidden := Source.Comments.templateMask lines
   let mut out := #[]
   if lines.any (fun l => Frame.FamilyDirective.defines l.toSubstring) then
     for (name,f) in ← Frame.Collection.run path lines hidden do

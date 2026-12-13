@@ -97,12 +97,10 @@ inductive Catalog.Position where
 
 /-- Keep ordinary catalog members literal during template processing.
     The data of a static projection is handled by its own selector. -/
-@[specialize] def Catalog.literalRows (lines : Array α) (text : α → String)
-    (hidden : Std.HashSet Nat) : List Nat := Id.run do
+@[specialize] def Catalog.literalRows (lines : Array α) (text : α → String) : List Nat := Id.run do
   let mut body : Option Catalog := none
   let mut members := []
   for h : i in [:lines.size] do
-    if hidden.contains (i+1) then continue
     let row := (text lines[i]).toSubstring
     match Catalog.position body row with
     | .member => members := (i+1) :: members

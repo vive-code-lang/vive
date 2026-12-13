@@ -5,7 +5,6 @@ namespace Vive.Surface.Frame.FamilyPass
 
 structure Prepared where
   families : TemplateScope
-  hidden : Std.HashSet Nat
   expanded : Bool
   rows : Array ExpandedRow
   books : DeclarationFamily.BookSource

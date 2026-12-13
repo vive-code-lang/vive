@@ -23,7 +23,7 @@ def readLines (file : Option String) (lines : Array String) (first : Nat) : Exce
   return {exported,header := ⟨first,["static","table",name.text],file,1⟩,body := rows}
 
 def read (file : Option String) (text : String) (first : Nat) :=
-  readLines file (Source.Comments.templateRows text).1 first
+  readLines file (Source.Comments.templateRows text) first
 
 def capture (path : String) (lines : Array String) (i : Nat) : Except String Source.Declaration :=
   let stop := FamilyBody.next lines (fun row => Source.Rows.topLevel row.toSubstring) (i+1)

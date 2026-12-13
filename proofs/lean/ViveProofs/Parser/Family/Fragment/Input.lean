@@ -4,34 +4,21 @@ import ViveProofs.Parser.Family.Pass.Document
 import ViveProofs.Parser.Family.Fragment.Packing
 
 /-! The shortcut for a file with no fragment calls agrees with
-    traversing all its rows. The mask sees the emitted text
-    after a declaration expansion and the original input otherwise. -/
+    traversing all its rows. Only catalog members and literal
+    table cells are protected from fragment invocation. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
-open Vive.Surface.Frame.FamilyFragment (Active Batch commentMask hidden invokes tableMask)
+open Vive.Surface.Frame.FamilyFragment (Active Batch hidden invokes tableMask)
 
 namespace Fragment
 open Vive.Surface.Frame.FamilyPass (Prepared)
-open CoreSyntax.Comments (Masked)
 open Collection (Mask)
 
-def examined (source : String) (p : Prepared) := if p.expanded then joined p.rows.toList else source
+def Protected (p : Prepared) (i : Nat) := i ∈ tableMask p
 
-theorem comment_mask (h : Pass.Record path src imports p codes) : Mask (commentMask p) (Masked (examined src p)) := by
-  obtain ⟨_,_,_,doc⟩ := h
-  unfold commentMask examined
-  split
-  · rw [pack_eq]; exact fun _ => CoreSyntax.Comments.hidden_iff _
-  · rw [doc.hidden]; exact fun _ => CoreSyntax.Comments.hidden_rows
-
-def Protected (src : String) (p : Prepared) (i : Nat) :=
-  Masked (examined src p) i ∨ (tableMask p (commentMask p)).contains i
-
-theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Protected src p) := by
+theorem mask (p : Prepared) : Mask (hidden p) (Protected p) := by
   intro i
-  unfold hidden Protected
-  rw [←comment_mask h i]
-  simp only [Std.HashSet.contains_insertMany_list,Bool.or_eq_true]
+  simp [hidden,Protected]
 
 private theorem copies (ok : ∀ r ∈ rs, ¬Invokes r) :
     Series path fs m n rs (rs.map Tree.leaf) := by
@@ -51,16 +38,16 @@ private theorem copied (xs : List ExpandedRow) :
 
 def initial (p : Prepared) : Batch := ⟨p.expanded,#[]⟩
 
-def Roots (file src : String) (p : Prepared) :=
-  Series file p (Protected src p) 1 p.rows.toList
+def Roots (file : String) (p : Prepared) :=
+  Series file p (Protected p) 1 p.rows.toList
 
-def Interrupted (file src : String) (p : Prepared) :=
-  Failure file p (Protected src p) 1 p.rows.toList
+def Interrupted (file : String) (p : Prepared) :=
+  Failure file p (Protected p) 1 p.rows.toList
 
 def interested (p : Prepared) := p.rows.any invokes
 
 theorem idle (no : ¬interested p) :
-    ∃ ts, Roots path src p ts ∧ extend (initial p) ts = ⟨p.expanded,p.rows⟩ := by
+    ∃ ts, Roots path p ts ∧ extend (initial p) ts = ⟨p.expanded,p.rows⟩ := by
   have allRows : ∀ r ∈ p.rows.toList, ¬Invokes r := by
     intro r mem yes
     apply no

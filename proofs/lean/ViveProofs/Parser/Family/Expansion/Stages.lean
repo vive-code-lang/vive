@@ -20,7 +20,7 @@ namespace Expansion
 structure Trace (path src : String) (deps : TemplateScope) (p : Prepared) (ts : List Tree)
     (codes : Vive.Surface.Frame.Codes := {}) : Prop where
   declarations : Pass.Record path src deps p codes
-  fragments : Roots path src p ts
+  fragments : Roots path p ts
 
 theorem Trace.unique (h : Trace path src deps p ts codes) (k : Trace path src deps q us codes) : p = q ∧ ts = us := by
   have eq := Except.ok.inj ((Pass.prepare_iff.mpr h.declarations).symm.trans (Pass.prepare_iff.mpr k.declarations))
@@ -37,7 +37,7 @@ def result (path : String) (p : Prepared) (ts : List Tree) :
   else .ok none
 
 private theorem finish_eq (h : Trace path src deps p ts codes) : finish path p = result path p ts := by
-  have run := (Fragment.read_iff h.declarations).mpr ⟨ts,h.fragments,rfl⟩
+  have run := Fragment.read_iff.mpr ⟨ts,h.fragments,rfl⟩
   unfold finish result
   simp only [Fragment.extend, Fragment.initial, Array.empty_append] at run
   rw [run]
@@ -90,7 +90,7 @@ theorem stages_iff : expandFamilies path src deps codes = .ok out ↔
     obtain ⟨p,pre,end_⟩ := bind_ok h
     have first := Pass.prepare_iff.mp pre
     obtain ⟨_,collected,_⟩ := bind_ok end_
-    obtain ⟨ts,roots,_⟩ := (Fragment.read_iff first).mp collected
+    obtain ⟨ts,roots,_⟩ := Fragment.read_iff.mp collected
     have t : Trace path src deps p ts codes := ⟨first,roots⟩
     exact ⟨p,ts,t,t.run.symm.trans h⟩
   · rintro ⟨_,_,t,done⟩; exact t.run.trans done
@@ -98,7 +98,7 @@ theorem stages_iff : expandFamilies path src deps codes = .ok out ↔
 def Failure (path text : String) (deps : TemplateScope) (msg : String)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Pass.Refusal path text deps msg codes ∨
-    (∃ p, Pass.Record path text deps p codes ∧ Fragment.Interrupted path text p msg) ∨
+    (∃ p, Pass.Record path text deps p codes ∧ Fragment.Interrupted path p msg) ∨
     ∃ p ts, Trace path text deps p ts codes ∧ result path p ts = .error msg
 
 theorem failure_iff : expandFamilies path text deps codes = .error msg ↔ Failure path text deps msg codes := by
@@ -108,24 +108,24 @@ theorem failure_iff : expandFamilies path text deps codes = .error msg ↔ Failu
   · rintro ⟨p,pre,end_⟩
     have h := Pass.prepare_iff.mp pre
     rcases Pass.bind_failed.mp end_ with rejected|⟨_,ok,_⟩
-    · exact .inl ⟨p,h,(Fragment.read_failed h).mp rejected⟩
-    · obtain ⟨ts,roots,_⟩ := (Fragment.read_iff h).mp ok
+    · exact .inl ⟨p,h,Fragment.read_failed.mp rejected⟩
+    · obtain ⟨ts,roots,_⟩ := Fragment.read_iff.mp ok
       have t : Trace path text deps p ts codes := ⟨h,roots⟩
       exact .inr ⟨p,ts,t,(finish_eq t).symm.trans end_⟩
   · rintro (⟨p,h,err⟩ | ⟨p,_,t,err⟩)
-    · exact ⟨p,Pass.prepare_iff.mpr h,Pass.bind_failed.mpr (.inl ((Fragment.read_failed h).mpr err))⟩
+    · exact ⟨p,Pass.prepare_iff.mpr h,Pass.bind_failed.mpr (.inl (Fragment.read_failed.mpr err))⟩
     · exact ⟨p,Pass.prepare_iff.mpr t.declarations,(finish_eq t).trans err⟩
 
-def Changed (src : String) (p : Prepared) :=
-  p.expanded ∨ Fragment.Triggered (Fragment.Protected src p) 1 p.rows.toList
+def Changed (p : Prepared) :=
+  p.expanded ∨ Fragment.Triggered (Fragment.Protected p) 1 p.rows.toList
 
 private theorem changed (h : Trace path src deps p ts codes) :
-    (p.expanded || ts.any Tree.changed) = true ↔ Changed src p := by
+    (p.expanded || ts.any Tree.changed) = true ↔ Changed p := by
   rw [Bool.or_eq_true,Fragment.Series.changed h.fragments]; rfl
 
 def Generated (path src : String) (deps : TemplateScope) (rows : List ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
-  ∃ p ts, Trace path src deps p ts codes ∧ Changed src p ∧ ∃ order,
+  ∃ p ts, Trace path src deps p ts codes ∧ Changed p ∧ ∃ order,
     place path (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧ (render (leaves ts).toArray order).toList = rows
 
 theorem generated_iff : expandFamilies path src deps codes = .ok (some out) ↔
@@ -145,7 +145,7 @@ theorem generated_iff : expandFamilies path src deps codes = .ok (some out) ↔
     rfl
 
 def Plain (path src : String) (deps : TemplateScope)
-    (codes : Vive.Surface.Frame.Codes := {}) := ∃ p ts, Trace path src deps p ts codes ∧ ¬Changed src p
+    (codes : Vive.Surface.Frame.Codes := {}) := ∃ p ts, Trace path src deps p ts codes ∧ ¬Changed p
 
 theorem plain_iff : expandFamilies path src deps codes = .ok none ↔ Plain path src deps codes := by
   rw [stages_iff]

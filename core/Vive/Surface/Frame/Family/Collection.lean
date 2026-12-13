@@ -184,6 +184,6 @@ end Collection
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
   let input := Source.Comments.templateRows source
-  Collection.run path input.1 (Source.Comments.templateMask input)
+  Collection.run path input (Source.Comments.templateMask input)
 
 end Vive.Surface.Frame

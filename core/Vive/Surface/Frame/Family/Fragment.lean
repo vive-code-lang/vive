@@ -19,12 +19,6 @@ abbrev Pending := ExpandedRow × Active
 
 def invokes (row : ExpandedRow) := FamilyDirective.invokes row.text.toSubstring
 
-/-- Declaration expansion can change physical line numbers. In
-    that case the next pass masks the emitted text and uses each
-    row's origin for error reporting. -/
-def commentMask (p : FamilyPass.Prepared) :=
-  if p.expanded then Source.Comments.hidden (Expansion.pack p.rows).source else p.hidden
-
 def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 
 def locate (path : String) (r : ExpandedRow) :=
@@ -251,20 +245,17 @@ partial_fixpoint
 end Body
 
 /-- Code members and literal table cells can spell fragment keywords. -/
-def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
+def tableMask (p : FamilyPass.Prepared) : List Nat := Id.run do
   let mut inside := false
-  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text comments
+  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text
   for h : i in [:p.rows.size] do
-    if comments.contains (i+1) then continue
     let r := p.rows[i]
     if Source.staticTable r.text.toSubstring then inside := true
     else if inside && Source.Rows.topLevel r.text.toSubstring then inside := false
     else if inside && invokes r then rows := (i+1)::rows
   return rows
 
-def hidden (p : FamilyPass.Prepared) :=
-  let comments := commentMask p
-  comments.insertMany (tableMask p comments)
+def hidden (p : FamilyPass.Prepared) : Std.HashSet Nat := .ofList (tableMask p)
 
 namespace Body
 

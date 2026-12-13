@@ -100,7 +100,7 @@ def Refusal (path text : String) (deps : TemplateScope) (msg : String)
 
 theorem refused_iff : prepare path text deps codes = .error msg ↔ Refusal path text deps msg codes := by
   have mask : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
-  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {groups := codes}} >>= _) =
+  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text) (templateMask (templateRows text)) fs {books := {groups := codes}} >>= _) =
     .error msg ↔ _
   simp [bind_failed,Refusal,Scope.layers_iff,failed_iff mask,←rows_iff,pure,Except.pure]
 
