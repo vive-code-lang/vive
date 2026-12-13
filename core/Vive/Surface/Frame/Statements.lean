@@ -356,6 +356,8 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
+  let calls := if sites.isEmpty then calls else
+    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.column)}
   Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
 
 end Logical

@@ -222,9 +222,9 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
 
 private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
-  let known := if policy matches .primitive then none else ctx.callable? target
+  let known := if policy matches .primitive then none else ctx.callable? target.text
   let (args, selections?) ← callArguments ctx site known
-  return ⟨policy, target, args, selections?⟩
+  return ⟨policy, target.text, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

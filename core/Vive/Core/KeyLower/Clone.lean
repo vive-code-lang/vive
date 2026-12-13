@@ -155,7 +155,8 @@ def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (own
             line.resolvedCall.map fun ts => ts.map (·.subst bindings)
           else none
         | _ => none
-      body := body.push {line with content, resolvedCall}
+      -- Reified calls already address concrete linked workers.
+      body := body.push {line with content, resolvedCall, issuedIn := none}
     visit rest locals labels body
   let (locals,labels,body) ← visit (← proc.reachable) (d.locals.map concrete) [] #[]
   return { d with

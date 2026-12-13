@@ -44,7 +44,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
   if contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
-  let token := {t with text := ← callTarget t.text}
+  let token := {t with text := ← callAt t}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
   return (← lookupCall token expression).map fun c => ⟨token, args, c⟩
@@ -101,7 +101,7 @@ def intrinsicReflection (t : Token) : Compile Bool :=
 
 def staticFloat (t : Token) : Compile Bool := do
   unless t.text == "static" do return false
-  unless (← callTarget t.text) == "static" do return false
+  unless (← callAt t) == "static" do return false
   intrinsicAvailable "static"
 
 def floatIntrinsic? (name : String) : Compile (Option Source.FloatIntrinsic) := do
@@ -114,7 +114,7 @@ def contextualFloat : Expr → Compile Bool
   | .call t ⟨args⟩ => do
     if ← staticFloat t then return true
     if (Source.FloatIntrinsic.ofName? t.text).isNone then return false
-    unless (← floatIntrinsic? (← callTarget t.text)).isSome do return false
+    unless (← floatIntrinsic? (← callAt t)).isSome do return false
     for arg in args do
       unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
     return true
@@ -240,7 +240,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       let #[_,a,b] := args | problem t "expected two conditional values"
       return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
-    let target ← callTarget t.text
+    let target ← callAt t
     if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty

@@ -16,7 +16,7 @@ private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) 
     if let some op := IEEE.Binary.ofSymbol? t.text then
       return op.apply p (← constantBits p x) (← constantBits p y)
   | .call t ⟨args⟩ =>
-    match ← floatIntrinsic? (← callTarget t.text), args with
+    match ← floatIntrinsic? (← callAt t), args with
     | some .sqrt, [x] => return IEEE.sqrt p (← constantBits p x)
     | some .fma, [x,y,z] => return IEEE.fma p (← constantBits p x) (← constantBits p y) (← constantBits p z)
     | _,_ => pure ()

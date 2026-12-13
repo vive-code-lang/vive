@@ -59,8 +59,10 @@ def sourceSlots (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : List
     qualified ++ d.sourceSlots.filter (fun x => (paths.lookup x.1).isNone)
 
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
+  let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,file) =>
+    lines.modify i fun l => {l with issuedIn := some file}
   {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := sourceSlots d p,
-   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
+   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body}
 
 def nominalHead : List String → Bool
   | "sealed" :: "mobile" :: kind :: _ | "sealed" :: kind :: _ => kind == "variant"

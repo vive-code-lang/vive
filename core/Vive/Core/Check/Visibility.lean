@@ -271,7 +271,7 @@ def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
   | none => ∃ args : List String, Vive.Core.nameArg call.target = Except.ok (name,args)
 
 theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
-    ∃ name callee, Spelling line call name ∧ scope.resolveCall d.layoutSite name = .ok callee := by
+    ∃ name callee, Spelling line call name ∧ scope.resolveAt d.layoutSite line.issuedIn name = .ok callee := by
   unfold prepareCall at prepared
   obtain ⟨target,args,edge⟩ := call
   obtain ⟨⟨name,types⟩,spelled,rest⟩ := Result.bind_ok prepared
@@ -295,18 +295,28 @@ open Admission Check.Elaboration
 
 theorem Admission.ScopeTrace.visible_callee (trace : ScopeTrace p concrete deps memo bound)
     (accepted : prepareCall bound.source bound.calls bound.methods caller frame b line pc call results = .ok out) :
-    ∃ n q, Spelling line call n ∧ bound.calls.resolveCall caller.layoutSite n = .ok q ∧
+    ∃ n q, Spelling line call n ∧ bound.calls.resolveAt caller.layoutSite line.issuedIn n = .ok q ∧
       (n ∈ publishedNames trace.workers bound.authored ∨
-       ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed caller.origin n q ∨
-       (ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed q.origin n q ∧
-        q.grants caller.layoutSite)) := by
+       match line.issuedIn with
+       | none =>
+         ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed caller.origin n q ∨
+         (ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed q.origin n q ∧
+          q.grants caller.layoutSite)
+       | some file =>
+         q.origin = file ∧ q.isPrivate ∧
+         (ProcedureScope.Visible trace.lowered.procs (headers deps) trace.localScope.installed file n q ∨
+          (q ∈ bound.calls.procs ∧ q.name = n ++ "@" ++ file))) := by
   obtain ⟨n,q,spec,chosen⟩ := call_callee accepted
   refine ⟨n,q,spec,chosen,?_⟩
   by_cases h : n ∈ publishedNames trace.workers bound.authored
   · exact Or.inl h
+  right
+  cases src : line.issuedIn <;> rw [src] at chosen
   · rcases ProcedureScope.resolveCall_source chosen with ordinary | ⟨fromOwner,permit⟩
-    · exact .inr (.inl ((trace.call_visible h).mp ordinary))
-    · exact .inr (.inr ⟨(trace.call_visible h).mp fromOwner,permit⟩)
+    · exact .inl ((trace.call_visible h).mp ordinary)
+    · exact .inr ⟨(trace.call_visible h).mp fromOwner,permit⟩
+  · obtain ⟨owner,priv,hit⟩ := ProcedureScope.resolveAt_private chosen
+    exact ⟨owner,priv,hit.imp_left (trace.call_visible h).mp⟩
 
 theorem check_scope (done : check p = .ok graph) :
     ∃ bound unit, bindBodies p false {} none = .ok bound ∧ Nonempty (ScopeTrace p false {} none bound) ∧

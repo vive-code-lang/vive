@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Lanes.Syntax
+import Vive.Source.Exports.Data
 import Vive.Source.Reachable
 import Vive.Source.Visibility
 import Vive.Source.Word
@@ -62,6 +63,8 @@ structure Callables where
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
   privateCalls : Std.HashMap String Callable := {}
+  definitions : Source.ExportIndex := {}
+  module? : Site → Option String := fun _ => none
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : String → String → Option String := fun _ _ => none
@@ -137,7 +140,7 @@ def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables ×
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with
   | none => some name
-  | some scope => scope.names[name]? <|> Source.Targets.bound? name <|>
+  | some scope => scope.names[name]? <|>
     if s.bindings.contains name then some name else none
 
 def missingImport? (s : Callables) (name : String) : Option String := do
@@ -147,7 +150,12 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
+def methodAt? (s : Callables) (file stem : String) : Option String := do
+  let scope ← s.definitions[file]?
+  return Source.Targets.bound (← scope.methods[stem]?)
+
 def find? (s : Callables) (name : String) : Option Callable :=
+  if let some id := Source.Targets.bound? name then s.privateCalls[id]? <|> s.shared[id]? else
   let own := s.own[name]?
   let shared := fun _ : Unit => (s.sharedName? name).bind fun key => s.shared[key]?
   match s.package with

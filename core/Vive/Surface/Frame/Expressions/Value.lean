@@ -181,7 +181,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let #[arg] := args | problem t "from_bits expects one word"
     let x ← if repr matches .fp .. then eval.wordInput arg else eval.word arg
     return ← fromRawBits t.toSite ty repr x dest expected
-  let t := {t with text := ← callTarget t.text}
+  let t := {t with text := ← callAt t}
   if args.isEmpty then
     let name := Source.Targets.name t.text
     if let some query := Source.LayoutQuery.fromCall? name then
@@ -271,7 +271,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       return dst
     return ← assignSlot t.toSite target x
   if let some result ← eval.application? e expected dest checked then return result
-  requireVisibleCall {t with text := ← callTarget t.text}
+  requireVisibleCall {t with text := ← callAt t}
   let call := {target := t, args, callee := Callable.valueFrame args.size}
   let results ← eval.callResults call (dest.map fun n => #[Destination.place n])
   return results[0]!

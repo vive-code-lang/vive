@@ -29,7 +29,7 @@ structure Line where
   tailCall : Bool := false
   /-- Preserve the input home of a key snapshot during worker rechecking. -/
   keySnapshot : Bool := false
-  /-- Original file of an ordinary authored header. -/
+  /-- Author of a declaration or of a private call in an expanded template. -/
   issuedIn : Option String := none
   deriving Repr, Inhabited
 

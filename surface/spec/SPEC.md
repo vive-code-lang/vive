@@ -2168,7 +2168,7 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
-identifies the template. A literal nested call uses the lexical
+identifies the template. A literal template or procedure call uses the lexical
 bindings of the defining file, including private helpers. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding that name preserves its origin. A literal in a default

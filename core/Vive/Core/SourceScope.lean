@@ -122,6 +122,19 @@ def ProcedureScope.resolveCall (scope : ProcedureScope) (site : LayoutSite) (nam
     | some q => .ok q
     | none => .error e
 
+/-- A private call in a template names one helper of the issuing file.
+    Imported private bodies already have stable linker identities. -/
+def ProcedureScope.resolveAt (s : ProcedureScope) (site : LayoutSite) (issuedIn : Option String)
+    (name : String) : Result Proc :=
+  match issuedIn with
+  | none => s.resolveCall site name
+  | some file =>
+    let owns := fun (q : Proc) => q.isPrivate && q.origin == file
+    let id := name ++ "@" ++ file
+    match (s.locals[(file,name)]?).filter owns <|> s.procs.find? (fun q => q.name == id && owns q) with
+    | some q => .ok q
+    | none => .error s!"unknown private procedure '{name}' in {file}"
+
 /-- A bare statement can spell a built-in operation and a private procedure.
     Only look for the latter when explaining a failed instruction. -/
 def Check.atStatement (scope : ProcedureScope) (origin : String) (line : Line) (r : Result α) : Result α :=

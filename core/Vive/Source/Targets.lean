@@ -7,9 +7,9 @@ namespace Vive.Source.Targets
 /-- An explicit receiver selection carries the site for diagnostics. -/
 abbrev Methods := Std.HashMap String (String × Line)
 
-/-- A resolved receiver call carries the worker directly through lowering.
+/-- A resolved call carries the worker directly through lowering.
     The marker cannot be written as a source identifier. -/
-def bound (target : String) := "#`method_" ++ target
+def bound (target : String) := "#`worker_" ++ target
 def bound? (n : String) := (n.dropPrefix? (bound "")).map Substring.toString
 
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
