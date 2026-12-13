@@ -2,7 +2,7 @@
 import Vive.Surface.Export.Sharing
 
 /-! A shared helper can be suppressed only when its first definition
-    in the same scope has identical header and instruction words.
+    in the same scope has identical printed header and instruction words.
     Every primary declaration retains its original array position. -/
 
 namespace ViveProofs.Surface.Emission
@@ -18,7 +18,7 @@ def Named (d : Declaration) (name : String) : Prop :=
   (d.procedure = none ∧ ∃ op, d.header.words = ["private", "ambient", "fn", name, "=", op])
 
 def Matches (seen : GeneratedHelpers) (scope : String) (d : Declaration) :=
-  ∃ name first, Named d name ∧ seen[(scope,name)]? = some first ∧ first.header.words = d.header.words ∧
+  ∃ name first, Named d name ∧ seen[(scope,name)]? = some first ∧ first.headerWords = d.headerWords ∧
     first.body.map (·.words) = d.body.map (·.words)
 
 def Preserved (m n : GeneratedHelpers) := ∀ (k : String × String) d, m[k]? = some d → n[k]? = some d
