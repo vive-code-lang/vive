@@ -5,6 +5,7 @@ import Vive.Source.PathLiteral
 import Vive.Std.Manifest
 import Vive.Identifier.Fresh
 import Vive.Surface.Export.Body
+import Vive.Surface.Export.Roles
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Token
@@ -39,6 +40,7 @@ def Document.line (d : Document) (text : String)
 /-- The unnamed result uses a compiler-only place in memory. Give it a
     fresh physical name in the header and every instruction of the text. -/
 private def resultName? (d : Declaration) : Option String := do
+  if let some (name,_) := d.sourceSlots.find? (·.2 == Frame.anonymousResult) then return name
   let proc ← d.procedure
   guard (proc.frame.ok.fields.contains Frame.anonymousResult)
   let locals := (leadingLocals d.body 0 []).1
@@ -84,7 +86,10 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
     -- The restored derive clause emits its own worker on the next read.
     if d.emptyValue?.isSome && d.procedure.isSome then continue
     let name := resultName? d
-    out := out.row (writeHeader name d)
+    if let some (groups,role) := roleHeader? d name out.lines then
+      for sig in groups do out := out.line sig
+      out := out.line role
+    else out := out.row (writeHeader name d)
     for ln in d.body do
       let words := ln.words
       let (mark,op) := Source.statement words

@@ -35,8 +35,7 @@ theorem numbered (key : row? (all text) line = some row) :
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
-  ordinary : ∀ row, row? (all snapshot.text) line = some row →
-    ¬h.declaration.physicalBody row ∧ h.declaration.words.head? ≠ some "extern"
+  ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
@@ -67,12 +66,12 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
   · rename_i decl found
     obtain ⟨sig,read,ok⟩ := bind_ok ok
     split at ok
+    · cases ok
+    rename_i ordinary
+    simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    split at ok
     · rename_i row before matched
-      split at ok
-      · cases ok
-      rename_i ordinary
-      simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
-      obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
       split at ok
       · cases ok
@@ -86,13 +85,8 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
-      have ordinaryAt : ∀ r, row? (all captured.text) line = some r →
-          ¬h.declaration.physicalBody r ∧ h.declaration.words.head? ≠ some "extern" := by
-        intro r index
-        cases Option.some.inj (indexed.symm.trans index)
-        exact ordinary
       have at_ : AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner :=
-        ⟨ordinaryAt,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
+        ⟨ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
           ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩

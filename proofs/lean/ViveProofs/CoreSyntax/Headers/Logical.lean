@@ -15,9 +15,10 @@ abbrev LogicalHeader := Vive.Surface.Frame.Logical.Header
 def Read (ctx : Context) (s : Scope) (r : Row) (h : LogicalHeader) :=
   ∃ ts, ctx.tokens r = .ok ts ∧ Vive.Source.Headers.checkLineHeader ctx.path ts = .ok () ∧
     let assembly := Vive.Source.Headers.assemblyPrefix ts
-    let inputs := if assembly then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else ts
+    let core := Vive.Source.Headers.coreBody? ts
+    let inputs := if assembly then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else core.elim ts (·.header ts)
     ∃ raw, Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures s.defaults s.qualifier = .ok raw ∧
-      (if assembly then Vive.Source.Headers.assemblyHeader inputs raw else pure raw) = .ok h
+      (if assembly then Vive.Source.Headers.assemblyHeader inputs raw else core.elim (pure raw) (·.bind raw)) = .ok h
 
 theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by
   simp [Context.header,Read,bind_iff,show ∀ u : Unit, u = () from fun _ => rfl]
@@ -34,8 +35,8 @@ def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   | .ok none =>
     ∃ raw name c, Read ctx s r raw ∧
       let h := renamed ctx s raw
-      Callable.ofProcedure h.declaration.header h.declaration.procedure.get! = .ok (name,c) ∧
-      t = {s with calls := s.calls.declare name c ctx.exportedOnly h.declaration.peer?} ∧
+      Callable.ofProcedure h.declaration.publicLabels.header h.declaration.publicLabels.procedure.get! = .ok (name,c) ∧
+      t = {s with physicalBody := h.instructions, calls := s.calls.declare name c ctx.exportedOnly h.declaration.peer?} ∧
       entry = if ctx.exportedOnly then .skip else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by

@@ -1446,13 +1446,14 @@ alternatives and rejects duplicates.
 
 Use `: Name` for the whole local signature, including the exits.
 Declare type parameters on the signature or on the procedure.
-For example, `signature Echo<T> x:T -> T` lets you write
-`fn echo cold: Echo = x`. The procedure inherits `<T>` and keeps
-its placement hint.
+For example, `signature Echo<T>(x:T):T` lets you write
+`fn echo cold:Echo => x`. The procedure inherits `<T>` and keeps
+its placement hint. To name the result, use
+`signature Echo<T>(x:T) -> payload:T`.
 
-If `private fn echo<T>(x:T) -> payload = x` reports a missing type
-for `payload`, write `-> payload:T` to name the result or `-> T`
-to leave it unnamed.
+[Core exports](spec/SPEC.md#s-export-001) preserve these labels.
+An emitted `= core(out)` names an anonymous result inside the
+instructions. With named outputs, `= core` needs no local alias.
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.

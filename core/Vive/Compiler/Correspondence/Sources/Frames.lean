@@ -159,8 +159,8 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
+  if h.instructions || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
-  if h.declaration.physicalBody row || h.declaration.words.head? == some "extern" then return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior

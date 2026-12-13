@@ -84,6 +84,8 @@ A source file or package can combine functions and physical procedures. Each has
 
 A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
+A role header ending in `= core` binds [Core instructions](../../core/spec/SPEC.md#vc-002) through the following `end`. When the signature declares an anonymous success result, write `= core(name)`. Only the instructions see this slot name.
+
 Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
 
 <!-- vive:check -->
@@ -6188,7 +6190,7 @@ output=$(mktemp -d)/reply.vive
 {"status":"ok","result":103}
 ```
 
-The forwarded call returns 103. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their `std.` names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
+The forwarded call returns 103. A public function or procedure with typed roles keeps the resolved input modes, group paths, defaults, loan origins and ordered results on both exits. The emitted header binds Core instructions directly. A shared source signature can thus be called by its original labels after import. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their `std.` names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
 
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
 

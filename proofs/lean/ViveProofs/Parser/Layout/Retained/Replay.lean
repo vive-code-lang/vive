@@ -18,7 +18,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
     (row : Row) (h : Header) (body : Frame.Body) : Prop where
   header : capturedText.headers[row.number]? = some h
   indexed : row? (all capturedText.text) row.number = some row
-  ordinary : ¬h.declaration.physicalBody row ∧ h.declaration.words.head? ≠ some "extern"
+  ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
   ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
@@ -34,7 +34,7 @@ theorem Captured.authored (capture : Captured capturedText file proc codes resol
   obtain ⟨row,_,key,number,_⟩ := at_.interval
   have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
   have body : s.body = owner.body := route.body
-  refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary row key,?_,?_,?_⟩
+  refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,?_,?_,?_⟩
   · rw [←exact_]; exact (numbered key).2
   · have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
     rw [←exact_,number,body,shapes]; exact at_.source

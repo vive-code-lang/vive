@@ -16,7 +16,7 @@ open Vive.Surface.Frame (TypeNames)
 open Vive.Core.Result (bind_ok)
 open Parser.Headers (Tokens Point Initial Keyword)
 
-open Vive.Source.Headers (assemblyHeader assemblyPrefix)
+open Vive.Source.Headers (assemblyHeader assemblyPrefix coreBody? CoreBody)
 
 theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts) x := by
   have first {t : Vive.Surface.Token} (hit : ts[0]? = some t) : (dimensionTokens env ts)[0]? = some t :=
@@ -29,8 +29,26 @@ theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts)
   rw [show j = 0 by omega,getElem!_def,at_]
   simp [word]
 
+private theorem core_initial (initial : Initial ts x) :
+    Initial ((coreBody? ts).elim ts (·.header ts)) x := by
+  cases coreBody? ts with
+  | none => exact initial
+  | some b =>
+    have kept {t : Vive.Surface.Token} {i : Nat} (hi : i < 2) (hit : ts[i]? = some t) :
+        (b.header ts)[i]? = some t := by
+      have full := (Array.getElem?_eq_some_iff.mp hit).1
+      have width := b.afterKeyword
+      have live : i < (ts.extract 0 b.first).size := by rw [Array.size_extract]; omega
+      simp only [CoreBody.header,Array.getElem?_push,Nat.ne_of_lt live,live,↓reduceIte]
+      simpa [Array.getElem?_extract,show i < min b.first ts.size by omega, full] using hit
+    rcases initial with ⟨hit,no⟩|⟨pub,hit⟩
+    · exact .inl ⟨kept (by omega) hit,no⟩
+    obtain ⟨t,prev,word⟩ := Option.map_eq_some.mp pub
+    exact .inr ⟨Option.map_eq_some.mpr ⟨t,kept (by omega) prev,word⟩,kept (by omega) hit⟩
+
 private theorem first (initial : Initial ts x) :
-    ∃ y, Initial (if assemblyPrefix ts then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else ts) y ∧
+    ∃ y, Initial (if assemblyPrefix ts then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size
+      else (coreBody? ts).elim ts (·.header ts)) y ∧
       y.toSite = x.toSite ∧ (Keyword y → Keyword x) := by
   by_cases asm : assemblyPrefix ts
   · rw [if_pos asm]
@@ -42,18 +60,38 @@ private theorem first (initial : Initial ts x) :
       simp [Array.getElem?_append,getElem!_pos ts 0 ok]
     · cases at_ : ts[0]? <;> simp_all [Parser.Headers.Direct.word]
   · rw [if_neg asm]
-    exact ⟨x,initial,rfl,id⟩
+    exact ⟨x,core_initial initial,rfl,id⟩
 
-private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h else pure h) = .ok raw)
+private theorem core_retained (bound : (b : CoreBody).bind h = .ok raw)
     (site : Point path file line text h.declaration.header) (has : h.declaration.procedure = some p) :
-    Point path file line text raw.declaration.header ∧ raw.declaration.procedure = some p := by
+    Point path file line text raw.declaration.header ∧ ∃ q, raw.declaration.procedure = some q := by
+  unfold CoreBody.bind at bound
+  dsimp only at bound
+  split at bound
+  · split at bound
+    · split at bound
+      · simp only [pure_bind] at bound
+        obtain ⟨name,_,done⟩ := bind_ok bound
+        cases done
+        exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.writeFrame,has]⟩
+      · cases bound
+    · split at bound
+      · cases bound
+      · cases bound; exact ⟨site,p,has⟩
+  · cases bound
+
+private theorem retained {flag : Bool} {core : Option CoreBody}
+    (wrap : (if flag then assemblyHeader ts h else core.elim (pure h) (·.bind h)) = .ok raw)
+    (site : Point path file line text h.declaration.header) (has : h.declaration.procedure = some p) :
+    Point path file line text raw.declaration.header ∧ ∃ q, raw.declaration.procedure = some q := by
   split at wrap
   · unfold assemblyHeader at wrap
     obtain ⟨_,_,ok⟩ := bind_ok wrap
     cases ok
-    exact ⟨⟨site.file,site.number,site.spelling⟩,has⟩
-  · cases wrap
-    exact ⟨site,has⟩
+    exact ⟨⟨site.file,site.number,site.spelling⟩,p,has⟩
+  · cases core with
+    | none => cases wrap; exact ⟨site,p,has⟩
+    | some b => exact core_retained wrap site has
 
 theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
@@ -69,7 +107,7 @@ theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toLis
     · exact Dimensions.initial before
   have origin := parsed.point scan one (fun x before => first (same x before))
   obtain ⟨p,has,_⟩ := parsed.procedure
-  obtain ⟨first,proc⟩ := retained wrap origin has
+  obtain ⟨first,_,proc⟩ := retained wrap origin has
   simp only [renamed,TypeNames.declaration,proc]
   split
   · exact first

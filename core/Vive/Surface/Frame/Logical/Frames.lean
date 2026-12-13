@@ -15,6 +15,7 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
+  instructions : Bool := false
   masked : Bool := false
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups

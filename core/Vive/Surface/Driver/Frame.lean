@@ -63,6 +63,7 @@ private def Physical.publishes (m : Physical) (name : String) :=
     declaration, while the tail target takes only the type parameters. -/
 private def Physical.forward (m : Physical) (target : Source.Declaration) (alias : String) (qualifier := "") :
     Except String Source.Declaration := do
+  let target := target.publicLabels
   let proc := target.procedure.get!
   let original ← Core.declaredProc proc.name
   let name ← (SourceSlots.identifier (Source.Targets.name alias)).mapError ("--export-name: " ++ ·)

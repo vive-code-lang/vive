@@ -51,8 +51,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated
     calls := (calls.withType d).withImplementation d
-    if let some p ← d.procedure? then
-      let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
+    let labels := d.publicLabels
+    if let some p ← labels.procedure? then
+      let (name,c) ← Surface.Frame.Callable.ofProcedure labels.header p
       calls := if d.emptyValue?.isSome then calls.hide name d.header else calls.declare name c exportedOnly d.peer?
     if exportedOnly then
       shapes ← Headers.importShape shapes d

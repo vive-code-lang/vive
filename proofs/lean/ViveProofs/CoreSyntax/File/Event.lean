@@ -20,8 +20,7 @@ def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
-  if h.declaration.isTypedAssembly || (Vive.Source.RowHead.begins r.slice ["implements"] &&
-      (Vive.Source.lineTokens r.slice)[2]? == some "in") then
+  if h.instructions then
     ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
   else if h.declaration.words.head? = some "extern" then
     ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}

@@ -90,7 +90,7 @@ relates these words to the Core directive and library readers.
 
 Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/LineLexer.lean).
 
-`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. The [operation table](#system-instructions) gives the arity of each System primitive.
+`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. `ROLE-HEADER` is a [function or procedure header with typed roles](../../surface/spec/SPEC.md#declare-inputs-and-the-two-exits). The [operation table](#system-instructions) gives the arity of each System primitive.
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
@@ -108,9 +108,10 @@ signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
 typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
-procedure = [ "pub" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
-            ( "in", signature-list | "(", { typed-slot-group }, ")" ),
-            "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ], NL, { line }, "end", NL ;
+procedure = ( raw-header | ROLE-HEADER, "=", "core", [ "(", NAME, ")" ] ), NL, { line }, "end", NL ;
+raw-header = [ "pub", [ "policy" ] ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
+             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
+             "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ] ;
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
@@ -504,6 +505,19 @@ caller's places for formal loan origins. The lowered call passes all
 physical places in frame order. Core checks each actual's type and
 authority, the two exit contexts and any live loans at the call.
 [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls)
+
+To implement the declared roles with Core instructions, append `= core`
+and end the instructions with `end`. For an anonymous success result,
+use `= core(name)` to name its slot inside the body. In this example,
+callers can pass the input by its label `result`. The success result
+has no label and occupies the second slot.
+
+```vive
+pub fn next(result:word):word = core(out)
+  add out result 1
+  return ok
+end
+```
 
 Surface lowers scoped disposal to ordinary `drop` instructions. Before
 entering a refusal handler it closes the scopes opened since registration
