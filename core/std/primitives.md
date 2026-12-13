@@ -531,10 +531,10 @@ Run `./dev check loops --match ieee_bits/order.py` from the repository root to
 build and test these comparisons. Use `--match ieee_bits` for the full
 [IEEE encoding suite](../tests/integration/ieee_bits/check.py).
 
-If either NaN should propagate, use `f32_bits_minimum(x y)?` or
-`f32_bits_maximum(x y)?` from [`ieee_bits`](ieee_bits.vive). Either NaN
+If either NaN should propagate, use `f32_bits_minimum(x, y)?` or
+`f32_bits_maximum(x, y)?` from [`ieee_bits`](ieee_bits.vive). Either NaN
 produces the canonical quiet NaN without raising floating-point exceptions.
-For a runtime choice use `f32_bits_extremum(x y minimum)?`. A nonzero
+For a runtime choice use `f32_bits_extremum(x, y, minimum)?`. A nonzero
 `minimum` selects the smaller value. All three forms order negative
 zero below positive zero. An ordinary tie keeps the entire right word.
 
@@ -553,13 +553,13 @@ that whole word unchanged. Use `0` to place NaNs first, or
 can tie a number. Keep the original value alongside the key if you
 need to recover its exact bits.
 
-For sorting, `key = f32_bits_sort_key(raw)?` gives each encoding a
+For sorting, `key := f32_bits_sort_key(raw)?` gives each encoding a
 distinct unsigned rank. Negative NaNs precede negative infinity,
 `-0` immediately precedes `+0`, and positive NaNs follow positive
 infinity. The order distinguishes NaN payloads. Use `f32_bits_lt`
 when a NaN must make the comparison false.
 
-After selecting a rank, use `raw = f32_bits_from_sort_key(key)?` or
+After selecting a rank, use `raw := f32_bits_from_sort_key(key)?` or
 `f64_bits_from_sort_key(key)?` to recover the original encoding. Both
 directions preserve every bit within the chosen width, including the
 sign of zero and the sign and payload of a NaN.
@@ -572,15 +572,15 @@ once and decode the winner at the end.
 
 <!-- vive:check -->
 ```vive
-imports std/ieee_order
+import std.ieee_order (FloatNumberKey, f32_bits_from_sort_key)
 
 instantiate FloatNumberKey rank u32 f32.inf.bits
 
-fn minimum values:u32[] -> bits:word
-  let best:u32 = 0
+pub fn minimum(values:u32[]):word
+  best:u32 := 0
   for x in values
     best = max(best, rank(x, u32.max)?)
-  if !best return f32.nan.bits
+  if best == 0 return f32.nan.bits
   return f32_bits_from_sort_key((best ^ u32.max).bits)?
 ```
 
@@ -651,9 +651,9 @@ same format parameters and rounding as `f32_bits_to_fp8_bits`.
 
 <!-- vive:check -->
 ```vive
-imports std/compact_float_bits
+import std.compact_float_bits (NarrowFP8Row)
 
-fn narrow_row edit output:mutbytes input:bytes n width bias extend saturate:word
+pub fn narrow_row(edit output:mutbytes, input:bytes, n width bias extend saturate:word)
   expand NarrowFP8Row n output input width bias extend saturate
 ```
 
@@ -669,21 +669,27 @@ loop after the last complete set of reads.
 
 <!-- vive:check -->
 ```vive
-imports std/compact_float_bits
+import std.compact_float_bits (DecodeFP8Cells)
 
-fn widen_row edit output:mutbytes input:bytes n width bias extend:word
+pub fn widen_row(edit output:mutbytes, input:bytes, n width bias extend:word)
+  let bits:word
   expand DecodeFP8Cells n i [input bits] width bias extend
     output.u32le[i] = bits
 ```
 
 Use `fp8_decode_table` to obtain the entire alphabet for one format.
 
+<!-- vive:check -->
 ```vive
-table := fp8_decode_table(4, 7, 1)?
-bits := table[0x38]
+import std.compact_float_bits (fp8_decode_table)
+
+pub fn decode_one():u32
+  table := fp8_decode_table(4, 7, 1)?
+  return table[0x38]
 ```
 
-The returned `u32[256]` holds the same bits as the scalar conversion for
+The selected cell is `0x3f800000`, the encoding of 1. The table has type
+`u32[256]` and holds the same bits as the scalar conversion for
 each unsigned byte, including the sign of a NaN. Width 4 with bias 7 and
 width 5 with bias 15 use tables evaluated at compile time for both settings
 of `extend`. For either width, any nonnegative bias that keeps the
@@ -691,10 +697,10 @@ smallest nonzero value normal in binary32 can reuse that table. The
 decoder shifts the exponent of each finite nonzero value by the bias
 difference. Other formats build each entry with the scalar conversion.
 
-For a custom widening loop, `expand AlignCompactMagnitude precision headroom result`
-reads `mag`, `fraction` and the bias difference `offset`. It normalizes
-the magnitude by at most `headroom` bits and writes it at the destination
-fraction width `precision`. Omit `result` to write `value`.
+For a custom widening loop, write
+`expand AlignCompactMagnitude precision headroom result mag offset fraction`.
+It normalizes `mag` by at most `headroom` bits, adjusts the bias by
+`offset` and writes `result` at the destination fraction width `precision`.
 
 `CompactFloatDecoder(fraction, top, offset, infinity, nan, mask, negative)`
 describes a field with up to seven fraction bits. `top` is the sign bit,
@@ -721,13 +727,19 @@ layouts, `read_bf16`, `read_e4m3`, `read_e5m2` and `write` under local names.
 These layouts decode E4M3FN to BF16 and encode it back with saturation.
 The decoder applies a bias difference of 120. The encoder puts the first
 normal at BF16 exponent 121, saturates at ±448 and reserves 127 and 255
-for signed NaNs.
+for signed NaNs. This example returns `0x3f80` and `0x38`.
 
+<!-- vive:check -->
 ```vive
-decoder := CompactFloatDecoder(3, 128, 120, 128, 127, 255, 0)
-encoder := CompactFloatEncoder(3, 121, 128, 126, 254, 127, 255)
-half = decode_compact_bf16(0x38, decoder)?     # 0x3f80
-code = encode_compact_bf16(half, encoder)?    # 0x38
+import std.compact_float_bits (
+  CompactFloatDecoder, CompactFloatEncoder, decode_compact_bf16, encode_compact_bf16
+)
+
+pub fn round_trip() -> bits code:word
+  decoder := CompactFloatDecoder(3, 128, 120, 128, 127, 255, 0)
+  encoder := CompactFloatEncoder(3, 121, 128, 126, 254, 127, 255)
+  half := decode_compact_bf16(0x38, decoder)?
+  return half, encode_compact_bf16(half, encoder)?
 ```
 
 Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
@@ -792,8 +804,10 @@ query. The portable layout uses only the checked conversions.
 The [integer](int32_rows_api.vive) and [half](float16_rows_api.vive)
 conversions share the [`PackedCells` fragment](strided_range.vive).
 For another conversion, supply an output format and a constant
-input width in bytes, as in `expand PackedCells u32le 2`. The body
-reads the cell at `at` and sets `bits`. The body can still use a caller's
+input width in bytes, as in `expand PackedCells u32le 2 ..`. Here `..`
+passes `dst`, `src`, `count`, `offset`, `step` and two writable words,
+`at` and `bits`. The body reads the cell at byte offset `at` and
+sets `bits`. It can still use a caller's
 `first` or `i` to compute the converted value. Use width zero to omit a
 separate loop for contiguous input. A zero input stride still
 broadcasts a single conversion when the source is separate. If the
@@ -830,7 +844,7 @@ behavioral tests.
 
 ### Convert BF16 encodings
 
-Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
+Use `import std.bfloat16 as bf` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 
 | Word conversion | Little-endian row conversion | Result |
 | --- | --- | --- |
@@ -855,7 +869,7 @@ cover every input word. The [row model](../../proofs/lean/ViveProofs/Libraries/A
 uses the same law at each position and leaves the destination unchanged
 when the lengths disagree.
 
-Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
+Use `bf.narrow_finite_row(edit dst, src)?` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row
 refuses if an input is a NaN, an infinity or a finite value that rounds
 to infinity. It checks the largest input magnitude while writing the
@@ -874,15 +888,15 @@ AVX-512F and narrowing uses AVX-512 BF16. Interleaving also needs AVX-512BW.
 On little-endian AArch64, the join rounds eight pairs at a time using
 NEON integer operations, preserving the caller's FP controls and status.
 Unsupported hosts and partial groups use the portable loops. The native module also exports
-`native_f32_to_bf16_flush_row(dst, src)` for a dense BF16 output.
+`native_f32_to_bf16_flush_row(edit dst, src)` for a dense BF16 output.
 Both modules round to nearest, ties to even, and flush subnormal inputs.
 
 | Operation | Layout |
 | --- | --- |
-| `f32_to_bf16_flush_words(dst, src, upper)` | Each 32-bit output holds a BF16 followed by the supplied 16-bit `upper` |
-| `bf16_to_f32_flush_words(dst, src, half)` | Widen half `0` (low) or `1` (high) of each 32-bit input |
-| `f32_to_bf16_flush_pairs(dst, low, high, columns, pitch)` | Join corresponding entries from two binary32 rows. Each output word holds the low and high BF16 values in that order. |
-| `bf16_pairs_to_f32_flush_rows(dst, src, columns)` | Expand each row of paired words to a row of widened low halves followed by a row of widened high halves. |
+| `f32_to_bf16_flush_words(edit dst, src, upper)` | Each 32-bit output holds a BF16 followed by the supplied 16-bit `upper` |
+| `bf16_to_f32_flush_words(edit dst, src, half)` | Widen half `0` (low) or `1` (high) of each 32-bit input |
+| `f32_to_bf16_flush_pairs(edit dst, low, high, columns, pitch)` | Join corresponding entries from two binary32 rows. Each output word holds the low and high BF16 values in that order. |
+| `bf16_pairs_to_f32_flush_rows(edit dst, src, columns)` | Expand each row of paired words to a row of widened low halves followed by a row of widened high halves. |
 
 Both `_words` operations require equal source and destination byte lengths
 divisible by four. Their `_inplace` forms take the destination and final
@@ -898,19 +912,18 @@ one record. Both providers accept the same call.
 
 <!-- vive:check -->
 ```vive
-imports std/bfloat16_rows
+import std.bfloat16_rows (f32_to_bf16_flush_pairs)
 
-struct Grid columns pitch:u32
-fn pack edit dst:mutbytes low high:bytes grid:Grid
-  f32_to_bf16_flush_pairs(..grid ..)?
+pub record Grid columns pitch:u32 derive copy forget
+pub fn pack(edit dst:mutbytes, low high:bytes, grid:Grid)
+  f32_to_bf16_flush_pairs(edit dst, low, high, ..grid)?
 ```
 
 With three columns and a pitch of 16 bytes, two rows read bytes
 0–11 and 16–27 from each plane and fill 24 bytes of `dst`.
 If either plane is short, the call refuses and leaves `dst` intact.
-[`..grid ..`](../../surface/SYNTAX.md#forward-arguments-by-name)
-takes `columns` and `pitch` from `grid`, widens them to words and
-uses the caller's three views by name.
+[`..grid`](../../surface/SYNTAX.md#forward-arguments-by-name)
+reads `columns` and `pitch` from `grid` and widens them to words.
 
 ### Convert between integers and floats
 
@@ -1016,9 +1029,9 @@ In a logical frame, `with ambient` applies these native operations to infix `+`,
 
 <!-- vive:check -->
 ```vive
-fn lower_bound(x scale offset floor:f64) -> value:f64
+pub fn lower_bound(x scale offset floor:f64) -> value:f64
   with ambient
-    y = offset + scale * x
+    y := offset + scale * x
     if y < floor
       return floor
     return y
