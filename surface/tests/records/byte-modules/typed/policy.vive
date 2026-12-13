@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import shapes (Header, Tiny)
+
+pub fn pack(header:Header):word => word(header.first)*256 + word(header.second)
+pub fn rewrite(val header:Header):u8
+  header = Header(9,77)
+  return header.first
+pub fn narrow_byte(first:u8):Tiny => Tiny(first)

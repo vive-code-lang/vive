@@ -1,5 +1,15 @@
 # A header crosses library boundaries as a value
 
+The [typed caller](typed/client.vive) imports a [reader](typed/reader.vive)
+and a [value policy](typed/policy.vive) that share [record types](typed/shapes.vive).
+The [component test](../../component/test_record_byte_modules.py) checks all
+24 [outcomes](CASES.json) in Reference and native C. It checks that the caller
+can export a header or a result containing that header without exposing its
+private imports. The nested case accepts a word and narrows it to a bit before
+calling the Boolean helper, preserving the archived refusal for input 2.
+
+## Historical results
+
 This is the bounded #398 Source-only record/byte module profile. The original
 pre-implementation frontend refused S_VIEW; that baseline remains retained.
 The [contract](CONTRACT.md) freezes prospective Source-only record/Bytes module

@@ -1,5 +1,14 @@
 # A header stays a value
 
+The [current component test](../../component/test_record_byte_roots.py)
+replays the 24 [expected outcomes](CASES.json) using a single file with
+private reader and policy helpers. The [module test](../byte-modules/README.md)
+uses the same declarations in separate files. Both paths check the returned
+word, unchanged output on refusal and the final byte region, including earlier
+stores when a later access fails.
+
+## Historical results
+
 Copyable records now compose with explicit Bytes roots in one standalone normal
 Source module. Capture a header, mutate its backing bytes later, and retain the
 captured field values. Record-parameter assignment changes the helper's snapshot;

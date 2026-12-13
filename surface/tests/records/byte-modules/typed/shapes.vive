@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub domain Tiny = 0..=15
+pub record Header first second:u8 derive copy forget
+pub record Frame header:Header ready:bool derive copy forget
+pub record Small first:Tiny second:u8 derive copy forget
+pub type Reply = Result<Header,u8>

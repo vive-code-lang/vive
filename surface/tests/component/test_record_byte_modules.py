@@ -1,80 +1,52 @@
-"""Source record module authority is separate from native record transport."""
+"""Two import paths meet at the same public header declaration."""
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-
-
-HERE=Path(__file__).resolve().parents[1]/'records/byte-modules'
+from surface.tests.fixtures.byte_records import CORE, GRAPH, replay
+from surface.tests.native import Diagnostic, load
 
 
 class RecordByteModules(unittest.TestCase):
-    def setUp(self):
-        directory=tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root=Path(directory.name)
-        for path in HERE.rglob('*.vive'):
-            target=self.root/path.relative_to(HERE)
-            target.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copy2(path,target)
-        self.path=self.root/'source.vive'
+    def test_imported_reader_and_policy_share_the_captured_value(self):
+        replay(GRAPH / 'client.vive', 'byte-modules')
 
-    def refuse(self,file,addition,code):
-        target=self.root/file
-        target.write_text(target.read_text()+'\n'+addition)
-        with self.assertRaises(Diagnostic) as caught:
-            load(self.path)
-        self.assertEqual(caught.exception.code,code)
+    def test_public_record_and_result_export_without_exposing_private_imports(self):
+        client = GRAPH / 'client.vive'
+        for entry in ('leak', 'inspect', 'capture', 'policy.pack'):
+            with self.subTest(entry=entry):
+                run = subprocess.run([CORE / '.lake/build/bin/nativeC', 'export', client, entry, 'vive_read'],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+                if entry in ('leak', 'inspect'):
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                else:
+                    self.assertNotEqual(run.returncode, 0)
+                    self.assertIn('unknown procedure', run.stderr)
 
-    def test_shared_records_value_module_and_stdlib_emit_both_routes(self):
-        checked=load(self.path)
-        self.assertIn('types.Spare',checked.observation['records'])
-        self.assertNotIn('types.Spare',checked.api('snapshot').get('records',{}))
-        for entry in ['snapshot','prefix','window','argument','counted','nested','narrow','decode']:
-            for shared in [False,True]:
-                text,mapping=export(checked, entry, calls='shared' if shared else 'inline')
-                self.assertTrue(text)
-                self.assertTrue(mapping)
+    def test_shape_edits_are_seen_by_both_consumers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(shutil.copytree(GRAPH, Path(temp) / 'typed'))
+            client, shapes = work / 'client.vive', work / 'shapes.vive'
+            before = load(client).api('snapshot')
+            text = shapes.read_text()
+            for source, reason in (
+                (text.replace('pub record Header', 'record Header'), "does not export 'Header'"),
+                (text + 'record Borrowed input:bytes\n', 'borrowed byte view'),
+            ):
+                shapes.write_text(source)
+                with self.assertRaisesRegex(Diagnostic, reason):
+                    load(client)
+                shapes.write_text(text)
+                self.assertEqual(load(client).api('snapshot'), before)
 
-    def test_only_selected_public_records_have_native_exports(self):
-        checked=load(self.path)
-        for entry in ['leak','inspect']:
-            self.assertIn('native_words', checked.api(entry)['functions'][entry])
-            export(checked, entry)
-        for entry in ['capture.capture','policy.pack']:
-            with self.assertRaises(Diagnostic) as caught:
-                export(checked, entry)
-            self.assertEqual(caught.exception.code,'S_ENTRY')
-
-    def test_borrowed_record_fields_stay_forbidden(self):
-        self.refuse('types.vive','record Bad {input:Bytes;}','S_TYPE')
-
-    def test_identical_shape_does_not_convert_nominal_records(self):
-        with (self.root/'types.vive').open('a') as stream:
-            stream.write('\npub record Other {first:Byte;second:Byte;}\n')
-        self.refuse('source.vive','bad()->t.Word {return p.pack(t.Other(1,2));}','S_TYPE')
-
-    def test_record_declarations_and_imports_are_reloaded_after_edits(self):
-        original = load(self.path).api('snapshot')
-        changes = [
-            ('types.vive', 'pub record Header', 'record Header'),
-            ('types.vive', 'pub record Header', 'pub record Other'),
-            ('types.vive', 'module types;', 'module types; import capture as cycle;'),
-            ('source.vive', 'import capture as c;', 'import capture as wrong;'),
-        ]
-        for filename, old, new in changes:
-            path = self.root / filename
-            text = path.read_text()
-            with self.subTest(edit=old, replacement=new):
-                self.assertIn(old, text)
-                path.write_text(text.replace(old, new, 1))
-                with self.assertRaises(Diagnostic):
-                    load(self.path)
-                path.write_text(text)
-                self.assertEqual(load(self.path).api('snapshot'), original)
+            shapes.write_text(text + 'pub record Twin first second:u8 derive copy forget\n')
+            policy = work / 'policy.vive'
+            policy.write_text(policy.read_text().replace('pack(header:Header)', 'pack(header:shapes.Twin)'))
+            with self.assertRaisesRegex(Diagnostic, 'expected .*Twin, found .*Header'):
+                load(client)
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     unittest.main()
