@@ -14,6 +14,7 @@ structure Ports where
   declared : List Parameter
   outputs : List Parameter
   failure : List FailurePlace
+  spawn? : Option Bool
   known : PlaceTable
   indexed : known = indexPlaces declared
 
@@ -25,10 +26,6 @@ def ExitTypes.contains (types : ExitTypes) (n : String) :=
   types.known.contains n || types.defaults.named.contains n
 
 def results (types : ExitTypes) : Parse (List Parameter) := do
-  let t ← Surface.peek
-  if t.text == "=>" then
-    let some ty := types.defaults.lookup anonymousResult | Surface.syntaxError t "an anonymous result needs a default place type"
-    return [{name := anonymousResult, ty}]
   let stop := "!" :: headerEnd
   if ← Surface.accept ":" then
     let ty ← typeWord ("," :: stop)
@@ -62,11 +59,30 @@ def failures (types : ExitTypes) (outputs : List Parameter) : Parse (List Failur
   let rest ← Parser.manyWhile (fun t => !("!" :: headerEnd).contains t.text) read
   return first ++ rest.toList.flatten
 
+def spawnBound : Parse (Option Bool) := do
+  unless ← Surface.accept "!" do return none
+  Surface.expect "{"
+  let allow ← Surface.accept "spawn"
+  unless ← Surface.accept "}" do
+    Surface.parseError (← Surface.peek) "S_EFFECT" "expected !{spawn} or !{}"
+  return some allow
+
+/-- An inline body without a declared success place supplies one unnamed
+    result. Its type is independent of any refusal places and spawn bound. -/
+def inferredResult (defaults : PlaceTypes) (outputs : List Parameter) : Parse (List Parameter) := do
+  if !outputs.isEmpty then return outputs
+  let site ← Surface.peek
+  unless site.text == "=>" do return []
+  let some ty := defaults.lookup anonymousResult | Surface.syntaxError site "an anonymous result needs a default place type"
+  return [{name := anonymousResult,ty}]
+
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
   let known := indexPlaces declared
   let types : ExitTypes := ⟨defaults,known⟩
   let outputs ← results types
-  return ⟨declared,outputs,← failures types outputs,known,rfl⟩
+  let failure ← failures types outputs
+  let spawn? ← spawnBound
+  return ⟨declared,← inferredResult defaults outputs,failure,spawn?,known,rfl⟩
 
 def readPorts (defaults : PlaceTypes) : Parse Ports := do
   let declared ← parameters [")"] .inputs defaults
