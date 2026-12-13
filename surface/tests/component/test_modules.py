@@ -84,6 +84,34 @@ pub fn answer():word !{spawn}
             with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
                 request('check', files={'model.vive': changed}, **fields)
 
+    def test_hidden_implementations_keep_their_own_nested_calls(self):
+        template = """fn compare<T:integer>(n:T):word => if n == 128 then 1 else 0
+fn small(n:i8):word => 10
+fn big(n:word):word => 20
+fn innerA<T>(n:T):word => compare(n)?
+bind innerA<i8> small
+fn innerB<T>(n:T):word => compare(n)?
+bind innerB<word> big
+fn outerA<T>(n:T):word => {left}(n)?
+bind outerA<i8> small
+fn outerB<T>(n:T):word => {right}(n)?
+bind outerB<word> big
+pub fn visit<T>(n:T):word => outerA(n)? +% outerB(n)?
+"""
+        def query(source):
+            return request('api', path='model.vive', source=source, entry='visit')
+
+        model = template.format(left='innerB', right='innerA')
+        changed = template.format(left='innerA', right='innerB')
+        before = query(model)
+        self.assertEqual(before, query(model.replace('outerA', 'z').replace('innerB', 'a')))
+        self.assertNotIn('outer', json.dumps(before))
+        self.assertNotEqual(before['fingerprint'], query(changed)['fingerprint'])
+        caller = dict(path='main.vive', source='import model (visit)\npub fn main():word => visit(i8(0))?')
+        self.assertEqual(request('run', files={'model.vive': model}, **caller)['observation']['result'], 20)
+        with self.assertRaisesRegex(Diagnostic, 'outside i8'):
+            request('check', files={'model.vive': changed}, **caller)
+
     def test_key_supplies_order_through_a_private_helper(self):
         head = 'fn ordered<O:ord>(v:O):word => 0\npub fn visit<K:key>(x:K):word => '
         self.assertEqual(request('api', path='model.vive', source=head + '0'),

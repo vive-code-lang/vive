@@ -215,9 +215,11 @@ overrides lists the default body's requirements on its function row.
 An empty `choices`
 list means the method needs an implementation. A `selectedCall` whose
 `procedure` is null refers to that choice's own hidden implementation.
-Names such as `#1` distinguish private types within the report and
-number hidden type parameters within their worker. These names cannot
-be used in source. The fingerprint includes the selections and
+A choice that makes further selections has a `worker`. Its value
+matches `caller` on the applications made by that implementation.
+A private worker receives a label such as `#1` within the report.
+Private types and each worker's type parameters are numbered separately.
+These labels cannot be used in source. The fingerprint includes the selections and
 obligations. It does not cover implementation behavior.
 
 The `domains` object describes named integer domains in the public frames
