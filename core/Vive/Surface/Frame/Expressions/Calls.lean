@@ -25,7 +25,10 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
   if marker.isEmpty && mode.isEmpty then
     if contract == .read && (arg matches .field ..) then
-      if (← fieldType? arg).any (← get).calls.aggregatePlace then return placePath arg
+      if let some (n,keys) := placePath arg then
+        let st ← get
+        let path := st.path (".".intercalate (n.text :: keys))
+        if st.calls.aggregatePlace st.shapes st.types st.logical.readOnly path then return some (n,keys)
     return none
   -- An indexed loan evaluates its subscripts as a regular borrow expression.
   if marker == "&" && mode == marker && ((fieldPath arg).1 matches .index ..) then return none

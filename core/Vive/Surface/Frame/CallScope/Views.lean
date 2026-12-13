@@ -356,10 +356,12 @@ def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) :
   guard (ty.referent matches .buf _)
   return fullWindow src
 
-/-- A declared aggregate field is a place. Pass its path so the call
-    reads the selected field at entry, after preparing other operands. -/
-def aggregatePlace (s : Callables) (ty : String) : Bool :=
-  s.storageType? ty matches some (.named ..) | some (.array ..)
+/-- Pass a mutable aggregate field as a place so the call reads it at
+    entry. An immutable parent cannot be opened and cannot change. -/
+def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
+    (readOnly : Std.HashSet String) (path : String) : Bool :=
+  !readOnly.contains (path.takeWhile (· != '.')) &&
+    ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..))
 
 inductive RepeatedRead where
   | window (ty : String)
