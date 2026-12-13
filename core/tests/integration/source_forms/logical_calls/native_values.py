@@ -7,6 +7,24 @@ from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 
 
 class NativeValues(Caller):
+    def test_nominal_predicates(self):
+        source = """domain Code = u8
+domain Active = 1..=1
+pub fn caller(ready:bool, n:word) -> value flag required:word
+  code := Code(ready)
+  return word(code), word(Code(n > 40)), word(Active(n in [42 8])?)
+"""
+        fn = self.export(source, [c.c_bool, WORD])
+        assert observe(fn, True, 8) == (1, 0, 1)
+        assert observe(fn, False, 42) == (0, 1, 1)
+        outputs = [WORD(99) for _ in range(3)]
+        assert not fn(True, 9, *(c.byref(v) for v in outputs))
+        assert all(v.value == 99 for v in outputs)
+        self.check_framed("renderedWorker")
+        for expr in ("true", "ready", "x == 0", "x + false", "true + 1"):
+            self.source.write_text(f"domain Code = u8\nfn caller(ready:bool, x:Code):Code => {expr}\n")
+            self.assert_rejected([VIVE, "check", self.source], "expects Code", "bool", "Use Code(")
+
     def test_product_predicates(self):
         fn = self.export("""record Tick enabled:bool level:f32 derive copy forget
 pub fn caller(ready:bool, x y:f32) -> same different reflexive:word

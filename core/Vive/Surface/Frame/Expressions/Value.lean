@@ -250,9 +250,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
   if let some (base,ty) ← byteProjection? e then
     return ← eval.readByteView e base ty dest expected
-  if predicateSyntax e then
-    if let some dst ← eval.typedPredicate? e dest expected then return dst
-    return ← eval.selectWord e dest 1 0
+  if booleanSyntax e then return ← eval.booleanValue e dest expected
   if let some t := decimalAtom? e then
     let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then
@@ -274,7 +272,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
           readInteger e.site out (← eval.word e) r
           return out
         if let (.name t, some out, .checked) := (e,dest,r.fit) then
-          if r.referent?.isSome || shapes.isInteger from_ then
+          if r.referent?.isSome || shapes.isInteger from_ || (shapes.boolean from_ && shapes.needsConstructor ty) then
             let src := visibleScalar (← get).calls.nominals from_
             conversionError t out ty s!"'{t.text}' has type {src}" t.text
   if e matches .field .. | .index .. then
@@ -298,7 +296,6 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .literal t n =>
     if n > wordMax then problem t "integer does not fit in a word"
     assignSlot t.toSite dest (toString n)
-  | .boolean s b => assignBoolean s dest b
   | .name t => assignSlot t.toSite dest (← resolve t.text)
   | .unary op arg => eval.unary op arg dest expected
   | .binary op lhs rhs => eval.binary e op lhs rhs dest expected

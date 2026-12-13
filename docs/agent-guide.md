@@ -1469,7 +1469,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-A `type` alias names the same type. A `domain` gives a number its own identity. `domain Octet = u8` inherits an eight-bit representation, so complementing zero gives 255. An interval alone supplies bounds. Use a represented type for bitwise and wrapping operations. In domains and loops, `..` excludes the end and `..=` includes it.
+A `type` alias names the same type. A `domain` gives a number its own identity. `domain Octet = u8` inherits an eight-bit representation, so complementing zero gives 255. Convert Booleans too, as in `Octet(x > 0)`. An interval alone supplies bounds. Use a represented type for bitwise and wrapping operations. In domains and loops, `..` excludes the end and `..=` includes it.
 
 `squares.vive`
 

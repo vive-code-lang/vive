@@ -69,6 +69,10 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       let place ← resolve (".".intercalate (base.text :: fields))
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
+  if e matches .boolean .. then
+    let ty ← if contextualInteger other || (other matches .boolean ..) then pure (← dest.mapM placeType).join
+      else pure (some (← bindingHint true other))
+    return ← eval.word e none ty
   let explicit ← contextualFloat e
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
@@ -216,17 +220,24 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
   selectValue e.site "eq" out x "0" (toString no) (toString yes)
   return out
 
-/-- Emit a predicate directly into a known type when both outcomes fit.
-    Its operands keep their own types and short-circuit evaluation. -/
-def Evaluator.typedPredicate? (eval : Evaluator) (e : Expr) (dest expected : Option String) : Compile (Option String) := do
-  let some ty := (← dest.mapM placeType).join <|> expected | return none
-  let some form := (← get).shapes.predicateForm? ty | return none
+/-- A predicate can select literal outcomes directly in the receiver.
+    Nominal integer results require the caller to name the conversion. -/
+def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option String) (explicit := false) : Compile String := do
+  let target := (← dest.mapM placeType).join <|> expected
+  let shapes := (← get).shapes
+  if !explicit then
+    if let some ty := target.filter shapes.needsConstructor then
+      let arg := if let .boolean _ b := e then toString b else "predicate"
+      conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
+  if let .boolean s b := e then return ← assignBoolean s dest b
+  let some ty := target | eval.selectWord e dest 1 0
+  let some form := shapes.predicateForm? ty | eval.selectWord e dest 1 0
   let dst ← dest.elim (freshSlot ty) pure
   match form with
   | .literals =>
     choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
   | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none 1 0]
-  return some dst
+  return dst
 
 private def selectFrom (slot : Expr) : Expr → Expr
   | .unary op arg => .unary op (selectFrom slot arg)
@@ -265,10 +276,11 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
 def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
     (dest expected : Option String) : Compile String := do
   unless (← get).shapes.checkedPayload ty e do
-    return ← scalarResult site ty dest expected fun dst => discard (eval.value e (some dst))
+    return ← scalarResult site ty dest expected fun dst =>
+      discard <| if booleanSyntax e then eval.booleanValue e (some dst) none true else eval.value e (some dst)
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == ty then return ← eval.value e dest expected
-  let hint := if e matches .call .. | .propagate .. then some ty else none
+  let hint := if (e matches .call .. | .propagate ..) && !predicateSyntax e then some ty else none
   let src ← eval.word e none hint
   if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
   scalarResult site ty dest expected fun dst => castInto site dst src

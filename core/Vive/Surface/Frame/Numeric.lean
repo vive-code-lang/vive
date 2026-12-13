@@ -50,6 +50,10 @@ private def nominalInteger : Core.Ty → Bool
   | .integer i => i.name?.isSome
   | _ => false
 
+/-- An integer parameter can be instantiated with a nominal domain. -/
+def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
+  (shapes.scalar? ty).any fun t => nominalInteger t || (t matches .var _)
+
 @[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
     (explicit := false) :
     IntegerFit := Id.run do

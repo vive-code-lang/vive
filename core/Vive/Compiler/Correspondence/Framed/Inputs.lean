@@ -157,7 +157,7 @@ def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
     return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == ty then return ← arg.readAs dst expected
-  let hint := if arg.term matches .call .. | .propagate .. then some ty else none
+  let hint := if (arg.term matches .call .. | .propagate ..) && !Surface.Frame.predicateSyntax arg.term then some ty else none
   let src ← boolWord arg.term.site (← arg.readAs none hint)
   if dst.isNone && expected.getD ty == ty && (← typeOf src) == some ty then return src
   receiveNumber site ty dst expected fun out => castInto site out src
