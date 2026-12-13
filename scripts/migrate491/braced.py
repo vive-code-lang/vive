@@ -72,12 +72,14 @@ def declarations(tokens):
         yield tokens[first:]
 
 
-def separate(src, end):
-    next_ = end
-    while next_ < len(src.text) and src.text[next_] in " \t":
-        next_ += 1
-    if next_ < len(src.text) and not src.text.startswith(("\n", "\r", "//", "#"), next_):
-        src.replace(end, next_, "\n")
+def align_declaration(src, start):
+    left = start
+    while left and src.text[left - 1] in " \t":
+        left -= 1
+    if left and src.text[left - 1] not in "\n\r":
+        src.replace(left, start, "\n")
+    elif left < start:
+        src.replace(left, start, "")
 
 
 def _implicit(src, ts):

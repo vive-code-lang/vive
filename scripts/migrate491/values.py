@@ -748,6 +748,7 @@ def rewrite(src, module):
     report = src.request({"operation": "migration"})
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end
+        braced.align_declaration(src, start)
         if ts[0].text == "module" or [t.text for t in ts[:2]] == ["frame", "module"]:
             name = src.path.stem if src.adapter else report["tree"]["module"]["text"]
             src.replace(start, end, lambda _: "module " + name +
@@ -764,5 +765,4 @@ def rewrite(src, module):
                 src.replace(start, end, braced.comments(src, ts) + text)
         else:
             braced.rewrite(src, ts, report["frames"])
-        braced.separate(src, end)
     return ("result",) if module.needs_result else ()

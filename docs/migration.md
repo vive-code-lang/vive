@@ -210,6 +210,7 @@ derive `copy` or `forget`.
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
 | [A local binding or cleanup ended at `or return`](../tests/migration/bindings.vive491) | The patch keeps a common handler ahead of every initializer in `scope` or in the original conditional arm. A refusal that returned from an [indexed editor](../tests/migration/fragment_bindings.vive491) becomes `on fail yield`. To let later statements use the successful binding, write `x := step()? or return value` directly in the enclosing block. |
+| [A draft declaration started mid-line or after spaces](../tests/migration/braced.vive491) | Start the declaration in column 1. Keep a preceding block comment on the previous line. |
 | [A pair of braces opened a local scope](../tests/migration/braced.vive491) | Indent the body under `scope`. Inner names and cleanup actions end there. Writes to outer places survive. |
 | [A block used indentation and braces](../tests/migration/conditions.vive491) | Keep the indentation. The patch removes matching block delimiters from observed branches and local functions. Interpolation such as `empty{suffix}` keeps its braces. |
 | Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
