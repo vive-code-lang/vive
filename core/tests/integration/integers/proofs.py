@@ -19,6 +19,8 @@ if __name__ == '__main__':
     generic = HERE / 'generic.vive'
     cover('signed_edge', 'sourceProgram', generic)
     cover('flip_byte', 'sourceFramed', generic)
+    cover('swapped_byte', 'sourceFramed', generic)
+    cover('sign32', 'sourceFramed', generic)
     cover('signed_pattern', 'sourceProgram', generic)
     cover('bucket_signed', 'sourceProgram', generic)
     cover('shifted', 'sourceFramed', generic)

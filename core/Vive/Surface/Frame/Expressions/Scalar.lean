@@ -348,10 +348,7 @@ def bitOperation (site : Site) (symbol x y : String) (dst : Option String) :=
 
 def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : String)
     (dest : Option String) : Compile String := do
-  let some (start,width) := encodingWindow? part src | problem field "expected a fixed-width representation"
-  let mask := start + width < 64
-  let direct := if mask then none else dest
-  let rawDest := if start == 0 then direct else none
+  let rawDest := if part matches .bits then dest else none
   let bits ← if src == .word then assignSlot field.toSite rawDest x else do
     let dst ← resultPlace rawDest
     let integer := src matches .integer .. | .octet || (src matches .var _ && (← get).shapes.isInteger src.spelling)
@@ -359,6 +356,20 @@ def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : 
     emit field.toSite [op,dst,x]
     pure dst
   let op := bitOperation field.toSite
+  let some (start,width) := encodingWindow? part src | do
+    let .var n := src | problem field "expected a fixed-width representation"
+    let shift ← freshWord
+    let top := part matches .msb
+    let s := field.toSite
+    emit s ["type.bit_width",shift,n]
+    emit s [if top then "sub" else "shr",shift,shift,"1"]
+    if !(part matches .low) then emit s ["shr",bits,bits,shift]
+    if top then return ← op "&" bits "1" dest
+    emit s ["shl",shift,"1",shift]
+    emit s ["sub",shift,shift,"1"]
+    return ← op "&" bits shift dest
+  let mask := start + width < 64
+  let direct := if mask then none else dest
   let high ← if start == 0 then pure bits else op ">>" bits (toString start) direct
   if mask then return ← op "&" high (toString (2 ^ width - 1 : Nat)) dest
   return high

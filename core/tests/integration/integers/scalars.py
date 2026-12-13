@@ -86,6 +86,9 @@ def integer_bounds():
     yield Probe('one64', [], u64, [(0x3ff0000000000000,)], HERE / 'generic.vive')
     yield Probe('exponent32', [u64], u64, [(0xff800001, 255), (0x807fffff, 0), (2**32, None)], HERE / 'generic.vive')
     yield Probe('exponent64', [u64], u64, [(0xfff0000000000001, 2047), (0x3ff0000000000000, 1023)], HERE / 'generic.vive')
+    yield Probe('sign32', [u64], u64, [(0x80000000, 1), (0x7f800001, 0), (2**32, None)], HERE / 'generic.vive')
+    yield Probe('swapped_byte', [i8], u64, [(-112, 9), (97, 0x16)], HERE / 'generic.vive')
+    yield Probe('swapped_word', [u64], u64, [(0xffff000000001233, 0x1233ffff0000)], HERE / 'generic.vive')
     yield Probe('stored_byte', [i8, u64], u64, [(-2, 0, 254), (-1, 60, 15), (3, 64, None)], HERE / 'generic.vive')
     yield Probe('stored_word', [u64, u64], u64, [(2**63, 0, 2**63), (2**63, 63, 1)], HERE / 'generic.vive')
     payload = 0x7ff8000000000003

@@ -281,7 +281,21 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
         let value ← base.eval none
         let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
-        let some (offset, width) := Surface.Frame.encodingWindow? part ty | throw "unknown stored width"
+        let some (offset, width) := Surface.Frame.encodingWindow? part ty | do
+          let .var name := ty | throw "unknown stored width"
+          let raw ← rawEncoding e.site value ty none
+          let k ← temporary
+          effect e.site "type.bit_width" [k,name]
+          if part matches .msb then effect e.site "sub" [k,k,"1"]
+          else effect e.site "shr" [k,k,"1"]
+          if part matches .msb | .high then effect e.site "shr" [raw,raw,k]
+          let mask ← if part matches .msb then pure "1" else do
+            effect e.site "shl" [k,"1",k]
+            effect e.site "sub" [k,k,"1"]
+            pure k
+          let out ← result dst
+          effect e.site "and" [out,raw,mask]
+          return out
         let bits : Input := {term := e, eval := rawEncoding e.site value ty}
         let start := if offset == 0 then none else some (bitLiteral e.site offset)
         let count := if offset + width == 64 then 64 else width

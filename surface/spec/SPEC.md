@@ -4256,8 +4256,9 @@ from 0 through 64 or one of the type properties `bit_width`,
 width in `x.bits[F.fraction_bits,F.exponent_bits]` for `F:float`.
 A value field with one of these names does not supply a static width.
 
-A scalar with a concrete representation of width `w` also supports
-`x.msb`, `x.low`, and `x.high`. They select bit `w - 1`, the low
+A scalar with a representation of width `w` also supports
+`x.msb`, `x.low`, and `x.high`. For an integer or floating parameter,
+specialization supplies `w`. These projections select bit `w - 1`, the low
 `w / 2` bits, and the high `w / 2` bits, respectively. Each result
 is a word. The width comes from the checked receiver type, including
 an indexed element or the result of a call. A record with these names reads

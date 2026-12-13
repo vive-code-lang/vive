@@ -305,7 +305,8 @@ when the mask is zero.
 
 For a scalar of known width `w`, Surface lowers `.msb` to bit `w - 1`,
 `.high` to the upper `w / 2` bits and `.low` to the lower `w / 2`
-bits. The shift and mask use that width even on sign-extended inputs.
+bits. For a numeric parameter `T`, `type.bit_width` supplies `w`.
+The shift and mask use that width even on sign-extended inputs.
 A window ending at bit 64 has no higher bits to mask.
 
 In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
