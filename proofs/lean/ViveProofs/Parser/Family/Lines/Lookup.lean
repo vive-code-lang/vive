@@ -69,7 +69,6 @@ private theorem column (c : Render.Column) (group : Single c.group) : Written c.
   have body : Single (Render.text c.ns) :=
     (by decide : Single "  ").append ((decimal_list c.ns).join (by decide : Single " "))
   simp [Written,Render.Column.lines,title,body]
-  decide
 
 private theorem push {xs : Array String} (out : Written xs.toList) (line : Single s) :
     Written (xs.push s).toList := by
