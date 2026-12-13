@@ -957,7 +957,7 @@ An unnamed expression result can reuse its place on reentry when it is unanchore
 
 An anonymous `_` still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
-In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
+In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
@@ -1521,7 +1521,7 @@ A chain of subscripts follows the same selection rules. An optional
 `edit` or `move` marker on a frame argument MUST agree with the
 receiving formal. `take` also denotes a move in this position.
 For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
-window. The size check still takes the refusal edge.
+window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied
 by `..`. This form needs a visible logical signature. An invalid
 selection or callee refusal takes the call's refusal edge. Failure
@@ -4974,7 +4974,7 @@ borrow distinct fields of one record. Refusal preserves any completed
 writes. A borrowed result cannot outlive this temporary view.
 [Core call rules](../../core/spec/SPEC.md#vc-005)
 
-For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the second window exceeds the buffer, so the call refuses before `change` runs and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)
+For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the caller skips the oversized window and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)
 
 Core also admits a whole mutable parent alongside `view[offset,0]` in either argument order. The literal count proves the window empty. A count supplied in a word requires its own evidence even when its runtime value is zero. An offset equal to the parent length is valid. A larger offset takes the refusal exit before the callee runs. [Core byte windows](../../core/spec/SPEC.md#vc-005)
 

@@ -212,6 +212,66 @@ private structure TemporaryOwner where
 private def TemporaryOwner.dropOnRefusal (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site ["drop",owner.place] false
 
+/-- Issue siblings together. Core can prove that two call windows are
+    disjoint even when separate opens would both need exclusive access
+    to their parent. This worker returns a loan of each exact argument. -/
+private def siblingWorker (t : Token) (types : List String) : Compile String := do
+  let key := "windows_" ++ "_".intercalate (types.map Identifier.component)
+  let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let mut ins := #[]
+    let mut outs := #[]
+    let mut values := #[]
+    let mut body := #[["locals","size:word"]]
+    let mut cleanup := [["return","err"]]
+    for (ty,i) in types.zipIdx do
+      let src := s!"src{i}"
+      let dst := s!"dst{i}"
+      ins := ins.push (Source.Field.slot {name := src,type := some ty,live := true})
+      outs := outs.push (Source.Field.slot {name := dst,type := some (ty ++ "@" ++ src),live := false})
+      values := values.push dst
+      body := body.push ["bytes.len","size",src]
+      body := body.push ["bytes.window",dst,src,"0","size","else",s!"bad{i}"]
+      cleanup := [s!"bad{i}:"] :: (if i == 0 then cleanup else ["drop",s!"dst{i-1}"] :: cleanup)
+    let sig : Source.Signature := {entry := (ins ++ outs).toList,ok := ⟨true,values.toList⟩,err := ⟨true,[]⟩}
+    let lines := body.push ["return","ok"] ++ cleanup.toArray
+    return Source.Declaration.worker site name.declaration sig (lines.map fun ws => {site with content := .text ws})
+  return worker.target
+
+private def lendArguments (t : Token) (c : Callable) (names : Std.HashMap String String)
+    (pending : Array (Source.Formal × String × String × String)) : Compile (Std.HashMap String String) := do
+  if pending.isEmpty then return names
+  let calls := (← get).calls
+  let mut cuts : Std.HashMap String String := {}
+  let mut siblings : Std.HashMap String (Array (Source.Formal × Core.Ty)) := {}
+  for (f,src,lo,n) in pending do
+    siblings := siblings.insert src #[]
+    cuts := cuts.insert f.name s!"{src}[{lo},{n}]"
+  for f in c.inputs do
+    let src := names.get! f.name
+    if siblings.contains src then
+      if let some ty := (f.type.bind calls.storageType?).filter Core.Ty.isByteView then
+        siblings := siblings.modify src (·.push (f,ty))
+  let mut names := names
+  for (f,src,lo,n) in pending do
+    unless names.get! f.name == src do continue
+    let group := siblings.get! src
+    if group.size > 1 && group.any (·.2.isExclusiveView) then
+      let types := group.toList.map (·.2.spelling)
+      let target ← siblingWorker t types
+      let slots ← types.mapM freshSlot
+      let actuals := group.toList.map (fun (formal,_) => cuts.getD formal.name src)
+      emitCall t.toSite target (actuals ++ slots) .propagate
+      for (formal,_) in group, dst in slots do names := names.insert formal.name dst
+      siblings := siblings.insert src #[]
+      if names.get! f.name != src then continue
+    let parent := (← placeType src).getD (f.type.getD "")
+    let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
+    let dst ← freshSlot ty
+    emit t.toSite [op,dst,src,lo,n,"?"]
+    names := names.insert f.name dst
+  return names
+
 private structure SuppliedInputs where
   names : Std.HashMap String String
   windows : Std.HashMap String String
@@ -220,12 +280,14 @@ private structure SuppliedInputs where
   cuts : WindowCaptures
 
 private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
-    (args : Array Expr) (hints : Std.HashMap String String) (complete := false)
+    (args : Array Expr) (hints : Std.HashMap String String)
+    (separate : Bool) (complete := false)
     (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
   let mut windows : Std.HashMap String String := {}
+  let mut pending := #[]
   let mut views : Callables.ViewReads := {}
   let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
@@ -279,10 +341,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       if mayEdit root then saved := {}
       let receiver := if projected then .name (root.site.token name) else root
       let width := windowCount receiver name count
-      let (value,next) ← windowActual eval.coordinateInput name first width (i < lastCut) saved
+      let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved
       saved := next
       names := names.insert f.name name
-      windows := windows.insert f.name value
+      if separate then pending := pending.push (f,name,lo,n)
+      else windows := windows.insert f.name s!"{name}[{lo},{n}]"
       continue
     if mayEdit a then saved := {}
     let hint := callee.inputHint f <|> hints[f.name]?
@@ -301,11 +364,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let mut snap? := none
     if mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
       if let some ty ← placeType v then
-        if f.byValue && !(← get).isScalar ty then snap? := some ty
-        else if (← get).calls.abstractInput ty then
+        if (f.byValue && !(← get).isScalar ty) || (← get).calls.abstractInput ty then
           let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
           changes := some edits
-          if i < edits.getD (some v) 0 then snap? := some ty
+          if edits.changesAfter i v then snap? := some ty
     let value ← if copyWord || snap?.isSome then Observe.read v do
       let tmp ← freshSlot (snap?.getD "word")
       emit arg.site [if copyWord then "set" else "dup",tmp,v]
@@ -325,6 +387,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   for (_,formal,ty) in views.windows do
     let dst ← openWholeView t.toSite (names.get! formal) ty
     names := names.insert formal dst
+  names ← lendArguments t callee names pending
   return {names,windows,residents,owners,cuts := saved}
 
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
@@ -367,7 +430,7 @@ def PreparedCall.captures (c : PreparedCall) := c.cuts
 def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
     (test? : Option TestedCall := none)
-    (captures? : Option WindowCaptures := none) : Compile PreparedCall := do
+    (captures? : Option WindowCaptures := none) (separate := captures?.isNone) : Compile PreparedCall := do
   let ⟨t,_,callee⟩ := call
   let args ← call.operands
   let hints ← if !callee.typeParams.isEmpty then do
@@ -379,7 +442,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
-  let ⟨places,windows,residents,owners,cuts⟩ ← eval.captureInputs t callee args hints (captures? := captures?)
+  let ⟨places,windows,residents,owners,cuts⟩ ← eval.captureInputs t callee args hints separate (captures? := captures?)
   let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
@@ -443,7 +506,8 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     (expected : Option String := none)
     (test? : Option TestedCall := none) : Compile (Array String) := do
   let enclosing := (← get).closing
-  let prepared ← eval.prepareCall call dests expected test?
+  let separate := test?.isSome || !call.callee.retainsOnRefusal
+  let prepared ← eval.prepareCall call dests expected test? (separate := separate)
   let ⟨⟨names,windows,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
@@ -500,9 +564,9 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .place n => actuals := actuals.push n
     | .window root first count =>
       let width := windowCount (.name (target.toSite.token root)) root count
-      let (value,next) ← windowActual eval.coordinateInput root first width (edits > 0) saved
+      let (lo,n,next) ← windowCoordinates eval.coordinateInput root first width (edits > 0) saved
       saved := next
-      actuals := actuals.push value
+      actuals := actuals.push s!"{root}[{lo},{n}]"
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
@@ -516,8 +580,10 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
   let some c := known | do
     if selected then problem target "call modes, named operands and indexed edits require a visible signature"
     return ← Observe.group (eval.opaqueFrame target args)
+  let separate := (← peek).text != "?" || !c.retainsOnRefusal
+  let window := args.any fun a => (a.value matches .window ..) && (separate || a.value.edits != 0)
   unless selected || bindsFrameInputs buffers args c ||
-      (c.frame.entry.length == c.frame.formals.length && args.any (fun a => a.value.edits != 0)) do
+      (window && c.frame.entry.length == c.frame.formals.length) do
     return ← Observe.group (eval.opaqueFrame target args)
   let args ← frameResidents target args c buffers
   let formals := c.frame.formals
@@ -540,7 +606,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
     else
       let .place n := arg | problem target s!"{f.name} requires a vacant place"
       outputs := outputs.push (f.name,n)
-  let ⟨places,windows,residents,_,_⟩ ← eval.captureInputs target c inputs {} true
+  let ⟨places,windows,residents,_,_⟩ ← eval.captureInputs target c inputs {} separate true
   let names := outputs.foldl (fun m (k,v) => m.insert k v) places
   let actuals := formals.map fun f => windows.getD f.name (names.get! f.name)
   if residents.rows.isEmpty then return .places actuals

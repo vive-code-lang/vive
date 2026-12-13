@@ -126,11 +126,10 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
       if key.1.toNat?.isNone then saved := saved.insert key offset
   return (bounds[0]!,bounds[1]!,saved)
 
-def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : WindowCaptures) : Compile (String × WindowCaptures) := do
+def windowCoordinates (eval : Expr → Compile String) (root : String) (first count : Expr)
+    (later : Bool) (saved : WindowCaptures) : Compile (String × String × WindowCaptures) := do
   let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
-  let (a,n,next) ← windowBounds eval first count later saved stride
-  return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
+  windowBounds eval first count later saved stride
 
 end Expressions
 

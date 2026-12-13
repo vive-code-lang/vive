@@ -270,7 +270,7 @@ fn following(src:bytes, n index) =>
 
 `span_length` maps overflow and empty intervals to zero. `endpoints` distinguishes them.
 
-In `following`, overflow propagates. A bad window or read yields 256. **Window failure skips the callee**. Form the view first to rely on the callee’s error places.
+In `following`, overflow or an invalid prefix propagates before entry. Only a failed read by `peek` yields 256. Check `n <= src.len` first to handle a short input locally.
 
 ### Evaluate once, publish deliberately
 

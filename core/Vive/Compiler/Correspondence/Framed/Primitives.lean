@@ -76,8 +76,9 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) : Read Unit := do
-  let args ← callee.evaluate given
-  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
+  let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
+  let args ← callee.evaluate given (separate := separate)
+  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
     | some outputs => do

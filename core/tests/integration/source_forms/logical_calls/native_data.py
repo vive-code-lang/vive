@@ -56,6 +56,7 @@ fn shifted [checked] (src:bytes, x) -> n
 
 fn caller [wrapping] (src:bytes, val x) -> a b checked
   pos = x + 1
+  on fail return 88, pos, 0
   if try invoke first(src[pos,advance(edit pos)],v)
     result = v
   else
@@ -70,7 +71,7 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
         # The count mutates pos after the offset is read. The second window
         # uses that mutation. The last call uses the helper's checked addition.
         for x, expected in [(0, (8, 7, 8)), (1, (9, 7, 9)),
-                            (2, (99, 7, 0)), (2**64 - 1, (7, 7, 0))]:
+                            (2, (88, 4, 0)), (2**64 - 1, (7, 7, 0))]:
             assert observe(fn, packet, len(packet), x) == expected
 
     def test_braced_imported_dimensions(self):

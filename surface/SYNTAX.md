@@ -484,8 +484,14 @@ selected price before the call can change `i`. With matching names
 you can write `if try invoke quote &prices[i] ..`. A missing price takes the
 enclosing failure path before the call. A refusal by `quote` takes
 the `else` branch.
-The operation runs once. Each branch has exactly the places and
-permissions on its declared exit, including any returned owners.
+
+The same distinction applies to a view. In
+`if try invoke attempt(move job, src[..width], i + 1, item, error)`,
+overflow or a short source leaves `job` with the caller and takes its
+enclosing failure path. Once `attempt` starts, it owns the offer.
+Its refusal branch receives `error`. Its success branch receives
+`item`. Check the extent first to skip a call on a short source.
+[All three outcomes](../core/tests/integration/source_forms/logical_calls/windows.py)
 [Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls/results.py)
 
 For a generic constructor, give the result type once. With the
