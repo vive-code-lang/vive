@@ -269,7 +269,10 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       let shapes := (← get).shapes
       if shapes.isInteger ty then
         let from_ ← match e with
-          | .name n => pure ((← nameType n.text).getD "")
+          | .name n => do
+            let some ty ← nameType n.text |
+              syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'"
+            pure ty
           | _ => bindingType e
         let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
         if r.implicit then

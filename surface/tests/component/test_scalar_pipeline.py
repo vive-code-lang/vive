@@ -1,138 +1,135 @@
-"""Public source/diagnostic contracts, not snapshots of compiler internals."""
+"""Checked scalar declarations, lexical scopes and typed calls."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from surface.tests.native import Diagnostic, check, compile_source, request
+from surface.tools.core_declarations import select_declarations
+from surface.tools.native_frontend import Diagnostic, request
 
-PREFIX = 'module t; domain N = 0..10; '
+
+HEADER = "module t\npub domain N = 0..=10\n"
+
+
+def query(operation, source, **args):
+    return request(operation, path="t.vive", source=HEADER + source, **args)
+
+
+def run(source, *inputs):
+    row = query("run", source, entry="f", inputs=inputs)["observation"]
+    return row["status"], row["result"]
 
 
 class SourceContracts(unittest.TestCase):
     def test_rejections(self):
         cases = [
-            ('pub f(n:N)->N { return missing; }', 'S_NAME'),
-            ('pub f(n:N)->N { x := 0; return n; }', 'S_INFERENCE'),
-            ('pub f(n:N)->N { return 11; }', 'S_CONSTANT'),
-            ('pub f(n:N)->N { return (10 + 1) - 1; }', 'S_CONSTANT'),
-            ('pub f(n:N)->N { if n { return n; } return n; }', 'S_TYPE'),
-            ('pub f(n:N)->N { return true; }', 'S_TYPE'),
-            ('pub f(n:N)->N { return N(true); }', 'S_TYPE'),
-            ('pub f(n:N)->N { x := n; x := n; return x; }', 'S_DUPLICATE'),
-            ('pub f(n:N)->N { break; }', 'S_CONTROL'),
-            ('pub f(n:N)->N { if n == 0 { return n; } }', 'S_RETURN'),
-            ('domain Other = 0..10; pub f(n:N)->Other { return n; }', 'S_TYPE'),
-            ('domain Signed = -1..10;', 'S_ENTRY'),
-            ('domain Bad = 10..0;', 'S_DOMAIN'),
-            ('import std.files;', 'S_IMPORT'),
-            ('pub f(n:N)->N { if n == 0 { x := n; } return x; }', 'S_NAME'),
-            ('pub f(n:N)->N { return 0 + 4294967296; }', 'S_CONSTANT'),
-            ('pub f(n:N)->N { return n }', 'S_SYNTAX'),
-            ('pub f(a:Bool,b:Bool,c:Bool)->Bool { return a == b == c; }', 'S_SYNTAX'),
-            ('pub f(n:N)->Bool { return n < n < n; }', 'S_SYNTAX'),
-            ('pub f(n)->N { return n; }', 'S_SIGNATURE'),
-            ('f(n)->N { return 0; }', 'S_INFERENCE'),
-            ('domain Other = 0..10; id(n)->N { return n; } pub f(n:Other)->N { return id(n); }', 'S_TYPE'),
-            ('domain Other = 0..10; pub f()->N { x := 1; a := N(x); b := Other(x); return a; }', 'S_INFERENCE'),
+            ("pub fn f(n:N):N => 11", "outside"),
+            ("pub fn f(n:N):N\n  if n\n    return n\n  return n", "bool condition"),
+            ("pub fn f(n:N):N => true", "expects N"),
+            ("pub fn f(n:N):N\n  x := n\n  x := n\n  return x", "duplicate local"),
+            ("pub fn f(n:N):N\n  break", "outside a loop"),
+            ("pub fn f(n:N):N\n  if n == 0\n    return n", "not definitely live"),
+            ("pub domain Other = 0..=10\npub fn f(n:N):Other => n", "expects Other"),
+            ("domain Bad = 10..=0", "empty domain"),
+            ("import std.no_such_module", "cannot load"),
+            ("pub fn f(n:N):N\n  if n == 0\n    x := n\n  return x", "unknown"),
+            ("pub fn f(n:N):N { return n }", "indent"),
+            ("pub fn f(a b c:bool):bool => a == b == c", "grouping"),
+            ("pub fn f(n:N):bool => n < n < n", "grouping"),
+            ("pub fn f(n):N => n", "missing type"),
+            ("fn f(n):N => 0", "missing type"),
+            ("pub domain Other = 0..=10\nfn id(n:N) => n\npub fn f(n:Other):N => id(n)?",
+             "expected N, found Other"),
         ]
-        for source, code in cases:
-            with self.subTest(source=source):
-                with self.assertRaises(Diagnostic) as caught:
-                    check(PREFIX + source)
-                self.assertEqual(caught.exception.code, code)
-                self.assertGreater(caught.exception.token.column, 0)
+        for source, reason in cases:
+            with self.subTest(source=source), self.assertRaisesRegex(Diagnostic, reason):
+                query("check", source)
+
+    def test_missing_result_operand_points_to_the_name(self):
+        with self.assertRaises(Diagnostic) as caught:
+            query("check", "pub fn f(n:N):N\n  return missing")
+        site = caught.exception.token
+        self.assertEqual((caught.exception.code, site.line, site.column), ("S_NAME", 4, 10))
 
     def test_nested_shadows_restore_names_and_keep_writes_to_enclosing_slots(self):
-        program = check("""module scopes;
-            widen(v) -> word => word(v);
-            pub f(a k:word)->word {
-                result := a;
-                if k == 0 {
-                    a := a + 1;
-                    if a < 10 { a := i8(a + 2); result = widen(a); }
-                    result += a;
-                } else { result += a; }
-                return result + a;
-            }
-        """)
+        source = """fn widen(v:i8) => word(v)
+pub fn f(a k:word):word
+  result := a
+  if k == 0
+    a := a + 1
+    if a < 10
+      a := i8(a + 2)
+      result = widen(a)?
+    result += a
+  else
+    result += a
+  return result + a
+"""
         for a, k, value in [(1, 0, 7), (15, 0, 46), (1, 1, 3)]:
-            observed = request('run', **program.fields, entry='f', inputs=[a, k])
-            self.assertEqual(observed['observation'], {'status': 'ok', 'value': value})
+            self.assertEqual(run(source, a, k), ("ok", value))
 
-    def test_full_word_candidate_promotes_the_old_domain_budget_case(self):
-        # The original literal is retained as an explicit positive promotion;
-        # its earlier unsupported-budget forecast is recorded in the ledger.
-        checked = check(PREFIX + 'domain Big = 0..4294967296; pub f(n:N)->N { return n; }')
-        self.assertEqual(checked.observation['domains']['Big'], [0, 4294967296])
+    def test_domain_endpoints_and_explicit_conversions(self):
+        self.assertEqual(run("pub domain Big = 0..=4294967296\npub fn f():Big => Big.max"),
+                         ("ok", 4294967296))
+        self.assertEqual(run("pub domain Signed = -1..=10\npub fn f():Signed => Signed.min"), ("ok", -1))
+        self.assertEqual(run("pub fn f():N => N(true)"), ("ok", 1))
+        source = "domain Other = 0..=10\npub fn f():N\n  x := 1\n  a := N(x)\n  b := Other(x)\n  return a"
+        self.assertEqual(run(source), ("ok", 1))
 
-    def test_division_candidate_promotes_the_old_operator_case(self):
-        checked = check(PREFIX + 'pub f(n:N)->N { return n / 2; }')
-        self.assertEqual(checked.functions['f']['result'], 'N')
+    def test_arithmetic_checks_the_intermediate(self):
+        self.assertEqual(run("pub fn f(n:N):N => n / 2", 9), ("ok", 4))
+        for expression in ("(10 + 1) - 1", "0 + 4294967296", "1 / 0"):
+            self.assertEqual(run("pub fn f():N => " + expression), ("err", None))
 
-    def test_source_location(self):
-        with self.assertRaises(Diagnostic) as caught:
-            check('module t;\ndomain N = 0..10;\npub f(n:N)->N {\n  return missing;\n}')
-        self.assertEqual((caught.exception.code, caught.exception.token.line,
-                          caught.exception.token.column), ('S_NAME', 4, 10))
+    def test_selected_contract_tracks_the_domain_and_ignores_unrelated_edits(self):
+        source = HEADER + """pub domain Other = 0..=20
+pub fn f(n:N):N => n
+pub fn g(n:Other):Other => n
+"""
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "t.vive"
 
-    def test_api_contract_not_body_fingerprint(self):
-        a = check(PREFIX + 'pub f(n:N)->N { return n; }').api()
-        b = check(PREFIX + 'pub f(n:N)->N { return n + 0; }').api()
-        c = check(PREFIX.replace('0..10', '0..9') + 'pub f(n:N)->N { return n; }').api()
-        self.assertEqual(a['fingerprint'], b['fingerprint'])
-        self.assertNotEqual(a['fingerprint'], c['fingerprint'])
+            def selected(text):
+                path.write_text(text)
+                return select_declarations(request("provider-interface", path=path), ["f"])
 
-    def test_selected_api_is_closed_and_changes_only_with_its_contract(self):
-        source = PREFIX + 'domain Other = 0..20; pub f(n:N)->N { return n; } pub g(n:Other)->Other { return n; }'
-        api = check(source).api('f')
-        self.assertEqual(api['domains'], {'N': [0, 10]})
-        self.assertEqual(set(api['functions']), {'f'})
-        self.assertEqual(api, check(source.replace('0..20', '0..30')).api('f'))
-        self.assertNotEqual(api['fingerprint'], check(source.replace('0..10', '0..9')).api('f')['fingerprint'])
-        for entry in ('missing', 'private'):
-            with self.assertRaises(Diagnostic) as caught:
-                check(source + 'private(n:N)->N { return n; }').api(entry)
-            self.assertEqual(caught.exception.code, 'S_ENTRY')
+            api = selected(source)
+            f, = api["procedures"]
+            self.assertEqual(f["name"], "f")
+            self.assertEqual(f["formals"][0]["ty"], {"kind": "domain", "name": "N", "bounds": [0, 10]})
+            self.assertEqual(api, selected(source.replace("0..=20", "0..=30")))
+            self.assertEqual(api, selected(source.replace(":N => n", ":N => n + 0")))
+            self.assertNotEqual(api, selected(source.replace("0..=10", "0..=9")))
 
     def test_transport_and_entry(self):
-        source = PREFIX + 'pub f(n:N)->N { return n; }'
-        for entry, args, code in [('missing', [0], 'S_ENTRY'), ('f', [], 'S_INPUT'),
-                                  ('f', [-1], 'S_INPUT'), ('f', [True], 'S_INPUT'),
-                                  ('f', [2**64], 'S_INPUT')]:
-            with self.subTest(entry=entry, args=args):
-                with self.assertRaises(Diagnostic) as caught:
-                    compile_source(source, entry, args)
-                self.assertEqual(caught.exception.code, code)
+        source = "fn private(n:N):N => n\npub fn f(n:N):N => n"
+        for entry, code in [("missing", "S_ENTRY"), ("private", "S_VISIBILITY")]:
+            with self.subTest(entry=entry), self.assertRaisesRegex(Diagnostic, code):
+                query("api", source, entry=entry)
+        for args in [[], [-1], [True], [2**64]]:
+            with self.subTest(inputs=args), self.assertRaisesRegex(Diagnostic, "S_INPUT"):
+                run(source, *args)
 
-    def test_private_parameter_inference_preserves_explicit_contract(self):
-        explicit = PREFIX + 'id(n:N)->N { return n; } pub f(n:N)->N { return id(n); }'
-        inferred = explicit.replace('id(n:N)', 'id(n)')
-        a, _, api_a = compile_source(explicit, 'f', [4])
-        b, _, api_b = compile_source(inferred, 'f', [4])
-        self.assertEqual(a, b)
-        self.assertEqual(api_a, api_b)
+    def test_parameter_default_and_inferred_result(self):
+        for helper in ("fn id(n:N):N => n", "places n:N\nfn id(n) => n"):
+            source = helper + "\npub fn f(n:N):N => id(n)?"
+            self.assertEqual(run(source, 4), ("ok", 4))
+        helper = "fn narrow(x:Other) => N(x)\n"
+        entry = "pub fn f(n:Other):N => narrow(n)?\n"
+        for order in (helper + entry, entry + helper):
+            source = "pub domain Other = 0..=20\n" + order
+            self.assertEqual(run(source, 5), ("ok", 5))
+            self.assertEqual(run(source, 11), ("err", None))
 
-    def test_inference_is_independent_of_declaration_order(self):
-        domain = PREFIX + 'domain Other = 0..20; '
-        helper = 'narrow(x)->N { return N(x); }'
-        entry = 'pub f(n:Other)->N { return narrow(n); }'
-        a, _, api_a = compile_source(domain + helper + entry, 'f', [5])
-        b, _, api_b = compile_source(domain + entry + helper, 'f', [5])
-        self.assertEqual(a, b)
-        self.assertEqual(api_a, api_b)
+    def test_unused_parameter_still_constrains_each_call(self):
+        source = "fn ignore(x:bool):N => 0\npub fn f(n:bool):N => ignore(n)?"
+        self.assertEqual(run(source, False), ("ok", 0))
+        with self.assertRaisesRegex(Diagnostic, "expected bool, found N"):
+            query("check", source + "\npub fn g(n:N):N => ignore(n)?")
 
-    def test_inferred_unused_parameter_uses_all_calls_not_a_default(self):
-        source = PREFIX + 'ignore(x)->N { return 0; } pub f(n:Bool)->N { return ignore(n); }'
-        self.assertEqual(check(source).functions['ignore']['parameters'][0][1], 'Bool')
-        conflict = PREFIX + 'ignore(x)->N { return 0; } pub f(n:N)->N { return ignore(n); } pub g(n:Bool)->N { return ignore(n); }'
-        with self.assertRaises(Diagnostic) as caught:
-            check(conflict)
-        self.assertEqual(caught.exception.code, 'S_TYPE')
-
-    def test_long_immutable_alias_chain_fits_one_frame(self):
-        bindings = 'x0 := 0;' + ''.join(f'x{i} := x{i-1};' for i in range(1, 1400))
-        source = PREFIX + 'pub f()->N {' + bindings + 'return x1399;}'
-        core, _, _ = compile_source(source, 'f', [])
-        self.assertTrue(core)
+    def test_long_alias_chain(self):
+        bindings = "".join(f"  x{i} := x{i-1}\n" for i in range(1, 1400))
+        self.assertEqual(run("pub fn f():N\n  x0:N := 0\n" + bindings + "  return x1399"), ("ok", 0))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,9 @@ reports `S_NAME` on a function header that reuses one of those names.
 Give the helper its own name, as in `fn to_byte(x:u16):u8 => u8(x)`.
 For a generic helper, choose a distinct type parameter such as
 `T:integer`. An invalid parameter or unknown bound produces `S_TYPE`
-at the declaration.
+at the declaration. In an integer return such as `return total`, an
+unknown name gives `S_NAME` at `total`. A local introduced with `:=`
+inside an `if` is visible only in that branch.
 
 Pass Boolean arguments as JSON `true` or `false`. Equal flags give
 a successful `false` result. The `status` field distinguishes that
