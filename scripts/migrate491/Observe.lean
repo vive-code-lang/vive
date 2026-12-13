@@ -22,6 +22,15 @@ private def origins (sites : Array Surface.Frame.RowOrigin) : Json :=
     Json.mkObj ((s.fragment.map (·.keys.toList)).getD [] |>.map fun (k,v) => (k,toJson v.declared)),
     Json.mkObj (s.caller.toList.map fun (k,v) => (k,toJson v))]
 
+private def argumentOrigins (files : Source.Files) : Json := Id.run do
+  let mut sites := #[]
+  for (file,frame) in files.preparedFrames.toList do
+    let some e := frame.expansion | continue
+    for row in e.sites, line in [1:e.sites.size+1] do
+      for (offset,src) in row.argumentSites do
+        sites := sites.push (toJson ((file,line,offset+1),src))
+  return .arr sites
+
 private def slot (s : Core.Slot) : Json :=
   Json.mkObj [("name",toJson s.name), ("type",toJson s.ty.spelling), ("live",toJson s.live),
               ("roots",toJson s.roots)]
@@ -66,7 +75,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,origins e.sites)
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
-    ("spawn",toJson (spawn checked)), ("origins",Json.mkObj sites)]
+    ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
     (frontend? : Option Surface.Frontend := none) : Except String Json := do

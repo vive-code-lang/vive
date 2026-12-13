@@ -43,6 +43,8 @@ class Draft(Source):
         self.bindings = report["bindings"]
         self.origins = report["origins"]
         self.indents = {}
+        self.arguments = {(file, line, col): (Path(dest), row, offset)
+                          for (file, (line, col)), (dest, (row, offset)) in report["arguments"]}
         self.signatures = report["signatures"]
         self.spawn = report["spawn"]
         self.procedures = report["procedures"]
@@ -53,9 +55,11 @@ class Draft(Source):
             end = start + width
             self.tokens.append(Token(self.text[start:end], start, end, line, col))
 
-    def authored(self, filename, line, column):
+    def authored(self, filename, line, column, *, argument=False):
         """Follow the compiler's reverse substitution history for an expanded row."""
         column += self.indents.get((str(filename), line), 0)
+        if argument and (loc := self.arguments.get((str(filename), line, column))):
+            return loc
         rows = self.origins.get(str(filename))
         if rows:
             file, line, changes, _, _ = rows[line - 1]
@@ -86,8 +90,9 @@ class Draft(Source):
             if isinstance(site, str):
                 src = sources.get(Path(site))
             else:
-                filename, (line, column) = site
-                path, line, column = self.authored(filename, line, column)
+                argument = isinstance(site, dict)
+                filename, (line, column) = site["argument"] if argument else site
+                path, line, column = self.authored(filename, line, column, argument=argument)
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
@@ -106,11 +111,14 @@ def observe(path: Path, draft: Path) -> Draft:
 def collect(sources, events):
     """A template's authored arguments and body can belong to different files."""
     origins = {}
+    arguments = {}
     for src in sources.values():
         origins.update(src.origins)
+        arguments.update(src.arguments)
     indents = {}
     for src in sources.values():
         src.origins = origins
+        src.arguments = arguments
         src.files = sources
         src.indents = indents
     if sources:
