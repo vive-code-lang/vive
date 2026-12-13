@@ -39,13 +39,13 @@ structure Layout (p : Checked) (q : CheckedProc) where
   range : Search.Layout p
   extreme : Target p
   body : Body q (code extreme.name range.engine.swapAt.name range.search.name) 8
-  endpoint : Body extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 8
+  endpoint : Body extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 6
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let search ← target p q 18
   let range ← Search.inspect search
   let extreme ← target p q 10
-  let endpoint ← body? extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 8
+  let endpoint ← body? extreme.proc (Endpoint.code (comparator range).name (decoder range).name range.engine.child.view_.fallible) 6
   let body ← body? q (code extreme.name range.engine.swapAt.name range.search.name) 8
   return ⟨range,extreme,body.down,endpoint.down⟩
 

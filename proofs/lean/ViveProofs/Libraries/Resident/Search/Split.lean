@@ -15,32 +15,32 @@ variable {w : Window} {c : Request} {g : Layout p} (more : Smaller g pol w m (hi
 
 include more live in_ limit fits in
 theorem chooseSide (part : Split w.order key lo l r hi (w.read xs)) (b : Bank) :
-    PC g pol 23 m (divided w xs c lo hi budget l r b) (post w xs c lo hi m) := by
+    PC g pol 19 m (divided w xs c lo hi budget l r b) (post w xs c lo hi m) := by
   have low := part.start
   have mid := part.middle
   have high := part.stop
   have size := w.sized
   obtain ⟨min,max⟩ := in_
   let body := g.body
-  refine testLE (body.site 23) (i := l) (j := c.rank) (by omega) (by omega) rfl rfl ?_ ?_
+  refine testLE (body.site 19) (i := l) (j := c.rank) (by omega) (by omega) rfl rfl ?_ ?_
   · intro after
-    refine At.lt (body.site 24) (i := c.rank) (j := r) (by omega) (by omega) rfl rfl ?_ ?_
+    refine At.lt (body.site 20) (i := c.rank) (j := r) (by omega) (by omega) rfl rfl ?_ ?_
     · intro before
-      exact At.finish (body.site 32) (args w xs c) rfl
+      exact At.finish (body.site 28) (args w xs c) rfl
         ⟨xs,rfl,rfl,live,by simp,.same,fun _ => AtRank.middle part ⟨after,before⟩⟩
     · intro goRight
       have next := more c r hi budget xs live ⟨by omega,max⟩ limit fits (by omega)
-      refine At.set (body.site 27) r.toUInt64 rfl ?_
-      refine At.drop (body.site 28) l.toUInt64 rfl ?_
-      refine At.drop (body.site 29) r.toUInt64 rfl (At.jump (body.site 30) ?_)
+      refine At.set (body.site 23) r.toUInt64 rfl ?_
+      refine At.drop (body.site 24) l.toUInt64 rfl ?_
+      refine At.drop (body.site 25) r.toUInt64 rfl (At.jump (body.site 26) ?_)
       apply At.weaken (At.rebase next rfl)
       rintro ok out t ⟨ys,fields,mem,valid,permit,ranked⟩
       exact ⟨ys,fields,mem,valid,permit,Selection.right part ranked⟩
   · intro goLeft
     have next := more c lo l budget xs live ⟨min,goLeft⟩ (by omega) fits (by omega)
-    refine At.set (body.site 25) l.toUInt64 rfl (At.jump (body.site 26) ?_)
-    refine At.drop (body.site 28) l.toUInt64 rfl ?_
-    refine At.drop (body.site 29) r.toUInt64 rfl (At.jump (body.site 30) ?_)
+    refine At.set (body.site 21) l.toUInt64 rfl (At.jump (body.site 22) ?_)
+    refine At.drop (body.site 24) l.toUInt64 rfl ?_
+    refine At.drop (body.site 25) r.toUInt64 rfl (At.jump (body.site 26) ?_)
     apply At.weaken (At.rebase next rfl)
     rintro ok out t ⟨ys,fields,mem,valid,permit,ranked⟩
     exact ⟨ys,fields,mem,valid,permit,Selection.left part ranked⟩
@@ -49,18 +49,18 @@ variable (accepts : g.engine.Accepts w)
 
 include more live in_ limit fits accepts in
 theorem quick (b : Bank) :
-    PC g pol 13 m (state w xs c lo hi budget b) (post w xs c lo hi m) := by
+    PC g pol 9 m (state w xs c lo hi budget b) (post w xs c lo hi m) := by
   let e := g.engine
   have nonempty : lo < hi := Nat.lt_of_le_of_lt in_.1 in_.2
   obtain ⟨_,_,_,_,ran,ys,bounds,rfl,rfl,rfl,valid,edits,split⟩ := Partition.run e accepts live limit nonempty
-  refine At.call e.partition (g.body.site 13) (Partition.update w ys bounds 8 9) ran rfl
+  refine At.call e.partition (g.body.site 9) (Partition.update w ys bounds 8 9) ran rfl
     (restore_three rfl) ?_
   cases bounds with
   | none => exact refused g valid split edits rfl
   | some bounds =>
     obtain ⟨l,r⟩ := bounds
     obtain ⟨key,part⟩ := split
-    refine At.jump (g.body.site 14) (before ?_ edits)
+    refine At.jump (g.body.site 10) (before ?_ edits)
     exact At.rebase (chooseSide more valid in_ limit fits part) rfl
 
 def center (w : Window) (xs : Storage) (c : Request) (lo hi last mid : Nat) (b : Bank) :=
@@ -68,16 +68,16 @@ def center (w : Window) (xs : Storage) (c : Request) (lo hi last mid : Nat) (b :
 
 include more live in_ limit accepts in
 theorem splitAt (center_ : Within lo hi pivot) (b : Bank) :
-    PC g pol 21 m (center w xs c lo hi last pivot b) (post w xs c lo hi m) := by
+    PC g pol 17 m (center w xs c lo hi last pivot b) (post w xs c lo hi m) := by
   let e := g.engine
   obtain ⟨_,_,_,_,ran,ys,bounds,rfl,rfl,rfl,valid,edits,split⟩ := PartitionAt.run e accepts live limit center_
-  refine At.call e.partitionAt (g.body.site 21) (Partition.update w ys bounds 8 9) ran rfl
+  refine At.call e.partitionAt (g.body.site 17) (Partition.update w ys bounds 8 9) ran rfl
     (restore_three rfl) ?_
   cases bounds with
   | none => exact refused g valid split edits rfl
   | some bounds =>
     obtain ⟨l,r⟩ := bounds
-    refine At.drop (g.body.site 22) last.toUInt64 rfl (before ?_ edits)
+    refine At.drop (g.body.site 18) last.toUInt64 rfl (before ?_ edits)
     exact At.rebase (chooseSide (budget := 0) more valid in_ limit (by decide) split) rfl
 
 end Search

@@ -7,75 +7,67 @@ namespace ViveProofs.Libraries.Resident
 open Vive.Core Reference Library IndexedSort
 
 def pivotBody (cmp : String) : List Instr :=
-  [.step (.set 11 (.reg 4)) 1 1,
-   .step (.set 12 (.reg 5)) 2 2,
-   .step (.set 13 (.reg 6)) 3 3,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 12, 8] []) 4 19,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 8 5,
-   .step (.set 9 (.reg 11)) 6 6,
-   .step (.set 10 (.reg 12)) 7 7,
-   .jump 10,
-   .step (.set 9 (.reg 12)) 9 9,
-   .step (.set 10 (.reg 11)) 10 10,
-   .step (.drop 8) 11 11,
-   .step (.call cmp [] [0, 1, 2, 3, 10, 13, 8] []) 12 19,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 15 13,
-   .step (.set 7 (.reg 10)) 14 14,
+  [.step (.call cmp [] [0, 1, 2, 3, 4, 5, 8] []) 1 16,
+   .step (.cmp .eq (.reg 8) (.lit 2)) 5 2,
+   .step (.set 9 (.reg 4)) 3 3,
+   .step (.set 10 (.reg 5)) 4 4,
+   .jump 7,
+   .step (.set 9 (.reg 5)) 6 6,
+   .step (.set 10 (.reg 4)) 7 7,
+   .step (.drop 8) 8 8,
+   .step (.call cmp [] [0, 1, 2, 3, 10, 6, 8] []) 9 16,
+   .step (.cmp .eq (.reg 8) (.lit 2)) 12 10,
+   .step (.set 7 (.reg 10)) 11 11,
    .ret true,
-   .step (.drop 8) 16 16,
-   .step (.call cmp [] [0, 1, 2, 3, 9, 13, 8] []) 17 19,
-   .step (.select .eq 7 (.reg 8) (.lit 2) (.reg 9) (.reg 13)) 18 18,
+   .step (.drop 8) 13 13,
+   .step (.call cmp [] [0, 1, 2, 3, 9, 6, 8] []) 14 16,
+   .step (.select .eq 7 (.reg 8) (.lit 2) (.reg 9) (.reg 6)) 15 15,
    .ret true,
    .ret false]
 
 def partitionAtBody (exchange cmp : String) : List Instr :=
-  [.step (.set 15 (.reg 4)) 1 1,
-   .step (.set 16 (.reg 5)) 2 2,
-   .step (.set 17 (.reg 6)) 3 3,
-   .step (.bin .sub 9 (.reg 5) (.lit 1)) 4 4,
-   .step (.call exchange [] [0, 1, 2, 17, 9] []) 5 36,
-   .step (.set 10 (.reg 4)) 6 6,
-   .step (.set 11 (.reg 4)) 7 7,
-   .step (.cmp .lt (.reg 11) (.reg 9)) 8 31,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 9 36,
-   .step (.cmp .eq (.reg 12) (.lit 1)) 16 10,
-   .step (.call exchange [] [0, 1, 2, 10, 11] []) 11 36,
-   .step (.select .eq 13 (.reg 12) (.lit 0) (.lit 1) (.lit 0)) 12 12,
-   .step (.drop 12) 13 13,
-   .step (.bin .add 10 (.reg 10) (.reg 13)) 14 14,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 15 15,
-   .jump 7,
-   .step (.drop 12) 17 17,
-   .step (.call exchange [] [0, 1, 2, 10, 11] []) 18 36,
-   .step (.bin .add 14 (.reg 10) (.lit 1)) 19 19,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 20 20,
-   .step (.cmp .lt (.reg 11) (.reg 9)) 21 32,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 22 36,
-   .step (.cmp .eq (.reg 12) (.lit 2)) 28 23,
-   .step (.call exchange [] [0, 1, 2, 14, 11] []) 24 36,
-   .step (.cmp .eq (.reg 12) (.lit 1)) 27 25,
-   .step (.call exchange [] [0, 1, 2, 10, 14] []) 26 36,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 27 27,
-   .step (.bin .add 14 (.reg 14) (.lit 1)) 28 28,
-   .step (.drop 12) 29 29,
-   .step (.bin .add 11 (.reg 11) (.lit 1)) 30 30,
-   .jump 20,
-   .step (.set 14 (.reg 10)) 32 32,
-   .step (.call exchange [] [0, 1, 2, 14, 9] []) 33 36,
-   .step (.set 7 (.reg 10)) 34 34,
-   .step (.bin .add 8 (.reg 14) (.lit 1)) 35 35,
+  [.step (.bin .sub 9 (.reg 5) (.lit 1)) 1 1,
+   .step (.call exchange [] [0, 1, 2, 6, 9] []) 2 33,
+   .step (.set 10 (.reg 4)) 3 3,
+   .step (.set 11 (.reg 4)) 4 4,
+   .step (.cmp .lt (.reg 11) (.reg 9)) 5 28,
+   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 6 33,
+   .step (.cmp .eq (.reg 12) (.lit 1)) 13 7,
+   .step (.call exchange [] [0, 1, 2, 10, 11] []) 8 33,
+   .step (.select .eq 13 (.reg 12) (.lit 0) (.lit 1) (.lit 0)) 9 9,
+   .step (.drop 12) 10 10,
+   .step (.bin .add 10 (.reg 10) (.reg 13)) 11 11,
+   .step (.bin .add 11 (.reg 11) (.lit 1)) 12 12,
+   .jump 4,
+   .step (.drop 12) 14 14,
+   .step (.call exchange [] [0, 1, 2, 10, 11] []) 15 33,
+   .step (.bin .add 14 (.reg 10) (.lit 1)) 16 16,
+   .step (.bin .add 11 (.reg 11) (.lit 1)) 17 17,
+   .step (.cmp .lt (.reg 11) (.reg 9)) 18 29,
+   .step (.call cmp [] [0, 1, 2, 3, 11, 9, 12] []) 19 33,
+   .step (.cmp .eq (.reg 12) (.lit 2)) 25 20,
+   .step (.call exchange [] [0, 1, 2, 14, 11] []) 21 33,
+   .step (.cmp .eq (.reg 12) (.lit 1)) 24 22,
+   .step (.call exchange [] [0, 1, 2, 10, 14] []) 23 33,
+   .step (.bin .add 10 (.reg 10) (.lit 1)) 24 24,
+   .step (.bin .add 14 (.reg 14) (.lit 1)) 25 25,
+   .step (.drop 12) 26 26,
+   .step (.bin .add 11 (.reg 11) (.lit 1)) 27 27,
+   .jump 17,
+   .step (.set 14 (.reg 10)) 29 29,
+   .step (.call exchange [] [0, 1, 2, 14, 9] []) 30 33,
+   .step (.set 7 (.reg 10)) 31 31,
+   .step (.bin .add 8 (.reg 14) (.lit 1)) 32 32,
    .ret true,
    .ret false]
 
 def partitionBody (pivot partitionAt : String) : List Instr :=
-  [.step (.set 12 (.reg 4)) 1 1,
-   .step (.set 13 (.reg 5)) 2 2,
-   .step (.bin .sub 9 (.reg 5) (.lit 1)) 3 3,
-   .step (.bin .sub 11 (.reg 5) (.reg 4)) 4 4,
-   .step (.bin .shr 10 (.reg 11) (.lit 1)) 5 5,
-   .step (.bin .add 10 (.reg 4) (.reg 10)) 6 6,
-   .step (.call pivot [] [0, 1, 2, 3, 12, 10, 9, 8] []) 7 9,
-   .step (.call partitionAt [] [0, 1, 2, 3, 12, 13, 8, 6, 7] []) 8 9,
+  [.step (.bin .sub 9 (.reg 5) (.lit 1)) 1 1,
+   .step (.bin .sub 11 (.reg 5) (.reg 4)) 2 2,
+   .step (.bin .shr 10 (.reg 11) (.lit 1)) 3 3,
+   .step (.bin .add 10 (.reg 4) (.reg 10)) 4 4,
+   .step (.call pivot [] [0, 1, 2, 3, 4, 10, 9, 8] []) 5 7,
+   .step (.call partitionAt [] [0, 1, 2, 3, 4, 5, 8, 6, 7] []) 6 7,
    .ret true,
    .ret false]
 
@@ -93,9 +85,9 @@ structure Engine (p : Checked) where
   insertion : Target p
   child : Child.Layout p compareAt.proc
   swap_ : Body swapAt.proc Exchange.code 2
-  pivot_ : Body pivot.proc (pivotBody compareAt.name) 6
-  partitionAt_ : Body partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 9
-  partition_ : Body partition.proc (partitionBody pivot.name partitionAt.name) 6
+  pivot_ : Body pivot.proc (pivotBody compareAt.name) 3
+  partitionAt_ : Body partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
+  partition_ : Body partition.proc (partitionBody pivot.name partitionAt.name) 4
   insertion_ : Body insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 10
 
 private def readTuning [DecidableEq Instr] (p : Checked) (leaf credit : Target p) : Option (Tuning p) := do
@@ -109,16 +101,16 @@ private def checkBodies [DecidableEq Instr] (tuning : Tuning p)
     (compareAt swapAt pivot partitionAt partition insertion : Target p) : Option (Engine p) := do
   let child ← Child.read p compareAt.proc
   let swap_ ← body? swapAt.proc Exchange.code 2
-  let pivot_ ← body? pivot.proc (pivotBody compareAt.name) 6
-  let partitionAt_ ← body? partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 9
-  let partition_ ← body? partition.proc (partitionBody pivot.name partitionAt.name) 6
+  let pivot_ ← body? pivot.proc (pivotBody compareAt.name) 3
+  let partitionAt_ ← body? partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
+  let partition_ ← body? partition.proc (partitionBody pivot.name partitionAt.name) 4
   let insertion_ ← body? insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 10
   return ⟨tuning,compareAt,swapAt,pivot,partitionAt,partition,insertion,child,swap_.down,
           pivot_.down,partitionAt_.down,partition_.down,insertion_.down⟩
 
 def engine? [DecidableEq Instr] (p : Checked) (leaf insertion partition : Target p) : Option (Engine p) := do
-  let pivot ← target p partition.proc 6
-  let partitionAt ← target p partition.proc 7
+  let pivot ← target p partition.proc 4
+  let partitionAt ← target p partition.proc 5
   let compareAt ← target p insertion.proc 10
   let swapAt ← target p insertion.proc 19
   let credit ← target p insertion.proc 16
