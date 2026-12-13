@@ -40,8 +40,11 @@ A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the
 [defaults example](../tests/migration/column_defaults.vive491),
 `columns offset id width:u16` becomes `columns offset:u16 id:u8 width:u16`.
-If one template needs different types in different expansions, give each
-schema its type arguments explicitly.
+The same example instantiates `Select` with a numeric ID and a byte string.
+Migration adds a family parameter `T` and writes `columns {field}:T=item cost:u8`.
+Each `instantiate` supplies the selected type, `u8` or `bytes`. If the
+draft read `columns` as a code member in one expansion and a schema in
+another, split the family into two declarations.
 
 A family could inherit each caller’s `places:` default and named place
 types. List the entry files together so the patch can preserve each choice,

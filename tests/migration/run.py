@@ -638,18 +638,6 @@ def imported_worker(work, draft, vive):
         assert run(vive, "run", app, "--entry", entry)["result"] == value
 
 
-def column_types(path, draft, vive):
-    text = ("family Select(name)\n  codes name columns id\n    Value 7\n"
-            "columns: id:u8\ninstantiate Select(First)\n"
-            "columns: id:u16\ninstantiate Select(Second)\n"
-            "fn main():word => First::Value.id + Second::Value.id\n")
-    path.write_text(text)
-    old = draft / "core/.lake/build/bin/surfaceCompiler"
-    assert run(old, "run", path, "--entry", "main")["value"] == 14
-    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-    assert path.read_text() == text
-
-
 def word_constructor(path, draft, vive):
     text = "places: word\ntype clz = u8\nfn main():word => clz(1)\n"
     path.write_text(text)
@@ -750,7 +738,6 @@ def check(draft, vive):
         varying_offset(path, draft, vive)
         sdk_capture(path, draft, vive)
         imported_worker(Path(tmp), draft, vive)
-        column_types(path, draft, vive)
         word_constructor(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763), ("buffer", 8)]:

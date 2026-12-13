@@ -95,43 +95,79 @@ def _bind(src, choices):
             src.replace(t.start, t.end, target)
 
 
-def _schema_edits(tokens, i, fields, literal):
-    """Locate draft fields, then preserve their types from right to left."""
+def _field_end(tokens, i, spelling, bindings):
+    while spelling and i < len(tokens):
+        piece = tokens[i].text
+        i += 1
+        if piece == "{" and i + 1 < len(tokens) and tokens[i + 1].text == "}":
+            piece = bindings.get(tokens[i].text, "{" + tokens[i].text + "}")
+            i += 2
+        elif piece in bindings and spelling.startswith(bindings[piece]):
+            piece = bindings[piece]
+        if not spelling.startswith(piece):
+            return
+        spelling = spelling[len(piece):]
+    return None if spelling else i
+
+
+def _schema(tokens, i, fields, literal, bindings):
+    """Match selected fields to authored names, types and constants."""
     marker = i - 1
     names = []
     for (field, value), typed in fields:
-        spelling = field + ("=" + value if value is not None else "")
-        first = i
-        while i < len(tokens) and spelling.startswith(tokens[i].text):
-            spelling = spelling[len(tokens[i].text):]
-            i += 1
-        if spelling:
+        name = field.partition(":")[0]
+        end = _field_end(tokens, i, name, bindings)
+        if end is None:
             return
-        names.append((tokens[first], field, typed))
+        label = tokens[i] if end == i + 1 and bindings.get(tokens[i].text) == name else None
+        pos = (tokens[end - 1].end, label) if field == name else None
+        names.append((pos, typed[len(name):]))
+        rest = field[len(name):] + ("=" + value if value is not None else "")
+        i = _field_end(tokens, end, rest, bindings)
+        if i is None:
+            return
     if literal:
         # Without types the draft counted the marker as a member too.
         start = marker
         while start and tokens[start - 1].line == tokens[marker].line:
             start -= 1
-        return ((tokens[marker].start, "\n" + " " * (tokens[start].column + 1)),)
-    edits = []
-    following = ""
-    for name, field, typed in reversed(names):
-        suffix = typed[len(name.text):]
-        if field == name.text and suffix != following:
-            edits.append((name.end, suffix))
-        following = suffix
-    return tuple(edits)
+        return (((tokens[marker].start, None), "\n" + " " * (tokens[start].column + 1)),)
+    return tuple(reversed(names))
+
+
+def _annotate(src, line, rows):
+    if len({tuple(pos for pos, _ in schema) for _, schema in rows}) != 1:
+        src.review(src.offset(line), "Split these expansions into declarations with separate column layouts")
+        return
+    # Omit a type only if its right neighbor supplies it in every expansion.
+    suffixes = ()
+    for column in zip(*(schema for _, schema in rows)):
+        pos = column[0][0]
+        following, suffixes = suffixes, tuple(suffix for _, suffix in column)
+        if pos is None or suffixes == following:
+            continue
+        end, label = pos
+        if label:
+            src.replace(label.start, end, "{" + label.text + "}")
+        if len(set(suffixes)) > 1:
+            src.column_types[end] = {(*site, suffix[1:]) for (site, _), suffix in zip(rows, suffixes)}
+        else:
+            suffix = suffixes[0]
+            start = end
+            if suffix.startswith("\n"):
+                while src.text[start - 1] in " \t":
+                    start -= 1
+            src.replace(start, end, suffix)
 
 
 def _schemas(src):
     # One template row can expand in files with different lexical selections.
     uses = {}
-    for start, (selected, fields) in src.trace("column_schemas"):
+    for start, (site, (selected, fields)) in src.trace("column_schemas"):
         line = src.position(start)[0]
         literal = line in src.code_blocks and all(":" not in ty for _, ty in fields)
-        uses.setdefault(line, []).append((selected, literal, fields))
-    uses = {line: group for line, group in uses.items() if any(s or lit for s, lit, _ in group)}
+        uses.setdefault(line, []).append((site, selected, literal, fields))
+    uses = {line: group for line, group in uses.items() if any(s or lit for _, s, lit, _ in group)}
     if not uses:
         return
     starts = {}
@@ -139,19 +175,17 @@ def _schemas(src):
         if t.text == "columns":
             starts.setdefault(t.line, []).append(i + 1)
     for line, group in uses.items():
-        choices = set()
-        for _, literal, fields in group:
-            found = {_schema_edits(src.tokens, i, fields, literal) for i in starts.get(line, ())}
-            choices.update(found - {None} or {None})
-        if len(choices) != 1 or None in choices:
-            src.review(src.offset(line), "Specify column types for each expansion of this schema")
-            continue
-        for end, suffix in choices.pop():
-            start = end
-            if suffix.startswith("\n"):
-                while src.text[start - 1] in " \t":
-                    start -= 1
-            src.replace(start, end, suffix)
+        rows = []
+        for site, _, literal, fields in group:
+            file, row = site
+            bindings = src.origins[file][row - 1][4] if src.origins.get(file) else {}
+            found = {_schema(src.tokens, i, fields, literal, bindings) for i in starts.get(line, ())} - {None}
+            if len(found) != 1:
+                src.review(src.offset(line), "Write the selected column names and types directly on this schema")
+                break
+            rows.append((site, found.pop()))
+        else:
+            _annotate(src, line, rows)
 
 
 def rewrite(src):

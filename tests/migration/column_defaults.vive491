@@ -17,6 +17,13 @@ end
 columns: id:u16
 codes Other columns id
   C 777
+family Select(name, field, item)
+  codes name columns field=item cost:u8
+    Value 12
+columns: id:u8 text:bytes
+instantiate Select(First, id, 255)
+instantiate Select(Second, text, "small")
 fn main():word
+  guard First::Value.id == 255, Second.text[0].len == 5, Second::Value.cost == 12
   guard mode_id("Fast")? == Keys::A.mode
   return Keys.mode[find("first")?] + Points.id[0] + Points.offset[0] + More::B.mode + Other::C.id + Legacy::alpha

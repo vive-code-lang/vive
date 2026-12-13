@@ -336,8 +336,8 @@ def _openings(src):
 
 
 def _family_types(src, declarations):
-    """Keep the input and result widths chosen at each family expansion."""
-    if not src.template_lines:
+    """Keep column, input and result types chosen at each family expansion."""
+    if not src.template_lines and not src.column_types:
         return {}, {}
 
     @cache
@@ -353,7 +353,7 @@ def _family_types(src, declarations):
     slots = {t.start: (h, i) for h in declarations if h.kind == "fn" and not h.physical
              and src.template_lines.get(h.tokens[0].line) in families
              for i, t in enumerate(h.tokens)}
-    observations = defaultdict(set)
+    observations = defaultdict(set, sorted(src.column_types.items()))
     for pos, (file, line, _, _, ty, _, _) in src.trace("signatures"):
         if not ty or pos not in slots:
             continue
@@ -381,6 +381,8 @@ def _family_types(src, declarations):
                 instances[instance_key(file, binding, origins.get((file, line)))].add(ty)
             requests[key] = key, "T", instances
     selected.update(instance_arguments(src, requests))
+    for end in src.column_types.keys() & selected.keys():
+        src.replace(end, end, ":" + selected.pop(end))
     return selected, labels
 
 
