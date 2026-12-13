@@ -10,30 +10,32 @@ from native import CORE, NATIVE, export, library, run
 def static_scope(work):
     src = work/'scope.vive'
     for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '0x1 + 2.0'):
-        src.write_text(f'fn read() -> v:f64 = 0.0\nfn use(x:f64) -> v:f64 = static({expr})\n')
+        src.write_text(f'fn read():f64 => 0.0\npub fn use(x:f64):f64 => static({expr})\n')
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
     for expr in ('7 / 2', '0x20', 'u32(3)'):
-        src.write_text(f'fn use() -> v:f32 = {expr}\n')
+        src.write_text(f'pub fn use() -> v:f32 => {expr}\n')
         p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
-    for name in ('static', 'f32', 'sqrt', 'fma'):
-        src.write_text(f'fn {name}(x:word) -> n:word = x + 1\nfn shadow() -> n:word = {name}(2)?\n')
+    for name in ('static', 'sqrt', 'fma'):
+        src.write_text(f'fn {name}(x:word):word => x + 1\npub fn shadow():word => {name}(2)?\n')
         assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'shadow']))['result'] == 3
-    src.write_text('fn sqrt(x:word) -> n:word = x + 1\nfn use() -> v:f64 = static(sqrt(2))\n')
+    src.write_text('pub fn f32(x:word):word => x + 1\n')
+    p = subprocess.run([NATIVE, 'export', src, 'f32', 'vive_f32'], capture_output=True)
+    assert p.returncode and b'primitive numeric conversion' in p.stderr, p.stderr
+    src.write_text('fn sqrt(x:word):word => x + 1\npub fn use():f64 => static(sqrt(2))\n')
     p = subprocess.run([NATIVE, 'export', src, 'use', 'vive_use'], capture_output=True)
     assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
-    src.write_text("""arithmetic checked ambient
-fn constant() -> bits:word
-  let x:f32 = static(fma(1.0001220703125, 0.9998779296875, -sqrt(1)))
+    src.write_text("""pub fn constant [checked ambient] ():word
+  x:f32 := static(fma(1.0001220703125, 0.9998779296875, -sqrt(1)))
   return x.bits
 """)
     # The product alone rounds to 1. Only a fused step retains -2^-26.
     assert json.loads(subprocess.check_output([NATIVE, 'reference', src, 'constant']))['result'] == 0xb2800000
     src.write_text("""type Sample = f32
-private fn square_add<T:float>(x k:T) -> out:T = fma(x, x, k)
-fn probe() -> bits:word
-  let x:Sample = 3
+fn square_add<T:float>(x k:T):T => fma(x, x, k)
+pub fn probe():word
+  x:Sample := 3
   return square_add(x, -static(16777216 + 1) + 16777216).bits
 """)
     # The first argument fixes binary32, so the second rounds to zero.
@@ -42,7 +44,7 @@ fn probe() -> bits:word
 
 def literals(work):
     # Constructing a constant must preserve a worker's fault-free contract.
-    (work/'pair.vive').write_text('fn pair -> a b:f32\n  a = 1.0\n  b = -2.5\n')
+    (work/'pair.vive').write_text('pub fn pair() -> a b:f32 => 1.0, -2.5\n')
     manifest = work/'vive.toml'
     manifest.write_text('[package]\nlanguage="1"\nname="pair"\nversion="1"\nsources=["pair.vive"]\n'
                         '[exports]\npair="vive_pair"\n')
@@ -65,7 +67,7 @@ def literals(work):
     source = work/'literals.vive'
     source.write_text("""type Sample = f32
 
-fn convert raw:word -> wide direct twice literal:word
+pub fn convert(raw:word) -> wide direct twice literal:word
   n := i64.from_bits(raw)
   x := f64(n)
   y := Sample(n)
@@ -73,31 +75,29 @@ fn convert raw:word -> wide direct twice literal:word
   k := f32(18014399583223809)
   return x.bits, y.bits, z.bits, k.bits
 
-private fn replace(edit x:f32) -> value:f32
+fn replace(edit x:f32):f32
   x = 4
   return 49
 
-fn composed(a b c:f32) -> fused separate root:word
+pub fn composed(a b c:f32) -> fused separate root:word
   sum := a * b + c
-  let x:f32 = 3
+  x:f32 := 3
   return fma(a, b, c).bits, sum.bits, sqrt(fma(x, sqrt(replace(edit x)?), x)).bits
 
-private fn identity<T>(item:T) -> value:T
-  return item
+fn identity<T>(item:T):T => item
 
-fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
-  let large:f32 = identity(18014399583223809)?
+pub fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
+  large:f32 := identity(18014399583223809)?
   a := (1 + 0.5) + x
   b := identity<f32>(x)? * 2
-  let negative:f64 = -17
-  let minus_zero:f64 = -0
-  let too_large:f32 = 1000000000000000000000000000000000000000
+  negative:f64 := -17
+  minus_zero:f64 := -0
+  too_large:f32 := 1000000000000000000000000000000000000000
   return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2
 """ + ''.join(f"""ambient fn formula{i} = f{w}.native_expr x0 * {x}
-fn pair{i} x:f{w} -> a b:word
-  product = {x} * x
-  let native:f{w}
-  invoke formula{i} x native ?
+pub fn pair{i}(x:f{w}) -> a b:word
+  product := {x} * x
+  native := formula{i}(x)?
   return product.bits, native.bits
 """ for i, (w, x, _) in enumerate(cases)))
     export(source, work, '--trust-foreign-module', source)
@@ -118,7 +118,7 @@ def check(work):
     # 2^54 + 2^30 + 1 rounds above the binary32 halfway point.
     # Rounding via binary64 first loses the final bit.
     values = [C.c_uint64() for _ in range(7)]
-    lib.vive_contextual.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
+    lib.vive_contextual.argtypes = [C.c_uint32] + [C.POINTER(C.c_uint64)] * len(values)
     lib.vive_contextual.restype = C.c_bool
     assert lib.vive_contextual(0x3f800000, *(C.byref(x) for x in values))
     assert [v.value for v in values] == [
