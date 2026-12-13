@@ -346,6 +346,8 @@ concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
 
+    `Construction.EmptyDeque.exact` gives the derived zero deque
+    length, capacity and head zero, with no allocation attempt.
     `MutableRing.Family.session` connects each old element and its
     replacement through the unique vacant bucket of a deque. The final
     ring preserves its capacity, head, length and all untouched residents.

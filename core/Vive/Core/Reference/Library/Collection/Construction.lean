@@ -19,6 +19,14 @@ def output (v : Term) := fill [v,bits width]
 def vector (heap : Bool) := Bundle.contract input (output (wrap heap (mark .buffer width))) [⟨.buffer,width⟩]
 def limit : Scalar := 9223372036854775807
 
+namespace EmptyDeque
+def plan := Bundle.contract [none] (fill [tuple [mark .sparse 0,bits 0]]) [⟨.sparse,0⟩]
+def result (r : Input) : Adapter.Call :=
+  ⟨#[none],r.mem,r.policy,0,true,#[some (.record [.indexed 0 #[],.word 0])],r.mem⟩
+theorem exact (r) : plan.spec r = result r := by
+  rw [plan,Bundle.exact]; rfl
+end EmptyDeque
+
 namespace Linked
 def words := width+width
 def want : List Want := [⟨.owner,words⟩,⟨.sparse,width⟩]
