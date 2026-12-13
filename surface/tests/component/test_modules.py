@@ -817,6 +817,24 @@ pub family Build name
         with self.assertRaises(Diagnostic):
             request('run', **call)
 
+    def test_an_explicit_label_and_field_can_replace_private_catalog_defaults(self):
+        source = """codes Shape columns cells spare:u8
+  First 2 1
+  Second 3 2
+pub family Build name label=Second col=cells
+  pub fn {name}(v:word[Shape::{label}.{col}]):word => v[0]
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc First spare\n'
+                    'pub fn answer():word => calc([300])?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 300)
+        args['files']['data.vive'] = source.replace('First 2 1', 'First 2 3')
+        self.assertNotEqual(before, request('api', **query)['fingerprint'])
+        with self.assertRaises(Diagnostic):
+            request('run', **call)
+
     def test_caller_syntax_preserves_the_rest_of_a_generated_heading(self):
         source = """type Width = word
 pub family Build name initial

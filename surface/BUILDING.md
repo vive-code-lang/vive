@@ -458,6 +458,8 @@ The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
+When the caller supplies `label`, the report includes the other
+labels available in that catalog.
 If a caller supplies the default in `x:word=initial`, look under
 `patterns` for the declaration. After instantiation, query the worker
 to see the value and frame.

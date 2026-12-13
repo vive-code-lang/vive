@@ -37,7 +37,9 @@ private def codePairs (ts : Array Token) : List (Nat × Nat × String) := Id.run
     unless ts[i]!.text == "::" do continue
     let a := ts[i-1]!
     let b := ts[i+1]!
-    out := (a.column-1,b.endColumn-1,a.text ++ "::" ++ b.text) :: out
+    let field := if ts[i+2]?.any (·.text == ".") then ts[i+3]? else none
+    let key := a.text ++ "::" ++ b.text ++ field.elim "" (fun t => "." ++ t.text)
+    out := (a.column-1,(field.getD b).endColumn-1,key) :: out
   return out
 
 private def declarationRows (rows : Array String) (site : Nat) (nominal : Bool) :=

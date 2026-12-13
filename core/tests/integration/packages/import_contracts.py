@@ -573,8 +573,11 @@ pub family Make name count=Cells
     data:word[Size::{count}]
 """
     old = capture(field)["templates"]
-    assert capture(field.replace("count=5", "count=4"))["templates"] == old
+    # A caller can replace Cells with the member literally named count.
+    assert capture(field.replace("count=5", "count=4"))["templates"] != old
     assert capture(field.replace("Cells=1", "Cells=2"))["templates"] != old
+    fixed = field.replace("::{count}", "::Cells")
+    assert capture(fixed.replace("count=5", "count=4"))["templates"] == capture(fixed)["templates"]
     dynamic = """pub family Limits name maximum
   pub domain {name} = 0..=maximum
 """

@@ -111,17 +111,56 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     local_ := local_.insert p.key (passed.getD p.key fallback)
   return local_
 
-/-- Select only code-bearing operands. Columns in one row stay together,
-    including a catalog and the interpolated label selected from it. -/
+/-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
+private def choices (key : String) (names : Unit → Array String) : Array String :=
+  if !key.contains '{' then #[key] else
+  let left := key.takeWhile (· != '{')
+  let right := (key.splitOn "}").getLast!
+  if left.isEmpty && right.isEmpty then names () else
+  (names ()).filter fun n => n.startsWith left && n.endsWith right
+
+/-- A caller can replace a syntax default with another member or field
+    of a private family. The fixed rows have already been substituted. -/
+private def selectableCodes (b : Source.HeaderBindings) (origin : Origin) (args : Thunk Captured)
+    (text : String) : List (Array Token × Int) := Id.run do
+  unless text.contains '{' do return codeReads b origin text args
+  let keys := args.get.toList.filterMap fun (k,a) =>
+    a.map fun v => ("{" ++ Frame.Family.unbraced k ++ "}",v.text)
+  let bindings := Std.HashMap.ofList keys
+  let subst := fun s => Frame.Substitution.text s bindings
+  let mut out := codeReads b origin (subst text) args
+  let .ok tokens := lex origin.1 text origin.2 | return out
+  let ts := Frame.rowTemplate tokens
+  for i in [:ts.size] do
+    if i > 0 && [".","::"].contains ts[i-1]!.text then continue
+    let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | continue
+    let end_ := i+1+ref.extra
+    let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
+    unless ref.member.contains '{' || field.contains '{' do continue
+    let some target := fixedName origin args.get (subst ref.family) | continue
+    let codes := b.books target.site.1
+    let some group := codes.group? target.text | continue
+    let members := choices ref.member fun _ => group.members.map (·.1)
+    let fields := choices field fun _ =>
+      let columns := group.columns.get.val.toOption.getD #[]
+      #["mask"] ++ columns.filterMap fun (c,_) => if c.encoding matches .unsigned _ then some c.field else none
+    let name := if target.site.1 == origin.1 then target.text else ref.family
+    for col in fields do
+      let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes target.text col
+      let some read := read? | continue
+      let suffix := if col.isEmpty then "" else "." ++ col
+      for key in members do
+        let .ok #[value] := codes.expand origin.1 #[] ts[i]! target.text key read
+          (some (Frame.CodeColumns.unsignedCell codes)) | continue
+        let some n := value.text.toInt? | continue
+        out := (#[value.toSite.token (name ++ "::" ++ key ++ suffix)],n) :: out
+  return out
+
+/-- Keep the catalog and interpolated label from each row together. -/
 private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known : Thunk Captured)
     (loops : List Frame.Family) (term : String) : List (Array Token × Int) := Id.run do
   unless term.contains ':' || term.contains '.' do return []
-  let read := fun (args : Thunk Captured) (text : String) =>
-    let text := if !text.contains '{' then text else
-      let keys := args.get.toList.filterMap fun (k,a) =>
-        a.map fun v => ("{" ++ Frame.Family.unbraced k ++ "}",v.text)
-      Frame.Substitution.text text (.ofList keys)
-    codeReads b origin text args
+  let read := selectableCodes b origin
   if loops.isEmpty then return read known term
   let mut terms := Std.HashSet.ofList [term]
   let mut known := known

@@ -4185,6 +4185,9 @@ Writing `x y:word` as `x:word y:word` leaves the declaration unchanged.
 For a row `Left First` bound to `Book label`, the size in
 `word[Book::{label}]` contributes `Left::First` to `constants`.
 Writing `word[Book::label]` instead selects the literal member `label`.
+If `label` is a family parameter, review the other members too.
+For example, `label=Second` still lets a caller select `First`.
+`constants` includes both sizes even when the catalog is private.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.

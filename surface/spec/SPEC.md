@@ -352,7 +352,7 @@ including their edit permissions and field bindings. Assembly fragments also set
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
-optional `constants` object maps fixed scalar code reads to their values,
+optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. The reader follows
 parameter defaults, input types, readable worker headings and static
 declaration selectors and initializers.
@@ -412,6 +412,10 @@ workers for this report.
 For a scalar code read such as `Book::{label}`, fixed syntax defaults
 and known rows supply the catalog and label. Columns of the same
 row stay together. A bare label after `::` remains literal.
+If a caller can choose the label or column, `constants` includes
+the numeric choices in the known catalog, even when the parameter
+has a default. Literal prefixes and suffixes narrow these choices.
+The report can include combinations that a particular caller never selects.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax
