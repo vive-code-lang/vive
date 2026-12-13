@@ -11,7 +11,7 @@ namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (formalName formalSlot formalSlots symbolText parseWord typeOperand)
 open Declarations (Series manyWhile_iff)
-open Operands (Word typeOperand_iff operand_iff operand_word)
+open Operands (Operand typeOperand_iff operand_word)
 
 def IsName (t : Token) := Grammar.Lexical.Name (symbolText t) true
 
@@ -50,10 +50,10 @@ private theorem places_live (h : Series (fun s => IsName (token s)) Place s name
     · exact ih next
 
 inductive Slots (s : Cursor) : List String → Cursor → Prop
-  | single (no : ¬Adjacent s) (word : Word [",",")"] s name t)
+  | single (no : ¬Adjacent s) (word : Operand [",",")"] s name t)
       (whole : WholeNumbers t.tokens s.pos t.pos) : Slots s [name] t
   | group (yes : Adjacent s) (names : Series (fun s => IsName (token s)) Place s xs u)
-      (colon : (token u).text = ":") (type : Word [",",")"] (advance u) ty t)
+      (colon : (token u).text = ":") (type : Operand [",",")"] (advance u) ty t)
       (whole : WholeNumbers t.tokens (advance u).pos t.pos) :
       Slots s (xs.map (fun n => n ++ ":" ++ ty)) t
 
@@ -69,24 +69,29 @@ private theorem read_slots : Reads formalSlots s fs t ↔
 theorem Slots.read (h : Slots s names t) : Reads formalSlots s names t := by
   cases h with
   | single no word whole =>
-    exact read_slots.mpr (.inl ⟨no,_,typeOperand_iff.mpr ⟨operand_iff.mp word.reads,whole⟩,rfl⟩)
+    exact read_slots.mpr (.inl ⟨no,_,typeOperand_iff.mpr ⟨word,whole⟩,rfl⟩)
   | @group xs _ _ _ yes names colon ty whole =>
-    exact read_slots.mpr (.inr ⟨yes,xs.toArray,_,names,colon,_,typeOperand_iff.mpr ⟨operand_iff.mp ty.reads,whole⟩,rfl⟩)
+    exact read_slots.mpr (.inr ⟨yes,xs.toArray,_,names,colon,_,typeOperand_iff.mpr ⟨ty,whole⟩,rfl⟩)
 
 theorem Slots.span (h : Slots s names t) : Span s t := by
   cases h with
-  | single _ word _ => exact word.cursor.1
-  | group _ names _ ty _ => exact (names.span Place.span).trans (Span.advance.trans ty.cursor.1)
+  | single _ word _ => exact word.span
+  | group _ names _ ty _ => exact (names.span Place.span).trans (Span.advance.trans ty.span)
 
-theorem slots_transfer : Transfer (Reads formalSlots) Slots := by
-  intro s names t live read
-  rcases read_slots.mp read with ⟨no,_,w,rfl⟩ | ⟨yes,_,_,xs,colon,_,w,rfl⟩
+theorem slots_iff : Reads formalSlots s names t ↔ Slots s names t := by
+  refine ⟨?_, Slots.read⟩
+  rw [read_slots]
+  rintro (⟨no,_,w,rfl⟩ | ⟨yes,_,_,xs,colon,_,w,rfl⟩)
   · obtain ⟨operand,whole⟩ := typeOperand_iff.mp w
-    have word := (operand_word live).mp operand
-    exact ⟨.single no word whole,word.ended live⟩
-  · have after := (places_live xs live).take (by simp [colon])
-    obtain ⟨operand,whole⟩ := typeOperand_iff.mp w
-    have ty := (operand_word after).mp operand
-    exact ⟨.group yes xs colon ty whole,ty.ended after⟩
+    exact .single no operand whole
+  · obtain ⟨operand,whole⟩ := typeOperand_iff.mp w
+    exact .group yes xs colon operand whole
+
+theorem Slots.live (h : Slots s names t) (start : Live s) : Live t := by
+  cases h with
+  | single _ word _ => exact ((operand_word start).mp word).ended start
+  | group _ names colon ty _ =>
+    have after := (places_live names start).take (by simp [colon])
+    exact ((operand_word after).mp ty).ended after
 
 end ViveProofs.Parser.Frames

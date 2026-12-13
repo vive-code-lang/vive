@@ -471,7 +471,7 @@ surface {
 end
 ```
 
-A `frame module` names the physical places and both continuation signatures in Surface source. In a mixed file, `surface frame {` introduces this body grammar inside an existing Core `proc`. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
+With an indented Surface body, `proc` can list each slot and both exit masks explicitly. A shared `signature` can supply the same layout. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
 The [logical call](../../surface/SYNTAX.md#read-both-exits-of-a-procedure)
 can use sibling and result types to infer a nested argument's storage.

@@ -228,6 +228,26 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_shared_masks_stage_writes_and_close_resources(self):
+        source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
+proc exchange:Exchange
+  using scratch:slots<word> := ..0
+  if n == 0
+    return err(a = 7)
+  return ok(a = b, b = u8(n)?)
+
+pub fn caller(n:word) -> x y flag:word
+  a:u8 := 11
+  b:u8 := 12
+  if try invoke exchange(a, b, n)
+    return word(a), word(b), 1
+  return word(a), word(b), 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (12, 5, 1)
+        assert observe(fn, 0) == (7, 12, 0)
+        assert observe(fn, 256) == (11, 12, 0)
+
     def test_interleaved_result_and_returned_take(self):
         source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
 proc exchange:Exchange

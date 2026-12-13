@@ -108,7 +108,7 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 ## Physical frame procedures
 
 <a id="s-frame-001"></a>
-**S-FRAME-001 - Physical frames.** Use `proc` to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An `invoke` passes the complete frame in physical order. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the entry and exit rules.
+**S-FRAME-001 - Physical frames.** Use `proc` to choose where a vacant place occurs among the inputs or to refer to named Core frame states. Its indented body accepts the same expressions, bindings and control flow as `fn`. An `invoke` passes the complete frame in physical order. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the entry and exit rules.
 
 <!-- vive:check -->
 ```vive
@@ -132,7 +132,13 @@ Here `?low` and `?high` start vacant. `val x` supplies a word between them. The 
 
 A logical call to the same contract supplies the live input alone. For example, `match try split(x)` binds the results listed after `->` or `!` on the selected arm. Their order comes from that exit. Core checks liveness and ownership even when a branch or nested call changes a slot's state. [Runnable frame](../../core/tests/integration/compatibility/1.0/slots.vive) · [Outcome matching](#bind-the-two-exits-of-a-call)
 
-A generic physical call uses the instantiated frame. For example, `invoke take_payload<word>(box, item) else clean` selects a worker with word payloads. The mode of `box` and the live set on each exit determine what the caller owns at `clean`. [Generic owner and split exits](../../core/tests/integration/source_forms/frame_places.vive)
+An explicit `ok(=, low, high) err(=, low)` lists live slots on each exit. Here `=` retains initially live slots.
+
+Exit assignments evaluate in the destination types before writing any destinations. With live bytes `a` and `b`, `return ok(a = b, b = u8(n)?)` keeps both values if the conversion refuses. Write `move source` to consume a place during evaluation. For example, `return ok(first = move second, second = move first)` swaps two owners. Finish with `return ok` or `return err` when the required slots are already live. Each exit closes scoped resources and Core checks the resulting places. [VC-003](#vc-003)
+
+A generic `proc` can use its type parameters in any slot. In `invoke take_payload<word>(box, item) else clean`, Core checks the instantiated types, transfer of the owning `box` and which places are live at `clean`. Place operations such as `ref.local(key, item)` and `drop(key)` follow the ordinary loan and release rules. [VC-004](#vc-004) · [VC-005](#vc-005) · [Generic owner and split exits](../../core/tests/integration/source_forms/frame_places.vive)
+
+A named `signature` can supply the whole frame, including both exit masks. For example, `signature Pair(a:u8, b:u8) ok(=) err(=)` can be used in `proc swap:Pair`. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 The public `api` of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute

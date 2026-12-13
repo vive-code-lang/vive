@@ -228,12 +228,15 @@ uses zero for `detail`. If the record or input group `p` contains
 only `kind`, `fault(..p)?` uses that same default.
 `fault(..p, detail: pc)?` overrides it. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
-A physical invocation supplies its full frame. In a braced `proc`,
+A physical invocation supplies its full frame. In an indented `proc` with explicit exit masks,
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
 `?` on each vacant slot. `read x y:word` requires the procedure and
 its callees to leave both input words unwritten. Use `edit state:State`
 to update a retained object in the caller’s storage.
+With `ok(=, low, high) err(=, low)`, finish by writing
+`return ok(low = x, high = y)` or `return err(low = 7)`.
+Both exits keep live inputs. Refusal leaves `high` vacant.
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.

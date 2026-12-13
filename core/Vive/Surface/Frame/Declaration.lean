@@ -94,10 +94,7 @@ def bracedBody (name : String) : Parse (Array Token) := do
   let body := cursor.tokens.extract start cursor.pos
   return body.push ((← Surface.peek).toSite.token "<eof>")
 
-def parseDeclaration (path : String) (file : Option String) : Parse Declaration := do
-  let site ← Surface.peek
-  Surface.expect "proc"
-  let (name,cold) ← procedureName
+def readMasks : Parse (List String) := do
   let args ← readFormals
   Surface.expect "ok"
   let yes ← parseArguments
@@ -105,7 +102,13 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let no ← parseArguments
   let inputs := args.flatMap fun (mode,slot) => mode.words slot
   let words := Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
-  let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
+  return words.map (TypeNames.mapSlot TypeNames.expandNotation)
+
+def parseDeclaration (path : String) (file : Option String) : Parse Declaration := do
+  let site ← Surface.peek
+  Surface.expect "proc"
+  let (name,cold) ← procedureName
+  let words ← readMasks
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name
   return {procedure := ⟨name,frame,cold⟩, header := ⟨site.line, ["proc",name] ++ (if cold then ["cold"] else []) ++ words, file,site.column⟩,
