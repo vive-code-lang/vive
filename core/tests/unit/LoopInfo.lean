@@ -60,7 +60,7 @@ private def refusedCall : Bool := Id.run do
   let names := args.map (·.name)
   let d : Proc := {(default : Proc) with name := "window", args, yes := names, no := names}
   let p := CheckedProc.ofCode d
-    #[.jump 1, .step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 2 3, .jump 1, .ret false]
+    #[.jump 1, .step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4,1⟩]) 2 3, .jump 1, .ret false]
     (calls := SSA.signatures [d])
   let #[r] := (discover p).regions | return false
   let some returned := p.graph.sites[3]!.returns.find? (·.home == 1) | return false

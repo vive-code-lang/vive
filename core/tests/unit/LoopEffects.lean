@@ -21,7 +21,7 @@ private def publishedPrefix : Bool := Id.run do
     .step (.cmp .eq (.reg 1) (.lit 0)) 1 3,
     .step (.byteStore 0 (.lit 0) (.lit 17) .u8) 2 2, .ret false, .ret true]
   let caller := proc "caller" [mode, dst] #[
-    .step (.call "writer" [] [1,0] [⟨0,.lit 0,.lit 1⟩]) 1 1, .ret true] (callees := [writer.decl])
+    .step (.call "writer" [] [1,0] [⟨0,.lit 0,.lit 1,1⟩]) 1 1, .ret true] (callees := [writer.decl])
   let plan := EffectPlan.build {records := [], procs := [caller,writer]} {}
   let changed := fun exit => (plan.onEdge caller 0 exit).writes
   return changed .success == 0 && changed .refusal == 2 &&
@@ -38,7 +38,7 @@ private def publishedPrefix : Bool := Id.run do
     let inputs := {base with retained := base.retained.insert "read" retained}
     let changes := fun windows ok =>
       (Optimizer.Elision.writes inputs (.call "read" [] [4,4,5] windows) ok).any (·.contains 4)
-    !changes [] true && changes [] false && changes [⟨0,.lit 0,.lit 2⟩] true
+    !changes [] true && changes [] false && changes [⟨0,.lit 0,.lit 2,1⟩] true
 
 -- Retaining formal 64 must leave the same actual at formal 0 writable.
 #guard InputPlan.writes (.ofList [("wide",[64,63])]) "wide" (List.range 64 ++ [0]) == List.range 63
@@ -109,8 +109,8 @@ private def exchangedViews : Bool := Id.run do
 private def separation : Bool := Id.run do
   let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
   let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d.slotTable #[0,1,2]
-  let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3⟩⟩
-  let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3⟩⟩
+  let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3,1⟩⟩
+  let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3,1⟩⟩
   return origins.windowSeparationAt 0 false a b == .proved &&
     origins.separationAt 0 true 0 1 == .guard 0 1 &&
     origins.separationAt 0 false 0 2 == .guard 0 2 &&

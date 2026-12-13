@@ -87,7 +87,7 @@ private def swapLoop (n : UInt64) : List UInt64 := Id.run do
 private def callWindow : Bool := Id.run do
   let args : List Slot := [{name := "data", ty := .bytes, live := true},slot "cursor"]
   let d : Proc := {(default : Proc) with name := "reader", args, yes := ["data","cursor"], no := ["data","cursor"]}
-  let code : Array Instr := #[.step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4⟩]) 1 1, .ret true]
+  let code : Array Instr := #[.step (.call d.name [] [0,1] [⟨0,.lit 0,.lit 4,1⟩]) 1 1, .ret true]
   let g := SSA.build d code (SSA.signatures [d])
   let some cursor := g.sites[1]!.returns.find? (·.home == 1) | return false
   let returned := cursor.value

@@ -147,7 +147,7 @@ pub fn rebound(src:bytes, n overlap:word) -> left right:bytes
 "#)
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
   let some pair := (effects.summary "parts").split? | throw (IO.userError "missed reversed sibling loans")
-  check (pair.actual? [0,4,2,1] [⟨1,.lit 2,.lit 5⟩] == some ⟨4,2,1⟩) "lost the narrowed parent"
+  check (pair.actual? [0,4,2,1] [⟨1,.lit 2,.lit 5,1⟩] == some ⟨4,2,1⟩) "lost the narrowed parent"
   check ((pair.actual? [0,4,2,1,2] []).isNone) "ignored a later writeback"
   check ((effects.summary "maybe").split?.isNone) "ignored a path with overlapping inputs"
   check ((effects.summary "rebound").split?.isNone) "kept a split after rebinding a child to its sibling"
