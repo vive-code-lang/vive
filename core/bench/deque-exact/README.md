@@ -10,7 +10,7 @@ The separate transfer client uses a non-disposable resource containing a tag and
 
 ## Native performance
 
-The [region driver](perf.py) compiles all Vive arms with one issuer. Pass the earlier checkout's `core` directory for the previous standard library. The previous arm uses geometric reserve unless you select `--previous-exact`. The issuer must accept both libraries. From `core/`, set `RUSTC` to Rust 1.88 and `previous` to that directory. The build runs the digest controls. Counting also requires Callgrind.
+The [region driver](perf.py) instantiates the [same native worker](cost.vive) for each reserve policy and payload. It uses the [sorted ring constructor](seed.vive) from the [owner](trace.vive) and [mixed word](mixed.vive) histories. Pass the earlier checkout's `core` directory for the previous standard library. The previous arm uses geometric reserve unless you select `--previous-exact`. Use a single issuer that accepts these clients and both libraries. From `core/`, set `RUSTC` to Rust 1.88 and `previous` to that directory. The build runs the digest controls. Counting also requires Callgrind.
 
 ```sh
 out=$(mktemp -d)

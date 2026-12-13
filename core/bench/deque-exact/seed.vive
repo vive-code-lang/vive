@@ -1,0 +1,20 @@
+import std.deque_storage (Deque, deque_push_front, deque_push_back)
+
+# Place the prefix in reverse at the front, then append the sorted tail.
+static table Cases
+  seed_words word false
+  seed_owners owner true
+
+static for seed Item owns in Cases
+  pub fn seed edit q:Deque<Item>, n pivot:word
+    for i in ..n
+      id := i
+      if i < pivot then id = pivot -% i -% 1
+      static if owns
+        using on fail item := owner.from(id, id ^ 90)?
+      static else
+        item := id
+      if i < pivot
+        deque_push_front(edit q, move item)?
+      else
+        deque_push_back(edit q, move item)?

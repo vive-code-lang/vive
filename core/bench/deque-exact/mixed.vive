@@ -1,110 +1,40 @@
 import std.deque_search (deque_binary_search)
-import std.deque_storage (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_reserve_exact)
+import std.deque_storage (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_reserve_exact)
 import std.owned_deque (deque_resize_copy)
 import std.deque_shrink (deque_shrink_to_fit)
+import seed (seed_words)
 
-# Seed a sorted ring at each possible split. Exact growth may leave an odd
-# capacity for the following resize, push, shrink and search operations.
-proc seed in q:Deque<word> n:word pivot:word ok = err =
-  locals i:word item:word
-  set i 0
-next:
-  lt i n else done
-  lt i pivot -> front back
-front:
-  sub item pivot i
-  sub item item 1
-  call deque_push_front<word> q item -> advance refused
-back:
-  set item i
-  call deque_push_back<word> q item -> advance refused
-advance:
-  add i i 1
-  jump next
-refused:
-  drop item
-  return err
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc extend in q:Deque<word> cap:word n:word mode:word ok = err =
-  locals target:word item:word repeated:word
-  set repeated 1000
-  eq mode 0 -> fit growth
-fit:
-  call deque_resize_copy q cap repeated ?
-  return ok
-growth:
-  add target cap 2
-  eq mode 1 -> beyond pushes
-beyond:
-  call deque_resize_copy q target repeated ?
-  return ok
-pushes:
-  eq mode 2 -> push_loop regrow
-push_loop:
-  lt n target else done
-  set item repeated
-  call deque_push_back<word> q item -> advanced refused
-advanced:
-  add n n 1
-  jump push_loop
-regrow:
-  call deque_resize_copy q cap repeated ?
-  shr n n 1
-  call deque_resize_copy q n repeated ?
-  call deque_shrink_to_fit<word> q ?
-  set repeated 1001
-  call deque_resize_copy q target repeated ?
-done:
-  return ok
-refused:
-  drop item
-  return err
-end
+# Exact growth can leave odd capacity for later resize, push and shrink.
+fn extend edit q:Deque<word>, cap n mode
+  target := cap + 2
+  if mode == 0
+    deque_resize_copy(edit q, cap, 1000)?
+  else if mode == 1
+    deque_resize_copy(edit q, target, 1000)?
+  else if mode == 2
+    for i in n..target
+      item := 1000
+      deque_push_back(edit q, move item)?
+  else
+    deque_resize_copy(edit q, cap, 1000)?
+    deque_resize_copy(edit q, n >> 1, 1000)?
+    deque_shrink_to_fit(edit q)?
+    deque_resize_copy(edit q, target, 1001)?
 
-pub proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:word result?:word ok = result err =
-  locals q:Deque<word> view:ref<Deque<word>> key:word needle:ref<word> actual:word pos:word found:word len:word at:word item:word
-  call deque_init<word> q cap else refused
-  call seed q n pivot else discard
-  call deque_reserve_exact<word> q extra else discard
-  ref.local view q
-  call deque_capacity<word> view actual else bad_view
-  drop view
-  shr key n 1
-  call extend q actual n mode else discard
-  ref.local needle key
-  ref.local view q
-  call deque_binary_search<word> view needle pos found else bad_search
-  drop view
-  drop needle
-  shl pos pos 1
-  or pos pos found
-  bytes.write out 0 u64le actual else discard
-  bytes.write out 8 u64le pos else discard
-  call deque_len<word> q len else discard
-  set at 0
-pop:
-  lt at len else done
-  call deque_pop_front<word> q item else discard
-  add pos at 2
-  shl pos pos 3
-  bytes.write out pos u64le item else discard
-  drop item
-  add at at 1
-  jump pop
-done:
-  drop q
-  shl result len 3
-  or result result 1
-  return ok
-bad_search:
-  drop needle
-bad_view:
-  drop view
-discard:
-  drop q
-refused:
-  return err
-end
+pub fn exact_trace edit out:mutbytes, n cap pivot extra mode -> result
+  using q := deque_init<word>(cap)?
+  seed_words(edit q, n, pivot)?
+  deque_reserve_exact(edit q, extra)?
+  actual := deque_capacity(&q)?
+  extend(edit q, actual, n, mode)?
+  key := n >> 1
+  pos, found := deque_binary_search(&q, &key)?
+  out.u64le[0] = actual
+  out.u64le[1] = (pos << 1) | found
+  size := deque_len(&q)?
+  for i in ..size
+    out.u64le[i + 2] = deque_pop_front(edit q)?
+  return (size << 3) | 1

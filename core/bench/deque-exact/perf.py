@@ -38,16 +38,12 @@ def compile_rust(directory,payload,clock):
 def compile_vive(issuer,library,directory,payload,role):
     src=directory/"trace.vive"
     env = os.environ | {"VIVE_LIBRARY_ROOT": str(library.resolve().parent)}
-    fields=dict(T=payload,
-                RESERVE="deque_reserve_exact" if role=="checked" else "deque_reserve",
-                MAKE="set item tag",READ="set tag item")
-    if payload=="owner":
-        fields.update(MAKE="xor tail tag 90\n  owner.from item tag tail else discard",
-                     READ="owner.load tag item 0 else bad_item\n  owner.load tail item 1 else bad_item\n"
-                          "  xor tail tail tag\n  eq tail 90 else bad_item")
-    source=(here/"cost.vive.in").read_text()
-    for key,value in fields.items(): source=source.replace("@"+key+"@",value)
-    src.write_text(source)
+    reserve = "deque_reserve_exact" if role == "checked" else "deque_reserve"
+    owns = "true" if payload == "owner" else "false"
+    region = os.path.relpath(here / "cost.vive", directory)
+    src.write_text(f'import std.deque_storage ({reserve})\n'
+                   f'import "{region}" (ReserveRegion)\n'
+                   f'instantiate ReserveRegion {payload} {owns} {reserve}\n')
     bins=issuer/".lake/build/bin"
     checked=run([bins/"vive","check",src],env).strip()
     unit=run([bins/"nativeC","export",src,"bench_reserve","vive_reserve"],env)
