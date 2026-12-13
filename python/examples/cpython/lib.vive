@@ -1,41 +1,51 @@
+import cpython (
+  Adopt, Hold, HoldField, PyBytesView, PyEntries, PyFieldNames, PyIter, PyRef,
+  PyReportError, PySharedError, py_adopt, py_allow_threads, py_append, py_at, py_begin,
+  py_box, py_call, py_caller_frame, py_capsule_address, py_copy_bytearray, py_copy_bytes,
+  py_detach, py_detach_view, py_dict, py_dict_set, py_ensure_gil, py_exception_traceback,
+  py_frame_location, py_is_dict, py_item, py_list, py_replace, py_save_error,
+  py_share_error, py_storage, py_traceback_innermost, py_type_name, py_view_bytes,
+  py_view_utf8
+)
+
 places: word
 
-fn lookup source key callback =>
+pub fn lookup(source key callback):word
   using on fail item := py_item(source key)?
   using result := py_call(callback item.handle)?
   return py_detach(move item)?
 
-fn echo raw callback
+pub fn echo raw callback
   expand Adopt item raw
   expand Hold reply py_call(callback item)?
   guard reply == item
 
-private mobile record Refs<T> last:T first:T
+pub opaque mobile record Refs<T> last:T first:T
 
-fn release_pair first last
+pub fn release_pair first last
   using pair := Refs<PyRef>(py_adopt(last)?, py_adopt(first)?)
 
-fn round_after_release(first last bits) =>
+pub fn round_after_release(first last bits):word
   release_pair(first last)?
   x := f64.from_bits(bits)?
   sum:f64 := x + 1.1102230246251565e-16
-  sum.bits
+  return sum.bits
 
-fn assemble tuple count attempts callback arg =>
+pub fn assemble(tuple count attempts callback arg):word
   using row := py_begin(count tuple)?
   for index in ..attempts
     row.put(py_call(callback arg)?)?
   return py_detach(row.finish()?)?
 
-fn extend tuple count =>
+pub fn extend(tuple count):word
   sample:i64[3] := .(-4000, -4000, 29)
   flags:u8[2] := .(0 7)
   using row := py_begin(count tuple)?
   if !try row.extend(sample[..]) return py_detach(row.finish()?)?
   row.extend_bools(flags[..])?
-  py_detach(row.finish()?)?
+  return py_detach(row.finish()?)?
 
-fn collect source =>
+pub fn collect(source):word
   expand HoldField entry source "entry"
   using row := py_begin(3 1)?
   row.retain(entry)?
@@ -44,8 +54,8 @@ fn collect source =>
   return py_detach(row.finish()?)?
 
 # Gather the first element of each row in the iterables under each key.
-fn first_column source =>
-  guard py_is_dict(source)?
+pub fn first_column(source):word
+  guard py_is_dict(source)? != 0
   using on fail out := py_dict()?
   expand PyEntries key rows source
     expand Hold values py_list()?
@@ -53,20 +63,20 @@ fn first_column source =>
       expand Hold item py_at(entry 0)?
       py_append(values item)?
     py_dict_set(out.handle key values)?
-  py_detach(move out)?
+  return py_detach(move out)?
 
-fn replace list index callback arg
+pub fn replace list index callback arg
   py_replace(list index, py_call(callback arg)?)?
 
 # Keep the traceback even if the callback removes it from the exception.
-fn stack_site cause callback =>
+pub fn stack_site(cause callback):word
   expand Hold trace py_exception_traceback(cause)?
   using reply := py_call(callback cause)?
   expand Hold frame py_traceback_innermost(trace)?
-  guard frame
+  guard frame != 0
   using site := py_frame_location(frame)?
   expand Hold caller py_caller_frame(frame)?
-  guard caller
+  guard caller != 0
   using previous := py_frame_location(caller)?
   using row := py_begin(5 1)?
   row.put(py_type_name(cause)?)?
@@ -76,55 +86,56 @@ fn stack_site cause callback =>
   row.retain(previous.function)?
   return py_detach(row.finish()?)?
 
-private fn acquire kind source -> PyBytesView
+fn acquire(kind source):PyBytesView
   if kind == 0 return py_view_utf8(source)?
   if kind == 1 return py_view_bytes(source)?
   if kind == 2 return py_copy_bytearray(source)?
   using original := py_view_bytes(source)?
   return py_copy_bytes(original.bytes()?)?
 
-private fn check_view held:&PyBytesView callback arg
+fn check_view held:&PyBytesView callback arg
   bytes := held.bytes()?
-  first = if bytes.len then bytes[0] else 0
+  let first:u8
+  first = if bytes.len != 0 then bytes[0] else 0
   using changed := py_call(callback arg)?
-  if bytes.len then guard bytes[0] == first
+  if bytes.len != 0 then guard bytes[0] == first
 
-fn inspect kind source callback arg -> raw start count
+pub fn inspect kind source callback arg -> raw start count
   using on fail held := acquire(kind source)?
   check_view(&held, callback arg)?
   return py_detach_view(move held)?
 
-fn recover source =>
+pub fn recover(source):word
   using held := py_view_bytes(source)?
   guard held.owner.handle == source
   using on fail owner := held.take_owner()?
   data := held.bytes()?
-  guard !data.len && !held.owner.handle
+  guard data.len == 0 && held.owner.handle == 0
   return py_detach(move owner)?
 
 # The tag domain may have large gaps and a different order than the tuple.
-codes Position = First=300 Other=1 Last=word.max
-codes Alias columns wire:u16 label:bytes
+pub codes Position = First=300 Other=1 Last=word.max
+pub codes Alias columns wire:u16 label:bytes
   Right 300 echo
   Left 300 echo
 
 instantiate PyFieldNames Position make_positions position_name
 instantiate PyFieldNames Alias make_aliases alias_name
 
-fn names aliases =>
-  if aliases return py_detach(make_aliases()?)?
+pub fn names(aliases):word
+  if aliases != 0 return py_detach(make_aliases()?)?
   return py_detach(make_positions()?)?
 
-fn choose aliases names tag =>
-  if aliases return py_detach(alias_name(names tag)?)?
+pub fn choose(aliases names tag):word
+  if aliases != 0 return py_detach(alias_name(names tag)?)?
   return py_detach(position_name(names tag)?)?
 
 # The bytes stay pinned. Python only runs at a record boundary.
-fn visit_lines source visit report
+pub fn visit_lines source visit report
   using input := py_view_bytes(source)?
   data := input.bytes()?
   using native := py_allow_threads()?
-    first = 0
+    first := 0
     for i in ..data.len
       if data[i] != 10 continue
       using gil := py_ensure_gil()?
@@ -137,11 +148,11 @@ fn visit_lines source visit report
     guard first == data.len
 
 # Pass a callback failure through a detached native scope.
-fn visit_once source visit report
+pub fn visit_once source visit report
   using native := py_allow_threads()?
   let saved:PySharedError
   using gil := py_ensure_gil()?
-    if try py_call visit source reply
+    if try invoke py_call visit source reply
       drop reply
       return
     saved = py_share_error(py_save_error()?)?
@@ -151,16 +162,16 @@ fn visit_once source visit report
   saved.raise()?
 
 # Run the callback while the exporter still pins the buffer.
-private record Visitor callback:word
-private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
+pub opaque record Visitor callback:word
+fn inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
   guard shape.len == 1, strides.len == 1
   using step := py_box(strides[0])?
   using reply := py_call(v.callback step.handle)?
-extern c noescape visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
+extern c noescape fn visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
 
-fn report_stride object callback
+pub fn report_stride object callback
   using visitor := Visitor(callback)
   visit_buffer(&visitor, object 0)?
 
-fn allocate_ticket size => py_detach(py_storage(size)?)?
-fn ticket_address owner => py_capsule_address(owner)?
+pub fn allocate_ticket size => py_detach(py_storage(size)?)?
+pub fn ticket_address owner => py_capsule_address(owner)?

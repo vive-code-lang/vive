@@ -76,6 +76,8 @@ def import_dependencies(src, routes):
     used = set(src.bindings["used"])
     used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
+    implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
+    used.update(t.text for t in src.tokens if t.start in implicit)
     for name in sorted(used):
         choices = routes.get(name, {})
         if not choices:
@@ -154,8 +156,10 @@ def observe_project(path: Path, draft: Path, features=()):
                for p in inputs for unit in p["logicalModules"]
                for file in unit.get("core", []) + unit.get("surface", [])}
     sources = {}
+    dependencies = {}
     for package, report in zip(local, reports, strict=True):
-        routes = providers(report.pop("dependencies"), packages, draft)
+        manifest = Path(package["manifest"])
+        dependencies[manifest] = providers(report.pop("dependencies"), packages, draft)
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:
@@ -177,7 +181,7 @@ def observe_project(path: Path, draft: Path, features=()):
                 site["file"] = locate(site["file"])
             file = Path(name)
             src = sources[file] = Draft(file, draft, {**report, **info})
-            src.manifest = Path(package["manifest"])
+            src.manifest = manifest
             src.features = package["features"]
             src.dependency_names = {}
             src.module_routes = units.copy()
@@ -185,7 +189,6 @@ def observe_project(path: Path, draft: Path, features=()):
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree)
             src.module_prefix = modules.get(file, "")
-            manifests[src.manifest].update(import_dependencies(src, routes))
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []
@@ -198,6 +201,8 @@ def observe_project(path: Path, draft: Path, features=()):
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)
+    for src in sources.values():
+        manifests[src.manifest].update(import_dependencies(src, dependencies[src.manifest]))
     return manifests, sources
 
 

@@ -46,16 +46,18 @@ def packages(work, draft, vive):
     helper, app = work / "helper", work / "app"
     helper.mkdir()
     app.mkdir()
-    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\n')
+    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
-                                     "  add y x 1\n  return ok\nend\n")
+                                     "  add y x 1\n  return ok\nend\n"
+                                     "fragment Twice item\n  item +%= item\n")
     (app / "lib.vive").write_text("fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
-                                  '  n := ascii_decimal("73", 99)?\n'
+                                  '  n := ascii_decimal("36", 99)?\n'
                                   "  invoke bump n y ?\n"
+                                  "  Twice y\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"
                                   "  return read(edit value)?\n")
     if main(["--write", str(app)], draft=draft, vive=vive):
@@ -107,6 +109,17 @@ def packed_family(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
 
+def implicit_result(path, draft, vive):
+    family = "places: word\nfamily Bump op\n  fn op x =>\n    x + 1\n"
+    args = ["--write", str(path)]
+    path.write_text(family)
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == family
+    path.write_text(family + "instantiate Bump inc\nfn main():word => inc(41)?\n")
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 42
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
@@ -114,6 +127,7 @@ def check(draft, vive):
         prefixes(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
+        implicit_result(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)

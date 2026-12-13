@@ -19,6 +19,10 @@ trust = ["cpython@1/objects.vive"]
 headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 ```
 
+Select the names each source file needs with an import such as
+`import cpython (py_call, py_item)`. Make the workers and code tables
+named by the extension public with `pub`.
+
 The emitted C implementation uses `Python.h`. Supply its include directory
 when compiling the implementation, for example with the CMake target
 `Python::Module`. Package emission copies the helper header into the staged
@@ -173,12 +177,12 @@ Keep these keys unique in the package and export the named workers.
 
 | Catalog | Columns after the worker key | Worker |
 | --- | --- | --- |
-| `PyReadOnly` | owner, Python name, docstring | `fn text &box, self => …` |
-| `PyProperties` | owner, Python name, docstring | Getter and `fn contents_set edit box, self raw` |
-| `PyStatics` | owner, Python name, docstring | `fn from_label cls args kw => …` |
-| `PyInstanceMethods` | owner, Python name, docstring | `fn as_box cls args kw => …` |
-| `PyProjections` | owner | `fn label_value &box => box[0].handle` |
-| `PyFactories` | owner | `fn make_box edit box, source` |
+| `PyReadOnly` | owner, Python name, docstring | `pub fn text &box, self => …` |
+| `PyProperties` | owner, Python name, docstring | Getter and `pub fn contents_set edit box, self raw` |
+| `PyStatics` | owner, Python name, docstring | `pub fn from_label cls args kw => …` |
+| `PyInstanceMethods` | owner, Python name, docstring | `pub fn as_box cls args kw => …` |
+| `PyProjections` | owner | `pub fn label_value &box => box[0].handle` |
+| `PyFactories` | owner | `pub fn make_box edit box, source` |
 
 Getters and static methods return a new Python reference. A setter borrows
 its input. A static method receives its declaring class as `cls`, including
@@ -216,7 +220,7 @@ as a bound method.
 A native subclass has one row in the optional `PyBases` catalog.
 
 ```vive
-codes PyBases c columns parent:u32<PyTypes>
+pub codes PyBases c columns parent:u32<PyTypes>
   DEFAULT BOX
 ```
 
@@ -252,7 +256,9 @@ worker's argument order. Add the generated entry to `PyFunctions`.
 Here the signature supplies all three conversion types.
 
 ```vive
-fn advance(start:i64, count:u16) -> position:i64 = start + count
+import cpython (PyFunction, PyRef)
+
+fn advance(start:i64, count:u16) -> position:i64 => start + i64(count)
 codes AdvanceArgs = start count
 instantiate PyFunction py_advance advance AdvanceArgs
 ```
@@ -269,15 +275,13 @@ run in parameter order and preserve exceptions from Python callbacks.
 | `bool` | Python truth value | `bool` |
 | `f64` | Python double conversion | `float` |
 
-For a braced value function, `PyFunction` sees the lowered Core frame.
-For example, a module imported as `num` can declare
-`pub lower(x y:i16) -> i16 => if x < y then x else y;`.
-Its frame uses unsigned words. Registering `num.lower` directly would
-reject a negative Python integer. Give the Python adapter a logical
-procedure with the intended types.
+Use the intended signed type in the worker's inputs and result.
+Here both Python arguments must fit an `i16`.
 
 ```vive
-fn lower(x y:i16) -> i16 = i16.from_bits(num.lower(x.bits, y.bits)?)
+import cpython (PyFunction, PyRef)
+
+fn lower(x y:i16):i16 => if x < y then x else y
 codes CompareArgs = x y
 instantiate PyFunction py_lower lower CompareArgs
 ```
@@ -309,15 +313,18 @@ For a fixed positional call use `py_positional(args kw count)?`.
 
 For named arguments, declare the parameter names in order. This call
 accepts `callback` by position or name and `argument` only by name.
+The [extension](../../../python/examples/cpython/extension.vive) imports
+`PyArguments`, `PyRef` and `py_call` from `cpython`, and `swap` from
+`std.swap`. It also defines the box storage and the `fetch` worker.
 
 ```vive
 codes ApplyArgs = callback argument
-fn apply edit box, self args kw =>
+pub fn apply(edit box, self args kw):word
   expand PyArguments args kw ApplyArgs 1 1
-  using replacement := py_call(callback, if argument then argument else self)?
+  using replacement := py_call(callback, if argument != 0 then argument else self)?
   edit box[0] as item?
     swap(edit item replacement)?
-  fetch(..)?
+  return fetch(..)?
 ```
 
 `PyArguments args kw Names` requires every parameter and accepts each by
@@ -441,7 +448,9 @@ disposer acquires the GIL and drops one reference under this guard.
 A zero handle does nothing.
 
 ```vive
-private mobile record Pin dispose via py_release_shared read handle:word derive zero
+import cpython (py_release_shared)
+
+opaque mobile record Pin dispose via py_release_shared read handle:word derive zero
 ```
 
 ### Inspect a Python stack
@@ -462,9 +471,9 @@ can clear the exception's traceback after the reader has retained it.
 ## Keep an object through a callback
 
 ```vive
-places: word
+import cpython (py_call, py_detach, py_item)
 
-fn lookup source key callback =>
+pub fn lookup(source key callback:word):word
   using on fail item := py_item(source key)?
   using result := py_call(callback item.handle)?
   return py_detach(move item)?
@@ -497,7 +506,7 @@ while using its handle.
 
 ### Traverse Python collections
 
-Use `PyEntries key value source` with a dictionary and `PyIter item source`
+Use `expand PyEntries key value source` with a dictionary and `expand PyIter item source`
 with an iterable. Both evaluate the source once. Each body borrows handles
 from references held until that iteration ends, even across callbacks.
 Retain an item to use it after the iteration. Keep the dictionary's key set
@@ -541,9 +550,9 @@ whether the identity check succeeds or refuses. If the callback
 raises, the input is still released.
 
 ```vive
-places: word
+import cpython (Adopt, Hold, py_call)
 
-fn echo raw callback
+pub fn echo(raw callback:word)
   expand Adopt item raw
   expand Hold reply py_call(callback item)?
   guard reply == item
@@ -556,7 +565,9 @@ transfer it with `py_detach` as in [lookup](#keep-an-object-through-a-callback).
 ## Read a byte range across callbacks
 
 ```vive
-fn count source callback arg =>
+import cpython (py_call, py_view_utf8)
+
+pub fn count(source callback arg:word):word
   using held := py_view_utf8(source)?
   data := held.bytes()?
   using result := py_call(callback arg)?
@@ -596,9 +607,11 @@ The [host example](../../../python/examples/cpython/lib.vive) calls
 declaring source and selects `packages/cpython/buffer.h`.
 
 ```vive
+import cpython (py_box, py_call)
 places: word
-private record Visitor callback:word
-private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
+
+record Visitor callback:word
+fn inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
   guard shape.len == 1, strides.len == 1
   using step := py_box(strides[0])?
   using reply := py_call(v.callback step.handle)?
@@ -621,7 +634,9 @@ neither write permission nor evidence that two ranges are disjoint.
 ## Publish a complete sequence
 
 ```vive
-fn duplicates source =>
+import cpython (HoldField, py_begin, py_detach)
+
+pub fn duplicates(source:word):word
   expand HoldField entry source "entry"
   using row := py_begin(2 1)?
   row.retain(entry)?
@@ -647,10 +662,12 @@ a full row refuses the next item. A failed conversion retains its Python
 exception. The slice is borrowed only for the call.
 
 ```vive
-fn signed_tuple values:i64[] -> PyRef
+import cpython (PyRef, py_begin)
+
+pub fn signed_tuple(values:i64[]):PyRef
   using row := py_begin(values.len 1)?
   row.extend(values)?
-  row.finish()?
+  return row.finish()?
 ```
 
 `row.finish()?` transfers the completed sequence to a `PyRef` and empties
@@ -675,10 +692,12 @@ lifetime. The accessor accepts a tag from the same family, even if tag values
 are sparse or out of order. It returns a new `PyRef` to the declared spelling.
 
 ```vive
+import cpython (PyFieldNames, PyRef, py_begin)
+
 codes Side = Right=32 Left=8
 instantiate PyFieldNames Side make_names side_name
 
-fn labels tags:bytes -> PyRef
+pub fn labels(tags:bytes):PyRef
   using names := make_names()?
   using row := py_begin(tags.len 1)?
   for tag in tags
@@ -716,8 +735,10 @@ allocation. Keep the callback code loaded until the last capsule is
 released. A pending exception survives the call.
 
 ```vive
-fn allocate_ticket size => py_detach(py_storage(size)?)?
-fn adoption pointer release => py_detach(py_capsule(pointer release)?)?
+import cpython (py_capsule, py_detach, py_storage)
+
+pub fn allocate_ticket(size:word):word => py_detach(py_storage(size)?)?
+pub fn adoption(pointer release:word):word => py_detach(py_capsule(pointer release)?)?
 ```
 
 ## Store a mobile Surface value in a capsule
@@ -733,9 +754,11 @@ the value stays live. Native allocation refusal leaves the current
 error indicator intact. CPython reports errors from capsule creation.
 
 ```vive
-fn own(item:word) =>
+import cpython (py_detach_capsule, py_move_capsule, py_retain)
+
+pub fn own(item:word):word
   value := py_retain(item)?
-  if try py_move_capsule value capsule
+  if try invoke py_move_capsule value capsule
     return py_detach_capsule(move capsule)?
   drop value
   fail
