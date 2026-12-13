@@ -1,23 +1,35 @@
-# Reusable consuming resource policies
+# Calling a public consuming helper
 
-A resource library can publish an ordinary `take` helper to Source callers.
-It consumes one owner using the existing argument-transfer and cleanup rules;
-all public resource/signature types remain closed and checked. Its API keeps
-`surface_only: true` and `take` access. Native owner entry selection still rejects
-with S_ENTRY. No ownership, emitter, Core implementation or public ABI changes.
+[The client](source.vive) acquires a nominal resource, pushes items and hands
+it to [the library](ownerlib.vive) with `o.finish(move numbers, seed, guard)?`.
+Only the library can unpack `Numbers`. It scopes the vector backing with
+`using`, so returning an error value or refusing during a checked conversion
+also releases the vector. The client loses the resource on both exits.
 
-The two-module packet was frozen at4bfb20991. Three histories explicitly reuse
-private-helper success, Err0 and preterminal-trap values. Six Source methods and
-actual6 Reference/12 native observations pass in both strategies and O0/O2.
-Private Secret result exposure and forged foreign provider bindings still refuse.
-The previous private-only fixture is intentionally adopted as Source acceptance;
-its original CASES refusal remains historical. Fixture EOF blank lines were
-normalized without semantic/oracle changes. Raw receipts batch at stable
-milestones, per owner instruction. No new token/size/performance/proof claim.
+From the repository root, run the scalar observer and the component tests.
 
 ```sh
-.venv/bin/python -B -m unittest surface.tests.component.test_module_take
-.venv/bin/python -B surface/tests/collections/counted/modules/runtime.py /tmp/vive-module-take --packet surface/tests/resources/module-take --lake /path/to/lake
+./vive run surface/tests/resources/module-take/source.vive observe 3 7 0 0
+python3 -m unittest surface.tests.component.test_module_take
 ```
 
-Pending/view duties, owning returns and count-bearing take bodies remain excluded.
+The first call returns `[0,7,0,0]`. With a final input of 1, the helper returns
+`Err(0)` and the client reports `[2,0,0,0]`. The alternate
+[library](ownerlib-trap.vive) refuses before the pop. The Reference reader
+checks allocation counts and full release. The independent
+[C observer](../../collections/vector/observer.c) checks requested bytes,
+released blocks and untouched output words on refusal at O0 and O2.
+
+## Draft observations
+
+[CASES.json](CASES.json) retains three histories from
+[take-helpers](../take-helpers/CASES.json) and two draft rejection recipes.
+Their original source and provider rules are
+[pinned here](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/module-take).
+The observers called an unsuccessful scalar export `trap`. H06 records no
+machine fault. Its current Reference status is `err`.
+
+The current tests check the corresponding visibility boundaries. Callers can
+handle an inferred private error but cannot name its type, unpack the foreign
+resource or dispose of it implicitly. A JSON host call to `finish` fails
+with `S_ENTRY` because the input carries ownership.
