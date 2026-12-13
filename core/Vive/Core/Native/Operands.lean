@@ -82,14 +82,16 @@ def Emitter.arg (e : Emitter) : Arg → String :=
 def Emitter.windowsFit (e : Emitter) (parent : String) (start count pitch rows : Arg) :=
   s!"vv_byte_windows_fit({parent}.len, {e.arg start}, {e.arg count}, {e.arg pitch}, {e.arg rows})"
 
-/-- The last permitted start is length minus count. Test count first so the
-    subtraction is exact. A valid empty window retains its parent's pointer. -/
+/-- A valid empty window retains its parent's pointer. For a scaled
+    window use the same bounds order as a typed open. -/
 def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : Arg)
     (series : Option (WindowSeries Arg) := none) (nonempty := false) (stride := 1) : String × String :=
   let first := e.arg start
   let n := e.arg count
   let (outside,off) := match series with
-    | none => (s!"{n} > {parent}.len || {first} > {parent}.len - {n}", first)
+    | none =>
+      let (a,b) := if stride == 1 then (n,first) else (first,n)
+      (s!"{a} > {parent}.len || {b} > {parent}.len - {a}", first)
     | some grid =>
       let pitch := e.arg grid.pitch
       let rows := e.arg grid.rows

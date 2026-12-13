@@ -16,9 +16,12 @@ structure Window where
   stride : Nat
   deriving DecidableEq, Repr
 
+def Window.bounds (size a b : Expr) : List Expr :=
+  [.binary .gt a size,.binary .gt b (.binary .sub size a)]
+
 def Window.tests (w : Window) : List Expr :=
   let size := Expr.load (.outer (.field w.parent "len"))
-  [.binary .gt w.count size,.binary .gt w.start (.binary .sub size w.count)]
+  if w.stride == 1 then Window.bounds size w.count w.start else Window.bounds size w.start w.count
 
 inductive Operand where
   | actual (var : Scalar.Actual)

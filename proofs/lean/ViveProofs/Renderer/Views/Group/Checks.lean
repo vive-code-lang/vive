@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Facts
 
-/-! A window check rejects an excessive count or a start greater
-    than length minus count. The emitted chain short-circuits in
+/-! A window check compares one bound to length before
+    subtracting it and checking the other. The emitted chain short-circuits in
     source argument order. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native
@@ -60,20 +60,29 @@ private theorem greater (lhs : WordVal get l x) (rhs : WordVal get r y) :
 private theorem minus (lhs : WordVal get l x) (rhs : WordVal get r y) :
     WordVal get (.binary .sub l r) (x - y) := (eval_binary .sub lhs rhs).trans (Words.sub x y)
 
-theorem testWindow {u : Window} (bound : WordVal get (.load (.outer (.field u.parent "len"))) len)
-    (first : WordVal get u.start i) (count : WordVal get u.count n) :
-    Defined get u.tests ∧ (Clear get u.tests ↔ n.toNat ≤ len.toNat ∧ i.toNat ≤ len.toNat-n.toNat) := by
+private theorem testBounds {size a b : Expr} (bound : WordVal get size len) (count : WordVal get a n) (first : WordVal get b i) :
+    Defined get (Window.bounds size a b) ∧
+    (Clear get (Window.bounds size a b) ↔ n.toNat ≤ len.toNat ∧ i.toNat ≤ len.toNat-n.toNat) := by
   have h := greater count bound
   have k := greater first (minus bound count)
   constructor
   · intro e hit
-    simp only [Window.tests,List.mem_cons,List.not_mem_nil,or_false] at hit
+    simp only [Window.bounds,List.mem_cons,List.not_mem_nil,or_false] at hit
     rcases hit with rfl|rfl
     · exact ⟨_,h⟩
     · exact ⟨_,k⟩
-  · simp only [Clear,Window.tests,List.forall_mem_cons,List.not_mem_nil,false_implies,implies_true,and_true,
+  · simp only [Clear,Window.bounds,List.forall_mem_cons,List.not_mem_nil,false_implies,implies_true,and_true,
       false_iff h,false_iff k,decide_eq_false_iff_not,Nat.not_lt]
     constructor <;> rintro ⟨size,inside⟩ <;>
       simpa only [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr size)] using And.intro size inside
+
+theorem testWindow {u : Window} (bound : WordVal get (.load (.outer (.field u.parent "len"))) len)
+    (first : WordVal get u.start i) (count : WordVal get u.count n) :
+    Defined get u.tests ∧ (Clear get u.tests ↔ n.toNat ≤ len.toNat ∧ i.toNat ≤ len.toNat-n.toNat) := by
+  unfold Window.tests
+  split
+  · exact testBounds bound count first
+  · obtain ⟨defined,check⟩ := testBounds bound first count
+    exact ⟨defined,check.trans (by omega)⟩
 
 end ViveProofs.Renderer.Views.Group
