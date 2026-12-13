@@ -2825,7 +2825,7 @@ logical-program = logical-declaration, { logical-declaration } ;
 (* Private ambient primitives and formulas use a precision-qualified
    operation. Only native_expr accepts a group of results. *)
 ambient-name = CORE-NAME | family-name ;
-ambient-declaration = "private", "ambient", ambient-name, ( "f32" | "f64" ), ".", ambient-operation, NEWLINE ;
+ambient-declaration = "ambient", "fn", ambient-name, "=", ( "f32" | "f64" ), ".", ambient-operation, NEWLINE ;
 ambient-operation = ambient-name | ( "expr" | "call_expr" ), ambient-expression
                   | "region_expr", [ "ordered" ], ambient-expression
                   | "native_expr", ( ambient-expression | "[", ambient-expressions, "]" ) ;
@@ -2857,7 +2857,7 @@ logical-declaration = "methods", method, { ",", method }, NEWLINE
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
 (* A logical declaration can itself be a family instance or another static header with its body. *)
-template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
+template-declaration = logical-declaration | "ambient", "fn", ambient-name, "=", ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE
                      | static-binding, NEWLINE
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
