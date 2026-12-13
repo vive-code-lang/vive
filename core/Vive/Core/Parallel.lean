@@ -28,6 +28,9 @@ def restrictions (q : CheckedProc) : List Use := Id.run do
   return uses
 
 @[inline] def capture (location : String) (input : Bool) (a formal : Slot) : Option Use := Id.run do
+  -- A plain byte-view input keeps its caller slot and outstanding loans
+  -- across both exits. It borrows for the duration of the join.
+  if formal.live && formal.origins.isNone && formal.ty.isByteView && a.ty.isByteView then return none
   if let .ref (.destinations t) := a.ty then
     return some ⟨.property .mobile t,location,.direct s!"parallel destination '{a.name}'",none⟩
   if (input || (a.byteSource matches some (.input _))) && a.live && (a.ty.isMemoryView || a.ty.isTypedView) then return none

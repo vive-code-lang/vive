@@ -459,27 +459,26 @@ private def siblingWorker (site : Surface.Site) (types : List String) : Read Str
     modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
   return worker.target
 
-private def Callee.lend (c : Callee) (actual : Array NamedInput)
+def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
     (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do
   let projected := actual.toList.zipIdx.filter fun (x,_) =>
     x.bounds?.isSome && !residents.any (fun r => (r.paths.lookup x.formal).isSome)
   if projected.isEmpty then return actual
-  let fields := c.signature.inputs
   let calls := (← read).calls
   let mut groups := calls.siblings (projected.map (·.1.actual)) fields fun i _ => actual[i]!.actual
   let mut issued := actual
   for (x,i) in projected do
     if let some group := groups[x.actual]? then
       let types := group.toList.map (·.ty.spelling)
-      let target ← siblingWorker c.target.toSite types
+      let target ← siblingWorker site types
       let slots ← types.mapM fun ty => temporary ty
       let views ← Surface.Frame.Sibling.arguments group x.actual (fun v => actual[v.position]!.bounds?) do
         let len ← temporary
         if ((← typeOf x.actual).bind calls.storageType?).any Core.Ty.isByteView then
-          effect c.target.toSite "bytes.len" [len,x.actual]
-        else effect c.target.toSite "read.place" [len,x.actual,"len"]
+          effect site "bytes.len" [len,x.actual]
+        else effect site "read.place" [len,x.actual,"len"]
         pure len
-      effect c.target.toSite "call" (target :: views ++ slots) .propagate
+      effect site "call" (target :: views ++ slots) .propagate
       for v in group, dst in slots do
         let src := actual[v.position]!
         let grant := src.grant?.getD {indices := []}
@@ -492,7 +491,7 @@ private def Callee.lend (c : Callee) (actual : Array NamedInput)
     let parent := (← typeOf x.actual).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
     let dst ← temporary ty
-    effect c.target.toSite op [dst,x.actual,a.saved,n.saved] .propagate
+    effect site op [dst,x.actual,a.saved,n.saved] .propagate
     issued := issued.set! i {x with grant? := some {grant with opened? := some dst}}
   return issued
 
@@ -576,7 +575,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           effect site op [dst,parent,a,n] .propagate
           effect site "drop" [dst]
         effect site "drop" [loan]
-      actual ← c.lend actual residents
+      actual ← lend site fields actual residents
     consumes held.reads.toList
     let untilEntry := (← get).scope.rescue.closing.take owners.size
     let mut onRefusal := none

@@ -1459,7 +1459,7 @@ pub fn norm(a b:word):word !{spawn}
 
 Declare `!{spawn}` after both exits of each public caller, even through a private helper or method. An unannotated private helper infers the requirement. `!{}` forbids it.
 
-**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need `mobile` for transfer, `derive share` for sharing and eligible fields. Check provider thread safety. Cancellation cannot undo writes.
+Split a mutable byte view with `match parallel paint(edit dst[..cut]) | paint(edit dst[cut..])`. A failed window check runs the caller’s refusal handler before launch. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need `mobile` for transfer, `derive share` for sharing and eligible fields. Check provider thread safety. Cancellation cannot undo writes.
 
 In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := foreground square(m)?` ends the launch list. After the join, use `await h` once per child. A lone child without a foreground can return a mandatory resource. Peers need disposable results.
 

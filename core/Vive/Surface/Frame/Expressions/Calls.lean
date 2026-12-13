@@ -230,40 +230,51 @@ private def siblingWorker (t : Token) (types : List String) : Compile String := 
     return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
   return worker.target
 
-private def lendArguments (t : Token) (c : Callable) (names : Std.HashMap String String)
-    (pending : Array (Source.Formal × String × String × String)) : Compile (Std.HashMap String String) := do
-  if pending.isEmpty then return names
+private abbrev Extents := Std.HashMap String (String × String)
+
+private def windowText (src : String) (bounds : String × String) :=
+  s!"{src}[{bounds.1},{bounds.2}]"
+
+private def frameArguments (fields : List Source.Formal) (names : Std.HashMap String String)
+    (windows : Extents) := fields.map fun f =>
+  let src := names.get! f.name
+  (windows[f.name]?).elim src (windowText src)
+
+/-- Index by role position so two workers may use the same formal names. -/
+private def lendArguments (t : Token) (slots : List (Source.Formal × String))
+    (extent? : Nat → Source.Formal → Option (String × String)) : Compile (Array String) := do
   let calls := (← get).calls
-  let sources := pending.toList.map fun (_,src,_,_) => src
-  let mut siblings := calls.siblings sources c.inputs fun _ f => names.get! f.name
-  let cuts := if siblings.isEmpty then {} else
-    Std.HashMap.ofList (pending.toList.map fun (f,src,lo,n) => (f.name,s!"{src}[{lo},{n}]"))
-  let mut names := names
-  for (f,src,lo,n) in pending do
+  let fields := slots.map Prod.fst
+  let mut places := (slots.map Prod.snd).toArray
+  let pending := slots.zipIdx.filterMap fun ((f,src),i) =>
+    (extent? i f).map fun (lo,n) => (i,f,src,lo,n)
+  let mut siblings := calls.siblings (pending.map fun (_,_,src,_,_) => src) fields fun i _ => places[i]!
+  for (i,f,src,lo,n) in pending do
     if let some group := siblings[src]? then
       let types := group.toList.map (·.ty.spelling)
       let target ← siblingWorker t types
-      let slots ← types.mapM freshSlot
-      let actuals ← Sibling.arguments group src (fun v => cuts[v.name]?) do
+      let children ← types.mapM freshSlot
+      let cut? := fun (v : Sibling) => (extent? v.position fields[v.position]!).map (windowText src)
+      let actuals ← Sibling.arguments group src cut? do
         let len ← freshWord
         if ((← placeType src).bind calls.storageType?).any Core.Ty.isByteView then
           emit t.toSite ["bytes.len",len,src]
         else emit t.toSite (Core.FieldProjection.words len src ["len"])
         pure len
-      emitCall t.toSite target (actuals ++ slots) .propagate
-      for sibling in group, dst in slots do names := names.insert sibling.name dst
+      emitCall t.toSite target (actuals ++ children) .propagate
+      for sibling in group, dst in children do places := places.set! sibling.position dst
       siblings := siblings.erase src
-    unless names.get! f.name == src do continue
+    unless places[i]! == src do continue
     let parent := (← placeType src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
     let dst ← freshSlot ty
     emit t.toSite [op,dst,src,lo,n,"?"]
-    names := names.insert f.name dst
-  return names
+    places := places.set! i dst
+  return places
 
 private structure SuppliedInputs where
   names : Std.HashMap String String
-  windows : Std.HashMap String String
+  windows : Extents
   residents : Residents
   owners : Array TemporaryOwner
   cuts : WindowCaptures
@@ -275,8 +286,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
-  let mut windows : Std.HashMap String String := {}
-  let mut pending := #[]
+  let mut windows : Extents := {}
   let mut views : Callables.ViewReads := {}
   let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
@@ -333,8 +343,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved
       saved := next
       names := names.insert f.name name
-      if separate then pending := pending.push (f,name,lo,n)
-      else windows := windows.insert f.name s!"{name}[{lo},{n}]"
+      windows := windows.insert f.name (lo,n)
       continue
     if mayEdit a then saved := {}
     let hint := callee.inputHint f <|> hints[f.name]?
@@ -392,7 +401,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         emit t.toSite [op,dst,src,a,n,"?"]
         emit t.toSite ["drop",dst]
       emit t.toSite ["drop",loan]
-  names ← lendArguments t callee names pending
+  if separate && !windows.isEmpty then
+    let slots := callee.inputs.map fun f => (f,names.get! f.name)
+    let places ← lendArguments t slots (fun _ f => windows[f.name]?)
+    for f in callee.inputs, dst in places do names := names.insert f.name dst
+    windows := {}
   return {names,windows,residents,owners,cuts := saved}
 
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
@@ -425,7 +438,6 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
 structure PreparedCall extends SuppliedInputs where
   callee : Callable
   success : List Source.Formal
-  actuals : Array String
   fresh : Array (Source.Formal × String)
   bound : Std.HashMap String String
   destinations : Array String
@@ -471,11 +483,9 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let env ← get
   let targets := destinations.toList
   let reuse := Callables.freshResults targets declared env.newlyDeclared
-  let mut actuals := #[]
   let mut fresh := #[]
   for f in formals do
-    if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
-    else
+    unless f.live do
       let place := storage f
       let st ← get
       let dst := bound[f.name]?.filter fun n =>
@@ -484,21 +494,31 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       let tmp ← dst.elim (resultSlot t.toSite place.ty (scratch := dests.isNone)) pure
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
-      actuals := actuals.push tmp
-  return {names,windows,residents,owners,cuts,callee,success,actuals,fresh,bound,destinations}
+  return {names,windows,residents,owners,cuts,callee,success,fresh,bound,destinations}
 
 def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
-  if p.residents.rows.isEmpty then emitCall t.toSite t.text p.actuals.toList edge
-  else emit t.toSite ((← p.residents.operation t p.callee p.actuals.toList) ++ edge.words)
+  let args := frameArguments p.callee.frame.formals p.names p.windows
+  if p.residents.rows.isEmpty then emitCall t.toSite t.text args edge
+  else emit t.toSite ((← p.residents.operation t p.callee args) ++ edge.words)
 
-def PreparedCall.workerFrame (p : PreparedCall) (t : Token) : Compile (String × List (Source.Formal × String)) := do
+abbrev WorkerFrame := String × List (Source.Formal × String)
+
+def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := false) : Compile WorkerFrame := do
   unless p.residents.rows.isEmpty do
     problem t "pass an incoming view to a parallel worker"
-  Frame.workerFrame t.toSite t.text p.callee p.actuals.toList
+  let args := frameArguments p.callee.frame.formals p.names (if deferWindows then {} else p.windows)
+  Frame.workerFrame t.toSite t.text p.callee args
 
-def PreparedCall.worker (call : PreparedCall) (t : Token) : Compile (List String) := do
-  unless call.windows.isEmpty do problem t "pass an incoming view to a parallel worker"
-  return workerWords (← call.workerFrame t)
+/-- Both workers finish evaluating their operands before any window is lent.
+    A refused grant still follows the caller's active refusal handler. -/
+def parallelWorkers (t : Token) (left right : PreparedCall) (a b : WorkerFrame) : Compile (List String) := do
+  if left.windows.isEmpty && right.windows.isEmpty then return workerWords a ++ "|" :: workerWords b
+  let size := a.2.length
+  let places ← lendArguments t (a.2 ++ b.2) fun i f =>
+    (if i < size then left.windows else right.windows)[f.name]?
+  let lhs := workerCut a.1 (places.extract 0 size).toList
+  let rhs := workerCut b.1 (places.extract size places.size).toList
+  return lhs ++ "|" :: rhs
 
 /-- A returned take is already in the original input slot. -/
 def PreparedCall.fields (p : PreparedCall) (ok : Bool) : List (String × String) :=
@@ -538,7 +558,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let enclosing := (← get).closing
   let separate := test?.isSome || !call.callee.retainsOnRefusal
   let prepared ← eval.prepareCall call dests expected test? (separate := separate)
-  let ⟨⟨names,_,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
+  let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   entered enclosing owners failure
@@ -628,7 +648,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) (known : Option C
   let ⟨places,windows,residents,owners,_⟩ ← eval.captureInputs target c inputs {} separate true
   unless owners.isEmpty do entered enclosing owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
   let names := outputs.foldl (fun m (k,v) => m.insert k v) places
-  let actuals := formals.map fun f => windows.getD f.name (names.get! f.name)
+  let actuals := frameArguments formals names windows
   if residents.rows.isEmpty then return .places actuals
   let dests := c.successResults.map fun f => Destination.place (names.get! f.name)
   let c ← inferResultStorage residents target c names (some dests.toArray) none

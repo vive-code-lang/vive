@@ -18,6 +18,12 @@ fn update(edit p:Point)
   a := &p
   invoke parallel {arms} ?
 """, "live read")
+    check_source(path, """fn write(edit x:mutbytes)
+  x[0] = 7
+fn race(edit parent:mutbytes)
+  child := edit parent[..1]
+  invoke parallel write(child) | write(parent)?
+""", "live mutable window")
     imports = """import std.tasks (Task, IndependentTask, TaskResult, task_pair, task_group)
 import std.sync (Cancellation, Shared, SharedGuard, SharedEdit, shared_with, atomic_new, atomic_load, atomic_release)
 """

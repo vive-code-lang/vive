@@ -88,3 +88,15 @@ pub fn snapshot_point(n:word):word !{spawn}
     err, ok(_) => fail
     err, err => fail
     unstarted => return p.x
+
+fn mark(edit part:mutbytes, n:u8):word
+  part[0] = n
+  return word(n)
+
+pub fn split_marks(edit bytes:mutbytes, cut:word):word !{spawn}
+  match parallel mark(edit bytes[..cut], 1) | mark(edit bytes[cut..], 2)
+    ok(x), ok(y) => return x +% y
+    ok(x), err => return x
+    err, ok(y) => return y
+    err, err => return 0
+    unstarted => return 4

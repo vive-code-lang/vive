@@ -4971,6 +4971,8 @@ The parent keeps borrowed storage live until every started worker has joined. Wr
 
 Use `match parallel left(inputs) | right(inputs)` to bind both workers' exits. Prepare the left call, then the right. The workers join before the selected arm runs. Give each pair of ordinary exits and `unstarted` its own arm, in any order. Bind results just as in [a single call](#bind-the-two-exits-of-a-call).
 
+A worker can borrow a local byte view. For two edits of one parent, write `match parallel mark(edit bytes[..cut], 1) | mark(edit bytes[cut..], 2)`. The parent evaluates the coordinates in argument order and lends the ranges together before launch. A shared cut or disjoint literal ranges establish separation. Failure to acquire the loans runs the caller’s refusal handler. If a worker refuses after launch, its sibling can still write. [Joined window example](../../core/std/tests/sync/results.vive)
+
 In the [two-job example](../../core/std/tests/sync/results.vive), the parent calls `arm(move a, left) | arm(move b, right)`. Each job becomes either an `Accepted` or a `Rejected` resource.
 
 | Pattern | Owners available in the arm |

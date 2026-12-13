@@ -92,11 +92,6 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
     return (f.name, slot)
   return ⟨callee, inputs, fresh, destinations⟩
 
-def Callee.matchFrame (callee : Callee) (given : List Input) : Read (Arguments × CallFrame) := do
-  let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given (separate := true)).val
-  return (args, ← CallFrame.prepare callee.target.toSite callee.signature args.row none none declared)
-
 inductive Transfer where
   | publish (src dst : String)
   | release (src : String)

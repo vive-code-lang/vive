@@ -195,8 +195,8 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   mark site done_
 
-private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := none) :
-    Read (Callee × Arguments × CallFrame) := do
+private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := none)
+    (cuts : Windows.Saved := {}) : Read (Callee × Arguments × CallFrame × Windows.Saved) := do
   let .call t args := e | throw "expected a call in an exit match"
   let some c ← callee? t args[0]? | throw "missing matched signature"
   let given ← c.writtenInputs (args.toList.map term)
@@ -204,10 +204,13 @@ private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := non
     if ← c.selectsResident given then
       let (inputs,frame,plan) ← c.prepareResident given none none edge?
       plan.dispatch edge
-      return (c,inputs,frame)
-  let (inputs,frame) ← c.matchFrame given
+      return (c,inputs,frame,cuts)
+  let declared := (← get).newlyDeclared
+  let (inputs,next) ← if edge?.isNone then c.taskInputs given cuts
+    else do pure ((← c.evaluate given (separate := true)).val,cuts)
+  let frame ← CallFrame.prepare c.target.toSite c.signature inputs.row none none declared
   if let some edge := edge? then c.directCall c.target.toSite inputs frame edge
-  return (c,inputs,frame)
+  return (c,inputs,frame,next)
 
 private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : List String) : Read Unit := do
   let fields := if tag == "ok" then frame.signature.successResults else frame.signature.failureResults
@@ -221,6 +224,15 @@ private def exitTags : Parse (List (String × List String)) := do
   let left ← payload
   if ← Surface.accept "," then return [left, ← payload]
   return [left]
+
+/-- Replace only granted input slots. Scalar snapshots and the closure's
+    hidden slots already carry the values read at worker preparation. -/
+private def granted (frame : CallFrame) (worker : List String) (inputs : Array NamedInput) : List String := Id.run do
+  let mut slots := worker.toArray
+  for (f,i) in frame.signature.frame.formals.zipIdx do
+    if let some x := inputs.find? (·.formal == f.name) then
+      if x.slot != x.actual then slots := slots.set! (i+1) x.slot
+  return slots.toList
 
 /-- Find the authored arm for each Core continuation independently of
     the order in which the arms appear in the source. -/
@@ -239,14 +251,21 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
   let (frames,captures) ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
-      let (a,first,l) ← matchFrame lhs
+      let (a,first,l,cuts) ← matchFrame lhs
       let left ← workerSlots a.target.toSite a.target.text l.signature l.row
-      let (b,second,r) ← first.preparing (matchFrame rhs)
+      let (b,second,r,_) ← first.preparing (matchFrame rhs none cuts)
       let right ← workerSlots b.target.toSite b.target.text r.signature r.row
+      let inputs := first.inputs ++ second.inputs
+      let (left,right) ← if inputs.any (·.bounds?.isSome) then do
+        let roles := l.signature.inputs ++ r.signature.inputs
+        let loans ← first.preparing (second.preparing (lend a.target.toSite roles inputs.toArray #[]))
+        let size := first.inputs.length
+        pure (granted l left (loans.extract 0 size), granted r right (loans.extract size loans.size))
+      else pure (left,right)
       effect site "parallel" (left ++ ["|"] ++ right ++ ["->"] ++ targets)
       pure ([l,r],second.untilEntry ++ first.untilEntry)
     else do
-      let (_,inputs,frame) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
+      let (_,inputs,frame,_) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
       pure ([frame],inputs.untilEntry)
   let done_ ← label
   for (arm,(tags,target)) in arms.zip bindings do

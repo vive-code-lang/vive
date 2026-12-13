@@ -19,6 +19,9 @@ private theorem captured {q : CheckedProc} (need : Typing.captureDuty (Typing.en
   simp only [slot] at need
   unfold Parallel.capture
   simp only [Id.run,pure,bind] at *
+  split at need <;> try contradiction
+  rename_i transported
+  simp only [transported,Bool.false_eq_true,↓reduceIte]
   split at need
   · cases Option.some.inj need
     simp_all [Duty.property]
