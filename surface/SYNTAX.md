@@ -273,7 +273,9 @@ such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame. In an indented `proc` with explicit exit masks,
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
-`?` on each vacant slot. `read x y:word` requires the procedure and
+`?` on each vacant typed slot. A bare name on its own reserves an
+untyped slot. In `(out, read n:word) ok(=, out:word) err(=)`, success
+fills `out` with a word. `read x y:word` requires the procedure and
 its callees to leave both input words unwritten. Use `edit state:State`
 to update a retained object in the caller’s storage.
 With `ok(=, low, high) err(=, low)`, assign `low, high = x, y` and

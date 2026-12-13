@@ -7,38 +7,38 @@ namespace Vive.Surface.Frame
 
 def formalName (t : Token) := Identifier.valid (symbolText t) true
 
-def formalSlot : Parse String := do
-  let name := symbolText (← Surface.take)
-  return if ← Surface.accept "?" then name ++ "?" else name
+def formalSlot : Parse (String × Bool) := do
+  return (symbolText (← Surface.take), ← Surface.accept "?")
 
 def slotWord : Parse String := do
   if (← Surface.peek).text == "%" then Logical.frameState
   else return TypeNames.mapSlot TypeNames.expandNotation (← typeOperand (parseWord [",",")"]))
 
-/-- Read a single annotation and a shared one through the same lexical
-    type scope. Untyped places, frames and capabilities keep their spelling. -/
-def formalSlots : Parse (List String) := do
+/-- A group shares one type and access mode. Each name keeps its own
+    vacancy. A bare name, frame or grant occupies one position. -/
+def formalSlots (mode : Source.SlotMode) : Parse (List Source.Field) := do
   let first ← Surface.peek
   let next ← Surface.peekAt 1
   let second ← if next.text == "?" then Surface.peekAt 2 else pure next
-  unless formalName first && (formalName second || second.text == ":") do return [← slotWord]
+  unless formalName first && (formalName second || second.text == ":") do
+    return [← liftM (Source.Signature.field (← slotWord) mode)]
   let names ← Parser.manyWhile formalName formalSlot
   Surface.expect ":"
   let ty ← Logical.typeWord [",",")"]
-  return names.toList.map (fun name => name ++ ":" ++ ty)
+  return names.toList.map fun (name,vacant) => Source.Signature.typed name ty vacant mode
 
 /-- A field named after a marker keeps its own spelling when the
     next token gives it a type, vacancy or delimiter. -/
 def formalMode? (word next : String) : Option Source.SlotMode :=
   if ["?",":",",",")"].contains next then none else Source.SlotMode.marker? word
 
-def formalWords : Parse (List (Source.SlotMode × String)) := do
+def formalFields : Parse (List Source.Field) := do
   let mode := formalMode? (← Surface.peek).text (← Surface.peekAt 1).text
   if mode.isSome then discard Surface.take
-  return (← formalSlots).map (mode.getD .place, ·)
+  formalSlots (mode.getD .place)
 
-def readFormals : Parse (List (Source.SlotMode × String)) := do
-  return (← Surface.Parser.parens formalWords).toList.flatten
+def readFormals : Parse (List Source.Field) := do
+  return (← Surface.Parser.parens formalFields).toList.flatten
 
 open scoped Pass.Recursion in
 def readBlock (name : String) : Parse (Array Token) := do

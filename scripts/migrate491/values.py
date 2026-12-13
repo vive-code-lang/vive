@@ -744,6 +744,7 @@ def prepare(src):
 
 
 def rewrite(src, module):
+    braced.physical_groups(src)
     assignments.initializers(src, braced.statements(src.tokens))
     report = src.request({"operation": "migration"})
     for ts in braced.declarations(src.tokens):

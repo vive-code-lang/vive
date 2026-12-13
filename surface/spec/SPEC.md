@@ -178,7 +178,7 @@ pub proc advance:Pair
 
 Here `=` includes all live inputs. A simultaneous assignment evaluates each expression in its destination type before publishing the row. With `a = 11` and `b = 12`, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use `move source` to consume an owner during evaluation. An indented body succeeds at its end. Use `return` to succeed earlier or `fail` to refuse. Assign the required slots before taking an exit. Both exits close scoped resources. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
-A mask header marks each vacant slot by suffix. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. Writing `low = 7` then `fail` returns the first and leaves the second vacant. A type and leading `val`, `read` or `edit` apply to every name in a group.
+A suffix `?` marks a vacant typed slot in a mask header. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. Writing `low = 7` then `fail` returns the first and leaves the second vacant. A type and leading `val`, `read` or `edit` apply to every name in a group. A comma ends that group. A name alone, including `val`, reserves a vacant slot whose type can be supplied on the exit. In `ok(err)` the slot is named `err`.
 
 The [`api` query](../BUILDING.md#call-the-frontend-from-a-tool) of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute

@@ -399,6 +399,20 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_commas_end_physical_slot_groups(self):
+        fn = self.export("""proc choose(low, val, n:u8, edit spare:word, err:word) ok(low:u8, val, n, spare, err) err(=)
+  low, val = n, spare
+  spare +%= err
+
+pub fn caller(seed:word) -> a b flag:word
+  n := u8(seed)?
+  spare := 2
+  marker := 1
+  invoke choose(byte, b, n, spare, marker)?
+  return word(byte), b, spare
+""", [WORD])
+        assert observe(fn, 39) == (39, 2, 3)
+
     def test_shared_masks_stage_writes_and_close_resources(self):
         source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
 proc exchange:Exchange

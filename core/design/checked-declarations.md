@@ -131,7 +131,7 @@ For the physical slot's type, the
 [signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
 explicit input type precedence. For a bare slot it looks for the first
 non-vacant type annotation on that name, searching `ok` before `err`.
-Layout inference and header checking share this rule. Signature display
+Layout inference, header checking and assignments in indented bodies share this rule. Signature display
 also uses the header reader to infer loan origins.
 When several slots need a lookup, the reader indexes the annotations once
 per pass. Lean proves that the index preserves the direct search result.

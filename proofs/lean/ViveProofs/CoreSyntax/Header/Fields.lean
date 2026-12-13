@@ -59,10 +59,10 @@ private theorem declared (cap : (mode == SlotMode.place && token.startsWith "@")
       ∃ name vacant, SlotName raw name vacant ∧ ty.isEmpty = false ∧ typed name ty vacant mode = out := by
   by_cases no : ty = "vacant"
   · subst ty
-    simp [Signature.field, cap, grp, shape, bind_iff, typed, storageSlotName_iff,
+    simp [Signature.field, Signature.typed, cap, grp, shape, bind_iff, typed, storageSlotName_iff,
       show "vacant".isEmpty = false from rfl, pure, Except.pure]
   · cases empty : ty.isEmpty <;>
-      simp [Signature.field, cap, grp, shape, empty, no, bind_iff, typed, storageSlotName_iff,
+      simp [Signature.field, Signature.typed, cap, grp, shape, empty, no, bind_iff, typed, storageSlotName_iff,
         pure, Except.pure, throw]
 
 private theorem EntryItem.read (h : EntryItem token mode out) : Signature.field token mode = .ok out := by

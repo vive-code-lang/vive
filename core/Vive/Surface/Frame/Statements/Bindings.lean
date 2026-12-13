@@ -110,12 +110,15 @@ def localPlaces (compact := false) : Compile Unit := do
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
   expect ";"
 
+private def destinationType (dst : String) : Compile String := do
+  return (← placeType dst).getD "word"
+
 /-- A word that is still in its original place at publication can be
     read directly. Preserve every earlier operand that a later expression
     can edit and every word an earlier publication can overwrite. -/
 private def readyWord? (dst : String) (e : Expr) (later : Bool)
     (published : Std.HashSet String) : Compile (Option String) := do
-  if (← placeType dst).any (· != "word") then return none
+  if (← destinationType dst) != "word" then return none
   match e with
   | .name t =>
     let src ← resolveOperand t
@@ -138,7 +141,7 @@ private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : C
       | _ => if single then movedField? scope.path e else none
     if let some src := source? then
       if (← resolveOperand src) == dst then return ← hold e dst later
-  let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
+  let slot := (← get).calls.resultPlace (← destinationType dst)
   let place ← if single || slot.direct then pure dst else freshSlot slot.ty
   expressionTo place e
   -- Loans open in the result slot. On implicit refusal, undo a new
@@ -173,7 +176,7 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
 
 private def publishOne (site : Site) (dst src : String) : Compile Unit := do
   if dst != src then
-    emit site (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
+    emit site (if (← destinationType dst) == "word" then ["set",dst,src] else ["move",src,dst])
 
 private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do
   let mut es := #[first]
@@ -272,7 +275,7 @@ def assignLocals (first : Token) : Compile Unit := do
   else
     targets := targets.reverse
     let destinations ← targets.mapM fun n => writablePlace n
-    let ty := (← placeType destinations[0]!).getD "word"
+    let ty ← destinationType destinations[0]!
     let simple := e matches .name _ | .literal .. | .boolean ..
     let value ← if ty == "word" && simple then expressionValue e else do
       let staged ← freshSlot ty

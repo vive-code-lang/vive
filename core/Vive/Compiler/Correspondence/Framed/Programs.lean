@@ -132,8 +132,8 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let source := if source.signature.hasElseSlot then source.operandNames else source
   let sig := source.signature
   let declared := sig.formals
-  let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))
-  let types := Std.HashMap.ofList types
+  let types := sig.withTypes fun typeOf =>
+    Std.HashMap.ofList (declared.map fun f => (f.name, source.types.resolve ((typeOf f).getD "word")))
   let scalar := fun x =>
     let ty := types.getD x ""
     ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty

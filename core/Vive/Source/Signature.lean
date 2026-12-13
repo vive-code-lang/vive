@@ -9,6 +9,10 @@ namespace Vive.Source.Signature
 
 private abbrev Result := Except String
 
+def typed (name type : String) (vacant : Bool) (mode : SlotMode) : Field :=
+  if type = "vacant" then .slot ⟨name,none,false,mode,none⟩
+  else .slot ⟨name,some type,!vacant,mode,none⟩
+
 def field (token : String) (mode : SlotMode) : Result Field := do
   if mode == .place && hasMarker token '@' then return .capability token
   if mode == .place && hasMarker token '%' then return .group token
@@ -17,8 +21,7 @@ def field (token : String) (mode : SlotMode) : Result Field := do
   | [raw, type] =>
     let (name, vacant) ← SourceSlots.storageSlotName raw
     if type.isEmpty then throw s!"expected a type in '{token}'"
-    if type == "vacant" then return .slot ⟨name, none, false, mode, none⟩
-    return .slot ⟨name, some type, !vacant, mode, none⟩
+    return typed name type vacant mode
   | _ => throw s!"expected name:type, got '{token}'"
 
 /-- In a typed entry, commas can abut either group. A comma within

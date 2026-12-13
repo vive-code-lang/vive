@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature
-import Vive.Source.Signature.Render
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Logical.Schema
 import Vive.Surface.Frame.Codes.Data
@@ -41,27 +40,26 @@ def stateClause (kw : String) : Parse (List String) := do
   if ← Surface.accept kw then return ← frameStates
   return ["="]
 
-def maskClause (kw : String) : Parse (List String) := do
-  Surface.expect kw
-  parseOperands id slotWord
+/-- Exit masks and named transitions share the same slot contract. -/
+def frameExit (masked : Bool) (keyword marker : String) : Parse Source.Exit := do
+  let names ← if masked then do
+    Surface.expect keyword
+    parseOperands id slotWord
+  else stateClause marker
+  liftM <| Source.Signature.exit (if names.isEmpty then ["-"] else names)
 
-/-- A named state occupies one formal position, alongside places and grants.
-    The two physical header forms differ only in how they spell their exits. -/
-def physicalWords (masked : Bool) : Parse (List String) := do
-  let args ← readFormals
-  let yes ← if masked then maskClause "ok" else stateClause "->"
-  let no ← if masked then maskClause "err" else stateClause "!"
-  let inputs := args.flatMap fun (mode,slot) => mode.words slot
-  return Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
+def physicalFrame (masked : Bool) : Parse Source.Signature := do
+  let entry ← readFormals
+  let ok ← frameExit masked "ok" "->"
+  let err ← frameExit masked "err" "!"
+  return {entry,ok,err}
 
 def physicalHeader (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold masked : Bool) : Parse Header := do
-  let words ← physicalWords masked
+  let frame ← physicalFrame masked
   let spawn? ← spawnBound
   Surface.expect "<eof>"
-  let frame ← liftM <| Source.Signature.parse words
-  let frame := {frame with spawn?}
-  return {declaration := sourceDeclaration file site vis n cold frame,
+  return {declaration := sourceDeclaration file site vis n cold {frame with spawn?},
           inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do

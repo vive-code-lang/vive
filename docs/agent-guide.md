@@ -1637,7 +1637,7 @@ Only this module can construct or unpack `Body`. `@src` requires the original st
 
 **Primitives take slots or literals.** Stage computed arguments first.
 
-For `proc split(val x:word, a? b?:word) ok(=, a, b) err(=, a)`, indent the body. For success, assign `a, b = x, x >> 4`. To refuse, write `a = 7` then `fail`. Both retain `x`. Refusal leaves `b` vacant.
+In `proc split(val x:word, a? b?:word) ok(=, a, b) err(=, a)`, commas end groups. Assign `a, b = x, x >> 4` to succeed. Assign `a = 7` then `fail` to leave `b` vacant. Both retain `x`.
 
 ## 15. Read or write a physical Core procedure
 

@@ -133,6 +133,10 @@ In an [indented procedure with exit masks](../tests/migration/physical_exits.viv
 the patch assigns the selected slots together, then writes `return` or
 `fail`. It uses the draft compiler’s destination for each positional value.
 Raw instruction blocks keep `return ok` and `return err`.
+Some draft commas let a type or mode extend to another name. The patch
+keeps `low? high?:word` together if both slots were words. It writes
+`val x:word, shift:word` when the draft copied `x` and updated `shift`
+in place. An empty entry written as `(-)` becomes `()`.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. A file reached again through a sibling import keeps the provider selection of the original caller. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 

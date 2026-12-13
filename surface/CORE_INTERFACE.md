@@ -49,7 +49,12 @@ Physical and logical procedures share [local declarations](spec/SPEC.md#update-p
 In an indented body, `a b:u8 := 0` initializes two bytes, and `let a b:u8`
 declares them vacant. End a jump label's line at the colon before a fresh binding.
 
-In an indented procedure with exit masks, assign the live slots before
+In an indented procedure, each comma ends an input group. The reader expands
+its names with the group's type and mode. A separate `edit` input cannot
+change an earlier slot's vacancy. For `(out, read n:word) ok(=, out:word)
+err(=)`, `out` starts vacant and takes a word on success.
+
+With exit masks, assign the live slots before
 `return` or `fail`. Each expression uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
 `a, b = b, u8(n)?` copies the old `b` into `a` only
 after the conversion succeeds. If it refuses, both bytes are unchanged.

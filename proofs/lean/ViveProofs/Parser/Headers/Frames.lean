@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Logical.Frames
 import ViveProofs.Parser.Headers.Permissions
 import ViveProofs.Parser.Headers.Projection
 import ViveProofs.Parser.Headers.States
-import ViveProofs.Parser.Frames.Procedure
+import ViveProofs.Parser.Frames.Formals
 
 /-! Structured headers produce a checked Core signature.
     A named frame defaults omitted completion clauses to inheritance.
@@ -12,9 +12,8 @@ import ViveProofs.Parser.Frames.Procedure
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound physicalWords maskClause physicalHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound physicalFrame frameExit physicalHeader expressionTail portHeader)
 open Vive.Source (Signature)
-open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
 
 def Clause (kw : String) (s : Cursor) (states : List String) (t : Cursor) :=
@@ -40,53 +39,47 @@ private theorem maskSlots_iff : Reads (Vive.Surface.Frame.parseOperands id Vive.
   rw [Operands.operands_iff]
   exact Operands.Arguments.congr (fun _ _ _ => Frames.single_iff)
 
-inductive Layout : Bool → Cursor → List String → Cursor → Prop
-  | states (entry : Frames.Formals s args u) (success : Clause "->" u ok v) (failure : Clause "!" v err w) :
-      Layout false s (Frames.signatureWords args ok err) w
-  | masks (entry : Frames.Formals s args u) (ok : (token u).text = "ok") (yes : Mask (advance u) good v)
-      (err : (token v).text = "err") (no : Mask (advance v) bad w) :
-      Layout true s (Frames.signatureWords args good bad) w
+def FrameExit (masked : Bool) (keyword marker : String) (s : Cursor) (out : Vive.Source.Exit) (t : Cursor) :=
+  ∃ names, (if masked then (token s).text = keyword ∧ Mask (advance s) names t else Clause marker s names t) ∧
+    CoreSyntax.Header.ExitClause (if names.isEmpty then ["-"] else names) out
 
-theorem layout_iff {masked : Bool} : Reads (physicalWords masked) s words t ↔ Layout masked s words t := by
-  cases masked
-  · simp only [Bool.false_eq_true,↓reduceIte,physicalWords,reads_bind,Frames.formals_iff,clause_iff,
-      reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
-    constructor
-    · rintro ⟨_,_,entry,_,_,yes,_,_,no,rfl,rfl⟩
-      exact .states entry yes no
-    · rintro ⟨entry,yes,no⟩
-      exact ⟨_,_,entry,_,_,yes,_,_,no,rfl,rfl⟩
-  · simp only [↓reduceIte,physicalWords,maskClause,reads_bind,Frames.formals_iff,reads_expect,
-      maskSlots_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
-    constructor
-    · rintro ⟨_,_,entry,ok,_,_,yes,err,_,_,no,rfl,rfl⟩
-      exact .masks entry ok yes err no
-    · intro h
-      cases h with
-      | masks entry ok yes err no => exact ⟨_,_,entry,ok,_,_,yes,err,_,_,no,rfl,rfl⟩
+theorem frameExit_iff : Reads (frameExit masked keyword marker) s out t ↔ FrameExit masked keyword marker s out t := by
+  cases masked <;> simp [FrameExit,frameExit,maskSlots_iff,clause_iff,lift_iff,CoreSyntax.Header.exit_iff,
+    and_assoc,exists_and_left]
 
-theorem Layout.span (h : Layout masked s words t) : Span s t := by
-  cases h with
-  | states entry yes no => exact (entry.span.trans yes.span).trans no.span
-  | masks entry _ yes _ no => exact (((entry.span.trans .advance).trans yes.span).trans .advance).trans no.span
+theorem FrameExit.span (h : FrameExit masked keyword marker s out t) : Span s t := by
+  obtain ⟨_,read,_⟩ := h
+  split at read
+  · exact Span.advance.trans read.2.span
+  · exact read.span
+
+def Layout (masked : Bool) (s : Cursor) (f : Signature) (t : Cursor) :=
+  ∃ fields u, Frames.Formals s fields u ∧ ∃ ok v, FrameExit masked "ok" "->" u ok v ∧
+    ∃ err, FrameExit masked "err" "!" v err t ∧ {entry := fields,ok,err} = f
+
+theorem layout_iff : Reads (physicalFrame masked) s f t ↔ Layout masked s f t := by
+  simp [Layout,physicalFrame,Frames.formals_iff,frameExit_iff,and_assoc,exists_and_left]
+
+theorem Layout.span (h : Layout masked s f t) : Span s t := by
+  obtain ⟨_,_,entry,_,_,ok,_,err,_⟩ := h
+  exact (entry.span.trans ok.span).trans err.span
 
 inductive Physical (file : Option String) (site : Token) (vis : List String) (name : String) (cold masked : Bool)
     (s : Cursor) : Header → Cursor → Prop
-  | declared (entry : Layout masked s words w)
-      (auth : Authority w a z) (end_ : (token z).text = "<eof>") (sig : CoreSyntax.Header.Frame words f) :
+  | declared (entry : Layout masked s f w) (auth : Authority w a z) (end_ : (token z).text = "<eof>") :
       Physical file site vis name cold masked s
         { declaration := sourceDeclaration file site vis name cold {f with spawn? := a},
           outputs := [], failure := [], inputs := [], expression := #[] } (advance z)
 
 theorem physical_iff : Reads (physicalHeader file site vis name cold masked) s h t ↔
     Physical file site vis name cold masked s h t := by
-  simp only [physicalHeader,reads_bind,layout_iff,reads_expect,authority_iff,reads_pure,lift_iff,signature_iff,
+  simp only [physicalHeader,reads_bind,layout_iff,reads_expect,authority_iff,reads_pure,
     and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro ⟨_,_,entry,_,_,auth,eof,_,sig,rfl,rfl⟩
-    exact .declared entry auth eof sig
-  · rintro ⟨entry,auth,eof,sig⟩
-    exact ⟨_,_,entry,_,_,auth,eof,_,sig,rfl,rfl⟩
+  · rintro ⟨_,_,entry,_,_,auth,eof,rfl,rfl⟩
+    exact .declared entry auth eof
+  · rintro ⟨entry,auth,eof⟩
+    exact ⟨_,_,entry,_,_,auth,eof,rfl,rfl⟩
 
 theorem Physical.span (h : Physical file site vis name cold masked s obj t) : Span s t := by
   obtain ⟨entry,auth,_⟩ := h
