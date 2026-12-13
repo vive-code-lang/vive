@@ -20,6 +20,7 @@ impl dynamic::Host for Binding {
 
 mod concrete { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/concrete.rs")); }
 mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
+mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
 
@@ -91,6 +92,10 @@ fn main() {
     assert_eq!(swap::evaluate(&input, &mut dest), Some(0x010203040506));
     assert_eq!(dest, [6, 5, 4, 3, 2, 1, 0xa5]);
     assert_eq!(swap::evaluate(&input[..5], &mut dest), None);
+    let mut pos = 0;
+    assert_eq!(ones::evaluate(&[7], &mut pos, 2), None);
+    assert_eq!(ones::evaluate(&[7], &mut pos, 3), Some(3));
+    assert_eq!(pos, 4);
     assert_eq!(root32::evaluate(u64::from(4f32.to_bits())), Some(u64::from(2f32.to_bits())));
     assert_eq!(recursive::evaluate(3), Some(()));
     assert_eq!(names::evaluate("field\0α", "field\0β"), Some(0));

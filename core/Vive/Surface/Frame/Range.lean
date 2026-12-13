@@ -13,15 +13,9 @@ def defaultLiteral (site : Site) (n : Int) :=
   let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
   if n < 0 then Expr.unary (site.token "-") e else e
 
-inductive ForwardError where
-  | missing
-  | ambiguous (selected : String)
-
 /-- Explain a failed lookup with the authored name, even when the
     receiving signature uses an internal slot for that group member. -/
-def ForwardError.message (key : String) : ForwardError → String
-  | .missing => s!"no visible place '{key}' to forward"
-  | .ambiguous selected => s!"ambiguous '{key}' between '{selected}' and local '{key}', supply a named operand"
+def missingPlace (key : String) := s!"no visible place '{key}' to forward"
 
 /-- One marker stands for the declared fields between two explicit ends. -/
 inductive ArgumentRange (α β : Type) where

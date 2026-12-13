@@ -56,7 +56,7 @@ private def scan (src : String) (requests : Bool)
       if owner then info := {info with owned := LocalNames.owned src hidden.get}
       if group then info := {info with groups := info.groups.push r}
       if variant then
-        if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
+        if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
     if !requests then continue
     if header && !selects then selects := owner || RowHead.begins r.slice ["types"]

@@ -1,0 +1,17 @@
+--- a/core/Vive/Surface/Frame/Expressions/Value.lean
++++ b/core/Vive/Surface/Frame/Expressions/Value.lean
+@@ -235,7 +235,13 @@
+     let r ← resultPlace dest
+     emit t.toSite (t.text :: r :: args.toList)
+     return r
+-  if let some ty ← numericConstructor? t.text then
++  let ctor ← numericConstructor? t.text
++  if t.text == "Word" then
++    let st ← get
++    let builtin := ctor == some "word" && !st.shapes.isWord t.text
++    let site := Lean.toJson (st.cursor.path, t.line, t.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "builtins", site, .bool builtin]).compress)
++  if let some ty := ctor then
+     let #[a] := args | problem t "numeric conversion expects one argument"
+     if ty != "word" then
+       return ← scalarResult t.toSite ty dest expected fun dst => do

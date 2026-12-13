@@ -62,9 +62,9 @@ def main():
         for name in ('library','client'):
             directory=tree/name;directory.mkdir();packages[name]=directory;caches[name]=out/('cache-'+name)
         (packages['library']/'order.vive').write_bytes(std.read_bytes())
-        (packages['library']/'vive.toml').write_text('[package]\nname="order_library"\nversion="1"\n[[module]]\nname="std.order"\nsurface=["order.vive"]\n')
+        (packages['library']/'vive.toml').write_text('[package]\nlanguage="1"\nname="order_library"\nversion="1"\n[[module]]\nname="std.order"\nsurface=["order.vive"]\n')
         (packages['client']/'source.vive').write_bytes(client_bytes.replace(b'import std.order as o;',b'import order_library.std.order as o;',1))
-        (packages['client']/'vive.toml').write_text('[package]\nname="order_client_package"\nversion="1"\n[dependencies]\norder_library={artifact="../order-library.vpkg"}\n[[module]]\nname="order_client"\nsurface=["source.vive"]\n[exports]\n'+''.join('"order_client.'+entry+'"="'+sym+'"\n' for entry,sym in zip(entries,symbols)))
+        (packages['client']/'vive.toml').write_text('[package]\nlanguage="1"\nname="order_client_package"\nversion="1"\n[dependencies]\norder_library={artifact="../order-library.vpkg"}\n[[module]]\nname="order_client"\nsurface=["source.vive"]\n[exports]\n'+''.join('"order_client.'+entry+'"="'+sym+'"\n' for entry,sym in zip(entries,symbols)))
         origin='order_library@1/std.order';archive=tree/'order-library.vpkg';archive_cache=out/'cache-archive-query'
         for path in tree.rglob('*'):
             if path.is_file() and path!=packages['library']/'order.vive':stats[str(path)]=stamp(path)

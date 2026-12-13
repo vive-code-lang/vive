@@ -42,7 +42,7 @@ private fn workers(edit share, depth, n)
     return
   d = depth -% 1
   shared_clone share other either
-  if try parallel workers(share, d, n) | workers(other, d, n)
+  if try invoke parallel workers(share, d, n) | workers(other, d, n)
     shared_release other either
     return
   shared_release other either

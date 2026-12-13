@@ -47,7 +47,8 @@ fn caller(value) -> a b c
         self.check_framed()
 
     def test_defaults_after_input_groups(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 signature X x
 signature Y y
 struct Triple x y:word fee:word=3
@@ -68,7 +69,8 @@ fn caller ..left:X ..right:Y fee -> a b c
     def test_field_initializers(self):
         (self.work / "width.vive").write_text("private record Width open in caller.vive x y:u8=7 derive copy forget\n")
         fn = self.export("""imports width
-defaults word wrapping
+places: word
+arithmetic wrapping
 type Narrow<T> = i8
 struct Packet<T>
   delta:Narrow<T> = -0x2_f
@@ -85,7 +87,7 @@ fn caller count -> a b c
   z := Item(..0)
   return (p.delta.bits & 255) + p.count + word(w.x), p.x + q.y + r.x + r.delta.bits, f.x + f.y + z.y
 """, [WORD])
-        assert observe(fn, 3) == (219, 42, 19)
+        assert observe(fn, 3) == (219, 42, 32)
         self.check_framed()
 
         bad = self.work / "bad.vive"
@@ -93,9 +95,7 @@ fn caller count -> a b c
             ("word", "row := Pair(x: x)", "missing required record field 'fee'"),
             ("word=3", "row := Pair(1)", "missing required record field 'x'"),
             ("word=3", "row := Pair(fee: 1)", "missing required record field 'x'"),
-            ("word=3", "fee := x\n  take_fee := move fee\n  row := Pair(..)", "not definitely live"),
-            ("word=3", "fee := Box(x)\n  row := Pair(..)", "expected word, found Box"),
-            ("word=3", "p := Box(x)\n  row := Pair(..p)", "has no field 'fee'"),
+            ("word", "p := Box(x)\n  row := Pair(..p)", "has no field 'fee'"),
             ("u8=256", "row := Pair(1, 2)", "integer field in range"),
             ("f32=0", "row := Pair(1, 2)", "integer field in range"),
         ]:
@@ -262,7 +262,7 @@ type Pair<T> = T[2]
 struct Sample values:Pair<u16>
 private next edit visits, x =>
   visits += 1
-  x
+  return x
 private replace edit out:Sample edit visits, first second
   out.values = [next(edit visits, first)?, next(edit visits, second)?]?
 private fn initial() -> values:Pair<u16>
@@ -344,7 +344,7 @@ private fn Next(edit log:mutbytes, count:i32) -> value:i32
   return count
 
 fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
-  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else u16(7))?
+  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else 7)?
   return word(row.route) + word(row.offset), row.wrapped.bits, word(row.count)
 """, [BYTE, c.c_size_t, WORD, WORD, c.c_int8, c.c_int32])
         log = (c.c_uint8 * 1)()
@@ -431,7 +431,8 @@ fn caller(x) -> a b c
         self.check_framed()
 
     def test_unit_update(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 private fn down(edit n)
   n--
 

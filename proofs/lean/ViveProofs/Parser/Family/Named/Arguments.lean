@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Template.Reader
 import Vive.Surface.Frame.Family.Arguments
 import ViveProofs.Parser.Family.Row
 
@@ -7,167 +6,6 @@ import ViveProofs.Parser.Family.Row
     tuple rows. Delimiters preserve the row boundaries in the binding. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-open Frame.DeclarationFamily (grouped argument)
-
-def Grouped (l r : String) (item : Reading String) (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
-  if (token s).text = l then
-    if l = "[" ∧ (token (advance s)).text = r then
-      l ++ r = v ∧ advance (advance s) = t
-    else ∃ xs u, Series item (Probe true ",") (advance s) xs u ∧
-      (token u).text = r ∧ l ++ String.intercalate "," xs ++ r = v ∧ advance u = t
-  else Value s v t bare
-
-theorem grouped_iff (read : ∀ {s w t}, Reads parser s w t ↔ item s w t) :
-    Reads (grouped l r parser bare) s v t ↔ Grouped l r item s v t bare := by
-  unfold grouped Grouped
-  by_cases left : (token s).text = l
-  · by_cases empty : l = "[" ∧ (token (advance s)).text = r
-    · simp [left,empty.1,empty.2,and_assoc,exists_and_left]; exact and_comm
-    · have comma : ∀ {s w t}, Reads (accept ",") s w t ↔ Probe true "," s w t := by
-        intro s w t; exact probe_iff (enabled:=true)
-      simp [left,empty,series_as read comma,and_assoc,exists_and_left]
-      constructor
-      · rintro ⟨xs,u,hs,close,after_,eq⟩
-        exact ⟨xs.toList,u,hs,close,eq,after_⟩
-      · rintro ⟨xs,u,hs,close,eq,after_⟩
-        exact ⟨xs.toArray,u,hs,close,after_,eq⟩
-  · simp [left,value_iff]
-
-theorem Grouped.span (h : Grouped l r item s v t bare)
-    (moves : ∀ {s w t}, item s w t → Span s t ∧ s.pos < t.pos) :
-    Span s t ∧ s.pos < t.pos := by
-  unfold Grouped at h
-  split at h
-  · split at h
-    · rw [←h.2]; exact ⟨Span.advance.trans .advance,by simp [advance]; omega⟩
-    · obtain ⟨_,u,xs,_,_,rfl⟩ := h
-      have tail := (xs.span moves (fun h => h.span)).1.trans .advance
-      exact ⟨Span.advance.trans tail,tail.2⟩
-  · exact h.span
-
-open Frame.DeclarationFamily (composed? namePart? namePiece)
-open Layout.Template
-
-inductive NamePart (ts : Array Token) (i : Nat) : Nat → String → Prop
-  | plain (live : i < ts.size) (word : Vive.Identifier.valid ts[i]!.text) : NamePart ts i (i+1) ts[i]!.text
-  | joined (start : Starts ts i) (span : Joined ts i j) (pieces : ts.all namePiece i j) :
-      NamePart ts i j (Layout.Template.spelling ts i j)
-
-theorem NamePart.bounds (h : NamePart ts i j w) : i < j ∧ j ≤ ts.size := by
-  cases h with
-  | plain live _ => exact ⟨by omega,live⟩
-  | joined _ span _ => exact span.bounds
-
-private theorem namePart (h : namePart? ts i = some (j,w)) : NamePart ts i j w := by
-  unfold namePart? at h
-  by_cases live : i < ts.size
-  · obtain ⟨k,tok,e⟩ := Layout.Template.Entry.exists_ ts live
-    rw [if_pos live,e.read] at h
-    cases e with
-    | plain =>
-      simp at h
-      obtain ⟨id,rfl,rfl⟩ := h
-      exact .plain live id
-    | name start span =>
-      obtain ⟨_,_,_,_⟩ := span.hole start
-      simp [show k ≠ i+1 by omega] at h
-      obtain ⟨checks,rfl,rfl⟩ := h
-      exact .joined start span checks
-  · simp [live] at h
-
-inductive Composed (ts : Array Token) (i : Nat) : Nat → String → Prop
-  | single (part : NamePart ts i j w) : Composed ts i j w
-  | qualified (head : NamePart ts i j a) (mark : ts[j]!.text = ":") (colon : ts[j+1]!.text = ":")
-      (member : NamePart ts (j+2) k b) : Composed ts i k (a ++ "::" ++ b)
-
-theorem composed (h : composed? ts i = some (end_,v)) : Composed ts i end_ v := by
-  unfold composed? at h
-  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
-  obtain ⟨⟨j,w⟩,head,h⟩ := Option.bind_eq_some.mp h
-  have first := namePart head
-  dsimp only at h
-  split at h
-  · rename_i marks
-    obtain ⟨⟨k,m⟩,part,h⟩ := Option.bind_eq_some.mp h
-    have member := namePart part
-    have bound := member.bounds
-    have a : j < ts.size := by omega
-    have b : j+1 < ts.size := by omega
-    simp only [getElem?_pos ts j a,getElem?_pos ts (j+1) b,Option.any_some,Bool.and_eq_true,beq_iff_eq,
-      ←getElem!_pos ts j a,←getElem!_pos ts (j+1) b] at marks
-    cases Option.some.inj h
-    exact .qualified first marks.1 marks.2 member
-  · simp only [pure_bind] at h
-    obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp h
-    cases Option.some.inj eq
-    exact .single first
-
-theorem Composed.progress (h : Composed ts i j w) : i < j := by
-  cases h with
-  | single part => exact part.bounds.1
-  | qualified head _ _ member => have := head.bounds; have := member.bounds; omega
-
-def MoreCells (s : Cursor) (b : Bool) (t : Cursor) :=
-  ((token s).text != "," && (token s).text != "]" && (token s).text != "<eof>") = b ∧ s = t
-
-theorem moreCells_iff : Reads Frame.DeclarationFamily.moreCells s b t ↔ MoreCells s b t := by
-  simp [Frame.DeclarationFamily.moreCells,MoreCells,and_assoc,exists_and_left,and_comm]
-
-def ArgumentRow (s : Cursor) (v : String) (t : Cursor) :=
-  if (token s).text = "(" then Grouped "(" ")" RowValue s v t
-  else ∃ cells, Series RowValue MoreCells s cells t ∧ " ".intercalate cells = v
-
-theorem argumentRow_iff : Reads Frame.DeclarationFamily.argumentRow s v t ↔ ArgumentRow s v t := by
-  unfold Frame.DeclarationFamily.argumentRow ArgumentRow
-  by_cases group : (token s).text = "("
-  · simp [group,grouped_iff rowValue_iff,and_assoc,exists_and_left]
-  · simp [group,series_as rowValue_iff moreCells_iff,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨xs,h,eq⟩; exact ⟨xs.toList,h,eq⟩
-    · rintro ⟨xs,h,eq⟩; exact ⟨xs.toArray,h,eq⟩
-
-theorem ArgumentRow.span (h : ArgumentRow s v t) : Span s t ∧ s.pos < t.pos := by
-  unfold ArgumentRow at h
-  split at h
-  · exact h.span RowValue.span
-  · obtain ⟨_,xs,_⟩ := h
-    exact xs.span RowValue.span fun a => a.2 ▸ Span.refl
-
-def Argument (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
-  match composed? s.tokens s.pos with
-  | some (j,w) => ∃ fs, Fields {s with pos := j} fs t ∧ spelling w fs = v
-  | none => Grouped "[" "]" ArgumentRow s v t bare
-
-abbrev Actuals (packed : Bool) := RowCells (Argument packed) packed
-
-theorem argument_iff : Reads (argument packed) s v t ↔ Argument packed s v t := by
-  simp only [argument,Argument,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
-  cases composed? s.tokens s.pos with
-  | none => exact grouped_iff argumentRow_iff
-  | some part =>
-    rcases part with ⟨j,w⟩
-    change Reads (referenceFields w) {s with pos := j} v t ↔ _
-    exact referenceFields_iff
-
-theorem Argument.progress (x : Argument packed s v t) : Span s t ∧ s.pos < t.pos := by
-  unfold Argument at x
-  split at x
-  · rename_i j w part
-    obtain ⟨_,fields,_⟩ := x
-    have forward := (composed part).progress
-    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt forward⟩
-    exact ⟨moved.trans fields.span,Nat.lt_of_lt_of_le forward fields.span.2⟩
-  · exact Grouped.span x ArgumentRow.span
-
-theorem Actuals.span (h : Actuals packed flag s xs t) : Span s t := by
-  induction h with
-  | nil => exact .refl
-  | cons mark v _ ih => exact mark.span.trans (v.progress.1.trans ih)
-
-theorem actuals_iff :
-    Reads (Frame.Family.cells (argument packed) n #[] packed) s xs t ↔ Actuals packed false s xs.toList t ∧ xs.size = n :=
-  fields_iff argument_iff
-
 namespace Declared
 open Frame (TemplateFormal)
 open Frame.DeclarationFamily (Operand operand valueEnd actuals)
@@ -267,30 +105,33 @@ theorem GroupedText.run (h : GroupedText s t) : Run s t := by
     rw [←more.2] at ih
     exact one.run.trans (.next (by simp [more.1, Part, lastPart, partner?]) ih)
 
-def Textual (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
+def Textual (s : Cursor) (v : String) (t : Cursor) :=
   if (token s).text = "(" then ∃ u,
     GroupedText (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
       Frame.DeclarationFamily.tokenText s t.pos = v
-  else Argument bare s v t
+  else Capture true s t ∧ Frame.DeclarationFamily.tokenText s t.pos = v
 
-theorem textual_iff : Reads (Frame.DeclarationFamily.textual bare) s v t ↔ Textual bare s v t := by
+theorem textual_iff : Reads Frame.DeclarationFamily.textual s v t ↔ Textual s v t := by
   by_cases left : (token s).text = "("
   · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
     constructor
     · rintro ⟨xs,u,x,r,rfl,eq⟩; exact ⟨u,⟨xs.toList,segments_iff.mp x⟩,r,rfl,eq⟩
     · rintro ⟨u,⟨xs,x⟩,r,rfl,eq⟩; exact ⟨xs.toArray,u,segments_iff.mpr (by simpa using x),r,rfl,eq⟩
-  · simp [Frame.DeclarationFamily.textual,Textual,left,argument_iff,and_assoc,exists_and_left]
+  · simp [Frame.DeclarationFamily.textual,Textual,left,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,_,ok,rfl,eq⟩; exact ⟨capture_iff.mp ok,eq⟩
+    · rintro ⟨ok,eq⟩; exact ⟨(),_,capture_iff.mpr ok,rfl,eq⟩
 
-theorem Textual.progress (h : Textual bare s v t) : Span s t ∧ s.pos < t.pos := by
+theorem Textual.progress (h : Textual s v t) : Span s t ∧ s.pos < t.pos := by
   unfold Textual at h
   split at h
   · obtain ⟨_,inside,_,rfl,_⟩ := h
     have tail := inside.run.span.trans Span.advance
     exact ⟨Span.advance.trans tail,tail.2⟩
-  · exact h.progress
+  · exact h.1.progress
 
 def Spelling (capture bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
-  if capture then Capture bare s t ∧ text = "" else Textual bare s text t
+  if capture then Capture bare s t ∧ text = "" else Textual s text t
 
 theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔ Spelling c b s text t := by
   cases c

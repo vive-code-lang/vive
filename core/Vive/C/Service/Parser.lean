@@ -52,8 +52,8 @@ private def worker? (line : String) : Option Invocation := do
   return ⟨symbol,rows,← (csv args).mapM (number? "&slot" "")⟩
 
 private def disposal? (line : String) : Option Cleanup :=
-  ((number? "vive_dispose(rows, " ");" line).map .rows).orElse fun _ =>
-    (number? "vive_forget_saved(&rows[" "]);" line).map .saved
+  ((number? "vv_rt_dispose(rows, " ");" line).map .rows).orElse fun _ =>
+    (number? "vv_rt_forget_saved(&rows[" "]);" line).map .saved
 
 private def mask? (name line : String) : Option (List Bool) := do
   let fields ← inside? ("static const unsigned char " ++ name ++ "[] = {") "};" line
@@ -108,22 +108,22 @@ private def publish : Read (Option Disclosure) := do
   let no ← demand "refusal mask" (mask? "no")
   require "const unsigned char *mask = ok ? yes : no;"
   let copies ← repeated copy?
-  let collect ← demand "receipt collection" (number? "vive_collect_receipts(rows, " ");")
-  if let some n ← read? (number? "vive_report(ok, rows, " ", mask);") then
+  let collect ← demand "receipt collection" (number? "vv_rt_collect_receipts(rows, " ");")
+  if let some n ← read? (number? "vv_rt_report(ok, rows, " ", mask);") then
     return some ⟨yes,no,copies,collect,n,[]⟩
-  let n ← demand "row reporter" (number? "vive_report_rows(ok, rows, " ", mask);")
+  let n ← demand "row reporter" (number? "vv_rt_report_rows(ok, rows, " ", mask);")
   let libs ← repeated library?
   require "puts(\"}\");"
   return some ⟨yes,no,copies,collect,n,libs⟩
 
 private def body : Read Wrapper := do
   require "int main(int argc, char **argv) {"
-  require "if (!vive_config(argc, argv)) return 2;"
+  require "if (!vv_rt_config(argc, argv)) return 2;"
   let environment ← matchLine "if (!vv_ieee_admitted()) return 2;"
   let channel ← read? channel?
   let arguments ← repeated slot?
   let extent ← demand "row storage" (number? "struct vive_row rows[" "] = {0};")
-  let initial ← demand "bank initialization" (number? "vive_init(rows, " ");")
+  let initial ← demand "bank initialization" (number? "vv_rt_init(rows, " ");")
   let call ← demand "worker invocation" worker?
   let failure ← fault
   let positive ← matchLine "bool ok = status > 0;"

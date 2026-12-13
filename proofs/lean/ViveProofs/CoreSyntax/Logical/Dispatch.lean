@@ -76,16 +76,15 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
     row following the declaration header. -/
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
     let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (headerAt ctx row)
-    ∃ (raw marked : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
+    ∃ (raw : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
-      Layout.Terminal.Indented (headerAt ctx row) (Frame.Logical.privateTokens ctx.sites raw true) marked ∧
-      Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames marked ts (headerAt ctx row) ∧
+      Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw true) ts (headerAt ctx row) ∧
       ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
   cases input with
-  | physical _ _ scan marked => exact ⟨_,_,_,scan,marked,pre,exits,decl,lower⟩
+  | physical _ _ scan => exact ⟨_,_,scan,pre,exits,decl,lower⟩
   | inline no => contradiction
 
 end ViveProofs.CoreSyntax.Logical

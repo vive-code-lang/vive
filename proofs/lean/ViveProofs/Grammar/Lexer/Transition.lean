@@ -17,6 +17,13 @@ private theorem quote_span (h : Suffix s pos (c :: cs)) (l k : Nat) (ok : mode =
   have end_ := quoteEnd_spec ok.2 (Offset.first pos) (h.forward ok.2.ascii) l (k+1) false
   simpa only [ThroughQuote, Offset.first, ok.2.ascii.lead, ok.2.ascii.size, tick, if_neg ok.2.not_lf, Site.atPosition] using end_
 
+private theorem binary_span (h : Suffix s pos ('b' :: '"' :: cs)) (l k : Nat) :
+    Delimited Binary ('b' :: '"' :: cs) pos (.atPosition l k)
+      ((quoteEnd s (ascii '"') ((Offset.first pos).add 1) (k+2) false).map (linePosition l)) := by
+  apply Delimited.prefixed
+  apply Delimited.prefixed
+  exact quoteEnd_spec (by decide) ((Offset.first pos).add 1) ((h.forward (by decide)).forward (by decide)) l (k+2) false
+
 /-- An emitted token or a skipped span. -/
 def Category.emitted (kind : Category) (piece : List Char) := if kind.visible then some (String.mk piece) else none
 
@@ -55,20 +62,21 @@ private theorem nonempty {piece : List Char} (h : piece ≠ []) : ¬(String.mk p
   rw [String.isEmpty, beq_iff_eq]
   exact fun eq => Nat.ne_of_gt n (String.Pos.mk.inj eq)
 
-private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = true ∧ Quote c)) :
+private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = true ∧ Quote c))
+    (unprefixed : ¬(c = 'b' ∧ cs.head? = some '"')) :
     let site := Site.atPosition line col
     let (i,w) := word s mode pos (lead c)
     Effect k path mode pos site .token c cs
       (if w.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{s.get ⟨pos⟩}'"
        else k i.val line (col + (i.val-pos)) (some w)) := by
-  have spec := word_longest h ordinary
+  have spec := word_longest h ordinary unprefixed
   rw [h.getByte] at spec
   obtain ⟨piece, rest, best, off, eq⟩ | ⟨empty, miss⟩ := spec
   · have ne : piece ≠ [] := fun eq => Lexeme.not_nil (eq ▸ best.valid)
     dsimp only
     rw [eq, if_neg (nonempty ne)]
     refine .inr ⟨piece, rest, best, ne, ?_⟩
-    rw [resumed, off, advance_plain _ _ (best.valid.plain best.split ordinary)]
+    rw [resumed, off, advance_plain _ _ (best.valid.plain best.split ordinary unprefixed)]
     simp [Nat.add_sub_cancel_left, Site.atPosition, Category.emitted,Category.visible]
   · dsimp only
     rw [empty, if_pos (show "".isEmpty by decide), h.char]
@@ -92,8 +100,26 @@ theorem scanStep_effect (h : Suffix s pos (c :: cs)) (k : Continue α) :
   | visible b =>
     rw [hit] at spec
     obtain ⟨rfl,kind⟩ := spec
+    have pair := h.pair_eq (a := 'b') (b := '"') (by decide) (by decide) (by decide)
+    change (lead c == ascii 'b' && byteAt s (Offset.first pos).val == ascii '"') ↔ _ at pair
     rw [kind]
-    simp only [Quote, Bool.and_eq_true, Bool.or_eq_true,beq_iff_eq,
+    by_cases prefix_ : c = 'b' ∧ cs.head? = some '"'
+    · simp only [if_pos prefix_, pair.mpr prefix_, Bool.true_or, if_true]
+      obtain ⟨rfl,end_⟩ := prefix_
+      cases cs with
+      | nil => contradiction
+      | cons mark rest =>
+        cases Option.some.inj end_
+        have got := binary_span h line col
+        cases hit : quoteEnd s (ascii '"') ((Offset.first pos).add 1) (col+2) false with
+        | none => rw [hit] at got; exact .inl ⟨got,rfl⟩
+        | some p =>
+          obtain ⟨i,k⟩ := p
+          rw [hit] at got
+          exact consumed_step i (.atPosition line k) h got
+    have no := Bool.eq_false_iff.mpr (mt pair.mp prefix_)
+    simp only [if_neg prefix_, no, Bool.false_or,Bool.false_eq_true,if_false,
+      Quote, Bool.and_eq_true, Bool.or_eq_true,beq_iff_eq,
       lead_eq (d := '"') (by decide), lead_eq (d := '`') (by decide)]
     split
     · rename_i quote
@@ -105,7 +131,7 @@ theorem scanStep_effect (h : Suffix s pos (c :: cs)) (k : Continue α) :
         rw [hit] at got
         exact consumed_step i (.atPosition line k) h got
     · rename_i ordinary
-      exact bare_step h ordinary
+      exact bare_step h ordinary prefix_
 
 /-- Continue the production scan immediately after the selected scalar span. -/
 def resume (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)

@@ -10,9 +10,9 @@ instantiate WordBitmap Seats 2 occupied share_a_seat
 fn shared_seat a b:word -> value:word
   let row:Seats = ..0
   let wanted:Seats = ..0
-  BitmapSet row 3
-  BitmapSet row a
-  BitmapSet wanted b
+  expand BitmapSet row 3
+  expand BitmapSet row a
+  expand BitmapSet wanted b
   share_a_seat(&row, wanted)?
   value = row.occupied(b)?
 
@@ -59,7 +59,7 @@ fn difference(a:i16, b:i16) -> result:i16
 fn negative_cap(n:i64, cap:i8) -> value:i64
   return min(n, max(-16, min(cap, -1)))
 
-fn lower_bound_pair(x:i16, y:u8) -> value:i32 = min(x,y)
+pub fn lower_bound_pair(x:i16, y:u8) -> value:i32 => min(x,i16(y))
 
 fn higher_score(a:Score, b:ResultScore) -> best:Score
   best = a
@@ -118,9 +118,10 @@ fn byte_class(raw:u8) -> result:word
 
 fn signed_less(x:i16, y:i16) -> result:bool = x < y
 fn compare_score(raw:u8, score:i16) -> result:word
-  if score < raw
+  value := i16(raw)
+  if score < value
     return 2
-  return raw == score
+  return value == score
 
 fn above_floor(floor:Score, score:i16) -> result:word = score > floor
 
@@ -130,8 +131,8 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
     result = floor
 
 fn combine(raw:u8, base:i16) -> out:i16
-  next := (raw + 1) + base
-  return next ^ raw
+  next := i16(raw + 1) + base
+  return next ^ i16(raw)
 
 fn flagged_step(raw:u8) -> out:word
   let present:bool = raw != 0

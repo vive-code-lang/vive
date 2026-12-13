@@ -8,12 +8,12 @@ private step(edit value) -> prior
   return old
 private present n => n != 0
 private keep flag other =>
-  any [flag other].present()
+  return any [flag other].present()
 private probe(edit left right, bound:Bound) =>
   hit = keep(any [left right].step()? == left, 0)?
-  all [left right] >= bound.threshold && hit => 7
-  any [left right] == bound.threshold => 2
-  hit
+  if all [left right] >= bound.threshold && hit return 7
+  if any [left right] == bound.threshold return 2
+  return hit
 fn caller(x y n) -> selected first second
   a b = x y
   bound := Bound(n)

@@ -77,83 +77,28 @@ theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
     exact qualified q (dotted fields h.advance h.here) (h.advance.span fields.span)
   · rw [←v.2.1]; exact h.here
 
-private theorem grouped {P : Reading String}
-    (clean : ∀ {s x t}, P s x t → Stream s → Single x)
-    (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
-    (left : Single l) (right : Single r) (h : Grouped l r P s v t bare) (input : Stream s) : Single v := by
-  unfold Grouped at h
-  split at h
-  · split at h
-    · rw [←h.1]; exact left.append right
-    · obtain ⟨xs,_,data,_,rfl,_⟩ := h
-      have items : ∀ {s t ys}, Series P (Probe true ",") s ys t → Stream s → Written ys := by
-        intro s t ys entries input
-        induction entries with
-        | last one _ => simpa [Written] using clean one input
-        | next one more _ ih =>
-          exact List.forall_mem_cons.mpr ⟨clean one input,ih (input.span ((step one).1.trans more.span))⟩
-      exact (left.append ((items data input.advance).join (by decide))).append right
-  · exact value h input
-
 private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := by
   unfold RowValue at h
   split at h
   · exact value h input
   · rw [←h.2.1]; exact input.here
 
-private theorem argumentRow (h : ArgumentRow s v t) (input : Stream s) : Single v := by
-  unfold ArgumentRow at h
-  split at h
-  · exact grouped rowValue RowValue.span (by decide) (by decide) h input
-  · rename_i plain
-    clear plain
-    obtain ⟨xs,data,rfl⟩ := h
-    have items : Written xs := by
-      induction data with
-      | last one _ => simpa [Written] using rowValue one input
-      | next one more _ ih =>
-        obtain ⟨_,rfl⟩ := more
-        exact List.forall_mem_cons.mpr ⟨rowValue one input,ih (input.span one.span.1)⟩
-    exact items.join (by decide)
-
-private theorem joinedName (h : Stream s) (part : NamePart s.tokens i j word) : Single word := by
-  have safe (k : Nat) (live : k < s.tokens.size) : Single s.tokens[k]!.text := by
-    simpa [token,live,getElem!_pos s.tokens k live] using h.safe (t:={s with pos := k}) rfl
-  cases part with
-  | plain live _ => exact safe _ live
-  | joined =>
-    intro lf
-    obtain ⟨tok,hits,lf⟩ := List.mem_flatMap.mp lf
-    rw [Array.toList_extract] at hits
-    obtain ⟨k,live,eq⟩ := Array.getElem_of_mem (Array.mem_toList.mp (List.mem_of_mem_drop (List.mem_of_mem_take hits)))
-    rw [←eq,←getElem!_pos _ k live] at lf
-    exact safe k live lf
-
-private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := by
-  unfold Argument at v
-  split at v
-  · rename_i hit
-    obtain ⟨_,fields,rfl⟩ := v
-    apply dotted fields (h.span ⟨rfl,Nat.le_of_lt (composed hit).progress⟩)
-    cases composed hit with
-    | single name => exact joinedName h name
-    | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
-  · exact grouped argumentRow ArgumentRow.span (by decide) (by decide) v h
-
-private theorem textual (v : Declared.Textual bare s w t) (h : Stream s) : Single w := by
-  unfold Declared.Textual at v
-  split at v
-  · obtain ⟨_,_,_,_,rfl⟩ := v
-    unfold DeclarationFamily.tokenText
-    apply Written.join _ (by decide)
-    intro x hit
-    obtain ⟨i,_,rfl⟩ := List.mem_map.mp hit
-    have fresh := h.safe (t:={s with pos := i}) rfl
-    dsimp only
-    split
-    · exact (by decide : Single " ").append fresh
-    · exact fresh
-  · exact actual v h
+private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w := by
+  have same : DeclarationFamily.tokenText s t.pos = w := by
+    unfold Declared.Textual at v
+    split at v
+    · obtain ⟨_,_,_,_,eq⟩ := v; exact eq
+    · exact v.2
+  rw [←same]
+  unfold DeclarationFamily.tokenText
+  apply Written.join _ (by decide)
+  intro x hit
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp hit
+  have fresh := h.safe (t:={s with pos := i}) rfl
+  dsimp only
+  split
+  · exact (by decide : Single " ").append fresh
+  · exact fresh
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
@@ -194,7 +139,7 @@ private theorem defaults (h : Declared.Defaults s env fs xs) : Written (xs.map (
     obtain ⟨_,_,line,_,rest,rfl⟩ := h
     exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
 
-private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) (h : Stream s) :
+private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by
   unfold Declared.Arranged at values
   split at values
@@ -213,7 +158,7 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) 
 
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
   exact environment _ (arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span)))
 
@@ -224,7 +169,7 @@ def Saved (u : DeclarationFamily.Use) :=
 
 theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   have all := arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span))
   intro v mem text roles got
   rw [eq] at mem

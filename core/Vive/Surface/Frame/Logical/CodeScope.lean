@@ -8,15 +8,11 @@ namespace Vive.Surface.Frame.Logical.CodeScope
 
 abbrev Issue := Site × String
 
-/-- Consult the file's selected names after exact local and imported
-    families. Short names follow the same prefix choice as nominal types. -/
-def withTypes (codes : Codes) (types : TypeNames) : Codes :=
-  if types.isEmpty || (codes.direct.isEmpty && codes.indirect.isNone) then codes else
-  let provider? := fun name => (codes.group? name).map (·.family) <|> types.provider? name
-  let names := {types with provider?}
+/-- A selected name can refer to a code family. -/
+def withTypes (codes : Codes) (names : TypeNames) : Codes :=
+  if names.isEmpty || (codes.direct.isEmpty && codes.indirect.isNone) then codes else
   let lookup := fun name => codes.indirect.bind (· name) <|> (names.lookup? name).bind codes.group?
-  let observe? := if names.prefixes.isEmpty then none else some (fun name seen => names.queries name seen)
-  {codes with indirect := some lookup, ambiguity? := names.ambiguity?, observe?}
+  {codes with indirect := some lookup}
 
 private def star (ts : Array Token) (i : Nat) : Bool :=
   ts[i+1]!.text == ":" && ts[i+2]!.text == ":" && ts[i+3]!.text == "*" &&
@@ -72,7 +68,7 @@ private def selected? (groups : Families) (member qualifier : String) : Except S
 
 /-- A single opened family lends its dictionary. For several, index
     only spellings in this body's expanded tokens, once per name. -/
-def symbols (groups : Families) (tokens : Array Token) : CodeIndex := Id.run do
+def symbols (groups : Families) (tokens : Array Token) : CodeSymbols := Id.run do
   let chosen := groups.filter (·.opened)
   if chosen.isEmpty then return .none
   if let [only] := chosen then return .single only.group
@@ -82,23 +78,6 @@ def symbols (groups : Families) (tokens : Array Token) : CodeIndex := Id.run do
     let value := (selected? chosen t.text "").map (Option.map fun (sel,n) => (sel.group,n))
     index := index.insert t.text value
   return .merged index
-
-/-- Capture the spellings after substitution and before layout erases
-    selectors and qualified members. A nominal added under any competing
-    prefix can change this choice on a warm build. -/
-def queries (codes : Codes) (groups : Families) (ts : Array Token)
-    (initial : Std.HashSet String) : Std.HashSet String := Id.run do
-  let some observe := codes.observe? | return initial
-  let mut seen := groups.foldl (fun acc g => observe g.name acc) initial
-  for h : i in [:ts.size] do
-    let word := ts[i].text
-    if let some label := Codes.codeAt? word ts i codes then
-      seen := observe label.family seen
-    else if ts[i-1]!.text == "as" ||
-        (ts[i+1]?.any (·.text == ".") && (ts[i+2]?.any (·.text == "len") || ts[i+3]?.any (·.text == "["))) ||
-        (ts[i-1]!.text == "(" && ["nameof","maskof"].contains ts[i-2]!.text) then
-      seen := observe word seen
-  return seen
 
 def settings (ts : Array Token) (codes : Codes) (inherited : List CodeSelection) : Except Issue (Nat × Families) := do
   let (start,names) ←
@@ -111,7 +90,7 @@ def settings (ts : Array Token) (codes : Codes) (inherited : List CodeSelection)
       pure (stop,names)
     else pure (0,inherited)
   let groups ← names.mapM fun ⟨t,opened⟩ => do
-    let some group := codes.group? t.text | throw (t.toSite,codes.unknownFamily t.text)
+    let some group := codes.group? t.text | throw (t.toSite,Codes.unknownFamily t.text)
     return Selection.mk t.text group opened
   unless Vive.allDistinct (groups.map (·.group.family)) do
     throw (names.head!.family.toSite,"duplicate code family")

@@ -142,19 +142,25 @@ private def groupParameters (inputs : PublishedInputs) : Array Json :=
     | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)
     | _ => param.report
 
+def templateSchema (f : DeclarationFamily) : Json :=
+  let (kind,params) := match f.inputs? with
+    | some inputs => ("signature",groupParameters inputs)
+    | none => (if f.statements then "fragment" else "family",f.parameters.map templateParameter)
+  Json.mkObj [
+    ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
+    ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
+
 private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
   let (file,line,column) := f.declarationSite
-  let (kind,form,call,params) := match f.inputs? with
-    | some inputs => ("signature","splice",Logical.publicKey name,groupParameters inputs)
+  let (form,call) := match f.inputs? with
+    | some _ => ("splice",Logical.publicKey name)
     | none =>
-      let (kind, form) := if f.statements then ("fragment", "expand") else ("family", "instantiate")
+      let form := if f.statements then "expand" else "instantiate"
       let args : List String := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun (p : TemplateFormal) => Family.unbraced p.key
-      (kind,form," ".intercalate (form :: name :: args),f.parameters.map templateParameter)
-  Json.mkObj [
-    ("name",name), ("kind",kind), ("scope",scope),
+      (form," ".intercalate (form :: name :: args))
+  (templateSchema f).mergeObj <| Json.mkObj [
+    ("name",name), ("scope",scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
-    ("parameters",.arr params),
-    ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker)),
     ("calls",.arr #[Json.mkObj [("form",form),("text",call)]])]
 
 def withTemplates (report : Json) (forms : List (String × DeclarationFamily))

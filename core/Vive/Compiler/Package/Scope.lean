@@ -16,6 +16,8 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
   for dep in deps do
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.isPrivate then none else some m.signature.name)
+    -- An exclusive-slice signature has only private physical workers.
+    let publicNames := publicNames.insertMany (dep.slices.map (·.source.name))
     for file in dep.headers do
       for d in file.declarations do
         calls := calls.withType d

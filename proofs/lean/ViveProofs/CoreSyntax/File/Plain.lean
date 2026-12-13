@@ -41,10 +41,10 @@ def scope (file : Option String) (imports : FrameInterface) (prep : Option Frame
 
 /-- Resolve selections in the prepared local and imported type scope. -/
 def initialShapes (imports : FrameInterface) (p : FrameSource) :=
-  imports.shapes.withChildNames ((imports.includeProvider p.localScope).calls.childNames p.scope.calls)
+  (imports.includeProvider p.localScope).shapes
 
 theorem contextShapes (file imports prepared retain) :
-    (bodyContext file imports prepared retain).initialShapes imports prepared = initialShapes imports prepared := rfl
+    (bodyContext file imports prepared retain).shapes = initialShapes imports prepared := rfl
 
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by

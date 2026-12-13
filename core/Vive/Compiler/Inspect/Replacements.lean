@@ -138,8 +138,7 @@ private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : S
     header := withoutPosition d.header
     body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
-    missingCalls? := none
-    missingTypes? := none }
+    missingCalls? := none}
 
 /-- An opening may add names to completion at a label. Preserve every
     previously visible name and physical place at that label. -/
@@ -336,7 +335,7 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
   let parsers ← readers ctx inputs prepared inputText plans
-  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.initialShapes imports prepared}}
+  let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.shapes}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := match prepared.headers[row.number]? with

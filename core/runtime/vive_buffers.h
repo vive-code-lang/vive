@@ -111,7 +111,7 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
 
 static inline void vv_owner_receipt(vv_owner *owner) {
 #ifdef VV_OBSERVE_OWNERS
-    if (owner->issued) vive_record_receipt(owner->bank, owner->epoch);
+    if (owner->issued) vv_rt_record_receipt(owner->bank, owner->epoch);
 #endif
     (void)owner;
 }

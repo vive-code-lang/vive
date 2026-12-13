@@ -13,7 +13,7 @@ fn check(edit cells:slots<word>) { invoke empty<word>(cells)?; }
 fn idle() {}
 
 fn forward(edit cells:slots<word>, index:word) {
-  if try parallel check(cells) | idle() {} else { fail; }
+  if try invoke parallel check(cells) | idle() {} else { fail; }
   invoke insert(cells,index)?;
 }
 

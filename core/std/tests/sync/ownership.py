@@ -9,7 +9,7 @@ def admission(work):
     source = (HERE / "closures.vive").read_text()
     check_source(path, source.replace("second(b)", "first(b)"), "disjoint")
     # The workers run concurrently even though the flow graph checks one first.
-    for arms in ("read(a) | write(p)", "write(p) | read(a)"):
+    for arms in ("read(a)|write(p)", "write(p) | read(a)"):
         check_source(path, f"""record Point x:word
 private fn read(p:ref<Point>)
   x = p.x
@@ -17,7 +17,7 @@ private fn write(edit p:Point)
   p.x = 1
 fn update(edit p:Point)
   a = &p
-  parallel {arms} ?
+  invoke parallel {arms} ?
 """, "live read")
     imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
     # A local provider is legal outside a worker. Only the specialization
@@ -64,7 +64,7 @@ fn launch(edit token:Cancellation, take l:Local, take r:Local) -> a:TaskResult<w
 fn keep(edit held:SharedGuard<word>)
   return
 fn dispatch(edit first:SharedGuard<word>, edit second:SharedGuard<word>)
-  parallel keep(first) | keep(second) ?
+  invoke parallel keep(first) | keep(second) ?
 """, "not mobile"),
     ]:
         check_source(path, imports + program, reason)

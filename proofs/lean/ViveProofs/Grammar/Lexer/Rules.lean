@@ -13,10 +13,13 @@ def Prefixed (c : Char) (form : Spelling) : Spelling := fun xs => ∃ tail, xs =
 
 def Block : Spelling := Prefixed '/' (Prefixed '*' ThroughBlock)
 
+def Binary : Spelling := Prefixed 'b' (Prefixed '"' (ThroughQuote '"'))
+
 inductive Category where
   | space
   | line
   | block
+  | binary
   | quoted
   | token
   deriving DecidableEq
@@ -26,6 +29,7 @@ def select (mixed : Bool) (c : Char) (cs : List Char) : Category :=
   else if c = ' ' ∨ c = '\t' ∨ c = '\r' then .space
   else if (mixed = true ∧ c = '#') ∨ (c = '/' ∧ cs.head? = some '/') then .line
   else if c = '/' ∧ cs.head? = some '*' then .block
+  else if c = 'b' ∧ cs.head? = some '"' then .binary
   else if mixed = true ∧ Quote c then .quoted
   else .token
 
@@ -34,16 +38,17 @@ def Category.form (kind : Category) (mixed : Bool) (c : Char) : Spelling :=
   | .space => (· = [c])
   | .line => SingleLine
   | .block => Block
+  | .binary => Binary
   | .quoted | .token => Lexeme mixed
 
 def Category.visible : Category → Bool
   | .space | .line | .block => false
-  | .quoted | .token => true
+  | .binary | .quoted | .token => true
 
 def Category.message (kind : Category) (c : Char) : String :=
   match kind with
   | .block => "unterminated block comment"
-  | .quoted => "unterminated quoted operand"
+  | .binary | .quoted => "unterminated quoted operand"
   | _ => s!"unexpected character '{c}'"
 
 def Category.keep (kind : Category) (site : Site) (piece : List Char) : List Token :=
@@ -85,6 +90,20 @@ theorem Scan.quoted_iff (q : Quote c) (body : ThroughQuote c cs) :
     rw [kind]
     exact Lexeme.quoted_longest q body rest
   rw [List.cons_append, Scan.consume_iff best (by simp), kind]
+  rfl
+
+theorem Scan.binary_iff (body : ThroughQuote '"' cs) :
+    Scan mode path site (('b' :: '"' :: cs) ++ rest) result ↔
+      ∃ after, Scan mode path (advance site ('b' :: '"' :: cs)) rest after ∧
+        result = after.map (site.token (String.mk ('b' :: '"' :: cs)) :: ·) := by
+  have kind : select mode 'b' ('"' :: (cs ++ rest)) = .binary := by simp [select]
+  have best : Longest ((select mode 'b' ('"' :: (cs ++ rest))).form mode 'b')
+      ('b' :: '"' :: (cs ++ rest)) ('b' :: '"' :: cs) rest := by
+    rw [kind]
+    apply (body.longest (by decide) rest).prependTwo
+    · exact ⟨_,rfl,_,rfl,body⟩
+    · simp [Category.form,Binary,Prefixed]
+  rw [List.cons_append,List.cons_append, Scan.consume_iff best (by simp), kind]
   rfl
 
 /-- The vocabulary and maximality rule uniquely determine the token array

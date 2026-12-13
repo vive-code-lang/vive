@@ -20,7 +20,6 @@ structure Callee where
   forwardedMode : Source.Formal → Expr → String
   indexedMode : String := ""
   inputGroups : Source.InputGroups := {}
-  lookup : Token → Option Expr := fun _ => none
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
   let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
@@ -30,13 +29,6 @@ def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
-
-def Environment.hasInput (s : Environment) (name : String) :=
-  s.scope.fieldNames.contains name || s.types.contains (s.scope.names.place name)
-
-def visibleInput (s : Environment) (label : Token) : Option Expr :=
-  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := s.scope.fieldNames}
-  if s.hasInput label.text then some (cursor.placeExpr label) else none
 
 def sourceFields (ctx : Context) (s : Environment) :=
   let types := s.types
@@ -49,7 +41,7 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
   let names := s.scope.names
   let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c),
-    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx,visibleInput s⟩
+    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
@@ -124,28 +116,24 @@ def numeral (t : Token) (n : Nat) : Term :=
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Surface.NamedPlaces)
     (fields : Expr → Option Surface.Frame.RecordShape) (given : List Input)
-    (site : Surface.Site) (target : Option Source.LogicalCall := none)
-    (lookup : Token → Option Expr := fun _ => none) : Core.Result (String → (Expr → String) → Bool → Input) := do
+    (site : Surface.Site) (target : Option Source.LogicalCall := none) :
+    String → (Expr → String) → Bool → Input :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
-  let range := gap?.bind fun gap => Surface.Frame.operandRange? gap.term
-  let origin := (gap?.map (·.term.site)).getD site
-  let visible := fun key => (lookup (origin.token key)).isSome
-  let some select := Surface.Frame.operandSources? range fields target origin visible
-    | throw "a lexical fallback needs a known record source"
+  let select := gap?.map fun gap => (gap,Surface.Frame.operandSources gap.term fields target)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
   let labels := if named.isEmpty then {} else Surface.Frame.inputLabels target
   let named := Std.HashMap.ofList named
-  return fun key mode byValue => Id.run do
+  fun key mode byValue => Id.run do
     if let some value := named[Surface.Frame.inputLabel labels key]? then return value
-    let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
-    if let some gap := gap? then
-      match select key with
-      | some (.fields parent _) => return place (.field parent (gap.term.site.token key))
-      | some (.fill value) =>
-        if range matches some .scope then return Input.fromPlace value ""
+    let place := fun e => Input.fromPlace e (Surface.Frame.operandMode .scope (mode e))
+    if let some (gap,source) := select then
+      match source key with
+      | .fields parent => return place (.field parent (gap.term.site.token key))
+      | .fill value =>
+        unless Surface.Frame.operandRange? gap.term matches some (.fill _) do return Input.fromPlace value ""
         let value := Surface.Frame.filledValue value byValue (mode value)
         if let .literal t n := value then return (numeral t n).toInput
         return {gap with term := value}
@@ -158,9 +146,9 @@ def Input.constructorOperands (site : Surface.Site) (defaults : List (String × 
     (fun a e => {a with term := e}) (fun e => Input.fromPlace e "")
 
 def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCall) (given : List Input) (fields : List β)
-    (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Core.Result (List Input) :=
+    (key : β → String) (mode : β → Expr → String) : Core.Result (List Input) :=
   Surface.Frame.groupArguments scope target given fields Input.term
-    (fun i term => {i with term}) Input.fromPlace key mode lookup
+    (fun i term => {i with term}) Input.fromPlace key mode
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
   let form := Surface.Frame.argumentForm given Input.term
@@ -170,12 +158,11 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   if form matches .named then
     return ← c.signature.namedInputs c.target.toSite fields given Input.term
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
-  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
+  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode
 
-private def Callee.inferredInputs (c : Callee) (grouped : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite
-    c.signature.frame.logical c.lookup
-  return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
+private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
+  let field := Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite c.signature.frame.logical
+  c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
@@ -187,7 +174,7 @@ private def Callee.positionalInputs (c : Callee) (given : List Input) : List Inp
   else args ++ omitted.map (fun e => Input.fromPlace e "")
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) :=
-  c.grouped given >>= c.inferredInputs
+  (c.grouped given).map c.inferredInputs
 
 def Callee.supplied (c : Callee) (given : List Input) : List Input :=
   c.positionalInputs ((c.grouped given).toOption.getD given)
@@ -201,7 +188,7 @@ structure BoundInputs where
     rule to record which places the call supplied and which it inferred. -/
 def Callee.arguments (c : Callee) (given : List Input) : Core.Result BoundInputs := do
   let grouped ← c.grouped given
-  let inferred ← c.inferredInputs grouped
+  let inferred := c.inferredInputs grouped
   let supplied := c.positionalInputs grouped
   let actuals ← forwarded supplied inferred Input.spelling
   return ⟨supplied,inferred,actuals⟩
@@ -214,14 +201,11 @@ theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Inpu
       Forward Input.spelling supplied inferred actuals := by
   unfold Callee.arguments Callee.supplied Callee.formals
   cases c.grouped given with
-  | error why => simp [bind,Except.bind]
+  | error why => simp [bind,Except.bind,Except.map]
   | ok grouped =>
-    cases h : c.inferredInputs grouped with
-    | error why => simp [bind,Except.bind,h]
-    | ok inputs =>
-      simp only [bind,Except.bind,h,Except.toOption,Option.getD_some,Except.ok.injEq,← forwarded_iff]
-      cases e : forwarded (c.positionalInputs grouped) inputs Input.spelling <;>
-        simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
+    simp only [bind,Except.bind,Except.map,Except.toOption,Option.getD_some,Except.ok.injEq,← forwarded_iff]
+    cases e : forwarded (c.positionalInputs grouped) (c.inferredInputs grouped) Input.spelling <;>
+      simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
 private def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
@@ -290,8 +274,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
-  let capture ← if generic && later then
-    pure (decide (i < (← liftM changes.get).getD (some value) 0))
+  let capture ← if f.byValue && later && actual.isSome && !actual.any (← read).isScalar then pure true
+    else if generic && later then
+      pure (decide (i < (← liftM changes.get).getD (some value) 0))
     else pure false
   if copy || capture then
     let start := (← get).program.commands.size
@@ -455,7 +440,7 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed : Bool) (dispatch? : Option String) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
+    (indexed : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok ⟨supplied,formals,args⟩ =>
@@ -498,14 +483,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           else held := {held with slots := {}}
           actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           continue
-      -- In a positional edit a plain scalar names its slot at dispatch.
-      -- Later indices and bounds can still change its value.
-      if let some at_ := dispatch? then
-        if let .name key := arg.term then
-          let place ← name key.text
-          if (← typeOf place).any (fun ty => ctx.isScalar ty || ctx.calls.abstractInput ty) then
-            actual := actual.push ⟨f.name,place,some ⟨place,at_,none,none⟩,at_,at_,none⟩
-            continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) changes actual.size held
       if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
@@ -530,11 +507,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           if restored.contains f then keepUntilTaken site place
       onRefusal := some (← get).scope.rescue.closing
       closing outer
-    if let some at_ := dispatch? then
-      for f in fields, arg in actual, i in [:actual.size] do
-        if arg.first == at_ then
-          let value ← c.signature.widenInput scope.shapes f arg.actual typeOf (promoteInteger c.target.toSite)
-          actual := actual.set! i {arg with actual := value, read? := some ⟨value,at_,none,none⟩}
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
@@ -544,20 +516,20 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
-    (results : Read (List (Option String)) := pure []) (dispatch? : Option String := none) : Read {a // c.Written given a} := do
+    (results : Read (List (Option String)) := pure []) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope indexed dispatch? results
+  let r ← c.evaluateIn given scope indexed results
   return ⟨r.val,r.property.1⟩
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given indexed results dispatch?).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed results).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed dispatch? results).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed results).run ctx).run start >>=
     fun (r,next) => pure (⟨r.val,r.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

@@ -24,6 +24,8 @@ def invalid_inputs(root):
                  'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
                  'fn bad(a:u8, b:i8) -> result:bool = a < b',
                  'fn bad(a:u8, b:i8) -> result:i16 = a + b',
+                 'pub fn bad(a:u8, b:i16):i16 => a + b',
+                 'pub fn bad(a:word, b:u64):word => a +% b',
                  'fn bad(a:u8, b:f32) -> result:word = a << b',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
                  'fn bad(row:Row, col:Col) -> result:bool = row == col',

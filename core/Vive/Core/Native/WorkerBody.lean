@@ -190,15 +190,15 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   let params := args.map e.formal
   let call := target ++ "_body(" ++ String.intercalate ", " ("frame" :: params) ++ ")"
   let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
-  let init := if reserved.isSome then s!"  vive_init_private_at(locals, {count}, first);"
-    else s!"  vive_init_private(locals, {count});"
+  let init := if reserved.isSome then s!"  vv_rt_init_private_at(locals, {count}, first);"
+    else s!"  vv_rt_init_private(locals, {count});"
   let lines := [
     s!"  struct vive_row locals[{count}]" ++ " = {0};", init,
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
     s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
   let activation := e.sourceHelper (C.function (reserved.getD prototype) (lines.map Statement.text))
   let ordinary := if reserved.isNone then [] else
-    let actuals := String.intercalate ", " (s!"vive_reserve_private({count})" :: "banks" :: params)
+    let actuals := String.intercalate ", " (s!"vv_rt_reserve_private({count})" :: "banks" :: params)
     [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 

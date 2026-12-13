@@ -58,7 +58,7 @@ def copyBytes? (t : Token) (args : List Input) (dst : Option String) : Read (Opt
   let out ← result dst
   let done_ ← label
   effect site "le" [start, ← length site base] .propagate
-  let count ← if src.startsWith "\"" then do
+  let count ← if Core.ByteLiterals.quoted src then do
     let data ← liftM (Core.ByteLiterals.decode src)
     literal site data.toList base start out done_
   else length site src

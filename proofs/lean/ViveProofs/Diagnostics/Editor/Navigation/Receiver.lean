@@ -73,9 +73,6 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
   · have page : (Project.privateHeaders idx img).doc = doc := congrArg (fun e => e.1.doc) start
     exact ⟨_,page,source⟩
 
-@[local simp] private theorem optional_sites {fs : Option Vive.Surface.Frontend} (i : Index) :
-    (fs.elim i i.frameValues).methodSites = i.methodSites := by cases fs <;> rfl
-
 @[local simp] private theorem type_sites (i : Index) :
     (i.frameTypes docs units rs file).methodSites = i.methodSites :=
   congrArg Prod.snd (State.types_entries i)
@@ -87,25 +84,25 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
 open Returned
 
 /-- The modules came from the load performed by this editor request. -/
-theorem physical_receiver (run : Returned (Vive.Editor.physical doc files graph library?) u idx v)
+theorem physical_receiver (run : Returned (Vive.Editor.physical doc files library?) u idx v)
     (hit : idx.methodSites[p]? = some sym) :
-    ∃ providers after data fs next modules i,
+    ∃ providers after data next modules i,
       Returned (Vive.Surface.ModuleGraph.providerPaths library?.toList files) u providers after ∧
-      Returned (Vive.Source.loadEntry doc.path files.toList graph providers) after (data,fs) next ∧
+      Returned (Vive.Source.loadEntry doc.path files.toList providers) after data next ∧
       data.modules = .ok modules ∧ i.doc = doc ∧ Lowered i modules doc.path p sym := by
   unfold Vive.Editor.physical at run
   obtain ⟨providers,after,paths,run⟩ := then_.mp run
-  obtain ⟨⟨data,fs⟩,next,read,run⟩ := then_.mp run
+  obtain ⟨data,next,read,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨calls,_,_,run⟩ := then_.mp run
   repeat' first
-    | cases (given.mp run).1; simp only [frame_sites,type_sites,optional_sites,header_sites] at hit
+    | cases (given.mp run).1; simp only [frame_sites,type_sites,header_sites] at hit
     | split at run
   all_goals try simp at hit
   all_goals
     rcases receiver_site hit with earlier | source
     · simp at earlier
-    · refine ⟨providers,after,data,fs,next,_,_,paths,read,by assumption,?_,source⟩
-      simp only [State.types,State.optional,State.headers]
+    · refine ⟨providers,after,data,next,_,_,paths,read,by assumption,?_,source⟩
+      simp only [State.types,State.headers]
 
 end ViveProofs.Diagnostics.Editor.Navigation

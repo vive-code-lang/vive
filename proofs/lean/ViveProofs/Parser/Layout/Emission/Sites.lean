@@ -31,15 +31,7 @@ theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sit
   cases form with
   | handler i => rw [show out.toList = _ from h]; exact handler_sites src fit
   | assignment i => exact Conditional.Arms.sites h (src.extract _ _) (src.extract _ _)
-  | result =>
-    have start := src.item ne
-    exact Conditional.Arms.sites h src (by simp [start])
   | transfer i => rw [show out.toList = _ from h]; exact transfer_sites src ne
-  | alternatives i keys => rw [show out.toList = _ from h]; exact ByteMatch.sites fit src
-  | arm i opens =>
-    cases opens
-    · exact MatchArm.sites h fit src
-    · rw [show out.toList = _ from h]; exact pattern_sites src ne
   | plain _ => rw [show out.toList = _ from h]; exact ordinary_sites src
 
 def Anchored (ts : Array Token) : Ending → Prop
@@ -49,14 +41,22 @@ def Anchored (ts : Array Token) : Ending → Prop
 
 private theorem uses_head (ts : Array Token) (form : Form) : Anchored ts (endOf ts form) := by
   cases form with
-  | arm _ b => cases b <;> simp [endOf,Anchored]
   | plain b => cases b <;> simp only [endOf] <;> split <;> simp [Anchored]
   | _ => trivial
 
-theorem Emitted.anchored (h : Emitted ts deep e) : Anchored ts e.ending := by
+theorem Statement.anchored (h : Statement ts deep e) : Anchored ts e.ending := by
   rcases h with ⟨_,_,_,out⟩ | ⟨_,_,_,_,closed⟩
   · rw [out.2]; exact uses_head ts _
   · rw [closed.1]; trivial
+
+theorem Emitted.anchored (h : Emitted ts deep e) : Anchored ts e.ending := by
+  rcases h with ⟨_,statement⟩ | ⟨_,_,arm⟩
+  · exact statement.anchored
+  unfold Arm at arm
+  split at arm
+  · obtain ⟨_,_,closed⟩ := arm
+    rw [closed.1]; trivial
+  · rw [arm.2]; rfl
 
 private theorem closed_sites (h : Closed ending tail) (at_ : Anchored ts ending)
     (src : Sites p ts.toList) (ne : 0 < ts.size) : Sites p tail := by
@@ -64,15 +64,38 @@ private theorem closed_sites (h : Closed ending tail) (at_ : Anchored ts ending)
   · rw [h]; exact Sites.nil
   · rw [h,at_]; simpa using src.item ne
 
+private theorem enclosed_sites (closed : Enclosed ts i child e)
+    (inside : 0 < (ts.extract (i+1) ts.size).size) (src : Sites p ts.toList) (ne : 0 < ts.size)
+    (body : Sites p child.tokens.toList) (own : Anchored (ts.extract (i+1) ts.size) child.ending) :
+    Sites p e.tokens.toList := by
+  obtain ⟨_,tail,last,eq⟩ := closed
+  have tailSites := closed_sites last own (src.extract _ _) inside
+  have front : Sites p (inlineHead ts i) := by
+    unfold inlineHead pattern
+    split
+    · exact Sites.cons.mpr ⟨src.item ne,src.extract _ _⟩
+    · exact src.extract _ _
+  rw [eq]
+  simp only [Sites.append,Sites.cons,Sites.stamp,src.item ne,front,body,tailSites,Sites.nil,and_self]
+
+theorem Statement.sites (h : Statement ts deep e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
+    Sites p e.tokens.toList := by
+  rcases h with ⟨_,_,role,out⟩ | ⟨i,_,head,⟨form,role,out⟩,closed⟩
+  · exact out.1.sites role.bounded src ne
+  · exact enclosed_sites closed head.nonempty src ne
+      (out.1.sites role.bounded (src.extract _ _) head.nonempty) (out.2.symm ▸ uses_head _ form)
+
 theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
     Sites p e.tokens.toList := by
-  rcases h with ⟨_,_,role,out⟩ | ⟨i,child,head,⟨form,role,out⟩,_,tail,last,eq⟩
-  · exact out.1.sites role.bounded src ne
-  · have body := src.extract (i+1) ts.size
-    have bodySites := out.1.sites role.bounded body head.nonempty
-    rw [out.2] at last
-    have tailSites := closed_sites last (uses_head _ form) body head.nonempty
-    rw [eq]
-    simp only [Sites.append,Sites.cons,Sites.stamp,src.item ne,src.extract,bodySites,tailSites,Sites.nil,and_self]
+  rcases h with ⟨_,statement⟩ | ⟨i,_,arm⟩
+  · exact statement.sites src ne
+  unfold Arm at arm
+  split at arm
+  · rename_i bound
+    obtain ⟨_,statement,closed⟩ := arm
+    have inside : 0 < (ts.extract (i+1) ts.size).size := by simpa using Nat.sub_pos_of_lt bound
+    exact enclosed_sites closed inside src ne (statement.sites (src.extract _ _) inside) statement.anchored
+  · rw [arm.1]
+    exact Sites.cons.mpr ⟨src.item ne,src.extract _ _⟩
 
 end ViveProofs.Parser.Layout.Emission

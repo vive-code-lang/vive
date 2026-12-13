@@ -205,31 +205,21 @@ structure Prepared where
   mode : Option ArithmeticMode := none
   column : Nat := 0
 
-def implicitHeader (tokens : Array Token) (pos : Nat := 0) :=
-  tokens[pos]?.any (·.text == "private") && tokens[pos+1]?.any (fun t => Source.Bodies.implicitName t.text)
-
-/-- Use the authored modifier's site for the implicit marker. The
-    caller's name, grouped arguments and expression keep their sites. -/
-def explicitHeader (tokens : Array Token) :=
-  if implicitHeader tokens then
-    #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
-  else tokens
-
-def readPeer (path : String) (tokens : Array Token) : Except String (Array Token × Option String) := do
+def readPeer (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Option String) := do
   let i := argumentStart tokens
   let some (file,stop) := siblingAt? tokens i | return (tokens,none)
-  unless tokens[0]!.text == "private" do
+  if exported then
     failAt path tokens[i]!.toSite "S_SIGNATURE" "only a private procedure can name a sibling"
   return (removeMarker tokens i (stop-i),some file)
 
 def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do
   let exported := input[0]?.any (·.text == "pub")
-  let tokens := if exported then input.extract 1 input.size else explicitHeader input
+  let tokens := if exported then input.extract 1 input.size else input
   if tokens[0]?.any (·.text == "extern") then
     let read := if tokens[1]?.any (·.text == "region") then readRegion else readProvider
     let (ts,provider) ← read path tokens exported
     return {tokens := ts,provider := some provider}
-  let (tokens,peer?) ← readPeer path tokens
+  let (tokens,peer?) ← readPeer path tokens exported
   let progress := progressAt tokens (argumentStart tokens)
   let (ts,mode,column) ← arithmeticHeader path tokens
   return {tokens := ts,mode,column,progress,peer?}

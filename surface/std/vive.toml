@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "std.values"
 version = "1"
 sources = []

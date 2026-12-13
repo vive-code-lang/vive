@@ -120,7 +120,7 @@ private theorem provider (env : PublishedTemplates) :
   | cons a xs => cases xs <;> simp
 
 theorem published_iff {files : Files} (table : files.availableFamilies = .ok env) :
-    (files.publishedTemplates env (Thunk.mk fun _ => files.publicImports) file).lookup? n = some d ↔
+    (files.publishedTemplates env (file:=file)).lookup? n = some d ↔
       Published files file n d := by
   let pick := fun (d : DeclarationFamily) => Reexported files file d.file
   rw [provider]

@@ -4,14 +4,13 @@ import Vive.Source.Line
 
 namespace Vive.Source.Targets
 
-/-- One file's explicit procedure bindings and opened procedure families. -/
+/-- One file's explicit procedure bindings. -/
 structure Local where
   methods : Std.HashMap String String := {}
   selected : Std.HashMap String String := {}
-  prefixes : List String := []
   deriving Inhabited
 
-def Local.isEmpty (scope : Local) := scope.selected.isEmpty && scope.prefixes.isEmpty
+def Local.isEmpty (scope : Local) := scope.selected.isEmpty
 
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
 def name (word : String) := word.takeWhile (· != '<')

@@ -11,8 +11,8 @@ def bodyMarkers := ["=", "=>"]
 def headerEnd := bodyMarkers ++ ["<eof>"]
 
 def nameIndex (tokens : Array Token) :=
-  if tokens[0]?.any (fun t => ["private","policy","pub"].contains t.text) &&
-      tokens[1]?.any (·.text == "fn") then 2 else 1
+  let i := if tokens[0]?.any (·.text == "pub") then 1 else 0
+  if tokens[i]?.any (·.text == "policy") then i+2 else i+1
 
 def startsSelector (next : Token) := ["(", "[", "."].contains next.text
 
@@ -71,7 +71,7 @@ def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
   unless marker.text == "[" do
     let last := tokens[i-1]!
     return (tokens, none, last.endColumn)
-  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping], optionally with ambient before ]"
+  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked], [wrapping] or [trap], optionally with ambient before ]"
   return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
 
 /-- Read an optional body modifier before normalizing the signature. It

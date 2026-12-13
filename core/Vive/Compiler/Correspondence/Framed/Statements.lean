@@ -144,17 +144,21 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   if ← replaceCell? site origin then return
   let target := (← fixedLocation? target).getD target
   match target with
-  | .index (.call t #[order]) _ offset =>
+  | .index (.call t #[order]) at_ index =>
     if origin.update.isSome then throw "packed order is not an update place"
     let (src,fmt) ← orderedField t
+    let offset := index.bytePosition?.getD index
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let (i,v) ← packedPair offset e fmt.precision
-    consumes [endian]
+    let held ← holdBefore offset (← coordinateInput offset) e
+    let i ← byteOffset at_ held.saved (if index.bytePosition?.isSome then 1 else fmt.bytes)
+    let v ← fmt.precision.elim (wordInput e) (floatPayload e)
+    consumes [endian,held]
     withPackedSource src true fun base op =>
       packedOrder site fmt endian.saved fun layout =>
         effect site op [base,i,layout,v] .propagate
   | .index base at_ offset =>
-    let (base, width) ← byteAccess base
+    let (base, width) ← byteAccess base offset.bytePosition?.isSome
+    let offset := offset.bytePosition?.getD offset
     let (base,close) ← match base with
       | .field range@(.window ..) key => do
         let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
@@ -167,7 +171,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
         else savedIndex (.name (offset.site.token i)) i
-      let old := Expr.index base at_ position
+      let old := Expr.index base at_ (if format.isSome then position.atByte else position)
       pure (Expr.binary op old e)
     else pure e
     let v ← (format.bind (·.precision)).elim (wordInput rhs) (floatPayload rhs)
@@ -203,16 +207,15 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src false
     return
-  if let [n] := names then
-    discard <| valueInto es.head! (← ensure n.text "word")
+  let places ← names.mapM (fun n => writablePlace n.text)
+  if let [dst] := places then
+    discard <| valueInto es.head! dst
     return
-  let places ← names.mapM (fun n => name n.text)
   let staged ← Tuple.prepare places es id fun n e _ ready => do
     if let some src := ready then return src
     let ty := (← typeOf n).getD "word"
     valueInto e (← temporary ty)
-  for (n, src) in names.zip staged.val do
-    let dst ← ensure n.text "word"
+  for n in names, dst in places, src in staged.val do
     let ty := (← typeOf dst).getD "word"
     if ty == "word" then effect n.toSite "set" [dst, src]
     else
@@ -221,9 +224,8 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let names := names.reverse
-  let existing ← names.findSomeM? fun n => nameType n.text
-  let ty ← existing.elim (valueType v) pure
-  let slots ← names.mapM fun n => ensure n.text ty
+  let slots ← names.mapM fun n => writablePlace n.text
+  let ty := (← typeOf slots.head!).getD "word"
   let simple := v matches .name _ | .literal .. | .boolean ..
   let rhs ← if ty == "word" && simple then word v else do valueInto v (← temporary ty)
   for (n, dst) in names.zip slots do effect n.toSite (if ty == "word" then "set" else "dup") [dst, rhs]
@@ -233,10 +235,8 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
   let e ← resultOperand e
   if (← read).source.body.logical.isSome then
     if ← applyCall? e (some [.binding token.text fresh]) then return
-  let declared ← if fresh then pure none else nameType token.text
-  let ty ← match declared with | some t => pure t | none => valueType e
-  if fresh then initialValue token ty e
-  else discard <| valueInto e (← ensure token.text ty)
+  if fresh then initialValue token (← valueType e) e
+  else discard <| valueInto e (← writablePlace token.text)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do

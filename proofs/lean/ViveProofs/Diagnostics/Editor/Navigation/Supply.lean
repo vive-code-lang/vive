@@ -28,8 +28,6 @@ inductive Supplies (d : Document) (tab : Overlay) (s : Server) (u v : IO.RealWor
       (member : fn ∈ info.functions) (path : Nonempty (AuthoredFile pkg img d info fn.path))
   | scalar (loaded : Returned (load d tab) u g t) (plain : g.frames.isEmpty)
       (accepted : Returned (s.provider.admit g tab) t prog v) (selected : owned prog fn)
-  | mixed (loaded : Returned (load d tab) u g t) (mixed : ¬g.frames.isEmpty)
-      (source : Vive.Source.frameGraph g provider = .ok (file,entry,some f)) (selected : owned (program f) fn)
 
 /-- Every indexed variable has an identified checked function and its
     precise typed binding at that source position, through all readers. -/
@@ -44,18 +42,7 @@ theorem supplied (run : Returned (validate d tab s) u i v) (hit : lookup p sym i
       obtain ⟨project,owner,read⟩ := Option.bind_eq_some.mp read
       obtain ⟨_,pkg,_,_,img,ok,owns,_,src,fn,mem,path,b⟩ := package read hit
       exact ⟨fn,.project owner pkg img ok owns src mem path,b⟩
-    · split at run
-      · obtain ⟨graph,t,modules,run⟩ := then_.mp run
-        split at run
-        · rename_i plain
-          obtain ⟨_,admit,fn,member,b⟩ := producer run hit
-          exact ⟨fn,.scalar modules plain admit member,b⟩
-        · rename_i frames
-          obtain ⟨_,_,same,⟨_,_,_,source⟩,fn,member,b⟩ := Navigation.physical run hit
-          cases Option.some.inj same
-          exact ⟨fn,.mixed modules frames source member,b⟩
-      · obtain ⟨_,_,bad,_⟩ := Navigation.physical run hit
-        cases bad
+    · simp [lookup,Navigation.physical run] at hit
   · cases (given.mp run).1
     simp [lookup] at hit
 

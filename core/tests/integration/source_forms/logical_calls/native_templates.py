@@ -8,24 +8,23 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 class NativeTemplates(Caller):
     def test_static_byte_literals(self):
         fn = self.export(r"""static codes Label columns message:bytes
-  static marker := "A\0é\xff"
+  static marker := b"A\0é\xff"
   static if marker.len == 5 && marker.stride == 1
     Greeting marker
 private fn size() -> n:word ! reason:word
-  static marker := "A\0é\xff"
+  static marker := b"A\0é\xff"
   return marker.len
 fn caller() -> length last blank:word
   static {empty} := ""
   msg := Label::Greeting.message
+  guard msg[..4] == "A\0\u{e9}"
   return size()?, msg[4], {empty}.len
 """, [])
         assert observe(fn) == (5, 255, 0)
 
     def test_forwarded_table_cells(self):
-        source = """static table Inputs
-  filled items, empty missing
-family Sums items missing
-  static for label values in Inputs
+        source = """family Sums items missing
+  static for label values in [filled items, empty missing]
     fn sum_{label} -> n:word
       x := 0
       static for i in values
@@ -35,8 +34,7 @@ instantiate Sums([2,3], [])
 fn caller -> a b c:word
   return sum_filled()?, sum_empty()?, 0
 """
-        for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
-            assert observe(self.export(variant, [])) == (5, 0, 0)
+        assert observe(self.export(source, [])) == (5, 0, 0)
 
     def test_forwarded_value_cells(self):
         fn = self.export("""family Terms first last
@@ -50,16 +48,14 @@ fn caller(x:word) -> a b c:word
 
     def test_selected_fields(self):
         fn = self.export("""struct Point x y:word
-static table Inputs
-  item.x, T.max
 fragment add_fields(item:Point, sum)
   static for T in [u8]
-    static for value in Inputs
+    static for value in [item.x, T.max]
       sum +%= word(value)
 fn caller(n:word) -> x y total:word
   let p:Point = .(n, 7)
   sum := 0
-  add_fields(p, sum)
+  expand add_fields(p, sum)
   let q:Point = .(static for field in [p.y p.x] => field)
   return q.x, q.y, sum
 """, [WORD])
@@ -107,20 +103,22 @@ instantiate Total(Span::Last.stop)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
-static for i in Level::B..Level.len
+static for i in Level::B..=Level::C
   fn param_{i} -> out:word = i
 static codes Items =
-  static for i in ..(Level.len + 1)
+  static for i in ..=Level.len
     Item{i}=i
 fn pair(x y:word) -> out:word = x *% 10 +% y
 fn caller -> count pairValue total:word
   static n := 4
-  acc := 0
+  acc := 1
+  static for i in u64.max..=u64.max
+    acc +%= i
   static for n in ..(if n > 0 then n - 1 else 1 / 0)
     acc +%= n
   static for k in Level.len..(2 + n)
     acc +%= k
-  result := pair(static for k in (Level.len - 1)..n => k)?
+  result := pair(static for k in (Level.len - 1)..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
 """, [])
         assert observe(fn) == (3, 23, 17)
@@ -135,7 +133,7 @@ instantiate Labels Level
 """)
         (self.work / "middle.vive").write_text("import labels.vive\n")
         source = """import middle.vive
-types Device: *
+types Device: Level
 static codes Summary =
   static count := Level.len
   static for label in Counts
@@ -145,12 +143,7 @@ fn caller -> size total width:word
   static n := if 1 then Level.len else Missing.len
   return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
-        for names in ("*", "Level"):
-            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 2, 12)
-        labels.write_text(labels.read_text() + "static for name in [Level]\n  struct Other{name} value:word\n")
-        prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
-        self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "probe"], "ambiguous short name 'Level'")
+        assert observe(self.export(source, [])) == (2, 2, 12)
 
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
@@ -186,7 +179,7 @@ fn caller(i:word) -> total arguments saved:word
 
     def test_table_cells_in_nested_scopes(self):
         (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
-        fn = self.export("""import rows.vive
+        source = """import rows.vive
 codes Key = value=8 Other=1
 fn pair(x y:word) -> out:word = x *% 10 +% y
 fn caller(value:word) -> total nested outside:word
@@ -199,30 +192,30 @@ fn caller(value:word) -> total nested outside:word
     static for value in [6]
       inner +%= pair(static for _ amount in Entries => amount)?
     static for label in Key
-      sum +%= Key::label
+      sum +%= Key::{label}
   return sum, inner, pair(static for _ amount in Entries => amount)?
-""", [WORD])
-        assert observe(fn, 9) == (16, 64, 94)
+"""
+        assert observe(self.export(source, [WORD]), 9) == (22, 94, 94)
+        inline = source.replace("in Entries", "in [First value, Second 4]")
+        assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_table_cells_in_templates(self):
-        fn = self.export("""static table Entries
-  First item, Second 4
-private fn pair(x y:word) -> out:word = x *% 10 +% y
+        fn = self.export("""private fn pair(x y:word) -> out:word = x *% 10 +% y
 family Maker item
-  fn generated -> out:word = pair(static for _ amount in Entries => amount)?
+  fn generated -> out:word = pair(static for amount in [item, 4] => amount)?
 instantiate Maker 5
 fragment Visit item total
-  static for _ amount in Entries
+  static for amount in [item, 4]
     total +%= amount
 fragment Outer(index:word, dest) local items
   let items:word[2] = [7 9]
-  Visit(items[index], dest)
+  expand Visit(items[index], dest)
 fn caller(i:word) -> first second third:word
   sum := 0
-  Outer(i, sum)
+  expand Outer(i, sum)
   prior := sum
   static n := 3
-  Visit(n, sum)
+  expand Visit(n, sum)
   return prior, sum, generated()?
 """, [WORD])
         assert observe(fn, 0) == (11, 18, 54)
@@ -240,7 +233,7 @@ fragment Apply worker inputs
 places: word
 
 instantiate Named offset (base:word, delta:u8)
-  base + word(delta)
+  return base + word(delta)
 
 fn shifted base =>
   expand Apply offset (base, u8(7))
@@ -295,84 +288,26 @@ static for name scale in [(caller,100)]
         site.write_text(source.replace("score, .., step", "score, .., .., step"))
         self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
 
-    def test_static_callee_scope(self):
-        fn = self.export("""codes Ops = chosen
-private fn chosen()
-  return
-fragment pick()
-  x +%= 1
-fn caller() -> a b c:word
-  x := 0
-  static if 1
-    static pick := nameof(Ops, 0)
-    pick()
-  a = x
-  pick()
-  b = x
-  static for {pick} in [1]
-    pick()
-  return a, b, x
-""", [])
-        assert observe(fn) == (0, 1, 2)
-
-    def test_direct_fragments(self):
-        (self.work / "provider.vive").write_text("""fragment step dst amount
-  dst += 2 * amount
-fragment Rows entries columns
-  static for columns in entries
-    ..body
-fragment nested left right amount
-  expand step left amount
-  step right amount
+    def test_explicit_fragment(self):
+        (self.work / "rules.vive").write_text("""fragment bump dst
+  dst +%= 7
+pub fragment twice dst
+  expand bump dst
+  expand bump dst
 """)
-        source = """imports provider
-places: word
-fragment plus dst amount
-  dst += amount
-fragment set dst amount
-  dst += 3 * amount
-fragment Install dst
-  if dst > 0
-    let plus = fn(seed amount:word)
-      dst = dst +% seed +% amount
-    ..body
-fragment Twice dst amount
-  plus(dst, amount)
-  expand plus dst amount
-fragment Finish
-  return result, left, right
-private step dst amount
-  guard amount != 0
-
-fn caller val n -> final used good
-  result := 0
-  set result 1
-  plus result n
-  step result n ?
-  expand step result n
-  expand set result n
-  static for item in [
-    plus step
-  ]
-    result += 1
-  left := 1
-  right := 1
-  nested(left, right, n)
-  Install(left)
-    plus right n
-    Twice right n
-  plus right n
-  let Twice = fn(a b:word) /* This binding shadows
-                              the earlier fragment. */
-    result = result +% a +% b
-  Twice(left, right)
-  Rows [3 9, 4 1, 4 2] (key, increment)
-    if key == n
-      result += increment
-  Finish()
+        source = """imports rules
+private fn bump(edit dst:word)
+  dst +%= 1
+fn caller(n:word) -> before after last:word
+  out := n
+  bump(edit out)?
+  first := out
+  expand twice out
+  return n, first, out
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 4) == (58, 19, 9)
+        assert observe(self.export(source, [WORD]), 2) == (2, 3, 17)
+        self.source.write_text(source.replace("expand twice out", "twice(out)"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "twice")
 
     def test_static_masks(self):
         (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")

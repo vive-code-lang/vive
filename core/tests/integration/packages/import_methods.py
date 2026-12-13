@@ -3,22 +3,7 @@ from check import run
 from scoped_imports import invoke, package
 
 
-def opened_calls(work):
-    declaration = "fn text_decode(x:word) -> n:word = x\n"
-    lib = package(work, "decoders", declaration)
-    app = package(work, "parser", """calls text: *
-calls image: *
-fn parse(x:word) -> value:word = decode(x)?
-""", "decoders")
-    invoke(app)
-    for extra, reason in [
-        ("struct decode value:word\n", "expected decode"),
-        (declaration.replace("text_", "image_"), "ambiguous procedure 'decode'"),
-    ]:
-        (lib / "lib.vive").write_text(declaration + extra)
-        for cache in ("cache", "cold"):
-            invoke(app, cache=cache, error=reason)
-
+def qualified_selections(work):
     package(work, "tones", """module tones;
 pub record LanePacket { value:word; }
 pub fn lane_shift(x:word) -> n:word { return x; }
@@ -27,8 +12,8 @@ pub struct Parcel { n:word; }
     reader = package(work, "reader", """import tones as tone
 imports arguments
 fn relay ..Relay -> n:word = tone.lane_shift(value)?
-calls tone.lane: *
-types tone.Lane: *
+calls tone.lane: shift
+types tone.Lane: Packet
 fn parse(x:Packet) -> n:word = shift(tone.lane_shift(x.value)?)?
 fn forward(x:tone.LanePacket) -> n:word = parse(x)?
 fn Parcel(x:word) -> n:word = x
@@ -164,14 +149,14 @@ def qualified_receivers(work):
 def projected_inputs(work):
     source = "struct Limits start spare:word\nfn read_limits() -> row:Limits = Limits(3, 9)\n"
     lib = package(work, "limits", source)
-    app = package(work, "rates", """fn charge(start rate:word) -> n:word = start * rate
+    app = package(work, "rates", """fn charge(start:word, rate:word=2) -> n:word = start * rate
 fn total(rate:word) -> n:word
   limits := read_limits()?
-  first := charge(..limits ..)?
-  return first + charge(..limits .., rate: rate)?
+  first := charge(..limits)?
+  return first + charge(..limits, rate: rate)?
 """, "limits")
     args = ("run", "--entry", "total", "--inputs", "7")
-    assert invoke(app, *args)["result"] == 42
+    assert invoke(app, *args)["result"] == 27
     (lib / "lib.vive").write_text(source.replace("spare", "rate"))
     for cache in ("cache", "cold"):
         assert invoke(app, *args, cache=cache)["result"] == 48
@@ -191,5 +176,5 @@ fn sample(n:word) -> r:word = code(n, Counter(n))?
 
 
 if __name__ == "__main__":
-    run(opened_calls, explicit_selections, packed_diamond, receiver_calls,
+    run(qualified_selections, explicit_selections, packed_diamond, receiver_calls,
         qualified_receivers, projected_inputs, conversion_input)
