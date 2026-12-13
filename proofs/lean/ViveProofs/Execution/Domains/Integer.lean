@@ -41,9 +41,7 @@ private theorem argument {g : Env} {d : IntType} (values : Values g.records g.sl
 private theorem assigned {g : Env} {d : IntType} (values : Values g.records g.slots s) (fit : Representable d.storage)
     (shape : Scalar g (.integer d) (.integer ⟨.set,src,d.storage⟩ a b)) (read : readInteger s a = .ok raw)
     (run : IntOp.eval ⟨.set,src,d.storage⟩ raw y = some out) : ∃ n, d.storage.contains n ∧ out = intWord n := by
-  obtain ⟨_,type_,_,source,repr,first,_⟩ := shape.2.2
-  change some (Ty.integer d) = some _ at type_
-  cases Option.some.inj type_
+  obtain ⟨_,source,repr,first,_⟩ := shape.2.2
   cases Option.some.inj source
   cases repr
   have legal := argument values fit first read
