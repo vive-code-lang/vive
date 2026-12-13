@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Source.Headers
+import Vive.Source.Headers.Render
 import Vive.Surface.Driver.CallJson
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Family.Named
@@ -43,6 +45,7 @@ private structure Reads where
   reports : Std.HashMap UseId Json := {}
   signatures : Array Frame.DeclarationFamily := #[]
   headers : Array (String × Bool × Frame.Logical.Header) := #[]
+  data : Array Source.Declaration := #[]
   types : List String := []
   expansions : Array Json := #[]
 
@@ -183,6 +186,37 @@ private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : C
   unless f.statements do return none
   return some (f,← Frame.DeclarationFamily.operands f.parameters)
 
+private def dataHead (row : Substring) :=
+  Source.Headers.productHead row || Source.codesHead row
+
+/-- Use the same reader as admission for a family whose field groups,
+    defaults and code labels are available before instantiation. -/
+private def dataHeaders (source file : String) (roles : Frame.PlaceTypes) (books : Frame.Codes) :
+    Array Source.Declaration := Id.run do
+  let ctx : Source.Headers.Context := {file := some file, exportedOnly := false, locate := id, imported := books}
+  let mut env : Source.Headers.Scope := {defaults := roles}
+  let mut result := #[]
+  for row in Source.Rows.all source do
+    unless Source.Rows.topLevel row.slice && dataHead row.slice do continue
+    let .ok (next,.group _ ds) := ctx.plan env row | continue
+    result := result ++ ds
+    env := next
+  return result
+
+private def dataTypes (d : Source.Declaration) : String × List String :=
+  match (Source.recordModifiers d.header.words).2.2 with
+  | ["type",name,"=",ty] => (name,[ty])
+  | _ :: name :: rest =>
+    let members := Source.recordMembers rest
+    let types := members.fields.filterMap fun w =>
+      if w.contains ':' then some ((w.dropWhile (· != ':')).drop 1) else none
+    (name,members.anchor.toList ++ types)
+  | _ => ("",[])
+
+private def dataText (d : Source.Declaration) :=
+  let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words
+  "\n".intercalate (" ".intercalate d.nominalWords :: rows)
+
 /-- Follow only known fragment calls. Remove the helper from this path
     to stop recursion, and share identical calls across sibling paths. -/
 private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
@@ -203,12 +237,20 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   let candidate := fun (row : Substring) =>
     let starts := Frame.FamilyDirective.starts row.trimLeft
     starts "expand" || (!f.statements && (starts "pub" || starts "fn" || starts "proc" || starts "signature"))
-  unless groups || typed || f.body.any (fun s => candidate s.toSubstring) do return ()
+  let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
+  unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let mut local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
   let line := fun i (s : String) => if s.contains '{' then (f.row i identity.get).text else s.drop f.indent
+  let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let issued := Thunk.mk fun _ => if f.statements then #[] else
-    (Source.LocalNames.inventory ("\n".intercalate (f.body.mapIdx line).toList)).nominal.map (·.1)
+    (Source.LocalNames.inventory source.get).nominal.map (·.1)
+  if products then
+    let ds := dataHeaders source.get f.file roles (b.books f.file)
+    let types := if !needed then [] else ds.toList.flatMap fun d =>
+      let (name,ts) := dataTypes d
+      annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation) name issued
+    modify fun r => {r with data := ds,types := types ++ r.types}
   let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
     fun _ name => do
       let a ← fixedName f.definitionId local_ name.text
@@ -326,10 +368,12 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         let (name,fields) ← (headerFields h (display?.getD {})).toOption
         return Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++ fields
       unless headers.isEmpty do row := row.setObjVal! "headers" (.arr headers)
+      unless reads.data.isEmpty do row := row.setObjVal! "data" (toJson (reads.data.map dataText))
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
       let annotations := reads.headers.toList.flatMap fun (_,_,h) =>
         h.declaration.procedure.get!.frame.formals.filterMap (·.type)
-      let constants := templateConstants f bindings (annotations := annotations)
+      let fields := reads.data.toList.flatMap fun d => (dataTypes d).2
+      let constants := templateConstants f bindings (annotations := fields ++ annotations)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

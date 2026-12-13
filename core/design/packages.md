@@ -4150,6 +4150,11 @@ removing the default in `pub fn {name}(n:word=3):word` changes that
 header and breaks a call to `calc()` after `instantiate Build calc`.
 Check `frame` for a named state in the entry and exit masks and
 the family’s `constants` for a code used in an array dimension.
+`data` shows the family’s direct type and code declarations that are
+readable before instantiation. For example, removing `=300` in
+`pub record {name} n:word=300 derive copy forget` changes that entry
+and breaks `Cell()` after `instantiate Build Cell`. Check
+`referencedTypes` for private field types and alias targets.
 For a call to a known fragment, look under `expansions`. Each entry
 lists the helper’s ordered `inputs`. An input includes its mode and any
 type annotation after substituting known syntax arguments. For example,

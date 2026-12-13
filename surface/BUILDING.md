@@ -440,6 +440,9 @@ For a declaration family, `headers` shows worker headings the reader
 can resolve before instantiation. A heading such as
 `pub fn {name}(x:word=3):word` shows the placeholder `name` and the
 default for `x`. Query the instantiated worker to see its concrete name.
+`data` lists the family’s readable type and code declarations in order,
+with the same placeholders. For example, `CompactFloatCodec` shows the
+fields of the `Decoder` and `Encoder` records it generates.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.

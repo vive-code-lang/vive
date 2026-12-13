@@ -345,6 +345,11 @@ parameters stand for themselves. The reader uses earlier signatures
 and resolves names supplied by defaults in their original scope.
 If a heading needs additional syntax to resolve, query the instantiated
 worker for its contract.
+`data` lists direct type and code declarations the reader can resolve
+with those placeholders. Each string shows the normalized declaration,
+including visibility, member defaults and any code rows. Field types,
+borrow origins and alias targets can reach private types. Code reads
+in their dimensions contribute to `constants`.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax
