@@ -1,7 +1,7 @@
 # Test-only issuer authority: append inside the provider's defining module.
-import client.vive
+import "client.vive" (fixture_finish)
 
-proc fixture_observe in generation:word stale:word ack_refused?:word reused?:word ok generation stale ack_refused reused err generation stale
+pub proc fixture_observe(generation:word, stale:word, ack_refused?:word, reused?:word) ok generation stale ack_refused reused err generation stale
   locals home:buffer<word> slot:slice<word> data:buffer<word> ready:Ready@slot op:Read<Submitted>@slot both:Read<Both>@slot late:LateAck@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot initial:word allow:word notice_gen:word mark:word reuse:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else no_slot

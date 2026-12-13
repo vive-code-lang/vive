@@ -1,0 +1,9 @@
+import "protocol.vive" (Ack, LateAck, Receipt, close_ready, late_ack, recycle)
+
+fn finish(slot:word[], take late:LateAck@slot, take notice:Receipt<Ack>@slot) -> reused:word ! late
+  invoke late_ack(..)?
+  if try invoke recycle(..)
+    invoke close_ready(slot, next) else closed
+    closed:
+    return 1
+  return 0

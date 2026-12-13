@@ -1,5 +1,7 @@
 # An anchored duty across a root read
 
+This record describes pre-1.0 experiments. See the [typed settlement client and replay](../../README.md) for current instructions.
+
 The independent client retains `Settled@slot` while a public test helper reads
 the slice length. That helper neither receives the duty nor constructs a new
 one. The caller drops the returned word, then performs the original recycle and

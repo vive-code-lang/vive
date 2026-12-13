@@ -1,5 +1,7 @@
 # Internal nested-operation plan
 
+This record describes pre-1.0 experiments. See the [typed settlement client and replay](../README.md) for current instructions.
+
 This corpus precedes the planner. Its client acknowledges a late duty, attempts
 to recycle the identity and closes a reusable identity. The independently
 qualified [settlement receivers](../README.md) supply expected behavior; their

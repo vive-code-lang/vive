@@ -1,0 +1,11 @@
+import "protocol.vive" (Ack, LateAck, Receipt, close_ready, fixture_read_generation, late_ack, recycle)
+
+fn finish(slot:word[], take late:LateAck@slot, take notice:Receipt<Ack>@slot) -> reused following:word ! late
+  invoke late_ack(..)?
+  if try invoke recycle(..)
+    invoke fixture_read_generation(slot, next, following) else close
+    close:
+    invoke close_ready(slot, next) else closed
+    closed:
+    return 1, following
+  return 0, 0

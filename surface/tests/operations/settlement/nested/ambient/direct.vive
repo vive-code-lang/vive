@@ -1,6 +1,6 @@
-import protocol.vive
+import "protocol.vive" (Ack, LateAck, Ready, Receipt, Settled, close_ready, fixture_measure_root, late_ack, recycle)
 
-private proc finish in slot:slice<word> late:LateAck@slot notice:Receipt<Ack>@slot reused?:word ok slot reused err slot late
+proc finish(slot:slice<word>, late:LateAck@slot, notice:Receipt<Ack>@slot, reused?:word) ok slot reused err slot late
   locals done:Settled@slot next:Ready@slot size:word
   call late_ack slot late notice done ?
   set reused 0

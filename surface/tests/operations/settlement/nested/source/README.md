@@ -1,5 +1,7 @@
 # Nested source experiment
 
+This record describes pre-1.0 experiments. See the [typed settlement client and replay](../../README.md) for current instructions.
+
 These files are **experimental source candidates**. An isolated parser and
 fresh-metadata elaborator live in `surface/compiler/operation_source.py`. They are not accepted by
 the public Surface loader and do not change D55. The independent Core clients,

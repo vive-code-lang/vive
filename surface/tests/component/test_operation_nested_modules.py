@@ -1,144 +1,94 @@
-"""Internal module integration must preserve public privacy and fresh checking."""
-from copy import deepcopy
+"""Nested settlement keeps the exact permit across both observer and terminal exits."""
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, bind_inputs, export
-from surface.tests.native import Provider
-from surface.tests.native import load
-from surface.tools.authored_source import Graph
-from surface.tests.fixtures.operations import emit_unit, operation_contract
-from surface.tools.context import describe
-from scripts.spec_grammar import Grammar
-from surface.tests.fixtures.operations import NestedOperations
+from surface.tests.operations.read_receiver import PROTOCOL, edit_procedure, replace_once, write_pair
+from surface.tests.operations.settlement.control import AMBIENT, GENERATION, refuse, sources
+from surface.tools.context import inspect
+from surface.tools.native_frontend import Diagnostic, request
 
 
-class OperationNestedModules(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.control=NestedOperations()
+class Settlement(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        self.path = self.directory / 'protocol.vive'
+        self.client = self.path.with_name('client.vive')
 
-    def prepared(self, directory, source=None):
-        path=Path(directory)/'client.vive';path.write_text(self.control.source if source is None else source)
-        library=self.control.library()
-        return path,Provider(library.entry,library.interface,directory)
+    def observe(self, provider, client):
+        write_pair(self.directory, provider, client)
+        return request('run', path=self.path, entry='fixture_observe', inputs=[7, 1])['observation']
 
-    def test_opt_in_module_emits_qualified_core_and_preserves_private_contract(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path,library=self.prepared(directory)
-            checked=load(path,library,experimental_nested=True)
-            current=load(path,library)
-            self.assertEqual(emit_unit(checked,'finish'),emit_unit(current,'finish'))
-            contract=operation_contract(checked, 'finish')
-            self.assertTrue(contract['experimental']);self.assertFalse(contract['public'])
-            self.assertEqual(contract['admission'],'experimental-private-nested-continuation')
-            self.assertEqual(contract['ordinary_exits'],{'ok':['slot','observed','late'],'err':['slot','both']})
-            context=describe(checked,'finish',())['functions']['finish']
-            self.assertIn('fixture_choice() both',context['declaration'])
-            self.assertEqual(context['bound_literals'],{'value':0})
-            self.assertTrue(context['experimental'])
-            self.assertEqual(checked.api()['functions'],{})
+    def test_refused_observer_returns_generation_and_refused_close_consumes_permit(self):
+        provider, client = sources(GENERATION)
+        changed = refuse(provider, ['close_ready', 'fixture_read_generation'])
+        self.assertEqual(self.observe(changed, client), dict(status='ok', result=[1, 1, 8]))
+        selected = inspect(self.client, 'finish')['functions']
+        self.assertEqual(selected['finish']['failure'], [['late', 'LateAck@slot']])
+        self.assertEqual(selected['protocol.vive::close_ready']['frame']['err'], ['slot:slice<word>'])
+        self.assertIn('value:word', selected['protocol.vive::fixture_read_generation']['frame']['err'])
 
-    def test_reference_grammar_accepts_the_frozen_public_corpus(self):
-        import json
-        root=Path(__file__).resolve().parents[3]
-        directory=root/'surface/tests/operations/settlement/nested/source/integration'
-        grammar=Grammar((root/'surface/spec/grammar.ebnf').read_text())
-        for case in json.loads((directory/'public-cases.json').read_text())['positive']:
-            with self.subTest(case=case['id']):
-                self.assertTrue(grammar.accepts((directory/case['source']).read_text()))
-        self.assertTrue(grammar.accepts('module names; pub both()->Bool { return true; }'))
+    def test_error_locates_spent_receipt_wrong_phase_or_lost_duty(self):
+        provider, client = sources(GENERATION)
+        write_pair(self.directory, refuse(provider, ['close_ready']), client)
+        for old, new, reason in [
+            (' ! late', '', "'late' must be vacant"),
+            ('invoke late_ack(..)?', 'invoke late_ack(..)?\n  drop(notice)', "'notice' is not definitely live"),
+            ('slot, next, following', 'slot, done, following', 'expected .*Ready, found .*Settled'),
+            ('invoke close_ready(slot, next) else closed', 'drop(next)', 'Ready.*no implicit disposer'),
+            ('invoke close_ready(slot, next) else closed', 'invoke close_ready(slot, next)?', "'late' is not definitely live"),
+            ('return 1, following', 'return 1', 'expected 2 return values'),
+        ]:
+            with self.subTest(change=new):
+                text = replace_once(client, old, new)
+                with self.assertRaisesRegex(Diagnostic, reason) as caught:
+                    request('check', path=self.client, source=text)
+                diag = caught.exception.record()
+                self.assertTrue(diag['source'].endswith('client.vive'))
+                line = text.splitlines()[diag['line'] - 1]
+                self.assertIn(new.splitlines()[-1].strip() if new else 'invoke late_ack', line)
 
-    def test_default_loader_admits_private_unit_but_host_routes_remain_closed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path,library=self.prepared(directory)
-            checked=load(path,library)
-            contract=operation_contract(checked, 'finish')
-            self.assertNotIn('experimental',contract)
-            self.assertEqual(contract['admission'],'private-nested-operation-continuation')
-            self.assertEqual(contract['source_form'],'continuation')
-            self.assertEqual(emit_unit(checked,'finish'),
-                             emit_unit(load(path,library,experimental_nested=True),'finish'))
-            for action in (lambda:checked.api('finish'),lambda:export(checked, 'finish'),
-                           lambda:bind_inputs(checked, 'finish',[])):
-                with self.assertRaises(Diagnostic) as caught:action()
-                self.assertEqual(caught.exception.code,'S_ENTRY')
-            with self.assertRaises(Diagnostic) as caught:emit_unit(checked,'missing')
-            self.assertEqual(caught.exception.code,'S_OPERATION')
+    def test_added_ambient_result_requires_a_destination(self):
+        provider, client = sources(AMBIENT)
+        provider = refuse(provider, ['fixture_measure_root'])
+        self.assertEqual(self.observe(provider, client)['result'], [1, 1])
+        provider = replace_once(provider, 'size?:word) ok slot size err slot size',
+                                'size?:word, stamp?:word) ok slot size stamp err slot size stamp')
+        provider = replace_once(provider, 'slice.len size slot', 'set stamp 37\n  slice.len size slot')
+        with self.assertRaisesRegex(Diagnostic, 'expects 3 arguments'):
+            self.observe(provider, client)
+        repaired = replace_once(client, 'slot, size)', 'slot, size, stamp)')
+        self.assertEqual(self.observe(provider, repaired)['result'], [1, 1])
+        frame = inspect(self.client, 'finish')['functions']['protocol.vive::fixture_measure_root']['frame']
+        self.assertIn('stamp:word', frame['err'])
 
-    def test_standalone_private_scope_and_explicit_import_precedence_stay_closed(self):
-        additions=['pub '+self.control.source.split(';',1)[1].lstrip(),
-                   'domain Small = 0..4; '+self.control.source.split(';',1)[1],
-                   self.control.source.split(';',1)[1]+' pub extra()->Bool { return true; }',
-                   'import dependency as core; '+self.control.source.split(';',1)[1]]
-        for body in additions:
-            with self.subTest(body=body),tempfile.TemporaryDirectory() as directory:
-                path,library=self.prepared(directory,'module completion; '+body)
-                (Path(directory)/'dependency.vive').write_text('module dependency; pub target_first()->Bool { return true; }')
-                with self.assertRaises(Diagnostic) as caught:load(path,library,experimental_nested=True)
-                self.assertEqual(caught.exception.code,'S_BODY_SCOPE')
-        with tempfile.TemporaryDirectory() as directory:
-            path,_=self.prepared(directory)
-            with self.assertRaises(Diagnostic) as caught:load(path,experimental_nested=True)
-            self.assertEqual(caught.exception.code,'S_LIBRARY')
+    def test_renamed_output_and_changed_refusal_are_rechecked(self):
+        provider, client = sources(GENERATION)
+        named = replace_once(client, 'fixture_read_generation(slot, next, following)',
+                             'fixture_read_generation(.., ready: next, value: following)')
+        renamed = edit_procedure(provider, 'fixture_read_generation', lambda body: body.replace('value', 'revision'))
+        with self.assertRaisesRegex(Diagnostic, 'value'):
+            self.observe(renamed, named)
+        repaired = replace_once(named, 'value: following', 'revision: following')
+        self.assertEqual(self.observe(renamed, repaired)['result'], [1, 1, 8])
+        changed = edit_procedure(provider, 'fixture_read_generation', lambda body:
+            body.replace('err slot ready value', 'err slot ready').replace('return ok', 'drop value\n  return err'))
+        with self.assertRaisesRegex(Diagnostic, "'following' is not definitely live"):
+            self.observe(changed, client)
 
-    def test_imported_nested_body_cannot_acquire_public_visibility(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path,library=self.prepared(directory)
-            path.rename(Path(directory)/'completion.vive')
-            for decl in ('pub main()->Bool { return true; }', 'pub fn id(x:i32) -> i32 => x;'):
-                with self.subTest(declaration=decl):
-                    path.write_text('module root; import completion as c; '+decl)
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path,library,experimental_nested=True)
-                    self.assertEqual(caught.exception.code,'S_OPERATION')
-
-    def test_source_drift_and_new_provider_duties_cannot_reuse_prior_admission(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path,library=self.prepared(directory)
-            graph=Graph(path,path.read_bytes())
-            path.write_text(path.read_text().replace('777','778'))
-            self.assertFalse(graph.unchanged())
-            self.assertEqual(graph.source_files(),{'client.vive':self.control.source})
-            metadata=deepcopy(library.interface)
-            helper=next(p for p in metadata['procedures'] if p['name']=='fixture_choice')
-            helper['formals'].append(dict(name='extra',ty={'kind':'word'},entry=False,ok=True,err=True,loanFrom=None))
-            changed=self.control.library(metadata)
-            with self.assertRaises(Diagnostic) as caught:load(path,changed,experimental_nested=True)
-            self.assertEqual(caught.exception.code,'S_TREE_RETURN')
-
-    def test_enabling_internal_flag_does_not_relabel_existing_flat_programs(self):
-        for case in self.control.legacy['positive']:
-            with self.subTest(case=case['id']),tempfile.TemporaryDirectory() as directory:
-                path,library=self.prepared(directory,case['source'])
-                old=load(path,library);new=load(path,library,experimental_nested=True)
-                self.assertEqual(emit_unit(old,'finish'),emit_unit(new,'finish'))
-                self.assertEqual(operation_contract(old, 'finish'),operation_contract(new, 'finish'))
-
-    def test_context_distinguishes_semantic_result_fields_from_plain_words(self):
-        prefix='module completion; finish = core.close_ready() { '
-        sources=(prefix+'return (second:11, first:7); }',
-                 prefix+'return (first:7, second:11); }')
-        contracts=[]
-        for source in sources:
-            with tempfile.TemporaryDirectory() as directory:
-                path,library=self.prepared(directory,source)
-                checked=load(path,library,experimental_nested=True)
-                contract=operation_contract(checked, 'finish')
-                self.assertEqual(contract['result_fields'],['first','second'])
-                self.assertEqual(contract['ordinary_exits']['ok'],['slot','first','second'])
-                self.assertEqual(describe(checked,'finish')['functions']['finish']['result_fields'],
-                                 ['first','second'])
-                contracts.append(contract)
-        self.assertEqual(contracts[0],contracts[1])
-        source=('module completion; finish = core.fixture_choice() { local := 1; '
-                'fixture_choice() both { return(local); } }')
-        with tempfile.TemporaryDirectory() as directory:
-            path,library=self.prepared(directory,source)
-            contract=operation_contract(load(path,library,experimental_nested=True),'finish')
-            self.assertEqual(contract['result_fields'],[])
-            self.assertEqual(contract['ordinary_exits']['ok'],['slot','local'])
-
-
-if __name__=='__main__':unittest.main()
+    def test_forwarding_cannot_guess_between_two_equal_type_permits(self):
+        client = '''import "protocol.vive" (Settled, close_ready, recycle)
+fn choose(slot:word[], take first:Settled@slot, second:Settled@slot) -> reused:word ! first
+  if try invoke recycle(.., done: first)
+    invoke close_ready(slot, next) else closed
+    closed:
+    return 1
+  return 0
+'''
+        write_pair(self.directory, PROTOCOL.read_text(), client)
+        frame = inspect(self.client, 'choose')['functions']['choose']
+        self.assertEqual(frame['parameters'][-1], ['second', 'Settled@slot', 'read'])
+        with self.assertRaisesRegex(Diagnostic, "no visible place 'done'"):
+            request('check', path=self.client, source=replace_once(client, ', done: first', ''))

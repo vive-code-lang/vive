@@ -1,5 +1,7 @@
 # Bounded nested admission qualification
 
+This record describes pre-1.0 experiments. See the [typed settlement client and replay](../../../README.md) for current instructions.
+
 The normal CLI is qualified at matching source and tools `345647e9`, with paired
 rule [S-OWNER-010](../../../../../../spec/SPEC.md#s-owner-010) in D58/C57.
 The incoming D57 immutable-byte descriptor rules and reviewed `64c40a5e`
