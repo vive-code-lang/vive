@@ -328,6 +328,37 @@ pub fragment Assign(place dst, input:word=(Bounds::End+Bounds.len))
             self.assertEqual(request('run', **call)['observation']['result'], value)
             self.assertEqual(request('api', **query)['fingerprint'] == old, value == 5)
 
+    def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
+        source = """type Width = u16
+signature Group(n:Width=3)
+signature Whole(..Group):word
+pub family Build name
+  pub fn {name}:Whole => word(n)
+pub fragment Read(place dst)
+  f := fn(..Group):word => word(n)
+  dst = f()?
+"""
+        shared = dict(path='root.vive', files={'data.vive': source})
+        query = dict(shared, source='pub import data (Build, Read)')
+        call = dict(shared, entry='answer', source="""import data (Build, Read)
+signature Group(n:word=7)
+instantiate Build calc
+pub fn answer():word
+  n := 0
+  expand Read n
+  return n + calc()?
+""")
+        old = request('api', **query)
+        self.assertEqual(set(old['templates']), {'Build', 'Read'})
+        self.assertEqual(request('run', **call)['observation']['result'], 6)
+        shared['files']['data.vive'] = source.replace('Group', 'Chosen')
+        self.assertEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+        shared['files']['data.vive'] = source.replace('=3', '=4')
+        self.assertEqual(request('run', **call)['observation']['result'], 8)
+        changed = request('api', **query)
+        for name in ('Build', 'Read'):
+            self.assertNotEqual(changed['templates'][name], old['templates'][name])
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'

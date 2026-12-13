@@ -242,7 +242,10 @@ spelling. Syntax parameters keep their own names. A template’s
 optional `constants` object maps literal scalar code reads in parameter
 defaults to their values, including masks, column cells and family lengths.
 These values and the types reached through the declarations contribute
-to the module fingerprint.
+to the module fingerprint. A template’s `signatures` array describes
+literal contracts used in generated headers or closures, in order of
+use. A referenced private signature contributes its shape and types
+without adding a public spelling.
 
 The `methods` object maps each exported receiver spelling to its
 inherent procedures, sorted by method name. A row with `entry` names

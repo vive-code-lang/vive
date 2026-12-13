@@ -4103,6 +4103,10 @@ and the type available to body locals, if any. For example, changing
 A template’s `constants` records scalar code reads in its parameter
 defaults. Changing a private tag used as a default or adding a member
 to a family whose length sets an array size can change existing calls.
+When a generated header or closure names a signature, the template’s
+`signatures` lists its resolved shape in order of use. For example,
+changing the default in a private `signature Args(n:word=3)` changes
+the report for a family that declares `fn name(..Args):word => n`.
 If a signature, typed fragment input, captured role, alias or visible field reaches
 a type with no exported spelling, `referencedTypes` reports
 its accessible shape under the checked identity. For example, a caller can

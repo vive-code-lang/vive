@@ -232,16 +232,42 @@ def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) : TypeBin
     used := roots ++ used
   return bound
 
+structure TemplateSchema where
+  data : Json
+  types : List String := []
+  header? : Option String := none
+
+/-- Read the closed contract through the same typed header and role
+    projection used for a procedure. Body defaults also belong to the template. -/
+private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate) (types : TypeNames) :
+    Except String TemplateSchema := do
+  let (file,line,column) := f.declarationSite
+  let token := (Site.atPosition line column).token
+  let ts := #[token "signature", token "Worker"] ++ sig.tokens ++ #[token "<eof>"]
+  let h ← Logical.readSignature file ts (sig.bind {}) (some {name? := fun _ name => some name})
+  let p := h.declaration.procedure.get!
+  let (name,c) ← Callable.ofProcedure h.declaration.header p
+  let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
+  let view := frameSignatureInfo {} name c types
+  let opens := Std.HashMap.ofList <| h.inputs.filterMap fun q => q.opening?.map (q.label,·)
+  let values := h.outputs.filterMap fun q => q.defaultValue?.map fun v => (q.label,toJson (toString v))
+  let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),("cold",toJson p.cold),
+    ("public",toJson f.exported),("requires_body",.bool false),("result_defaults",Json.mkObj values)] ++
+    view.roles (fun p => reportOpening p.report opens[p.name]?)
+  return {data, types := p.frame.formals.filterMap (·.type), header? := some header}
+
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
-    (captures : TypeBindings := {}) : Json :=
+    (captures : TypeBindings := {}) : Except String TemplateSchema := do
+  if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types
   let (kind,params) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types spell)
     | none =>
       let params := f.parameters.map fun p => templateParameter spell p (captures[p.key]?.map types.resolve)
       (if f.statements then "fragment" else "family",params)
-  Json.mkObj [
+  let data := Json.mkObj [
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker))]
+  return {data, types := f.inputs?.elim [] fun ps => ps.val.map (·.ty)}
 
 /-- The source of an imported name may differ from its defining file. -/
 structure TemplateInfo where
@@ -255,25 +281,27 @@ structure TemplateInfo where
 def importTarget (moduleName name : String) :=
   Identifier.short moduleName ++ "." ++ Identifier.short name
 
-def TemplateInfo.report (row : TemplateInfo) : Json :=
+def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
   let f := row.family
   let (file,line,column) := f.declarationSite
   let target := row.imported?.elim row.name fun m => importTarget m row.name
-  let (form,call) := match f.inputs? with
-    | some _ => ("splice",Logical.publicKey target)
-    | none =>
+  let schema ← templateSchema f row.types logicalType row.captures
+  let (form,call) := match schema.header?, f.inputs? with
+    | some kind,_ => ("header",kind ++ " worker:" ++ target)
+    | _,some _ => ("splice",Logical.publicKey target)
+    | _,_ =>
       let form := if f.statements then "expand" else "instantiate"
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
-  (templateSchema f row.types logicalType row.captures).mergeObj <| Json.mkObj [
+  return schema.data.mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]
 
-def withTemplates (report : Json) (forms : List TemplateInfo) : Json :=
-  if forms.isEmpty then report else
-    let ordered := forms.mergeSort (·.name ≤ ·.name)
-    report.setObjVal! "templates" (.arr (ordered.toArray.map TemplateInfo.report))
+def withTemplates (report : Json) (forms : List TemplateInfo) : Except String Json := do
+  if forms.isEmpty then return report
+  let ordered := forms.mergeSort (·.name ≤ ·.name)
+  return report.setObjVal! "templates" (.arr (← ordered.toArray.mapM TemplateInfo.report))
 
 end Vive.Surface.Driver

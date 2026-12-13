@@ -50,18 +50,20 @@ def SignatureInfo.frame (s : SignatureInfo) := s.physical?.map (·.get)
 private def places (xs : List (String × String)) : Json :=
   toJson (xs.map fun (name,ty) => Json.mkObj [("name",name),("type",ty)])
 
+def SignatureInfo.roles (i : SignatureInfo) (parameter := SignatureParameter.report) : List (String × Json) :=
+  [("type_params",toJson i.typeParams), ("parameters",toJson (i.parameters.map parameter)),
+   ("success",places i.success), ("failure",places i.failure)] ++
+    (if i.typeBounds.isEmpty then [] else
+      [("type_bounds", Json.mkObj (i.typeBounds.map fun (p,k) => (p,toJson k)))]) ++
+    (if i.effects.isEmpty then [] else [("effects",toJson i.effects)]) ++
+    i.frame.toList.map (fun f => ("frame",toJson f))
+
 def SignatureInfo.report (i : SignatureInfo) : Json :=
   Json.mkObj <| [
     ("name",toJson i.name), ("kind",toJson i.kind), ("scope",toJson i.scope), ("public",toJson i.public_),
     ("declaration",Json.mkObj [("file",i.file),("line",toJson i.line),("column",toJson i.column)]),
-    ("type_params",toJson i.typeParams),
-    ("parameters",toJson (i.parameters.map SignatureParameter.report)),
-    ("success",places i.success), ("failure",places i.failure),
     ("calls",toJson (i.calls.map fun (form,s) => Json.mkObj [("form",form),("text",s)]))
-  ] ++ (if i.typeBounds.isEmpty then [] else
-    [("type_bounds", Json.mkObj (i.typeBounds.map fun (p,k) => (p,toJson k)))]) ++
-    (if i.effects.isEmpty then [] else [("effects",toJson i.effects)]) ++
-    i.frame.toList.map (fun f => ("frame",toJson f))
+  ] ++ i.roles
 
 def signatureReport (path : String) (entry : Option String) (infos : Array SignatureInfo) :
     Except String Json := do

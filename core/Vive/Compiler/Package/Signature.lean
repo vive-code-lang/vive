@@ -75,7 +75,7 @@ def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surfa
     let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
     let captures := Surface.Driver.templateCaptures family (bindings.getD family.file {}).nominals
-    let types := if family.inputs?.isNone && captures.isEmpty then {} else (types.getD e.source.origin (.pure {})).get
+    let types := if family.signature?.isNone && captures.isEmpty then {} else (types.getD e.source.origin (.pure {})).get
     return {name, family, types, captures, scope := "package", imported? := some e.source.qualifiedName}
 
 def report (r : SignatureRequest) : Result Json := do
@@ -83,7 +83,7 @@ def report (r : SignatureRequest) : Result Json := do
   let infos ← r.frameInfos modules
   let rows ← r.forms modules
   let response ← Surface.Driver.signatureReport r.identity (if rows.isEmpty then r.entry else none) infos.toArray
-  return Surface.Driver.withTemplates response rows
+  Surface.Driver.withTemplates response rows
 
 end SignatureRequest
 end Vive.Compiler.Package

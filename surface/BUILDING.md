@@ -420,6 +420,9 @@ types and the `arithmetic` mode come from the family’s defining file.
 If a parameter default reads a code, `constants` gives its value.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
+A family or fragment can use a private signature in a generated
+header or closure. Look under `signatures` for those inputs, defaults
+and exits. A signature supplied by a caller has no fixed shape here.
 
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or

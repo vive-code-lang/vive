@@ -445,6 +445,8 @@ pub fragment Copy(v, place dest)
     assert capture("\n" + typed) == old
     assert capture(typed.replace("signature:", "places"))["templates"] != old["templates"]
     assert capture(typed.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
+    whole = typed.replace("signature: x:Width", "signature Read(x:Width):word").replace("name(x):word", "{name}:Read")
+    assert capture(whole)["referencedTypes"] != capture(whole.replace("u16", "u32"))["referencedTypes"]
     fragment = "type Width = u16\npub fragment Convert(place dst, input:Width)\n  dst = word(input)\n"
     assert capture(fragment) != capture(fragment.replace("u16", "u32"))
     supplied = fragment.replace("input:Width", "syntax Width, input:Width")
