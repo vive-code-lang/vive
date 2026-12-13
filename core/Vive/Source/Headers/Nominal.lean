@@ -247,6 +247,13 @@ private def productName (kind name : String) :=
   if (name.front == '`' || name.back == '>') && kind != "domain" then
     Frame.TypeNames.expandNotation name else name
 
+/-- Decode a single provider or origin label. A qualified anchor type
+    keeps its component spellings for the type reader. -/
+private def layoutName (word : String) :=
+  if word.front != '`' then word else
+    let n := memberName word
+    if Identifier.valid n true then n else word
+
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
@@ -287,10 +294,12 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map (packedOffset ∘ fieldName)
     return {header := {header with content := .text layout}}
-  let members := recordMembers rest
+  let members := recordMembers rest layoutName
   if !fields.isEmpty && !members.fields.isEmpty then
     header.problem s!"put {kind} fields on the header or in an indented block"
   let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
+  let settings := if members.allocator.isSome || members.disposer.isSome || members.viaField.isSome || members.paired.isSome then
+      settings.map layoutName else settings
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
   let body := (← complete header members.fields) ++ fields.toList
   let body := if body.any (·.front == '`') then body.map fieldName else body

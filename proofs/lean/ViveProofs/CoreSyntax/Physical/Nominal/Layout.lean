@@ -150,13 +150,15 @@ theorem dispose_iff : RecordMembers.dispose words = (n,tail) ↔ Disposal words 
     · split
       · rintro ⟨⟩; exact .external (by assumption)
       · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
-    · split
+    · dsimp only [id]
+      split
       · rintro ⟨⟩; exact .via (by assumption)
       · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
     · split
       · rintro ⟨⟩; exact .externalFP (by assumption)
       · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
-    · split
+    · dsimp only [id]
+      split
       · rintro ⟨⟩; exact .viaFP (by assumption)
       · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
     · rintro ⟨⟩; apply Disposal.absent <;> intro n tail _ <;> apply_assumption
@@ -169,13 +171,15 @@ theorem dispose_iff : RecordMembers.dispose words = (n,tail) ↔ Disposal words 
       · split
         · exact (noC _ _ (by assumption) rfl).elim
         · rfl
-      · split
+      · dsimp only [id]
+        split
         · exact (noVia _ _ (by assumption) rfl).elim
         · rfl
       · split
         · exact (noCFP _ _ (by assumption) rfl).elim
         · rfl
-      · split
+      · dsimp only [id]
+        split
         · exact (noViaFP _ _ (by assumption) rfl).elim
         · rfl
       · rfl

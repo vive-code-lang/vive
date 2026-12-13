@@ -74,15 +74,17 @@ def allocate : List String → Option (String × String) × List String
 /-- Keep physical provider names distinct from encoded storage policies. -/
 def cDisposer (s : String) := !(s.startsWith "via:" || s.startsWith "fp:")
 
-def dispose (words : List String) : Option String × List String :=
+def dispose (words : List String) (workerName : String → String := id) : Option String × List String :=
   match words with
   | "dispose" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some symbol,rest) else (none,words)
   | "dispose" :: "via" :: worker :: rest =>
+    let worker := workerName worker
     if SourceSlots.symbol worker then (some ("via:" ++ worker),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some ("fp:" ++ symbol),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "via" :: worker :: rest =>
+    let worker := workerName worker
     if SourceSlots.symbol worker then (some ("fp:" ++ ("via:" ++ worker)),rest) else (none,words)
   | _ => (none,words)
 
@@ -161,13 +163,13 @@ end RecordMembers
   let (allocator, source) := RecordMembers.allocate source
   ({peer, reprC, alignment, allocator, fields := []}, source)
 
-@[inline] def recordOptions (source : List String) : RecordMembers × List String :=
+@[inline] def recordOptions (source : List String) (workerName : String → String := id) : RecordMembers × List String :=
   let (layout, source) := layoutOptions source
-  let (disposer, source) := RecordMembers.dispose source
+  let (disposer, source) := RecordMembers.dispose source workerName
   ({layout with disposer}, source)
 
-def recordMembers (source : List String) : RecordMembers :=
-  let (options, source) := recordOptions source
+def recordMembers (source : List String) (workerName : String → String := id) : RecordMembers :=
+  let (options, source) := recordOptions source workerName
   let (anchor, viaField, paired, body) := RecordMembers.origins source
   let (fields, derives) := body.span (· != "derive")
   {options with anchor, viaField, paired, fields, derives}

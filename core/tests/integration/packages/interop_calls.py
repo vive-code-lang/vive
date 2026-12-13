@@ -32,7 +32,7 @@ pub family Install callback K
   pub map bump u8 u8 adjust
   extern c noescape fn home(n:&word) -> value:word = visit via target<Kind>
   extern c noescape fn given(n:&K) -> value:word = visit via callback<K>
-  pub opaque mobile record Item dispose via release value:word
+  pub opaque mobile record Item dispose via `release` value:word
   pub fn execute(x:word):word
     item := Item(x)
     drop item

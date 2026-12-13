@@ -315,7 +315,7 @@ pub fn caller ..Pair a_b_c -> x y z
 
         anchored = """places: word
 opaque record Position anchored bytes read index:word
-opaque record Pair paired x y x:Position y:Position
+opaque record Pair paired `x` y x:Position `y`:Position
 signature Row data:bytes spot:Position@data
 fn place_at data:bytes i -> spot:Position@data
   at := i
