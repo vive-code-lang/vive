@@ -99,7 +99,7 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 `row` borrows an existing record. `&row.payload` selects the field inside it. The origin `@row` requires the caller to keep the record live while using `item`. [Loan origins](#vc-005)
 
 <a id="s-module-023"></a>
-**S-MODULE-023 - Composition by procedure.** Lexical imports form an acyclic graph. Calls can recurse within and across package implementations. Inference must establish a consistent contract for each procedure in a recursive component. A recursive call need not terminate.
+**S-MODULE-023 - Composition by procedure.** Files may import each other. Each selected name must resolve to a declaration. A cycle of re-exports with no defining declaration or a cycle in the expansion of an input group is an error. Calls can recurse. Each procedure has one checked signature in its declaring scope. This rule does not establish termination. [Mutually importing callers](#s-module-001) · [Signature expansion cases](../../core/tests/integration/packages/import_templates.py)
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
@@ -3255,6 +3255,7 @@ logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
+(* In an expression call, the opening "<" touches the callee name. *)
 frame-prefix = { prefix-op }, frame-primary,
                { ( [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name } ;
 frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;
@@ -4853,7 +4854,7 @@ binds its own payload names. A variant match must cover the entire
 declaration after expansion. An integer or byte statement may omit
 the final default arm. [Generated arms](../../core/tests/integration/packages/queue/jobs.vive)
 
-A record or variant can request `derive copy forget`. The checker derives each permission from the fields or case payloads. `mobile` requests permission to transfer the value to a worker. A type alias preserves its target's identity and permissions. If its body selects a type argument, record construction, field access and indexing use that argument. For example, given `type Id<T> = T`, `Id<view<u8>>` lends the same elements as `view<u8>`. Wrapping an opaque record in `Id` does not expose its private fields. Only the defining module can construct a private representation, and an opaque owner retains that module's authority inside aggregates generated elsewhere. Public results and owning products must expose public types throughout their fields and cases, including in a standalone file. Native transport of an owner requires a separate export contract. [Core value duties](../../core/spec/SPEC.md#vc-007) · [Host admission](#vc-013)
+A record or variant can request `derive copy forget`. The checker derives each permission from the fields or case payloads. `mobile` requests permission to transfer the value to a worker. A type alias preserves its target's identity and permissions. If its body selects a type argument, record construction, field access and indexing use that argument. For example, given `type Id<T> = T`, `Id<view<u8>>` lends the same elements as `view<u8>`. Wrapping an opaque record in `Id` does not expose its private fields. Only the defining module can construct a private representation, and an opaque owner retains that module's authority inside aggregates generated elsewhere. A public contract retains its field and case types even when a type name is private to the provider. [Name visibility](#s-module-001) Native transport of an owner requires a separate export contract. [Core value duties](../../core/spec/SPEC.md#vc-007) · [Host admission](#vc-013)
 
 #### Records and outcomes in value functions
 
@@ -5230,35 +5231,38 @@ A caller must be able to check a call using the declaration that the defining mo
 <a id="s-module-003"></a>
 <a id="s-module-004"></a>
 <a id="s-module-005"></a>
-**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver, the resolved directory containing the entry file is the project root. An import looks under that root, checks the selected file’s declared module path and binds a qualifier in the importing module. Nested named imports use the same root. The entry filename itself may differ from its module path.
+**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.**
+An ordinary import binds names throughout its file. In a standalone
+program, named modules resolve under the entry directory. A quoted
+path resolves relative to the file containing that import. An explicit
+module header must agree with a named import. Packages use their
+[manifest bindings](../../core/spec/SPEC.md#package-contracts).
 
-| Declaration | File under the entry directory | Local qualifier |
+| Declaration | Where the loader looks | Names available in this file |
 | --- | --- | --- |
-| `import units;` | `units.vive` | `units` |
-| `import math.units as u;` | `math/units.vive` | `u` |
-| `import std.files;` | `std/files.vive` | `files` |
-| `import std.files as f;` | `std/files.vive` | `f` |
+| `import math.units as u` | `math/units.vive` under the entry directory | Public members such as `u.check` |
+| `import "units.vive" as u (check as accepts)` | Beside the importing file | `u.check` and `accepts` |
+| `pub import std.result (Result)` | Installed library | `result.Result` and `Result`. Clients can also select `Result`. |
 
-If `math.units` imports `math.scales`, the two files are siblings in
-`math/`. This also holds when a place procedure imports `math.units`
-or the loader stages its files for a build.
+A selection or re-export preserves the defining declaration. A variant
+keeps its case order. A procedure keeps its labels, modes, defaults,
+result types and required authority. To bind an argument to a constant
+or change how an outcome is handled, publish a wrapper with `pub fn`.
+[Selection rules](#resolve-names-and-bind-foreign-procedures)
 
-The `std.` namespace selects the [installed standard library](../../core/std/modules.md).
-A package selects the files it needs under `std.modules`. Dotted commands,
-imports and editor snapshots share that selection. Quote a path to choose
-a local file explicitly.
+A public callable may carry a type private to its provider. A client
+can pass that value to another procedure expecting the same type.
+It cannot import the private name or substitute a distinct domain
+with identical bounds. To let clients name the type, publish it or
+a public alias. This grants no access to an opaque representation.
 
-Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
-
-A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
-
-The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.
-
-**Forwarding.** With `import math.units as u;`, the declaration `pub limited = u.check(limit:10);` binds the scalar formal `limit` to a typed literal. The new public function inherits the target's remaining inputs, result and effects. A repeated formal, unknown name or out-of-range literal refuses admission. With the first import in a standalone file, expose domains used in public contracts with `pub` and expect module-qualified nominal IDs in API metadata. Import-free files use their original unqualified API names.
-
-**Resource visibility.** `pub resource Name using finish;` exposes the nominal type. Its defining module retains provider mapping and finalizer authority even when another resource has the same physical layout. Each provider binds resources from its own module. A public wrapper can expose a copyable result while keeping its resource private. [Module tests](../tests/component/test_modules.py)
-
-The [initial module corpus](../tests/modules/README.md) records Core, Reference and native observations for the qualified value profile. S-MODULE-002 covered named outcomes, S-MODULE-003 private resources and bodyless bindings to a checked Core provider, and S-MODULE-004 literal forwarding over those public contracts. Read the [original rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-001) for that revision's import restrictions. The rules below describe borrowed memory and owning results.
+For example, [`parity`](../../core/tests/integration/compatibility/1.0/parity.vive)
+declares a private `Digit` and imports `odd` from
+[`complement`](../../core/tests/integration/compatibility/1.0/complement.vive).
+In turn, `complement` imports `digit` and `even`. It passes the
+result of `digit` to `even`. The two calls agree on the type without
+introducing the name `Digit` in `complement`. An input of 10 refuses
+at the conversion, before either recursive call.
 
 #### Passing borrowed inputs across modules
 
@@ -5268,9 +5272,17 @@ The [initial module corpus](../tests/modules/README.md) records Core, Reference 
 <a id="s-module-009"></a>
 <a id="s-module-010"></a>
 <a id="s-module-011"></a>
-**S-MODULE-006 through S-MODULE-011 - Imports over borrowed memory.** A module graph can combine readonly `Bytes` and `Words`, editable bytes, scalars, records, resources and checked providers. A helper may forward a whole input or a window under the declared access mode. The window checks its bounds before the call and closes on either return. The caller retains the backing, and earlier writes remain visible on refusal. A returned loan must identify its backing. For example, after a lookup the caller can release a temporary text query if the returned field borrows the collection.
+**S-MODULE-006 through S-MODULE-011 - Imports over borrowed memory.**
+A helper can borrow a whole input or a window under the declared
+access mode. A window checks its extent before the call. The caller
+retains the backing. An earlier write remains visible on refusal.
+When the helper returns a loan, its origin identifies the backing
+the caller must keep live.
 
-A forwarded name retains its defining type identity, modes and loan origins. Lookup uses the importing module's bindings and the declaring module's visibility. Native authority is specific to the selected provider. Provider-backed byte comparison requires its byte-order provider. [S-LIBRARY-042](#s-library-042) · [Borrowed module checks](../tests/component/test_count_resource_views.py) · [Earlier module rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-006)
+The [range lookup](../tests/modules/composition/resident-provider.vive)
+returns `value:&word@map`. The query can go out of scope after the
+call. The map must remain live and cannot be edited until the loan
+ends. [Follow two lookups](../RESOURCES.md#follow-two-owners-through-a-lookup)
 
 #### Returning owners across modules
 
@@ -5285,11 +5297,26 @@ A forwarded name retains its defining type identity, modes and loan origins. Loo
 <a id="s-module-020"></a>
 <a id="s-module-021"></a>
 <a id="s-module-022"></a>
-**S-MODULE-012 through S-MODULE-022 - Owning results across modules.** A function may return an opaque resource with a finalizer, an owning product, a `Result` or a named alternative. The result can come from a matching formal, a constructor, a stored nominal value or another resolved call. An owned argument requires `take`. When a nested call produces an owner, the caller holds that temporary until all arguments finish evaluating. Each temporary is distinct by call site and operand position. Scalar operands are read in source order. A later edit or move preserves the value already read for an earlier argument or store index.
+**S-MODULE-012 through S-MODULE-022 - Owning results across modules.**
+A call may return a resource, a product containing owners, or an
+alternative whose active fields contain owners. Opening the alternative
+transfers those fields. Each owner retains its defining provider and
+disposal permissions. Publishing the type gives clients no extra
+authority over its private fields or finalizer.
 
-A generated alternative can have zero owners in one case and several in another. Opening a case transfers all active fields. The implementation must register its active owners for cleanup before checking scalar payload domains. Only the declaring module's operations can construct a stored provider variant or operate on an opaque resource. A public signature must name public types. An imported type retains its defining identity.
+Arguments evaluate in source order. An edit in a later argument leaves
+an earlier scalar read unchanged. If an argument produces an owner,
+the caller holds it until the enclosing call takes it. A later refusal
+must settle every outstanding temporary, including the active fields
+inside a product or alternative. If an owner lacks an implicit
+disposer, keep it in a named place and handle refusal with its
+terminal operation. [Nested call example](../design/owning-call-arguments.md)
 
-Source visibility and host export have separate conditions. A public function with an owning frame can be called from another module. To use a word or view ABI, select an entry whose physical contract fits that ABI, such as a public copying wrapper. The composition examples exercise private helpers, returned alternatives, nested arguments and cleanup. [Composition examples](../tests/modules/composition/entry.vive) · [Earlier module rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-012)
+Source visibility, host transport and native authority are separate.
+A public wrapper can settle its owners and return a copyable result.
+At a native boundary the selected entry must fit its ABI, and the host
+must grant any reached foreign provider. [Box library and native disposal](../design/owning-module-contracts.md) ·
+[Export rules](#vc-013)
 
 #### Preserving a package promise
 

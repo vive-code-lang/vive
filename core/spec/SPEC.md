@@ -1380,9 +1380,18 @@ A child field can expose the names of selected members. In `bounds(start limit):
 
 A leading `read` or `order` applies to every name in the group. For example, `read a b:word c:u8` marks only `a` and `b` as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named `read`, `order`, `repr`, `align`, `allocator`, `anchored`, `paired` or `vtable` with its type, as in `read:word`. After the first bare field name, those words name fields until the type ends the group. In `x read paired y:word`, all four names denote ordinary fields. The bare word `derive` always introduces permissions. Write `derive:word` for a field with that name. [Variant payloads](#vc-003) share types within each case. Vtable members require a type for each argument.
 
-The by-value type graph must be acyclic. A record or named sum can contain scalars, records, named sums, Results and finalized resources. A copyable alternative uses its tag, active payload and zeros up to the largest alternative, recursively. `Result[A,E]` names two types. A directly nested `Result[Result[...],...]` spelling is outside this value grammar. Each opaque owner retains its defining module's authority, including in a generated aggregate in another module.
+The by-value type graph must be acyclic. Products and alternatives
+can nest. For example, `Result<Result<A,E>,F>` uses two instances of
+the [standard variant](../std/result.vive). The selected case
+determines which fields are initialized. A native caller must use the
+tag to select the active fields. An [adapter](../../surface/tests/fixtures/match_results.vive)
+can explicitly fill unused scalar outputs when it encodes a case.
 
-A value record with any owning field owns the entire product. Records and alternatives can nest and can mix copyable and owning fields. Every public result and owning product must expose only public types throughout its fields and alternatives, including in a standalone file. Destructuring transfers the active fields, and cleanup settles owning fields in reverse declaration order. Its public visibility does not imply native owner transport.
+A product with an owning field owns the entire product. A field keeps
+its nominal type and the defining module’s disposal authority even
+when the product is declared in a different module. Cleanup releases
+the active owning fields in reverse declaration order. A public
+signature does not authorize native owner transport.
 
 For an owning value record, pack consumes the supplied fields and unpack transfers each live field. A return transfers the complete product. Scalar metadata is copied without acquiring a second owner. [Nested products](../../surface/spec/SPEC.md#s-record-012)
 
@@ -2443,7 +2452,7 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 
 A file publishes a logical procedure with `pub fn` and a physical procedure with `pub proc`. An unmarked declaration is private to its file. A declaration in a module interface is also visible to that module’s implementations.
 
-A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
+A public declaration tells a caller what to supply and which places it will recover. A type appearing in that declaration retains its defining identity even when clients cannot select it by name. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
 
 #### Package contracts
 
@@ -2719,88 +2728,11 @@ Shared field and word reads and borrowed comparisons can preserve a scalar when 
 
 #### Earlier Surface module profiles
 
-The following rules describe the profiles used in the earlier module studies. For current composition across procedure forms, start with [S-MODULE-023](../../surface/spec/SPEC.md#s-module-023).
-
-Surface's bounded [S-MODULE-001](../../surface/spec/SPEC.md#s-module-001)
-resolves pure imported domain/helper identities and visibility before emitting
-ordinary Core. It uses existing scalar/Result slot, call, range-guard and word
-export contracts; no Core loader syntax, instruction, runtime root, host grant
-or result ABI changes. Both lowering strategies still submit the complete
-emission to Core admission. The Surface graph's private/public checks and source
-freshness token belong to that frontend; a Core check alone does not certify them.
-The [module evidence](../../docs/spec/results/surface-modules.json) retains
-finite reference/native behavior and an admitted changed-dependency control.
-The [lexical-name repair](../../docs/spec/results/surface-module-lexical.json)
-separately checks contextual Result constructors and defining-module scalar
-calls. This frontend correction preserves the same Core operations and ABI;
-Core admission alone cannot detect a well-typed call to the wrong lexical helper.
-
-An [imported variant](../../surface/spec/SPEC.md#s-module-002) keeps its declaring type and case order. The selected case determines which fields are initialized. A C caller must use the tag to select the active fields. A [word adapter](../../surface/tests/fixtures/match_results.vive) can map a stored tag and payload into fixed scalar outputs and explicitly fill unused positions. That mapping belongs to the adapter. Refusal leaves fresh pointer outputs untouched.
-
-Surface's [S-MODULE-003](../../surface/spec/SPEC.md#s-module-003) admits private
-resource bindings behind public scalar/copyable wrappers, using one explicitly
-supplied checked Core provider. Canonical Surface nominals remain distinct from
-the original Core procedure and resource names. Both import aliases preserve
-the provider's declaring origin; generated cleanup uses its validated procedure.
-An importer-side spelling cannot substitute a helper or supply a foreign grant.
-Existing Core admission and exact declaring-module grants remain required.
-Two directly acquired live owners, one retained owner parameter in a private
-helper and refusal of acquiring helpers with any live caller owner remain
-separate Surface limits. Imported owner transitions, public custody and borrowed
-connectors remain excluded. The [physical-owner evidence](../../docs/spec/results/surface-resource-modules.json)
-retains exact values, handle events, LIFO finalizations and refused/mutated
-controls; a well-typed wrong-owner read demonstrates why admission alone is
-insufficient. Core instructions, word transport, trust premises and the reviewed
-source inventory are unchanged. No native-refinement theorem is added.
-
-Surface's [S-MODULE-005](../../surface/spec/SPEC.md#s-module-005) additionally
-admits public opaque resource interfaces with explicit checked terminal bindings.
-Only the defining Surface module can bind Core operations against its resource;
-ordinary importers use public operations or retained-owner Surface helpers.
-Canonical resource families remain distinct even when both map to the same Core
-storage type. This is a Surface visibility check, not a new Core nominal type or
-construction grant.
-
-The selected finalizer may be private to the Surface module;
-generated calls still use checked public Core procedures and preserve any exact
-Core declaring-module foreign grant. Terminal bindings consume their owner on
-both ordinary exits. Public Surface source signatures do not admit owner values
-at a native host boundary; callable exports retain closed values and the existing
-word ABI. All emitted calls, joins and exits still require Core admission.
-Private-input inference cannot bypass Surface's explicit owner/access and arity
-checks. Anchored operations and asynchronous finalization remain excluded.
-[Qualification and current limits](../../surface/tests/collections/opaque/README.md)
-are separate from Core proofs, external-provider obligations and native refinement.
-
-Surface's [S-MODULE-004](../../surface/spec/SPEC.md#s-module-004) derives a closed
-forwarding function from one imported public value contract and named
-literal bindings. It emits ordinary calls or the existing bounded inlining path;
-there is no runtime closure, new Core instruction or changed word ABI. Correct
-formal/actual order, literal range checking, public contract derivation and
-source freshness remain Surface obligations. All generated procedures still
-require Core admission.
-
-S-MODULE-003 private resource implementations may sit
-behind the forwarded public value contract when an explicit checked provider is
-supplied. Alias calls preserve acquisition summaries, lexical finalizers, LIFO
-consumption and exact declaring-module grants. Public owners and general borrowed
-connectors remain excluded. The
-[qualified observations](../../docs/spec/results/surface-static-forwarding.json)
-include asymmetric argument-order holdouts and admitted mutations. Core's
-reviewed source inventory and native trust boundary are unchanged. The
-[resource-forwarding evidence](../../docs/spec/results/surface-resource-forwarding.json)
-also retains physical-owner traces, wrong-literal/owner controls and identical
-Core/C emission compared with explicit wrappers. No Core signature, primitive
-or word transport change is needed for this Surface elaboration.
-
-The bounded S-MODULE-006 Bytes/count graph additionally permits static
-forwarding of one unbound readonly byte input from a real public defined target.
-It emits the same ordinary checked byte procedures, call-local windows and staged
-outcomes as explicit wrappers; it adds no closure, operation, calling convention
-or Core authority. Scalar binding validation, original/Linked module completeness,
-context freshness and body-editor exclusions remain Surface obligations. Broader
-mutable/escaping/host/Words and no-count forwarding are not admitted by this slice.
-Core implementation, reviewed source lock and native trust boundary are unchanged.
+The [original studies](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/spec/SPEC.md#earlier-surface-module-profiles)
+record separate value and resource profiles. For current composition
+read [name resolution](../../surface/spec/SPEC.md#s-module-001),
+[borrowed inputs](../../surface/spec/SPEC.md#s-module-006) and
+[owning results](../../surface/spec/SPEC.md#s-module-012).
 
 ## Host leaves and callable exports
 
