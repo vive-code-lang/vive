@@ -1,6 +1,13 @@
 # Mixed-package task split-exit projection control
 
-This regression checks how two task workers call a Surface function whose logical result is a variant. In [the package](policy.vive), `choose(0)` returns `Other(0)` through the error exit declared in [the Core interface](api.vive). Each worker must reconstruct that constructor so its match can produce a value. Treating the exit as a task failure would prevent the parent from joining the two results.
+Both task workers call [`choose`](policy.vive). A zero input makes `route`
+refuse with payload zero. `choose` uses `match try` to turn that exit
+into `Other(0)` and a successful exit into `First(x)`. The workers
+match these ordinary values before the parent joins them. A task launch
+failure has its own `Err(0)` result.
+
+The [interface](api.vive) publishes the typed `run` result. The `words`
+adapter keeps the original two output pointers for C callers.
 
 | Inputs | Foreground result | Child result | Expected parent result |
 | --- | --- | --- | --- |
@@ -12,10 +19,10 @@ The parent computes twice the foreground value plus the child value. The worker 
 
 ## Replay the three inputs
 
-From the repository root after [building the developer tools](../../../BUILDING.md), run the focused check. In a Git checkout the runner reads the original fixture at `4c586d830`.
+From the repository root after [building the developer tools](../../../BUILDING.md), run the focused check.
 
 ```sh
 python3 surface/tests/package-interop/task-projection/check.py
 ```
 
-The default run uses temporary output. For a qualification report, supply `--output PATH` with a new directory and clean tracked sources. The [investigation](STATUS.md) traces the original admission failure through the fix and links the [saved receipts](QUALIFIED.json). The “UNEXECUTED” field in the case file belongs to the original prediction made before the first run.
+The default run uses temporary output. For a qualification report, supply `--output PATH` with a new directory and clean tracked sources. Qualification records the current revision and checks the original predictions at `4c586d830`. The [investigation](STATUS.md) traces the original admission failure through the fix and links the [saved receipts](QUALIFIED.json). The “UNEXECUTED” field in the case file belongs to the original prediction made before the first run.

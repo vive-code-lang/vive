@@ -6,8 +6,10 @@ version = "1"
 [[module]]
 name = "task_projection"
 interface = "api.vive"
-core = []
-surface = ["policy.vive"]
+sources = ["policy.vive"]
 
 [exports]
-"task_projection.run" = "vive_task_projection_run"
+"task_projection.words" = "vive_task_projection_run"
+
+[dependencies.std]
+modules = ["result"]

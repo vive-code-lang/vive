@@ -11,7 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-FREEZE = '4c586d830'
+EXPECTATIONS = '4c586d830'
 
 
 def require(ok, message):
@@ -28,18 +28,16 @@ def identity(path):
 def replay(out, *, qualify=True):
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
-    # Release qualification verifies the frozen Git inputs. The ordinary runner
-    # can also exercise the same cases from a source distribution.
+    # The original predictions predate the current package syntax.
     revision = git('rev-parse', 'HEAD') if qualify or (ROOT/'.git').exists() else None
     if qualify:
         require(not git('status', '--porcelain', '--untracked-files=no'), 'qualification requires clean tracked sources')
-    if revision:
-        for name in ('api.vive', 'policy.vive', 'vive.toml', 'CASES.json'):
-            require((HERE/name).read_bytes() == subprocess.check_output(
-                ['git', 'show', FREEZE+':'+str((HERE/name).relative_to(ROOT))], cwd=ROOT), 'frozen fixture changed')
+        cases = HERE/'CASES.json'
+        original = subprocess.check_output(['git', 'show', f'{EXPECTATIONS}:{cases.relative_to(ROOT)}'], cwd=ROOT)
+        require(cases.read_bytes() == original, 'frozen predictions changed')
     out.mkdir(parents=True, exist_ok=False)
     packet = json.loads((HERE/'CASES.json').read_text())
-    report = dict(status='running', revision=revision, freeze=FREEZE if revision else None,
+    report = dict(status='running', revision=revision, expectations=EXPECTATIONS if qualify else None,
                   commands=[], observations=[], retired=[],
                   limits='Three manual histories repeated in Reference and pointer-native. No SDK, EAGAIN/event counts, Core purity waiver or native/performance theorem.')
     def save():
@@ -88,7 +86,9 @@ def replay(out, *, qualify=True):
                             native=dict(ok=native_ok, words=[a.value, b.value]))
             report['observations'].append(observed)
             save()
-            require(reference == dict(status='ok', result=expected['words']) and
+            tag, payload = expected['words']
+            result = dict(tag=('Ok', 'Err')[tag], payload=[payload])
+            require(reference == dict(status='ok', result=result) and
                     native_ok == expected['Core_ok'] and [a.value, b.value] == expected['pointer_words'],
                     'manual outcome mismatch: '+row['id'])
         guard()
