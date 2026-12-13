@@ -1,86 +1,87 @@
 places: word
 
-record Counter<T> total step:T derive copy forget
-record Meter counter:Counter<word> samples:array<word,4> count:word derive copy forget
+pub record Counter<T> total step:T derive copy forget
+pub record Meter counter:Counter<word> samples:array<word,4> count:word derive copy forget
 
-private fn advance(edit total, step)
+fn advance(edit total, step)
   total += step
   guard total < 10
 
-private fn sample(offset total step) -> next
+fn sample(offset total step) -> next
   return offset + total + step
 
-fn measure(input) -> result
-  let storage:Meter = ..0
+pub fn measure(input) -> result
+  storage:Meter := ..0
   place meter = storage, ..meter.counter, values = meter.samples, meter.count
   step = input
   if try invoke advance(..)
-    let storage = 10
+    storage:word := 10
     values[count] = sample(storage, ..)?
     count += 1
-  if storage.count return storage.samples[0]
+  if storage.count != 0 return storage.samples[0]
   return storage.counter.total
 
-fn scaled(val n) -> result
+pub fn scaled(val n) -> result
   place counter = n
-  let double = fn()
+  double := fn()
     counter += n
-  if n
-    let n:u8 = 1
+  if n != 0
+    n:u8 := 1
     double()?
     counter += word(n)
   return n
 
-private fn next_row(edit at) -> total
+fn next_row(edit at) -> total
   at = 1
   return 3
 
-private fn nonzero(input) -> step
-  guard input
+fn nonzero(input) -> step
+  guard input != 0
   return input
 
-private fn write_row(edit rows:array<Counter<word>,2>, edit at, input)
+fn write_row(edit rows:array<Counter<word>,2>, edit at, input)
   set rows[at](total: next_row(edit at)?, step: nonzero(input)?)
 
-fn overwrite(input) -> result
-  let rows:array<Counter<word>,2> = ..0
-  at = 0
+pub fn overwrite(input) -> result
+  rows:array<Counter<word>,2> := ..0
+  at := 0
+  let step:word
   if try invoke write_row(..)
     step = rows[0].step
   else
     step = 2
-  let meter:Meter = ..0
+  meter:Meter := ..0
   set meter.counter(step, total: meter.counter.step + rows[0].total)
   return meter.counter.total + at
 
-fn selected(input) -> result
-  let rows:array<Counter<word>,2> = ..0
-  step = 9
-  if input then set rows[nonzero(input)?](step, total: rows[1].step + 3)
+pub fn selected(input) -> result
+  rows:array<Counter<word>,2> := ..0
+  step := 9
+  if input != 0 then set rows[nonzero(input)?](step, total: rows[1].step + 3)
   return rows[1].total
 
-fn count_set(set) -> result
-  row = Counter<word>(..0, step: set in (2+3)..9)
-  if !row.step goto write
+pub fn count_set(set) -> result
+  row := Counter<word>(..0, step: set in (2+3)..9)
+  if row.step == 0 goto write
   set row.total 1
   write:
   set row(total: row.total + row.step)
   return row.total
 
-record Counters left right:Counter<word> derive copy forget
+pub record Counters left right:Counter<word> derive copy forget
 
-private fn start_row(edit rows:slots<Counters>, input)
+fn start_row(edit rows:slots<Counters>, input)
   rows[0].left.total = input
   advance(edit rows[0].left.total, 1)?
 
-fn positions(input) -> result
-  using rows:slots<Counters> = ..0
+pub fn positions(input) -> result
+  using rows:slots<Counters> := ..0
   slots.reserve rows 2 ?
   for i in ..2
     row := Counters(..0)
     slots.put rows i row ?
   start_row(edit rows, input)?
   rows[1].left.total = 5
-  if try advance(edit rows[1].left.total, 6) fail
+  if try invoke advance(edit rows[1].left.total, 6) fail
   advance(edit rows[0].right.total, 3)?
   return rows[0].left.total * 100 + rows[0].right.total * 10 + rows[1].left.total

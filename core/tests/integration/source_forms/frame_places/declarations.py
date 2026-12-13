@@ -14,38 +14,43 @@ fn obtain(take x:word) -> out:word
 fn extend(edit b:Box)
   b.left.len = b.left.len +% b.left.capacity
 fn project(take b:Box) -> out:word
-  extend(edit b)
-  spare = obtain(move b.left.spare)
+  extend(edit b)?
+  spare := obtain(move b.left.spare)?
   return b.left.len
-fn entry val n -> out
-  b = Box(Pair(n,2,3,9))
-  return project(move b)
+pub fn entry(val n) -> out
+  b := Box(Pair(n,2,3,9))
+  return project(move b)?
 """)
     run_cases(path, entry=[(13, 15), (2**64 - 1, 1)])
 
     provider = work / 'triples.vive'
-    provider.write_text("""module triples;
-pub struct Point<T> align 8 { x y:T; z:u32; }
-signature: self:&Self;
-signature Read(self) -> value:word;
-pub interface Coordinates { fn sum_xy: Read; }
-impl Coordinates for Point<word> { sum_xy = add_xy; }
-fn add_xy(p:&Point<word>) -> value:word = p.x +% p.y;
+    provider.write_text("""pub record Point<T> repr C align 8
+  x y:T
+  z:u32
+  derive copy forget
+signature Read(self:&Self) -> value:word
+pub interface Coordinates
+  fn sum_xy: Read
+impl Coordinates for Point<word>
+  sum_xy = add_xy
+fn add_xy(p:&Point<word>) -> value:word => p.x +% p.y
 """)
-    path.write_text("""import triples.vive
-fn total(n:word) -> sum:word
-  let row:Point<word> = Point(n, 2, 1)
+    path.write_text("""import triples (Coordinates, Point)
+pub fn total(n:word) -> sum:word
+  row:Point<word> := Point(n, 2, 1)
   return Coordinates.sum_xy(&row)? +% word(row.z)
 """)
     run_cases(path, total=[(13, 16), (2**64 - 1, 2)])
 
-    provider.write_text("""frame module triples;
-private mobile record Point<T> derive copy forget { read x read y:T; z:word; }
-fn pack(n:word) -> out:Point<word> { return Point(n, 2, 0, 1); }
+    provider.write_text("""pub opaque mobile record Point<T>
+  read x read y:T
+  z:word
+  derive copy forget
+pub fn pack(n:word) -> out:Point<word> => Point(n, 2, 0, 1)
 """)
-    client = """import triples.vive
-fn read_pair(n:word) -> out:word
-  row = pack(n)?
+    client = """import triples (Point, pack)
+pub fn read_pair(n:word) -> out:word
+  row := pack(n)?
   let rows:Point<word>[1]
   array.fill rows row
   return row.x +% rows[0].x +% row.read +% row.y
@@ -61,8 +66,8 @@ fn read_pair(n:word) -> out:word
         if 'row.z' in source:
             assert 'private' in hidden.stderr + hidden.stdout
 
-    provider.write_text("""private mobile record Point<T> read x read y:T z:word derive copy forget
-fn pack(n:word) -> out:Point<word> = Point(n, 2, 0, 1)
+    provider.write_text("""pub opaque mobile record Point<T> read x read y:T z:word derive copy forget
+pub fn pack(n:word) -> out:Point<word> => Point(n, 2, 0, 1)
 """)
     path.write_text(client.replace('read_pair', 'read_index'))
     run_cases(path, read_index=[(13, 28)])
@@ -70,10 +75,10 @@ fn pack(n:word) -> out:Point<word> = Point(n, 2, 0, 1)
 
 def input_defaults(work):
     source = work / 'stride.vive'
-    source.write_text("""signature Input x:word step:word=7
-private fn span ..Input stride:word=2 -> key:word, at width:word = 0, x +% stride, step
-fn measure x:word -> word
-  code start size = span(x)?
+    source.write_text("""signature Input(x:word, step:word=7)
+fn span(..Input, stride:word=2) -> key:word, at width:word => 0, x +% stride, step
+pub fn measure(x:word):word
+  code start size := span(x)?
   return code +% start +% size
 """)
     run_cases(source, measure=[(0, 9), (2**64 - 1, 8)])
@@ -81,11 +86,11 @@ fn measure x:word -> word
 
 def named_families(work):
     source = work / 'families.vive'
-    source.write_text("""signature Value x:T -> T
-private fn echo<T>: Value = x
-signature Relay<T> x:T -> T
-private fn forward cold: Relay = echo(x)?
-fn probe n:word -> word = forward(n)?
+    source.write_text("""signature Value(x:T):T
+fn echo<T>: Value => x
+signature Relay<T>(x:T):T
+fn forward cold: Relay => echo(x)?
+pub fn probe(n:word):word => forward(n)?
 """)
     run_cases(source, probe=[(1, 1), (2**64 - 1, 2**64 - 1)])
 
