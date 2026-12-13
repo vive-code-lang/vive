@@ -145,7 +145,7 @@ Raw instruction blocks keep `return ok` and `return err`.
 Some draft commas let a type or mode extend to another name. The patch
 keeps `low? high?:word` together if both slots were words. It writes
 `val x:word, shift:word` when the draft copied `x` and updated `shift`
-in place. An empty entry written as `(-)` becomes `()`. In an indented
+in place. An empty entry or exit mask written as `(-)` becomes `()`. In an indented
 header, the draft's read-only mode becomes `view`. A literal name such as
 `read` before another input gets backticks. Raw Core keeps `read`.
 

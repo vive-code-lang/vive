@@ -44,9 +44,9 @@ def stateClause (kw : String) : Parse (List String) := do
 def frameExit (masked : Bool) (keyword marker : String) : Parse Source.Exit := do
   let names ← if masked then do
     Surface.expect keyword
-    parseOperands id slotWord
+    pure (← Surface.Parser.parens slotWord).toList
   else stateClause marker
-  liftM <| Source.Signature.exit (if names.isEmpty then ["-"] else names)
+  return Source.Signature.mask names
 
 def physicalFrame (masked : Bool) : Parse Source.Signature := do
   let entry ← readFormals

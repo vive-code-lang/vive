@@ -218,6 +218,10 @@ def rewrite(src, ts, frames):
     spawn = exported and f"{src.path}:{ts[0].line}" in src.spawn
     marker = next((i for i, t in enumerate(ts) if t.text in ("{", ";")), len(ts))
     head = ts[:marker]
+    if op == "proc":
+        for left, slot, right in zip(head, head[1:], head[2:]):
+            if (left.text, slot.text, right.text) == ("(", "-", ")"):
+                src.replace(slot.start, slot.end, "")
     decl = head[int(modifier in ("pub", "private")):]
     named = op == "dynamic" and len(decl) > 2 and decl[2].text == "="
     if named and ts[marker].text == "{":

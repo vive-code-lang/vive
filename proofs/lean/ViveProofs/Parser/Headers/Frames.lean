@@ -14,7 +14,6 @@ open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
 open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound physicalFrame frameExit physicalHeader expressionTail portHeader)
 open Vive.Source (Signature)
-open Frames (lift_iff)
 
 def Clause (kw : String) (s : Cursor) (states : List String) (t : Cursor) :=
   if (token s).text = kw ∧ (token s 1).text ≠ "{" then States (advance s) states t else states = ["="] ∧ s = t
@@ -29,28 +28,21 @@ theorem Clause.span (h : Clause kw s xs t) : Span s t := by
   · exact Span.advance.trans h.span
   · rw [←h.2]; exact .refl
 
-abbrev Mask := Operands.Arguments id Frames.Single .list
-
-theorem Mask.span (h : Mask s names t) : Span s t :=
-  (h.progress fun _ _ _ word => word.span).1
-
-private theorem maskSlots_iff : Reads (Vive.Surface.Frame.parseOperands id Vive.Surface.Frame.slotWord) s names t ↔
-    Mask s names t := by
-  rw [Operands.operands_iff]
-  exact Operands.Arguments.congr (fun _ _ _ => Frames.single_iff)
-
 def FrameExit (masked : Bool) (keyword marker : String) (s : Cursor) (out : Vive.Source.Exit) (t : Cursor) :=
-  ∃ names, (if masked then (token s).text = keyword ∧ Mask (advance s) names t else Clause marker s names t) ∧
-    CoreSyntax.Header.ExitClause (if names.isEmpty then ["-"] else names) out
+  ∃ names, (if masked then (token s).text = keyword ∧ Parens Frames.Single (advance s) names t
+    else Clause marker s names t) ∧ CoreSyntax.Header.Mask names out
 
 theorem frameExit_iff : Reads (frameExit masked keyword marker) s out t ↔ FrameExit masked keyword marker s out t := by
-  cases masked <;> simp [FrameExit,frameExit,maskSlots_iff,clause_iff,lift_iff,CoreSyntax.Header.exit_iff,
+  have slots : Reads Vive.Surface.Frame.slotWord = Frames.Single := by
+    funext s n t; exact propext Frames.single_iff
+  cases masked <;> simp [FrameExit,frameExit,parens_iff,clause_iff,slots,CoreSyntax.Header.mask_iff,
     and_assoc,exists_and_left]
+  exact fun _ => ⟨fun ⟨xs,h⟩ => ⟨xs.toList,h⟩, fun ⟨xs,h⟩ => ⟨xs.toArray,h⟩⟩
 
 theorem FrameExit.span (h : FrameExit masked keyword marker s out t) : Span s t := by
   obtain ⟨_,read,_⟩ := h
   split at read
-  · exact Span.advance.trans read.2.span
+  · exact Span.advance.trans (read.2.span fun x => x.span)
   · exact read.span
 
 def Layout (masked : Bool) (s : Cursor) (f : Signature) (t : Cursor) :=

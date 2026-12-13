@@ -54,7 +54,7 @@
  import Vive.Source.Signature.ResultTypes
  import Vive.Source.Signature
  import Vive.Surface.Frame.Operands.Words
-@@ -78,7 +79,35 @@
+@@ -78,7 +79,34 @@
    return (← formalSlots).map (mode.getD .place, ·)
  
  def readFormals : Parse (List (Source.SlotMode × String)) := do
@@ -78,8 +78,7 @@
 +    else if ["view","take"].contains first.text then edit first ("`" ++ first.text ++ "`")
 +    if let [(mode,slot)] := slots then
 +      let bare := !slot.contains ':' && !slot.startsWith "@" && !slot.startsWith "%"
-+      if slot == "-" then edit first ""
-+      else if next.text == "," && (slot == "val" || (typed && bare)) then
++      if next.text == "," && (slot == "val" || (typed && bare)) then
 +        edit next " "
 +        let marker := (Source.SlotMode.marker? slot).isSome
 +        let lead := if slot == "read" then "view" else slot

@@ -176,7 +176,7 @@ pub proc advance:Pair
   a, b = b, u8(n)?
 ```
 
-Here `=` includes all live inputs. A simultaneous assignment evaluates each expression in its destination type before publishing the row. With `a = 11` and `b = 12`, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use `move source` to consume an owner during evaluation. An indented body succeeds at its end. Use `return` to succeed earlier or `fail` to refuse. Assign the required slots before taking an exit. Both exits close scoped resources. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+Here `=` includes all live inputs. An empty mask such as `ok()` or `err()` leaves no slots live. A simultaneous assignment evaluates each expression in its destination type before publishing the row. With `a = 11` and `b = 12`, passing 5 writes 12 and 5. Passing 256 refuses and leaves the original values intact. Use `move source` to consume an owner during evaluation. An indented body succeeds at its end. Use `return` to succeed earlier or `fail` to refuse. Assign the required slots before taking an exit. Both exits close scoped resources. [Shared masks and staged writes](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 A suffix `?` marks a vacant typed slot in a mask header. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. Writing `low = 7` then `fail` returns the first and leaves the second vacant. A type and leading `val`, `view` or `edit` apply to every name in a group. Exit masks and named frame states determine custody. Only a role header accepts `take`. In any indented header, use `view` for read-only access. To lead a shared type group with a literal mode name or `read`, quote the name in backticks. A comma ends that group. A name alone, including `val`, reserves a vacant slot whose type can be supplied on the exit. In `ok(err)` the slot is named `err`.
 
@@ -4036,7 +4036,9 @@ frame-header = procedure-visibility, "proc", place-name, [ "cold" ], frame-contr
 frame-procedure = frame-header, logical-body ;
 frame-contract = ( frame-signature | ":", place-path, frame-exits ), [ authority ] ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
-frame-exits = "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
+frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
+frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
+frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;

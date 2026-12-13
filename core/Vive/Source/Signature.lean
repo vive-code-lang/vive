@@ -84,9 +84,12 @@ def typedFields (pending : Option SlotMode) (words : List String) := readFields 
 
 def grouped (words : List String) := typedFields none (words.flatMap groupWords)
 
-def exit : List String → Result Exit
-  | "=" :: more => pure ⟨true, more⟩
-  | words => return ⟨false, ← items words⟩
+def mask : List String → Exit
+  | "=" :: rest => ⟨true,rest⟩
+  | names => ⟨false,names⟩
+
+def exit (words : List String) : Result Exit := do
+  return mask (← items words)
 
 def readEntry : List String → Result (List Field × List String)
   | "in" :: rest => do

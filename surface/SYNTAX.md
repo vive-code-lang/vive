@@ -280,7 +280,8 @@ its callees to leave both input words unwritten. Use `edit state:State`
 to update a retained object in the caller’s storage.
 With `ok(=, low, high) err(=, low)`, assign `low, high = x, y` and
 `return`. To refuse, write `low = 7` then `fail`.
-Both exits keep live inputs. Refusal leaves `high` vacant.
+Both exits keep live inputs. Refusal leaves `high` vacant. Use `ok()` or
+`err()` when the corresponding exit keeps no slots live.
 A grant or frame state can share the list, as in
 [`(edit n:word, @tx, %Message.empty)`](../core/spec/examples/typed-grants.vive).
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)

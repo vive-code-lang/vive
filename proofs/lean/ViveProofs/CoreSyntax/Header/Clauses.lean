@@ -53,19 +53,27 @@ theorem items_iff : Signature.items raw = .ok words ↔ Contents raw words := by
   unfold Signature.items Contents
   split <;> simp_all [pure, Except.pure, throw, eq_comm]
 
+def Mask (names : List String) (out : Exit) :=
+  (out.inheritEntry = true ∧ names = "=" :: out.fields) ∨
+    (out.inheritEntry = false ∧ names.head? ≠ some "=" ∧ names = out.fields)
+
+theorem mask_iff : Signature.mask names = out ↔ Mask names out := by
+  rcases out with ⟨inherit,fields⟩
+  cases names with
+  | nil => simp [Signature.mask,Mask,eq_comm]
+  | cons head tail =>
+    by_cases eq : head = "=" <;> simp [Signature.mask,Mask,eq,eq_comm]
+
 def ExitClause (raw : List String) (out : Exit) : Prop :=
   (out.inheritEntry = true ∧ raw = "=" :: out.fields) ∨
     (out.inheritEntry = false ∧ raw.head? ≠ some "=" ∧ Contents raw out.fields)
 
 theorem exit_iff : Signature.exit raw = .ok out ↔ ExitClause raw out := by
-  rcases out with ⟨inherit, fields⟩
+  rcases out with ⟨inherit,fields⟩
   cases raw with
-  | nil => simp [Signature.exit, Signature.items, ExitClause, Contents, throw, bind, Except.bind]
+  | nil => simp [Signature.exit,Signature.items,ExitClause,Contents,throw,bind,Except.bind]
   | cons head tail =>
-    by_cases eq : head = "="
-    · subst head
-      simp [Signature.exit, ExitClause, pure, Except.pure, eq_comm]
-    · simp [Signature.exit, eq, bind_iff, items_iff, ExitClause, pure, Except.pure]
-      simp [eq_comm, and_comm]
+    by_cases eq : head = "=" <;> by_cases empty : head :: tail = ["-"] <;>
+      simp [Signature.exit,Signature.items,ExitClause,Contents,Signature.mask,eq,empty,eq_comm,pure,Except.pure,bind,Except.bind]
 
 end ViveProofs.CoreSyntax.Header

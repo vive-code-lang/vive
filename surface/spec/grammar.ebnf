@@ -214,7 +214,9 @@ frame-header = procedure-visibility, "proc", place-name, [ "cold" ], frame-contr
 frame-procedure = frame-header, logical-body ;
 frame-contract = ( frame-signature | ":", place-path, frame-exits ), [ authority ] ;
 frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
-frame-exits = "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
+frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
+frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
+frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
