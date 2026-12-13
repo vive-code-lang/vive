@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
+from .assignments import relocate
 from .edits import Source
 
 
@@ -90,7 +91,7 @@ class Draft(Source):
         for name, path, shifts in events:
             if name == "indent":
                 self.indents.update(((path, line), width) for line, width in shifts)
-        for name, site, payload in events:
+        for name, site, payload in relocate(self, events):
             if name == "indent":
                 continue
             if isinstance(site, str):
