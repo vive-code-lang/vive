@@ -6,6 +6,25 @@ from caller import BYTE, Caller, WORD, observe
 
 
 class Places(Caller):
+    def test_update_and_read_an_owner_field(self):
+        fn = self.export("""record Row data:owner
+fn advance(edit pos:word):word
+  old := pos
+  pos++
+  return old
+fn read(row:&Row, i:word):word => row.data[i]
+pub fn caller(n i:word):word
+  let data:owner
+  owner.from data n i ?
+  using row := Row(move data)
+  on fail return 99
+  pos := i
+  row.data[advance(edit pos)?] +%= pos
+  return read(&row, i)?
+""", [WORD, WORD])
+        assert [observe(fn, 41, i)[0] for i in (0, 1, 2)] == [42, 3, 99]
+        self.check_framed()
+
     def test_field_and_fresh_method_place(self):
         fn = self.export("""record Page repr C view:word derive copy forget
 fn Page_read(page:&Page) -> value:word

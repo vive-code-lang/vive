@@ -1173,6 +1173,21 @@ Core checks which results are live on success and refusal. For example, after `i
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
+An `owner` field of a named record uses word indices. A shared record
+allows reads. An editable owner also allows writes and arithmetic updates.
+An out-of-bounds index refuses. The update saves the index before evaluating
+the right operand.
+
+<!-- vive:check -->
+```vive
+record Row data:owner
+
+pub fn read(row:&Row, i:word):word => row.data[i]
+
+pub fn bump(edit row:Row, i:word)
+  row.data[i] +%= 1
+```
+
 For a `span` input, `head(xs[first..last])?` and `invoke head(xs[first..last], x)?` lend the same half-open range of words. The source can be a span, a word owner or a reference to that owner. [Subspan example](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls/scalars.py)

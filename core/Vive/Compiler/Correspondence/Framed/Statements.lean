@@ -171,7 +171,8 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
         pure (Expr.field (.name (range.site.token slot)) key, some range.site)
       | _ => pure (base,none)
     let (base,packed) ← holdArray base
-    let format := order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
+    let owner ← ownerField base
+    let format := if owner then none else order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
     let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)
     let index_ ← coordinateInput offset
     let held ← if block?.isSome then hold offset index_ true else holdBefore offset index_ e
@@ -199,8 +200,9 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
       else write_ fmt.raw
     if let some dest := packed then return ← writeArray site origin base dest i v select
     let (root,fields) ← address base
-    if fields.isEmpty then
-      effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
+    if fields.isEmpty || owner then
+      let place := if owner then ".".intercalate (root :: fields) else root
+      effect site ((← carrier place) ++ ".store") [place, i, v] .propagate
     else
       withPackedPlace base true fun view op =>
         select fun layout => effect site op [view, i, layout, v] .propagate

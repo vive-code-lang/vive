@@ -248,7 +248,8 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
 
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)
     (dest : Option String) : Compile String := do
-  if let some ty ← fieldType? base then
+  let ty? ← fieldType? base
+  if let some ty := ty? then
     if let some (kind,elem) := (← get).shapes.indexed? ty then
       let place ← resolvePlace (s.token "[") base
       let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
@@ -280,7 +281,15 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
             return (endian,← offset)
           endianAccess s p.layout.raw endian fun name => emit s [op,r,root,i,name,"?"]
         else emit s [op,r,root,← offset,p.layout.raw,"?"]
-  if let .field _ tag := base then problem tag "unknown byte layout"
+  if let .field _ tag := base then
+    let some .owner := ty?.bind (← get).calls.storageType?
+      | problem tag "unknown byte layout"
+    let out ← resultPlace dest
+    let place ← resolvePlace tag base
+    let loan ← place.borrow (s.token "[") none
+    emit s ["ref.load",out,loan,← eval.coordinateInput idx,"?"]
+    emit s ["drop",loan]
+    return out
   let .name t := base | problem (s.token "[") "expected a named view"
   let r ← resultPlace dest
   let (root,op) ← viewAccess t .load

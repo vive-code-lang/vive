@@ -309,6 +309,12 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (bitLiteral e.site 1) then return ← bits.eval dst
+  if ← ownerField base.term then
+    let out ← result dst
+    let loan ← borrow e.site base.term none
+    effect e.site "ref.load" [out,loan,← pos.coordinateInput] .propagate
+    effect e.site "drop" [loan]
+    return out
   let (typed,width) ← byteAccess base.term pos.term.bytePosition?.isSome
   if let .field src key := typed then
     if let some fmt := Surface.Frame.PackedLayout.parse? key.text then

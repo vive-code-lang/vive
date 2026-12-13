@@ -373,6 +373,10 @@ def withPackedPlace (base : Expr) (editing : Bool)
   let .field src _ := base | throw "expected a packed selector"
   withPackedSource src editing access
 
+def ownerField (base : Expr) : Read Bool := do
+  unless base matches .field .. do return false
+  return (← declaredType? base) matches some .owner
+
 def carrier (root : String) : Read String := do
   let some kind := (← typeOf root).bind (← read).calls.wordView?
     | throw s!"unsupported carrier at '{root}'"

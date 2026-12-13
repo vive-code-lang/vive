@@ -622,7 +622,7 @@ pub fn check_quote(src expected:bytes): word
 | `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` counts elements, `.stride` bytes per element. `edit rows[..n][i].data[j..]` lends a writable array suffix. |
 | `span` | Read-only words. Borrow a span whole or `xs[first..stop]` from a span or word owner. |
-| `owner` | Owned word allocation. `a[i]` reads a word. |
+| `owner` | Owned words. Index `a[i]` or `row.data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |
 | `slots<T>` | Sparse storage with occupied and vacant positions. A valid index can still be empty. |
 | `cell<T>` | Single owned heap cell. Index zero selects its item. |
