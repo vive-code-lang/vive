@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.radix_rows (InsertSorted, InsertionSort, SortBy, StableRadixFields, StableRadixRows, StableRadixSort, i16_radix_key, u8_radix_key)
+import std.radix_rows (InsertSorted, InsertionSort, SortBy, Radix, StableRadixFields, StableRadixRows, StableRadixSort)
 import std.vector_filled (vector_filled)
 import std.partition_point (LowerBoundBy, UpperBoundBy, partition_next)
 places: word
