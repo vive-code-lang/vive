@@ -63,6 +63,15 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |
 | An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. Two aliases of one draft value module still name the same declarations. Unpublished types stay private. |
 
+## Check native input modes
+
+A draft header such as `edit dst offset value` declared all three inputs
+editable. If the worker left the two scalars unchanged, its C wrapper
+could still take them by value. Migration keeps the declared modes, and
+1.0 passes editable scalars by pointer. If only the destination should
+be edited, write `edit dst, offset value`, check the source callers and
+rebuild the host against the new header.
+
 ## What the check establishes
 
 The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. The 1.0 compiler checks the proposed source. The command compares public call roles and reports disagreements it can locate. It does not run your test suite or establish behavioral equivalence on every input.
