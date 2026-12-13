@@ -20,7 +20,7 @@ open ScalarC.Hosted (ports Port Writes produce arguments)
 open Vive.C.Scalar (Store)
 open Vive.C.Scalar.Foreign (Reply)
 open ViveProofs.Renderer.Hosted (Incoming Outgoing port_find port_live publication captured produced_at)
-open Group (Carries)
+open Flow (Carries)
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {n sym : String}
 variable {i : Nat} {v slot : Slot}
@@ -51,7 +51,7 @@ theorem captured_words (h : Ready (Leaf.words a types first) args cells) :
   rename_i x
   refine ⟨x,?_,read⟩
   rw [CallInventory.value_eq_join] at read
-  exact (bits _ _ (Option.join_eq_some.mp read) rfl).2
+  simpa [ty,Flow.physical] using (bits _ _ (Option.join_eq_some.mp read) rfl).2
 
 private theorem typed_words (cells : Outgoing (portSpec a) r.ok (produce (portSpec a) args r) ret) :
     Typed.Parameters p.records a.proc.decl (a.proc.decl.liveOnExit r.ok) (produce (portSpec a) args r) := by

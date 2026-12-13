@@ -42,7 +42,7 @@ abbrev Paired (c : Image p name symbol generated) (policy : RunPolicy) (m : Memo
 
 theorem enterAt {c : Image p name symbol generated openCalls}
     (valid : FrameOccupancy.Composition.Inputs p.records c.proc.decl args)
-    (stored : ExactSpace c.places c.worker.address store (entrySlots c.proc args)) :
+    (stored : Space c.places c.worker.address store (entrySlots c.proc args)) :
     Here c 0 (entrySlots c.proc args) store := by
   have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
   have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals

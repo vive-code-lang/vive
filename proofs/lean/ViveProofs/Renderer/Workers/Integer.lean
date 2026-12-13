@@ -39,7 +39,7 @@ private theorem target (t : HasType w dst ty) (home : (layout w).place dst = som
   rw [loc] at home
   exact ⟨v,loc,ty,Option.some.inj home⟩
 
-private theorem same_types (types : Types w op dst x y) : op.fn ≠ .cast → op.src = op.dst.rep := by
+theorem same_types (types : ScalarC.Workers.TypesAt vars op dst x y) : op.fn ≠ .cast → op.src = op.dst.rep := by
   rcases types.2.1 with cast | same
   · cases h : op.fn <;> simp +decide [h] at cast ⊢
   · exact fun _ => same
@@ -82,7 +82,7 @@ theorem integer_step (types : Types w op dst x y)
     apply Related.next (onYes.resolve_right (fun h => h next))
     simpa [writeVar, homeEq, ty, written, finish, successor] using put
 
-private theorem boolean_result (cmp : op.fn.compares) (h : meaning op a b = some n) : n = 0 ∨ n = 1 := by
+theorem boolean_result (cmp : op.fn.compares) (h : meaning op a b = some n) : n = 0 ∨ n = 1 := by
   obtain ⟨fn,r,d⟩ := op
   cases fn <;> simp [IntFn.compares] at cmp
   all_goals simp only [meaning,Option.some.injEq] at h

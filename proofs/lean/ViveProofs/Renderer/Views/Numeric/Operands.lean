@@ -63,9 +63,19 @@ theorem inputs (state : Storage n m s c locs) [Named locs vars] (source : Arithm
       · exact (typed _ (by simp [ScalarOp.inputs])).1
       · exact beq_iff_eq.mp (typed _ (by simp [ScalarOp.inputs])).2
 
-theorem stored {v : Reference.Value} {x : Vive.C.Scalar.Number} (repr_ : Renderer.Floating.representation v = some ⟨t,x.val⟩) :
+theorem stored {v : Reference.Value} {x : Vive.C.Scalar.Number}
+    (ty : FloatingC.resultType op = some t) (repr_ : Renderer.Floating.representation v = some ⟨t,x.val⟩) :
     Holds m v (.word (Vive.C.Views.toWord x)) ∧ (Vive.C.Views.toWord x).toNat = x.val.toNat := by
   cases v <;> try contradiction
+  case octet =>
+    have same : Vive.C.Scalar.CType.fixed IntDomain.octet.rep = t :=
+      congrArg Vive.C.Scalar.Number.ty (Option.some.inj repr_)
+    have wide (p : Precision) : Vive.C.Floating.carrier p ≠ .fixed IntDomain.octet.rep := by cases p <;> decide
+    rw [←same] at ty
+    cases op <;> first
+      | contradiction
+      | exact (wide _ (Option.some.inj ty)).elim
+      | exact (wide .binary64 (Option.some.inj ty)).elim
   case word w =>
     have val : (w.toNat : Int) = x.val := congrArg Vive.C.Scalar.Number.val (Option.some.inj repr_)
     simp only [Vive.C.Views.toWord, ← val,Workers.word_cast,Int.toNat_ofNat,UInt64.ofNat_toNat]

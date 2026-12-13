@@ -70,6 +70,8 @@ theorem Datum.fits (x : Datum) : x.carrier.Fits (x.bits : Int) := by
 
 theorem Datum.kind (x : Datum) : storage x.ty = some x.carrier := by cases x <;> rfl
 
+theorem Datum.mixedKind (x : Datum) : FloatingC.Flow.storage x.ty = some x.carrier := by cases x <;> rfl
+
 theorem represented (held : Shaped rs (layout rs t) v) (type_ : storage t = some k) :
     ∃ x : Datum, x.ty = t ∧ x.value = v ∧ x.carrier = k := by
   cases t <;> try contradiction
@@ -85,10 +87,5 @@ theorem slot_join (xs : List Datum) (i : Nat) : (slots xs)[i]?.join = xs[i]?.map
   · simp [h, List.getElem?_eq_none (Nat.le_refl xs.length)]
   · simp [h, List.getElem?_map]
     cases xs[i]? <;> rfl
-
-theorem prepared (w : Worker) (xs : List Datum) : w.storage (actuals xs) = initial w (slots xs) := by
-  funext i
-  simp only [initial, Vive.C.Scalar.Worker.storage, actuals, List.getElem?_map, slot_join]
-  cases xs[i]? <;> simp
 
 end ViveProofs.Exports.Floating

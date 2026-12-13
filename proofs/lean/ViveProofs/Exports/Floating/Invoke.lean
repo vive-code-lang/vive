@@ -40,15 +40,15 @@ def run (c : Public p root product) (control : Bool) (host : Platform) (xs : Lis
     (dst : Nat) (caller : Store) (fuel : Nat) :=
   Vive.C.Floating.Program.export_ product.unit.definitions c.text control host (actuals xs) dst caller fuel
 
-theorem equation (c : Public p root product) :
+theorem equation (valid : Arguments c xs) :
     run c ctrl platform xs dst caller fuel =
       if c.adapter.permits ctrl then c.adapter.call.finish dst caller (observe c.image platform (slots xs) fuel)
       else .returned false caller := by
   simp only [run, observe, Vive.C.Floating.Program.export_, c.parsed, c.image.resolved,
-    Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, c.checks, Vive.C.Scalar.admitted, prepared]
+    Vive.C.Floating.Program.invoke, Vive.C.Scalar.Adapter.start, if_pos c.called, c.checks, Vive.C.Scalar.admitted, prepared c valid]
 
 theorem refused (h : ¬Admitted c ctrl) : run c ctrl platform xs dst caller fuel = .returned false caller := by
-  rw [equation, if_neg h]
+  simp only [run,Vive.C.Floating.Program.export_,c.parsed,Vive.C.Floating.Program.invoke,if_neg h]
 
 theorem preflight (h : c.adapter.strict) : run c false platform xs dst caller fuel = .returned false caller :=
   refused (by simp [Admitted, Vive.C.Floating.Adapter.permits, h])
@@ -63,10 +63,10 @@ inductive Behavior (c : Public p root product) (policy : RunPolicy) (m : Memory)
       (result : Staged c.arity out ok val) :
       Behavior c policy m choose xs dst caller fuel (.returned ok (publish caller dst val))
 
-theorem behavior (ok : Admitted c ctrl) (ready : Ready c dst caller)
+theorem behavior (ok : Admitted c ctrl) (ready : Ready c dst caller) (valid : Arguments c xs)
     (pair : Paired c.image policy mem platform choose (slots xs) fuel) :
     Behavior c policy mem choose xs dst caller fuel (run c ctrl platform xs dst caller fuel) := by
-  rw [equation, if_pos ok]
+  rw [equation valid, if_pos ok]
   unfold Paired at pair
   generalize observe c.image platform (slots xs) fuel = status at pair ⊢
   cases pair with

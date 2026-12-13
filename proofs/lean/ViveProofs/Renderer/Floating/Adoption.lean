@@ -45,6 +45,11 @@ private theorem use_fragment (w : Worker) (host : Platform) (addr : Address) (s 
       by_cases zero : num.val = 0 <;>
         simp [finish,Floating.redirect,Floating.Fragment.exec,Floating.Formula.eval,Scalar.Fragment.exec,Scalar.executeWith,Scalar.Action.exec,val,zero] <;> rfl
 
+theorem fragment_step (hit : w.fetch label = some (Floating.importFragment f))
+    (done_ : f.exec addr store = some next) : (w : Worker).step host addr ⟨label,store⟩ = .running next := by
+  rw [use_fragment _ _ _ _ _ hit,done_]
+  rfl
+
 theorem adopted_step (w : Scalar.Worker) (host : Platform) (addr : Address) (s : Exit) :
     (adopted w).step host addr s = w.step addr s := by
   have hit := adopted_fetch w s.label

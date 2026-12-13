@@ -45,18 +45,26 @@ theorem supplied (pin : SameParameters a d) (f : WordFrame d n k false) (words :
     · exact Typed.Payload.live .word
     · exact Typed.Payload.vacant
   refine ⟨vals.inputs (by simp [arguments,entryArgs,columns pin,f.1]),?_⟩
-  intro i v _ pos flag _
+  intro i v _ pos _
   obtain ⟨_,decl,ty,_⟩ := counterpart pin.symm pos
-  rw [(mode f decl).1,flag] at ty
-  contradiction
+  rw [←ty,(mode f decl).1]
+  trivial
 
-theorem same_storage (w : Worker) (nums : Words) (n k : Nat) :
+theorem same_storage (sig : Vive.Core.Native.FloatingC.Flow.Signature q w)
+    (frame : WordFrame q.decl n k false) (nums : Words) :
     w.storage (ABI.Tuple.args nums n) = initial w (arguments n k nums) := by
   funext i
   simp only [initial,Vive.C.Scalar.Worker.storage]
   by_cases h : i < n
   · rw [args_at nums i h,input_at (k := k) nums i h]
-    rfl
+    have high : i < q.decl.args.length := by rw [frame.1]; omega
+    have inside : i < w.params.length := (Renderer.Floating.Flow.arity sig) ▸ high
+    have slot := getElem?_pos q.decl.args i high
+    have kind := Renderer.Floating.Flow.param_type sig (getElem?_pos w.params i inside) slot
+    rw [(mode frame slot).1] at kind
+    have word : w.params[i].ty = .u64 := (Option.some.inj kind).symm
+    rw [Vive.C.Scalar.Worker.vars,List.getElem?_append_left inside,getElem?_pos w.params i inside]
+    simp [Renderer.Floating.input,Renderer.Floating.representation,Renderer.Floating.Flow.physical,word]
   · have vacant : ((arguments n k nums)[i]?).join = none := by
       by_cases j : i < n+k
       · simp [arguments,entryArgs,h,j]

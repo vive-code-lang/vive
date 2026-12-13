@@ -44,7 +44,7 @@ theorem computes (model : Renderer.Floating.Contract host choose)
       cases test : f.branch <;> simp [test,Vive.C.Floating.redirect] at *
     exact .refuse guard_ (by simp [Vive.C.Views.Numeric.compute,redirected])
   | @assign n v pass value_ enc =>
-    obtain ⟨holds,number⟩ := stored (m:=m) enc
+    obtain ⟨holds,number⟩ := stored (m:=m) ok enc
     have fits : Vive.C.Views.Fits vars i (Vive.C.Views.toWord n) := fun narrow => by
       rw [number]
       exact bounded read (model.allows choice) ok enc (capacity narrow)

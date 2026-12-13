@@ -17,7 +17,38 @@ open Vive.Core Reference
 open Native.FloatingC.Hosted (Image)
 open Native.FloatingC.Flow (storage)
 open Vive.C.Scalar (Store CType)
-open Group (Carries)
+open Flow (Carries)
+
+open Flow (physical physical_bits isWord)
+open FrameOccupancy.Composition (Shaped Layout layout)
+
+def contents (ty : Ty) (x : Int) : Value :=
+  match ty with
+  | .fp p => .fp p (BitVec.ofNat p.width x.toNat)
+  | .octet => .octet (intWord x).toUInt8
+  | .integer d => integerValue d.storage (intWord x)
+  | _ => .word (intWord x)
+
+private theorem octet_out (b : UInt8) : (intWord b.toNat).toUInt8 = b := by
+  have h := intWord_nat b.toUInt64
+  simpa using congrArg UInt64.toUInt8 h
+
+private theorem restored [Resources] (kind : storage ty = some carrier)
+    (shape : Shaped rs (layout rs ty) v) (enc : representation v = some n) :
+    contents ty (Flow.physical carrier v n).val = v := by
+  cases ty <;> try contradiction
+  case fp p =>
+    cases shape
+    cases enc
+    simp [contents,Flow.physical,isWord]
+  case integer d =>
+    unfold contents
+    rw [physical_bits]
+    change Shaped rs (Layout.integer d.storage) v at shape
+    unfold Layout.integer at shape
+    split at shape <;> rename_i test <;> cases shape <;> cases enc <;>
+      simp [integerValue,test,octet_out,intWord_nat]
+  all_goals cases shape; cases enc; simp [contents,physical_bits,octet_out,intWord_nat]
 
 def read (store : Store) (i : Nat) (ty : Ty) (live : Bool) : Option Value := do
   guard live
@@ -25,9 +56,7 @@ def read (store : Store) (i : Nat) (ty : Ty) (live : Bool) : Option Value := do
   guard (storage ty = some cell.ty)
   let n ← cell.contents
   guard (cell.ty.Fits n)
-  return match ty with
-    | .fp p => .fp p (BitVec.ofNat p.width n.toNat)
-    | _ => .word (intWord n)
+  return contents ty n
 
 def observed (d : Proc) (ok : Bool) (store : Store) : Slots :=
   Array.ofFn fun i : Fin d.args.length => read store i d.args[i].ty (d.liveOnExit ok d.args[i])
@@ -45,16 +74,15 @@ theorem represented [Resources] (typed : Typed.Payload rs ty live (s : Slots)[i]
   | some v =>
     have yes : live = true := by simpa [slot] using present.symm
     have shape := stored _ slot
-    obtain ⟨n,rep⟩ := Group.encodable shape kind
+    obtain ⟨n,rep,_⟩ := Flow.encodable shape kind
     obtain ⟨_,cell,contents⟩ := physical
     rw [CallInventory.value_eq_join] at slot
     obtain ⟨car,rfl⟩ := contents _ _ (Option.join_eq_some.mp slot) rep
-    have fit := Flow.fits_native (t:=carrier) (v:=v) (representation_fits rep)
+    have fit := Flow.physical_fits (t:=carrier) rep
     rw [←car] at fit
     simp [read,yes,cell,kind,guard]
     rw [if_pos fit]
-    cases ty <;> try contradiction
-    all_goals cases shape; cases rep; simp [intWord_nat]
+    exact congrArg some (restored kind shape rep)
 
 theorem observation {img : Image p name sym u} (out : ReturnedAt img ok s store) :
     observed img.proc.decl ok store = visible img.proc.decl s := by

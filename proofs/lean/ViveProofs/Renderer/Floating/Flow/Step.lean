@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Floating.Flow.Division
+import ViveProofs.Renderer.Floating.Flow.Integer
+import ViveProofs.Renderer.Floating.Adoption
 import ViveProofs.Renderer.Floating.Flow.Tables
 import ViveProofs.Renderer.Floating.Flow.Cells
 import ViveProofs.Arithmetic.Floating.Sequence
@@ -50,7 +52,7 @@ theorem Here.inside (here : Here c pc slots store) (v : c.places dst = some x) :
 
 theorem Here.objects {c : Image p name symbol generated} (here : Here c pc slots store) :
     Objects c.worker c.worker.address store slots :=
-  (here.cells.original (fun h => h.private_ c.body.signature)).dense (indexed c.definition) c.body.signature (width here.physical)
+  (here.cells.original (fun h => h.private_ c.body.signature)).dense (indexed c.definition) c.body.signature here.physical
 
 theorem Here.parameter {i : Nat} (here : Here c pc slots store) (hit : c.worker.params[i]? = some v) :
     Carries v.ty slots[i]? (store i) :=
@@ -129,6 +131,24 @@ private theorem on_yes : y ∈ Instr.successors (.step op y z) := by simp [Instr
 private theorem on_no (h : Operation.canTakeFailure op) : z ∈ Instr.successors (.step op y z) := by
   simp [Instr.successors, Instr.edges, h]
 
+open FloatingC.Flow (canRefuse Closed Widens)
+
+private theorem compared (h : Closed pcs (.step (.cmp op a b) yes no)) :
+    (if op.eval u v then yes else no) ∈ pcs := by
+  split <;> first | exact h.1 | exact h.2 rfl
+
+private theorem integer_no (ha : Arithmetic.InRange op.src a) (h : Arithmetic.meaning op a b = none) :
+    canRefuse (.scalar dst (.integer op x y)) := by
+  have impossible : ¬ Widens op := by
+    rintro ⟨kind,lo,hi⟩
+    have cast : op.fn = .cast := by split at kind <;> simp_all
+    simp [Arithmetic.meaning,cast,Arithmetic.checked,Int.le_trans lo ha.1,Int.le_trans ha.2 hi] at h
+  simp [canRefuse,impossible,Arithmetic.refusal_checked h]
+
+private theorem fp_failure (h : op.floating) :
+    canRefuse (.scalar dst op) = Operation.canTakeFailure (.scalar dst op) := by
+  cases op <;> first | rfl | contradiction
+
 private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.worker c.body.pcs) (point : FloatingC.Flow.ExactPoint c.proc c.worker c.body.pcs pc) (here : Here c pc slots store) (model : Contract platform choose) :
     Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc, store⟩) := by
   have cells := here.cells.original regular
@@ -142,30 +162,42 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
   | @jump dst =>
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none]
     have edge : dst ∈ Instr.successors (.jump dst) := List.mem_cons_self
-    refine proceed regular here.narrow fetch edge (.ordinary ?_) ⟨covered _ edge, jump c.typed here.physical fetch, cells⟩
+    refine proceed regular here.narrow fetch edge (.ordinary ?_) ⟨covered, jump c.typed here.physical fetch, cells⟩
     simp [Machine.advance, fetch, pure, Except.pure]
   | clear =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨run,after⟩ := clearing c.typed here.physical fetch
-    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,cells.vacate _⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered.1,after,cells.vacate _⟩
   | drop =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨run,after⟩ := dropping c.typed here.physical c.body.shape.1 fetch
-    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,cells.vacate _⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered.1,after,cells.vacate _⟩
   | copy take src dst kind =>
     obtain ⟨v,n,got,rep,run,after⟩ := passing c.typed here.physical c.body.shape.1 fetch
     obtain ⟨_,done,obj⟩ := copied take (host := platform) cells (apart _) src dst kind got rep target
     rw [done]
-    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
-  | bits sign src dst source kind =>
-    obtain ⟨z,got,run,after⟩ := transferring c.typed here.physical fetch
-    obtain ⟨_,done,obj⟩ := transferred sign (host := platform) cells (apart _) src dst source kind got target
-    rw [done]
-    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered.1,after,obj⟩
+  | @integer op dst x y yes no f types cert =>
+    obtain ⟨a,b,fit,ran,after,done,obj⟩ := checked_step (policy:=policy) (mem:=m) c.typed here.physical fetch cells
+      (apart _) types cert
+    rw [fragment_step target done]
+    cases result : Arithmetic.meaning op a b with
+    | none =>
+      rw [result] at ran after obj
+      have edge : Operation.canTakeFailure (.scalar dst (.integer op x y)) := Arithmetic.refusal_checked result
+      exact proceed regular here.narrow fetch (on_no edge) (.ordinary ran) ⟨covered.2 (integer_no fit result),after,obj⟩
+    | some n =>
+      rw [result] at ran after obj
+      exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered.1,after,obj⟩
+  | plainInteger types cert =>
+    obtain ⟨n,ran,after,done,obj⟩ := plain_step (policy:=policy) (mem:=m) c.typed here.physical fetch cells
+      (apart _) types cert
+    rw [fragment_step target done]
+    exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered.1,after,obj⟩
   | boolean dst form =>
     obtain ⟨_,_,run,after,done,obj⟩ := boolean (host:=platform) c.typed here.physical fetch cells (apart _) dst form target
     rw [done]
-    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered _ on_yes,after,obj⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary run) ⟨covered.1,after,obj⟩
   | @reflexive op x ypc npc =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     cases Except.ok.inj (lread.symm.trans rread)
@@ -173,23 +205,23 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
       split <;> first | exact on_yes | exact on_no rfl
     have same : op.eval 0 0 = op.eval u u := by cases op <;> simp [IR.Cmp.eval]
     simp only [Worker.step, target, Vive.C.Floating.redirect, Option.getD_none, same]
-    exact proceed regular here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨covered _ chosen, after, cells⟩
+    exact proceed regular here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread lread)) ⟨compared covered, after, cells⟩
   | @test x a y b op ypc npc left right =>
     obtain ⟨u, v, lread, rread, after⟩ := comparison c.typed here.physical fetch
     have chosen : (if op.eval u v then ypc else npc) ∈ Instr.successors (.step (.cmp op x y) ypc npc) := by
       split <;> first | exact on_yes | exact on_no rfl
     have tested := test (host := platform) cells left right lread rread target
     rw [tested]
-    exact proceed regular here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨covered _ chosen, after, cells⟩
+    exact proceed regular here.narrow fetch chosen (.ordinary (Words.branch_advance fetch lread rread)) ⟨compared covered, after, cells⟩
   | ignore omitted =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     obtain ⟨v,got,after⟩ := assignment c.typed here.physical fetch
-    exact proceed regular here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes,after,cells.skip omitted _⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered.1,after,cells.skip omitted _⟩
   | assign expr place type_ =>
     obtain ⟨v, got, after⟩ := assignment c.typed here.physical fetch
     obtain ⟨final, run, obj⟩ := assign (host := platform) cells (apart _) place type_ here.narrow expr got target
     rw [run]
-    exact proceed regular here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
+    exact proceed regular here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered.1, after, obj⟩
   | @div x lhs_ y rhs_ q r small yes no lx ry first second bounds width =>
     obtain ⟨a,b,left,right,after⟩ := division c.typed here.physical fetch
     have ran := Words.Division.advance_div (graph := p) (policy := policy) (m := m) fetch left right
@@ -201,11 +233,11 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     by_cases z : b = 0
     · simp only [if_pos z] at ran after ⊢
       have edge := zero_divisor (x := x) (i := q) (j := r) (right.trans (congrArg Except.ok z))
-      exact proceed regular here.narrow fetch (on_no edge) (.ordinary ran) ⟨covered _ (on_no edge),after,cells⟩
+      exact proceed regular here.narrow fetch (on_no edge) (.ordinary ran) ⟨covered.2 edge,after,cells⟩
     · simp only [if_neg z] at ran after ⊢
       have first_ := saving cells (apart _) first (a/b)
       have second_ := saving first_ (apart _) second (a%b)
-      exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
+      exact proceed regular here.narrow fetch on_yes (.ordinary ran) ⟨covered.1,after,second_⟩
   | @table idx var t yes no stored place word size =>
     obtain ⟨k,read_,after⟩ := tabulated c.typed here.physical fetch
     have done := tabulation_exec (stored:=stored) (yes:=yes) (no:=no) platform cells place word size read_
@@ -213,12 +245,12 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     cases found : t.words[k.toNat]? with
     | none =>
       rw [found] at after
-      refine proceed regular here.narrow fetch (on_no rfl) (.ordinary ?_) ⟨covered _ (on_no rfl),after,cells⟩
+      refine proceed regular here.narrow fetch (on_no rfl) (.ordinary ?_) ⟨covered.2 rfl,after,cells⟩
       simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
     | some value =>
       rw [found] at after
       have obj := cells.install (v := .word value) (apart _) place word rfl
-      refine proceed regular here.narrow fetch on_yes (.ordinary ?_) ⟨covered _ on_yes,after,obj⟩
+      refine proceed regular here.narrow fetch on_yes (.ordinary ?_) ⟨covered.1,after,obj⟩
       simp [Machine.advance,frameAt,fetch,runOp,read_,found,bind,Except.bind,pure,Except.pure]
   | fp named floating place type_ matched =>
     obtain ⟨pred, _, input, _, _, preserves⟩ :=
@@ -233,13 +265,13 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     cases v with
     | none =>
       have refused := Arithmetic.Floating.Sequence.refused input permit
-      exact proceed regular here.narrow fetch (on_no refused) source ⟨covered _ (on_no refused), after, cells⟩
+      exact proceed regular here.narrow fetch (on_no refused) source ⟨covered.2 (by rw [fp_failure floating]; exact refused), after, cells⟩
     | some val =>
       obtain ⟨_, _, repr, ty⟩ := produced (rs := p.records) (row := #[]) (args := #[]) input permit
       have same := Option.some.inj (type_.symm.trans ty)
       have obj := cells.install (apart _) place same repr
       rw [Option.some.inj (matched.1.symm.trans (home place))]
-      exact proceed regular here.narrow fetch on_yes source ⟨covered _ on_yes, after, obj⟩
+      exact proceed regular here.narrow fetch on_yes source ⟨covered.1, after, obj⟩
 
 private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker c.body.pcs)
     (here : Here c pc slots store) : Motion c policy choose m pc slots (c.worker.step platform c.worker.address ⟨Vive.C.label pc,store⟩) := by
@@ -262,7 +294,7 @@ private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker
   | @jump k =>
     simp only [Worker.step,target,Vive.C.Floating.redirect,Option.getD_none]
     have edge : k ∈ Instr.successors (.jump k) := List.mem_cons_self
-    refine carry fetch edge (.ordinary ?_) (covered _ edge) (jump c.typed here.physical fetch) (.jump fetch) obj
+    refine carry fetch edge (.ordinary ?_) covered (jump c.typed here.physical fetch) (.jump fetch) obj
     simp [Machine.advance,frameAt,fetch,pure,Except.pure]
   | @test a x b y cmp yes no lx ry =>
     obtain ⟨u,v,left,right,after⟩ := comparison c.typed here.physical fetch
@@ -272,7 +304,7 @@ private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker
     rw [Cells.branch obj lx ry l r target]
     have ran : runOp {} slots {} (.cmp cmp a b) = .ok ⟨cmp.eval u v,slots,{}⟩ := by
       simp [runOp,left,right,bind,Except.bind,pure,Except.pure]
-    exact carry fetch chosen (.ordinary (Words.branch_advance fetch left right)) (covered _ chosen) after (.op fetch ran) obj
+    exact carry fetch chosen (.ordinary (Words.branch_advance fetch left right)) (compared covered) after (.op fetch ran) obj
   | @write dst x e yes no f place kind expr =>
     obtain ⟨n,got,after⟩ := assignment c.typed here.physical fetch
     have inputs : Words.Readable (WordDemand.project mask slots) f := by
@@ -289,7 +321,7 @@ private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker
       simpa [WordDemand.project,WordDemand.projectCell,Array.set!_eq_setIfInBounds,hi] using at_.symm
     obtain ⟨_,exec,packed⟩ := obj.write (host:=platform) (apart _) place kind expr value same target
     rw [exec]
-    exact carry fetch on_yes (.ordinary (Words.formula_advance fetch got)) (covered _ on_yes) after
+    exact carry fetch on_yes (.ordinary (Words.formula_advance fetch got)) covered.1 after
       (.op fetch (Words.formula_run (m:={}) got)) packed
 
 theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (here : Here c pc slots store) (model : Contract platform choose) :

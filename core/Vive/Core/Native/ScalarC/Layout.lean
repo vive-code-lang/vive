@@ -65,12 +65,14 @@ instance (q w) : Decidable (Signature q w) :=
 
 abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (binding w i).map Variable.ty = some ty
 
-def ArgType (w : Worker) (r : IntRep) : Arg → Prop
+def ArgTypeAt (vars : Nat → Option Variable) (r : IntRep) : Arg → Prop
   | .lit n => intWord (r.decode n) = n
-  | .reg i => HasType w i (.fixed r)
+  | .reg i => (vars i).map Variable.ty = some (.fixed r)
 
-instance (w : Worker) (r : IntRep) (arg : Arg) : Decidable (ArgType w r arg) := by
-  cases arg <;> unfold ArgType <;> infer_instance
+instance (vars : Nat → Option Variable) (r : IntRep) (arg : Arg) : Decidable (ArgTypeAt vars r arg) := by
+  cases arg <;> unfold ArgTypeAt <;> infer_instance
+
+abbrev ArgType (w : Worker) := ArgTypeAt (binding w)
 
 def Bindings.homes {w : Worker} (vars : Bindings w) : Homes :=
   ⟨fun i => (vars.val i).map Variable.place, fun _ => false⟩
@@ -100,24 +102,32 @@ private def operandRep (lookup : Nat → Option Variable) (op : IntOp) (y : Arg)
     | .lit _ => IntDomain.word.rep
   else op.src
 
-abbrev RightType (w : Worker) (op : IntOp) (y : Arg) :=
-  ArgType w (operandRep (binding w) op y) y
+abbrev RightTypeAt (vars : Nat → Option Variable) (op : IntOp) (y : Arg) :=
+  ArgTypeAt vars (operandRep vars op y) y
+
+abbrev RightType (w : Worker) := RightTypeAt (binding w)
+
+theorem RightTypeAt.source (ok : RightTypeAt vars op y) :
+    ∃ r, ArgTypeAt vars r y ∧ (op.rightRep = r ∨ op.rightRep = IntDomain.word.rep) := by
+  refine ⟨_,ok,?_⟩
+  by_cases count : op.fn.shifts
+  · exact .inr (by simp [IntOp.rightRep,count])
+  · exact .inl (by simp [IntOp.rightRep,operandRep,count])
 
 theorem RightType.data (ok : RightType w op y) (data : ¬op.fn.shifts) : ArgType w op.src y := by
-  simpa only [RightType,operandRep,if_neg data] using ok
-
-def Bindings.rightType (vars : Bindings w) (op : IntOp) (y : Arg) : Decidable (RightType w op y) :=
-  letI := vars.argType
-  decidable_of_iff (ArgType w (operandRep vars.val op y) y) (by rw [vars.property])
+  simpa only [RightType,RightTypeAt,ArgType,operandRep,if_neg data] using ok
 
 abbrev ValidDomain (d : IntDomain) := d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧ d.hi ≤ d.rep.upper
 
-abbrev Types (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
+abbrev TypesAt (vars : Nat → Option Variable) (op : IntOp) (dst : Nat) (x y : Arg) :=
   ValidDomain op.dst ∧ (op.fn == .cast ∨ op.src = op.dst.rep) ∧
-    HasType w dst (.fixed op.dst.rep) ∧ ArgType w op.src x ∧ RightType w op y
+    (vars dst).map Variable.ty = some (.fixed op.dst.rep) ∧ ArgTypeAt vars op.src x ∧ RightTypeAt vars op y
 
-abbrev PlainTypes (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
+abbrev PlainTypesAt (vars : Nat → Option Variable) (op : IntOp) (dst : Nat) (x y : Arg) :=
   ValidDomain op.dst ∧ Plain.Compatible op ∧ (op.fn.compares → op.dst = .word) ∧
-    HasType w dst (Plain.resultType op) ∧ ArgType w op.src x ∧ RightType w op y
+    (vars dst).map Variable.ty = some (Plain.resultType op) ∧ ArgTypeAt vars op.src x ∧ RightTypeAt vars op y
+
+abbrev Types (w : Worker) := TypesAt (binding w)
+abbrev PlainTypes (w : Worker) := PlainTypesAt (binding w)
 
 end Vive.Core.Native.ScalarC.Workers

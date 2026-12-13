@@ -19,7 +19,7 @@ open Vive.Core.Reference.Typed (Parameters Payload)
 open Vive.Core.Reference.Ambient (typeOf box)
 open Vive.Core.Native.FloatingC.Ambient (Leaf)
 open Vive.C.Floating.Ambient (Handler storage object)
-open Group (Carries)
+open Flow (Carries)
 
 variable (c : Leaf p ts n sym)
 

@@ -24,69 +24,46 @@ open Arithmetic.Floating (FloatAt WordAt)
 variable {vars : Places} {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {i j : Nat} {x y : Variable}
 
-/-- Reference Booleans are words. A C boolean object can represent
-    such a word exactly when its value is zero or one. -/
-def nativeType (ty : CType) (v : Value) (n : Number) : CType :=
-  if (v matches .word _) ∧ ty = .boolean ∧ ty.Fits n.val then ty else n.ty
+theorem physical_bits (ty) (v) (n : Number) :
+    intWord (physical ty v n).val = intWord n.val := by
+  unfold physical
+  split
+  · exact ‹_ ∧ _ ∧ _›.2.2
+  · rfl
 
-theorem fits_native (h : n.ty.Fits n.val) : (nativeType t v n).Fits n.val := by
-  unfold nativeType
-  by_cases fit : (v matches .word _) ∧ t = .boolean ∧ t.Fits n.val
-  · rw [if_pos fit]; exact fit.2.2
-  · rw [if_neg fit]; exact h
+theorem physical_fits (h : representation v = some n) :
+    (physical t v n).ty.Fits (physical t v n).val := by
+  unfold physical
+  split
+  · exact convert_range ..
+  · exact representation_fits h
+
+theorem physical_input (u : UInt64) (fit : intWord (t.convert u.toNat) = u) :
+    physical t (.word u) ⟨.u64,u.toNat⟩ = converted t u.toNat := by
+  by_cases ty : t = .u64
+  · subst t; simp [physical,isWord, converted, Workers.word_cast]
+  · simp [physical,isWord,ty,fit,intWord_nat]
+
+theorem physical_bool (u : UInt64) (fit : CType.boolean.Fits (u.toNat : Int)) :
+    physical .boolean (.word u) ⟨.u64,u.toNat⟩ = ⟨.boolean,u.toNat⟩ := by
+  simp [physical,isWord,converted,convert_id fit]
+
+theorem physical_value (fit : n.ty.Fits n.val) (kind : t = (physical t v n).ty) :
+    (physical t v n).val = t.convert n.val := by
+  unfold physical at *
+  split at kind
+  · rename_i good
+    rw [if_pos good]
+    rfl
+  · rename_i bad
+    rw [if_neg bad,kind,convert_id fit]
 
 def Carries (ty : CType) (slot : Option (Option Value)) (object : Option Cell) :=
   ∃ bits, object = some ⟨ty,bits,true⟩ ∧ ∀ v n, slot = some (some v) → representation v = some n →
-    ty = nativeType ty v n ∧ bits = some n.val
-
-/-- A private signed word has the same 64 bits as the logical word. -/
-def physical (ty : CType) (v : Value) (n : Number) : Number :=
-  if (v matches .word _) ∧ ty = .i64 then converted .i64 n.val
-  else ⟨nativeType ty v n,n.val⟩
-
-theorem physical_exact (eq : representation v = some n) : physical n.ty v n = n := by
-  cases v <;> try contradiction
-  all_goals cases eq; rfl
-
-theorem physical_fits (eq : representation v = some n) :
-    (physical t v n).ty.Fits (physical t v n).val := by
-  cases v <;> try contradiction
-  case word u =>
-    simp only [physical,true_and]; split
-    · exact convert_range ..
-    · exact fits_native (t:=t) (v:=.word u) (representation_fits eq)
-  · simpa [physical,nativeType] using representation_fits eq
-
-theorem bits64 (sign : Bool) (x : UInt64) :
-    intWord ((CType.fixed ⟨sign,.u64⟩).convert x.toNat) = x := by
-  apply UInt64.toNat_inj.mp
-  have low := Plain.residue (IntRep.mk sign .u64) x.toNat (show 64 ≤ 64 by decide)
-  rw [Arithmetic.encode_nat,Plain.representation,low,←Arithmetic.encode_nat,intWord_nat]
-
-def Local (ty : CType) (slot : Option (Option Value)) (object : Option Cell) :=
-  ∃ bits, object = some ⟨ty,bits,true⟩ ∧ ∀ v n, slot = some (some v) → representation v = some n →
     ty = (physical ty v n).ty ∧ bits = some (physical ty v n).val
 
-theorem Carries.local_ (c : Carries ty slot object) : Local ty slot object := by
-  obtain ⟨z,cell,ok⟩ := c
-  refine ⟨z,cell,fun v n hold repr => ?_⟩
-  obtain ⟨kind,rfl⟩ := ok v n hold repr
-  by_cases flag : ty = .boolean
-  · subst ty
-    simpa [physical] using kind
-  simp [nativeType,flag] at kind
-  subst ty
-  rw [physical_exact repr]
-  exact ⟨rfl,rfl⟩
-
-theorem Local.exact_ (c : Local ty slot object) (unsigned : ty ≠ .i64) : Carries ty slot object := by
-  simpa only [Carries,Local,physical,unsigned,and_false,↓reduceIte] using c
-
-def ExactSpace (vars : Places) (addr : Address) (store : Store) (slots : Slots) :=
-  ∀ i v, vars i = some v → Carries v.ty slots[i]? (store (addr v.place))
-
 def Space (vars : Places) (addr : Address) (store : Store) (slots : Slots) :=
-  ∀ i v, vars i = some v → Local v.ty slots[i]? (store (addr v.place))
+  ∀ i v, vars i = some v → Carries v.ty slots[i]? (store (addr v.place))
 
 theorem home (hit : vars i = some x) : (homes vars).place i = some x.place := by simp [homes,hit]
 
@@ -144,7 +121,7 @@ theorem put (apart : Separate (homes vars) addr i) (hit : vars i = some x)
 theorem install (apart : Separate (homes vars) addr i) (hit : vars i = some x) (type_ : x.ty = n.ty)
     (rep : representation v = some n) :
     Space vars addr (Floating.install addr store x.place (some v)) (slots.set! i (some v)) := by
-  have full : physical x.ty v n = n := by rw [type_,physical_exact rep]
+  have full : physical x.ty v n = n := by rw [type_,physical_self]
   simpa [Floating.install,rep,full,←type_] using o.put apart hit (by rw [full]; exact type_) rep
 
 theorem skip (absent : vars i = none) (v : Value) : Space vars addr store (slots.set! i (some v)) := by
@@ -173,22 +150,17 @@ theorem word (live : WordAt slots arg u) (exists_ : ∀ i, arg = .reg i → (var
   | reg i =>
     obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp (exists_ i rfl)
     obtain ⟨ty,read⟩ := o.load hit live (n := ⟨.u64,u.toNat⟩) rfl
-    by_cases signed : x.ty = .i64
-    · simp [physical,signed,converted] at read
-      refine ⟨.cast .u64 (.load (.outer x.place)),by simp [ScalarC.Homes.arg,homes,hit,signed],?_⟩
-      exact cast_bits read ((bits64 true u).trans (intWord_nat u).symm) (word_range u)
-    by_cases flag : x.ty = .boolean
-    · simp [physical,flag] at read
-      exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,flag],eval_cast_eq read (word_range u)⟩
-    simp [physical,nativeType,signed,flag] at ty read
-    rw [ty] at read
-    exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,signed,flag],read⟩
+    by_cases plain : x.ty = .u64
+    · simp [plain,physical] at read
+      exact ⟨_,by simp [ScalarC.Homes.arg,homes,hit,plain],read⟩
+    refine ⟨.cast .u64 (.load (.outer x.place)),by simp [ScalarC.Homes.arg,homes,hit,plain],?_⟩
+    exact cast_bits read (physical_bits ..) (word_range u)
 
 theorem float (live : FloatAt slots p i raw) (exists_ : (vars i).isSome) :
     rawAt (homes vars) (lookup addr store) p i raw := by
   obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp exists_
   obtain ⟨ty,read⟩ := o.load hit live (n := ⟨Vive.C.Floating.carrier p,raw.toNat⟩) rfl
-  simp [physical,nativeType] at ty read
+  simp [physical,isWord] at ty read
   rw [ty] at read
   exact ⟨_,by simp [FloatingC.load,home hit],read⟩
 

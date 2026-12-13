@@ -230,11 +230,23 @@ zero or one through copies, XOR, word conversion and calls. Boolean
 arguments must have those values. The proof concerns the workers.
 Coverage of a public C wrapper is reported separately.
 
-The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Transfers.lean)
-also checks transfers between signed and unsigned 64-bit C locals. It
-follows the bits through both casts, including words with the high bit
-set. The declared signedness still determines how a later numeric
-conversion reads the word.
+Run `./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive f64_as_Count`
+to check a [generic float conversion](../../tests/integration/ieee_bits/float_int_issuer.vive)
+to a named integer domain. The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Integer.lean)
+checks signed and unsigned integer operations using the [scalar rules](../../Vive/Core/Native/ScalarC/Layout.lean).
+This covers checked casts, including refusal outside either bound, and bit
+transfers at each width. A shift keeps the full count even when the data
+uses a narrower representation. A signed input stored in a Reference word is
+sign-extended from its C storage width. An unsigned input is zero-extended.
+The proof recovers the live Reference result from the C object's value,
+including an octet or a negative integer.
+
+For the reverse conversion, run
+`./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
+The [imported helper](../../tests/integration/integers/generic.vive)
+rounds a signed integer to the selected precision. Its specialized C
+worker can omit a failure label where a checked cast admits the entire
+source representation. The verifier proves that this cast always succeeds.
 
 Before truncating a group, the worker checks the float encodings against [proved integer bounds](../../Vive/IEEE/TruncationBounds.lean). A signed 32-bit cast accepts −2³¹ on the fast path. An unsigned 64-bit cast uses a signed conversion below 2⁶³. Other encodings may still succeed, including a small negative fraction that truncates to zero. The worker restores floating-point status and resumes the original loop before writing any part of that group. Only iterations through the first refusal can affect the caller’s buffers and flags. [Examples](../../tests/integration/ambient_f32/wide.vive) · [Native checks](../../tests/integration/ambient_f32/wide.c)
 

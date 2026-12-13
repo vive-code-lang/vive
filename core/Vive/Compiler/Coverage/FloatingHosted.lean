@@ -82,6 +82,7 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
     (if mode.strict then ["A failed control preflight preserves both the caller store and the host state"] else []) ++
     publicationFacts mode
   let assumptions := ["Arguments have their declared types and live positions",
+      "Boolean inputs are zero or one. Integer inputs stored in words are sign- or zero-extended from their C storage width",
       "C object layout, helper macros, calling conventions, compilation and machine execution realize the modeled C operations"] ++
     (if ops.isEmpty then [] else ["For ordinary floating instructions between calls the listed primitives return the reference encodings"]) ++
     (if numeric.isEmpty then [] else ["The host supplies the numerical and library operations under the declared ambient policies"]) ++

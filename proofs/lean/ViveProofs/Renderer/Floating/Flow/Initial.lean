@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Flow.Space
+import ViveProofs.Renderer.Floating.Flow.Frame
 
 /-!
 # Entry, parameter observation and dense storage
@@ -14,7 +15,7 @@ sparse relation recovers the full positional relation.
 namespace ViveProofs.Renderer.Floating.Flow
 
 open Vive.Core Native Reference
-open Vive.C.Scalar (Variable Address Store CType)
+open Vive.C.Scalar (Variable Address Store CType Number)
 open Vive.C.Floating (Worker)
 open Native.FloatingC.Flow (locations Signature parameter storage)
 
@@ -40,43 +41,59 @@ theorem param_type (sig : Signature q w) (hit : w.params[i]? = some v) (slot : q
   have eq := congrArg (fun ts : List (Option Vive.C.Scalar.CType) => ts[i]?) sig.1
   simpa [List.getElem?_map,hit,slot] using eq
 
-theorem unsigned (eq : storage ty = some t) : t ≠ Vive.C.Scalar.CType.i64 := by
-  cases ty <;> try contradiction
-  · cases eq; decide
-  · cases eq; decide
-  · cases ‹Vive.IEEE.Precision› <;> cases eq <;> decide
-
-theorem numeric (eq : FloatingC.Workers.storage ty = some t) : storage ty = some t ∧ t ≠ CType.boolean := by
-  cases ty <;> try contradiction
-  · cases eq; exact ⟨rfl,by decide⟩
-  · cases ‹Vive.IEEE.Precision› <;> cases eq <;> exact ⟨rfl,by decide⟩
-
-private theorem carrier_at {slots : List Slot} {vars : List Variable} {f : Ty → Option CType}
-    (eq : slots.map (f ·.ty) = vars.map (some ·.ty)) (hit : vars[i]? = some v) :
-    ∃ t, f t = some v.ty := by
-  have mem : some v.ty ∈ vars.map (some ·.ty) := List.mem_map.mpr ⟨v,List.mem_of_getElem? hit,rfl⟩
-  rw [←eq] at mem
-  obtain ⟨_,_,known⟩ := List.mem_map.mp mem
-  exact ⟨_,known⟩
-
 theorem Space.parameter (o : Space (locations q w) w.address store s) (idx : Indexed w) (sig : Signature q w)
     (hit : w.params[i]? = some v) : Carries v.ty s[i]? (store i) := by
-  obtain ⟨_,kind⟩ := carrier_at sig.1 hit
-  have at_ := (o i v (FloatingC.Flow.parameter sig hit)).exact_ (unsigned kind)
-  simpa only [Renderer.Workers.Indexed.parameter idx hit] using at_
+  simpa only [Renderer.Workers.Indexed.parameter idx hit] using o i v (FloatingC.Flow.parameter sig hit)
 
-/-- The physical input contract represents a Boolean as a word.
-    At a C boundary that word has to denote one of the two truth values. -/
+/-- Physical Booleans denote zero or one. Integer words carry the
+    sign- or zero-extended value of their declared C representation. -/
+def Canonical (ty : Ty) (n : UInt64) : Prop :=
+  match ty with
+  | .boolean => CType.boolean.Fits n.toNat
+  | .integer d => intWord (d.storage.rep.decode n) = n
+  | _ => True
+
+theorem number_canonical (kind : FloatingC.Workers.storage ty = some t) : Canonical ty n := by
+  cases ty <;> try contradiction
+  all_goals trivial
+
 structure Inputs [Resources] (rs : List Record) (d : Proc) (s : Slots) : Prop
     extends FrameOccupancy.Composition.Inputs rs d s where
-  truth : ∀ (i : Nat) slot n, d.args[i]? = some slot → slot.ty = .boolean →
-    s[i]? = some (some (.word n)) → CType.boolean.Fits n.toNat
+  canonical : ∀ (i : Nat) slot n, d.args[i]? = some slot →
+    s[i]? = some (some (.word n)) → Canonical slot.ty n
+
+open FrameOccupancy.Composition (Shaped Layout layout)
+
+theorem encodable [Resources] {v : Value} (shape : Shaped rs (layout rs ty) v)
+    (kind : storage ty = some c) :
+    ∃ n, representation v = some n ∧ ((∀ u, v = .word u → Canonical ty u) → (physical c v n).ty = c) := by
+  cases ty <;> try contradiction
+  case word | octet | fp => cases kind; cases shape; exact ⟨_,rfl,fun _ => rfl⟩
+  case boolean =>
+    cases kind
+    cases shape
+    exact ⟨_,rfl,fun canonical => congrArg Number.ty (physical_bool _ (canonical _ rfl))⟩
+  case integer d =>
+    cases kind
+    change Shaped rs (Layout.integer d.storage) v at shape
+    unfold Layout.integer at shape
+    split at shape
+    · rename_i oct
+      rw [beq_iff_eq.mp oct]
+      cases shape
+      exact ⟨_,rfl,fun _ => rfl⟩
+    · cases shape
+      rename_i u
+      refine ⟨_,rfl,fun canonical => congrArg Number.ty (physical_input _ ?_)⟩
+      change intWord (Arithmetic.represent d.storage.rep _) = u
+      rw [←Arithmetic.decode_encode,intWord_nat]
+      exact canonical _ rfl
 
 theorem Space.enter (idx : Indexed w) (sig : Signature q w) (inputs : Inputs rs q.decl args) :
-    ExactSpace (locations q w) w.address (initial w args) (entrySlots q args) := by
+    Space (locations q w) w.address (initial w args) (entrySlots q args) := by
   intro i v hit
   obtain ⟨phys,same,_⟩ := position idx hit
-  refine ⟨(args[w.address v.place]?.join.bind representation).map (·.val),by rw [initial,phys]; rfl,?_⟩
+  refine ⟨args[w.address v.place]?.join.bind (input v.ty),by rw [initial,phys]; rfl,?_⟩
   intro val n live repr
   have arg := supplied live repr
   have inside := (Array.getElem?_eq_some_iff.mp arg).1
@@ -90,33 +107,38 @@ theorem Space.enter (idx : Indexed w) (sig : Signature q w) (inputs : Inputs rs 
   have decl : w.params[i]? = some v := by
     rw [same within,Vive.C.Scalar.Worker.vars,List.getElem?_append_left within] at phys
     exact phys
-  refine ⟨?_,by simp [same within,arg,repr]⟩
-  have known := param_type sig decl slot
-  by_cases flag : q.decl.args[i].ty = .boolean
-  · rw [flag] at shape known
-    cases shape
-    cases repr
-    have fit := inputs.truth _ _ _ slot flag arg
-    have eq : v.ty = .boolean := Option.some.inj known.symm
-    simp [nativeType,eq]
-    rw [if_pos fit]
-  have k : FloatingC.Workers.storage q.decl.args[i].ty = some v.ty := by simpa [storage,flag] using known
-  simpa [nativeType,(numeric k).2] using carrier_type k shape repr
+  refine ⟨?_,by simp [same within,arg,input,repr]⟩
+  obtain ⟨_,enc,kind⟩ := encodable shape (param_type sig decl slot)
+  cases Option.some.inj (repr.symm.trans enc)
+  exact (kind (fun _ val => inputs.canonical _ _ _ slot (val ▸ arg))).symm
+
+theorem shapedAt (here : Arithmetic.AtPhysicalFrame p root notes ⟨q,pc,s⟩)
+    (decl : q.decl.slots[i]? = some slot) (actual : s[i]? = some (some value)) :
+    Shaped p.records (layout p.records slot.ty) value := by
+  obtain ⟨_,_,_,state⟩ := here
+  obtain ⟨lt,got⟩ := Array.getElem?_eq_some_iff.mp actual
+  have stored := (state.slot i).typed value (by rwa [getElem!_pos s i lt])
+  simpa [Typing.Env.ty,Typing.Env.slot,Typing.env,decl] using stored
 
 theorem Space.dense (o : Space (locations q w) w.address store s) (idx : Indexed w)
-    (sig : FloatingC.Workers.Signature q w) (width : s.size = q.decl.slots.length) : Objects w w.address store s := by
+    (sig : FloatingC.Workers.Signature q w) (here : Arithmetic.AtPhysicalFrame p root notes ⟨q,pc,s⟩) :
+    Objects w w.address store s := by
+  have len := width here
   rw [FloatingC.Flow.dense sig] at o
-  rw [FloatingC.Flow.size sig] at width
+  rw [FloatingC.Flow.size sig] at len
   refine ⟨idx.separate,fun _ _ hit => o.allocated hit,?_⟩
   intro i v n slot enc
-  have hit := getElem?_pos w.vars i (width ▸ (Array.getElem?_eq_some_iff.mp slot).1)
+  have hit := getElem?_pos w.vars i (len ▸ (Array.getElem?_eq_some_iff.mp slot).1)
   have row : q.decl.slots.map (FloatingC.Workers.storage ·.ty) = w.vars.map (some ·.ty) := by
     simp [Vive.C.Scalar.Worker.vars,Proc.slots,sig.1,sig.2]
-  obtain ⟨_,known⟩ := carrier_at row hit
-  obtain ⟨typed,plain⟩ := numeric known
-  obtain ⟨_,cell,spec⟩ := (o _ _ hit).exact_ (unsigned typed)
-  obtain ⟨kind,repr⟩ := spec v n slot enc
-  simp only [nativeType,plain,false_and,and_false,↓reduceIte] at kind
+  have inside : i < q.decl.slots.length := (width here) ▸ (Array.getElem?_eq_some_iff.mp slot).1
+  have decl := getElem?_pos q.decl.slots i inside
+  have carrier := congrArg (fun l : List (Option CType) => l[i]?) row
+  simp [List.getElem?_map,hit,decl] at carrier
+  have kind := carrier_type carrier (shapedAt here decl slot) enc
+  obtain ⟨_,cell,spec⟩ := o _ _ hit
+  obtain ⟨_,repr⟩ := spec v n slot enc
+  rw [kind,physical_self] at repr
   exact ⟨_,_,Floating.home hit,cell,kind,repr⟩
 
 end ViveProofs.Renderer.Floating.Flow

@@ -30,13 +30,19 @@ variable {old : Slots} {stack : List Machine.Continuation} {parents : List Saved
 
 abbrev next (u : Vive.C.TranslationUnit) := Vive.C.Floating.Program.step (resolve u.definitions)
 
+theorem local_not_call {site : Vive.C.Floating.WorkerCall} (at_ : Point f.proc f.worker f.pcs pc) :
+    f.worker.fetch (Vive.C.label pc) ≠ some (.call site) := by
+  rcases at_ with ⟨_,_,_,block,rule,_⟩ | ⟨plan,at_⟩
+  · cases rule <;> simp [block,Native.FloatingC.Flow.assignment,Native.FloatingC.Flow.branch]
+    all_goals unfold Vive.C.Floating.importFragment; split <;> simp
+  obtain ⟨_,_,_,block,rule,_⟩ := plan.points _ at_
+  cases rule <;> simp [block,Native.FloatingC.Flow.assignment,Native.FloatingC.Flow.branch]
+
 theorem local_step (at_ : Point f.proc f.worker f.pcs pc) :
     next u host (state f pc store parents) =
       continueWith f.worker parents (Worker.step f.worker host f.worker.address ⟨Vive.C.label pc, store⟩) := by
-  rcases at_ with ⟨_,_,_,block,rule,_⟩ | ⟨plan,at_⟩
-  · cases rule <;> simp [next, state, Vive.C.Floating.Program.step, block, Native.FloatingC.Flow.assignment, Native.FloatingC.Flow.branch]
-  obtain ⟨_,_,_,block,rule,_⟩ := plan.points _ at_
-  cases rule <;> simp [next, state, Vive.C.Floating.Program.step, block, Native.FloatingC.Flow.assignment, Native.FloatingC.Flow.branch]
+  simp only [next,state,Vive.C.Floating.Program.step]
+  split <;> first | rfl | exact (local_not_call at_ ‹_›).elim
 
 theorem local_move (valid : Active img f old pc s store) (held : Stack img f old stack parents n)
     (point : Point f.proc f.worker f.pcs pc) (model : Compatible img host choose) :

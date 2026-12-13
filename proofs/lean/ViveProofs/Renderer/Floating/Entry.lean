@@ -25,9 +25,30 @@ open Reference.FrameOccupancy
 
 variable {i : Nat} {w : Worker} {args : Reference.Slots}
 
+namespace Flow
+
+open Vive.C.Scalar (CType Number converted)
+open Reference (Value)
+
+/-- A logical word may occupy a signed, narrow or Boolean C object.
+    Recode only when converting back recovers all the original bits. -/
+def isWord (v : Value) := v matches .word _
+
+def physical (ty : CType) (v : Value) (n : Number) : Number :=
+  if isWord v ∧ ty ≠ n.ty ∧ intWord (ty.convert n.val) = intWord n.val
+  then converted ty n.val else n
+
+theorem physical_self (v) (n : Number) : physical n.ty v n = n := by
+  simp [physical]
+
+end Flow
+
+def input (ty : Vive.C.Scalar.CType) (v : Reference.Value) : Option Int :=
+  (representation v).map fun n => (Flow.physical ty v n).val
+
 def initial (w : Worker) (args : Reference.Slots) : Store :=
   fun i => w.vars[i]?.map fun var =>
-    ⟨var.ty, (args[i]?.join.bind representation).map (·.val), true⟩
+    ⟨var.ty,args[i]?.join.bind (input var.ty),true⟩
 
 abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.address v.place = i
 
@@ -69,7 +90,7 @@ theorem Objects.enter (ids : Indexed w) (sig : Signature q w) (inputs : Composit
     Objects w w.address (initial w args) (Reference.entrySlots q args) := by
   refine ⟨ids.separate, ?_, ?_⟩
   · intro i v hit
-    refine ⟨⟨v.ty, (args[i]?.join.bind representation).map (·.val), true⟩, ?_, rfl, rfl⟩
+    refine ⟨⟨v.ty,args[i]?.join.bind (input v.ty),true⟩, ?_, rfl, rfl⟩
     rw [initial, ids i v hit, hit]; rfl
   · intro i v n held encoded
     have arg := supplied held encoded
@@ -83,6 +104,6 @@ theorem Objects.enter (ids : Indexed w) (sig : Signature q w) (inputs : Composit
     cases Option.some.inj found
     have same := carrier_type kind typed encoded
     refine ⟨var.place, ⟨var.ty, some n.val, true⟩, home decl, ?_, same, rfl⟩
-    simp [initial, ids i var decl, decl, arg, encoded]
+    simp [initial,ids i var decl,decl,arg,input,encoded,same,Flow.physical_self]
 
 end ViveProofs.Renderer.Floating

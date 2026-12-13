@@ -88,9 +88,6 @@ def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
     Option (PLift (Rule proc site w pcs i b)) :=
   let vars := frame.vars
   letI := frame.targets.present
-  letI := vars.hasType
-  letI := vars.argType
-  letI := vars.rightType
   match i,b with
   | .step (.divmod q r x y) yes no,b =>
     if h : Division.Certifies frame.plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
@@ -101,12 +98,13 @@ def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
   | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
     if op.fn.checked then
       let c ← ScalarC.certify? vars.homes op x y dst (C.label yes) (C.label no) (some f)
-      if h : Types w op dst x y ∧ (yes ∈ pcs ∨ f.next ≠ C.label yes) ∧ no ∈ pcs then
-        return ⟨Rule.integer h.1 (vars.homes_eq ▸ c) h.2.1 h.2.2⟩
+      if h : TypesAt vars.val op dst x y ∧ (yes ∈ pcs ∨ f.next ≠ C.label yes) ∧ no ∈ pcs then
+        return ⟨Rule.integer (by simpa only [vars.property] using h.1) (vars.homes_eq ▸ c) h.2.1 h.2.2⟩
       else none
     else
       let c ← Plain.certify? vars.homes op x y dst (C.label yes) (some f)
-      if h : PlainTypes w op dst x y ∧ yes ∈ pcs then return ⟨Rule.plainInteger h.1 (vars.homes_eq ▸ c) h.2⟩
+      if h : PlainTypesAt vars.val op dst x y ∧ yes ∈ pcs then
+        return ⟨Rule.plainInteger (by simpa only [vars.property] using h.1) (vars.homes_eq ▸ c) h.2⟩
       else none
   | .step (.scalar _ (.copy _)) yes no,b => checkCopy vars pcs .duplicate b yes no
   | .step (.move ..) yes no,b => checkCopy vars pcs .move b yes no

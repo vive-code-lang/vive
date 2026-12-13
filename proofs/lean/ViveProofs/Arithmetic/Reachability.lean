@@ -24,11 +24,11 @@ theorem IntegerFrame.weaken (holds : IntegerFrame g held slots) (fit : Typing.Fi
   obtain ⟨rep, valid⟩ := holds.2 i d bound ty
   exact ⟨rep, fun live => valid (holds_of_fits fit live)⟩
 
-private theorem refusal_checked (refusal : meaning op a b = none) : op.fn.checked := by
+theorem refusal_checked (refusal : meaning op a b = none) : op.fn.checked := by
   obtain ⟨fn, src, d⟩ := op
   cases fn <;> first | rfl | contradiction
 
-private theorem refuses_integer (refusal : meaning op a b = none) :
+theorem refuses_integer (refusal : meaning op a b = none) :
     Typing.refuses g pc s (.scalar dst (.integer op lhs rhs)) := by
   have checked := refusal_checked refusal
   obtain ⟨f, vacancy⟩ := s

@@ -31,31 +31,31 @@ def Expected (p : Checked) (q : CheckedProc) (arity : Nat) (policy : RunPolicy) 
   if admit then ∃ v, WorkerResult p q arity policy env m xs state v final ∧ out = reports caller dst v
   else out = .returned false caller ∧ state = final
 
-theorem equation (c : Public p name u) :
+theorem equation (legal : Legal c xs) :
     run c ctrl env platform xs dst caller state out final ↔
       if c.adapter.permits ctrl then Completed c env platform xs dst caller state out final
       else out = .returned false caller ∧ state = final := by
   simp only [run,publicCall,c.parsed,Vive.C.Floating.Hosted.invoke,c.image.resolved,Vive.C.Scalar.Adapter.start,
-    if_pos c.called,c.checks,Vive.C.Scalar.admitted,prepared]
+    if_pos c.called,c.checks,Vive.C.Scalar.admitted,prepared c legal]
   rfl
 
 theorem public_iff (legal : Legal c xs) (ready : Ready c dst caller) (model : Compatible c.image platform) :
     run c ctrl env platform xs dst caller state out final ↔
       Expected p c.image.proc c.arity policy env m xs dst caller (c.adapter.permits ctrl) state out final := by
-  rw [equation,Expected]
+  rw [equation legal,Expected]
   split
   · exact completed_iff legal ready model
   · rfl
 
 theorem rejected (c : Public p name u) (h : ¬c.adapter.permits ctrl) :
     run c ctrl env platform xs dst caller state out final ↔ out = .returned false caller ∧ state = final := by
-  rw [equation,if_neg h]
+  simp only [run,publicCall,c.parsed,Vive.C.Floating.Hosted.invoke,if_neg h]
 
 theorem admitted (legal : Legal c xs) (ready : Ready c dst caller) (model : Compatible c.image platform)
     (h : c.adapter.permits ctrl) :
     run c ctrl env platform xs dst caller state out final ↔
       ∃ v, WorkerResult p c.image.proc c.arity policy env m xs state v final ∧ out = reports caller dst v := by
-  rw [equation,if_pos h]
+  rw [equation legal,if_pos h]
   exact completed_iff legal ready model
 
 theorem refusal (legal : Legal c xs) (ready : Ready c dst caller) (model : Compatible c.image platform)

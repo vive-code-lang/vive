@@ -65,7 +65,7 @@ theorem entering (fetch : b.Source) (valid : b.Valid claims) (args : CallInputs 
     cases Option.some.inj (var.symm.trans param)
     rw [same input, entered, if_pos input, incoming fetch path pos args before, arguments,
       entered_slot pos (before.inside path.from_), ← path.valid.1]
-    exact Wiring.ordinary path (wiringKinds b) (wired b fetch before)
+    exact (wired b fetch before).cells i _ path.from_
   · have local_ : ¬b.callee.worker.address v.place < b.callee.worker.params.length := fun lt => input (prefix_ lt ▸ lt)
     refine ⟨none,by simp [entered,Vive.C.Scalar.Worker.storage,local_,phys],?_⟩
     intro val n held encoded

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Ambient.Leaves.Execution
-import ViveProofs.Renderer.Floating.Group.Cells
+import ViveProofs.Renderer.Floating.Group.Routes
 
 /-!
 # Positional types and exit roles at a parsed numeric boundary

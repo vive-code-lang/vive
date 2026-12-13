@@ -20,7 +20,7 @@ open Vive.Core.Reference.FrameOccupancy.Composition (Inputs)
 open Vive.Core.Native.FloatingC.Ambient (Leaf)
 open Vive.C.Floating.Ambient (Handler storage)
 open Vive.C.Scalar (Store)
-open Group (Carries)
+open Flow (Carries)
 
 private def Present (s : Nat → Option (Option Value)) (ps : List Port) :=
   ∀ (i : Nat) p, ps[i]? = some p → ∃ w, w.toNat < 2^p.width ∧ s i = some (some (box p w))
@@ -111,7 +111,7 @@ theorem ready [Resources] (entry : Vive.Core.Reference.FrameOccupancy.Compositio
     cases Option.some.inj (other.symm.trans vv)
     obtain ⟨_,rfl⟩ := contents _ _ val (representation_box bound)
     rw [Nat.zero_add]
-    exact ⟨true,cell⟩
+    exact ⟨true,by simpa [Flow.physical] using cell⟩
   · intro j p pp
     have role : (ports c.handler)[c.handler.inputs.length+j]? = some p := by
       rw [List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]; exact pp

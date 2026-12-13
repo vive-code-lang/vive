@@ -93,11 +93,11 @@ def parseWorkerAs (decls : Declarations V) (readBlock : TokenReader B)
   readFunction decls (labelled (fun _ => readBlock)) text expand lex
 
 /-- Parse the complete definition, including its signature, prologue
-    and labels. The ordinary scalar profile has one fallthrough-free
-    function with uniquely named variables and control labels. -/
+    and unique labels. Every block ends in a transfer. Read any
+    unreachable unlabelled block, such as a trailing refusal, in full. -/
 def parseWorkerWith (readBlock : TokenReader B) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  parseWorkerAs scalarDecls readBlock text expand
+  readFunction scalarDecls (labelled (fun _ => readBlock) true) text expand
 
 private def physical (text : String) (expand : Tokens → Tokens) :=
   readFunction scalarDecls physicalBody text expand

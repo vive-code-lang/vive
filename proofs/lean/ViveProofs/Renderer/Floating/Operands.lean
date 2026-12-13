@@ -31,6 +31,7 @@ variable {get : Lookup} {w : UInt64} {bits : Raw p}
 /-- The C object type and stored unsigned representation. -/
 def representation : Reference.Value → Option Number
   | .word n => some ⟨.u64, n.toNat⟩
+  | .octet b => some ⟨.fixed IntDomain.octet.rep, b.toNat⟩
   | .fp p bits => some ⟨carrier p, bits.toNat⟩
   | _ => none
 
@@ -48,6 +49,7 @@ theorem fits_carrier (p : Precision) {n : Nat} (lt : n < 2 ^ p.width) : (carrier
 theorem representation_fits (h : representation v = some n) : n.ty.Fits n.val := by
   cases v <;> try contradiction
   case word w => cases h; exact fits_carrier .binary64 w.toNat_lt
+  case octet b => cases h; exact unsigned_fits _ rfl b.toNat_lt
   case fp p bits => cases h; exact fits_carrier p bits.isLt
 
 theorem read_bits (eval : Eval get e (carrier p) bits.toNat) : readBits get p e = some bits := by

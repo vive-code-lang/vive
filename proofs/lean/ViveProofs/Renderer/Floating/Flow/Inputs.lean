@@ -16,7 +16,7 @@ namespace ViveProofs.Renderer.Floating.Flow
 
 open Vive.Core Reference Native
 open Vive.Compiler.RenderedFloating (SameParameters key)
-open FrameOccupancy.Composition (Shaped layout)
+open FrameOccupancy.Composition (Shaped Layout layout)
 open Native.FloatingC.Flow (storage Signature)
 
 theorem columns (h : SameParameters a b) : a.args.length = b.args.length := by
@@ -32,7 +32,12 @@ theorem counterpart {i : Nat} (pin : SameParameters a b) (slot : b.args[i]? = so
 theorem numerical [Resources] (kind : storage ty = some carrier)
     (h : Shaped old (layout old ty) v) : Shaped target (layout target ty) v := by
   cases ty <;> try contradiction
-  all_goals cases h <;> constructor
+  case integer d =>
+    change Shaped old (Layout.integer d.storage) v at h
+    change Shaped target (Layout.integer d.storage) v
+    unfold Layout.integer at *
+    split at h <;> rename_i test <;> simp [test] <;> cases h <;> constructor
+  all_goals cases h; constructor
 
 theorem Inputs.transfer [Resources] (sig : Signature q w) (pin : SameParameters d q.decl)
     (entry : Inputs rs d args) : Inputs target q.decl args := by
@@ -49,8 +54,9 @@ theorem Inputs.transfer [Resources] (sig : Signature q w) (pin : SameParameters 
     rw [ty] at sh
     have var := getElem?_pos w.params i ((arity sig) ▸ (List.getElem?_eq_some_iff.mp pos).1)
     exact ⟨v,read,numerical (param_type sig var pos) sh⟩
-  · intro i slot n pos flag read
+  · intro i slot n pos read
     obtain ⟨x,old,ty,_⟩ := counterpart pin pos
-    exact entry.truth _ _ _ old (ty.trans flag) read
+    rw [←ty]
+    exact entry.canonical _ _ _ old read
 
 end ViveProofs.Renderer.Floating.Flow

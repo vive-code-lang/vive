@@ -63,12 +63,17 @@ theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.a
     exact (List.getElem?_eq_some_iff.mp c.signature.last).1
   have param := getElem?_pos c.image.root.worker.params c.arity inside
   obtain ⟨bits,value,rep⟩ := here.parameter param
-  obtain ⟨ty,holds⟩ := rep x.value _ (Option.join_eq_some.mp slot) x.rep
-  obtain ⟨decl,plain⟩ := Renderer.Floating.Flow.numeric c.carrier
-  have eq := Option.some.inj ((Renderer.Floating.Group.declared param c.signature.last).symm.trans decl)
-  rw [←eq] at plain
-  simp [Renderer.Floating.Flow.nativeType,plain] at ty
-  exact ⟨_,value,ty,holds⟩
+  have actual := Option.join_eq_some.mp slot
+  obtain ⟨_,holds⟩ := rep x.value _ actual x.rep
+  have decl : c.image.proc.decl.slots[c.arity]? = some c.result := by
+    rw [Proc.slots,List.getElem?_append_left (List.getElem?_eq_some_iff.mp c.signature.last).1]
+    exact c.signature.last
+  obtain ⟨y,kind,equal,_⟩ := represented (Renderer.Floating.Flow.shapedAt here.physical decl actual) c.carrier
+  have ty := Renderer.Floating.Group.declared param c.signature.last
+  rw [←kind,Datum.value_inj y x equal,x.mixedKind] at ty
+  have same := (Option.some.inj ty).symm
+  simp [same,Renderer.Floating.Flow.physical] at holds
+  exact ⟨_,value,same,holds⟩
 
 theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)
     (slot : out[c.arity]! = some x.value) (carrier : x.carrier = c.adapter.call.result) :

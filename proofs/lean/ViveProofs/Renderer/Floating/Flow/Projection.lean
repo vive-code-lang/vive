@@ -9,7 +9,7 @@ open Vive.Core Native Reference
 open WordDemand (Mask narrow project stored)
 open Native.FloatingC.Flow (Places homes locations)
 open Native.ScalarC.Low (mask)
-open Native.FloatingC.Flow.Projection (wide Plan)
+open Native.FloatingC.Flow.Projection (Plan)
 open Vive.C.Scalar (Variable Address Store CType Number)
 open Renderer.Workers (WordVal)
 
@@ -28,9 +28,10 @@ theorem encoded_full (h : narrow m i = false) : encoded m i v = representation v
 
 def Cells (q : CheckedProc) (vs : Places) (addr : Address) (store : Store) (s : Slots) :=
   ∀ i v, vs i = some v → ∃ bits, store (addr v.place) = some ⟨v.ty,bits,true⟩ ∧
-    ∀ x n, s[i]? = some (some x) → encoded (mask q vs) i x = some n → v.ty = nativeType v.ty x n ∧ bits = some n.val
+    ∀ x n, s[i]? = some (some x) → encoded (mask q vs) i x = some n →
+      v.ty = (physical v.ty x n).ty ∧ bits = some (physical v.ty x n).val
 
-theorem ExactSpace.cells (h : ExactSpace vs addr store s) : Cells q vs addr store s := by
+theorem Space.cells (h : Space vs addr store s) : Cells q vs addr store s := by
   intro i v hit
   obtain ⟨z,at_,all⟩ := h i v hit
   refine ⟨z,at_,?_⟩
@@ -40,10 +41,13 @@ theorem ExactSpace.cells (h : ExactSpace vs addr store s) : Cells q vs addr stor
     exact all x n has eq
   unfold encoded at eq
   split at eq
-  · have ty := (all _ _ has rfl).1
-    rw [ScalarC.Low.mask_type low hit] at ty
-    change CType.u32 = CType.u64 at ty
-    contradiction
+  · rename_i raw
+    obtain ⟨kind,bits⟩ := all _ _ has rfl
+    have ty : v.ty = ScalarC.Low.ty (mask q vs) i := by simp [ScalarC.Low.ty,low,ScalarC.Low.mask_type low hit]
+    have val := physical_value (n:=(⟨.u64,raw.toNat⟩:Number)) (word_range _) kind
+    rw [val,ty,Low.convert] at bits
+    cases eq
+    simp [ty,physical,bits]
   exact all x n has eq
 
 theorem Cells.parameter (h : Cells q (locations q w) w.address store s)
@@ -71,10 +75,7 @@ theorem Cells.put (h : Cells q vs addr store s) (apart : Separate (homes vs) add
     simp [Array.set!_eq_setIfInBounds,hi] at hval
     cases hval
     cases eq
-    refine ⟨?_,rfl⟩
-    rw [type_]
-    unfold ScalarC.Low.ty
-    split <;> rfl
+    simp [type_,physical]
   have diff := apart _ _ _ (home hit) (home at_) eq
   simpa [Renderer.Workers.writeVar,Vive.C.Scalar.put,diff,Ne.symm diff,Array.set!_eq_setIfInBounds,
     Array.getElem?_setIfInBounds_ne eq] using h j v at_
@@ -83,8 +84,8 @@ structure Active (q : CheckedProc) (w : Vive.C.Floating.Worker) (pcs : List Nat)
   original : ¬Plan q w pcs → Space (locations q w) w.address store s
   low : Plan q w pcs → (∃ start, Vive.Analysis.Visit (RawStep q {}) start pc s) ∧ Cells q (locations q w) w.address store s
 
-theorem Active.start (full : ExactSpace (locations q w) w.address store s) : Active q w pcs 0 s store :=
-  ⟨fun _ i v hit => (full i v hit).local_,fun _ => ⟨⟨s,.entry⟩,full.cells⟩⟩
+theorem Active.start (full : Space (locations q w) w.address store s) : Active q w pcs 0 s store :=
+  ⟨fun _ => full,fun _ => ⟨⟨s,.entry⟩,full.cells⟩⟩
 
 theorem Active.pure (no : ¬Plan q w pcs) (full : Space (locations q w) w.address store s) : Active q w pcs pc s store :=
   ⟨fun _ => full,fun h => (no h).elim⟩

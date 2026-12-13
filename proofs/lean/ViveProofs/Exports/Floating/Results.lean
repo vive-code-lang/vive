@@ -54,11 +54,11 @@ theorem corresponds (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Rea
   intro ok out
   constructor
   · rintro ⟨k, ret⟩
-    obtain ⟨v, success, stored, ran⟩ := (exact_iff admit ready (pair k)).mp ret
+    obtain ⟨v, success, stored, ran⟩ := (exact_iff admit ready h.target (pair k)).mp ret
     exact ⟨v, ⟨success, stored⟩, (finished_iff h).mpr ⟨k, ran⟩⟩
   · rintro ⟨v, ⟨status, final⟩, source⟩
     obtain ⟨k, ran⟩ := (finished_iff h).mp source
-    exact ⟨k, (exact_iff admit ready (pair k)).mpr ⟨v, status, final, ran⟩⟩
+    exact ⟨k, (exact_iff admit ready h.target (pair k)).mpr ⟨v, status, final, ran⟩⟩
 
 theorem reference_iff (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller) :
     Corresponds c policy mem ctrl canonical xs dst caller :=

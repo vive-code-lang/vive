@@ -39,11 +39,15 @@ def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
 
 def transfer (take : Bool) (i j : Nat) : Op := if take then .move i j else .scalar j (.copy i)
 
-/-- A bit transfer between full-width integer carriers. -/
-def bitTransfer (sign : Bool) (src dst : Nat) : Op :=
-  .scalar dst (.integer ⟨.bits,⟨!sign,.u64⟩,IntDomain.full ⟨sign,.u64⟩⟩ (.reg src) (.lit 0))
-
-def bitCast (x y : Variable) := Expr.cast y.ty (.cast x.ty (.load (.outer x.place)))
+private def integerFragment (b : Block) : Option {f // C.Floating.importFragment f = b} :=
+  match b with
+  | .control none next => some ⟨⟨[],[],next⟩,rfl⟩
+  | .control (some (test,fail)) next => some ⟨⟨[],[.branch test fail],next⟩,rfl⟩
+  | .transfer ⟨none,obj,.integer rhs,next⟩ => some ⟨⟨[],[.assign (.outer obj) rhs],next⟩,rfl⟩
+  | .transfer ⟨some (test,fail),obj,.integer rhs,next⟩ =>
+    some ⟨⟨[],[.branch test fail,.assign (.outer obj) rhs],next⟩,rfl⟩
+  | .compound f => if eq : C.Floating.importFragment f = .compound f then some ⟨f,eq⟩ else none
+  | _ => none
 
 abbrev Full (v : Option Variable) := ∀ x ∈ v.toList, x.ty = Vive.C.Scalar.CType.u64
 
@@ -74,9 +78,12 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
   | drop : Rule proc vars (.step (.drop i) yes no) (.control none (C.label yes))
   | copy (take : Bool) (src : vars i = some x) (dst : vars j = some y) (carrier : y.ty = x.ty) :
       Rule proc vars (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
-  | bits (sign : Bool) (src : vars i = some x) (dst : vars j = some y)
-      (source : x.ty = .fixed ⟨!sign,.u64⟩) (target : y.ty = .fixed ⟨sign,.u64⟩) :
-      Rule proc vars (.step (bitTransfer sign i j) yes no) (assignment y (bitCast x y) yes)
+  | integer (types : ScalarC.Workers.TypesAt vars op dst x y)
+      (cert : ScalarC.Certificate (rawHomes vars) op x y dst (C.label yes) (C.label no) (some f)) :
+      Rule proc vars (.step (.scalar dst (.integer op x y)) yes no) (C.Floating.importFragment f)
+  | plainInteger (types : ScalarC.Workers.PlainTypesAt vars op dst x y)
+      (cert : ScalarC.Plain.Certificate (rawHomes vars) op x y dst (C.label yes) (some f)) :
+      Rule proc vars (.step (.scalar dst (.integer op x y)) yes no) (C.Floating.importFragment f)
   | reflexive : Rule proc vars (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
   | test (left : (homes vars).arg x = some a) (right : (homes vars).arg y = some b) :
       Rule proc vars (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
@@ -129,18 +136,14 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     if h : Block.control none (C.label y) = b then return ⟨h ▸ Rule.drop⟩ else none
   | .step (.move i j) y z, b => copy? vars true i j y z b
   | .step (.scalar j (.copy i)) y z, b => copy? vars false i j y z b
-  | .step (.scalar j (.integer ⟨.bits,src,dst⟩ (.reg i) (.lit z))) y n, b => do
-    let ⟨v,input⟩ ← (vars i).attach
-    let ⟨u,output⟩ ← (vars j).attach
-    let sign := dst.rep.signed
-    let from_ := IntRep.mk (!sign) .u64
-    let to_ := IntRep.mk sign .u64
-    if h : src = from_ ∧ dst = IntDomain.full to_ ∧ z = 0 ∧
-        v.ty = .fixed from_ ∧ u.ty = .fixed to_ ∧ assignment u (bitCast v u) y = b then
-      return ⟨by
-        obtain ⟨a,d,rfl,l,r,t⟩ := h
-        rw [a,d,←t]
-        exact Rule.bits sign input output l r⟩
+  | .step (.scalar dst (.integer op x y)) yes no,b => do
+    let ⟨f,mixed⟩ ← integerFragment b
+    if op.fn.checked then
+      let cert ← ScalarC.certify? (rawHomes vars) op x y dst (C.label yes) (C.label no) (some f)
+      if types : ScalarC.Workers.TypesAt vars op dst x y then return ⟨mixed ▸ Rule.integer types cert⟩
+    else
+      let cert ← ScalarC.Plain.certify? (rawHomes vars) op x y dst (C.label yes) (some f)
+      if types : ScalarC.Workers.PlainTypesAt vars op dst x y then return ⟨mixed ▸ Rule.plainInteger types cert⟩
     none
   | .step (.cmp op x y) a z, b => do
     if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
@@ -180,8 +183,25 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     else none
   | _, _ => none
 
+/-- A specialization can erase the last C jump to a refusal when the
+    destination admits the whole source representation. -/
+abbrev Widens (op : IntOp) :=
+  (op.fn matches .cast) ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
+
+def canRefuse : Op → Bool
+  | .scalar _ (.integer op ..) => op.fn.checked && !decide (Widens op)
+  | op => op.canTakeFailure
+
+def Closed (pcs : List Nat) : Instr → Prop
+  | .jump j => j ∈ pcs
+  | .step op y n => y ∈ pcs ∧ (canRefuse op → n ∈ pcs)
+  | _ => True
+
+instance [DecidablePred (· ∈ pcs)] (i : Instr) : Decidable (Closed pcs i) := by
+  cases i <;> unfold Closed <;> infer_instance
+
 abbrev BlockAt (q : CheckedProc) (w : Worker) (pcs : List Nat) (rule : Instr → Block → Prop) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ rule i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ rule i b ∧ Closed pcs i
 
 private def checkBlock (q : CheckedProc) {w : Worker} (targets : ScalarC.Workers.Targets w pcs)
     (check : (i : Instr) → (b : Block) → Option (PLift (rule i b))) (pc : Nat) :
@@ -191,7 +211,7 @@ private def checkBlock (q : CheckedProc) {w : Worker} (targets : ScalarC.Workers
     let ⟨i,ins⟩ ← (q.code[pc]?).attach
     let ⟨b,body⟩ ← targets.blocks.read (C.label pc)
     let matched ← check i b
-    if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i,b,ins,body,matched.down,h⟩ else none
+    if h : Closed pcs i then return ⟨i,b,ins,body,matched.down,h⟩ else none
 
 abbrev ExactPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   BlockAt q w pcs (Rule q (locations q w))
@@ -200,18 +220,18 @@ namespace Projection
 
 open ScalarC.Low (mask)
 
-def wide (m : WordDemand.Mask) (vars : Places) :=
+def reduced (m : WordDemand.Mask) (vars : Places) :=
   let h := homes vars
-  { h with widen := fun i => WordDemand.narrow m i || h.widen i }
+  { h with widen := fun i => !WordDemand.narrow m i && h.widen i }
 
 abbrev ExprMatches (m : WordDemand.Mask) (vars : Places) (dst : Nat) (f : Formula) (e : Expr) :=
-  f.targetAt (wide m vars) = some e ∨ f.mask32At (homes vars) = some e ∨
-    WordDemand.narrow m dst ∧ ScalarC.Low.reducedAt (homes vars) f = some e
+  f.targetAt (homes vars) = some e ∨ f.mask32At (reduced m vars) = some e ∨
+    WordDemand.narrow m dst ∧ ScalarC.Low.reducedAt (reduced m vars) f = some e
 
 inductive Rule (m : WordDemand.Mask) (vars : Places) : Instr → Block → Prop where
   | ret : Rule m vars (.ret ok) (.ret ok)
   | jump : Rule m vars (.jump j) (.control none (C.label j))
-  | test (left : (wide m vars).arg a = some x) (right : (wide m vars).arg b = some y) :
+  | test (left : (homes vars).arg a = some x) (right : (homes vars).arg b = some y) :
       Rule m vars (.step (.cmp cmp a b) yes no) (branch cmp x y yes no)
   | write {f : Formula} (place : vars dst = some x) (kind : x.ty = ScalarC.Low.ty m dst)
       (expr : ExprMatches m vars dst f e) : Rule m vars (.step (f.source dst) yes no) (assignment x e yes)
@@ -221,8 +241,8 @@ def check (m : WordDemand.Mask) (vars : Places) (i : Instr) (b : Block) : Option
   | .ret ok => if eq : Block.ret ok = b then some ⟨eq ▸ .ret⟩ else none
   | .jump j => if eq : Block.control none (C.label j) = b then some ⟨eq ▸ .jump⟩ else none
   | .step (.cmp cmp a d) yes no => do
-    let ⟨x,h⟩ ← ((wide m vars).arg a).attach
-    let ⟨y,j⟩ ← ((wide m vars).arg d).attach
+    let ⟨x,h⟩ ← ((homes vars).arg a).attach
+    let ⟨y,j⟩ ← ((homes vars).arg d).attach
     if eq : branch cmp x y yes no = b then return ⟨eq ▸ Rule.test h j⟩
     none
   | .step op yes no => write op yes no
@@ -323,7 +343,10 @@ theorem Body.points (h : Body q w) (i : Nat) (pc : i ∈ h.pcs) : Point q w h.pc
   (h.sites i pc).resolve_right (fun x => Bool.false_ne_true x.1)
 
 def certify (q : CheckedProc) (w : Worker) (openCalls := false) : Result (Body q w openCalls) := do
-  let pcs := (← q.reachable).map Prod.snd
+  -- A dense worker needs no label parsing. Both paths check the
+  -- actual block at each proposed PC and close every feasible edge.
+  let pcs := if q.code.size = w.blocks.length then List.range q.code.size
+    else w.blocks.filterMap fun (name,_) => (name.drop 1).toNat?
   if h : Shape q w openCalls ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     if w.locals.any (·.ty == .u32) then
       if let some proj := Projection.read q w pcs then

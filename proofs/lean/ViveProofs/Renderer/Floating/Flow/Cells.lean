@@ -10,7 +10,7 @@ open Vive.Core Native Reference
 open WordDemand (Mask narrow project stored)
 open Native.FloatingC.Flow (Places homes locations)
 open Native.ScalarC.Low (mask)
-open Native.FloatingC.Flow.Projection (wide Plan ExprMatches)
+open Native.FloatingC.Flow.Projection (reduced Plan ExprMatches)
 open Vive.C.Scalar (Variable Address Store CType Number Expr State)
 open Renderer.Workers (WordVal word_cast)
 open ScalarC.Workers (Formula)
@@ -19,8 +19,8 @@ variable {f : Formula}
 
 private theorem load (h : Cells q vs addr store s) (hit : vs i = some v)
     (got : readArg (project (mask q vs) s) (.reg i) = .ok n) :
-    (v.ty ≠ .boolean → v.ty = ScalarC.Low.ty (mask q vs) i) ∧
-      Eval (lookup addr store) (.load (.outer v.place)) v.ty n.toNat := by
+    ∃ z, Eval (lookup addr store) (.load (.outer v.place)) v.ty z ∧
+      intWord z = intWord n.toNat ∧ (v.ty = .u64 ∨ narrow (mask q vs) i → z = n.toNat) := by
   obtain ⟨x,read,rfl⟩ := Low.original got
   have cell : s[i]? = some (some (.word x)) := by
     obtain ⟨v,hit,done⟩ := Result.bind_ok read
@@ -29,39 +29,47 @@ private theorem load (h : Cells q vs addr store s) (hit : vs i = some v)
     exact Workers.live_cell hit
   obtain ⟨_,at_,repr⟩ := h _ _ hit
   obtain ⟨ty,bits⟩ := repr _ _ cell rfl
-  refine ⟨fun non => by simpa [nativeType,non] using ty,?_⟩
   rw [bits] at at_
-  simp [Eval,Expr.eval,lookup,State.lookup,State.enter,at_,WordDemand.operand]
+  let n : Number := ⟨ScalarC.Low.ty (mask q vs) i, (stored (mask q vs) i x).toNat⟩
+  refine ⟨_,?_,physical_bits v.ty (.word x) n,?_⟩
+  · simp [Eval,Expr.eval,lookup,State.lookup,State.enter,at_,n]
+  intro val
+  rw [physical_value (Low.fits (mask q vs) i _) ty]
+  rcases val with ok | low
+  · rw [ok]; exact word_cast _
+  · rw [ScalarC.Low.mask_type low hit]
+    change CType.u32.convert (stored (mask q vs) i x).toNat = _
+    simpa [ScalarC.Low.ty, low, WordDemand.operand] using convert_id (Low.fits (mask q vs) i x)
 
-theorem amount (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
-    (got : readArg (project (mask q vs) s) x = .ok n) : Words.Narrow.Amount (lookup addr store) e n := by
-  cases x with
-  | lit => cases Option.some.inj hit; cases got; exact ⟨.u64,eval_literal (word_range _)⟩
-  | reg i =>
-    cases v : vs i <;> simp [ScalarC.Homes.arg,homes,v] at hit
-    subst e
-    split
-    · exact ⟨_,eval_cast_eq (load h v got).2 (word_range _)⟩
-    · exact ⟨_,(load h v got).2⟩
-
-theorem widen (h : Cells q vs addr store s) (hit : (wide (mask q vs) vs).arg x = some e)
+theorem widen (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
     (got : readArg (project (mask q vs) s) x = .ok n) : WordVal (lookup addr store) e n := by
   cases x with
   | lit => cases Option.some.inj hit; cases got; exact eval_literal (word_range _)
   | reg i =>
-    cases v : vs i <;> simp [ScalarC.Homes.arg,wide,homes,v] at hit
+    cases v : vs i <;> simp [ScalarC.Homes.arg,homes,v] at hit
     subst e
-    obtain ⟨kind,val⟩ := load h v got
+    obtain ⟨z,read,bits,eq⟩ := load h v got
     split
-    · exact eval_cast_eq val (word_range _)
-    rename_i no
-    simp only [not_or] at no
-    simpa [kind no.2.2,ScalarC.Low.ty,no.1] using val
+    · rename_i yes
+      rwa [yes,eq (.inl yes)] at read
+    · exact cast_bits (r:=⟨false,.u64⟩) read bits (word_range _)
+
+theorem amount (h : Cells q vs addr store s) (hit : (reduced (mask q vs) vs).arg x = some e)
+    (got : readArg (project (mask q vs) s) x = .ok n) : Words.Narrow.Amount (lookup addr store) e n := by
+  cases x with
+  | lit => cases Option.some.inj hit; cases got; exact ⟨.u64,eval_literal (word_range _)⟩
+  | reg i =>
+    cases lo : narrow (mask q vs) i
+    · exact ⟨.u64,widen h (by simpa [ScalarC.Homes.arg,reduced,lo] using hit) got⟩
+    cases v : vs i <;> simp [ScalarC.Homes.arg,reduced,homes,lo,v] at hit
+    subst e
+    obtain ⟨z,read,_,eq⟩ := load h v got
+    exact ⟨_,(eq (.inr lo)) ▸ read⟩
 
 theorem compute (h : Cells q vs addr store s) (expr : ExprMatches (mask q vs) vs dst f e)
     (got : Words.value (project (mask q vs) s) f = .ok n) :
     ∃ ty x, Eval (lookup addr store) e ty x ∧ (ScalarC.Low.ty (mask q vs) dst).convert x = (stored (mask q vs) dst n).toNat := by
-  have raw : Words.Narrow.Operands (homes vs) (lookup addr store) (project (mask q vs) s) f := fun _ _ {_ _} => h.amount
+  have raw : Words.Narrow.Operands (reduced (mask q vs) vs) (lookup addr store) (project (mask q vs) s) f := fun _ _ {_ _} => h.amount
   rcases expr with orig | mask_ | ⟨low,reduced⟩
   · obtain ⟨t,eval⟩ := Words.formula_eval_of (fun _ _ {_ _} => h.widen) orig got
     exact ⟨t,_,eval,Low.convert ..⟩
@@ -87,7 +95,7 @@ theorem write (h : Cells q vs addr store s) (apart : Separate (homes vs) addr ds
   simp [State.enter,at_,conv]
 
 theorem branch (h : Cells q vs addr store s)
-    (lhs : (wide (mask q vs) vs).arg x = some a) (rhs : (wide (mask q vs) vs).arg y = some b)
+    (lhs : (homes vs).arg x = some a) (rhs : (homes vs).arg y = some b)
     (left : readArg (project (mask q vs) s) x = .ok u) (right : readArg (project (mask q vs) s) y = .ok v)
     (site : w.fetch label = some (FloatingC.Flow.branch cmp a b yes no)) :
     w.step host addr ⟨label,store⟩ = .running ⟨Vive.C.label (if cmp.eval u v then yes else no),store⟩ := by

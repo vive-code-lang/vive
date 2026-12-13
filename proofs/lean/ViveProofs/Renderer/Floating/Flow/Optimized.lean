@@ -35,12 +35,13 @@ abbrev Arguments (c : Chain p l root) := FrameOccupancy.Composition.Inputs p.rec
 theorem Arguments.target (valid : Arguments c args) : Flow.Arguments c.steps.image args := by
   have entry : Flow.Inputs p.records c.steps.original.decl args := by
     refine ⟨valid,?_⟩
-    intro i slot n hit flag _
+    intro i slot n hit _
     obtain ⟨_,decl,ty,_⟩ := counterpart c.parameters.symm hit
     have eq := congrArg (fun xs : List (Option Vive.C.Scalar.CType) => xs[i]?) c.steps.image.body.signature.1
-    simp [List.getElem?_map,decl,ty,flag,Native.FloatingC.Workers.storage] at eq
-    obtain ⟨_,_,bad⟩ := Option.map_eq_some.mp eq.symm
-    contradiction
+    simp only [List.getElem?_map,decl,Option.map_some,ty] at eq
+    obtain ⟨_,_,carrier⟩ := Option.map_eq_some.mp eq.symm
+    rw [←ty]
+    exact number_canonical carrier.symm
   exact entry.transfer c.steps.image.body.shape.1 c.parameters
 
 theorem observation {i : Nat} (inside : i < count)

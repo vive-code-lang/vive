@@ -155,6 +155,23 @@ run_cmd do
     throwError "accepted an altered Boolean comparison result"
   IO.println "Certified a strict comparison with a Boolean operand, private call and word result."
 
+run_cmd do
+  let files ← Vive.Source.load "../../core/tests/integration/ieee_bits/float_int_issuer.vive"
+  let name := "f64_as_Count"
+  let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files name)
+  let unit := c.issued.artifact.unit
+  let altered := {unit with definitions := unit.definitions.map (·.replace " > UINT64_C(7)" " > UINT64_C(8)")}
+  if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
+    throwError "accepted a float conversion outside the declared integer range"
+  let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
+    "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n"
+  for root in ["scaled", "roundtrip"] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("mixed.vive",src)]} root)
+  let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
+  for root in ["integer64", "temperature32"] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile integer root)
+  IO.println "Certified generic numeric conversions, signed addition with a word shift count and an octet round trip."
+
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling
   let third := if op == "fma" then " z:" ++ ty else ""

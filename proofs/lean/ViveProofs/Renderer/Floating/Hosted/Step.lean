@@ -57,10 +57,8 @@ private theorem paired (step : Group.Motion img policy Prediction.reference mem 
 
 private theorem local_pending (point : Point f.proc f.worker f.pcs pc) :
     pending u.definitions (Group.state f pc store parents) = none := by
-  rcases point with ⟨_,_,_,block,rule,_⟩ | ⟨plan,at_⟩
-  · cases rule <;> simp [Group.state,pending,block,Native.FloatingC.Flow.assignment,Native.FloatingC.Flow.branch]
-  obtain ⟨_,_,_,block,rule,_⟩ := plan.points _ at_
-  cases rule <;> simp [Group.state,pending,block,Native.FloatingC.Flow.assignment,Native.FloatingC.Flow.branch]
+  simp only [Group.state,pending]
+  split <;> first | rfl | exact (Group.local_not_call point ‹_›).elim
 
 private theorem worker_pending (fetch : b.Source) (valid : b.Valid claims) :
     pending u.definitions (Group.state b.caller b.pc store parents) = none := by

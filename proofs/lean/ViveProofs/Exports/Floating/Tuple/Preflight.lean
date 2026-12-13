@@ -73,7 +73,7 @@ theorem entered :
   by_cases ok : preflight c.header dst
   · rw [if_pos ok]
     change c.header.adapter.ranges.all (·.passes dst) = true at ok
-    rw [if_pos ok,same_storage _ _ _ c.header.width]
+    rw [if_pos ok,same_storage c.image.root.view.body.shape.1 c.frame]
     rfl
   · rw [if_neg ok]
     change ¬c.header.adapter.ranges.all (·.passes dst) = true at ok

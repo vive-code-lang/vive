@@ -36,21 +36,21 @@ def indexedLocations (q : CheckedProc) (w : Worker) : {vs : Places // vs = locat
     ⟨fun i => if i < count then slots.val i else none, by
       simp [locations,Proc.slots_length,count,vars,h,slots.property]⟩
 
+/-- Word expressions use the unsigned value of a Core slot.
+    Typed integer operations use the declared C carrier directly. -/
 def homes (vars : Places) : ScalarC.Homes :=
-  ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any fun v => v.ty == .i64 || v.ty == .boolean⟩
+  ⟨fun i => (vars i).map Variable.place, fun i => (vars i).any fun v => v.ty != .u64⟩
 
-/-- A mixed call group also carries Boolean values in C boolean objects. -/
+def rawHomes (vars : Places) : ScalarC.Homes :=
+  {homes vars with widen := fun _ => false}
+
 def storage : Ty → Option C.Scalar.CType
-  | .boolean => some .boolean
-  | ty => Workers.storage ty
-
-/-- Local bit transfers may store the word in a signed C object. -/
-def localStorage (t : Ty) : Option C.Scalar.CType :=
-  if t = .integer (.structural (IntDomain.full ⟨true,.u64⟩)) then some .i64 else storage t
+  | .fp p => some (C.Floating.carrier p)
+  | ty => ScalarC.Workers.storage ty
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
-    ∀ slot ∈ q.decl.locals, (localStorage slot.ty).isSome = true
+    ∀ slot ∈ q.decl.locals, (storage slot.ty).isSome = true
 
 abbrev Named (vars : Places) (op : ScalarInstr) := ∀ i ∈ op.inputs, (vars i).isSome = true
 

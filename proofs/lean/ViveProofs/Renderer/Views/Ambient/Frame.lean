@@ -79,7 +79,7 @@ theorem supplied (init : Inputs p.records a.proc.decl args) (st : Storage (param
   obtain ⟨y,fit,rfl⟩ := exists_wire shape
   rw [representation_box fit] at repr_
   cases repr_
-  exact ⟨by simp [Renderer.Floating.Flow.nativeType,kind],by simp [physical fit st hit]⟩
+  simp [Renderer.Floating.Flow.physical,kind,physical fit st hit]
 
 variable {out : Effect} {ret : C.Scalar.Store}
 abbrev Posted := Renderer.Floating.Hosted.Published (route a) args m out ret
@@ -100,6 +100,6 @@ theorem received (h : Renderer.Floating.Hosted.Published (route a) args m out re
   obtain ⟨bits,store_,spec⟩ := h.carries i _ place
   obtain ⟨ty,rfl⟩ := spec _ _ hit (representation_box fit)
   refine ⟨.word y,?_,boxed fit⟩
-  simp [values,ix,store_,carrier_at a pt place,carried fit]
+  simp [values,ix,store_,carrier_at a pt place,Renderer.Floating.Flow.physical,carried fit]
 
 end ViveProofs.Renderer.Views.Ambient

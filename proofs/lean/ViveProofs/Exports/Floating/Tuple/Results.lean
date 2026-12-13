@@ -43,7 +43,9 @@ private theorem field (h : ReturnedAt c.image true s work) (i : Nat) (lo : c.hea
   obtain ⟨_,bits⟩ := rep _ ⟨.u64,x.toNat⟩ (Option.join_eq_some.mp present) rfl
   have type_ := Renderer.Floating.Group.declared var slot
   rw [ty] at type_
-  rw [←Option.some.inj type_,bits] at cell
+  have word : c.image.root.worker.params[i].ty = .u64 := (Option.some.inj type_).symm
+  rw [bits,word] at cell
+  simp [Renderer.Floating.Flow.physical] at cell
   have fits : Vive.C.Scalar.CType.u64.Fits (x.toNat : Int) := (Datum.word x).fits
   simp [TupleAdapter.read,cell,Renderer.convert_id fits,guard]
 
