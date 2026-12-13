@@ -30,12 +30,19 @@ theorem shadowedNominal (s : TypeNames) (name : String) :
     (s.erase name).nominal? name = none := by
   simp [TypeNames.nominal?,TypeNames.erase,TypeNames.lookup?]
 
+/-- A resolved integer carries its initializer's type into any receiving scope. -/
+theorem integerTarget {s : Callables} {t : Vive.Surface.Token} (typed : t.role = .integer ty) :
+    s.definitionTarget? qualifier t localWorker = .ok (some ty) := by
+  simp [Callables.definitionTarget?, typed]
+  rfl
+
 theorem literalConversion {s : Callables} {t : Vive.Surface.Token}
     (owned : s.owner? t.toSite = some owner) (known : s.scopeOf? owner = some scope)
     (numeric : Vive.Core.primitiveConversion t.text) :
-    s.definitionTarget? qualifier t localWorker = .ok (some t.text) := by
-  simp [Callables.definitionTarget?,owned,known,numeric]
-  rfl
+    s.definitionTarget? qualifier t localWorker =
+      .ok (some (match t.role with | .integer ty => ty | _ => t.text)) := by
+  simp [Callables.definitionTarget?, owned, known, numeric]
+  cases t.role <;> rfl
 
 theorem builtinType {defining client : TypeNames} (reserved : Vive.Core.reservedTypeName name) :
     defining.literal? client name = some name := by
