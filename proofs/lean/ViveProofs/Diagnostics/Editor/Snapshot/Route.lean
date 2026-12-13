@@ -17,30 +17,9 @@ open Vive.Surface (ModuleGraph)
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
 def projectIndex (s : Server) (doc : Document) := s.project.bind (·.index? doc)
-def framed (doc : Document) := isSurface doc.map.source || Vive.Surface.Frame.explicitModule doc.map.source
-def modules (doc : Document) (tab : Table) := ModuleGraph.load doc.path (some doc.map.source) tab
-
 inductive Route (s : Server) (doc : Document) (tab : Table) (u v : IO.RealWorld) (idx : Index) : Prop
   | project (loaded : projectIndex s doc = some idx)
-  | core (standalone : projectIndex s doc = none) (source : framed doc = false)
-      (accepted : Accepted doc tab)
-  | mixed (standalone : projectIndex s doc = none) (source : framed doc)
-      (read : Returned (modules doc tab) u graph t) (mixed : ¬graph.frames.isEmpty)
-      (accepted : Accepted doc tab s.provider.library?)
-  | scalar (standalone : projectIndex s doc = none) (source : framed doc)
-      (read : Returned (modules doc tab) u graph t) (scalar : graph.frames.isEmpty)
-      (admit : Returned (s.provider.admit graph tab) t program v)
-
-private theorem scalar (run : Returned (Vive.Editor.surface doc graph provider tab) u idx v) (ok : idx.error = none) :
-    ∃ p, Returned (provider.admit graph tab) u p v := by
-  unfold Vive.Editor.surface at run
-  simp only [bind_pure,pure_bind] at run
-  rcases caught run with run | ⟨err,w,fail⟩
-  · obtain ⟨p,t,read,done⟩ := then_.mp run
-    cases (given.mp done).2
-    exact ⟨_,read⟩
-  · cases (given.mp fail).1
-    contradiction
+  | core (standalone : projectIndex s doc = none) (accepted : Accepted doc tab s.provider.library?)
 
 theorem validate (run : Returned (Vive.Editor.validate doc tab s) u idx v) (ok : idx.error = none) : Route s doc tab u v idx := by
   unfold Vive.Editor.validate at run
@@ -55,28 +34,16 @@ theorem validate (run : Returned (Vive.Editor.validate doc tab s) u idx v) (ok :
     | none =>
       unfold projectIndex at loaded
       simp only [loaded] at run
-      split at run
-      · rename_i framed_
-        obtain ⟨graph,t,read,run⟩ := then_.mp run
-        split at run
-        · rename_i plain
-          obtain ⟨p,admit⟩ := scalar run ok
-          exact .scalar loaded framed_ read plain admit
-        · rename_i mixed
-          obtain ⟨accepted⟩ := physical run ok
-          exact .mixed loaded framed_ read mixed accepted
-      · rename_i raw
-        obtain ⟨accepted⟩ := physical run ok
-        exact .core loaded (Bool.eq_false_iff.mpr raw) accepted
+      obtain ⟨accepted⟩ := physical run ok
+      exact .core loaded accepted
   · cases (given.mp fail).1
     contradiction
 
-theorem Route.physical (r : Route s doc tab u v idx) (open_ : projectIndex s doc = none) (plain : framed doc = false) :
-    Nonempty (Accepted doc tab) := by
+theorem Route.physical (r : Route s doc tab u v idx) (open_ : projectIndex s doc = none) :
+    Nonempty (Accepted doc tab s.provider.library?) := by
   cases r with
   | project mine => rw [open_] at mine; contradiction
-  | core _ _ accepted => exact ⟨accepted⟩
-  | mixed _ has _ _ _ | scalar _ has _ _ _ => rw [plain] at has; contradiction
+  | core _ accepted => exact ⟨accepted⟩
 
 def draft (p : Proposal s params) := Document.parse p.doc.path p.proposed
 

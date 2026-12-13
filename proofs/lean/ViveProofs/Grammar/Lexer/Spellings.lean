@@ -13,7 +13,9 @@ instance (c : Char) : Decidable (WordChar c) := by unfold WordChar Lexical.Initi
 
 def BareWord (text : String) := text.toList ≠ [] ∧ Run WordChar text.toList
 
-def Quoted (text : String) := ∃ c cs, text.toList = c :: cs ∧ Quote c ∧ ThroughQuote c cs
+inductive Quoted (text : String) : Prop
+  | plain (eq : text.toList = c :: cs) (mark : Quote c) (body : ThroughQuote c cs)
+  | binary (eq : text.toList = 'b' :: '"' :: cs) (body : ThroughQuote '"' cs)
 
 private theorem digit_char (d : Digit hex c) : WordChar c := by
   rcases d with number | ⟨_,upper | lower⟩
@@ -69,13 +71,14 @@ theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
   · exact .inl (numeral_bare ((Lexical.int_iff t).mp h))
   · exact .inl (float_bare ((Lexical.float_iff t).mp h))
   · obtain ⟨_,_,eq,body⟩ := (Lexical.string_iff t).mp h
-    exact .inr ⟨_,_,eq,by decide,body.quoted⟩
-  · obtain ⟨_,line,_,eq,body⟩ := (Lexical.byte_string_iff t).mp h
-    rw [eq] at line
-    exact .inr ⟨_,_,eq,by decide,body.quoted (List.forall_mem_cons.mp line).2⟩
+    exact .inr (.plain eq (by decide) body.quoted)
+  · obtain ⟨_,_,lit⟩ := (Lexical.byte_string_iff t).mp h
+    cases lit with
+    | text eq body => exact .inr (.plain eq (by decide) body.quoted)
+    | binary eq body => exact .inr (.binary eq body.quoted)
   · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
     · exact .inl (name_bare name)
-    · exact .inr ⟨_,_,eq,by decide,body⟩
+    · exact .inr (.plain eq (by decide) body)
   · apply Or.inl
     rcases Bool.or_eq_true_iff.mp h with name | base
     · exact name_bare ((Lexical.name_iff _).mp (Bool.and_eq_true_iff.mp name).1)
@@ -87,12 +90,16 @@ theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
   · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 
-private theorem WordChar.route (piece : WordChar c) : select true c rest = .token := by
+private theorem WordChar.route (piece : WordChar c) (all : Run WordChar (c :: rest)) : select true c rest = .token := by
+  have tail : rest.head? ≠ some '"' := by
+    intro hit
+    rw [List.head?_eq_getElem?] at hit
+    exact (by decide : ¬WordChar '"') (all _ (List.mem_cons_of_mem c (List.mem_of_getElem? hit)))
   let specials := ['\n',' ','\t','\r','#','/','"','`']
   have all : ∀ d ∈ specials, ¬ WordChar d := by decide
   have diff : ∀ d ∈ specials, c ≠ d := fun _ hit eq => all _ hit (eq ▸ piece)
   simp [specials] at diff
-  simp [select, Quote, diff]
+  simp [select, Quote, diff, tail]
 
 private theorem WordChar.single (piece : WordChar c) : Lexeme true [c] := by
   rcases piece with init | digit | mark
@@ -109,7 +116,7 @@ private theorem Scan.join (h : Scan true path site xs result) (all : Run WordCha
   | eof => exact ⟨[],rfl,rfl⟩
   | @reject c cs site miss =>
     have first := all _ (List.mem_cons_self ..)
-    rw [first.route] at miss
+    rw [first.route all] at miss
     exact (miss [c] cs rfl first.single).elim
   | @consume c cs piece rest site result best nonempty next ih =>
     have first := all _ (List.mem_cons_self ..)
@@ -118,7 +125,7 @@ private theorem Scan.join (h : Scan true path site xs result) (all : Run WordCha
       exact (List.forall_mem_append.mp all).2
     obtain ⟨body,ok,same⟩ := ih suffix
     refine ⟨site.token (String.mk piece) :: body,?_,?_⟩
-    · rw [first.route,ok,best.split,advance_append]
+    · rw [first.route all,ok,best.split,advance_append]
       rfl
     · rw [List.flatMap_cons,←same,best.split]
       rfl
@@ -135,8 +142,12 @@ theorem BareWord.tokens (h : BareWord text) (path : String) (line : Nat) :
 theorem Quoted.tokens (q : Quoted text) (path : String) (line : Nat) :
     lexMixed path text line = .ok #[(Site.atPosition line 1).token text,endToken line text] := by
   apply lexMixed_ok_iff.mpr
-  obtain ⟨c,cs,eq,mark,tail⟩ := q
-  rw [←List.append_nil text.toList,eq,Scan.quoted_iff mark tail,←eq]
-  exact ⟨_,.eof,rfl⟩
+  cases q with
+  | plain eq mark tail =>
+    rw [←List.append_nil text.toList,eq,Scan.quoted_iff mark tail,←eq]
+    exact ⟨_,.eof,rfl⟩
+  | binary eq tail =>
+    rw [←List.append_nil text.toList,eq,Scan.binary_iff tail,←eq]
+    exact ⟨_,.eof,rfl⟩
 
 end ViveProofs.Grammar.Lexer

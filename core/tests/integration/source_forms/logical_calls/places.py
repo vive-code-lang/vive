@@ -98,7 +98,8 @@ fn caller(i:i8) -> accepted value visits
             self.check_framed()
 
     def test_computed_places(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 type LE16 = bytes<u16le>
 struct Cursor index
 
@@ -109,7 +110,7 @@ private fn next(edit i) -> prior
 fn caller(edit row:mutbytes, start) -> pos before after
   cursor := Cursor(start)
   place i = cursor.index, first = row[i], aligned = row.LE16[next(edit i)? + 1], second = row[i]
-  place odd = row.u16le[2 * i - 1], unused = row.u64le[i + 100]
+  place odd = row.u16le[@2 * i - 1], unused = row.u64le[@i + 100]
   snapshot = i
   i++
   first = 21
@@ -243,11 +244,11 @@ private change box saved =>
 private apply box offset
   saved = data.LE16[next(..)?]
   data.LE16[next(..)?] += change(..)?
-  data.u16be[offset] = data.LE16[1]
+  data.u16be[@offset] = data.LE16[1]
 
 private pack_count(edit value:word) =>
   value = value << 16
-  value
+  return value
 
 fn caller offset -> success value visits
   let row:Row = ..0
@@ -260,7 +261,7 @@ fn caller offset -> success value visits
   ok = 0
   if try apply(edit box, offset) then ok = 1
   snapshot = box.data.u32le[0]
-  packed = box.calls.pack_count()? | box[0].data.u16be[4]
+  packed = box.calls.pack_count()? | box[0].data.u16be[@4]
   return ok snapshot packed
 """, [WORD])
         assert observe(fn, 4) == (1, 0x06040207, 0x20604)
@@ -299,7 +300,7 @@ private fn read_slot edit cells[i].value:Cells, i mode:word =>
     slots.reserve cells 1 ?
     item := Cell(40)
     slots.put cells i item ?
-  value
+  return value
 
 fn caller mode -> present found used
   using cells:Cells = ..0
@@ -312,7 +313,8 @@ fn caller mode -> present found used
         self.check_framed()
 
     def test_indexed_edit(self):
-        fn = self.export("""defaults word wrapping
+        fn = self.export("""places: word
+arithmetic wrapping
 struct Pair points
 mobile record Cache rows:slots<Pair> edits:word
 fragment Bonus rows local {row}

@@ -8,16 +8,17 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.Lexer
 
 theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
-    (q : Lexical.stringLiteral text ∨ ByteLiterals.byteString text) : mode = true := by
-  have open_ : ∃ cs, text.toList = '"' :: cs := by
-    rcases q with q | q
-    · obtain ⟨_,_,eq,_⟩ := (Lexical.text_literal_iff _).mp q
-      exact ⟨_,eq⟩
-    · obtain ⟨_,_,_,eq,_⟩ := ByteLiterals.byteString_iff.mp q
-      exact ⟨_,eq⟩
-  obtain ⟨_,eq⟩ := open_
+    (q : Lexical.stringLiteral text) : mode = true := by
+  obtain ⟨_,_,eq,_⟩ := (Lexical.text_literal_iff _).mp q
   rw [eq] at h
   exact h.mode_of_quote (by decide)
+
+private theorem ordinary {cs : List Char} (nm : ∀ x ∈ cs, Lexical.Subsequent x hyphen) :
+    ¬(c = 'b' ∧ cs.head? = some '"') := by
+  rintro ⟨_, head⟩
+  rw [List.head?_eq_getElem?] at head
+  have bad := nm _ (List.mem_of_getElem? head)
+  simp [Lexical.Subsequent,Lexical.Initial] at bad
 
 theorem name_hyphen (h : Lexical.Name text) : Lexical.Name text true := by
   rcases text with ⟨_ | ⟨c,cs⟩⟩
@@ -42,7 +43,7 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
       | nil => rw [eq] at name; contradiction
       | cons c cs =>
         rw [eq] at name h
-        exact h.as_name name.1
+        exact h.as_name name.1 (ordinary name.2)
     · rw [eq] at h
       exact .inr ⟨h.mode_of_quote (by decide),cs,eq,body⟩
   · exact fun x => x.imp name_hyphen And.right
@@ -51,7 +52,7 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
     restrictions before physical operand assembly. -/
 theorem LocatedStream.classes (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
     (Lexical.vocabulary.token "FLOAT" t → ∀ profile, Lexeme profile t.text.toList) ∧
-    ((Lexical.vocabulary.token "STRING" t ∨ Lexical.vocabulary.token "BYTE-STRING" t) → mode = true) ∧
+    (Lexical.vocabulary.token "STRING" t → mode = true) ∧
     (Lexical.vocabulary.token "CORE-NAME" t ↔ SingleName mode t.text) := by
   have h := (s.tokens.2 _ m).2.form
   rw [Lexical.float_iff,Lexical.core_name_iff]
@@ -63,7 +64,7 @@ theorem Lexeme.unquoted {text : String} (h : Lexeme mode text.toList) :
   intro name_
   rcases text with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
-  · exact h.as_name name_.1
+  · exact h.as_name name_.1 (ordinary name_.2)
 
 theorem LocatedStream.group_name (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
     Lexical.vocabulary.token "GROUP-NAME" t ↔ Lexical.Name t.text ∧ t.text ≠ "derive" ∧ t.text ∉ Lexical.groupMarkers := by

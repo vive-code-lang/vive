@@ -1,4 +1,4 @@
-"""Preserve draft type names, field permissions and C product layouts."""
+"""Preserve draft data names, field permissions and C product layouts."""
 from itertools import groupby
 
 
@@ -15,12 +15,17 @@ def declarations(tokens):
         if k == len(row):
             continue
         kind = row[k].text
-        if kind == "family" or (kind == "static" and row[k+1].text in {"for", "expand"}):
+        if kind == "static":
+            k += 1
+            kind = row[k].text
+            if kind in {"for", "expand"}:
+                continue
+        if kind == "family" or (kind == "codes" and row[k+1].text == ":"):
             continue
         first = i
         while i < len(rows) and rows[i][0].column > row[0].column:
             i += 1
-        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed"}:
+        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "codes", "table"}:
             yield row, k, rows[first:i]
 
 
@@ -40,8 +45,8 @@ def rewrite(src):
     for row, k, body in declarations(src.tokens):
         head, kind = row[0], row[k]
         if head.text == "private":
-            if kind.text == "type":
-                src.replace(head.start, kind.start, "")
+            if kind.text in {"type", "table"}:
+                src.replace(head.start, row[1].start, "")
             else:
                 modifier = "pub" if kind.text == "resource" else "pub opaque"
                 src.replace(head.start, head.end, modifier)

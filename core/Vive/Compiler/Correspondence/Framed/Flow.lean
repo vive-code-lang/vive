@@ -73,20 +73,11 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
       throw s!"line {site.line}: unsupported '{kind}' block"
 
-/-- A bare conditional returns from either arm. A parenthesized
-    conditional is one expression and shares a single exit. -/
+/-- A lexical expression body returns its expression once. -/
 private def returning? (value : Phrase) : Option Flow := do
   let first ← value.head?
-  let site := first.val.toSite
-  let result : Part := ⟨site.token "return", by simp [Surface.Site.token]⟩
-  let finish := fun v => Flow.atom (result :: v)
-  unless first.val.text == "if" do return finish value
-  let ts := value.tokens.toArray
-  let yes ← Surface.Frame.Logical.Conditional.boundary ts ["then"]
-  let no ← Surface.Frame.Logical.Conditional.boundary ts ["else"]
-  guard (yes < no && no+1 < ts.size)
-  return .choose site ((value.take yes).drop 1)
-    [finish ((value.take no).drop (yes+1))] [finish (value.drop (no+1))]
+  let result : Part := ⟨first.val.toSite.token "return", by simp [Surface.Site.token]⟩
+  return .atom (result :: value)
 
 /-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do
@@ -149,39 +140,8 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
     modify fun s => {s with scope := {s.scope with retry := some (Rescue.install again)}}
     body
 
-def Statement.assigned : Statement → List String
-  | .assign n false _ | .usingPlace ⟨n,_,some _⟩ _ false => [n.text]
-  | .chain ns _ | .tuple ns false _ => ns.map (·.text)
-  | .fields _ _ items => items.filterMap fun (_, field) =>
-    match field with | .read n => some n.text | .write _ => none
-  | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)
-  | _ => []
-
-/-- An implicit output mentioned in an assignment belongs to the
-    procedure. A fresh result confined to one arm stays in that arm. -/
-def assignments (ctx : SyntaxContext) : List Flow → List String
-  | [] => []
-  | head :: rest =>
-    let assigned := match head with
-      | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
-      | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
-      | .each _ header body =>
-        let inside := assignments ctx body
-        match rangeHead ctx header with
-        | .ok (_,src) =>
-          src.inputs.binders.filterMap (fun b => if b.mode == .assign then some b.item.text else none) ++ inside
-        | _ => inside
-      | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
-      | .repeatBody _ _ body | .loop _ _ body | .retry _ body
-      | .handler _ body => assignments ctx body
-      | _ => []
-    assigned ++ assignments ctx rest
-
-private def assigning (flow : List Flow) (act : Read α) : Read α := do
-  let parser ← syntaxContext
-  let shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)
+private def openInputs : Read Unit := do
   if let some l := (← read).source.body.logical then l.openings.forM namePlace
-  withReader (fun ctx => {ctx with shared}) act
 
 def interpret (flow : List Flow) (outer := false) : Read Unit :=
   match flow with
@@ -192,7 +152,7 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
       let owned := header.head?.any (·.val.text == "using") &&
         !header[1]?.any (fun t => [":",":="].contains t.val.text)
       let key := if owned then Surface.Frame.Logical.Layout.Line.usingName header.tokens.toArray 0 else 0
-      let ctx ← defineLocal (header.drop key) (assigning body (interpret body))
+      let ctx ← defineLocal (header.drop key) (openInputs *> interpret body)
       return ← withReader (fun _ => ctx) do
         if owned then atom (header.take (key+1))
         interpret rest outer
@@ -246,7 +206,7 @@ def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.
     | some (declaration, signature) => {source with declaration, signature, enclosing := none}
   let (ctx, state) := initial enclosing origin
   let site := source.body.tokens[0]!.toSite
-  let (_, out) ← ((assigning flow (interpret flow true) *> endBody site).run ctx).run state
+  let (_, out) ← ((openInputs *> interpret flow true *> endBody site).run ctx).run state
   if source.enclosing.isNone then return out.program
   let key := source.declaration.procedure.get!.name
   let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"

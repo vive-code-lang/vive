@@ -8,6 +8,7 @@ With the [package tools built](../design/packages.md), create a directory for th
 
 ```toml
 [package]
+language = "1"
 name = "example"
 version = "1"
 

@@ -343,7 +343,7 @@ end
 # Replacing an equal priority returns the old resource. A refused vacant insert
 # returns the same incoming resource, which is retried without another allocation.
 proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok = result err =
-  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:BTreeSetReplace<Scheduled> held:Scheduled direction:word i:word rank:word tag:word h:word cap:word success:word
+  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:Option<Scheduled> held:Scheduled direction:word i:word rank:word tag:word h:word cap:word success:word
   and direction reverse 1
   set h 7
   set success 0
@@ -372,9 +372,9 @@ round:
   add tag i 9000
   call task q tag key else cleanup
 replace:
-  call btree_set_replace<Scheduled> set key returned -> classify_inserted bad_key
+  call btree_set_replace<Scheduled> set key returned -> classify_inserted refused
 classify_inserted:
-  case returned Inserted -> inserted classify_returned
+  case returned None -> inserted classify_returned
 classify_returned:
   lt reverse 2 -> returned_key move_member
 move_member:
@@ -382,7 +382,7 @@ move_member:
 restore_member:
   call btree_set_try_insert<Scheduled> set held -> returned_key restore_member
 returned_key:
-  match returned Inserted -> inserted | Displaced key -> displaced | Refused key -> refused
+  match returned None -> inserted | Some key -> displaced
 displaced:
   mul h h 33
   add h h 1
@@ -445,7 +445,7 @@ private proc replace_one in set:BTreeSet<Scheduled> key:Scheduled composed:word 
   locals old:Scheduled
   eq composed 0 -> direct take
 direct:
-  match call btree_set_replace<Scheduled> set key else settle with Inserted -> added | Displaced key -> replaced | Refused key -> settle
+  match call btree_set_replace<Scheduled> set key else settle with None -> added | Some key -> replaced
 replaced:
   mul h h 33
   add h h 1

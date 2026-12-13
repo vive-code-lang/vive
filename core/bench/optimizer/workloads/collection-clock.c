@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
     if (argc != 4) return 2;
     size_t n = strtoull(argv[1], NULL, 10), calls = strtoull(argv[2], NULL, 10);
     char *opts[] = {argv[0], "--allocation-fails"};
-    if (!vive_config(1 + atoi(argv[3]), opts)) return 2;
+    if (!vv_rt_config(1 + atoi(argv[3]), opts)) return 2;
     uint64_t digest = UINT64_MAX, start = now();
     bool ok = false;
     for (size_t i = 0; i < calls; ++i) ok = collection(n, &digest);

@@ -56,24 +56,17 @@ def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName :
 
 /-- An opened family supplies its member index directly. Several families
     share one index recording both names at a conflicting spelling. -/
-inductive CodeIndex where
+inductive CodeSymbols where
   | none
   | single (group : CodeGroup)
   | merged (index : Std.HashMap String (Except String (Option (CodeGroup × Nat))))
   deriving Inhabited
 
-structure CodeSymbols where
-  index : CodeIndex := .none
-  queries : Std.HashSet String := {}
-  deriving Inhabited
-
-def CodeSymbols.none : CodeSymbols := {}
-
 /-- Both scalar spellings are keyed by the source member name and its
     owner. Equal integer tags in different dictionaries are independent. -/
 @[inline] private def CodeSymbols.lookup? (opened : CodeSymbols) (name : String)
     (get : CodeGroup → Nat → Option α) : Except String (Option α) := do
-  match opened.index with
+  match opened with
   | .none => return Option.none
   | .single g => return g.byName[name]?.bind (get g)
   | .merged index =>
@@ -119,26 +112,18 @@ structure Codes where
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
-  /-- Type declarations visible during early code-family selection. -/
-  nominal? : String → Option String := fun _ => none
-  ambiguity? : String → Option String := fun _ => none
-  observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
 
-def Codes.unknownFamily (codes : Codes) (name : String) (member? : Option String := none) :=
-  match codes.ambiguity? name, member? with
-  | some reason, _ => reason
-  | none, some member => s!"unknown code '{name}::{member}'"
-  | none, none => s!"unknown code family '{name}'"
+def Codes.unknownFamily (name : String) (member? : Option String := none) :=
+  match member? with
+  | some member => s!"unknown code '{name}::{member}'"
+  | none => s!"unknown code family '{name}'"
 
 def Codes.qualified? (name : String) : Option (String × String) := do
   guard (name.contains ':')
   let [group,member] := name.splitOn "::" | none
   guard (Identifier.valid group && (Identifier.valid member || member == "*"))
   return (group,member)
-
-def Codes.observe (codes : Codes) (name : String) (seen : Std.HashSet String) :=
-  match codes.observe? with | some f => f name seen | none => seen
 
 /-- Remap expanded source rows only when a consumer binds their columns. -/
 def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Declaration) : Codes :=

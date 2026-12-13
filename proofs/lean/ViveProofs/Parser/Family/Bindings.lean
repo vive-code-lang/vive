@@ -45,11 +45,10 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 
 namespace Declared
 
-theorem Arguments.bindings (h : Arguments source s out t policy fs) (known : out.family.names.toList.Nodup) :
-    ∃ xs end_, Supplied source out.family.parameters s xs end_ policy ∧
-      Tail policy end_ out.after? t (out.family.declaredMode? xs) ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
-  obtain ⟨xs,end_,chosen,tail,eq⟩ := h
-  refine ⟨xs,end_,chosen,tail,?_⟩
+theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.names.toList.Nodup) :
+    ∃ xs, Supplied source out.family.parameters s xs t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+  obtain ⟨xs,chosen,eq⟩ := h
+  refine ⟨xs,chosen,?_⟩
   have lookup := congrArg Frame.DeclarationFamily.Use.bindings eq
   rw [lookup]
   obtain ⟨_,cells,_⟩ := chosen
@@ -57,13 +56,12 @@ theorem Arguments.bindings (h : Arguments source s out t policy fs) (known : out
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
-    ∃ ts xs end_ t, Scanned path row lineNum ts ∧
-      Supplied source out.family.parameters (advance (first kind {path,tokens:=ts})) xs end_ (requested kind {path,tokens:=ts}) ∧
-      Tail (requested kind {path,tokens:=ts}) end_ out.after? t (out.family.declaredMode? xs) ∧ t.pos+1 = ts.size ∧
-      Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+    ∃ ts xs t, Scanned path row lineNum ts ∧
+      Supplied source out.family.parameters (advance (advance {path,tokens:=ts})) xs t ∧
+      t.pos+1 = ts.size ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h
-  obtain ⟨xs,end_,chosen,tail,bound⟩ := form.2.2.2.2.bindings known
-  exact ⟨ts,xs,end_,t,scan,chosen,tail,last,bound⟩
+  obtain ⟨xs,chosen,bound⟩ := form.2.2.2.2.bindings known
+  exact ⟨ts,xs,t,scan,chosen,last,bound⟩
 
 end Declared
 

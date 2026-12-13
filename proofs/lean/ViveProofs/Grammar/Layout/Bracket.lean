@@ -49,7 +49,7 @@ theorem Bounds.layout {p : Brackets} (h : Bounds p) :
 
 private theorem complete (sorted : Sorted (x :: (xs ++ [r]))) (plain : Unmarked (xs++[r]))
     (inside : ∀ t ∈ xs, t.text ≠ "]") :
-    Rows x [1] true (xs++[r]) (tableLines x (xs++[r]) ++ [newline r]) := by
+    Rows x [1] .table (xs++[r]) (tableLines x (xs++[r]) ++ [newline r]) := by
   induction xs generalizing x with
   | nil =>
     have no := plain r (.head _)
@@ -58,20 +58,20 @@ private theorem complete (sorted : Sorted (x :: (xs ++ [r]))) (plain : Unmarked 
     · simp only [List.nil_append,tableLines,if_pos same,List.cons_append]
       exact .same no same .done
     · simp only [List.nil_append,tableLines,if_neg same,List.append_assoc,List.cons_append]
-      exact .continued no (Nat.lt_of_le_of_ne le same) rfl .done
+      exact .continued no (Nat.lt_of_le_of_ne le same) (by decide) .done
   | cons y ys ih =>
     obtain ⟨first,rest⟩ := List.pairwise_cons.mp sorted
     have le := first y (.head _)
     obtain ⟨ok,tail⟩ := List.forall_mem_cons.mp plain
     obtain ⟨no,more⟩ := List.forall_mem_cons.mp inside
-    have active : within true y = true := by simp [within,no]
+    have active : within [1] .table y = .table := by simp [within,no]
     have sub := ih rest tail more
     rw [←active] at sub
     rw [List.cons_append,tableLines]
     by_cases same : x.line = y.line
     · rw [if_pos same]; exact .same ok same sub
     · rw [if_neg same,List.append_assoc]
-      exact .continued ok (Nat.lt_of_le_of_ne le same) rfl sub
+      exact .continued ok (Nat.lt_of_le_of_ne le same) (by decide) sub
 
 theorem Bounds.valid {p : Brackets} (h : Bounds p) (sorted : Sorted p.raw) (unmarked : Unmarked p.raw) :
     Valid p.raw p.placed := by
@@ -92,7 +92,8 @@ theorem Bounds.valid {p : Brackets} (h : Bounds p) (sorted : Sorted p.raw) (unma
       · exact (h.body _ b).2
   have run := complete sorted others inner
   have armed : tableStart p.first (pre++[p.right]) := by simpa [pre] using h.start
-  rw [←armed] at run
+  have startMode : enter [1] p.first (pre++[p.right]) = .table := by simp [enter,armed]
+  rw [←startMode] at run
   have start := Valid.start fst shift run
   rw [←h.layout]
   simpa [pre] using start

@@ -5,5 +5,5 @@ private fn inspect<T>(value:ref<T>) -> out:word
   out = 3
 
 fn local_pair<T>(x y:ref<T>) -> out:word
-  parallel inspect(x, a) | inspect(y, b) ?
+  invoke parallel inspect(x, a) | inspect(y, b) ?
   out = a +% b

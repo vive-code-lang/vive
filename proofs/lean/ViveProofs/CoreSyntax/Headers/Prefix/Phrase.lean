@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.File.Location
     window and to a separately retained copy of the same row. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
 open Vive.Source.RowHead (after? begins)
-open Vive.Source.Bodies (logicalHead functionHead privateHead shortHead namePart implicitName)
+open Vive.Source.Bodies (logicalHead functionHead privateHead)
 open Text (Suffix window width)
 open File (Authored)
 
@@ -42,38 +42,12 @@ theorem copied (row : String) : begins row.toSubstring words ↔ Phrase row.toLi
   have sub : window row 0 row.toList = row.toSubstring := by unfold window String.toSubstring; rw [Nat.zero_add]; rfl
   rw [←sub,begins_iff src]
 
-def Short (raw : List Char) := ∃ used tail, Word "private" raw used tail ∧ implicitName (String.mk (tail.takeWhile namePart))
-
-private theorem name (src : Suffix text i (raw++more)) :
-    ((window text i raw).takeWhile namePart).toString = String.mk (raw.takeWhile namePart) := by
-  unfold Substring.takeWhile Substring.toString window
-  simp only [src.takeWhile_pos]
-  have part : Suffix text i (raw.takeWhile namePart ++ (raw.dropWhile namePart ++ more)) := by
-    rwa [←List.append_assoc,List.takeWhile_append_dropWhile]
-  exact part.extract
-
-private theorem short_iff (src : Suffix text i (raw++more)) : shortHead (window text i raw) ↔ Short raw := by
-  unfold shortHead Short
-  constructor
-  · intro hit
-    cases found : after? (window text i raw) "private" with
-    | none => rw [found] at hit; contradiction
-    | some s =>
-      obtain ⟨u,v,cut,rfl⟩ := (after_iff src).mp found
-      rw [found] at hit
-      exact ⟨u,v,cut,by simpa [name (cut.after src)] using hit⟩
-  · rintro ⟨u,v,cut,tail⟩
-    rw [(after_iff src).mpr ⟨_,_,cut,rfl⟩]
-    simpa [name (cut.after src)] using tail
-
 def Logical (raw : List Char) :=
-  (∃ phrase ∈ [["fn"],["pub","fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]], Phrase raw phrase) ∨ Short raw
+  ∃ phrase ∈ [["fn"],["pub","fn"],["pub","policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]],
+    Phrase raw phrase
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
-  obtain ⟨_,src⟩ := h.spelling
-  have eq := short_iff src
-  rw [h.window] at eq
-  simp [logicalHead,functionHead,privateHead,Vive.Source.Bodies.assemblyWords,Logical,row_iff h,eq,or_assoc,or_left_comm,or_comm]
+  simp [logicalHead,functionHead,privateHead,Vive.Source.Bodies.assemblyWords,Logical,row_iff h,or_assoc]
 
 theorem keyword_iff : Phrase raw [key] ↔ ∃ c rest, raw = key.toList ++ c :: rest ∧ c.isWhitespace := by
   simp only [Phrase,Word,and_true]

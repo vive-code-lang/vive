@@ -17,7 +17,7 @@ def word_window(tmp):
         '  eq n 0 -> empty ready\nready:\n  set x 1\n  return ok\nempty:\n  return err\nend')
     (pkg/'source.vive').write_text('module window; implements run(data,first,last) { '
         'match inspect(data[first..last]) { Value(x)=>{return true;} Empty=>{return false;} } }')
-    (pkg/'vive.toml').write_text('[package]\nname="windows"\nversion="1"\n'
+    (pkg/'vive.toml').write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n'
         +module('window',interface='api.vive',core=['core.vive'],surface=['source.vive'])
         +'[exports]\n"window.run"="vive_window"\n')
     cache=tmp/'window-cache'
@@ -58,7 +58,7 @@ def utf8(tmp):
         cores=['scan.vive','client.vive']
         if arm=='core':
             cores.append('policy-core.vive')
-        (pkg/'vive.toml').write_text('[package]\nname="utf8"\nversion="1"\n[dependencies]\nstd={modules=["utf8"]}\n'
+        (pkg/'vive.toml').write_text('[package]\nlanguage="1"\nname="utf8"\nversion="1"\n[dependencies]\nstd={modules=["utf8"]}\n'
             +module('text',interface='api.vive',core=cores,surface=['policy.vive'] if arm=='surface' else [])
             +'[exports]\n"text.accept"="vive_accept_utf8"\n')
         out=pkg/(arm+'.so')
@@ -79,7 +79,7 @@ def history(tmp):
     p=tmp/'history';p.mkdir()
     shutil.copy(fixture/'source.vive',p/'source.vive')
     name='defra.one_head_history'
-    (p/'vive.toml').write_text('[package]\nname="history"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'+
+    (p/'vive.toml').write_text('[package]\nlanguage="1"\nname="history"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'+
         module(name,surface=['source.vive'])+f'[exports]\n"{name}.run"="vive_walk"\n')
     out=p/'walk.so';cache=tmp/'walk-cache'
     invoke(p, cache, 'build', '-o', out)

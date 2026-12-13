@@ -9,7 +9,7 @@ def package_codes(tmp):
     tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
     tags.mkdir()
     app.mkdir()
-    (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
+    (tags/'vive.toml').write_text('[package]\nlanguage="1"\nname="tags"\nversion="1"\n')
     # The two mutually importing readers both depend on an earlier projection.
     palette = tags/'palette.vive'
     colors = """static codes ColorDark c
@@ -37,7 +37,7 @@ signature: return ok
 end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
   First Small Other
-  Second Other label: ("\\xff" "A\\0" "7")
+  Second Other label: (b"\\xff" "A\\0" "7")
 codes ChannelKey lookup io_key by spelling
   columns spelling:bytes
   (input output) ("io/" .. "\\0")
@@ -109,13 +109,13 @@ family Select operation
     tag = Kind::Small
     let Kind:Size
     pack Kind tag
-    return Word(Kind.Large)
+    return word(Kind.Large)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Pieces) {
   columns(value:bytes);
-  Initial("\\xffA");
-  Ending("\\x007");
+  Initial(b"\\xffA");
+  Ending(b"\\x007");
 }
 codes(Labels) {
   columns(label:bytes,ordinal:u16<Labels> = First);
@@ -163,7 +163,7 @@ fn reported() -> value:word
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
-  guard key_reported("second/one\\xffA\\x007\\x007")? == 1
+  guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -201,7 +201,7 @@ instantiate Select selected
 """ + reporting)
     assert invoke(tags, cache, 'run', '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert invoke(tags, cache, 'run', '--entry', 'selected') == {'status': 'ok', 'result': 33}
-    (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
+    (app/'vive.toml').write_text('[package]\nlanguage="1"\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
         'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
@@ -299,11 +299,11 @@ fn sample(id:word) -> gain:word, delay:word
     invoke(tags, cache, 'check', error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     invoke(tags, cache, 'check', error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
-    for value, error in (('ky', "fragment 'ky': expected a quoted byte literal"),
-                         (r'"\x4" "1"', 'expected two hex digits')):
+    for value, error in (('ky', "fragment 'ky': expected a text or byte literal"),
+                         (r'b"\x4" "1"', 'expected two hex digits')):
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
         invoke(tags, cache, 'check', error=error)
-    for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
+    for key, error in ((r'b"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('label = one', 'label = ' + key))
         invoke(tags, cache, 'check', error=error + " lookup key")
     for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):

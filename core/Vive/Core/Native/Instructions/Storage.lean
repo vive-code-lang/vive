@@ -69,7 +69,7 @@ def Layout.storeCall (l : Layout) (elem : Ty) (operation place count : String) :
 def Emitter.reserveStore (e : Emitter) (edges : Edges) (op : Op) (i : Nat) (n : Arg) : Result Statement := do
   let ty ← e.typeAt i
   if ty == .owner then
-    let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {e.arg n}) && " else ""
+    let gate := if e.banked then s!"vv_rt_allocation_allowed({e.bank i}, {e.arg n}) && " else ""
     return edges.branch (gate ++ s!"vv_owner_grow(&{e.place i}, {e.arg n})")
   if (ZeroConstruction.emptyStore? op).isSome then
     return edges.assign (e.place i) s!"VV_ZERO({e.layout.ctype ty})"
@@ -85,7 +85,7 @@ def Emitter.allocateOwner (e : Emitter) (edges : Edges) (i : Nat) (count call : 
     (defaults : List String := []) : Statement :=
   if e.banked then
     let bank := e.bank i
-    let test := s!"vive_allocation_allowed({bank}, {count}) && {bank}->next != UINT64_MAX && " ++ call
+    let test := s!"vv_rt_allocation_allowed({bank}, {count}) && {bank}->next != UINT64_MAX && " ++ call
     edges.guarded test (String.intercalate " " (defaults ++ [s!"vv_issue_owner({bank}, &{e.place i});"]))
   else if defaults.isEmpty then edges.branch call
   else edges.guarded call (String.intercalate " " defaults)

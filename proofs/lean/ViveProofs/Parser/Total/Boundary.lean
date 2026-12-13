@@ -34,12 +34,7 @@ structure Boundary (s : Cursor) : Prop where
   marker : (token s).text = "<eof>"
   notName : ¬Named s "<eof>"
 
-private theorem unquoted : "<eof>".startsWith "\"" = false := by
-  apply Bool.eq_false_iff.mpr
-  intro h
-  obtain ⟨rest,eq⟩ := (Text.startsWith_iff _ _).mp h
-  change ['<','e','o','f','>'] = '"' :: rest at eq
-  cases eq
+private theorem unquoted : Vive.Core.ByteLiterals.quoted "<eof>" = false := by decide
 
 private theorem nonnumeric : "<eof>".front.isDigit = false := by decide +kernel
 

@@ -10,8 +10,8 @@ def filtered_catalog(tmp):
     book, app, cache = (tmp / name for name in ("lanes", "operations", "lanes-cache"))
     book.mkdir()
     app.mkdir()
-    (book / 'vive.toml').write_text('[package]\nname="lanes"\nversion="1"\n')
-    manifest = '[package]\nname="operations"\nversion="1"\n[dependencies]\nlanes={path="../lanes"}\n'
+    (book / 'vive.toml').write_text('[package]\nlanguage="1"\nname="lanes"\nversion="1"\n')
+    manifest = '[package]\nlanguage="1"\nname="operations"\nversion="1"\n[dependencies]\nlanes={path="../lanes"}\n'
     (app / 'lib.vive').write_text("""static codes Parts =
   static for member in Operation
     static let lane = Operation::{member}.lane
@@ -67,19 +67,20 @@ def record_templates(tmp):
     api.mkdir()
     app.mkdir()
     rows = api / 'rows.vive'
-    (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["schema.vive"]\n')
+    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="schema"\nversion="1"\ntemplates=["schema.vive"]\n')
     (api / 'schema.vive').write_text('pub imports rows\n')
     rows.write_text('''record Columns<T> first last:T derive copy forget
 fn word_stride<T>(row:view<T>) -> wide:word
   width = 8
   if row.stride >= width return 1
   return 0
-fragment CountColumns total order local col position
+pub fragment CountColumns total order local col position
   static for (col, position) in order
     total += position + 1
 ''')
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
+language = "1"
 name = "counter"
 version = "1"
 [dependencies]
@@ -206,10 +207,10 @@ def literal_row_templates(tmp):
     app.mkdir()
     policy = tmp / 'policy'
     policy.mkdir()
-    (policy / "vive.toml").write_text('[package]\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
-    (policy / "lib.vive").write_text("family RowPolicy\n  defaults word wrapping\n")
+    (policy / "vive.toml").write_text('[package]\nlanguage="1"\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
+    (policy / "lib.vive").write_text("family RowPolicy\n  places: word\n")
     table = api / 'rules.vive'
-    (api / 'vive.toml').write_text('[package]\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
+    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
                                   '[dependencies]\npolicy={path="../policy"}\n')
     table.write_text('''static table Factors =
   left 2
@@ -226,7 +227,8 @@ static table Extra
 static table Groups =
   static for name in [Main, Extra]
     name
-defaults ..RowPolicy
+instantiate RowPolicy
+arithmetic wrapping
 family Scorer name collection
   fn name val left:word -> result:word
     right := left + 1
@@ -236,6 +238,7 @@ family Scorer name collection
 ''')
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
+language="1"
 name="score"
 version="1"
 [dependencies]

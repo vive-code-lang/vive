@@ -91,12 +91,13 @@ private theorem bound (h : RangeBound none s n) : (token s).text ≠ "[" := by
 theorem count (h : Counted n s rows t) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨_,_,dots,_,lo,hi,rfl,_⟩ := h
   have last := tail.head (bound hi)
+  have mark (t : Token) (ok : RangeMark t) : t.text ≠ "[" := by
+    rcases ok with h | h <;> simp [h]
   unfold RangeStart at lo
   split at lo
-  · rw [←lo.2] at last; exact last.head (by simp_all)
+  · rw [←lo.2] at last; exact last.head (mark _ (by assumption))
   · rw [←lo.2.2] at last
-    have mark : (token (afterBound none s)).text = ".." := lo.1.1
-    exact (last.head (by simp [mark])).head (bound lo.2.1)
+    exact (last.head (mark _ lo.1.1)).head (bound lo.2.1)
 
 theorem excludes (h : NoOpening {path,tokens:=ts}) : ¬ Grammar.Layout.Spaced ts.toList.dropLast := by
   intro geo
