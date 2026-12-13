@@ -492,7 +492,7 @@ a fresh place, and the checked frame governs its state on either exit.</p>
 it transfers control. Moving a call from beside the arrow to an indented
 line preserves both continuations. An explicit <code>return</code> publishes the
 success results and closes the enclosing scopes. <a href="../tests/integration/source_forms/match_calls.vive">Match calls</a></p>
-<p>A multiline comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. An indented namespace inherits the enclosing place types and arithmetic. Each scope may declare a broad place type and an arithmetic policy once. A child may shadow inherited place names. Dedenting restores the parent prefix and defaults. A lowered frame can publish a group of private helpers together with its procedure. <a href="../Vive/Source/Comments.lean">Source prepasses</a> · <a href="../tests/integration/packages/framed_files.py">Imported calls</a></p>
+<p>A multiline comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. An indented namespace inherits the enclosing place types and arithmetic. Each scope may declare a broad place type and an arithmetic policy once. A child may shadow inherited place names. Named signatures keep their declared types and input permissions across groups. Dedenting restores the parent prefix and defaults. A lowered frame can publish a group of private helpers together with its procedure. <a href="../Vive/Source/Comments.lean">Source prepasses</a> · <a href="../tests/integration/packages/framed_files.py">Imported calls</a></p>
 <p>A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding <a href="../../surface/spec/SPEC.html#resolved-frame-calls">Surface call form</a>.</p>
 <p>Each <code>fn</code> is local to its defining file. Use <code>pub fn</code> for a function that an
 importer can call. Logical signatures retain the input modes and ordered results for both
@@ -962,7 +962,8 @@ member selects a packed scalar view over the same extent. Its ordinal
 uses the existing checked cell offset. Exposing that view keeps the
 permissions and origin of the original descriptor. <a href="../../surface/spec/SPEC.html#read-and-write-packed-fields">Named packed
 views</a></p>
-<p>A <code>bytefields</code> declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, <code>bytefields Header 8 kind:u8@0 length:u32be@1</code> gives <code>Header.extent</code> the word value 8. A read using <code>Header.kind</code> expands to offset 0 and layout <code>u8</code>. A write using <code>Header.length</code> expands to offset 1 and layout <code>u32be</code>. Across a source and its imports, each layout name is unique. Each field has a distinct name, and <code>extent</code> is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.</p>
+<p>A <code>bytefields</code> declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, <code>pub bytefields Header 8 kind:u8@0 length:u32be@1</code> gives <code>Header.extent</code> the word value 8. A read using <code>Header.kind</code> expands to offset 0 and layout <code>u8</code>. A write using <code>Header.length</code> expands to offset 1 and layout <code>u32be</code>. Each field has a distinct name, and <code>extent</code> is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.</p>
+<p>Omit <code>pub</code> to keep the layout local. After <code>import "wire.vive" (Header as Packet)</code>, use <code>Packet.kind</code> or <code>wire.Header.kind</code>. The same rule applies to <code>extent</code>. Use <code>pub import</code> to re-export the selected name. Two providers can define different layouts named <code>Header</code>. Each procedure uses the names in its own file.</p>
 <p>Each named access checks only the bytes it reads or writes. A one-byte view can supply <code>Header.kind</code>. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require <code>mutbytes</code>. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. <a href="examples/named-byte-fields.vive">Executable field example</a></p>
 <p>For linked typed storage sources with named layouts, the declaration query includes <code>byteLayouts</code>. Each entry gives its <code>name</code>, <code>sizeBytes</code> and <code>fields</code> in declaration order. Each field gives its <code>name</code>, source <code>layout</code>, <code>offsetBytes</code>, <code>widthBytes</code> and <code>byteOrder</code>. The byte order is <code>"little"</code> or <code>"big"</code> for multibyte fields and <code>null</code> for <code>u8</code>. The query omits <code>byteLayouts</code> when no layouts are declared.</p>
 <h4 id="proofs-about-byte-ranges">Proofs about byte ranges</h4>
@@ -1565,7 +1566,7 @@ storage-table = table-header, NL, { table-row }, &quot;end&quot;, NL ;
 byte-layout = &quot;u8&quot; | &quot;u16le&quot; | &quot;u16be&quot; | &quot;u24le&quot; | &quot;u24be&quot;
             | &quot;u32le&quot; | &quot;u32be&quot; | &quot;u48le&quot; | &quot;u48be&quot; | &quot;u64le&quot; | &quot;u64be&quot; ;
 packed-layout = byte-layout | &quot;f32le&quot; | &quot;f32be&quot; | &quot;f64le&quot; | &quot;f64be&quot; ;
-storage-bytefields = &quot;bytefields&quot;, NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
+storage-bytefields = [ &quot;pub&quot; ], &quot;bytefields&quot;, NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, &quot;:&quot;, byte-layout, &quot;@&quot;, WORD-LITERAL ;
 storage-map = [ &quot;pub&quot; ], &quot;map&quot;, NAME, [ &quot;reverse&quot; ],
               ( byte-layout, byte-layout | &quot;inplace&quot;, byte-layout ),
@@ -2144,6 +2145,9 @@ kernel short return, durability or general native refinement.</p>
 key and append the module name for a named unit. Multiple keys for
 one provider preserve its declaration identities. If a qualified dependency
 path denotes two different module origins, importing it MUST fail.
+A dotted <code>std.</code> import MUST select the <a href="../design/packages.md#select-standard-modules">installed standard
+module</a> named in <code>std.modules</code>.
+A quoted path can select a local file with the same relative name.
 An import can select only public members. Two imports that bind different
 providers to the same qualifier in one file MUST be rejected. Re-exported
 types preserve the defining provider’s public inherent methods. A packed
@@ -3428,7 +3432,8 @@ sets the brace convention. On <code>aarch64</code> or <code>__aarch64__</code>, 
 such as <code>{v0.2d}</code> use literal braces. Other targets use <code>%{</code> and <code>%}</code>
 in the generated template. The reader preserves named operands (<code>%[name]</code>), single-letter modifiers (<code>%k[name]</code>),
 the unique label suffix <code>%=</code>, and literal vertical bars. An embedded
-<code>#</code> or <code>/* ... */</code> belongs to the instruction. A marked <code>|</code> or <code>|&gt;</code>
+<code>#</code>, <code>//</code> or <code>/* ... */</code> belongs to the instruction. A source comment
+at or to the left of the header keeps the block open. A marked <code>|</code> or <code>|&gt;</code>
 line retains its own quoting and interpolation.
 In an assembly declaration or an <code>asm fragment</code>, a block can use
 <a href="../tools/native.md#native-instructions-and-module-selection">static selectors</a>

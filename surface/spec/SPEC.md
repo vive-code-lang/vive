@@ -3532,11 +3532,10 @@ A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b
 
 ## Values, domains and representation
 
-Choose the numeric contract at the boundary where the program receives or
-publishes the value. A value function can name a domain such as `Count`. A
-typed procedure can specify the storage width as well as the legal interval.
-Both forms check intermediate results. The form of the operation determines
-what the caller observes on failure.
+Choose a value's type where the program receives or publishes it. A
+nominal domain can specify a legal interval and its storage width.
+A checked operation applies the type's bounds to its result, including
+an intermediate result.
 
 <a id="vc-001"></a>
 ### VC-001 - Meaning and representation
@@ -3553,25 +3552,28 @@ transports it.
 | [Packed lanes](#packed-integer-lanes), e.g. `lane.add(a,b,8)` | Eight unsigned fields inside a word. The operation specifies the policy for each field. | Lane operations are total. A separate byte access checks the extent of the view. |
 | [Floating place](#floating-values-in-logical-frames), e.g. `f32` | The precision of each operation in a logical frame. Private ambient operations select a host floating-point policy. | Conversions specify their own checks. See the [Core floating-point interface](../../core/spec/SPEC.md#vc-013). |
 
-#### Prelude and library types
+<a id="prelude-and-library-types"></a>
+#### Built-in values and library types
 
 The [authored library reader](../../proofs/lean/ViveProofs/Libraries/Authored.lean) recognizes selected library instances. Use a [coverage report](../../core/design/checked-declarations.md#check-proof-coverage) to identify the operation, evidence and assumptions for a concrete procedure. The collection models require the indicated storage invariant and allocator policy.
 
-The S0 prelude defines `Unit` with its sole value `()`, `Bool` with
-`true` and `false`, `Text` for valid UTF-8, and `Bytes` for octets.
-`Option[T]` represents presence with `Some(T)` or absence with `None`.
-`Result[T,E]` carries either `Ok(T)` or `Err(E)`. Test a `Bool` to branch,
-and use an explicit conversion between text and bytes. Text equality compares
-Unicode scalar sequences exactly, including their normalization. Byte
-equality compares both length and contents. Collation and approximate numeric
-comparison require separate operations.
+`bool` has two values, `true` and `false`. A `bytes` view lets a
+procedure read octets. A `mutbytes` view also permits edits. Byte
+equality compares length and contents. Use
+[UTF-8 operations](../../core/std/coverage/TEXT.md) when the input must
+represent valid text. Validation preserves the original byte sequence.
 
-In the candidate library contract, `Span[T]`, collections and tasks have
-explicit access, dependency and ownership rules. An array literal constructs
-a homogeneous `Vector[T]`, moving each element that requires a transfer.
-Construction carries the `alloc` effect and traps on allocation failure.
-Use a fallible constructor to recover. Availability of each library type
-depends on the [selected target](../../docs/spec/CPU.md).
+Import [`Option`](../../core/std/option.vive) from `std.option` to
+represent presence with `Some` and absence with `None`. Import
+[`Result`](../../core/std/result.vive) from `std.result` to carry an
+`Ok` value or an `Err` value. A procedure can successfully return
+either case of `Result<T,E>`. Its [refusal exit](#vc-003) is separate.
+
+An array literal initializes a fixed inline array `T[N]`. A shared
+slice `T[]` borrows its elements. For a growable collection, import
+[`std.vector`](../../core/std/vector.vive). Its `init<T>` call can
+refuse an allocation. See [array and slice access](#vc-007) and
+[CPU support](../../docs/spec/CPU.md).
 
 #### Built-in value types
 
@@ -4057,10 +4059,8 @@ operations and require no additional Core instruction or native grant.
 
 #### Floating values in logical frames
 
-Logical frames can use Core's `f32`, `f64` and `fp.*` operations at the
-declared precision. Scalar-0 value functions transport bounded integers
-and Bool through words. The availability of floating operations therefore
-depends on which source form supplies the expression.
+An expression on `f32` or `f64` uses the declared precision. Core
+also exposes the underlying `fp.*` operations.
 [Core storage types](../../core/spec/SPEC.md#vc-007) ·
 [Core floating-point interface](../../core/spec/SPEC.md#vc-013)
 
@@ -4113,22 +4113,19 @@ A public header declares the type directly or through shared defaults.
 An effect annotation precedes either body. The marker `=` keeps its meaning
 for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean)
 
-In a value function, `if test then a else b` evaluates the `Bool` test
-once. Only the selected arm runs. The checker requires the same type
-for both arms and checks both arms for effects and ownership. In return
-position each arm returns directly. Inside another expression the result
-must be copyable. An enclosing type or a typed arm can determine its
-type. For example, in `n + (if flag then 1 else 2)` both literals have
-the type of `n`.
+`if test then a else b` evaluates the `bool` test once. Both arms
+must type-check and satisfy their ownership and effect contracts.
+Only the selected arm runs. An enclosing type or a typed arm can
+determine the result type. In `n + (if flag then 1 else 2)` the
+literals take the type of `n`.
 
-A [raw byte or word read](#s-library-018) needs a known numeric domain
-when its arm is checked. A declared return type, an annotated binding
-or a typed arm can supply it. Arithmetic unifies its operands later.
-For `n:Count`, write `n + (if ready then Count(input[i]) else 0)`.
+If a [byte read](#s-library-018) must produce a nominal `Count`, write
+`Count(input[i])`. In `if ready then Count(input[i]) else 0` both the
+bounds check and the conversion run only when `ready` is true.
 
 #### Binding a value and updating a place
 
-In a value function, `name := expression;` evaluates the initializer
+A local binding `name := expression` evaluates the initializer
 before introducing the name. Add `: Type` to supply a missing type
 context. A name can be declared once in a scope. A nested scope may
 shadow it, and resolution follows lexical scope. If the declarations
@@ -4144,7 +4141,7 @@ place, move its previous value or use an admitted disposal operation.
 [Ownership and finalization](#vc-004)
 
 Operands and arguments evaluate left to right. Boolean `&&` and `||`
-short-circuit. In a value function, `if` and `while` require a `Bool`.
+short-circuit. Conditions in `if` and `while` require `bool`.
 For operator grouping and named arguments, see [precedence](#s-expr-001).
 
 #### Control transfers and live values
@@ -4152,16 +4149,26 @@ For operator grouping and named arguments, see [precedence](#s-expr-001).
 At a loop header the checker knows which places are live and what they
 depend on. Every edge returning to the header must restore those facts.
 A `break`, `continue`, return or propagated error must account for every
-duty it carries out of the body. A non-unit function supplies a value
-on every successful returning path. A diverging computation has no
-terminal receipt.
+duty it carries out of the body.
 
-`return` exits the nearest function or spawned body. An enclosing block
-or task scope still applies its cleanup or join policy. A child’s
-`break` and `continue` can only target a loop inside that child.
-In a value-returning procedure, a bare `return;` takes the ordinary
-failure exit without publishing a value. Pending owners follow the usual
-failure cleanup rules. [Outcome contracts](#vc-003)
+`return` exits the nearest function or spawned body. A bare `return`
+publishes the declared success places, which must already hold values.
+`fail` publishes the refusal places. Both exits preserve earlier
+visible edits. An enclosing block or task scope still applies its
+cleanup or join policy. A child’s `break` and `continue` can only
+target a loop inside that child.
+
+<!-- vive:check -->
+```vive
+pub fn accept(ready:bool, n:word) -> accepted:word ! retry:word
+  if !ready fail n
+  accepted = n
+  return
+```
+
+For `accept(true, 7)` the caller receives `accepted` with value 7.
+For `accept(false, 7)` it receives `retry` with value 7.
+[Bind either exit](#vc-003)
 
 #### Counted loops
 
@@ -4214,7 +4221,7 @@ Recursive calls obey the same exit masks, read-only permissions, loans and inher
 A callee’s private `val` copy is local to that invocation. Core may
 certify repeated or literal scalar inputs to an immutable host-read
 helper when the helper writes only its destination. The check preserves
-source snapshots, selected `Count` and `Bool` guards, and the declared
+source snapshots, domain and `bool` checks, and the declared
 scalar and borrowed-byte host signatures.
 [Core preservation boundary](../../core/spec/SPEC.md#vc-002) ·
 [Focused controls](../../core/bench/scalar-inputs/host-reads/README.md)
@@ -4361,7 +4368,7 @@ The [runnable caller](../../core/tests/integration/compatibility/1.0/reply.vive)
 <a id="s-record-021"></a>
 <a id="s-record-022"></a>
 <a id="s-record-023"></a>
-**S-RECORD-012 through S-RECORD-023 - Nested ownership.** Copying a product requires its copy capability. Moving transfers its stored fields and duties. Unpacking transfers them to their respective destinations. An acquired field with a mandatory obligation must be settled or transferred on every path. [Opening and restoring places](#vc-004)
+**S-RECORD-012 through S-RECORD-023 - Nested ownership.** Copying a product requires its copy capability. Moving transfers its stored fields and duties. Unpacking transfers them to their respective destinations. An acquired field with a mandatory obligation must be settled or transferred on every path. [A vector with metadata](../design/owned-wrappers.md) · [Opening and restoring places](#vc-004)
 
 #### Passing a copyable record through a native entry
 
@@ -4476,7 +4483,7 @@ For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n 
 **S-OWNER-004 through S-OWNER-006 - Argument modes.** A shared input lends access without transferring ownership. An edit retains the caller's place on both ordinary exits and exposes completed writes. A take transfers the specified owner. If argument preparation fails before entry, the pending takes remain the caller's responsibility. A completed nested call may already have changed the caller's state. [Evaluation order](#resolved-frame-calls)
 
 <a id="s-owner-007"></a>
-**S-OWNER-007 - Duties tied to a view.** The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. [Loan origins](#vc-005)
+**S-OWNER-007 - Duties tied to a view.** The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. [A private permit](../tests/operations/retire/README.md) · [Loan origins](#vc-005)
 
 <a id="s-owner-001"></a>
 #### Declaring cleanup for an owner
@@ -4923,14 +4930,14 @@ An `interface` declares callable contracts. An `impl` supplies one coherent impl
 | `cell<T>` | Owns one initialized value at a stable address. `cell.new dst item ?` moves the item into a fresh allocation on success. Allocation refusal leaves `item` live and `dst` vacant. `cell.borrow view src ?` lends a reference rooted in the cell or its incoming shared reference. `cell.take src dst` moves the value to `dst`, consumes the cell and frees its storage. |
 | `slots<T>` | `slots.exchange_field table index field item ?` exchanges one field of an occupied product with a separate live item of the same type. It requires exclusive access to the table and permission to open the product. If the slot is vacant, both operands keep their values. Success preserves occupancy, the backing address and every other field. |
 
-Indexing an array, buffer or slice reads a copy. Assignment such as `block.samples[index] = value;` requires exclusive access and permission to forget the displaced element. Use exchange to recover the old value. A live loan prevents relocation of its resident. A successful storage resize preserves retained residents, and refusal leaves the original storage available. Growth, movement, compaction and disposal each follow the selected operation's contract on both exits. [Core storage operations](../../core/spec/SPEC.md#vc-007)
+Indexing an array, buffer or slice reads a copy. Assignment such as `block.samples[index] = value` requires exclusive access and permission to forget the displaced element. Use exchange to recover the old value. A live loan prevents relocation of its resident. A successful storage resize preserves retained residents, and refusal leaves the original storage available. Growth, movement, compaction and disposal each follow the selected operation's contract on both exits. [Core storage operations](../../core/spec/SPEC.md#vc-007)
 
 Use `&items[i]` to borrow a live element of an array, buffer or slice as
 `&T`. A nested path such as `&rows[i].samples[j]` checks each index
 once in order. An invalid index refuses before evaluating the next one.
 The reference can be passed directly, bound to a local, or returned with
-its declared origin. With `places: word`, write `row = &rows[i]` for a new
-inferred place or `row:&T := &rows[i]` for a scoped local. Byte views,
+its declared origin. Write `row := &rows[i]` to infer the type of a
+local reference or `row:&T := &rows[i]` to specify it. Byte views,
 typed object views and `bytes[]` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
 
 A cell can be neither copied nor forgotten. A live loan prevents taking or dropping it. Disposal and worker transfer require the corresponding permission on `T`. A box wraps a cell, so moving the box descriptor preserves the address of its value. [Box operations](../../core/std/box.vive)
