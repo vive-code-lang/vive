@@ -23,7 +23,7 @@ USAGE = """Usage: vive COMMAND ...
                                      Inspect typed holes or check proposed fills
   lsp [--core-library FILE | --project DIR [--feature NAME]...]
                                      Start the language server over stdio
-  emit-core FILE | emit-core-export FILE | emit-core-unit FILE
+  emit-core FILE | emit-core-export FILE
   emit-core-exports FILE --entry NAME [--entry NAME]... --output-dir DIR
   build-lib FILE -o DIR [--entry NAME | --entries NAME...]
   inspect FILE NAME (PC | line:N) [--shorten] [--try LINE]...
@@ -37,7 +37,7 @@ USAGE = """Usage: vive COMMAND ...
   --version"""
 
 _PROJECT = {"check", "run", "build", "signature", "inspect", "loops"}
-_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit", "request", "serve"}
+_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "request", "serve"}
 _CORE = {"check-exe", "inspect", "loops", "ssa", "opt", "coverage"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}

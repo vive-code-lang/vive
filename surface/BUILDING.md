@@ -532,7 +532,7 @@ printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry
 
 Set `outputDir` to the directory where you will write the generated Core. Imports are relative to that directory. If you omit `outputDir`, they are relative to the compiler’s working directory. The same rule applies when `emit-core-export` prints Core to stdout. To write it elsewhere, use `-o path/to/entry.vive`.
 
-The `emit-core`, `emit-core-export`, `emit-core-unit` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
+The `emit-core`, `emit-core-export` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
 

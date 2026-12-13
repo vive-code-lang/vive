@@ -28,7 +28,7 @@ private def dispatch (o : Options) : IO UInt32 := do
     let record := json ([("source",toJson filename),("mappings",mappings)] ++ metadata)
     IO.FS.writeFile dest (record.pretty ++ "\n")
   match o.operation with
-  | "emit-core" | "emit-core-export" | "emit-core-unit" =>
+  | "emit-core" | "emit-core-export" =>
     let text ← stringField result "core"
     if let some out := o.output then IO.FS.writeFile out text else IO.print text
   | "run" | "build" =>

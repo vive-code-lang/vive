@@ -104,7 +104,7 @@ def main():
         provider.write_text(altered+'\nthis is not a checked declaration\n')
         run('invalid-provider-after-success',changed/'client.vive','compiled',['try_consume'],
             rejection='expected an import', invalid=True)
-        for command in ('check','api','emit-core','emit-core-export','emit-core-unit','run','build'):
+        for command in ('check','api','emit-core','emit-core-export','signature','run','build'):
             run('wrong-command-'+command,HERE/'client.vive','compiled',['client'],command=command,rejection='--select requires core-api')
         assert report['working_changes']==subprocess.check_output(status,cwd=ROOT,text=True).splitlines()
         report.update(status='passed',positive_queries=18,negative_queries=10,provider_edit_checks=3,wrong_command_rejections=7)

@@ -102,7 +102,7 @@ class DeclarationSelection(unittest.TestCase):
 
     def test_selection_requires_core_api(self):
         with patch('surface.tools.core_interface.query') as query:
-            for command in ('check','api','emit-core','emit-core-export','emit-core-unit','run','build'):
+            for command in ('check','api','emit-core','emit-core-export','signature','run','build'):
                 code,out,err=self.invoke([command,'ignored.vive','--select','client'])
                 self.assertEqual((code,out),(3,'')); self.assertIn('--select requires core-api',err)
             query.assert_not_called()

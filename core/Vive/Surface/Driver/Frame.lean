@@ -358,7 +358,7 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
       let p ← IO.ofExcept <| product i (← outputDir r) entry none
       return executionJson r p result
     return json [("observation",result)]
-  | "emit-core-export" | "emit-core-unit" =>
+  | "emit-core-export" =>
     return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
     let entry ← callEntry r

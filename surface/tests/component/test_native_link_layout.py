@@ -105,7 +105,7 @@ class NativeLinkLayout(unittest.TestCase):
                 self.assertEqual(sum(row[0] == 'fixture-cc' for row in commands), 1)
 
     def test_cli_scopes_layout_to_build_lib_before_source_or_provider_loading(self):
-        for command in ('check', 'api', 'core-api', 'run', 'build', 'emit-core-export', 'emit-core-unit'):
+        for command in ('check', 'api', 'core-api', 'run', 'build', 'emit-core-export', 'signature'):
             with self.subTest(command=command), redirect_stderr(io.StringIO()) as error:
                 self.assertEqual(cli.main([command, '/missing-source', '--link-layout', 'compact']), 3)
                 self.assertIn('--link-layout requires build-lib', error.getvalue())

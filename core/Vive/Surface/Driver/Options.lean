@@ -4,7 +4,7 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--debug | --debug-info] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--debug | --debug-info] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -22,7 +22,7 @@ structure Options where
   coreQuery : Option String := none
   deriving Inhabited
 
-def commands := ["check","api","signature","emit-core","emit-core-export","emit-core-unit","run","build"]
+def commands := ["check","api","signature","emit-core","emit-core-export","run","build"]
 
 private def argument (text : String) : Bool := !text.startsWith "--" && text != "-o"
 
@@ -65,9 +65,9 @@ def options (args : List String) : Except String Options := do
   if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
   if (o.debug || o.debugInfo) && op != "build" then throw "--debug and --debug-info require build"
   if op == "build" && o.output.isNone then throw "build requires --output"
-  if o.provider.isSome && ["emit-core-export","emit-core-unit"].contains op && o.output.isNone then
+  if o.provider.isSome && op == "emit-core-export" && o.output.isNone then
     throw "library emission requires --output to anchor relative Core imports"
-  if ["emit-core-export","emit-core-unit"].contains op && !o.inputs.isEmpty then
+  if op == "emit-core-export" && !o.inputs.isEmpty then
     throw s!"{op} binds inputs at runtime; omit --inputs"
   return o
 
