@@ -107,7 +107,7 @@ exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
 typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
 procedure = [ "pub" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
-            "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
+            "ok", exit-list, "err", exit-list, [ "!{spawn}" | "!{}" ], NL, { line }, "end", NL ;
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"

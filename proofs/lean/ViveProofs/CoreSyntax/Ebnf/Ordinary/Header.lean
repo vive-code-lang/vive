@@ -35,7 +35,9 @@ private theorem tokens (parsed : Header.Declared ws p) :
   rcases List.mem_append.mp mem with a | b
   · have hit := outputs y a
     cases pre <;> cases grouped : c.grouped <;> simp [Segments.words, Segments.inputs,grouped,hit]
-  · have hit := outputs n b
+  · have hit : w ∈ c.no := by
+      rw [←Header.suffix c.no]
+      exact List.mem_append_left _ (outputs n b)
     cases pre <;> cases grouped : c.grouped <;> simp [Segments.words, Segments.inputs,grouped,hit]
 
 def Literal (d : Declaration) (p : Procedure) :=
@@ -73,7 +75,7 @@ structure HeaderProof (g : Rules) (ws : List String) (proc : Procedure) where
   storage : Grouped g (ref "storage-header") ([shape.name] :: MethodRules.before shape)
   inputs : Written g entryClause shape.args.inputs
   success : Written g (ref "exit-list") shape.args.yes
-  failure : Written g (ref "exit-list") shape.args.no
+  failure : Written g (ref "exit-list") (Header.refusal shape.args.no)
   checked : Admissible proc.frame
 
 theorem Syntax.checked (r : Syntax g) (methods : MethodRules g) (w : AuthoredWorker ms v m d p)

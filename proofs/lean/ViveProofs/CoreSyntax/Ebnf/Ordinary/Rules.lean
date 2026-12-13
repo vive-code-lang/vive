@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Derivation
+import ViveProofs.CoreSyntax.Ebnf.MethodRules
 
 /-! Shapes of the clauses, physical lines and complete procedures
     in the ordinary Core source grammar. -/
@@ -35,7 +35,7 @@ def typedName := name ⋅ Rule.optional (literal "?") ⋅ literal ":" ⋅ token 
 def groupMode := Rule.optional (literal "val" ∥ literal "read" ∥ literal "edit")
 def slotGroup := groupMode ⋅ many prefixName ⋅ typedName
 def entryClause := literal "in" ⋅ ref "signature-list" ∥ literal "(" ⋅ many (ref "typed-slot-group") ⋅ literal ")"
-def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ block
+def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ MethodRules.authority ⋅ block
 def flags := Rule.optional (literal "cold") ⋅ Rule.optional (literal "deadlock_free") ⋅ args
 def procedure := Rule.optional (literal "pub") ⋅ literal "proc" ⋅ name ⋅ flags
 
