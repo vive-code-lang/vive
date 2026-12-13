@@ -1,28 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports std/float_int
+import std.float_int (IEEE_bf16, IEEE_f16, IEEE_f32, IEEE_f64, IntegerRounding, IntegralFloat, IntegralRounding, NarrowIntegral, RoundIntegralBits, RoundedInteger, SaturatingCast, SaturatingField, SaturatingInteger, ScaledIntegerToF32, TruncateFloatWord)
 
 instantiate ScaledIntegerToF32 scaled
 
-fn narrow_half bits:word -> result:word
+pub fn narrow_half bits:word -> result:word
   expand NarrowIntegral f32 f16 bits result
 
-fn narrow_bfloat bits:word -> result:word
+pub fn narrow_bfloat bits:word -> result:word
   expand NarrowIntegral f64 bf16 bits result
 
-fn truncated(bits width:word) -> value:word
+pub fn truncated(bits width:word) -> value:word
+  let exp nan negative:word
   expand TruncateFloatWord f32 bits negative exp nan value
-    guard !nan && exp < width
+    guard nan == 0 && exp < width
 
 static for F in [f16 bf16 f32 f64]
   instantiate IntegralFloat {F}_integral F
   instantiate IntegralFloat {F}_flush F true
   instantiate IntegralFloat {F}_canonical F false true
 
-fn live_flags(mask sign mag adjustment bits negative:word) -> value:word
+pub fn live_flags(mask sign mag adjustment bits negative:word) -> value:word
+  let rounded:word
   expand RoundIntegralBits 32 23 false false mask IntegerRounding::NearestEven rounded
   return rounded ^ mask ^ sign ^ mag ^ adjustment ^ bits ^ negative
 
-fn named_result(raw:word) -> mask:word
+pub fn named_result(raw:word) -> mask:word
   expand RoundIntegralBits 32 23 false false raw IntegerRounding::NearestEven mask
 
 static for source in [f32, f64]
@@ -30,7 +32,7 @@ static for source in [f32, f64]
 instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
 instantiate SaturatingCast(to_byte, f32, i8)
 
-private fn checked_bits(raw:word) -> bits:word
+fn checked_bits(raw:word) -> bits:word
   guard raw <= u32.max
   return raw
 
