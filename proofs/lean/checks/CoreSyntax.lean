@@ -306,17 +306,17 @@ run_cmd
   let file := "../../core/tests/integration/native_assembly/main.vive"
   let asm ← source file
   let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
-  let authored := fun (d : Vive.Source.Declaration) =>
-    {d.header with content := .text (Vive.Source.sourceHeader d.header.words)}
+  let printed := fun (d : Vive.Source.Declaration) =>
+    {d.header with content := .text (Vive.Source.sourceHeader d.headerWords)}
   let locate := Vive.Frontend.locatedLine file
-  discard <| IO.ofExcept (reference.readAssembly (locate (authored d)) (d.body.map locate))
+  discard <| IO.ofExcept (reference.readAssembly (locate (printed d)) (d.body.map locate))
   let owner := "pub opaque record Page address via:word\ntype Handle = ref<Page>\n"
   let logical := "pub extern region fn window(edit p:Page) -> data:mutbytes@p = address via"
   let shared := "extern region fn rows(p:Handle) -> data:slice<bytes>@p = address via"
   for decl in [logical,shared] do
     let row := (← IO.ofExcept (Vive.Surface.Frame.Logical.header "sample" none 1 decl)).declaration
-    discard <| IO.ofExcept (reference.readProvider (authored row))
-    for source in [decl,String.intercalate " " (authored row).words] do
+    discard <| IO.ofExcept (reference.readProvider (printed row))
+    for source in [decl,String.intercalate " " (printed row).words] do
       discard <| IO.ofExcept (Vive.Compiler.fromSource (owner ++ source))
   if (Vive.Compiler.fromSource (owner ++ logical.replace "edit " "")).isOk then
     throwError "inferred an edit for a logical declaration"
@@ -328,7 +328,7 @@ run_cmd
     for unit in ← IO.ofExcept snapshot.modules do
       for d in unit.declarations do
         if d.words.head? == some "extern" then
-          discard <| IO.ofExcept (reference.readProvider (authored d))
+          discard <| IO.ofExcept (reference.readProvider (printed d))
           providers := providers + 1
   if providers == 0 then throwError "missing provider headers"
   for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
