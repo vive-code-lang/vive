@@ -251,8 +251,9 @@ The [two-result proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
 checks both C calling conventions for `byte_rows_envelope`, including
 empty axes and overflow. A rectangle has one such span per dimension.
 For a nonempty axis, `expand AxisReach width count stride first span`
-writes the two named outputs. Use `MeasureAxis` with three more output
-names to keep the stride magnitude, distance between the first and last
+reads its three inputs once, then binds the two output places. Declare
+both outputs before expanding. Use `MeasureAxis` with three more places
+to keep the stride magnitude, distance between the first and last
 starts, and span before choosing the first offset.
 
 `affine_slot_count(5, 6, 3, 8)?` returns 3. The starting addresses
@@ -272,7 +273,7 @@ A zero count gives the negated stride modulo 2⁶⁴. Use `byte_rows_envelope`
 when you need an empty range for zero rows or a checked span for allocation.
 
 For multiple axes, use [`byte_layout_envelope(width, shape, strides)`](strided_range.vive).
-It borrows two `slice<i64>` views. Each dimension counts elements and each
+It borrows two `i64[]` views. Each dimension counts elements and each
 signed stride is a step in bytes. The result `first, span` gives the byte
 offset of element zero within the smallest enclosing span. With two-byte
 elements, shape `[2, 3]` and strides `[16, -4]`, the result is `8, 26`.

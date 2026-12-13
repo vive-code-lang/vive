@@ -9,11 +9,11 @@ static for integer in [word i64]
 
 # For a nonempty axis, return the first logical offset and the span,
 # including the width of its last element. Refuse on a word overflow.
-pub fragment AxisReach width count stride first span local magnitude travel extent
+pub fragment AxisReach width count stride place first place span local magnitude travel extent
   let extent magnitude travel:word
   expand MeasureAxis ..
 
-pub fragment MeasureAxis width count stride first span magnitude travel extent
+pub fragment MeasureAxis width count stride place first place span place magnitude place travel place extent
   magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
@@ -52,7 +52,7 @@ pub fragment PackedTraversal unit size local magnitude travel extent
   columns = if count == 1 || pitch == count *% step then total else count
 
 # Lend the active bytes to each line.
-pub fragment PackedLines worker local row
+pub fragment PackedLines syntax worker local row
   if columns == total
     worker(edit dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
   else
@@ -61,7 +61,7 @@ pub fragment PackedLines worker local row
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.
-pub fragment PackedCells output unit local size enabled first delta i j
+pub fragment PackedCells syntax output static unit local size enabled first delta i j
   size := dst.{output}.stride
   static for enabled first delta in [unit 0 unit, 1 0 0, 1 offset step]
     static if enabled != 0
@@ -81,7 +81,7 @@ pub record LayoutAxis repr C step count:word derive copy forget
 
 # Visit normalized axes in the declared order and compute the checked
 # enclosing span. An indented caller block can retain each axis.
-pub fragment MeasureLayout width shape strides origin extent axis local .. shift magnitude travel
+pub fragment MeasureLayout width place shape place strides place origin place extent syntax axis local .. shift magnitude travel
   let magnitude shift travel:word
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
@@ -138,7 +138,7 @@ pub fn offset_progression [wrapping] (offsets:i64[], width run indexed stride:wo
 
 # Visit each row's run starts. A verified progression serves all rows.
 # A missing offset fails at its turn in the ordered traversal.
-pub fragment IndexedRowRuns offsets origin rows pitch width run row column position indexed=1 stride=0 local ..
+pub fragment IndexedRowRuns place offsets origin rows pitch width run syntax row syntax column syntax position indexed=1 stride=0 local ..
   if rows != 0 && width != 0
     groups := (width - 1) / run + 1
     regular initial advance := ..0
@@ -150,8 +150,8 @@ pub fragment IndexedRowRuns offsets origin rows pitch width run row column posit
           base := origin +% row *% pitch
           cursor := base +% initial
           for ordinal in ..groups
-            column = ordinal * run
-            position = if affine != 0 then cursor else base +% offsets[column].bits
+            column := ordinal * run
+            position := if affine != 0 then cursor else base +% offsets[column].bits
             cursor +%= advance
             ..body
 
@@ -174,13 +174,13 @@ pub fn byte_row_offset [wrapping] origin capacity stride y x width:word -> offse
   offset = low
 
 # Split each row of paired halfwords into two rows of words.
-pub fragment SplitWordPairs Splits line at out local row leaf group
-  line = columns * 4
+pub fragment SplitWordPairs syntax Splits syntax line syntax at syntax out local row leaf group
+  line := columns * 4
   guard line != 0 && src.len % line == 0, dst.len == src.len * 2
   static for leaf group in Splits
     if src.len != 0 && line % group == 0
       if try leaf(..) return
   for row in ..(src.len / line)
-    at = row *% line
-    out = at *% 2
+    at := row *% line
+    out := at *% 2
     ..body
