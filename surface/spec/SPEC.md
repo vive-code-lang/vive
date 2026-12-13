@@ -1470,8 +1470,10 @@ call can set the precision for a closed floating expression.
 
 `T.from_bits(raw)?` imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. `T(x)` converts an integer or float
-to the selected precision. For a float of the same precision, it
-copies the original bits.
+to the selected precision. Under strict arithmetic, the type of `x`
+can itself be a parameter with bound `integer` or `float`. An integer
+rounds once, even in a nominal interval without a bit width.
+A float of the same precision keeps its bits.
 
 A `with ambient` block uses the native thread’s floating-point environment for `sqrt`, `fma`, binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 

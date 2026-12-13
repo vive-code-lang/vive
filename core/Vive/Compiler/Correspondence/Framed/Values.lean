@@ -158,6 +158,19 @@ def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) :=
     return ← (input :: rest).mapM Term.callInput
   terms.mapM Term.callInput
 
+private def signedConversion (site : Site) (raw out : String) : Read String := do
+  -- The signed input already occupies a full word. Round its magnitude
+  -- before applying its sign at the result precision.
+  let magnitude ← temporary
+  effect site "sub" [magnitude,"0",raw]
+  effect site "select.lt" [magnitude,raw,magnitude,raw,magnitude]
+  effect site "fp.of_word" [out,magnitude]
+  let done ← label
+  effect site "le" [toString (2 ^ 63 : Nat),raw] (.otherwise done)
+  effect site "fp.neg" [out,out]
+  mark site done
+  return out
+
 private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Option String) : Read String := do
   if (Surface.Frame.decimalAtom? arg.term).isSome then return ← arg.readAs dst (some ty)
   let x ← arg.word
@@ -169,7 +182,26 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     let out ← result dst ty
     effect site "fp.convert" [out,x]
     return out
-  let some domain := (← read).source.environment.shapes.integerDomain? source | throw "expected an integer"
+  let integer := (← read).source.environment.shapes.scalar? source
+  let some domain := integer.bind Core.Ty.intDomain? | do
+    let some (.var param) := integer | throw "expected an integer"
+    if host then throw "expected a concrete ambient conversion"
+    let sign ← temporary
+    let bits ← temporary
+    let wide ← temporary "i64"
+    let unsigned ← label
+    let done ← label
+    effect site "type.is_signed" [sign,param]
+    effect site "eq" [sign,"1"] (.otherwise unsigned)
+    effect site "int.cast" [wide,x] .propagate
+    effect site "int.bits" [bits,wide]
+    let out ← signedConversion site bits (← result dst ty)
+    goto site done
+    mark site unsigned
+    effect site "int.cast" [bits,x] .propagate
+    effect site "fp.of_word" [out,bits]
+    mark site done
+    return out
   let n ← if source == "word" then pure x else do
     let n ← temporary
     effect site "int.bits" [n,x]
@@ -179,22 +211,7 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
   if domain.lo >= 0 then
     effect site "fp.of_word" [out,n]
     return out
-  -- The smaller of the two unsigned encodings is the magnitude,
-  -- including at the negative endpoint. Restore the sign after rounding.
-  let sign := 2 ^ (max 32 domain.rep.bits - 1)
-  let mask := toString (2 * sign - 1)
-  let raw ← temporary
-  let magnitude ← temporary
-  effect site "and" [raw,n,mask]
-  effect site "sub" [magnitude,"0",raw]
-  effect site "and" [magnitude,magnitude,mask]
-  effect site "select.lt" [magnitude,raw,magnitude,raw,magnitude]
-  effect site "fp.of_word" [out,magnitude]
-  let done ← label
-  effect site "le" [toString sign,raw] (.otherwise done)
-  effect site "fp.neg" [out,out]
-  mark site done
-  return out
+  signedConversion site n out
 
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput

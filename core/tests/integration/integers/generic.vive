@@ -38,6 +38,8 @@ pub fn rescale<F:float,G:float,T:integer>(raw:word, flag:T):G
     x *= 0.1
   return G(x)
 
+pub fn as_float<I:integer,F:float>(x:I):F => F(x)
+
 proc read_encoded<A,B> in small:word large:word bits?:word ok = bits err =
   locals raw:A value:B
   fp.from_bits raw small large ?

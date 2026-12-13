@@ -201,6 +201,7 @@ private def specialized : IO Unit := do
     discard <| IO.ofExcept (Selection.certify (Selection.standalone numbers) numbers g named entry)
   for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),
       ("integers/precisions","scaled32"),("integers/precisions","scaled64"),
+      ("integers/precisions","integer32"),("integers/precisions","temperature32"),
       ("objects/packets","packet_page"),("object_views/access","replace")] do
     let file := System.FilePath.mk ("tests/integration/" ++ path ++ ".vive")
     let files ← Source.load file

@@ -78,6 +78,10 @@ def integer_bounds():
         (0x3f800000, -128, 0x3fb99999a0000000), (0x3f800000, 0, 0x3ff0000000000000), (2**32, 1, None)], caller)
     yield Probe('scaled64', [u64, u64], u64, [
         (0x3ff0000000000000, 0, 0x3fb999999999999a), (0x7ff0000000000001, 1, 0x7ff0000000000001)], caller)
+    # Going through binary64 would erase the last unit and round down at binary32.
+    yield Probe('integer32', [i64], u64, [(-2**63, 0xdf000000), (2**62 + 2**38 + 1, 0x5e800001)], caller)
+    yield Probe('integer64', [u64], u64, [(2**64-1, 0x43f0000000000000)], caller)
+    yield Probe('temperature32', [i64], u64, [(-20, 0xc1a00000), (100, 0x42c80000)], caller)
     yield Probe('one32', [], u64, [(0x3f800000,)], HERE / 'generic.vive')
     yield Probe('one64', [], u64, [(0x3ff0000000000000,)], HERE / 'generic.vive')
     yield Probe('exponent32', [u64], u64, [(0xff800001, 255), (0x807fffff, 0), (2**32, None)], HERE / 'generic.vive')

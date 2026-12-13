@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import "generic.vive" as numbers (rescale)
+import "generic.vive" as numbers (rescale, as_float)
 type Narrow = f32
 
 pub fn scaled32(raw:word, flag:i8):word
@@ -8,4 +8,18 @@ pub fn scaled32(raw:word, flag:i8):word
 
 pub fn scaled64(raw flag:word):word
   y := rescale<f64,f64,word>(raw, flag)?
+  return y.bits
+
+pub domain Temperature = -20..=100
+
+pub fn integer32(x:i64):word
+  y:Narrow := as_float(x)?
+  return y.bits
+
+pub fn integer64(x:u64):word
+  y:f64 := as_float(x)?
+  return y.bits
+
+pub fn temperature32(x:Temperature):word
+  y:Narrow := as_float(x)?
   return y.bits

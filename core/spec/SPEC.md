@@ -1750,6 +1750,14 @@ Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary a
 
 `fp.sqrt dst src` takes one `f32` or `f64` value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. [Signed-zero fixture](examples/sqrt-zero.vive) · [Mixed-precision rejection](examples/sqrt-mixed.vive)
 
+A strict Surface conversion from an `I:integer` parameter uses
+`type.is_signed` to select a signed or unsigned 64-bit carrier.
+`fp.of_word` rounds the magnitude once. For a negative input,
+`fp.neg` restores the sign. The source interval needs no declared bit width.
+Given the input sign-extended to a word `x`, the magnitude is `min(x, 0 -% x)`.
+[The rounding proof](../../proofs/lean/ViveProofs/Arithmetic/Floating/Signed.lean)
+covers this formula for every two's-complement word at both precisions.
+
 The ordinary library helper [`i64_to_f64`](../std/int_float.vive) interprets all 64 input bits as a two's-complement signed integer and produces binary64 rounded to nearest, ties to even. It maps integer zero to positive zero and handles `INT64_MIN` through its modular magnitude. A narrower signed encoding must first be sign-extended to 64 bits. The helper uses existing word and floating operations; `fp.of_word` remains unsigned, with no new opcode or Surface numeric default. The [signed-bit fixture](../bench/ieee/signed64/bits.vive) and [independent conversion oracle](../bench/ieee/signed64/check.py) retain separate admission and execution evidence.
 
 These operations run in the ordinary typed procedure graph with the existing custody, loan, call and refusal rules. `ScalarStep.frame` preserves memory and non-destination slots, and `ScalarStep.bitOnly` relates a bit-only step to the ordinary reference machine. These are model results, not a proof of emitted C, hardware arithmetic or floating-environment refinement. Native admission is described in VC-013.

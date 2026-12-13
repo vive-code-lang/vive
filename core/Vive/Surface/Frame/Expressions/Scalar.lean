@@ -176,6 +176,19 @@ def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile 
   mark site done_
   return ("eq",same,"1")
 
+private def signedToFloat (s : Site) (ty raw : String) (dst : Option String) : Compile String := do
+  -- int.bits into a word sign-extends the input. The smaller of raw
+  -- and its modular negative is the magnitude, even at i64.min.
+  let mag ← freshWord
+  emit s ["sub",mag,"0",raw]
+  emit s ["select.lt",mag,raw,mag,raw,mag]
+  let out ← floatResult s ty dst "fp.of_word" [mag]
+  let finish ← freshLabel
+  emit s ["le",toString (2 ^ 63 : Nat),raw,"else",finish]
+  emit s ["fp.neg",out,out]
+  mark s finish
+  return out
+
 def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String := do
   let from_ := (← placeType x).getD "word"
   let env := (← get).ambientArithmetic
@@ -183,31 +196,36 @@ def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String :=
     if precision == ty then return ← assignSlot s dst x
     if env then return ← ambient s ty ("from_" ++ precision) [x] ty dst
     return ← floatResult s ty dst "fp.convert" [x]
-  let some d := (← get).shapes.integerDomain? from_
-    | problem (s.token ty) "floating conversion expects an integer or concrete float"
+  let source := (← get).shapes.scalar? from_
+  let some d := source.bind Core.Ty.intDomain? | do
+    let some (.var n) := source
+      | problem (s.token ty) "floating conversion expects an integer or float"
+    if env then problem (s.token ty) "ambient conversion needs a concrete integer type"
+    -- The sign test becomes a constant at specialization. Both carriers
+    -- cover the corresponding intervals, including widthless domains.
+    let signed ← freshWord
+    let bits ← freshWord
+    let wide ← freshSlot "i64"
+    let unsigned ← freshLabel
+    let finish ← freshLabel
+    emit s ["type.is_signed",signed,n]
+    emit s ["eq",signed,"1","else",unsigned]
+    emit s ["int.cast",wide,x,"?"]
+    emit s ["int.bits",bits,wide]
+    let out ← signedToFloat s ty bits dst
+    jump s finish
+    mark s unsigned
+    emit s ["int.cast",bits,x,"?"]
+    emit s ["fp.of_word",out,bits]
+    mark s finish
+    return out
   let bits ← if from_ == "word" then pure x else do
     let w ← freshWord
     emit s ["int.bits",w,x]
     pure w
   if env then return ← ambient s ty (floatIntegerLeaf d.rep) [bits] ty dst
   if d.lo >= 0 then return ← floatResult s ty dst "fp.of_word" [bits]
-  -- In an unsigned word of the conversion width, min(x, -x) gives
-  -- the magnitude even at the negative endpoint. Round once, then
-  -- restore the sign in the result precision.
-  let size := max 32 d.rep.bits
-  let mask := toString ((2 ^ size : Nat) - 1)
-  let raw ← freshWord
-  let mag ← freshWord
-  emit s ["and",raw,bits,mask]
-  emit s ["sub",mag,"0",raw]
-  emit s ["and",mag,mag,mask]
-  emit s ["select.lt",mag,raw,mag,raw,mag]
-  let out ← floatResult s ty dst "fp.of_word" [mag]
-  let finish ← freshLabel
-  emit s ["le",toString (2 ^ (size - 1) : Nat),raw,"else",finish]
-  emit s ["fp.neg",out,out]
-  mark s finish
-  return out
+  signedToFloat s ty bits dst
 
 def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
   if op == "str-eq" then

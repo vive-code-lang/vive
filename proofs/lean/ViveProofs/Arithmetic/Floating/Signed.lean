@@ -57,6 +57,26 @@ theorem signedConvert_spec (p : Precision) (x : UInt64) : IntegerBits p (integer
     simp only [splitAt, pos, ↓reduceIte, neg, decide_true, mag]
     exact (pack_spec p false _ 1 0 Nat.zero_lt_one).negated
 
+/-- A strict typed cast converts the smaller unsigned encoding of the
+    sign-extended input and its modular negative, then restores the sign. -/
+theorem signed_select_spec (p : Precision) (x : UInt64) :
+    let y := ofWord p (if x < 0 - x then x else 0 - x)
+    IntegerBits p (integer x) (if 0x8000000000000000 ≤ x then negate p y else y) := by
+  have top := x.toNat_lt
+  have mag : (if x < 0 - x then x else 0 - x) =
+      (if x < 0x8000000000000000 then x else 0 - x) := by
+    simp only [UInt64.lt_iff_toNat_lt]
+    change (if x.toNat < (0 - x).toNat then x else 0 - x) =
+      (if x.toNat < 2^63 then x else 0 - x)
+    split <;> split <;> try rfl
+    all_goals apply UInt64.toNat_inj.mp
+    all_goals simp only [UInt64.toNat_sub, show (0 : UInt64).toNat = 0 from rfl] at *; omega
+  have neg : 0x8000000000000000 ≤ x ↔ ¬ x < 0x8000000000000000 := by
+    simp only [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le]; omega
+  rw [mag]
+  by_cases pos : x < 0x8000000000000000 <;>
+    simpa only [signedConvert, neg, pos, not_true, not_false_eq_true, ↓reduceIte] using signedConvert_spec p x
+
 theorem signedConvert_iff (p : Precision) (x : UInt64) {raw : Raw p} :
     signedConvert p x = raw ↔ IntegerBits p (integer x) raw := by
   have h := signedConvert_spec p x

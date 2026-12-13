@@ -32,8 +32,12 @@ The compiler emits one `fp.from_bits` instruction. This sets no host exception f
 A `T:float` parameter takes its precision from the caller. Each parameter
 can use a different precision. The [`rescale` function](../../tests/integration/integers/generic.vive)
 imports bits and converts the result to the precision chosen by its
-[caller](../../tests/integration/integers/precisions.vive). Pass a decimal
-or computed constant from a concrete caller. Here `x` fixes `T` to
+[caller](../../tests/integration/integers/precisions.vive).
+In `y:f64 := as_float(x)?`, the argument supplies `I:integer` and
+the binding supplies `F:float`. The body `F(x)` rounds a signed or
+unsigned integer once, even for an interval without a bit width.
+
+Pass a decimal or computed constant from a concrete caller. Here `x` fixes `T` to
 `f32`, so the compiler rounds the square root to binary32 before the call.
 
 ```text
