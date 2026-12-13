@@ -37,9 +37,11 @@ theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨hi,ty⟩)
   all_goals typedReads m
     (OperandScope.float => apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩)
+  all_goals try split
   all_goals operandShape
   all_goals repeat' first | assumption | rfl | constructor
-  exact Ne.symm (mt beq_iff_eq.mpr (by assumption))
+  all_goals simp_all only [Typing.Shape,Typing.Scalar,beq_iff_eq]
+  exact Ne.symm (by assumption)
 
 theorem Matched.lane (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveLane d out op inputs) := by
   unfold resolveLane

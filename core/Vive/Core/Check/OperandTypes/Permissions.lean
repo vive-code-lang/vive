@@ -24,8 +24,11 @@ private theorem lane_ : Ensures (Immediate g) (resolveLane d dst op inputs) := b
   sources
 
 private theorem scalar_ (m : Matched d g) : Ensures (Immediate g) (resolveScalar d name dst inputs) := by
-  scalarCases (apply through m.floating; rintro ⟨i,p⟩ _)
+  scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨_,ty⟩)
   all_goals sources
+  change Requirements.Valid g.records .copy (g.ty i)
+  rw [ty]
+  rfl
 
 private theorem sparse_ : Ensures (Immediate g) (resolveSparseOp rs d words) := by
   opcodeCases resolveSparseOp
