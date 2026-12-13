@@ -49,6 +49,23 @@ The elapsed comparison repeated complete operations on 65,536 resident input byt
 
 ## Check the eight-byte validator
 
-The shared validator can accept eight fitted bytes at once. A complete block must start and end on scalar boundaries. The continuation mask checks the required positions for every lead. Four restricted leads additionally check their second byte. A rejected block runs the scalar state machine starting at the same committed position.
+Both byte inputs use the same validator. For a long ASCII prefix it skips
+whole words, keeping the next window aligned with the start of the input.
+A complete eight-byte block must start and end on scalar boundaries.
+The validator checks that each lead is in `C2..F4` and that all required
+continuations are present. For wider encodings, the first continuation
+selects one forbidden lead in each lane.
+
+| Width | First continuation | Forbidden lead | Reason |
+| --- | --- | --- | --- |
+| 3 | `80..9F` | `E0` | Overlong encoding |
+| 3 | `A0..BF` | `ED` | Surrogate |
+| 4 | `80..8F` | `F0` | Overlong encoding |
+| 4 | `90..BF` | `F4` | Beyond U+10FFFF |
+
+Within each width, the low four bits distinguish the forbidden lead.
+If the whole block cannot be accepted, the validator checks scalars in
+order from the same position. It retries a scalar crossing the window
+boundary at its lead and reports truncation only at the end of the input.
 
 Run `python3 bench/utf8/check_window.py` from Core with a built native exporter, Clang, `llvmlite` and `z3-solver`. It exports the actual private predicate through a temporary scalar wrapper, reads Clang's scalar LLVM instructions, and asks whether any 64-bit input differs from an independent UTF-8 grammar or reaches an invalid LLVM operation. The native corpus also runs the ordinary optimized build, exercises unaligned and protected boundaries, and checks the first error and ownership outcomes against Rust.
