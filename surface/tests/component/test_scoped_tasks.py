@@ -117,6 +117,14 @@ pub fn run():word !{spawn}
         ]
         self.native(SOURCE, rows)
 
+    def test_private_inputs_settle_on_preparation_and_dispatch_failures(self):
+        self.native((CASES / 'inputs.vive').read_text(), [
+            ((0, 1, 2, 3, 4), 'LLLJJJ 1 0 10'),
+            ((0, 1, 2, 3, 10), '0 99 99'),
+            ((2, 1, 2, 3, 4), 'LXJ 1 1 0'),
+            ((2, 0, 2, 3, 4), 'LXJ 0 99 99'),
+        ])
+
     def test_partitioned_children_keep_only_started_writes(self):
         source = (CASES / 'partition.vive').read_text()
         jobs = [line for line in source.splitlines() if ':= spawn' in line]

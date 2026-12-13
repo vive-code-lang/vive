@@ -36,6 +36,7 @@ private def prepare (row : Phrase) (ordinal : Nat) (prior : Windows.Saved) :
   let declared := (← get).newlyDeclared
   let given ← c.writtenInputs (raw.toList.map term)
   let (inputs,next) ← c.taskInputs given prior
+  modify fun s => {s with scope.rescue.closing := inputs.untilEntry ++ s.scope.rescue.closing}
   let frame ← CallFrame.prepare site c.signature inputs.row none none declared
   let cuts := inputs.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
   let (target,slots) ← workerFrame site c.target.text frame.signature {frame with inputs := cuts}.row
@@ -45,7 +46,7 @@ private def create (site : Site) (entry : List Source.Formal) (body : List Comma
   let state ← get
   let worker := (← read).workerName .task (toString state.helperCount)
   let outputs := (entry.filter (!·.live)).map (·.name)
-  let frame : Source.Signature := {entry := entry.map .slot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩}
+  let frame : Source.Signature := {entry := entry.map Surface.Frame.relaySlot,ok := ⟨true,outputs⟩,err := ⟨true,[]⟩}
   let code : Program := {
     origin := .siblings site frame, scopePath := state.program.scopePath
     commands := body.toArray.map (site,·)}
@@ -101,6 +102,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
   let done_ ← label
   let flag ← temporary
   scopedBody do
+    let outer := (← get).scope.rescue.closing
     let mut children := []
     let mut foreground := none
     let mut cuts := {}
@@ -120,8 +122,12 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     let dispatch ← splitWindows dispatch fun entry target args =>
       create site entry [.effect "call" (target :: args) .propagate,.finish true]
     effect site "set" [flag,"0"]
+    let captures := (← get).scope.rescue.closing.takeWhile (·.id != markOf outer)
+    let refused ← (Rescue.mk (some failed) captures).route
     let args ← sharedArgs site dispatch
-    effect site "call" (dispatch.target :: args ++ [flag]) (.otherwise failed)
+    effect site "call" (dispatch.target :: args ++ [flag]) (.otherwise refused)
+    releaseInputs captures
+    modify fun s => {s with scope.rescue.closing := outer}
     let ty ← ticketType
     for (key,_,arm) in children.reverse do issue ty key arm
     if let some (keys,arm) := foreground then
