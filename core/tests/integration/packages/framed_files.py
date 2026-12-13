@@ -15,7 +15,7 @@ fn mix(edit x:word, mask:word)
   if mask == 0
     fail
   x = (x +% 1) & mask
-proc from_core in n:word mask:word result?:word ok = result err =
+pub proc from_core in n:word mask:word result?:word ok = result err =
   call mix n mask -> used refused
 used:
   call checked n result ?
@@ -33,7 +33,7 @@ end
     assert run(22, 0) == {'status':'ok','result':22}
     assert run(18, 255) == {'status':'err','result':None}
     # A physical callee may edit its word. Pass a copy and read the original after the call.
-    source.write_text('proc adjust in x:word out?:word ok = out err =\n'
+    source.write_text('pub proc adjust in x:word out?:word ok = out err =\n'
                       '  add x x 1\n  set out x\n  return ok\nend\n')
     entry = tmp/'entry.vive'
     entry.write_text('import ops.vive\npub fn score(x:word):word\n'
@@ -47,7 +47,7 @@ end
     assert json.loads(result)=={'status':'ok','result':2}
     module.write_text('pub fn observe(x:word):word\n'
                       '  y := x\n  limit := 7\n  invoke twice(y, limit, out)?\n  return out +% x\n'
-                      'private proc twice in x:word minimum:word result?:word ok = result err =\n'
+                      'proc twice in x:word minimum:word result?:word ok = result err =\n'
                       '  le minimum x ?\n  add x x x\n  set result x\n  return ok\nend\n')
     for x,expected in [(3,{'status':'err','result':None}),(9,{'status':'ok','result':27})]:
         result=subprocess.check_output([bin,'run',module,'observe',str(x)],text=True)

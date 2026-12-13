@@ -22,7 +22,7 @@ pub fn consume(x:word):word
 """)
     inline = work/'inline.vive'
     inline.write_text("""import consumer.vive
-proc observe in val x:word out?:word ok = out err =
+pub proc observe in val x:word out?:word ok = out err =
   call consume x out ?
   return ok
 end
