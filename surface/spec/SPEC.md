@@ -549,8 +549,11 @@ ends the import, even after a comma.
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
 shadow a local declaration or a built-in numeric conversion. Type
-selections also reserve built-in type names such as `owner`. A file or
-package qualifier cannot make an invalid declaration name legal. Adding an
+selections also reserve built-in type names such as `owner`. A `bytefields`
+layout, code family or table can share a built-in type's spelling. For
+example, after `import wire (Header as owner)`, `owner.extent` gives the
+layout's size and `&owner` borrows a byte owner. A file or package
+qualifier cannot make an invalid declaration name legal. Adding an
 unselected export such as `min` leaves a call to the builtin unchanged.
 
 `pub import util.steps (Cell as Item, next)` also publishes `Item`

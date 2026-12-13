@@ -58,7 +58,7 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
   let resolve := Surface.Frame.Dimension.lookup b.types fun site name => do
     let some owner := (e.site? site.sourceLine).bind (·.owner? site.sourceColumn) | return name
     if let some i := owner.instance? then
-      if let some key := b.types.lookup? name then
+      if let some key := b.types.nominal? name then
         if b.issued.nominal[name]? == some (owner.file,i) then return key
     (b.providers owner.file).literal? b.types name
   let roles := Thunk.mk fun _ => e.sites.foldl (init := ({} : FamilyRoles)) fun known site =>

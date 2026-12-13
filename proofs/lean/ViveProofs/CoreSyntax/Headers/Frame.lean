@@ -16,16 +16,28 @@ theorem shadowedType (s : TypeNames) (name : String) :
     (s.erase name).lookup? name = none := by
   simp [TypeNames.erase, TypeNames.lookup?]
 
-/-- Even when a client binds the same word, a literal resolves exactly
+theorem literalConversion {s : Callables} {t : Vive.Surface.Token}
+    (owned : s.owner? t.toSite = some owner) (known : s.scopeOf? owner = some scope)
+    (numeric : Vive.Core.primitiveConversion t.text) :
+    s.definitionTarget? qualifier t localWorker = .ok (some t.text) := by
+  simp [Callables.definitionTarget?,owned,known,numeric]
+  rfl
+
+theorem builtinType {defining client : TypeNames} (reserved : Vive.Core.reservedTypeName name) :
+    defining.literal? client name = some name := by
+  simp [TypeNames.literal?,reserved]
+
+/-- Built-in type names keep their spelling. A nominal literal resolves
     to the defining scope's identity, including failure when absent. -/
 theorem literalType {defining client : TypeNames} (hit : client.lookup? name = some key) :
-    defining.literal? client name = defining.lookup? name := by
+    defining.literal? client name = if Vive.Core.reservedTypeName name then some name else defining.lookup? name := by
   unfold TypeNames.literal?
   cases defining.lookup? name <;> simp [hit,guard]
+  rfl
 
 theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
     (free : s.parameters.contains name = false) (hit : s.nominals.lookup? name = some key) :
-    s.typeAt? site name = scope.nominals[name]? := by
+    s.typeAt? site name = if Vive.Core.reservedTypeName name then some name else scope.nominals[name]? := by
   simp only [Callables.typeAt?,free,Bool.false_eq_true,↓reduceIte,owned]
   exact literalType hit
 

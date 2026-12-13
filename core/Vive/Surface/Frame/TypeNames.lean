@@ -19,6 +19,10 @@ def intrinsic (name : String) : Bool :=
 
 def lookup? (s : TypeNames) (name : String) := s.bindings[name]?
 
+/-- A descriptor or code family can share the spelling of a built-in type. -/
+def nominal? (s : TypeNames) (name : String) :=
+  (s.lookup? name).filter fun _ => !Core.reservedTypeName name
+
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
 open Lexer (ascii byteAt digit) in
@@ -100,9 +104,9 @@ private def countSpelling (expression : String) : String := Id.run do
 def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
 private def atom (env : TypeNames) (name raw : String) : String := Id.run do
-  if let some target := env.lookup? name then return target
+  if let some target := env.nominal? name then return target
   if let some item := name.dropPrefix? "slice." then
-    if let some target := env.lookup? item.toString then return "slice." ++ target
+    if let some target := env.nominal? item.toString then return "slice." ++ target
   return raw
 
 /-- Substitute constructors, leaving place names after @ untouched. The
@@ -137,6 +141,7 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
 /-- Stored type names are declaration identities. A name missing from
     the defining file cannot fall through to a client alias. -/
 def literal? (defining caller : TypeNames) (name : String) : Option String := do
+  if Core.reservedTypeName name then return name
   if let some id := defining.lookup? name then return id
   guard ((caller.lookup? name).isNone)
   return defining.resolve name
@@ -248,11 +253,9 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
-    let key := env.getD name name
-    -- The reader reserves built-in names on types and scalar formats on layouts.
-    let reserved := key != name && kind != "bytefields" && (Core.reservedTypeName name ||
-      (kind == "type" && tail.head? == some "packed" && (Core.PackedFormat.scalar? name).isSome))
-    let key := if reserved then name else key
+    let key := if kind == "bytefields" then env.getD name name
+      else if kind == "type" && tail.head? == some "packed" && (Core.PackedFormat.scalar? name).isSome then name
+      else (env.nominal? name).getD name
     let newName := key ++ raw.drop name.length
     let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     let rest := dataTypes types.resolve types.call kind tail

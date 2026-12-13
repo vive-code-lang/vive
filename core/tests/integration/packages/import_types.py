@@ -6,11 +6,25 @@ from scoped_imports import invoke, package
 
 
 def declaration_names(work):
-    firm = package(work, "firm", "pub type Cell = u8\npub bytefields owner 2 x:u8@0\n")
+    firm = package(work, "firm", """pub type Cell = u8
+pub bytefields Layout 2 x:u8@0
+pub codes word = A B
+pub family Measure(Name)
+  pub fn Name():word => word(word.len) +% sizeof<word>()
+""")
     reader = package(work, "reader", "import firm (Cell as owner)\n", "firm")
     invoke(reader, error="reserved type name 'owner'")
-    (reader / "lib.vive").write_text("import firm (Cell as Row)\npub fn size():word => sizeof<Row>()\n")
-    assert invoke(reader, "run", "--entry", "size")["result"] == 1
+    (reader / "lib.vive").write_text("""import firm (Cell as Row, Layout as owner)
+bytefields word 3 x:u8@0
+instantiate firm.Measure(count)
+pub proc extent in out?:word ok out err -
+  set out owner.extent
+  return ok
+end
+pub fn lend(x:&owner):word => 7
+pub fn size():word => sizeof<Row>() +% extent()? +% count()?
+""")
+    assert invoke(reader, "run", "--entry", "size")["result"] == 13
     for declaration, reason in (("type word = u8", "reserved type name 'word'"),
                                 ("packed u16le x:u8", "reserved name 'u16le'"),
                                 ("record 2Bad x:u8", "invalid name"),

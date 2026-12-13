@@ -173,9 +173,11 @@ For example, `import low as l (Cell, read as get), high as h` selects
 the types `l.Cell`, `Cell` and `h.Cell` and the procedures `l.read`,
 `get` and `h.read` from their respective providers. A short name
 cannot replace a built-in numeric conversion such as `u8`. A type
-selection cannot take a built-in type name such as `owner`. An imported
-declaration must have a legal name in its defining file. Physical
-procedures, including methods, ambient operations and assembly leaves,
+selection cannot take a built-in type name such as `owner`. A `bytefields`
+layout, code family or table can share a built-in type's spelling. Type
+positions still refer to the built-in type. Imported declarations must
+have legal names in their defining files. Physical procedures, including
+methods, ambient operations and assembly leaves,
 reserve numeric conversion names even in a standalone file. `Cell` and
 `l.Cell` denote the same type. Two qualifiers for one file preserve
 one identity. `pub import low (Cell as Row)` gives callers of this
@@ -185,6 +187,8 @@ methods. Explicit receiver selections still apply in the caller.
 For the import scope, [`stable_type` and `exact_type`](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
 show that a unique short selection binds the provider's nominal identity
 and that changes to unrelated exports leave its lookup unchanged.
+For template literals, [`builtinType` and `literalConversion`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
+show that built-in type and numeric conversion names retain their spelling.
 
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
 `rows:slice.Item` and `row:s.Row` use the same host record. A selector such as

@@ -151,11 +151,11 @@ def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : File
 /-- A group selects each worker under the new qualifier. Check its
     identity after all selections and sibling re-exports are known. -/
 def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : String)
-    (shared own lexical : FileExports) : Except String Unit := do
+    (shared own lexical : FileExports) (descriptor : String → Bool) : Except String Unit := do
   for d in scope.selected do
     let src := units.getD d.source {}
     unless src.contains d.name do throw s!"{d.site}: '{d.source}' does not export '{d.name}'"
-    if d.local_ != d.name && src.nominals.contains d.name && Core.reservedTypeName d.local_ then
+    if d.local_ != d.name && src.nominals[d.name]?.any (fun key => Core.reservedTypeName d.local_ && !descriptor key) then
       throw s!"{d.site}: reserved type name '{d.local_}'. Choose another import name."
     for suffix in "" :: (src.protocols.getD d.name []).map ("_" ++ ·) do
       let name := d.local_ ++ suffix
