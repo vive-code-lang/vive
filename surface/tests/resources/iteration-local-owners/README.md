@@ -30,7 +30,9 @@ each producer and check which handle comes back.
 The [writer](../iteration-local-phases/writer.vive) gets the same clean owner
 back if queuing fails. A successful queue transfers a dirty owner to
 `flush_outcome`. Its [returned state](../iteration-local-phases/provider.vive)
-determines which terminal to call. If a selected error code is out of range,
+determines which terminal to call. For example, passing `next` from
+`NoReceipt` to `discard_dirty` reports `'next': expected Dirty, found Uncertain`.
+If a selected error code is out of range,
 the refusal handler still releases the owner for that phase.
 
 ```sh

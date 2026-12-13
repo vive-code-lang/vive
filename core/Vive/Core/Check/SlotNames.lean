@@ -67,17 +67,18 @@ theorem eq_direct (r : Ordinals d) : r = direct d := Subtype.ext r.property
 
 end Ordinals
 
-/-- Argument checking needs the caller's type parameters, lexical owner
-    and indexed slots. It never needs to rebuild the procedure. -/
+/-- Argument checking needs the caller's type parameters, lexical owner,
+    labels and indexed slots. It never needs to rebuild the procedure. -/
 structure Caller where
   params : List String
   origin : String
+  labels : List (String × String)
   slot : Nat → Slot
 
-def Caller.ofProc (d : Proc) : Caller := ⟨d.params,d.origin,slotAt d⟩
+def Caller.ofProc (d : Proc) : Caller := ⟨d.params,d.origin,d.sourceSlots,slotAt d⟩
 
 def Caller.indexed (d : Proc) (slots : Array Slot) : Caller :=
-  ⟨d.params,d.origin,fun i => slots[i]!⟩
+  ⟨d.params,d.origin,d.sourceSlots,fun i => slots[i]!⟩
 
 theorem Caller.indexed_eq (d : Proc) : indexed d d.slots.toArray = ofProc d := by
   simp only [indexed,ofProc,indexedSlot]

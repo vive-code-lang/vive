@@ -22,13 +22,13 @@ private partial def scopedTy : Ty → String
   | .ref t => "ref<" ++ scopedTy t ++ ">"
   | t => t.spelling
 
-private def typeMismatch (slot : Slot) (ty : Ty) : String :=
+private def typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
   let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
   let expected := showTy ty
   let found := showTy slot.ty
-  if slot.name == SourceSlots.anonymousResult then
+  if name == SourceSlots.anonymousResult then
     s!"The unnamed result has type {found}, but this operation requires {expected}."
-  else s!"'{slot.name}': expected {expected}, found {found}"
+  else s!"'{name}': expected {expected}, found {found}"
 
 def Check.expectTy (slot : Slot) (ty : Ty) : Result Unit := do
   unless slot.ty == ty do throw (typeMismatch slot ty)
@@ -120,6 +120,7 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
 /-- Check a single slot against the permission of a call formal. -/
 def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := d.slot i
-  if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
+  if formal.acceptsCallArg slot.ty then .ok ()
+  else .error (typeMismatch slot formal ((d.labels.lookup slot.name).getD slot.name))
 
 end Vive.Core

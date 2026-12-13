@@ -36,7 +36,7 @@ class IterationLocalPhases(unittest.TestCase):
              "'clean' is not definitely live"),
             (flush, flush + '\n        invoke p.discard_dirty(dirty,again) either',
              "'dirty' is not definitely live"),
-            ('p.release_unknown', 'p.discard_dirty', 'expected Dirty, found Uncertain'),
+            ('p.release_unknown', 'p.discard_dirty', "'next': expected Dirty, found Uncertain"),
             (unknown, 'NoReceipt(next,cause) => break\n', "'next' must be vacant"),
             ('close(move clean)', 'close(clean)', 'move clean'),
             (flush, flush + '\n        if try invoke p.open_writer(i,another,extra)\n          unused := 0',
