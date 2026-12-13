@@ -4224,8 +4224,9 @@ forms with their own contracts.
   a checked byte window and a private edit call. The call borrows one
   cell of the original buffer and takes its logical index as another
   argument. On refusal the loan closes and earlier writes stay visible.
-  The Surface fixtures record the outcome and bytes, with a separate
-  call trace at `-O0`.
+  The [serial walker](../../surface/spec/examples/byte-walk.vive) has a
+  [Reference proof client](../../proofs/lean/checks/TraversalCalls.lean).
+  It checks the requested count, original index and one-byte loan.
 - A [packed-byte map](#packed-byte-maps) can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and

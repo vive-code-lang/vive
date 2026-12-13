@@ -45,7 +45,7 @@ import ViveProofs.Traversal.Bytes
     identifies each activation’s consecutive keys starting at `first`,
     bounded by `count` and the available bytes. Exhaustion accounts for
     all `count` calls. The [client replay](../checks/TraversalCalls.lean)
-    checks the supplied byte walker and three altered callers. -/
+    checks the byte walker and rejects changed calls and bounds. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence

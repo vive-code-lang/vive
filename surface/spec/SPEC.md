@@ -6307,20 +6307,26 @@ The owning API offers by-value inputs and `Slot<T>` companions with explicit liv
 <a id="vc-014"></a>
 ### VC-014 - Structured traversal preserves access and indices
 
-An [ordinary serial composition](../tests/libraries/scoped-byte-traversal/source.vive)
-uses a count loop and a private edit helper. Each iteration computes the
-original buffer index, checks it against the input extent, and passes a
-call-scoped one-byte window plus that index. A bounds refusal before the call
-does not run the helper. It leaves earlier writes intact. If the helper writes
-and then refuses, that write is visible; when the call returns, the window
-closes and the caller can use the parent again. These are ordinary loop, call
-and loan rules, not whole-range preflight or rollback.
+The [serial byte walker](examples/byte-walk.vive) visits `count` cells
+starting at `first`. Each visit passes the private helper an editable
+one-byte window and the index in the original input. A bounds refusal
+skips the helper and preserves earlier writes. On either ordinary
+return the window closes and the caller can use the full input again.
 
-The [eight-history replay](../tests/libraries/scoped-byte-traversal/QUALIFIED.json)
-checks outcomes, retained writes and native canaries. The separate
-[debugger receiver](../tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
-observes entry and return events on retained O0 builds; final bytes alone do
-not prove how many times the helper ran.
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/byte-walk.vive walk hex:0a141e2832 2 3 3
+```
+
+The helper adds the index plus one to the byte, then refuses at index 3.
+Reference reports `err` and the bytes `[10,20,33,44,50]`. Both writes
+survive. Changing the last argument to 6 lets the final visit write 55
+at index 4.
+
+The [Lean client](../../proofs/lean/checks/TraversalCalls.lean) checks
+the window, callback index and visit order in the selected Reference
+program. The draft walker also has [native observations of eight cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
+at its original revision.
 
 #### Candidate: structured parallel traversal
 
