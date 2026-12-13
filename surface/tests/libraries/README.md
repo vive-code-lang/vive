@@ -16,7 +16,7 @@ fixtures=surface/tests/libraries
 core/.lake/build/bin/vive check "$work/client.vive"
 ```
 
-Repeat emission and admission after a provider edit. The generated file imports the provider by path, so its behavior depends on the provider source at load time. Native execution of a foreign leaf also needs a grant for its declaring module. [Building with providers](../../BUILDING.md) · [Standard library provider table](../../std/README.md#choose-a-module-and-provider)
+Repeat emission and admission after a provider edit. The generated file imports the provider by path, so its behavior depends on the provider source at load time. Native execution of a foreign leaf also needs a grant for its declaring module. [Building with providers](../../BUILDING.md) · [Standard library provider table](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
 
 ## Replay the word corpus
 

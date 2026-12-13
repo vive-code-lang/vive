@@ -1,7 +1,0 @@
-module std.order;
-
-pub min[T](a b:T)->T => if a<b then a else b;
-pub max[T](a b:T)->T => if a>b then a else b;
-pub same[T](a b:T)->Bool => a==b;
-pub less[T](a b:T)->Bool => a<b;
-pub within[T](value low high:T)->Bool => low<=value && value<=high;

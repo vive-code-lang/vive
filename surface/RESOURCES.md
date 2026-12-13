@@ -117,7 +117,7 @@ The optional `[deadlock_free]` promise covers the checked lock, join and channel
 
 | Question | Where to look |
 | --- | --- |
-| Which collections can I use from Surface? | The [Surface library](std/README.md) lists the imports, provider and operations. The [vector](std/vector.vive) shows `view`, `edit` and `take` on the same owner. |
+| Which collections can I use? | The [standard modules](../core/std/modules.md#owning-collections) expose the checked generic operations. The [queue client](../core/std/tests/queues/lib.vive) transfers an item from a vector to a deque. |
 | What happens when a write refuses? | The [buffered writer](tests/resources/buffered-writer/README.md) covers refusal before a write, [known prefix progress](tests/resources/buffered-writer/prefix/README.md) and [uncertain progress](tests/resources/buffered-writer/uncertainty/README.md) in separate sets of cases. Filesystem durability requires a separate observation. |
 | Who owns a submitted transaction? | The [commit-ticket control](tests/resources/commit-ticket/README.md) checks abort before submission and release after submission. Its provider models the external commit. For a concrete storage application, see the [durable key-value server](../examples/durable-kv/README.md). |
 | What does the SSH example exercise? | The [proposed SSH contract](../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract) specifies parent/channel order. The [fixture](../experiments/ssh_faults.py) injects failures into a simulated session. Authentication, cryptography and remote closure require a real adapter. |

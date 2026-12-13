@@ -21,11 +21,11 @@ Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, in
 
 ## Choose an import
 
-Use `imports std/vector` in a standalone file. The checked-in example uses the relative path `import ../std/vector.vive`. In a package, [select the module in the manifest](README.md#add-a-module-to-a-program). The interpreter and native compiler link each file once and check both exits of every call.
+The example selects the frame operations with `import std.sequence (vec_init, vec_push, vec_pop, vec_drop)`. In a package, [select `sequence` in the manifest](README.md#add-a-module-to-a-program). For a `Vector<T>` or `Deque<T>` value, use the [generic collections](modules.md#owning-collections).
 
 | Import and frame | Public operations | Inputs and results |
 | --- | --- | --- |
-| [vector.vive](vector.vive), `%Vector` | `vec_push`, `vec_pop`, `vec_get`, `vec_set` | Push and pop at the back for a stack. Set `index` for indexed access and `value` for writes. |
+| [sequence.vive](sequence.vive), `%Vector` | `vec_push`, `vec_pop`, `vec_get`, `vec_set` | Push and pop at the back for a stack. Set `index` for indexed access and `value` for writes. |
 | [sequence.vive](sequence.vive), `%Deque` | `seq_push_front`, `seq_push_back`, `seq_pop_front`, `seq_pop_back`, `seq_get`, `seq_set` | Push at the back and pop at the front for a FIFO queue. Index zero is the front element. |
 | [hash_map.vive](hash_map.vive), `%Map` | `map_put`, `map_get`, `map_erase` | Set `key` for all three. Put inserts or replaces `value`. Get and erase return the resident value. |
 | [hash_set.vive](hash_set.vive), `%Set` | `set_insert`, `set_contains`, `set_erase` | Set `key`. Inserting a duplicate preserves the count. Contains and erase set `value` to 1 for a present key and take the error edge for an absent key. |

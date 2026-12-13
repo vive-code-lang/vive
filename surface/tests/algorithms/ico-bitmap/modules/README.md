@@ -3,7 +3,7 @@
 The [standalone client](../source.vive) and this three-module version implement
 the same FFmpeg packet rewrite. The [entry](ico_bitmap.vive) owns palette and
 bitmap policy. The [DIB module](dib_fields.vive) owns the header type and field
-offsets. Both import the same ordinary [std.le](../../../../std/le.vive).
+offsets. Both import the same ordinary [std.le](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/le.vive).
 The public result keeps the same three native word outputs. The Source API now
 names the depth and palette domains in their defining module.
 

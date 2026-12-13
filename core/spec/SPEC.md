@@ -1010,13 +1010,13 @@ A live immutable byte local obtains its entry value from its byte initializer. I
 
 `bytes.write view offset layout value` writes one unsigned packed element through a `mutbytes` view, using any `byte-layout` listed in VC-007. Before any byte changes, the complete element must fit at the byte offset and the word must fit the selected unsigned width. All words fit a 64-bit layout. Either failure takes the ordinary failure edge with all slots and bytes unchanged. Alignment is not required. `bytes.store` remains the one-byte form. Earlier successful writes retain their existing visibility after a later refusal or fault.
 
-The [ordinary Surface scalar and view libraries](../../surface/spec/SPEC.md#ordinary-scalar-view-libraries)
-require no dedicated Core instructions, providers or representation contracts.
-Surface `std.be` and `std.le` use explicit byte arithmetic on the selected
-extent, with their own two ordinary error codes. They do not require a
-fixed-width Core packed-field layout for every supported width. The
-`std.words` scans use readonly spans and keep Surface's checked sum
-semantics. `std.order` uses the selected scalar domain's comparison.
+The [scalar and view libraries](../std/modules.md#bytes-and-words)
+use ordinary checked declarations. `std.be` and `std.le` share a
+nominal byte width from 1 through 8. A short read refuses. A write
+checks the length before the value, returns `Short` or `Overflow`
+on refusal, and leaves the bytes untouched in either case.
+`std.words` scans readonly spans with checked addition. Missing
+keys give a successful `None` result.
 
 A named packed view carries its layout identifier through type checking
 and interface transport. It uses the byte descriptor ABI and retains its

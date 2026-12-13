@@ -46,8 +46,7 @@ GUIDES = [
     ('examples/README', 'Runnable examples'),
     ('../surface/spec/SPEC', 'Surface specification'),
     ('../core/spec/SPEC', 'Core specification'),
-    ('surface/std/README', 'Surface library'),
-    ('core/std/README', 'Core library'),
+    ('core/std/README', 'Standard library'),
     ('repository-architecture', 'Find code and tests'),
     ('documentation', 'Maintain the documentation'),
 ]

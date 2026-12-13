@@ -50,7 +50,7 @@ To read the checked body and its callees in a checkout, use
 | --- | --- |
 | Read or write a function | [Syntax guide](SYNTAX.md), [source rules and supported profiles](spec/SPEC.md) or [HTML reference](spec/SPEC.html) |
 | Build a project | [Package guide](../core/design/packages.md), [small programs](../examples/benchmarks-game/README.md) or [durable key-value server](../examples/durable-kv/README.md) |
-| Find a library operation | [Surface modules](std/README.md) and [Core libraries](../core/std/README.md) |
+| Find a library operation | [Standard library](../core/std/README.md) |
 | Export native code | [Build and export](BUILDING.md), [lowering to Core](CORE_INTERFACE.md), [call sharing](CALL_SHARING.md) and [supported targets](../docs/spec/CPU.md) |
 | Change an existing definition | [Checked edits](EDITING.md), [editor setup](../editors/vive/README.md) and [native debugging](../core/design/debugging.md) |
 | Check a change | [Test selection](TESTING.md), [feature coverage](FEATURES.md) and [resource protocols](RESOURCES.md) |

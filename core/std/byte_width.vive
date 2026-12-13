@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+pub domain Width = 1..=8
+pub variant WriteError = Short | Overflow derive copy forget
+
+# Width counts bytes. The low byte is at the end of a big-endian field.
+static for order big in [be true, le false]
+  pub fn read_{order}(input:bytes, width:Width):word
+    n := word(width)
+    guard n <= input.len
+    value := 0
+    for i in ..n
+      at := if big then n - 1 - i else i
+      value |= word(input[at]) << (8 * i)
+    return value
+
+  pub fn write_{order}(edit output:mutbytes, width:Width, value:word) -> used:Width ! error:WriteError
+    on fail fail WriteError.Short()
+    n := word(width)
+    guard n <= output.len
+    if n < 8 && value >> (8 * n) != 0 fail WriteError.Overflow()
+    for i in ..n
+      at := if big then n - 1 - i else i
+      output[at] = u8.from_bits(value >> (8 * i))
+    return width

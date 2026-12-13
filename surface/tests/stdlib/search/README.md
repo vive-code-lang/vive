@@ -1,6 +1,6 @@
 # Search as a reusable Source library
 
-The [Surface search module](../../../std/search.vive) calls a
+The [Surface search module](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/search.vive) calls a
 [Core search provider](../../../../core/std/search.vive) over a borrowed
 span of unsigned words. The caller supplies a span sorted in ascending order.
 Each returned index is relative to that span, including when the caller
@@ -23,7 +23,7 @@ cases](../search-provider/CASES.json) for complete expected outputs.
 
 After [building the compiler](../../../README.md), run these commands from
 the repository root. The bundled `std.search` selects its Core provider.
-See the [module guide](../../../std/README.md#choose-a-module-and-provider)
+See the [module guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
 if the project supplies its own `std/search.vive`.
 
 <!-- vive:run -->

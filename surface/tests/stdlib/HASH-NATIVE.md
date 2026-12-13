@@ -92,7 +92,7 @@ The four anchored-admission regression methods also passed with exit 0.
 
 The histories cover copied words in one bounded key family. The later [pair replay](hashmap-pair/QUALIFIED.md) adds private test bindings
 to a staged copy of the defining module. See the [public map
-facade](../../std/hashmap.vive) for the operations clients can import. The set reports
+facade](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/hashmap.vive) for the operations clients can import. The set reports
 the public unit refusal, while the private Core insert refusal carries the
 uninserted input word. The instrumentation covers the allocated blocks and
 callbacks exercised by these histories on Linux.

@@ -33,7 +33,7 @@ The module's manifest names the shared interface and the files containing its Su
 
 ## What a call means
 
-In the declaration above, `valid` inside the exit clauses names the validator's output slot. On success, it holds the length. On refusal, it holds the valid prefix and the `error` slot holds the step. The caller can read only the slots declared live on its selected exit. The Surface policy matches the resulting constructor. The Core policy branches on the exit directly. Both yield the Boolean word that the outer caller expects. See the [validator](../../core/std/utf8.vive) and the [Surface library](../../surface/std/utf8.vive).
+In the declaration above, `valid` inside the exit clauses names the validator's output slot. On success, it holds the length. On refusal, it holds the valid prefix and the `error` slot holds the step. The caller can read only the slots declared live on its selected exit. The Surface policy matches the resulting constructor. The Core policy branches on the exit directly. Both yield the Boolean word that the outer caller expects. See the [validator](../../core/std/utf8.vive) and the [Surface library](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/utf8.vive).
 
 The package fixture gives both fields the full `Word` domain. The standalone Surface library in the replay below bounds the error step to `0..3`. Its handwritten Core control therefore checks `error <= 3` before producing zero. Matching the declared ranges matters when comparing implementations. For calls carrying ownership, see how the interface [represents live slots and loan origins](../../core/design/checked-declarations.md).
 

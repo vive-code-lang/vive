@@ -1,0 +1,11 @@
+[package]
+language = "1"
+name = "scalars"
+version = "1"
+
+[dependencies]
+std = { modules = ["be", "le", "words", "bytes"] }
+
+[exports]
+encode_big = "vive_big"
+encode_little = "vive_little"

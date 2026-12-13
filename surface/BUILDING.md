@@ -233,7 +233,7 @@ Bundled value modules select their Core providers automatically. The builder sta
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
-Staging preserves namespace directories. If a provider imports `util.a` and that value module imports `util.b`, both files stay under `util/` even when they share a folder with the provider. The builder copies bundled modules into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
+Staging preserves namespace directories. If a provider imports `util.a` and that value module imports `util.b`, both files stay under `util/` even when they share a folder with the provider. The builder copies bundled modules into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `core/std`. A quoted file import resolves beside its caller.
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
@@ -425,7 +425,7 @@ The report suggests `import scheme_library.extrema as extrema;` and `extrema.max
 
 ## Check a Core provider
 
-A Surface declaration can bind an operation implemented by a Core library. A [bundled value module](std/README.md#choose-a-module-and-provider) selects its provider automatically. For your own provider, pass `--core-library FILE` to replace that selection. First check the source bindings, then emit the callable procedure and check its graph in Core.
+A Surface declaration can bind an operation implemented by a Core library. A [standard module](../core/std/modules.md) imports its dependencies. For a separate implementation, select the provider with `--core-library FILE`. First check the source bindings, then emit the callable procedure and check its graph in Core.
 
 ```sh
 dir=surface/tests/libraries/multi-output

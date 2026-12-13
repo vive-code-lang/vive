@@ -77,7 +77,7 @@ ownership or performance/cost result.
 
 The [frozen importing client](modules/client.vive) at5c83348da uses public canonical
 Count/Step/Validation and private provider binding. The actual module lives in
-[surface/std](../../../std/utf8.vive). Compilation supplies Core explicitly;
+[surface/std](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/utf8.vive). Compilation supplies Core explicitly;
 there is no implicit resolver/runtime. Its changed helper-window graph must be
 qualified separately with `--modules`. It reuses the original numerical cases
 and controls; three Source/API tests pass normal/-O. The module runtime at df5f4c13a exits0:

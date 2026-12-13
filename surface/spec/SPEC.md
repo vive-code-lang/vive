@@ -3995,31 +3995,21 @@ write `Word(data[at])`.
 Import these modules explicitly. They compose ordinary checked source
 operations and require no additional Core instruction or native grant.
 
-- [std.be](../std/be.vive) and [std.le](../std/le.vive) operate on
-  unsigned fields of one through eight bytes at the start of a view.
-  Select an offset with a call-local window. Each module declares its
-  own nominal `Width`, `Word` and `Error` types.
-  `read(view input:Bytes,width:Width)` returns `Result[Word,Error]`.
-  `write(edit output:Bytes,width:Width,value:Word)` returns
-  `Result[Width,Error]`. A short view yields `Err(0)`. After checking
-  length, the writer returns `Err(1)` if the word exceeds the field
-  width. Either error preserves the bytes. A successful write fills
-  exactly `width` bytes in the selected order, including zero padding.
-  Invalid domain inputs and invalid windows fault before the operation
-  returns a tag. [Big-endian cases](../tests/stdlib/be/CONTRACT.md) ·
-  [Little-endian cases](../tests/stdlib/le/CONTRACT.md)
-- [std.words](../std/words.vive) accepts an unsorted readonly `Words`
-  view. `total(view input:Words)` sums unsigned values and faults on
-  overflow. `count(view input:Words,key:Value)` counts matching values.
-  Both return zero on empty input. `find(view input:Words,key:Value)`
-  returns the first view-relative `Found(Index)` or a successful
-  `Missing` alternative. For a sorted view, see [std.search](#s-library-044).
-  [Word-view cases](../tests/stdlib/words/CONTRACT.md)
-- [std.order](../std/order.vive) supplies `min`, `max`, `same`, `less`
-  and `within`. All arguments share one inferred nominal numeric domain
-  and use its signed or unsigned comparisons. `within` includes both
-  endpoints and returns false for reversed bounds. These pure value
-  functions require no comparator callback. [Order cases](../tests/stdlib/order/QUALIFIED.md)
+- [std.be](../../core/std/be.vive) and [std.le](../../core/std/le.vive)
+  share a nominal `Width` of 1 through 8 bytes. `read(input, width)`
+  returns an unsigned word or refuses a short view.
+  `write(edit output, width, value)` checks the length first, then the value.
+  It refuses with `Short` or `Overflow` and leaves the bytes unchanged.
+  Success writes exactly the selected width, including zero padding, and
+  returns that width. Supply a subview for an offset.
+- [std.words](../../core/std/words.vive) accepts an unsorted readonly
+  `span`. `total(input)` refuses on unsigned overflow.
+  `count(input, key)` counts matching values. Both return zero on empty
+  input. `find(input, key)` returns `Some(index)` for the first match
+  relative to the view, or `None`. See [sorted search](#s-library-044)
+  and the [scalar client](../../core/std/tests/scalars/lib.vive).
+- Compare values of the same integer domain directly with `min`, `max`,
+  `==`, `<` or inclusive membership in `low..=high`.
 
 #### Floating values in logical frames
 
@@ -4382,7 +4372,9 @@ fn earlier<T:integer>(a b:T):bool => a < b
 pub fn run(a b:i16):bool => earlier(a, b)?
 ```
 
-In [std.order](../std/order.vive), `min` and `max` return the caller’s exact type. The predicates `same`, `less` and inclusive `within` return `bool`. Reversed interval endpoints yield false.
+For inputs of the same integer domain, `min` and `max` keep that type.
+Equality, ordering and interval membership produce `bool`. The inclusive
+test `value in low..=high` is false if the bounds are reversed.
 
 #### Shipping an integer procedure in a package
 
@@ -4981,36 +4973,27 @@ Each operation exposed to a Surface caller needs a qualified provider binding. T
 
 #### Word vectors and deques
 
-These Surface operations retain the edited owner on both ordinary exits and return `Done(0)` on success or `Refused(0)` on refusal.
+[std.vector](../../core/std/vector.vive) and [std.deque](../../core/std/deque.vive)
+publish the generic workers. A word collection is a specialization of
+`Vector<T>` or `Deque<T>`. A failed insertion preserves the owner and
+returns its offered item. A successful pop transfers the removed item.
 
-| Public operation | Behavior on success |
-| --- | --- |
-| `std.vector.dedup(edit vec:Vector)` | Keep the first word of each adjacent equal run in order, without allocating. For example, `[4,4,9,4]` becomes `[4,9,4]`. |
-| `std.vector.resize(edit vec:Vector,target:Count,value:Value)` | Append copies of `value` up to `target`, or truncate the suffix and keep the prefix. |
-| `std.deque.resize(edit deq:Deque,target:Count,value:Value)` | Append copies in logical ring order, or truncate the logical suffix. |
+The vector's `dedup` keeps the first element in each adjacent equal
+run. `resize_to` on a vector and `resize_words` on a deque preserve
+the prefix and truncate or fill the tail. Growth reserves the added
+space before appending. See the [queue client](../../core/std/tests/queues/lib.vive).
 
-Resizing to the live length does nothing. Growth reserves the complete additional length before appending. A refused reservation preserves the original contents. Both resize operations use a reusable scalar fill value without a callback or an ownership transfer. Growth and truncation follow their respective capacity policies. The Core provider replay covers wrapped growth and allocation refusal at the provider boundary. [Word-resize replay](../../core/bench/sequence-resize/README.md#component-cost)
+<a id="word-hash-set-facade"></a>
+#### Hash sets
 
-#### Word hash-set facade
-
-The `std.hashset` module binds ten operations to the checked word-set provider. `Set` is an opaque owner whose finalizer is `release`. `Count`, `Key` and `Value` are distinct full-word domains. `Found` and `Inserted` each contain 0 and 1. `Done`, `Empty` and `Refused` are distinct domains whose sole value is zero. [Surface declarations](../std/hashset.vive) · [Core provider](../../core/std/owned_hash_set.vive)
-
-| Public operation | Result type | Behavior |
-| --- | --- | --- |
-| `init(reserve:Count)` | `Result[Set,Refused]` | Create an owner on success. |
-| `len(view set:Set)` | `Result[Count,Refused]` | Count resident keys. |
-| `capacity(view set:Set)` | `Result[Count,Refused]` | Count usable dense slots. |
-| `contains(edit set:Set,query:Key)` | `Result[Found,Refused]` | Return 1 for a present key and 0 for an absent key. |
-| `insert(edit set:Set,item:Key)` | `Result[Inserted,Refused]` | Return 1 for a new key. For a duplicate, keep the resident and return 0. |
-| `remove(edit set:Set,query:Key)` | `Result[Empty,Refused]` | Discard the resident and return `Ok(Empty(0))`. Refuse an absent key. |
-| `take_item(edit set:Set,query:Key)` | `Result[Value,Refused]` | Remove and return the stored word. Refuse an absent key. |
-| `clear(edit set:Set)` | `Result[Done,Refused]` | Remove all residents and retain storage for reuse. |
-| `reserve(edit set:Set,additional:Count)` | `Result[Done,Refused]` | Reserve room for the live length plus `additional`. Refusal preserves the set. |
-| `release(take set:Set)` | `Result[Done,Done]` | Consume the set and release its backing. |
-
-Every `edit` call retains the set on both ordinary exits. On insertion refusal, Core's item slot stays private. The Surface error payload is `Refused(0)`, and the caller can reuse its scalar key. Clearing and removal preserve dense capacity. Generic cursors, filtering and set algebra belong to the Core provider's interface.
-
-The independent Surface histories exercise membership, removal, clearing, reuse and growth. The Linux replay observes both backing allocations and selected denials during initialization, reservation and insertion growth at the recorded capacities. [Surface histories](../tests/stdlib/hashset/QUALIFIED.md) · [Linux allocation replay](../tests/stdlib/HASH-NATIVE.md#results)
+[std.set](../../core/std/set.vive) exports the checked `Set<K>`
+operations. `try_insert` returns the offered key on refusal.
+`insert_if_absent` consumes it and reports whether insertion occurred.
+`replace` installs the offer and returns `Some(old)` if the key was
+present. `take` transfers a removed key, and `erase` disposes of it.
+A borrowed lookup keeps the owner live. See the
+[collection policies](../../core/std/owned-collections.md) for iteration,
+clearing and release.
 
 ## Tasks, observations and results
 
@@ -5260,9 +5243,10 @@ If `math.units` imports `math.scales`, the two files are siblings in
 `math/`. This also holds when a place procedure imports `math.units`
 or the loader stages its files for a build.
 
-If a `std.` import has no project file or editor overlay, the loader searches the installed [value modules](../std/README.md) and then the Core library. A project file with the wrong module name is an error. An indented file import such as `import std/vector.vive` still selects the Core library when the local file is absent.
-
-A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit `--core-library` in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its [`providers` directive](../../core/spec/SPEC.md#importing-files-modules-and-procedures) preserves an explicit selection after relocation. A single export or group that still imports Surface modules retains per-module inference unless the caller selects providers explicitly. Inference requires the original installation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay. When two import paths reach the same physical value module, their ordered provider selections must agree after resolving paths and removing duplicates.
+The `std.` namespace selects the [installed standard library](../../core/std/modules.md).
+A package selects the files it needs under `std.modules`. Dotted commands,
+imports and editor snapshots share that selection. Quote a path to choose
+a local file explicitly.
 
 Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
 
@@ -6283,7 +6267,7 @@ The group contains one `libvive.so`. Each entry has its own `vive_<entry>` symbo
 #### Build with a checked Core provider
 
 <a id="s-build-003"></a>
-**S-BUILD-003 - Capture and stage the providers.** `build-lib` selects the Core providers of [bundled value modules](../std/README.md#choose-a-module-and-provider) in module traversal order. A project copy of a value module does not select a provider. `--core-library FILE` replaces the whole selection with that file. The running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
+**S-BUILD-003 - Capture and stage the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Select a separate provider for an interface with `--core-library FILE`. The running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
 
 The provider profile covers ordinary word calls, scalar results and named outcomes, and retained readonly byte or word views. Each binding, including an unused declaration, must satisfy the provider contract. The selected entry must also satisfy the native value ABI. Ownership transfer, mutable or host carriers, stored Core variants, private operation units and native records require separate admission. Provider selection grants no foreign or assembly authority. For source emission, see [S-EXPORT-002](#s-export-002).
 

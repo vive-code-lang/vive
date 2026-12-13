@@ -69,7 +69,7 @@ The server checks open buffers together, including the selected Core provider an
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a Surface module name, references include the qualifiers its importers chose. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
-For [bundled value modules](../../surface/std/README.md), use the standalone file settings. In a mixed module, `import std.utf8;` lets you navigate from `utf8.valid` to the selected module’s definition. A line-based Core file uses `import std.utf8`. In Core, `m` in `call m.f` follows the import even if the file also declares `proc m`. References to `f` include qualified calls in open importers.
+For [standard modules](../../core/std/modules.md), use the standalone file settings. After `import std.utf8 (utf8_validate as validate)`, follow `validate` to its declared name in the installed module. References include qualified calls from open importers.
 
 In a project file with `imports west` and `import east as d`, `d.value` leads to the definition in `east`. The short name `value` leads to the caller’s own manifest module if it declares that name, otherwise to `west`. If a record parameter is also named `d`, the first `d.value` in `d.value(d.value)` selects the imported procedure. The argument selects the parameter’s field. With a packed dependency, hovering over the qualifier shows the module name. There is no source location for the module.
 

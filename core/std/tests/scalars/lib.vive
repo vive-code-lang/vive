@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.be as big (Width)
+import std.le as little
+import std.words
+import std.bytes as raw
+
+static for order in [big little]
+  pub fn encode_{order}(edit dst:mutbytes, count value:word):word
+    width := Width(count)?
+    match try order.write(edit dst, width, value)
+      ok(used) =>
+        guard order.read(dst, used)? == value
+        return word(used)
+      err(reason) =>
+        match reason
+          Short => return 0
+          Overflow => return 9
+
+pub fn lookup(data:span, key:word):word
+  found := words.find(data, key)?
+  match found
+    Some(index) => return index
+    None => return data.len
+
+pub fn flip(edit data:mutbytes):word => raw.reverse(edit data)?

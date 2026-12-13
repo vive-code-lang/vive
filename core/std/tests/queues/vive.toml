@@ -1,0 +1,8 @@
+[package]
+language = "1"
+name = "containers"
+version = "1"
+[dependencies]
+std = { modules = ["vector","deque"] }
+[test]
+roundtrip = "verify"

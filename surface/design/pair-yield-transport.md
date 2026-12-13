@@ -16,7 +16,7 @@ consuming iterator, length queries and finalizers. It has no public
 `drain_next` or `into_next`. Its `drain_finish_empty` can return the map
 only if the drain is already empty. Acquiring a nonempty drain through this
 facade therefore leaves destructive release as the way to settle it.
-[Public declarations](../std/hashmap.vive) · [Resource contract](../spec/SPEC.md#owning-word-map-resource-operations)
+[Public declarations](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/hashmap.vive) · [Resource contract](../spec/SPEC.md#owning-word-map-resource-operations)
 
 A private experiment bound the Core operations in an isolated copy of the
 defining module. A named alternative carries the two full-width words on a

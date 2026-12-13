@@ -1,7 +1,7 @@
-import ../std/vector.vive
+import std.sequence (vec_init, vec_push, vec_pop, vec_drop)
 
 # Grow a word vector, then pop its last value. vec_drop releases its buffer.
-proc main in %Vector.empty ok - err -
+pub proc main in %Vector.empty ok - err -
   call vec_init else failed_init
   set value 41
   call vec_push else failed

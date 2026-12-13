@@ -1,0 +1,57 @@
+# Select a standard module
+
+Use the same import in a source file, a package and the installed Python wheel. The dotted `std` name selects the installed library. To use your own file, import its quoted path.
+
+```vive
+import std.be as wire (Width)
+
+pub fn prefix(src:bytes, n:word):word
+  width := Width(n)?
+  return wire.read(src, width)?
+```
+
+In a package, add the module to `vive.toml`.
+
+```toml
+[dependencies]
+std = { modules = ["be"] }
+```
+
+Only `Width` is available by its short name here. `wire` selects the other public names. The package includes the module's dependencies automatically. To see a declaration and its exit roles, use `./vive signature std.be --entry write`. In an installed wheel, use `vive` in place of `./vive`.
+
+## Bytes and words
+
+| Import | Operations |
+|---|---|
+| [`std.be`](be.vive), [`std.le`](le.vive) | Read or write a field at the start of a byte view. Both use the same [`Width` and `WriteError`](byte_width.vive). |
+| [`std.bytes`](bytes.vive) | `reverse(edit data)` returns the size. `fill(edit data, first, count, value)` writes one checked range. `compare(a, b)` returns 0, 1 or 2 for less, equal or greater. |
+| [`std.words`](words.vive) | `total(data)`, `count(data, key)` and `find(data, key)` scan an unsorted span. Total refuses on overflow. Find returns `Some(index)` for the first match or `None`. |
+| [`std.search`](search.vive) | On a sorted span, `lower_bound` and `upper_bound` delimit the equal keys. `binary_search` returns the insertion index on refusal. |
+| [`std.utf8`](utf8.vive) | `utf8_validate` reports the valid prefix and the invalid sequence width, zero for an incomplete suffix. |
+
+Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
+
+For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)?` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
+
+The [scalar client](tests/scalars/lib.vive) writes a little-endian field, checks it by reading it back and leaves the fourth byte untouched.
+
+<!-- vive:run -->
+```sh
+./vive run core/std/tests/scalars/lib.vive encode_little hex:aabbccdd 3 74565
+```
+
+```json
+{"status":"ok","result":3,"mutableBytes":[[69,35,1,221]]}
+```
+
+## Owning collections
+
+[`std.vector`](vector.vive), [`std.deque`](deque.vive), [`std.map`](map.vive) and [`std.set`](set.vive) export generic collections and short names for the checked workers. A word collection specializes the same operation as a collection of records. Each operation keeps its original input modes, returned loans and ownership on refusal. Query the operation you need, for example `./vive signature std.vector --entry push`.
+
+The [queue client](tests/queues/lib.vive) pops a vector, moves the value into a deque and reads it from the front. Both owners are released when their scopes end.
+
+```sh
+./vive test core/std/tests/queues
+```
+
+See the [library index](README.md) for other algorithms, providers and host adapters.

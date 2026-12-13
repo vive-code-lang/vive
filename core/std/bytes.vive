@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import std.byte_order (byte_compare as compare, byte_equal as equal)
+pub import std.byte_ranges (byte_fill as fill)
+
+pub fn reverse(edit data:mutbytes):word
+  size := data.len
+  for i in ..(size / 2)
+    j := size - 1 - i
+    saved := data[i]
+    data[i] = data[j]
+    data[j] = saved
+  return size

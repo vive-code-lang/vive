@@ -10,7 +10,7 @@ From the repository root after [building the compiler](../../../../README.md), r
 python3 -m unittest surface.tests.component.test_byte_module_dag
 ```
 
-The [tests](../../../component/test_byte_module_dag.py) reload changed dependencies, check that aliases resolve to the same declaration and exercise both `inline` and `shared` emission. For a provider failure, check which imported module declares the operation and which provider the client supplies. [Provider selection](../../../../std/README.md#choose-a-module-and-provider)
+The [tests](../../../component/test_byte_module_dag.py) reload changed dependencies, check that aliases resolve to the same declaration and exercise both `inline` and `shared` emission. For a provider failure, check which imported module declares the operation and which provider the client supplies. [Provider selection](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
 
 ## Inspect the original edit replay
 

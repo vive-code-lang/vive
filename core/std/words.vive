@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import std.option (Option)
+
+pub fn total(input:span):word
+  sum := 0
+  for value in input
+    sum += value
+  return sum
+
+pub fn count(input:span, key:word):word
+  matches := 0
+  for value in input
+    if value == key then matches += 1
+  return matches
+
+pub fn find(input:span, key:word):Option<word>
+  for index in ..input.len
+    if input[index] == key return Some(index)
+  return None()

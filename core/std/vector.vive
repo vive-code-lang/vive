@@ -1,1 +1,27 @@
-import std.sequence
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+pub import std.owned_vector (
+  Vector, vector_init as init, vector_filled as filled, vector_from_slice as from_slice,
+  vector_len as len, vector_is_empty as is_empty, vector_capacity as capacity,
+  vector_reserve as reserve, vector_reserve_exact as reserve_exact,
+  vector_shrink_to as shrink_to, vector_shrink_to_fit as shrink_to_fit,
+  vector_grow_to as grow_to, vector_resize_to as resize_to, vector_truncate as truncate,
+  vector_get as get, vector_exchange as exchange, vector_swap as swap,
+  vector_push as push, vector_push_reserved as push_reserved, vector_pop as pop,
+  vector_insert as insert, vector_insert_reserved as insert_reserved, vector_remove as remove,
+  vector_swap_remove as swap_remove, vector_extend as extend, vector_clear as clear,
+  vector_drop as drop, vector_release_empty as release_empty
+)
+pub import std.dedup (vector_dedup as dedup)
+pub import std.vector_iter (
+  VectorIter as Iter, vector_iter as iter, vector_iter_clone as iter_clone,
+  vector_iter_len as iter_len, vector_iter_next as iter_next, vector_iter_next_back as iter_next_back
+)
+pub import std.vector_into_iter (
+  VectorIntoIter as IntoIter, vector_into_iter as into_iter, vector_into_len as into_len,
+  vector_into_next as into_next, vector_into_next_back as into_next_back,
+  vector_into_remaining as into_remaining, vector_into_release_empty as into_release_empty,
+  VectorDrain as Drain, vector_drain as drain, vector_drain_len as drain_len,
+  vector_drain_next as drain_next, vector_drain_next_back as drain_next_back,
+  vector_drain_close as drain_close, vector_drain_finish_empty as drain_finish_empty
+)

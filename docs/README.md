@@ -11,7 +11,7 @@ Upgrading from draft 491? [Migrate a program to Vive 1.0](migration.md).
 [Surface](../surface/README.md) is the language you use to express a calculation or a procedure. It lowers supported programs to [Core](../core/README.md), which checks calls and ownership and can interpret the program or generate native code.
 
 - Look up a construct in the [Surface specification](../surface/spec/SPEC.md). For the rules that govern a lowered procedure, use the [Core specification](../core/spec/SPEC.md).
-- Find a reusable operation in the [Surface library](../surface/std/README.md) or the [Core library](../core/std/README.md).
+- Find a reusable operation in the [standard library](../core/std/README.md).
 - [Reuse a declaration or algorithm](../surface/SYNTAX.md#reuse-a-declaration) when several procedures repeat the same calls, fields or traversal.
 - [Inspect a call](../core/design/checked-declarations.md#inspect-a-call) to see which inputs a procedure needs and what it returns on each outcome. [Edit its body](../surface/EDITING.md) or [set up the language server](../editors/vive/README.md).
 - Browse the [runnable examples](../examples/README.md). The [key-value server](../examples/durable-kv/README.md) includes a client and exercises recovery after a restart.

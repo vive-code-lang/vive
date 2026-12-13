@@ -16,7 +16,7 @@ Follow the [documentation standard](../docs/documentation.md). Start with the pa
 | --- | --- |
 | Source form or procedure signature | Update the [syntax guide](SYNTAX.md) and the corresponding paired rule. Run a checked example showing the input and the outcome. |
 | Command, export or provider | Update the [build guide](BUILDING.md) and [interface guide](CORE_INTERFACE.md). Identify which launcher accepts the input and check the emitted client with the relevant Core or native tool. |
-| Library operation | Update the [module and provider table](std/README.md#choose-a-module-and-provider). Use a real caller and describe what it owns on each exit. |
+| Library operation | Update the [standard library guide](../core/std/modules.md). Use a real caller and describe what it owns on each exit. |
 | Inspection, edit or recovery | Update the [editing guide](EDITING.md). Exercise the documented edit on a temporary copy and check the result. |
 | Test runner or evidence | Update the [test guide](TESTING.md) or the family guide it links. Identify the producing revision, tool build, inputs, restore group and command. Keep dated receipts with their study. |
 

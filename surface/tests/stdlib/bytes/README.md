@@ -1,9 +1,9 @@
 # Checked standard byte operations
 
-[std.bytes](../../../std/README.md) fills and reverses editable byte
+[std.bytes](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md) fills and reverses editable byte
 windows. A standalone `import std.bytes as b;` selects the bundled
 module and the Core provider for its comparison operations. See the
-[module guide](../../../std/README.md#choose-a-module-and-provider)
+[module guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
 when using a project copy.
 
 The original fill and reverse tests used a local copy of the module

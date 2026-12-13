@@ -1,6 +1,6 @@
 # Big-endian integer fields
 
-[std.be](../../../std/be.vive) reads and writes an unsigned word in one through
+[std.be](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/be.vive) reads and writes an unsigned word in one through
 eight bytes. Vendor the import-free module at `std/be.vive` under the entry
 directory. A call reads or writes the leading field, so a caller can select an
 offset by lending an existing checked half-open window. Reads accept leading

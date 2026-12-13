@@ -46,7 +46,7 @@ When growth succeeds, the caller pops the second record and reads `7 + 7 = 14`. 
 | <a id="sf-008"></a>SF-008 | Identify the operation that completes the resource protocol and the operation that frees the storage. Account for every shared owner. [Resource contracts](RESOURCES.md) |
 | <a id="sf-009"></a>SF-009 | Distinguish an applied operation, a refusal that returns the request, and an uncertain result that leaves someone responsible for reconciliation. [Protocol model](../core/Vive/ProtocolLibrary.lean) |
 | <a id="sf-010"></a>SF-010 | Preserve signedness, domain bounds, intermediate arithmetic failures and explicit conversions when selecting storage. [Numeric rules](spec/SPEC.md#vc-001) |
-| <a id="sf-039"></a>SF-039 | Follow the incoming item on failed insertion and the original stored key or value on removal. Account for every initialized element when disposing of storage. [Core collections](../core/std/owned-collections.md) · [Surface modules](std/README.md) |
+| <a id="sf-039"></a>SF-039 | Follow the incoming item on failed insertion and the original stored key or value on removal. Account for every initialized element when disposing of storage. [Core collections](../core/std/owned-collections.md) · [Standard modules](../core/std/modules.md) |
 | <a id="sf-041"></a>SF-041 | Check each terminal outcome against the resource’s declared protocol and the adapter that implements it. The [resource profiles](RESOURCES.md) include the SSH example. |
 
 ### Tasks and synchronization

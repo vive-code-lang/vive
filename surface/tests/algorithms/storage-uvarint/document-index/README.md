@@ -2,7 +2,7 @@
 
 The [Surface client](source.vive) builds the primary document key and alias
 prefix in a caller-supplied buffer. It imports both the [ascending key
-codec](../../../stdlib/be/keys.vive) and [std.be](../../../../std/be.vive).
+codec](../../../stdlib/be/keys.vive) and [std.be](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/be.vive).
 The codec also imports std.be. Both imports must resolve to the same module and
 word type. These are the real constructors in the
 [pinned storage crate](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/storage/src/keys/doc_id_index.rs).
