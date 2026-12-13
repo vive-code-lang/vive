@@ -3,6 +3,6 @@ namespace Vive.Core.Keys
 
 def structuralKeySource : String := include_str "std/structural_keys.vive"
 
-def splitmix64Source : String := include_str "std/splitmix64.vive"
+def hashWordsSource : String := include_str "std/hash_words.vive"
 
 end Vive.Core.Keys

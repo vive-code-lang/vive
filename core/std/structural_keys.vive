@@ -1,11 +1,6 @@
-import splitmix64 (SplitMix64)
+pub import hash_words (Fnv64, FoldWord)
+import hash_words (SplitMix64)
 places: word
-
-# FNV-1a consumes whole words. Apply SplitMix64 once at the end.
-pub codes Fnv64 = Offset=14695981039346656037 Prime=1099511628211
-pub fragment FoldWord place state syntax value
-  state ^= value
-  state *%= Fnv64::Prime
 
 pub fn hash_seed(edit result)
   result = Fnv64::Offset

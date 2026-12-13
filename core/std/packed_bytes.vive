@@ -1,6 +1,5 @@
-import std.structural_keys (Fnv64, FoldWord)
+import std.hash_words (Fnv64, FoldWord, SplitMix64)
 import std.byte_words (ByteSuffix)
-import std.splitmix64 (SplitMix64)
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;
 # size distinguishes prefixes whose stored words otherwise compare equal.

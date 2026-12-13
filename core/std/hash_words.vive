@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# FNV-1a consumes whole words. Apply SplitMix64 once at the end.
+pub codes Fnv64 = Offset=14695981039346656037 Prime=1099511628211
+pub fragment FoldWord place state syntax value
+  state ^= value
+  state *%= Fnv64::Prime
+
+# The hash map exposes the final shift through its scratch argument.
+pub fragment SplitMix64 place input place mixed place shifted
+  shifted = input >> 30
+  mixed = input ^ shifted
+  static for factor shift in [0xbf58476d1ce4e5b9 27, 0x94d049bb133111eb 31]
+    mixed *%= factor
+    shifted = mixed >> shift
+    mixed ^= shifted

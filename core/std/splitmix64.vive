@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+pub import hash_words (SplitMix64)
+
 # The fixed increment of SplitMix64 and the multiplier for Fibonacci hashing.
 # Its value is floor(2^64 / φ), where φ is the golden ratio.
 pub codes Golden = Step=0x9e3779b97f4a7c15
@@ -28,16 +30,6 @@ pub fragment FindBucket syntax slot key:word capacity:word syntax occupied synta
 pub fragment FindBucketWithRoom place slot key shift mask syntax occupied syntax stored=occupied syntax destination=[] syntax candidate=0
   slot = (key *% Golden::Step) >> shift
   expand ProbeFrom .. false
-
-# Share the permutation with the two hash procedures. The final shift
-# is observable through the hash map's scratch argument.
-pub fragment SplitMix64 place input place mixed place shifted
-  shifted = input >> 30
-  mixed = input ^ shifted
-  static for factor shift in [0xbf58476d1ce4e5b9 27, 0x94d049bb133111eb 31]
-    mixed *%= factor
-    shifted = mixed >> shift
-    mixed ^= shifted
 
 # Apply the SplitMix64 finalizer to an already advanced state word.
 pub fn splitmix64_mix(input:word) -> mixed:word

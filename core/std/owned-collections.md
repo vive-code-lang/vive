@@ -265,7 +265,10 @@ With two `&owner` loans, `equal_ref_owner(a, b, edit same)?` writes
 1 for equal contents or 0 for different contents. Use
 `compare_ref_owner(a, b, edit order)?` for lexicographic order
 (0 for less, 1 for equal, 2 for greater). The folding operations,
-such as `fold_u8(byte, edit state)?`, update a running hash.
+such as `fold_u8(byte, edit state)?`, update a running hash. Structural
+keys and packed byte queries share the [FNV-1a word fold and SplitMix64 finalizer](hash_words.vive).
+`std.structural_keys` exports the `Fnv64` constants and `FoldWord` fragment.
+`std.splitmix64` exports the `SplitMix64` fragment.
 
 For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap<K,V,P>` or `PolicySet<K,P>` owns its builder `P`. In the builder's module, bind `policy_hash<P,K>` to a procedure that borrows the builder and key and returns a word digest. The [word-key example](../bench/hash-bound/policies.vive) installs its rotating hash with this binding.
 

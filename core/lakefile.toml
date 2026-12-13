@@ -17,8 +17,8 @@ path = "std/structural_keys.vive"
 text = true
 
 [[input_file]]
-name = "splitmix64"
-path = "std/splitmix64.vive"
+name = "hashWords"
+path = "std/hash_words.vive"
 text = true
 
 [[input_file]]
@@ -57,7 +57,7 @@ needs = ["codeLookup"]
 
 [[lean_lib]]
 name = "ViveKeySource"
-needs = ["structuralKeys", "splitmix64"]
+needs = ["structuralKeys", "hashWords"]
 
 [[lean_lib]]
 name = "ViveScanSources"
