@@ -4281,6 +4281,12 @@ type brings its inherent methods, even if the package publishes the
 type under a new name. The `.vpkg` written by `pack` also retains private
 definitions needed to link workers and expand templates.
 
+In a procedure's `contracts` row, the sixth field lists pairs of
+`[goal, conditions]`. A goal with `null` conditions always applies.
+Otherwise every listed application must select its default body for
+the goal to apply. Use `contract --entry` to see those applications
+under `when` and to pin the public requirements.
+
 A method's `bindings` entry combines the implementations available through
 the package. Each receiver's `bounds` uses the public method's type parameters.
 For example, `[["order", "T"]]` requires an ordering for `T` even if the

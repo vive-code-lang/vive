@@ -55,7 +55,7 @@ def contract_index(image):
         s = caller_signature(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]), frames)
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
-        obligations = [[u["goal"], u.get("selectedBody")] for u in m["requirements"]]
+        obligations = [[u["goal"], u["selectedBodies"] or None] for u in m["requirements"]]
         # A specialization may reach a private opaque helper whose safety
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"

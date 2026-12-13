@@ -25,6 +25,8 @@ pub fn keyed<K:key>(n:K):word => 0
 pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
 """
     lib = package(work, "integers", source)
+    interface = invoke(lib, "interface")
+    inspect = "proc/" + next(iter(interface["modules"].values()))["core"]["inspect"]
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
@@ -46,6 +48,7 @@ pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
     body.write_text(source.replace("=> dispatch(n)?", "=> test(n)?"))
     invoke(lib, error="inspect.requires now needs")
     (lib / "api.json").write_text(json.dumps(invoke(lib, "contract")))
+    assert invoke(lib, "interface")["contracts"][inspect] != interface["contracts"][inspect]
     body.write_text(source)
     invoke(lib)
 
