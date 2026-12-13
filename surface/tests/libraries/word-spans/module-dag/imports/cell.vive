@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import types (Byte, Index, Value)
+pub fn pick(xs:span, i:Index):Value => Value(xs[i])
+pub fn small(xs:span):Byte => Byte(xs[0])

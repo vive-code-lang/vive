@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub domain Index = word
+pub domain Value = word
+pub domain Byte = u8

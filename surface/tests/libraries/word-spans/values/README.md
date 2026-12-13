@@ -1,28 +1,16 @@
-# Words, without the wrapper
+# Read a word from a span
 
-A word span contains unsigned words. A read checks the selected value or
-length against the domain at its destination.
+On `[7,256]` a read of index 0 returns 7. Index 1 fails the conversion to u8. Index 2 fails the bounds check. Other elements remain unread. See [the client](index.vive).
 
 ```vive
-module pick;
-pub domain Index=0..18446744073709551615;
-pub domain Value=0..255;
-pub run(view input:Words,index:Index)->Value {
-  return input[index];
-}
+pub fn small(xs:span, i:word):u8 => u8(xs[i])
 ```
 
-`Value` in the return contract supplies the checks in `Value(input[index])`.
-On `[7,256]`, index 0 returns 7 and index 1 traps. An absent position
-also traps. Other elements are never scanned. Use a full unsigned domain
-to accept every word. A local can get its domain from a later use. If
-none determines it, write `n:Index := input.len;`. [Checked reads](../../../../spec/SPEC.md#s-library-018)
+Run `python3 -m unittest surface.tests.component.test_word_values` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
 
-Helpers may read their incoming roots, including checked children received
-through existing window calls. Coordinates are relative to the helper's span;
-existing frames release children before parent reuse, including on traps.
-Core uses existing `span.load`/`span.len`; no provider declaration or new ABI is
-needed for these pure reads. Existing provider operations keep their own outcomes.
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 The [contract](CONTRACT.md), [24 manual histories](CASES.json) and
 [Source](source.vive) were frozen at `40aad2282` before compiler changes.

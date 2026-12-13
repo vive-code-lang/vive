@@ -1,13 +1,18 @@
-# Readonly Words libraries that share helpers
+# Share a word reader between modules
 
-Ordinary Source-defined readonly word-window libraries now compose through a
-rooted acyclic module graph, including shared dependencies and domain-only leaves.
-The existing 32-module/depth-16 budgets, canonical domains, private visibility,
-single incoming readonly root and descriptor nonescape remain. Each call uses
-Core's existing checked relative-window frames; the parent is restored before
-later use, including trap cleanup. Provider-bound and forwarding profiles keep
-their separate topology. No count/Words loop, mutable/stored view, record,
-resource, host or Bytes mixture is added.
+Both modules expose the same leaf reader and use the same domains. Editing the reader affects both calls. A private declaration cannot be re-exported. See [the client](imports/client.vive).
+
+```vive
+pub fn total(xs:span, a b:Index):Value
+  child := xs[a..b]?
+  return left.pick(child, 0)? + right.pick(child, 1)?
+```
+
+Run `python3 -m unittest surface.tests.component.test_word_module_dag` from the repository root. It replays the [recorded cases](CASES.json) through the current compiler. See [word spans](../README.md) for the host call.
+
+## Original qualification
+
+The following results and restrictions apply to the revisions named in the study.
 
 The [contract](CONTRACT.md), [fourteen manual histories](CASES.json) and five
 Source modules were frozen at `e69ef6263` before admission changes. The actual

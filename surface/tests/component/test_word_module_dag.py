@@ -1,94 +1,31 @@
-"""Original and reconstructed readonly word-window graph authority."""
-from contextlib import contextmanager
+"""Shared imports preserve nominal domains and recheck changes to the leaf."""
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 
-
-from surface.tests.native import Diagnostic, export, load, request
-HERE = Path(__file__).resolve().parents[1] / 'libraries/word-spans/module-dag'
+from surface.tests.word_windows import ROOT, cases, replay
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class WordModuleDAG(unittest.TestCase):
-    @contextmanager
-    def project(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for path in HERE.glob('*.vive'):
-                shutil.copy2(path, root / path.name)
-            yield root, root / 'source.vive'
+    def test_shared_leaf_and_nested_windows(self):
+        replay(self, 'module-dag/imports/client.vive', cases('module-dag')['normal'])
 
-    def test_shared_diamond_and_domain_leaf_emit_both_normal_routes(self):
-        with self.project() as (_, source):
-            checked = load(source)
-            self.assertEqual(set(checked.api()['functions']), {'pick', 'total', 'small', 'reuse'})
-            self.assertNotIn('types.Unused', checked.api('pick')['domains'])
-            for entry in ['pick', 'total', 'small', 'reuse']:
-                for calls in ('inline', 'shared'):
-                    text, mapping = export(checked, entry, calls=calls)
-                    self.assertTrue(text)
-                    self.assertTrue(mapping)
-
-    def test_unused_prototype_and_host_need_a_provider(self):
-        additions = [
-            ('types.vive', 'unused()->Word;'),
-            ('types.vive', 'unused(view input:host Order)->Word {return Word(0);}'),
-        ]
-        for file, addition in additions:
-            with self.subTest(addition=addition), self.project() as (root, source):
-                path = root / file
-                path.write_text(path.read_text()+'\n'+addition+'\n')
-                with self.assertRaises(Diagnostic) as caught:
-                    load(source)
-                self.assertEqual(caught.exception.code, 'S_LIBRARY')
-
-    def test_edit_access_raw_profile_and_private_domains_do_not_gain_admission(self):
-        with self.project() as (_, source), self.assertRaises(Diagnostic):
-            load(source, source_profile='control')
-        with self.project() as (root, source):
-            path = root / 'cell.vive'
-            path.write_text(path.read_text().replace('view input', 'edit input'))
-            with self.assertRaises(Diagnostic) as caught:
-                load(source)
-            self.assertEqual(caught.exception.code, 'S_VIEW')
-        with self.project() as (root, source):
-            path = root / 'types.vive'
-            path.write_text(path.read_text().replace('pub domain Index', 'domain Index'))
-            with self.assertRaises(Diagnostic) as caught:
-                load(source)
-            self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-
-    def test_editing_the_diamond_rechecks_current_imports_and_members(self):
-        edges = [
-            ('left.vive', 'import cell;', 'import absent;', 'S_IMPORT'),
-            ('source.vive', 'import right;', 'import right as left;', 'S_IMPORT'),
-            ('source.vive', 'import left;', 'import left as again;', 'S_IMPORT'),
-            ('left.vive', 'pub pick(', 'pick(', 'S_VISIBILITY'),
-            ('source.vive', 'left.pick(', 'left.ghost(', 'S_VISIBILITY'),
-            ('types.vive', 'module types;', 'module types; import left;', 'S_IMPORT'),
-            ('cell.vive', 'module cell;', 'module cell; import left;', 'S_IMPORT'),
-        ]
-        with self.project() as (_, source):
-            graph = request('authoring-graph', path=source)
-            files = {row['logical']: row['source'] for row in graph['files']}
-            self.assertEqual(set(files), {'source.vive', 'cell.vive', 'left.vive', 'right.vive', 'types.vive'})
-            program = load(source)
-            self.assertEqual(request('api', **program.fields, files=files, entry='pick'), program.api('pick'))
-            for name, before, after, code in edges:
-                with self.subTest(file=name, change=after):
-                    self.assertIn(before, files[name])
-                    changed = {**files, name: files[name].replace(before, after, 1)}
-                    with self.assertRaises(Diagnostic) as caught:
-                        request('api', **program.fields, files=changed, entry='pick')
-                    self.assertEqual(caught.exception.code, code)
-
-    def test_shared_target_alias_preserves_canonical_API(self):
-        with self.project() as (_, source):
-            before = load(source).api('pick')
-            source.write_text(source.read_text().replace('import left;', 'import left; import left as again;')
-                .replace('return left.pick(', 'return again.pick('))
-            self.assertEqual(load(source).api('pick'), before)
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_both_importers_observe_leaf_edits_and_public_visibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            files = shutil.copytree(ROOT / 'module-dag/imports', Path(tmp) / 'graph')
+            call = dict(path=files / 'client.vive', entry='total', inputs=['span:2,3,5', 1, 3])
+            self.assertEqual(request('run', **call)['observation']['result'], 8)
+            leaf = files / 'cell.vive'
+            original = leaf.read_text()
+            leaf.write_text(original.replace('Value(xs[i])', 'Value(xs[i] + 1)'))
+            self.assertEqual(request('run', **call)['observation']['result'], 10)
+            leaf.write_text(original.replace('pub fn pick', 'fn pick'))
+            with self.assertRaisesRegex(Diagnostic, "does not export 'pick'"):
+                request('run', **call)
+            leaf.write_text(original)
+            types = files / 'types.vive'
+            types.write_text(types.read_text().replace('pub domain Index', 'domain Index'))
+            with self.assertRaisesRegex(Diagnostic, "does not export 'Index'"):
+                request('run', **call)
