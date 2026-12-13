@@ -79,11 +79,7 @@ private theorem Scan.consumes {s : Scan} (h : s.push token = some t) : t.tokens 
   · cases h
     simp [Scan.tokens, Current.tokens, Phrase.tokens, List.append_assoc]
 
-private def scan : List Token → Scan → Option Scan
-  | [], s => some s
-  | x :: xs, s => s.push x >>= scan xs
-
-private theorem scanned {s : Scan} (h : scan xs s = some t) : t.tokens = s.tokens ++ xs := by
+private theorem scanned {s : Scan} {xs : List Token} (h : xs.foldlM Scan.push s = some t) : t.tokens = s.tokens ++ xs := by
   induction xs generalizing s with
   | nil => cases h; simp
   | cons x xs ih =>
@@ -92,17 +88,19 @@ private theorem scanned {s : Scan} (h : scan xs s = some t) : t.tokens = s.token
 
 /-- A framed body is one block followed by the end marker. -/
 def block (tokens : Array Token) : Option (List Row) := do
-  let s ← scan tokens.toList {}
+  let s ← tokens.foldlM Scan.push {}
   match s.parents, s.current.rows, s.current.words with
   | [], [.block [] _ body _], [eof] => if eof.val.text == "<eof>" then some body else none
   | _, _, _ => none
 
-/-- Every token in an accepted interpretation comes from the retained
-    body, once, in source order. Each phrase ends at its delimiter. -/
-theorem block_tokens (read : block tokens = some body) :
-    ∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
-      tokens.toList = start.val :: spell body ++ [stop.val, eof.val] := by
+/-- Each delimiter and phrase retains its exact tokens and source sites. -/
+def BlockTokens (tokens : Array Token) (body : List Row) :=
+  ∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
+    tokens.toList = start.val :: spell body ++ [stop.val, eof.val]
+
+theorem block_tokens (read : block tokens = some body) : BlockTokens tokens body := by
   obtain ⟨s, scan, result⟩ := Option.bind_eq_some.mp read
+  rw [←Array.foldlM_toList] at scan
   have equal := scanned scan
   split at result <;> try contradiction
   rename_i start rows stop eof parents items tail
@@ -111,5 +109,33 @@ theorem block_tokens (read : block tokens = some body) :
   cases result
   refine ⟨start, stop, ⟨eof.val, by simpa using end_⟩, ?_⟩
   simpa [Scan.tokens, opened, Current.tokens, parents, items, tail, spell, Row.tokens, Phrase.tokens] using equal.symm
+
+private theorem scan_phrase (words : Phrase) (s : Scan) :
+    words.tokens.foldlM Scan.push s = some {s with current.words := words.reverse ++ s.current.words} := by
+  induction words generalizing s with
+  | nil => rfl
+  | cons w ws ih =>
+    change (s.push w.val >>= (Phrase.tokens ws).foldlM Scan.push) = _
+    simp [Scan.push,w.property.1,w.property.2.1,w.property.2.2,ih,List.append_assoc]
+
+private theorem scan_rows (rows past : List Row) (parents : Enclosing) :
+    (spell rows).foldlM Scan.push ⟨{rows := past},parents⟩ = some ⟨{rows := rows.reverse ++ past},parents⟩ := by
+  match rows with
+  | [] => rfl
+  | .statement words stop :: rest =>
+    simp [spell,Row.tokens,scan_phrase,Scan.push,stop.property,scan_rows rest,List.append_assoc]
+  | .block words start body stop :: rest =>
+    simp [spell,Row.tokens,scan_phrase,Scan.push,start.property,stop.property,
+      scan_rows body,scan_rows rest,List.append_assoc]
+
+theorem block_iff : block tokens = some body ↔ BlockTokens tokens body := by
+  refine ⟨block_tokens,?_⟩
+  rintro ⟨start,stop,eof,eq⟩
+  unfold block
+  rw [←Array.foldlM_toList,eq]
+  simp [Scan.push,start.property,stop.property,eof.property,scan_rows]
+
+theorem BlockTokens.unique (left : BlockTokens ts body) (right : BlockTokens ts other) : body = other :=
+  Option.some.inj ((block_iff.mpr left).symm.trans (block_iff.mpr right))
 
 end Vive.Compiler.Correspondence.Framed

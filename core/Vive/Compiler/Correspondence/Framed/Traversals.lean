@@ -8,15 +8,16 @@ open Core (Checked CheckedProc Result)
 abbrev Body (s : Frame.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) :=
   Frame.Expansion (script s ctx.linked q.decl.name q.decl.origin) ctx graph q
 
-/-- The expected operations come from the entire retained token stream,
-    including each statement delimiter. Structured control and lexical
-    operands are interpreted before the Core operand resolver runs. -/
-theorem Body.source {s : Frame.Source} {ctx : Selection.Context} {q : CheckedProc}
-    (body : Body s ctx graph q) :
-    ∃ rows flow p, (∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
-      s.body.tokens.toList = start.val :: spell rows ++ [stop.val, eof.val]) ∧
-      shape rows = .ok flow ∧ meaning s q.decl.origin flow = .ok p ∧
-      p.script s ctx.linked q.decl.name q.decl.origin = .ok body.script := by
+namespace Body
+variable {s : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc}
+
+/-- Each retained token, structured control and lexical operand contributes
+    to the interpreted script before physical operand resolution. -/
+def Reading (b : Body s ctx graph q) (rows : List Row) (flow : List Flow) (p : Program) :=
+  BlockTokens s.body.tokens rows ∧ shape rows = .ok flow ∧ meaning s q.decl.origin flow = .ok p ∧
+    p.script s ctx.linked q.decl.name q.decl.origin = .ok b.script
+
+theorem source (body : Body s ctx graph q) : ∃ rows flow p, body.Reading rows flow p := by
   obtain ⟨flow, p, read, plan, _, done⟩ := script_read body.parsed
   unfold readFlow at read
   split at read
@@ -24,8 +25,12 @@ theorem Body.source {s : Frame.Source} {ctx : Selection.Context} {q : CheckedPro
     exact ⟨rows, flow, p, block_tokens scanned, read, plan, done⟩
   · contradiction
 
-namespace Body
-variable {s : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc}
+theorem Reading.unique {b c : Body s ctx graph q} (x : b.Reading rows flow p) (y : c.Reading rows' flow' p') :
+    rows = rows' ∧ flow = flow' ∧ p = p' ∧ b.script = c.script := by
+  cases x.1.unique y.1
+  cases Except.ok.inj (x.2.1.symm.trans y.2.1)
+  cases Except.ok.inj (x.2.2.1.symm.trans y.2.2.1)
+  exact ⟨rfl,rfl,rfl,Except.ok.inj (x.2.2.2.symm.trans y.2.2.2)⟩
 
 /-- A traversal in this body has a lexical parse and a checked typed
     site at the same ordinal. Qualification resolves its table names. -/

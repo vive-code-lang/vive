@@ -78,10 +78,7 @@ theorem package_source (found : (Whole.read (packageCatalog units input images) 
     worker reached by the graph use one checked lexical reading. -/
 def Interpreted (s : Frame.Source) (ctx : Selection.Context) (graph : Checked) (n : String) (q : CheckedProc) :=
   ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s ctx graph actual, q = b.proc ∧ b.Properties ∧
-    ∃ rows flow p, (∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
-      s.body.tokens.toList = start.val :: spell rows ++ [stop.val, eof.val]) ∧
-      shape rows = .ok flow ∧ meaning s actual.decl.origin flow = .ok p ∧
-      p.script s ctx.linked actual.decl.name actual.decl.origin = .ok b.script
+    ∃ rows flow p, b.Reading rows flow p
 
 variable {v : Selection.Validation src input graph named root}
 
