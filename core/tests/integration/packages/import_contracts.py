@@ -1,7 +1,8 @@
 """Recheck aliases, inherited policies and promises on procedure exits."""
 import json
+import subprocess
 
-from check import HERE, run
+from check import HERE, ROOT, run
 from scoped_imports import invoke, package
 
 METHODS = HERE.parents[2] / "bench/static-methods"
@@ -274,6 +275,33 @@ end
     invoke(app, error="observe.frame changed")
 
 
+def review_shapes(work):
+    source = """record Schema<T> value:T n:word=1 derive copy forget
+fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
+  result = &left.value
+fragment Copy v:expr dest
+  dest = v
+"""
+    request, report = work / "request", work / "report"
+    request.write_text(json.dumps(dict(identity="review@1", directory=str(work), imports=[], providers=[],
+                                       sources=["lib.vive"], templates=["lib.vive"])))
+
+    def capture(text):
+        (work / "lib.vive").write_text(text)
+        subprocess.run([ROOT/"core/.lake/build/bin/packageCore", "source-contract", request, report], check=True)
+        return json.loads(report.read_bytes())
+
+    old = capture(source)
+    assert capture("private fn helper(x:word):word = x +% 17\n" + source) == old
+    changed = capture(source.replace("word=1", "word=3").replace("word=0", "word=2")
+                      .replace("@left", "@right").replace("&left.value", "&right.value") + "  ..body\n")
+    before, after = (r["procedures"]["choose"]["frame"] for r in (old, changed))
+    assert before["logical"]["defaults"] != after["logical"]["defaults"]
+    assert before["slots"][-1]["from"] != after["slots"][-1]["from"]
+    assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
+    assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
+
+
 if __name__ == "__main__":
     run(scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
-        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises)
+        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises, review_shapes)

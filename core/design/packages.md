@@ -3927,6 +3927,35 @@ and [where the entry or its separate executor protects the worker call](../../pr
 when the worker requires a cancellation scope. These proofs assume
 live host storage and correct execution by the native toolchain.
 
+## Compare standard library releases
+
+Use a clean checkout of each release so the compiler and the standard
+library come from the same revision. From the candidate checkout, set
+`previous` to the path of the preceding 1.x release and run
+
+```sh
+reports=$(mktemp -d)
+(cd "$previous" && ./dev build packageCore && python3 scripts/std_contract.py > "$reports/previous.jsonl") &&
+./dev build packageCore &&
+python3 scripts/std_contract.py > "$reports/current.jsonl" &&
+diff -u "$reports/previous.jsonl" "$reports/current.jsonl"
+```
+
+The [release query](../../scripts/std_contract.py) admits each standard
+module as the sole selection in `std.modules`. It records the public
+declarations available through that selection, including defaults, ordered
+fields and exits, loan origins, generic requirements, method bindings,
+effects, provider trust, static rows and template parameters. A declaration
+can appear under several selectors. To inspect one, run
+`python3 scripts/std_contract.py option`.
+
+Review additions as well as changed or missing entries. A new variant case
+can make an existing match incomplete. A new method binding can select a
+different body. A `selectedCall` requirement depends on the concrete
+specialization. Replay [unchanged clients](../../docs/spec/CPU.md#release-checks)
+to exercise these choices, template expansion and observable behavior.
+Identical reports alone do not establish source compatibility.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be

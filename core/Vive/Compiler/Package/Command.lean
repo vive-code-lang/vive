@@ -10,6 +10,7 @@ import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
+import Vive.Compiler.Package.SourceContract
 import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
@@ -256,6 +257,10 @@ private def planRequest (input output : String) : IO SelectedPlan := do
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with
     | "admit" => admitRequest input output
+    | "source-contract" => do
+      let r : SourceRequest ← read input
+      let admitted ← admitSources r [] []
+      IO.ofExcept (SourceContract.describe admitted)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits
@@ -362,7 +367,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|source-contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

@@ -54,7 +54,7 @@ private def readPermission (r : Record) (origin : Option String) :
   let width := if all || r.isHostOwned then 0 else r.fields.length
   ⟨Analysis.withMembers width r.readableFields fun listed name => all || (!r.isHostOwned && listed name),rfl⟩
 
-private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
+def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
   let origin := origin.map fun file => r.layoutAuthority ⟨file,some file⟩
   let canOpen := r.canOpenFrom origin
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
