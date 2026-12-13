@@ -10,28 +10,42 @@ namespace Substitution
     code qualifier separately. Only a single dot or a colon pair
     selects a member. -/
 inductive Qualifier where
-  | bare | dot | colon | code | attached | procedure | declaration
+  | bare | dot | colon | code | attached | procedure | declaration | name | gap | selector
   deriving BEq
 
-@[inline] def procedureHead (s : String) := s == "fn" || s == "proc"
+@[inline] def procedureHead (s : String) := s == "fn" || s == "proc" || s == "signature"
 
-def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure
+def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure || q == .name
 
-/-- A space after `fn` or `proc` begins a declaration name, including before `:Sig`. -/
+@[inline] def Qualifier.headerName (q : Qualifier) := q == .declaration || q == .selector
+
+/-- Before the inputs, a colon can follow the name, a generic parameter
+    or a signature selector. Whitespace can separate any of those terms. -/
 @[inline] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
+  let head := q == .name || q == .gap
   if c == '.' then if q == .dot then .bare else .dot
-  else if c == ':' then if q == .colon then .code else .colon
+  else if c == ':' then
+    if q == .colon || q == .selector then .code
+    else if head || q == .procedure || q == .declaration then .selector else .colon
+  else if head && (c == '<' || c == ',') then .declaration
+  else if head && (c == '>' || c.isWhitespace) then .gap
   else if c.isWhitespace then if q == .procedure then .declaration else if q == .attached then .bare else q
-  else if (c == 'f' || c == 'p') && procedureHead (word ()) then .procedure
+  else if (q.headerName || q == .name) && (c.isAlphanum || c == '_' || c == '{' || c == '`') then .name
+  else if q == .gap && c == 'c' && word () == "cold" then .name
+  else if (c == 'f' || c == 'p' || c == 's') && procedureHead (word ()) then .procedure
   else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
 
-/-- Bare selectors are literal. A colon can also introduce the type
+/-- A family can supply the declaration keyword itself. -/
+@[inline] def Qualifier.replaced (q : Qualifier) (value : String) :=
+  if q == .attached && procedureHead value then .procedure else q
+
+/-- Bare members and call labels are literal. A colon can also introduce the type
     of a private local. Preserve its identity and let the operand reader
     recover its authored spelling when the colon names an argument. -/
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
     (locals : Option LocalRow) (remaining : Nat) :=
   env[name]?.filter fun _ =>
-    (q != .dot && q != .code && (q == .declaration || !label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
+    (q != .dot && q != .code && (q.headerName || !label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
       locals.any (·.supplied remaining)
 
 /-- A discarded column still occupies its position in the selected row. -/
@@ -129,7 +143,7 @@ def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow
     | none => scan s env first part.stop row next
     | some (count,value) =>
       let copy := {row with text := row.text ++ s.extract first i}
-      scan s env part.stop part.stop (copy.replace count value) next
+      scan s env part.stop part.stop (copy.replace count value) (next.replaced value)
   else {row with text := row.text ++ s.extract first s.endPos}
 termination_by s.utf8ByteSize - i.byteIdx
 decreasing_by all_goals exact Nat.sub_lt_sub_left _h (forward s env i q _h)

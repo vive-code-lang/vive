@@ -1650,7 +1650,11 @@ For `pub signature Split(n out?:word) ok(=,out) err(=)`, write
 `proc split:codec.Split` and return `ok(out = n)` on success.
 The provider supplies both exits. Only nonempty input groups can be spliced.
 A family can supply the worker’s name. In `family Make name`, write
-`fn name:codec.Echo => x`, then use `instantiate Make echo`.
+`fn name:codec.Echo => x`, then use `instantiate Make echo`. In
+`fn name<Kind:ord>:Group:word` a family can supply the worker name,
+type parameter and input group. This also works in `fn:Group:word`
+inside a fragment or static loop. The colon in a call such as
+`f(Kind: value)?` keeps the label `Kind` literal.
 
 If a splice repeats a place already in the header, the diagnostic names
 that place. Omit the extra declaration or give each splice a qualifier

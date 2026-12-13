@@ -89,6 +89,13 @@ theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.ro
   rcases keyword with fn | proc <;>
     simp_all [Frame.RowBinding.literal,Frame.memberSite,Frame.Substitution.procedureHead]
 
+/-- An anonymous header's signature binds even before a result type. -/
+theorem closure_signature (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
+    (colon : ts[i-1]!.text = ":") :
+    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
+  apply copied_name role
+  simp_all [Frame.RowBinding.literal,Frame.memberSite]
+
 private theorem bare_front (s : String) (no : s.contains '{' = false) : s.front ≠ '{' := by
   rcases s with ⟨_ | ⟨c,cs⟩⟩
   · decide

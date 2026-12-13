@@ -195,6 +195,26 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
+    def test_bare_parameters_bind_in_typed_headers(self):
+        fn = self.export("""type Tag = u8
+fn pair(x:word, Sig:word):word => x +% Sig
+signature Step(value:u8)
+family Make(Head, Name, Shape, Sig)
+  Head Name<Shape:integer>:Sig:word
+    f := fn:Sig:word => word(value +% 1)
+    n := f(value)?
+    return pair(n, Sig: sizeof<Shape>())?
+instantiate Make(fn, read, Tag, Step)
+pub fn caller() -> direct wide selected:word
+  direct = read<u16>(255)?
+  wide = read<u32>(254)?
+  static for Head Sig in [fn Step]
+    f := {Head}:Sig:word => word(value +% 1)
+    selected = pair(f(255)?, Sig: 0)?
+""", [])
+        self.assertEqual(observe(fn), (2, 259, 0))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_template_parameters_preserve_foreign_nominals(self):
         (self.work / "provider.vive").write_text("""type Tag = u8
 fn bump<T:integer>(n:word):word => word(T(n) +% 1)

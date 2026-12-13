@@ -8,6 +8,13 @@ import ViveProofs.Text.Cursor
 namespace ViveProofs.Diagnostics.Substitution
 open Vive.Surface.Frame.Substitution ViveProofs.Text
 
+/-- A header separator introduces a name even when a colon follows it. -/
+theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
+    (head : q = .name ∨ q = .gap) (sep : c = '<' ∨ c = ',' ∨ c = ':') :
+    (q.after c word).binding? env name label locals remaining = env[name]? := by
+  rcases head with rfl | rfl <;> rcases sep with rfl | rfl | rfl <;>
+    cases e : env[name]? <;> simp +decide [Qualifier.after,Qualifier.headerName,Qualifier.binding?,e]
+
 abbrev Chars := List Char
 
 def identifier (c : Char) := c.isAlphanum || c == '_'

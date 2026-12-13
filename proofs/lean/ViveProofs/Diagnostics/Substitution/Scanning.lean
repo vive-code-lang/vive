@@ -18,7 +18,8 @@ def parts (env : Bindings) (xs : Chars) (q : Qualifier := .bare) (locals : Optio
   | [] => []
   | c :: cs =>
     let seg := token q env c cs locals
-    seg :: parts env ((c::cs).drop seg.original.length) (q.after c fun _ => String.mk seg.original) locals
+    let next := q.after c fun _ => String.mk seg.original
+    seg :: parts env ((c::cs).drop seg.original.length) (seg.value?.elim next next.replaced) locals
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
@@ -30,7 +31,7 @@ theorem parts_source (env : Bindings) (xs : Chars) (q : Qualifier := .bare) : (p
   cases xs with
   | nil => simp [parts]
   | cons c cs =>
-    rw [parts,List.flatMap_cons,parts_source env _ (q.after c _)]
+    rw [parts,List.flatMap_cons,parts_source env _ (_ : Qualifier)]
     exact rest (consumes (locals:=locals) q env c cs).2
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
@@ -92,15 +93,15 @@ private theorem scanning (q : Qualifier) (env : Bindings) (before xs : Chars) (i
     change (match head.value?.map (fun val => (head.original.length,val)) with
       | none => scan s env ⟨i⟩ ⟨j + width head.original⟩ out next
       | some (len,val) => scan s env ⟨j + width head.original⟩ ⟨j + width head.original⟩
-          (({out with text := out.text ++ s.extract ⟨i⟩ ⟨i + width before⟩} : ExpandedRow).replace len val) next) =
-        (parts env tail next out.origin.fragment).foldl emit (emit (append out before) head)
+          (({out with text := out.text ++ s.extract ⟨i⟩ ⟨i + width before⟩} : ExpandedRow).replace len val) (next.replaced val)) =
+        (parts env tail (head.value?.elim next next.replaced) out.origin.fragment).foldl emit (emit (append out before) head)
     rw [input.extract]
     cases bound : head.value? with
     | none =>
       have go := scanning next env (before ++ head.original) tail both out
       simpa [emit,bound,j,Nat.add_assoc] using go
     | some value =>
-      have go := scanning next env [] tail more ((append out before).replace head.original.length value)
+      have go := scanning (next.replaced value) env [] tail more ((append out before).replace head.original.length value)
       simpa [emit,bound] using go
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter

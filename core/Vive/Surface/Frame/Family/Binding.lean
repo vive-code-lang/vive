@@ -34,11 +34,11 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   return ")"
 
 /-- Fields and qualified members follow their selector. A bare label
-    precedes a single colon. A range or code qualifier stays intact. -/
+    precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
 def memberSite (ts : Array Token) (i : Nat) :=
   let after := i > 0 && (ts[i-1]!.text matches "." | "::")
   after || (ts[i+1]?.any (·.text == ":") &&
-    !(i > 0 && Substitution.procedureHead ts[i-1]!.text))
+    !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")))
 
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
