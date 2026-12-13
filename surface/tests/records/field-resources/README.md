@@ -1,16 +1,15 @@
-# Copied fields with checked resource helpers
+# Call an effectful worker in a field update
 
-```vive
-saved := state;
-state.pair = tick(owner,item,flag);
-```
+The assignment `state.pair = tick(edit buf, Item(n), flag)?` pushes once.
+Draining the buffer distinguishes one call from two. The second entry
+moves the buffer into `finish`. Using it in another update fails checking. See [the current source](owners.vive).
 
-The ordinary ownership checker visits the whole RHS. A helper may retain its
-explicit edit input or consume its take input; subsequent owner use stays checked.
-The copied record never owns/borrows the resource. Complete RHS effects and guards
-precede field publication, and existing active-owner trap cleanup remains.
-Scope markers, pending/private operations, hosts/views/mutable roots and owning
-fields remain outside this slice.
+Run `python3 -m unittest surface.tests.component.test_record_field_resources`
+from the repository root to replay the [recorded answers](CASES.json).
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 [Six frozen composition histories](CASES.json) at`9a25be408` precede code; earlier
 vector binding actors are reused background. [Qualification](QUALIFIED.json) at

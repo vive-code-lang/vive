@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as v (Vector)
+pub domain Wide = 0..=63
+pub domain Flow = 0..=1
+domain Item = 0..=17
+domain Small = 0..=3
+record Pair left:Item ready:bool derive copy forget
+record State pair:Pair stamp:Wide derive copy forget
+
+fn tick(edit buf:Vector<word>, item:Item, flag:bool):Pair
+  x := word(item)
+  if !try v.push(edit buf, move x) return Pair(0, false)
+  return Pair(item, flag)
+
+pub fn run(n:Wide, flag:bool, flow:Flow):Wide
+  using buf := v.init<word>(0)?
+  state := State(Pair(0, false), 2)
+  saved := state
+  state.pair = tick(edit buf, Item(n), flag)?
+  if flow == 1
+    checked := Small(state.pair.left)?
+  length:Wide := 0
+  while try invoke v.pop<word>(edit buf, part)
+    length += 1
+  if state.pair.ready return Wide(state.pair.left) + length + Wide(saved.pair.left) + state.stamp - 2
+  return Wide(state.pair.left)
+
+fn finish(take buf:Vector<word>, item:Item, flag:bool):Pair
+  drop buf
+  return Pair(item, flag)
+
+pub fn consumed(n:Wide, flag:bool):Wide
+  item := Item(n)?
+  buf := v.init<word>(0)?
+  state := State(Pair(0, false), 2)
+  state.pair = finish(move buf, item, flag)?
+  return Wide(state.pair.left)

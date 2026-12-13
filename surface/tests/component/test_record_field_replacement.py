@@ -1,105 +1,65 @@
-"""Source admission checks; numerical behavior comes from the frozen packet."""
+"""Update local record fields without changing earlier snapshots."""
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, check, export, load
-from surface.tools.native_frontend import request
-
+from surface.tools.native_frontend import Diagnostic, request
 
 HERE = Path(__file__).resolve().parents[1] / 'records/field-replacement'
+SOURCE = HERE / 'updates.vive'
+
+
+def signed(word):
+    n = int(word)
+    return n - 2**64 if n >= 2**63 else n
+
+
+def pair(words):
+    return dict(left=signed(words[0]), right=signed(words[1]))
+
+
+def state(words):
+    return dict(pair=pair(words), raw=words[2], ready=bool(words[3]))
+
+
+def result(tag, fields):
+    return dict(tag=tag, payload=fields)
 
 
 class RecordFieldReplacement(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name) / 'source.vive'
-        self.source = (HERE / 'source.vive').read_text()
-        self.path.write_text(self.source)
+    def test_record_snapshots_and_arithmetic_intermediates(self):
+        for row in json.loads((HERE / 'CASES.json').read_text())['cases']:
+            with self.subTest(case=row['id']):
+                entry, words = row['entry'], row['physical_inputs']
+                target = row['expected'].get('logical')
+                if entry in ('scalar', 'counted'):
+                    inputs = [pair(words), words[2]]
+                    value = pair(target) if target else None
+                elif entry in ('swap', 'boolean', 'helper'):
+                    inputs = [state(words), *words[4:]]
+                    value = state(target)
+                elif entry == 'matched':
+                    arg = result('Err', [words[1]]) if words[0] else result('Ok', [pair(words[1:])])
+                    inputs = [arg, words[3]]
+                    kind, fields = target['tag'], target['payloads']
+                    value = result(kind, [pair(fields[0])] if kind == 'Ok' else fields)
+                else:
+                    inputs = [dict(value=words[0], ready=bool(words[1]))]
+                    value = target
+                observed = request('run', path=SOURCE, entry=entry, inputs=inputs)['observation']
+                expected = 'ok' if row['expected']['status'] == 'ok' else 'err'
+                self.assertEqual(observed, dict(status=expected, result=value))
 
-    def reject(self, source, code):
-        self.path.write_text(source)
-        with self.assertRaises(Diagnostic) as caught:
-            load(self.path)
-        self.assertEqual(caught.exception.code, code)
-
-    def test_all_frozen_entries_keep_exact_word_layouts_in_both_emitters(self):
-        checked = load(self.path)
-        packet = json.loads((HERE / 'CASES.json').read_text())
-        self.assertEqual(len(packet['cases']), 10)
-        for entry, layout in packet['entry_layouts'].items():
-            with self.subTest(entry=entry):
-                plan = checked.api(entry)['functions'][entry]['native_words']
-                self.assertEqual(plan['parameters'], layout['parameters'])
-                self.assertEqual(plan['result_words'], layout['result_words'])
-                self.assertEqual(len(plan['input_formals']), layout['input_words'])
-                self.assertTrue(export(checked, entry)[0])
-                self.assertTrue(export(checked, entry, calls="shared")[0])
-
-    def test_numeric_updates_preserve_grouping_and_domain_checks(self):
-        program = check("""module updates;
-            pub domain Count = 0..99;
-            pub domain Word = 0..18446744073709551615;
-            record Row { total:Count; }
-            pub grouped(x:Count,y:Count)->Count {
-                row := Row(x);
-                row.total -= y + 1;
-                x += row.total;
-                return x;
-            }
-            pub shifted(x:Word,k:Count)->Word { x <<%= k; return x; }
-            pub step(x:Count,y:Count)->Count {
-                row := Row(y);
-                row.total--;
-                x++;
-                return x - row.total;
-            }
-        """)
-        for entry, inputs, expected in [
-            ('grouped', [8, 3], {'status': 'ok', 'value': 12}),
-            ('grouped', [2, 2], {'status': 'trap'}),
-            ('shifted', [4, 66], {'status': 'ok', 'value': 16}),
-            ('step', [7, 3], {'status': 'ok', 'value': 6}),
-            ('step', [7, 0], {'status': 'trap'}),
-            ('step', [99, 3], {'status': 'trap'}),
-        ]:
-            with self.subTest(entry=entry, inputs=inputs):
-                result = request('run', **program.fields, entry=entry, inputs=inputs)
-                self.assertEqual(result['observation'], expected)
-
-    def test_field_must_exist(self):
-        self.reject(self.source.replace('value.left =', 'value.absent ='), 'S_TYPE')
-
-    def test_root_must_be_a_record(self):
-        self.reject(self.source.replace('value.left =', 'amount.left =', 1), 'S_TYPE')
-
-    def test_same_width_record_nominals_do_not_substitute(self):
-        self.reject(self.source.replace('value.pair = changed;',
-                                       'value.pair = Tight(1,true);'), 'S_TYPE')
-
-    def test_bool_field_rejects_numeric_replacement(self):
-        self.reject(self.source.replace('value.ready = !value.ready;',
-                                       'value.ready = value.raw;'), 'S_TYPE')
-
-    def test_nested_assignment_path_has_no_implicit_place_authority(self):
-        self.reject(self.source.replace('value.pair = changed;',
-                                       'value.pair.left = amount;'), 'S_UNSUPPORTED')
-
-    def test_record_input_is_still_inferred_from_callers(self):
-        self.path.write_text(self.source.replace('mutate(value:Pair,amount:S)',
-                                                'mutate(value,amount:S)'))
-        checked = load(self.path)
-        self.assertTrue(export(checked, 'helper', calls="shared")[0])
-
-    def test_replacement_does_not_infer_a_root_record_from_its_field(self):
-        self.path.write_text(self.source + '\nunused(value)->S {value.left=1;return 0;}\n')
-        with self.assertRaises(Diagnostic) as caught:
-            load(self.path)
-        self.assertEqual(caught.exception.code, 'S_INFERENCE')
-
-    def test_readonly_bytes_allow_replacing_a_local_record_field(self):
-        source = ('module readonly_field; domain N=0..9; record P{x:N;} '
-                  'pub run(view bytes:Bytes)->N {p:=P(1);p.x=2;return p.x;}')
-        check(source, source_profile='readonly-bytes')
+    def test_nested_update_needs_write_access_and_the_declared_type(self):
+        source = '''pub record Row ready:bool value:u8 derive copy forget
+pub record Group row:Row derive copy forget
+pub fn flip(val g:Group):Group
+  g.row.ready = !g.row.ready
+  return g
+'''
+        args = dict(path='<source>', entry='flip', inputs=[{'row': {'ready': False, 'value': 5}}])
+        observed = request('run', source=source, **args)['observation']
+        self.assertEqual(observed, dict(status='ok', result=dict(row=dict(ready=True, value=5))))
+        for old, new in [('val g', 'g'), ('!g.row.ready', 'g.row.value'), ('g.row.ready =', 'g.row.missing =')]:
+            with self.subTest(new=new), self.assertRaises(Diagnostic):
+                request('run', source=source.replace(old, new), **args)

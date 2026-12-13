@@ -1,16 +1,16 @@
-# Replace a field, keep the snapshot
+# Update a copy of a record
 
-```vive
-saved := value;
-value.pair = Pair(value.pair.right,value.pair.left);
-value.ready = !value.ready;
-```
+A `val` parameter gives the worker a local copy to change. A plain shared
+parameter cannot authorize a write. Assigning a whole nested record can
+reorder its fields without changing an earlier snapshot. Arithmetic such
+as `(x.value + 3) - 3` checks the intermediate sum. See [the current source](updates.vive).
 
-One-hop field replacement accepts exact numeric/Bool leaves and whole nested
-copyable records in pure Source graphs. It evaluates and guards the complete RHS
-before copying the selected field interval. Saved values and caller parameters
-remain independent; other fields stay intact. Nested assignment paths and
-resource/provider/host/view/operation graphs remain unsupported.
+Run `python3 -m unittest surface.tests.component.test_record_field_replacement`
+from the repository root to replay the [recorded answers](CASES.json).
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 [Ten independent histories](CASES.json) were frozen at `37e3bfcfb` before code.
 [Later static/fault controls](PLAN.json) preserve their separate chronology.

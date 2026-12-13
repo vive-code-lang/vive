@@ -1,88 +1,50 @@
-"""Synthetic-provider Source checks; real provider/Reference/native run separately."""
-import hashlib
+"""A field replacement calls its effectful worker once and settles its owners."""
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, check, export, load
-from surface.tests.fixtures.collection_provider import provider
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.fixtures.packages import ROOT, workspace
+from surface.tests.numeric.exports import check_exports, workers
+from surface.tools.native_frontend import Diagnostic, request
+
+SOURCE = ROOT / 'surface/tests/records/field-resources/owners.vive'
+CASES = json.loads(SOURCE.with_name('CASES.json').read_text())
+UPDATE = 'state.pair = tick(edit buf, Item(n), flag)?'
 
 
-HERE = Path(__file__).resolve().parents[1] / 'records/field-resources'
-LEXICAL = HERE.parents[1] / 'operations/whole_read/lexical/source/selector.vive'
+def inputs(row):
+    n, flag, *flow = row['inputs']
+    return [n, bool(flag), *flow]
 
 
 class RecordFieldResources(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        self.source = (HERE / 'source.vive').read_text()
-        self.packet = json.loads((HERE / 'CASES.json').read_text())
+    def test_borrow_and_consumption_on_a_field_rhs(self):
+        with workspace() as work:
+            lib = workers(work, SOURCE, ['run', 'consumed'])
+            for row in CASES['histories']:
+                with self.subTest(row=row['id']):
+                    entry = row.get('entry', 'run')
+                    actual = request('run', path=SOURCE, entry=entry, inputs=inputs(row))
+                    words = row['expected']['words']
+                    expected = dict(status='ok', result=words[0]) if words else dict(status='err', result=None)
+                    self.assertEqual(actual['observation'], expected)
+                    check_exports(self, lib, entry, inputs(row), words)
 
-    def checked(self, source=None):
-        self.path.write_text(self.source if source is None else source)
-        return load(self.path, provider())
+    def test_growth_refusal_still_settles_an_empty_buffer(self):
+        check_calls(SOURCE, [Call('run', (7, True, 1), 0, deny=0, attempts=1)], ROOT / 'core')
 
-    def reject(self, source, code):
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(source)
-        self.assertEqual(caught.exception.code, code)
+    def test_duplicate_push_changes_the_result(self):
+        fault = CASES['admitted_fault']
+        row = next(r for r in CASES['histories'] if r['id'] == fault['case'])
+        with workspace() as work:
+            path = work / SOURCE.name
+            text = SOURCE.read_text().replace(UPDATE, 'extra := tick(edit buf, Item(n), flag)?\n  ' + UPDATE)
+            path.write_text(text)
+            lib = workers(work, path, ['run'])
+            check_exports(self, lib, 'run', inputs(row), fault['manual_fault_words'])
 
-    def actor(self, identity):
-        row = next(c for c in self.packet['static_experiments'] if c['id'] == identity)
-        if row['construction'] == 'append-to-source':
-            return self.source + '\n' + row['source']
-        self.assertEqual(row['construction'], 'replace-exactly-once-in-source')
-        self.assertEqual(self.source.count(row['old']), 1)
-        return self.source.replace(row['old'], row['new'])
-
-    def test_both_scalar_entries_keep_complete_api_and_emit_in_both_modes(self):
-        checked = self.checked()
-        # Direct Checked uses the existing single-module unqualified API path.
-        direct = check(self.source, provider())
-        for entry, parameters in [('run', [['n', 'Wide'], ['flag', 'Bool'], ['flow', 'Flow']]),
-                                  ('consumed', [['n', 'Wide'], ['flag', 'Bool']])]:
-            with self.subTest(entry=entry):
-                expected = {'profile': 'scalar-0', 'module': 'tick_actor',
-                            'domains': {'Wide': [0, 63]},
-                            'functions': {entry: {'parameters': parameters, 'result': 'Wide'}}}
-                if entry == 'run':
-                    expected['domains']['Flow'] = [0, 1]
-                wire = json.dumps(expected, sort_keys=True, separators=(',', ':')).encode()
-                self.assertEqual(direct.api(entry), dict(expected, fingerprint=hashlib.sha256(wire).hexdigest()))
-                for emit in (lambda: export(checked, entry),
-                             lambda: export(checked, entry, calls="shared")):
-                    core, mapping = emit()
-                    self.assertIn('call vector_drop<word> ', core)
-                    self.assertTrue(mapping)
-
-    def test_frozen_use_after_take_rhs_is_refused(self):
-        self.reject(self.actor('consumed-owner-on-field-rhs'), 'S_RESOURCE')
-
-    def test_consumed_owner_cannot_hide_in_another_field_rhs(self):
-        source = self.actor('consumed-owner-on-field-rhs')
-        self.assertEqual(source.count('            popped := pop(owner);'), 1)
-        source = source.replace('            popped := pop(owner);\n            closed := release(owner);',
-                                '            state.pair = tick(owner,Item(n),flag);')
-        self.reject(source, 'S_RESOURCE')
-
-    def test_scope_marker_composition_stays_explicitly_closed(self):
-        self.reject(self.actor('scope-sugar-stays-excluded'), 'S_SCOPE')
-
-    def test_duplicate_effect_fault_admits_without_changing_either_public_api(self):
-        fault = self.packet['admitted_fault']
-        self.assertEqual(self.source.count(fault['replace']), 1)
-        original = self.checked()
-        mutant = self.checked(self.source.replace(fault['replace'], fault['with']))
-        for entry in ('run', 'consumed'):
-            self.assertEqual(original.api(entry), mutant.api(entry))
-            self.assertTrue(export(mutant, entry)[0])
-            self.assertTrue(export(mutant, entry, calls="shared")[0])
-        # This is admission only; the independent runtime must distinguish8/9.
-
-    def test_operation_unit_cannot_gain_an_ordinary_field_update_body(self):
-        source = (LEXICAL.read_text() + '\ndomain N=0..9; record Pair{left:N;} '
-                  'pub run()->N {value:=Pair(1);value.left=2;return value.left;}')
-        self.reject(source, 'S_BODY_SCOPE')
+    def test_consumed_owner_cannot_supply_a_later_update(self):
+        source = SOURCE.read_text().replace('state.pair = finish(move buf, item, flag)?',
+                                           'state.pair = finish(move buf, item, flag)?\n  ' + UPDATE)
+        with self.assertRaisesRegex(Diagnostic, 'buf'):
+            request('check', path=SOURCE, source=source)
