@@ -23,6 +23,15 @@ odd-sized ring wraps. The scanner reads the capacity from its backing
 storage. Until the first removal it advances both positions together.
 If they still coincide at close, there is nothing to move.
 
+The [checked retention proof](../../../proofs/lean/ViveProofs/Libraries/Authored/DequeFilter/Family.lean)
+connects all seven workers on a valid ring. It covers a keep, removal
+or replacement at each visited index and close after any prefix. It
+recovers the original capacity and head, exactly the kept residents in
+order and then every unvisited original. The proof models the calls at
+fixed memory and policy. It leaves the caller’s predicate, allocation
+and disposal of transferred owners to the client. The native observer
+and Rust replay above check these effects separately.
+
 An earlier GCC replay at `6110b259` failed the original-address check.
 Both the rounded and exact clients passed on GCC 13.3 in the 2026-12-13
 replay. The exact client covered 576 word and 603 owner histories

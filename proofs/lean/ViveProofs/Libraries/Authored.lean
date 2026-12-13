@@ -14,6 +14,7 @@ import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.Joining
 import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.DequeProtocol.Family
+import ViveProofs.Libraries.Authored.DequeFilter.Family
 import ViveProofs.Libraries.Authored.Separator
 import ViveProofs.Libraries.Authored.MutableRing
 import ViveProofs.Libraries.Authored.FixedRows
@@ -360,6 +361,12 @@ constructors with their exact representability checks.
     `Collection.Ring.State.bounded` gives the number and uniqueness of
     visited indexes under arbitrary choices of ends. `State.fixed`
     preserves both physical run lengths for indexed edits.
+
+    `DequeFilter.Family.session` connects the seven retention workers
+    for any prefix of keeps, omissions and replacements. The recovered
+    ring contains the kept values followed by the untouched originals
+    in logical order. Early close takes at most seven Reference
+    instructions plus eight per original moved across a gap.
 
     `DequeKeys.Member.run` follows the checked calls to split the deque
     and search its two physical runs. It returns 1 exactly when a logical
