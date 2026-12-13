@@ -86,7 +86,7 @@ private theorem closed_slot (sig : Signature g) (plain : g.caller.params = []) (
   simp only [Env.ty, Env.slot, getElem?_neg g.slots i bound, Option.getD_none]
 
 def ClosedInteger : Op → Prop
-  | .openInteger .. => False
+  | .openScalar .. => False
   | _ => True
 
 theorem Monomorphic.closed_integer (mono : Monomorphic p) (typed : WellTyped p root n)

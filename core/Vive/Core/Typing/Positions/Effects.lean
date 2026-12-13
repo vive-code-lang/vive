@@ -61,7 +61,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     rcases scalar_type typed with scalar | grant
     · cases t : g.ty d <;> rw [t] at pos scalar <;> contradiction
     exact (copy _ _ rfl grant).elim
-  case openInteger d fn args ns =>
+  case openScalar d fn args ns =>
     simp at m
     subst i
     have kind := typed.2.1

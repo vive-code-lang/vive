@@ -262,7 +262,7 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
   · simp only [Typing.Shape,source]
     refine ⟨?_,target_,source_,selected_,size.trans (eq_of_beq size_),fun i h => (items i h).2⟩
     simpa only [openIntegerTypes,Bool.or_eq_true,m.ty] using opened
-  simp [Typing.Traversal.openInteger,List.forall_mem_append]
+  simp [Typing.Traversal.openScalar,List.forall_mem_append]
   rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
   · exact (items j h).1
   · exact m.bound index

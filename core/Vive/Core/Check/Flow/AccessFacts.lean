@@ -152,7 +152,7 @@ theorem primitive (one : simple op) :
     refine many _ ?_ ⟨fresh (by assumption),required (by assumption)⟩
     intro i hi prev ok
     exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩
-  case openInteger =>
+  case openScalar =>
     refine many _ ?_ (fresh (by assumption))
     intro i hi prev ok
     exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩

@@ -41,6 +41,10 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .integer => Ty.collectParams fun
     | .var n => some (.done [n])
     | t => if t.intDomain?.isSome then some (.done []) else none
+  | .floating => Ty.collectParams fun
+    | .var n => some (.done [n])
+    | .fp _ => some (.done [])
+    | _ => none
 
 def Property.refusal (k : Property) (t : Ty) : String :=
   let name := t.spelling
@@ -54,6 +58,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"
   | .integer => s!"'{name}' is not an integer type"
+  | .floating => s!"'{name}' is not a floating type. Use f32 or f64"
 
 def Property.check (k : Property) (records : List Record) (t : Ty) : Result Unit :=
   unless (k.parameters records t).isSome do throw (k.refusal t)

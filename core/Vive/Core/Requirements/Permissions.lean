@@ -18,6 +18,7 @@ def Typing.Duty.property : Typing.Duty → Requirements.Property
   | .order => .order
   | .object => .cObject
   | .integer => .integer
+  | .floating => .floating
   | .mobile => .mobile
   | .share => .sharedElement
 
@@ -66,7 +67,8 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   all_goals rename_i n args
   all_goals cases h : rs.find? (·.name == n)
   all_goals rw [view_eq]
-  all_goals simp only [Duty.children,ParamStep.value,Ty.dropStep,Ty.dropStepWith,ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,h,bind,when_,visible_if]
+  all_goals change _ = (findDecl? rs Record.name n >>= _)
+  all_goals simp only [ParamStep.value,Ty.dropStep,Ty.dropStepWith,ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,h,bind,when_,visible_if]
   all_goals simp [when_,visible_if,some_if,Record.isScoped,h,and_assoc]
   all_goals simp [visible,Ty.intDomain?]
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl
@@ -131,7 +133,8 @@ private theorem object {rs : List Record} (valid : Valid rs .object t) :
       obtain ⟨_,all,_⟩ := Result.bind_ok made
       refine ⟨(r.fieldsAt ts).map Field.ty,?_,?_⟩
       · have declared : r.reprC := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp repr_).1).1
-        simp [Duty.children,findDecl?_eq,h,declared,guard]
+        change (findDecl? rs Record.name n >>= _) = _
+        simp [findDecl?_eq,h,declared,guard]
       intro u mem
       obtain ⟨f,hf,rfl⟩ := List.mem_map.mp mem
       obtain ⟨_,_,read_⟩ := Result.mapM_keeps all hf

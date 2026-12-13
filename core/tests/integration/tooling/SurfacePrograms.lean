@@ -72,8 +72,8 @@ private def mixed : IO Unit := do
   discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
   let upper ← IO.ofExcept (p.procedure "upper")
   for (ins,pc) in upper.code.zipIdx do
-    if let .step (.openInteger dst .lt reads ns) .. := ins then
-      let compare := Selection.specializedInteger upper.decl [("T",.word)] pc dst .lt
+    if let .step (.openScalar dst (.integer .lt) reads ns) .. := ins then
+      let compare := Selection.specializedScalar upper.decl [("T",.word)] pc dst (.integer .lt)
       if (compare reads ns).isNone || (compare reads.reverse ns).isSome then
         throw (IO.userError "lost the input order of a specialized comparison")
       return

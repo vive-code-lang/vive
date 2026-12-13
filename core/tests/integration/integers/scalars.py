@@ -79,6 +79,8 @@ def integer_bounds():
     yield Probe('exponent64', [u64], u64, [(0xfff0000000000001, 2047), (0x3ff0000000000000, 1023)], HERE / 'generic.vive')
     yield Probe('stored_byte', [i8, u64], u64, [(-2, 0, 254), (-1, 60, 15), (3, 64, None)], HERE / 'generic.vive')
     yield Probe('stored_word', [u64, u64], u64, [(2**63, 0, 2**63), (2**63, 63, 1)], HERE / 'generic.vive')
+    yield Probe('encoded32', [u64, u64], u64, [(0x3f800000, 0, 0x3ff0000000000000), (2**32, 0, None)], HERE / 'generic.vive')
+    yield Probe('encoded64', [u64, u64], u64, [(2**32, 0x7ff0000000000001, 0x7ff0000000000001)], HERE / 'generic.vive')
     yield Probe('bounded', [u8], u8, [(20, 22), (39, None)], HERE / 'generic.vive')
     yield Probe('signed', [i8], i8, [(-3, -1), (126, None)], HERE / 'generic.vive')
     yield Probe('band_edge', [u8], u8, [(20, 40), (32, 20)], HERE / 'generic.vive')

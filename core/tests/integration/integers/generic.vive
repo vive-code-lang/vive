@@ -31,6 +31,17 @@ pub fn exponent32(bits:word):word => exponent(f32.from_bits(bits)?)?
 pub fn exponent64(bits:word):word => exponent(f64.from_bits(bits))?
 pub fn stored_byte(x:i8, start:word):word => stored(x, start)?
 pub fn stored_word(x start:word):word => stored(x, start)?
+
+proc read_encoded<A,B> in small:word large:word bits?:word ok = bits err =
+  locals raw:A value:B
+  fp.from_bits raw small large ?
+  fp.convert value raw
+  fp.bits bits value
+  return ok
+end
+
+pub fn encoded32(a b:word):word => read_encoded<f32,f64>(a, b)?
+pub fn encoded64(a b:word):word => read_encoded<f64,f64>(a, b)?
 pub fn bounded(x:Band):Band => advance(x)?
 pub fn signed(x:i8):i8 => advance(x)?
 pub fn band_edge(x:Band):Band => edge(x)?

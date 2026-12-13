@@ -6,7 +6,7 @@ import Vive.Core.IR.ResourceEffect
 namespace Vive.Core.Requirements
 
 inductive Property where
-  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject | integer
+  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject | integer | floating
   deriving BEq, DecidableEq, Inhabited, Repr, Hashable
 
 def Property.name : Property → String
@@ -19,9 +19,10 @@ def Property.name : Property → String
   | .order => "ord"
   | .cObject => "cObject"
   | .integer => "integer"
+  | .floating => "float"
 
 def Property.ofName? (name : String) : Option Property :=
-  [Property.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order, .cObject, .integer].find?
+  [Property.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order, .cObject, .integer, .floating].find?
     (·.name == name)
 
 theorem Property.ofName?_name (p : Property) : ofName? p.name = some p := by

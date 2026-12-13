@@ -9,7 +9,7 @@ open Core
 
 def Specialized : Op → Prop
   | .call _ ts .. => ts = []
-  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. | .openInteger .. => False
+  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. | .openScalar .. => False
   | _ => True
 
 def Resolved : Instr → Prop

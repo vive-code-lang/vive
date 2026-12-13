@@ -18,6 +18,7 @@ def Property.duty : Property → Duty
   | .order => .order
   | .cObject => .object
   | .integer => .integer
+  | .floating => .floating
   | .mobile => .mobile
   | .sharedElement => .share
 

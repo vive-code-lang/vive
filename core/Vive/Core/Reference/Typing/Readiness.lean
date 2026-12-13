@@ -15,7 +15,7 @@ variable {resources : Resources}
 
 def direct : Op → Bool
   | .call .. | .bank .. | .protocol .. | .choice | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs ..
-  | .openInteger .. => false
+  | .openScalar .. => false
   | _ => true
 
 private theorem variant_input (kind : Variant rs ty tags borrowed) : accepts rs ty (.variant borrowed) := by

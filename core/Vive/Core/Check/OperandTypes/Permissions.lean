@@ -30,6 +30,14 @@ private theorem scalar_ (m : Matched d g) : Ensures (Immediate g) (resolveScalar
   rw [ty]
   rfl
 
+private theorem typedFloat_ (m : Matched d g) : Ensures (Immediate g) (typedFloating d name dst inputs) := by
+  have concrete := scalar_ (name:=name) (dst:=dst) (inputs:=inputs) m
+  unfold Ensures at concrete ⊢
+  intro op ok
+  rcases typedFloating_cases ok with closed | ⟨_,_,_,_,_,_,rfl⟩
+  · exact concrete _ closed
+  · exact True.intro
+
 private theorem sparse_ : Ensures (Immediate g) (resolveSparseOp rs d words) := by
   opcodeCases resolveSparseOp
   case fallback => exact ensures_throw _
@@ -41,8 +49,12 @@ private theorem transfer_use (source : Requirements.Valid rs k t) (lookup : Same
   intro u fields found
   have same (n : String) : rs.find? (·.name == n) = ts.find? (·.name == n) := by
     simpa only [findDecl?_eq] using congrFun lookup n
-  cases u <;> try exact found
-  cases k <;> simp only [Typing.Duty.children,ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,same] at found ⊢ <;> exact found
+  cases u
+  case named n args =>
+    change (findDecl? rs Record.name n >>= _) = _ at found
+    change (findDecl? ts Record.name n >>= _) = _
+    cases k <;> simp only [ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,same] at found ⊢ <;> exact found
+  all_goals exact found
 
 private theorem allowed (lookup : SameLookup rs ts) (k : Typing.Duty) (kind : k ≠ .object) :
     Ensures (fun _ => Requirements.Valid ts k t) (k.property.check rs t) := by
@@ -140,7 +152,7 @@ theorem Matched.immediate (m : Matched d g) (lookup : SameLookup p.records g.rec
     Ensures (Immediate g) (resolveOp p d words) := by
   unfold resolveOp
   repeat' first
-    | simp only [pure_bind,bind_pure,integer_,lane_,scalar_ m,normal_ m lookup]
+    | simp only [pure_bind,bind_pure,integer_,lane_,scalar_ m,typedFloat_ m,normal_ m lookup]
     | split
     | exact ensures_throw _
   all_goals sources

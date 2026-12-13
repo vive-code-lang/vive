@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Dispatch
 import Vive.Core.Check.Resolve.Scalar
+import Vive.Core.Result.Lists
+import Vive.Core.Typing.Traversal
 
 namespace Vive.Core.Check.OperandScope
 open Result
@@ -42,6 +44,44 @@ theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   all_goals repeat' first | assumption | rfl | constructor
   all_goals simp_all only [Typing.Shape,Typing.Scalar,beq_iff_eq]
   exact Ne.symm (by assumption)
+
+theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
+    resolveScalar d name dst inputs = .ok op ∨
+    ∃ fn i xs, d.index dst = .ok i ∧ inputs.mapM (floatInput d fn) = .ok xs ∧
+      fn.accepts (d.slot i).ty ((floatReads xs).map fun j => (d.slot j).ty) (floatLiterals xs) ∧
+      op = .openScalar i (.floating fn) (floatReads xs) (floatLiterals xs) := by
+  by_cases opened : openFloating d name dst inputs <;>
+    simp only [typedFloating,opened,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at ok
+  case neg => exact .inl ok
+  cases hit : FloatFn.ofName? name <;> simp only [hit] at ok
+  · contradiction
+  · rename_i fn
+    obtain ⟨i,index,ok⟩ := bind_ok ok
+    obtain ⟨xs,args,ok⟩ := bind_ok ok
+    split at ok
+    · exact .inr ⟨fn,i,xs,index,args,by assumption,(Except.ok.inj ok).symm⟩
+    · contradiction
+
+theorem Matched.typedFloats (m : Matched d g) : Ensures (Typing.HasOperands g) (typedFloating d name dst inputs) := by
+  have concrete := m.scalars (name:=name) (dst:=dst) (inputs:=inputs)
+  unfold Ensures at concrete ⊢
+  intro op ok
+  rcases typedFloating_cases ok with closed | ⟨fn,i,xs,index,args,allowed,rfl⟩
+  · exact concrete _ closed
+  refine ⟨?_,?_⟩
+  · simpa only [Typing.Shape,m.ty] using allowed
+  simp [Typing.Traversal.openScalar,List.forall_mem_append]
+  rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
+  · obtain ⟨a,mem,eq⟩ := List.mem_filterMap.mp h
+    cases a <;> cases eq
+    obtain ⟨_,_,read⟩ := mapM_produced args mem
+    unfold floatInput at read
+    split at read
+    · exact (m.word read).1
+    obtain ⟨_,hit,eq⟩ := bind_ok read
+    cases Except.ok.inj eq
+    exact m.bound hit
+  · exact m.bound index
 
 theorem Matched.lane (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveLane d out op inputs) := by
   unfold resolveLane

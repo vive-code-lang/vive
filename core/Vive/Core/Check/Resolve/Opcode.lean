@@ -37,11 +37,11 @@ def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op
   | some .lane, name :: target :: args =>
     let some op := IR.LaneOp.parse? name | malformedInstruction words
     resolveLane d target op args
-  | some .float, name :: target :: args => resolveScalar d name target args
+  | some .float, name :: target :: args => typedFloating d name target args
   | none, name :: args =>
     -- An unknown floating opcode still gets a scalar diagnostic.
     if let target :: rest := args then
-      if name.startsWith "fp." then return ← resolveScalar d name target rest
+      if name.startsWith "fp." then return ← typedFloating d name target rest
     if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
       return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
     if ["save","restore","copy","views","cleanup"].contains name then

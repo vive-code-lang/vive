@@ -19,6 +19,55 @@ inductive IntLiteral where
   | endpoint (upper : Bool)
   deriving Repr, Inhabited, DecidableEq
 
+inductive FloatFn where
+  | bits | fromBits | ofWord | convert | neg | sqrt | add | sub | mul | div | fma
+  deriving Repr, Inhabited, DecidableEq
+
+def FloatFn.ofName? : String → Option FloatFn
+  | "fp.bits" => some .bits
+  | "fp.from_bits" => some .fromBits
+  | "fp.of_word" => some .ofWord
+  | "fp.convert" => some .convert
+  | "fp.neg" => some .neg
+  | "fp.sqrt" => some .sqrt
+  | "fp.add" => some .add
+  | "fp.sub" => some .sub
+  | "fp.mul" => some .mul
+  | "fp.div" => some .div
+  | "fp.fma" => some .fma
+  | _ => none
+
+def FloatFn.arity : FloatFn → Nat
+  | .add | .sub | .mul | .div => 2
+  | .fma => 3
+  | _ => 1
+
+def FloatFn.wordInput (fn : FloatFn) := fn matches .ofWord | .fromBits
+
+def Ty.admitsFloat (t : Ty) := t matches .fp _ | .var _
+
+/-- Register and immediate types needed before the precision is selected.
+    Only bit interchange and numeric conversion can change the input type. -/
+def FloatFn.accepts (fn : FloatFn) (dst : Ty) (reads : List Ty) (ns : List IntLiteral) : Bool :=
+  let arity := reads.length + ns.length
+  let input := if fn.wordInput then Ty.word else reads.head?.getD dst
+  (arity == fn.arity || (fn == .fromBits && arity == 2)) &&
+    (if fn == .bits then dst == .word else dst.admitsFloat) &&
+    (if fn.wordInput then ns.all fun
+      | .value n => 0 ≤ n && n < UInt64.size
+      | _ => false
+    else ns.isEmpty && input.admitsFloat && (fn == .convert || fn == .bits || input == dst)) &&
+    reads.all (· == input)
+
+inductive OpenFn where
+  | integer (fn : IntFn)
+  | floating (fn : FloatFn)
+  deriving Repr, Inhabited
+
+def OpenFn.checked : OpenFn → Bool
+  | .integer fn => fn.checked
+  | .floating fn => fn == .fromBits
+
 abbrev Bin := IR.Bin
 
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
@@ -253,9 +302,9 @@ inductive Operation (Slot Word : Type) where
   | srotate (table : Slot) (first cut stop : Word)
   | hash (dst key : Slot) | hashRef (dst key : Slot) | equal (a b : Slot) | compareKeys (dst a b : Slot)
   | call (name : String) (types : List Ty) (args : List Slot) (windows : List (CallRange Word))
-  /-- Reads, refusal edge and literal requirements of a polymorphic integer
-      operation. Specialization binds the original instruction in its domain. -/
-  | openInteger (dst : Slot) (fn : IntFn) (reads : List Slot) (literals : List IntLiteral)
+  /-- Reads, refusal edge and literal requirements of a polymorphic scalar
+      operation. Specialization resolves it in the selected representation. -/
+  | openScalar (dst : Slot) (fn : OpenFn) (reads : List Slot) (literals : List IntLiteral)
   deriving Repr, Inhabited
 
 abbrev Op := Operation Nat Arg
@@ -279,7 +328,7 @@ def Operation.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.integer op ..) => op.fn.checked
-  | .openInteger _ fn .. => fn.checked
+  | .openScalar _ fn .. => fn.checked
   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .protocol (.channel (.close _)) | .protocol (.publication .read)
   | .protocol (.transaction (.finish _)) | .protocol (.transaction (.invoke .abandon)) => false

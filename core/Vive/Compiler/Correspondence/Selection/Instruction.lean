@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Selection.Inputs
 import Vive.Core.Check.Continuation
+import Vive.Core.Check.Resolve.Scalar
 import Vive.Core.Check.Integer
 import Vive.Core.Check.Resolve.References
 import Vive.Core.IR.Object.Selection
@@ -114,33 +115,35 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     (TypeLayout.measure src.records (t.subst args) query).toOption
   | _ => return old
 
-/-- The SSA allocation may read an unchanged value parameter at its
-    incoming home. Resolve that one alias against the body's copy name. -/
-private def integerArgument (scope : Check.OperandScope) : Arg → List Nat → Option (Arg × List Nat)
-  | .lit n, rest => some (.lit n,rest)
-  | .reg src, home :: rest => do
-    guard (src == home || (scope.slot home).binding == some (.value (scope.slot src).name))
-    return (.reg home,rest)
-  | .reg _, [] => none
-
-/-- The source row determines how literals and registers interleave.
-    Use the checked register homes in the same order after substitution. -/
-def specializedInteger (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
-    (fn : IntFn) (reads : List Nat) (literals : List IntLiteral) : Option (ScalarOp Nat Arg) := do
+/-- Re-read an open numeric instruction at the selected type. The SSA
+    allocation may have moved a read to its incoming value parameter. -/
+def specializedScalar (d : Proc) (subst : List (String × Ty)) (pc dst : Nat)
+    (fn : OpenFn) (reads : List Nat) (literals : List IntLiteral) : Option ScalarInstr := do
   let line ← d.body[pc]?
   let opcode :: out :: args := Check.Continuation.operationWords line.words | none
-  guard (IntFn.parse? opcode == some fn)
   let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
-  let .openInteger i _ xs ns ← (Check.typedInteger scope fn out args).toOption | none
-  guard (i == dst && xs.length == reads.length && ns == literals)
   let actual := {scope with slots := scope.slots.map fun (s : Slot) => {s with ty := s.ty.subst subst}}
+  let op ← match fn with
+    | .integer f => do
+      guard (IntFn.parse? opcode == some f)
+      (Check.typedInteger scope f out args).toOption
+    | .floating f => do
+      guard (FloatFn.ofName? opcode == some f)
+      (Check.typedFloating scope opcode out args).toOption
+  let .openScalar i _ xs ns := op | none
+  guard (i == dst && xs.length == reads.length && ns == literals)
   if let [.endpoint upper] := literals then
     let domain ← (actual.slot dst).ty.intDomain?
     return .integer ⟨.set,domain.rep,domain⟩ (.lit (intWord (if upper then domain.hi else domain.lo))) (.lit 0)
-  let .scalar _ (.integer spec left right) ← (Check.resolveInteger actual fn out args).toOption | none
-  let (left,rest) ← integerArgument scope left reads
-  let (right,[]) ← integerArgument scope right rest | none
-  return .integer spec left right
+  let resolved ← match fn with
+    | .integer f => (Check.resolveInteger actual f out args).toOption
+    | .floating _ => (Check.resolveScalar actual opcode out args).toOption
+  let .scalar _ scalar := resolved | none
+  let homes := xs.zip reads
+  guard (homes.all fun (src,home) => src == home || (scope.slot home).binding == some (.value (scope.slot src).name))
+  scalar.traverse (homes.lookup ·) fun
+    | .lit n => some (.lit n)
+    | .reg j => do return .reg (← homes.lookup j)
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
@@ -150,8 +153,8 @@ def instruction (src : Inputs) (linked : Checked) (named : Names)
     let ty := (Check.slotAt d s).ty
     if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)
     else some ins
-  | .step (.openInteger dst fn reads literals) y z =>
-    (specializedInteger d args pc dst fn reads literals).map fun op => .step (.scalar dst op) y z
+  | .step (.openScalar dst fn reads literals) y z =>
+    (specializedScalar d args pc dst fn reads literals).map fun op => .step (.scalar dst op) y z
   | .step (.object op) y z =>
     (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
   | .step (.set dst (.lit value)) y z =>

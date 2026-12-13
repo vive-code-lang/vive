@@ -102,6 +102,6 @@ def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List
   unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
   let (reads,literals) ← openInputs scope op source args
-  return .openInteger i op reads literals
+  return .openScalar i (.integer op) reads literals
 
 end Vive.Core.Check

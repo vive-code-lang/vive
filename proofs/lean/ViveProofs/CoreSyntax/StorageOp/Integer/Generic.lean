@@ -99,7 +99,7 @@ def Open (s : OperandScope) (fn : IntFn) (out : String) (args : List String) (op
     ((∃ n, (s.slot i).ty = .var n) ∨ ∃ n, t = .var n) ∧
     (if fn.compares then (s.slot i).ty = .boolean else (s.slot i).ty.admitsInteger) ∧
     t.admitsInteger ∧ args.length = (if fn.unary then 1 else 2) ∧ OpenArgs s fn t args ids ns ∧
-    op = .openInteger i fn ids ns
+    op = .openScalar i (.integer fn) ids ns
 
 def Accepted (s : OperandScope) (fn : IntFn) (out : String) (args : List String) (op : Op) :=
   Meaning s fn out args op ∨ Open s fn out args op

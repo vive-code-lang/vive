@@ -248,12 +248,14 @@ private theorem fields {r : Record} {f : Field} (ranked : Ranked rs rank) (cap :
 
 theorem named_children {k : Duty} (hit : u ∈ (k.children rs (.named name args)).getD []) :
     ∃ r, findDecl? rs Record.name name = some r ∧ ∃ f ∈ r.fields, f.ty.subst (r.params.zip args) = u := by
+  change u ∈ ((findDecl? rs Record.name name >>= _).getD []) at hit
   cases h : findDecl? rs Record.name name with
-  | none => simp [Duty.children,h] at hit
+  | none => rw [h] at hit; contradiction
   | some r =>
+    rw [h] at hit
     refine ⟨r,rfl,?_⟩
     have field : u ∈ (r.fieldsAt args).map (·.ty) := by
-      cases k <;> simp [Duty.children,h,guard] at hit
+      cases k <;> simp [guard] at hit
       all_goals repeat' first | exact hit | contradiction | split at hit | simp at hit
       obtain ⟨f,hf,eq⟩ := hit
       unfold Record.orderFieldsAt at hf

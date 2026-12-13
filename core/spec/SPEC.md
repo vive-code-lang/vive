@@ -1695,6 +1695,12 @@ Typed storage also admits distinct `f32` and `f64` scalar types in procedure slo
 
 `fp.from_bits dst word` imports an exact representation. For `f32`, a word above `2^32 - 1` refuses with every slot unchanged; `f64` accepts every word. `fp.bits dst value` exports the representation into a word. Moves, aggregate/storage transfers, bit import/export and `fp.neg dst value` preserve payload bits; negation toggles only the sign. Inputs are read before an aliased scalar destination is written.
 
+An `fp` instruction on a generic place requires its type argument to be
+`f32` or `f64`. The checked procedure records its operands and any refusal
+edge. Specialization selects the precision before execution. Arithmetic
+operands have the same type as the destination. Conversion can use two
+independent parameters, as in [`read_encoded<A,B>`](../tests/integration/integers/generic.vive).
+
 `fp.from_bits dst narrow wide` resolves both words and imports `narrow` for
 an `f32` destination or `wide` for `f64`. The selected word follows the
 same refusal rule. A floating family can use this form to supply the exact

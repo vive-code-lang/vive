@@ -58,11 +58,11 @@ theorem resolve_iff : resolveOp p s ws = .ok op ↔ Meaning p.records s ws op :=
         rw [eq] at raw ⊢
         exact .inl (.inl (.lane ((Lane.checked_iff fn).mp raw)))
       · contradiction
-    · exact .inl (.inl (.float (Floating.resolve_iff.mp read)))
+    · exact .inl (.inl (.float (Floating.typed_iff.mp read)))
     · simp only [pure_bind,bind_pure] at read
       split at read
       · split at read
-        · exact .inl (.inl (.float (Floating.resolve_iff.mp read)))
+        · exact .inl (.inl (.float (Floating.typed_iff.mp read)))
         · exact remaining s read
       · exact remaining s read
     · exact ordinary read

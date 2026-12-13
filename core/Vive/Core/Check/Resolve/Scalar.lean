@@ -32,6 +32,36 @@ def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : 
     | _, _ => throw s!"unknown or malformed scalar instruction '{name}'"
   return .scalar i instr
 
+def floatReads (xs : List Arg) := xs.filterMap fun | .reg i => some i | _ => none
+
+def floatLiterals (xs : List Arg) := xs.filterMap fun
+  | .lit n => some (IntLiteral.value n.toNat)
+  | _ => none
+
+def floatInput (d : OperandScope) (fn : FloatFn) (name : String) : Result Arg :=
+  if fn.wordInput then d.word name else do return .reg (← d.index name)
+
+/-- Conversion and bit extraction can have an open input and a closed result. -/
+def openFloating (d : OperandScope) (name dst : String) (args : List String) : Bool :=
+  let parameter := fun n => (d.index n).toOption.any fun i => (d.slot i).ty matches .var _
+  !d.decl.params.isEmpty && (parameter dst ||
+    ((name == "fp.bits" || name == "fp.convert") && args.head?.any parameter))
+
+/-- Preserve the exact operands and the unresolved precision until the
+    caller's type arguments are available. -/
+def typedFloating (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
+  unless openFloating d name dst args do return ← resolveScalar d name dst args
+  let some fn := FloatFn.ofName? name | throw s!"unknown scalar instruction '{name}'"
+  let i ← d.index dst
+  let xs ← args.mapM (floatInput d fn)
+  let reads := floatReads xs
+  let target := (d.slot i).ty
+  let inputs := reads.map fun j => (d.slot j).ty
+  let literals := floatLiterals xs
+  unless fn.accepts target inputs literals do
+    throw s!"'{name}' requires matching floating operands. Convert different precisions explicitly"
+  return .openScalar i (.floating fn) reads literals
+
 def resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
     (args : List String) : Result Op := do
   let use ← op.arguments args "0" IR.LaneWidth.parse?

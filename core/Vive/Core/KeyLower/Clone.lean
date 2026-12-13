@@ -105,7 +105,7 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
       let .ref t := keyTy left | throw "expected a borrowed key"
       if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
       else pure ([.text ["set", slot dst, "1"], invoke (plan.keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
-    | .openInteger dst .set [] [.endpoint upper] =>
+    | .openScalar dst (.integer .set) [] [.endpoint upper] =>
       -- Substitute a known bound. As for other open operations, the
       -- concrete instruction reader checks the destination type.
       let value := match (keyTy dst).intDomain? with

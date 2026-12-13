@@ -9,7 +9,7 @@ import Vive.Core.Typing.Records
 namespace Vive.Core.Typing
 
 inductive Duty where
-  | copy | forget | dispose | key | order | object | mobile | share | integer
+  | copy | forget | dispose | key | order | object | mobile | share | integer | floating
   deriving DecidableEq, Hashable, Inhabited
 
 abbrev Permit := Duty × Ty
@@ -22,7 +22,7 @@ def Duty.children (rs : List Record) (k : Duty) : Ty → Option (List Ty)
   | .named name args => do
     let r ← findDecl? rs Record.name name
     match k with
-    | .integer => none
+    | .integer | .floating => none
     | .dispose =>
       guard (!r.isResource)
       if r.isHostOwned then guard r.hostBinding.isSome; return []
@@ -40,13 +40,14 @@ def Duty.children (rs : List Record) (k : Duty) : Ty → Option (List Ty)
       let access := if k == .mobile then ThreadAccess.transfer else .share
       guard ((access.step rs (.named name args)).isSome)
     return (r.fieldsAt args).map (·.ty)
-  | .array _ t => if k == .order || k == .key || k == .integer then none else some [t]
+  | .array _ t => if k == .order || k == .key || k == .integer || k == .floating then none else some [t]
   | .cell t | .buf t | .slots t => if k == .dispose || k == .mobile || k == .share then some [t] else none
   | .compact t | .arrayPrefix _ t => if k == .dispose then some [t] else none
   | .destination t | .destinations t => if k == .mobile then some [t] else none
   | ty =>
     let allowed : Bool := match k with
       | .integer => ty.intDomain?.isSome
+      | .floating => (ty matches .fp _)
       | .key | .order => ty.intDomain?.isSome || ty == .owner
       | .object | .share => ty.isScalar
       | .mobile => ty.isScalar || ty == .owner

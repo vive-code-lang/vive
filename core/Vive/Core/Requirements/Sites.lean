@@ -30,7 +30,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
     | _ =>
       let transferred := ins.faultArgs []
       let relevant := match ins with
-        | .step (.openInteger ..) .. => true
+        | .step (.openScalar ..) .. => true
         | .step (.object (.view _ _ _ _ ⟨_, .toBytes⟩)) .. => true
         | .step op .. => (op matches .equalViews .. | .object (.fill ..) | .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
                            keyInstruction op || (bulkUses op).isSome
@@ -103,19 +103,26 @@ private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List U
       some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated byte slot '{slot.name}'", none⟩
     else none
 
-private def Site.integerUses (q : CheckedProc) (s : Site) : List Use := Id.run do
-  let .step (.openInteger dst fn reads literals) .. := s.instruction | return []
+private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run do
+  let .step (.openScalar dst operation reads literals) .. := s.instruction | return []
   let line := q.decl.body[s.pc]!
   let target := q.decl.slots[dst]!.ty
   let source := q.decl.slots[reads.head?.getD dst]!.ty
-  let mut needs := [Predicate.property .integer source]
-  if !fn.compares && target != source then needs := .property .integer target :: needs
-  if fn == .bits then needs := .integerLimit source .width :: needs
-  if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
-  for literal in literals do
-    let .value value := literal | continue
-    needs := .integerLimit source (if fn == .set then .stored value else .operand value) :: needs
-  return needs.map fun need => ⟨need, line.location, .direct line.words.head!, none⟩
+  let use := fun need => Use.mk need line.location (.direct line.words.head!) none
+  match operation with
+  | .floating fn =>
+    let types := if fn == .bits then [source]
+      else if fn.wordInput || target == source then [target] else [target,source]
+    return types.map fun t => use (.property .floating t)
+  | .integer fn =>
+    let mut needs := [Predicate.property .integer source]
+    if !fn.compares && target != source then needs := .property .integer target :: needs
+    if fn == .bits then needs := .integerLimit source .width :: needs
+    if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
+    for literal in literals do
+      let .value value := literal | continue
+      needs := .integerLimit source (if fn == .set then .stored value else .operand value) :: needs
+    return needs.map use
 
 def Site.uses (q : CheckedProc) (p : Checked) (s : Site) (method? := fun n => p.methods.lookup n) : List Use :=
   let bulk : Option (List Use) := (do
@@ -131,7 +138,7 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) (method? := fun n => p.
         [⟨.property .integer elem, loc, .direct "view.int_bytes", none⟩, use]
       else [use]
     | some use => [use]
-    | none => s.integerUses q
+    | none => s.numericUses q
   direct ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
 
 theorem Site.equalUse {pc : Nat} (src : q.decl.slots[i]!.ty = .slice t) :
