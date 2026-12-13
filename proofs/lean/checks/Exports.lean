@@ -145,7 +145,7 @@ run_cmd
         (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"
 
 -- The dynamic inner loop has a target-specific peeled entry on speed builds.
-private def nested := "proc accumulate in limit:word result?:word ok = result err =
+private def nested := "pub proc accumulate in limit:word result?:word ok = result err =
   locals index:word lap:word
   set result 1
   set lap 0
@@ -185,7 +185,7 @@ run_cmd
   if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
 
-private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
+private def hoist := "pub proc mix in seed:word limit:word result?:word ok = result err =
   locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
   xor base seed 131072
   set result 1
@@ -247,7 +247,7 @@ run_cmd
 -- The runtime count rejects an ascent that wraps before its ordinary test can fail.
 private def stride := "extern c proc pulse = vv_pulse in value:word ok = err =
 extern c proc get = vv_get in x:word target?:word ok = target err =
-proc mix in seed:word limit:word result?:word ok = result err =
+pub proc mix in seed:word limit:word result?:word ok = result err =
   locals i:word sample:word
   call get seed i else refused
 loop:
@@ -291,7 +291,7 @@ run_cmd
         (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted an incorrect counted loop"
 
 private def retained := "extern c proc pulse = vv_pulse in value:word ok = err =
-proc retain in x:word result?:word ok = result err =
+pub proc retain in x:word result?:word ok = result err =
   locals mode:word
   set mode 11
   call pulse mode else refused

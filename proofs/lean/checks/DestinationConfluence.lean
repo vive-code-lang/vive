@@ -64,7 +64,7 @@ run_cmd
 -- After a reservation of two elements succeeds, refusing a request
 -- for one element consumes the only denied attempt. The retry fits.
 -- Starting with one element instead leaves a realizable spinning path.
-private def retry (first : Nat) := s!"proc main in out ok out:word err out:word
+private def retry (first : Nat) := s!"pub proc main in out ok out:word err out:word
   locals buf:owner
   set out 7
   alloc buf {first} else done
