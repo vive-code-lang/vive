@@ -13,7 +13,7 @@ def scalar_expressions(work):
                                     '[native]\nseparate=["lib.vive#scale"]\n')
     source = work / "lib.vive"
     body = """places: word
-proc wrap in x:word out?:word ok = out err =
+pub proc wrap in x:word out?:word ok = out err =
   locals y:word delta:word
   set y x
   {extra}
@@ -22,9 +22,9 @@ proc wrap in x:word out?:word ok = out err =
   add out y delta
   return ok
 end
-fn scale x -> y = x *% {factor}
-fn first x -> y = wrap(x)? ^ scale(x)?
-fn other x -> y = wrap(x)? +% scale(x)?
+pub fn scale(x) -> y => x *% {factor}
+pub fn first(x) -> y => wrap(x)? ^ scale(x)?
+pub fn other(x) -> y => wrap(x)? +% scale(x)?
 """
     # A named constant costs no arithmetic. One extra copy fits in the
     # result store budget, while two copies need their shared worker.
@@ -46,22 +46,23 @@ def refusal_results(work):
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     (work / "lib.vive").write_text("""places: word
 arithmetic wrapping
-fn decimal n -> value ! error
-  out = 0
+pub fn decimal(n) -> value ! error
+  out := 0
+  let digit:word
   static for shift in [8 4 0]
     digit = (n >> shift) & 15
     error = shift
     guard digit < 10
     out = 10 * out + digit
   drop error
-  out
-fn other n => decimal(n)?
-fn first n =>
-  sum = 0
+  return out
+pub fn other(n):word => decimal(n)?
+pub fn first(n):word
+  sum := 0
   for i in ..n
-    if try decimal i x error then sum += x
+    if try invoke decimal(i, x, error) then sum += x
     else sum += error
-  sum
+  return sum
 """)
     plan = build(work, "digits")
     assert plan["imported_bodies"]["vive_first"]
@@ -76,11 +77,11 @@ def length_expressions(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="shapes"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nzero="vive_zero"\n')
     body = """places: word
-fn zero data:view<word> => {value} == 0
-fn first n =>
-  let row:word[4] = ..0
-  guard zero(row[..n])?
-  n
+pub fn zero(data:view<word>):word => {value} == 0
+pub fn first(n):word
+  row:word[4] := ..0
+  guard zero(row[..n])? != 0
+  return n
 """
     for i, access in enumerate(("data.len", "data[0]", "data.len")):
         (work / "lib.vive").write_text(body.format(value=access))
@@ -96,14 +97,14 @@ def narrow_results(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="widths"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     body = """places: word
-fn advance(n:u16) -> next:u16 = n + {step}
-fn compact n -> value:u8
+pub fn advance(n:u16) -> next:u16 => n + {step}
+pub fn compact(n) -> value:u8
   u8.from_word value n ?
-fn first n -> out
-  next = advance(u16(n))?
+pub fn first(n) -> out
+  next := advance(u16(n))?
   return word(compact(word(next))?)
-fn other n -> out
-  next = advance(u16(n))?
+pub fn other(n) -> out
+  next := advance(u16(n))?
   return word(compact(word(next))?) + 1
 """
     for i, step in enumerate((1, 2, 1)):
@@ -121,18 +122,18 @@ def tuple_results(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="tuple"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     body = """places: word
-fn valid n
+pub fn valid(n)
   guard n <= {limit}
-fn split n -> lo hi
+pub fn split(n) -> lo hi
   {guard}
   if n < 128 return n, 0
   return n & 127, n >> 7
-fn first n -> x
+pub fn first(n) -> x
   valid(n)?
   x x = split(n)?
-fn other n -> x
+pub fn other(n) -> x
   valid(n)?
-  lo hi = split(n)?
+  lo hi := split(n)?
   return lo ^ hi
 """
     # Distinct destinations can receive the results in place. A repeated
@@ -153,15 +154,15 @@ def scalar_paths(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="paths"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     source = """places: word
-fn choose edit n -> result
+pub fn choose(edit n) -> result
   if n < 5
     result = n +% 1
   else
     {arm}
-fn first val n -> out
-  chosen = choose(edit n)?
+pub fn first(val n) -> out
+  chosen := choose(edit n)?
   return n +% chosen
-fn other val n -> out = choose(edit n)?
+pub fn other(val n) -> out => choose(edit n)?
 """
     (work / "out").mkdir()
     user_file = "unit_" + "0" * 64 + ".c"
@@ -194,15 +195,15 @@ def scalar_conditions(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="flags"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     source = """places: word
-private fn marked n -> bit = (n & 31) > {bound}
-fn first n -> out
+fn marked(n) -> bit => (n & 31) > {bound}
+pub fn first(n) -> out
   let bit
-  call marked n bit -> check, check
+  invoke marked n bit -> check, check
   check:
-  if bit return n
+  if bit != 0 return n
   return 42
-fn other n -> out
-  value = marked(n)?
+pub fn other(n) -> out
+  value := marked(n)?
   select.eq out value 0 n 7
 """
     # Test the joined result of a total call and an ordinary success
@@ -221,10 +222,11 @@ def scalar_stores(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n'
                                     '[exports]\nstamp="vive_stamp"\n')
     source = """places: word
-private fn marked x -> value
+fn marked(x) -> value
+  let low
   {bits} = x & 15
   select.eq value {bits} 0 {choice} x
-fn stamp edit dst:mutbytes src:bytes
+pub fn stamp(edit dst:mutbytes, src:bytes)
   for i, x in src.u16be
     x = marked(x)?
     dst.u16le[@i * 2] = x
@@ -251,11 +253,11 @@ def table_comparisons(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="table"\nversion="1"\n[exports]\n'
                                     'probe="vive_probe"\n')
     source = work / "lib.vive"
-    body = """fn probe name:bytes start skip count -> out
-  pos = skip
-  index = start
-  stop = start + count
-  a b = ..0
+    body = """pub fn probe(name:bytes start skip count) -> out
+  pos := skip
+  index := start
+  stop := start + count
+  a b:word := ..0
   while index < stop
     a = name[pos]
     b = bytes_at[index]
@@ -264,10 +266,10 @@ def table_comparisons(work):
     index += 1
   return index + pos + a + b
 """
-    source.write_text("imports values\narithmetic wrapping\nplaces: word\n" + body)
+    source.write_text('import "values.vive" (bytes_at)\narithmetic wrapping\nplaces: word\n' + body)
     word = ctypes.c_uint64
     for i, (width, byte) in enumerate([("u8", 4), ("u16", 260), ("u8", 5)]):
-        (work / "values.vive").write_text(f"table bytes_at {width}\n  1 2 3 {byte}\nend\n")
+        (work / "values.vive").write_text(f"pub table bytes_at {width}\n  1 2 3 {byte}\nend\n")
         build(work, str(i))
         probe = ctypes.CDLL(str(work / f"{i}.so")).vive_probe
         probe.argtypes = (ctypes.c_char_p, ctypes.c_size_t, word, word, word, ctypes.POINTER(word))
@@ -309,22 +311,22 @@ def nested_outcomes(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="outcomes"\nversion="1"\n'
                                     '[dependencies]\narithmetic = {path="arithmetic"}\n'
                                     '[exports]\npair="vive_pair"\n')
-    (work / "lib.vive").write_text("""import step.vive
+    (work / "lib.vive").write_text("""import "step.vive" (step)
 places: word
-struct Span start stop
-fn advance input -> next = step(input)?
-fn pair input -> left right:Span
+pub record Span repr C start stop derive copy forget
+pub fn advance(input) -> next => step(input)?
+pub fn pair(input) -> left right:Span
   left = .(0 input)
   right = .(input, advance(input)?)
 """)
-    (work / "step.vive").write_text("fn step(n:word) -> next:word = bump(n)?\n")
+    (work / "step.vive").write_text("import arithmetic (bump)\npub fn step(n:word) -> next:word => bump(n)?\n")
     leaf = provider / "lib.vive"
-    original = "fn bump(n:word) -> next:word = n +% 1\n"
+    original = "pub fn bump(n:word) -> next:word => n +% 1\n"
     leaf.write_text(original)
     _, before = emit(work, "warm")
     # A refusal now reaches the pair through its local wrappers. The first result
     # already owns its storage, so the old successful plan cannot be reused.
-    leaf.write_text("fn bump(n:word) -> next:word\n  guard n != 0\n  return n +% 1\n")
+    leaf.write_text("pub fn bump(n:word) -> next:word\n  guard n != 0\n  return n +% 1\n")
     trial = subprocess.run([driver, "package", "emit", work, "--cache", work / "warm", "-o", work / "out"],
                            capture_output=True)
     assert trial.returncode and b"'left' must be vacant" in trial.stderr, trial.stderr
@@ -337,14 +339,15 @@ def guarded_scalar(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pitch"\nversion="1"\n'
                                     '[exports]\nspread="vive_spread"\nlookup="vive_lookup"\n'
                                     '[dependencies]\nstd={modules="bit_unpack"}\n')
-    (work / "lib.vive").write_text("""places: word
+    (work / "lib.vive").write_text("""import std.bit_unpack (bits_spread_lanes)
+places: word
 arithmetic wrapping
-fn spread src:bytes, edit dst:mutbytes, count
+pub fn spread(src:bytes, edit dst:mutbytes, count)
   guard count <= src.len / 8 && count <= dst.len / 8
   for i in ..count
-    x = src.u64le[@8 * i]
+    x := src.u64le[@8 * i]
     dst.u64le[@8 * i] = bits_spread_lanes(x 5)?
-fn lookup x width => bits_spread_lanes(x width)?
+pub fn lookup(x width):word => bits_spread_lanes(x width)?
 """)
     info = build(work, "bits")
     report = json.loads(subprocess.check_output(
@@ -368,12 +371,12 @@ fn lookup x width => bits_spread_lanes(x width)?
 def literal_division(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
-fn repeating key fallback -> result
-  width = if key == 1 then 1 else FIELD
-  period = (1 << (width *% 2)) -% 1
-  mask = (word.max / period) *% ((1 << width) -% 1)
+pub fn repeating(key fallback) -> result
+  width := if key == 1 then 1 else FIELD
+  period := (1 << (width *% 2)) -% 1
+  mask := (word.max / period) *% ((1 << width) -% 1)
   return mask & INPUT
-fn both n -> result = (n & repeating(1, n)?) ^ repeating(2, n)?
+pub fn both(n) -> result => (n & repeating(1, n)?) ^ repeating(2, n)?
 """
     # The second actual can select a zero divisor, an out-of-range shift,
     # or a dynamic field. Keep their ordinary placement and error output.

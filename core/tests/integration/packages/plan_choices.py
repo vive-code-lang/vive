@@ -19,18 +19,18 @@ def service_edits(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\npigment="vive_pigment"\n'
                                      '[native]\nseparate=["step.vive#shade"]\n')
-    caller = '''import step.vive
-fn first(n:word) -> x:word = step(n)?
-fn other(n:word) -> x:word = n +% 4
-private fn tint edit key:word
+    caller = '''import "step.vive" (step, shade)
+pub fn first(n:word) -> x:word => step(n)?
+pub fn other(n:word) -> x:word => n +% 4
+fn tint(edit key:word)
   tabulate u8 16
   i := key
   if i >= {limit} fail
   key = shade(i)?
-fn pigment i:word -> :word
-  v = i
+pub fn pigment(i:word):word
+  v := i
   tint(edit v)?
-  v
+  return v
 '''
     binary = driver.parent / "core/.lake/build/bin/packageCore"
     with package_driver.package_compiler(binary) as call:
@@ -43,14 +43,15 @@ fn pigment i:word -> :word
         with patch.object(package_driver, "package_compiler", lambda _: nullcontext(run)):
             for delta, limit in ((1, 16), (2, 16), (3, 32)):
                 (work / "lib.vive").write_text(caller.format(limit=limit))
-                step = f"fn step(n:word) -> x:word\n  tabulate 16\n  return n +% {delta}\n"
-                (work / "step.vive").write_text(step + f"fn shade(i:word) -> x:word = i +% {delta}\n")
+                step = f"pub fn step(n:word) -> x:word\n  tabulate 16\n  return n +% {delta}\n"
+                (work / "step.vive").write_text(step + f"pub fn shade(i:word) -> x:word => i +% {delta}\n")
                 output = work / f"step{delta}.so"
                 with redirect_stdout(StringIO()) as result:
                     assert not package_driver.main(["build", str(work), "--cache", str(work/"cache"), "-o", str(output)])
                 objects = json.loads(result.getvalue())["objects"]
                 # Only the fallback outside the table needs a native shade worker.
-                assert any("shade" in name for name in objects) == (limit > 16)
+                workers = set(objects) - {"vive_first", "vive_other", "vive_pigment"}
+                assert len(workers) == (1 if limit > 16 else 0)
                 if delta != 1:
                     assert "vive_other" not in objects
                 lib = ctypes.CDLL(str(output))
@@ -75,7 +76,7 @@ fn pigment i:word -> :word
 
     # The outer table's 16 valid rows exercise only part of its helper.
     (work / "lib.vive").write_text(caller.format(limit=16))
-    (work / "step.vive").write_text(step + "fn shade(i:word) -> x:word\n  tabulate 17\n  guard i < 16\n  return i\n")
+    (work / "step.vive").write_text(step + "pub fn shade(i:word) -> x:word\n  tabulate 17\n  guard i < 16\n  return i\n")
     failed = subprocess.run([driver, "build", work, "--cache", work/"cache", "-o", work/"bad.so"],
                             capture_output=True, text=True)
     assert failed.returncode and "'shade'[16]: initializer refused" in failed.stderr, failed.stderr
@@ -88,24 +89,24 @@ def borrowed_queries(work):
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     (work / "rows.vive").write_text("""places: word
 arithmetic wrapping
-struct Row left right
-fn pick bits key =>
+pub record Row repr C left right derive copy forget
+pub fn pick(bits key):word
   guard key < 64
-  (bits >> key) & 1
-fn query row:&Row, key other =>
-  other => pick(row.right key)?
-  pick(row.left key)?
+  return (bits >> key) & 1
+pub fn query(row:&Row, key other):word
+  if other != 0 return pick(row.right, key)?
+  return pick(row.left, key)?
 """)
-    template = """imports rows
+    template = """import "rows.vive" (Row, pick, query)
 places: word
 arithmetic wrapping
-fn first x =>
+pub fn first(x):word
   row := Row(x, x + 1)
-  a = query(&row, 0, 0)?
-  b = query(&row, 1, 0)?
-  c = query(&row, {args})?
-  a + b * 2 + c * 4
-fn other x => pick(x 0)?
+  a := query(&row, 0, 0)?
+  b := query(&row, 1, 0)?
+  c := query(&row, {args})?
+  return a + b * 2 + c * 4
+pub fn other(x):word => pick(x, 0)?
 """
     for i, fixed in enumerate((True, False, True)):
         source = template.format(args="2, 1" if fixed else "x, x")
@@ -122,13 +123,13 @@ def linked_choices(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="choices"\nversion="1"\n[exports]\n'
                                     'route="vive_route"\npaint="vive_paint"\ninvert="vive_invert"\n')
     source = """places: word
-fn paint edit dst:mutbytes src:bytes count
+pub fn paint(edit dst:mutbytes, src:bytes, count)
   for i in ..count
     dst.u8[i] = src.u8[i]
-fn invert edit dst:mutbytes src:bytes count
+pub fn invert(edit dst:mutbytes, src:bytes, count)
   for i in ..count
     dst.u8[i] = src.u8[i] ^ {mask}
-fn route edit dst:mutbytes {src} count code
+pub fn route(edit dst:mutbytes, {src}, count code)
   if code == 21
     paint(..)?
     return
@@ -167,18 +168,18 @@ def captured_choice(work):
                                     'blend="vive_blend"\nadd_row="vive_sum"\nxor_row="vive_xor"\n'
                                     '[native]\nseparate=["lib.vive#choose"]\n')
     (work / "lib.vive").write_text("""places: word
-fn add_row cold edit dst:mutbytes i a b c d e f
+pub fn add_row cold(edit dst:mutbytes, i a b c d e f)
   dst.u8[i] = a + b + c + d + e + f
-fn xor_row cold edit dst:mutbytes i a b c d e f
+pub fn xor_row cold(edit dst:mutbytes, i a b c d e f)
   dst.u8[i] = a ^ b ^ c ^ d ^ e ^ f
-fn choose edit dst:mutbytes i code a b c d e f
+pub fn choose(edit dst:mutbytes, i code a b c d e f)
   if code == 0
     add_row(..)?
     return
   if code == 1
     xor_row(..)?
     return
-fn blend edit dst:mutbytes code a b c d e f
+pub fn blend(edit dst:mutbytes, code a b c d e f)
   for i in ..2
     choose(..)?
 """)
