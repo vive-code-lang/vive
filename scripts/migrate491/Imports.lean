@@ -8,7 +8,7 @@ namespace Migration
 open Vive Lean
 
 private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
-    (file : String) : List String := Id.run do
+    (file source : String) : List String := Id.run do
   let frame := files.preparedFrames.getD file {}
   let own := frame.scope
   let mut names := Std.HashSet.ofList (own.calls.typeOrigins.keys ++ own.codes.direct.keys ++
@@ -20,23 +20,36 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
   if let some m := files.declaredModule? file then
     let (_,public_) := Source.FileNames.ofModule m ""
     names := (names.insertMany public_.procedures.keys).insertMany public_.types.bindings.keys
-  return names.toList
+  let text := frame.expansion.elim source (·.source)
+  return (Source.Rows.foldVisible text (fun seen row =>
+    if Source.RowHead.begins row.slice ["layouts"] then seen.insert (Source.lineTokens row.slice)[1]!
+    else seen) names).toList
 
-def fileNames (files : Source.Files) : Array (String × List String) :=
+/-- Draft maps receive concrete names only after layout specialization. -/
+def fileNames (files : Source.Files) (procs : List Core.Proc) (label : String → String) :
+    Array (String × List String) := Id.run do
   let available := files.availableFamilies.toOption.getD {}
-  files.texts.toArray.map fun (file,_) => (file,sourceNames files available file)
+  let mut maps : Std.HashMap String (List String) := {}
+  for p in procs do
+    if p.byteMap.isSome && !p.isPrivate then maps := maps.insert p.origin (p.sourceName :: maps.getD p.origin [])
+  return files.texts.toArray.map fun (file,src) =>
+    (file,maps.getD (label file) [] ++ sourceNames files available file src)
 
 /-- The expanded rows include generic members that do not yet have a
     closed instance. Checked targets include methods and implicit calls. -/
-def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String) : Json := Id.run do
+def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String)
+    (exports : Array (String × List String)) : Json := Id.run do
   let frame := files.preparedFrames.getD path {}
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
-  let exports := fileNames files
   let mut used : Std.HashSet String := {}
   for p in checked.procs do
     if p.decl.origin == label then
       for l in p.decl.body do used := used.insertMany (Source.Targets.ofInstruction l.content)
   let text := source ++ frame.expansion.elim "" (fun e => "\n" ++ e.source)
+  used := Source.Rows.foldVisible text (fun seen row =>
+    if Source.RowHead.begins row.slice ["map"] || Source.RowHead.begins row.slice ["private","map"] then
+      seen.insertMany ((Source.lineTokens row.slice).filterMap fun w => (w.splitOn ":")[1]?)
+    else seen) used
   let words := Std.HashSet.ofList (text.split fun c => !c.isAlphanum && c != '_')
   let types := env.calls.nominals
   let names := {types with provider? := fun n => (env.codes.group? n).map Surface.Frame.CodeGroup.family <|> types.provider? n}

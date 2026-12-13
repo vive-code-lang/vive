@@ -24,6 +24,7 @@ OUTCOMES = {
     "domains": 28,
     "empty_frames": 17,
     "lengths": 1212,
+    "maps": 258,
     "numbers": 260,
     "packed": 3082,
     "policies": 256,

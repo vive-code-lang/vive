@@ -79,14 +79,14 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
     ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
-    (frontend? : Option Surface.Frontend := none) : Except String Json := do
+    (exports : Array (String × List String)) (frontend? : Option Surface.Frontend := none) : Except String Json := do
   let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
   let ts ← tokens path source
   let own := checked.procs.filter fun p =>
     p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
   let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
   return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
-    ("bindings", bindings files path checked source label),
+    ("bindings", bindings files path checked source label exports),
     ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
@@ -96,7 +96,8 @@ def report (root : String) (libraries : List String) : IO Json := do
   let checked ← IO.ofExcept <| Compiler.fromFiles files
   let (path,source) := files.texts.head!
   let frontend? := snapshot.frontends?.bind (·[path]?)
-  let report ← IO.ofExcept (fileReport files checked path source path frontend?)
+  let exports := fileNames files (checked.procs.map (·.decl)) id
+  let report ← IO.ofExcept (fileReport files checked path source path exports frontend?)
   let providers := frontend?.map (·.providers.toList) |>.getD []
   let plans := providers.map fun (name,p) =>
     (name,p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord))
@@ -143,7 +144,8 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
     ("modules",Json.mkObj modules),("bodies",toJson bodies)]
 
 open Compiler.Package in
-private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked) : IO Json := do
+private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked)
+    (exports : Array (String × List String)) : IO Json := do
   let root := System.FilePath.mk r.directory
   let mut paths := input.files.sourceTexts.map Prod.fst
   for disk in r.logicalFiles do
@@ -153,7 +155,7 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
     let disk := path.drop (r.directory.length + 1)
     let label := r.identity ++ "/" ++ disk
     let source ← IO.FS.readFile path
-    let report ← IO.ofExcept <| fileReport input.files checked path source label
+    let report ← IO.ofExcept <| fileReport input.files checked path source label exports
     let report ← if Surface.Preamble.present source then do
       let tree ← IO.ofExcept (migrationTree r input disk path source)
       pure (report.setObjVal! "migration" tree)
@@ -180,6 +182,8 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
+    let label := fun (file : String) => r.identity ++ file.drop r.directory.length
+    let exports := fileNames input.files (result.product.image.members.map (·.signature)) label
     let home := r.identity ++ "/"
     let members := input.modules.flatMap fun m => m.declarations.toList.filterMap fun d => do
       let file ← m.file
@@ -189,12 +193,12 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
       guard (d.sourceName?.getD name == name)
       return (r.directory ++ "/" ++ file.drop home.length,name)
     let catalog := Json.mkObj [("members",toJson members),
-      ("exports",toJson (fileNames input.files)), ("edges",toJson input.files.publicEdges.toList)]
+      ("exports",toJson exports), ("edges",toJson input.files.publicEdges.toList)]
     catalogs := catalogs.insert r.identity catalog
     unless bundled do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
       let dependencies := r.imports.map fun key => (key,catalogs[key]!)
-      let report ← packageReport r input checked
+      let report ← packageReport r input checked exports
       reports := reports.push (report.setObjVal! "dependencies" (Json.mkObj dependencies))
   return .arr reports
 

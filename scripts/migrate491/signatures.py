@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
+import re
 
 from .draft import Token
 
@@ -158,6 +159,35 @@ def _visibility(src, h):
         src.replace(kw.start, kw.end, target)
 
 
+def _map(src, h):
+    """Replace each bound layout with a static row selection, in draft order."""
+    words = list(re.finditer(r"\S+", src.text[h.start:h.end]))
+    name = 1 if words[0][0] == "map" else 2
+    i = name + 1 + (words[name + 1][0] == "reverse")
+    used = {t.text for t in h.tokens}
+    layouts = {}
+    target = words[name][0]
+    rows = []
+    indent = " " * (h.tokens[0].column - 1)
+    for slot, arg in zip(("input", "output"), words[i:i + 2]):
+        tag, separator, domain = arg[0].partition(":")
+        if separator:
+            while slot in used:
+                slot += "_"
+            label = slot + "_tag"
+            while label in used:
+                label += "_"
+            layouts[tag] = slot
+            target = target.replace("{" + tag + "}", "{" + label + "}")
+            rows.append(f"static for {label} {slot} in {domain}")
+        if tag in layouts:
+            src.replace(h.start + arg.start(), h.start + arg.end(), layouts[tag])
+    if rows:
+        src.replace(h.start + words[name].start(), h.start + words[name].end(), target)
+        loops = "".join(f"{row}\n{indent}{'  ' * depth}" for depth, row in enumerate(rows, 1))
+        src.replace(h.start, h.start, loops, order=-1)
+
+
 def _parentheses(src, h, stop):
     tokens = h.tokens
     starts = {s.arguments for s in h.selections}
@@ -249,5 +279,7 @@ def rewrite(src):
         if groups:
             _inputs(src, h.tokens, groups)
         _visibility(src, h)
-        if h.kind not in PHYSICAL:
+        if h.kind == "map":
+            _map(src, h)
+        elif h.kind not in PHYSICAL:
             _result(src, h)

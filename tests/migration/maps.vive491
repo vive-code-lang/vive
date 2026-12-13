@@ -1,0 +1,21 @@
+layouts Order little:u16le big:u16be
+
+private proc inc in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+private proc I in x:word ok = err =
+  locals y:word
+  set y 0
+  parallel inc x | inc y -> done bad bad bad bad
+done: return ok
+bad: return err
+end
+
+map inc_{I} inplace I:Order I
+
+pub fn main():word
+  data:u8[2] := [255 0]
+  n = inc_little(edit data)?
+  return n + data.u16le[0]

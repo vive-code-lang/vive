@@ -25,7 +25,7 @@ def declarations(tokens):
         first = i
         while i < len(rows) and rows[i][0].column > row[0].column:
             i += 1
-        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "codes", "table"}:
+        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "codes", "table", "layouts"}:
             yield row, k, rows[first:i]
 
 
@@ -54,6 +54,12 @@ def rewrite(src):
             src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src.tokens):
         head, kind = row[0], row[k]
+        if kind.text == "layouts":
+            _, name, *pairs = src.text[head.start:row[-1].end].split()
+            indent = " " * (head.column + 1)
+            cells = ", ".join(pair.replace(":", " ") for pair in pairs)
+            src.replace(head.start, row[-1].end, f"pub static table {name}\n{indent}{cells}")
+            continue
         if kind.text == "packed":
             # The draft stripped product modifiers and published the layout.
             src.replace(head.start, kind.start, "pub ")
