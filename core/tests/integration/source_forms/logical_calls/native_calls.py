@@ -97,10 +97,22 @@ pub fn caller(raw) -> first second third
 """
         explicit = source.replace("expand Plain ..", "expand Plain left raw").replace(
             "expand Protected(..)", "expand Protected(right, {value})")
-        for text in (source, explicit):
+        joined = source.replace("Protected(..)", "Protected(\n    ..)")
+        for text in (source, explicit, joined):
             fn = self.export(text, [WORD])
             assert observe(fn, 3) == (3, 17, 1)
             assert observe(fn, 5) == (5, 17, 0)
+
+        site = self.work / "missing.vive"
+        site.write_text("""fragment Set(place result, value)
+  result = value
+pub fn caller() -> result:word
+  expand Set(
+    ..
+  )
+""")
+        self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"],
+                             f"{site}:5:5:", "unknown place 'value'")
 
     def test_result_lifetimes(self):
         fn = self.export("""places: word

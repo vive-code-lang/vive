@@ -3503,6 +3503,8 @@ alias, `:=` to initialize a local, or `let` to declare a vacant slot.
 A copied token keeps its written column in a Surface error.
 For example, in `static expand k in names` over a `syntax names`
 input, an unknown place selected by `{k}` points to `names`.
+If `expand Set(..)` forwards an unknown value, the error points to
+`..` even when it occupies its own line inside the parentheses.
 
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the

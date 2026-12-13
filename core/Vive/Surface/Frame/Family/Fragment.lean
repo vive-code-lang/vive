@@ -23,7 +23,7 @@ def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 def locate (path : String) (r : ExpandedRow) :=
   LocatedMessage.locate (fun line => if line == r.origin.number then some r.origin else none) (some path)
 
-def indentation (r : ExpandedRow) := r.text.take (r.text.length-r.text.trimLeft.length)
+def indentation (r : ExpandedRow) := r.text.takeWhile Char.isWhitespace
 
 def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (active : Active) :
     Except String Use := do
@@ -88,15 +88,20 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
   let scope := site.origin.atCall.fragment.getD {source:=site.text,keys:={}}
-  let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
+  let expr := (site.text.drop v.start).take (v.stop-v.start)
+  let original := fun start width =>
+    ((scope.source.toSubstring.drop (site.origin.column (start+1)-1)).take width).toString
+  let key := original pad.length removed
   let keys := match v.supplied? with
     | none => scope.keys
-    | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") roles
+    | some (_,roles) =>
+      -- Earlier edits can move the forwarding marker into a joined row.
+      let marker := if site.origin.changes.isEmpty || expr.isEmpty then expr else original v.start expr.length
+      scope.keys.insert marker roles
   let head := bindingHead name env v
   let marked := {scope with keys := keys.insert key head.2}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed head.1
-  let expr := (site.text.drop v.start).take (v.stop-v.start)
   let row := match v.supplied? with
     | none => {row with text := row.text ++ expr}
     | some (text,_) => row.replace expr.length text

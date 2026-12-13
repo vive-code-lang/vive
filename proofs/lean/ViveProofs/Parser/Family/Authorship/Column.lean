@@ -102,9 +102,10 @@ private theorem capturedEnd (r : ExpandedRow) env v (k : Nat) :
   let pad := indentation {r with text:=before}
   let rhs := (r.text.drop v.start).take (v.stop-v.start)
   have fit : pad.length ≤ before.length := by
-    unfold pad indentation
-    simp only [takeLen]
-    exact Nat.min_le_right ..
+    have split := congrArg String.length (Lines.indentation_trimLeft {r with text:=before})
+    rw [String.length_append] at split
+    change pad.length + before.trimLeft.length = before.length at split
+    omega
   have live : before.length + rhs.length ≤ r.text.length := by
     simp only [before,rhs,takeLen,dropLen]; omega
   dsimp only [captured]

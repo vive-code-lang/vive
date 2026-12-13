@@ -2984,8 +2984,10 @@ A statement fragment names each place it uses through an input or a
 private binding. This includes the root of an opened product or
 an element edit. A namespace or local function in the caller cannot
 redirect a literal call in the fragment. A bare forwarding range selects from
-those bindings. If the caller supplies a range or an expression
-containing one as syntax, that range selects from the caller's scope.
+those bindings, even on a later line inside parentheses. When a value
+capture cannot find its forwarded name, the diagnostic points to `..`.
+If the caller supplies a range or an expression containing one as
+syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
 When a static loop supplies a place name as syntax, each copy forwards
 the name selected for that row in the scope where it was supplied.

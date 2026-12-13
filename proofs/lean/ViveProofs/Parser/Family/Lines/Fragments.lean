@@ -23,10 +23,13 @@ theorem take_eq (s : String) (n : Nat) : (s.take n).toList = s.toList.take n := 
   rw [bound,h.extract]
   rfl
 
-private theorem indentation_ {r : ExpandedRow} (h : Single r.text) : Single (indentation r) := by
-  unfold indentation Single
-  rw [take_eq]
-  exact fun m => h (List.mem_of_mem_take m)
+theorem indentation_trimLeft (r : ExpandedRow) : indentation r ++ r.text.trimLeft = r.text := by
+  rw [indentation,Text.takeWhile,Text.trimLeft]
+  apply String.ext
+  exact List.takeWhile_append_dropWhile
+
+private theorem indentation_ {r : ExpandedRow} (h : Single r.text) : Single (indentation r) :=
+  h.takeWhile _
 
 open Vive.Surface.Frame in
 private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bindings) (n : Nat) (a : FamilyFragment.Active) :

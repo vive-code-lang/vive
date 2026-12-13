@@ -70,8 +70,8 @@ structure ArgumentSite where
 
 structure ArgumentRows where
   scope : LocalRow
-  start : Nat
-  width : Nat
+  /-- Number of edits that precede the join in the invocation row. -/
+  prior : Nat
   sites : List ArgumentSite
 
 def ArgumentRows.locate? (args : ArgumentRows) (offset : Nat) : Option (Nat × Nat) := do
@@ -270,9 +270,12 @@ def Expansion.locate (e : Expansion) (line : Vive.Source.Line) :=
   locateLine (e.site? line.number) line
 
 def RowOrigin.tokenSite (site : RowOrigin) (col : Nat) : Nat × Nat :=
-  let extra? := site.role.arguments?.bind fun args =>
-    Replacement.lookup site.changes (col-1) none fun first width offset =>
-      if first == args.start && width == args.width then args.locate? offset else none
+  let extra? := site.role.arguments?.bind fun args => do
+    let later := site.changes.length - (args.prior+1)
+    let join ← site.changes[later]?
+    let offset := (site.changes.take later).foldl (fun pos edit => edit.original pos) (col-1)
+    guard (join.start ≤ offset && offset < join.start + join.inserted)
+    args.locate? (offset - join.start)
   extra?.getD (site.number,site.column col)
 
 namespace LocatedMessage

@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Family.Invocation
 /-! Relate each normalized call and each consumed continuation
     to the physical row at the same ordinal. -/
 namespace ViveProofs.Parser.Family.Fragment
-open Vive.Surface.Frame (ExpandedRow Replacement)
+open Vive.Surface.Frame (ExpandedRow Replacement RowOrigin RowRole ArgumentRows)
 open Vive.Surface.Frame.FamilyFragment (invokes)
 open Vive.Surface.Frame.FamilyFragment.Invocation
 
@@ -20,6 +20,18 @@ theorem Adapted.origin (h : Adapted r s edits) :
 
 theorem Adapted.fragment (h : Adapted r s edits) : s.origin.fragment = r.origin.fragment := by
   cases h <;> rfl
+
+/-- Later edits map a generated token back into the joined invocation.
+    An authored argument position then takes precedence over the header. -/
+theorem joined_site (r : RowOrigin) (args : ArgumentRows) (join : Replacement)
+    (later prior : List Replacement) (col offset : Nat) (site : Nat × Nat)
+    (marker : r.role = .joined args) (trail : r.changes = later ++ join :: prior)
+    (length : args.prior = prior.length)
+    (undo : later.foldl (fun pos edit => edit.original pos) (col-1) = offset)
+    (inside : join.start ≤ offset ∧ offset < join.start + join.inserted)
+    (loc : args.locate? (offset - join.start) = some site) :
+    r.tokenSite col = site := by
+  simp [RowOrigin.tokenSite,marker,RowRole.arguments?,trail,length,undo,inside,loc,guard]
 
 private theorem found (r : ExpandedRow) more : ∃ edits, Adapted r (joined r more) edits := by
   unfold joined
