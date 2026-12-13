@@ -1,5 +1,6 @@
 """Measure wrapped VecDeque swap and removal against Rust on words and owning elements."""
 from functools import cache
+import os
 from pathlib import Path
 import sys
 import shutil
@@ -39,21 +40,16 @@ def model(n, mode):
 
 
 if __name__ == "__main__":
-    # The historical full-swap comparator joins the private deque module under
-    # its own name, alongside the public indexed swap and removal operations.
+    # Only the staged provider can open the ring. It passes the historical
+    # exchange and both current removals to the same typed workload.
     with TemporaryDirectory() as tmp:
-        staging = Path(tmp) / "core"
-        library = staging / "std"
-        workload = staging / "bench/deque-swap"
-        library.mkdir(parents=True)
-        workload.mkdir(parents=True)
-        std = HERE.parents[1] / "std"
-        # Keep the ring's opaque layout grant local to the staged provider.
-        shutil.copyfile(std / "deque_storage.vive", library / "deque_storage.vive")
-        source = (std / "owned_deque.vive").read_text().replace(
-            "pub import std.deque_storage ", 'pub import "deque_storage.vive" ')
-        control = (HERE / "full-swap-control.vive.inc").read_text()
-        (library / "owned_deque.vive").write_text(source + "\n" + control)
-        for name in ("workload.vive", "clock.rs"):
-            shutil.copyfile(HERE / name, workload / name)
-        compare(workload, {"swap_word": False, "swap_owner": True}, range(8), model, "swap", 808777, __doc__)
+        staging = Path(tmp)
+        library = shutil.copytree(HERE.parents[1] / "std", staging / "core/std")
+        shutil.copyfile(HERE / "workload.vive", library / "workload.vive")
+        provider = library / "owned_deque.vive"
+        with provider.open("a") as module:
+            module.write("\n" + (HERE / "full-swap-control.vive.inc").read_text())
+        (staging / "workload.vive").symlink_to(provider)
+        shutil.copyfile(HERE / "clock.rs", staging / "clock.rs")
+        os.environ["VIVE_LIBRARY_ROOT"] = tmp
+        compare(staging, {"swap_word": False, "swap_owner": True}, range(8), model, "swap", 808777, __doc__)

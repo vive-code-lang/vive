@@ -1,133 +1,77 @@
-import "../../std/owned_deque.vive" (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap_control, deque_swap_remove_back, deque_swap_remove_front)
+import std.deque_storage (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+places: word
+arithmetic wrapping
 
-# Each removal immediately returns the same item to the opposite end.
-# The logical length and original allocation stay fixed throughout the batch.
-proc swap_batch<T> in q:Deque<T> n:word mode:word ok = err =
-  locals i:word mask:word left:word right:word side:word item:T
-  eq mode 0 -> done start
-start:
-  sub mask n 1
-  set i 0
-again:
-  lt i n else done
-  mul left i 13
-  add left left 7
-  and left left mask
-  lt mode 3 -> exchange removal
-exchange:
-  sub right mask left
-  select.eq right mode 2 left right
-  call deque_swap_control<T> q left right else refused
-  jump advance
-removal:
-  eq mode 7 -> invalid choose
-choose:
-  lt mode 5 -> fixed alternating
-fixed:
-  select.eq side mode 4 1 0
-  jump take
-alternating:
-  and side i 1
-  eq mode 6 else take
-  select.eq left side 0 0 mask
-take:
-  eq side 0 -> front back
-front:
-  call deque_swap_remove_front<T> q left item else refused
-  call deque_push_back<T> q item -> advance held
-back:
-  call deque_swap_remove_back<T> q left item else refused
-  call deque_push_front<T> q item -> advance held
-invalid:
-  call deque_swap_remove_back<T> q n item -> held advance
-advance:
-  add i i 1
-  jump again
-held:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
+static for T owns in [(word, false), (owner, true)]
+  pub fn drain_{T} take q:Deque<T>, seed -> digest
+    using on fail q
+    h := seed
+    while true
+      while try invoke deque_pop_front(edit q, item)
+        using item
+        static if owns
+          h = 33 * h + item[0]
+        static else
+          h = 33 * h + item
+      if try deque_release_empty(move q) return h
 
-pub proc swap_word in n:word mode:word h?:word ok = h err =
-  locals q:Deque<word> i:word quarter:word value:word item:word
-  call deque_init<word> q n else refused
-  shr quarter n 2
-  set i 0
-fill:
-  lt i n else run
-  add value i 1
-  set item value
-  lt i quarter -> first last
-first:
-  call deque_push_front<word> q item -> advance bad_item
-last:
-  call deque_push_back<word> q item -> advance bad_item
-advance:
-  add i i 1
-  jump fill
-run:
-  call swap_batch<word> q n mode else discard
-  set h 7
-drain:
-  call deque_pop_front<word> q item else finish
-  set value item
-  mul h h 33
-  add h h value
-  drop item
-  jump drain
-finish:
-  call deque_release_empty<word> q -> done drain
-done:
-  return ok
-bad_item:
-  drop item
-discard:
-  drop q
-refused:
-  return err
-end
+pub fragment Fill syntax owns place q place n place front syntax base
+  for i in ..n
+    tag := i + base
+    static if owns
+      using on fail item := owner.from(tag, tag ^ 90)?
+    static else
+      item := tag
+    if i < front
+      deque_push_front(edit q, move item)?
+    else
+      deque_push_back(edit q, move item)?
 
-pub proc swap_owner in n:word mode:word h?:word ok = h err =
-  locals q:Deque<owner> i:word quarter:word value:word item:owner tail:word
-  call deque_init<owner> q n else refused
-  shr quarter n 2
-  set i 0
-fill:
-  lt i n else run
-  add value i 1
-  xor tail value 90
-  owner.from item value tail else discard
-  lt i quarter -> first last
-first:
-  call deque_push_front<owner> q item -> advance bad_item
-last:
-  call deque_push_back<owner> q item -> advance bad_item
-advance:
-  add i i 1
-  jump fill
-run:
-  call swap_batch<owner> q n mode else discard
-  set h 7
-drain:
-  call deque_pop_front<owner> q item else finish
-  owner.load value item 0 else bad_read
-  mul h h 33
-  add h h value
-  drop item
-  jump drain
-finish:
-  call deque_release_empty<owner> q -> done drain
-done:
-  return ok
-bad_read:
-  drop h
-bad_item:
-  drop item
-discard:
-  drop q
-refused:
-  return err
-end
+pub family SwapBatch exchange take_front take_back
+  arithmetic wrapping
+  places: word
+
+  static for src dst remove in [front back take_front, back front take_back]
+    fn remove_{src}<T> edit q:Deque<T>, pos
+      using on fail item := remove(edit q, pos)?
+      deque_push_{dst}(edit q, move item)?
+
+  fn index i mask -> pos => (13 * i + 7) & mask
+
+  fn swap_batch<T> edit q:Deque<T>, n mode
+    if mode == 0 return
+    mask := n - 1
+    if mode < 3
+      for i in ..n
+        left := index(i, mask)
+        right := if mode == 2 then left else mask - left
+        exchange(edit q, left, right)?
+      return
+    if mode == 7
+      repeat n
+        if try invoke take_back(edit q, n, item)
+          drop item
+          fail
+      return
+
+    # Front only, back only, or alternating. Return each item to the opposite end.
+    i := 0
+    while i < n
+      if mode != 4
+        pos := if mode == 6 then 0 else index(i, mask)
+        remove_front(edit q, pos)?
+        i++
+        if i == n break
+      if mode != 3
+        pos := if mode == 6 then mask else index(i, mask)
+        remove_back(edit q, pos)?
+        i++
+
+  static for T owns in [(word, false), (owner, true)]
+    pub fn swap_{T} n mode -> digest
+      q := deque_init<T>(n)?
+      using on fail q
+        front := n >> 2
+        expand Fill owns q n front 1
+        swap_batch(edit q, n, mode)?
+      return drain_{T}(move q, 7)?

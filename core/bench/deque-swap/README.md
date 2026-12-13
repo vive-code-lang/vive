@@ -37,7 +37,7 @@ The third arm used an experimental occupied-slot exchange in a different compile
 
 The original run admitted 384 of 508 triples across 64 cells. Each admitted child used at least 98.3% of its elapsed time on CPU, with zero busy ticks on the sibling. The selection build reproduced all eight ordinary-Vive and stock-Rust executables used in that cohort, after remapping the source path embedded by Rust. The original experimental compiler and elapsed run retain their own source pins. [Source lineage](results/source-lineage.json) · [Protocol](results/strategies-protocol.json) · [Groups](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/deque-swap/results/strategies-groups.jsonl.gz) · [Samples](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/core/bench/deque-swap/results/strategies-samples.jsonl.gz)
 
-Run `python3 bench/deque-swap/measure.py --out /tmp/vive-deque-removal` for functional and allocation controls, or add `--cpu ID` on an available isolated core for a fresh ordinary-Vive/Rust comparison. The harness copies the benchmark-only full-swap comparator into a temporary copy of the deque module so the shared study can exercise swap, self-swap, both removal directions, alternating removals, endpoints and misses.
+Run `python3 bench/deque-swap/measure.py --out /tmp/vive-deque-removal` for functional and allocation controls, or add `--cpu ID` on an available isolated core for a fresh ordinary-Vive/Rust comparison. The [driver](measure.py) adds the [historical full exchange](full-swap-control.vive.inc) to a temporary copy of the SDK. That provider instantiates the [batch](workload.vive) with the historical exchange and both current removals. The batch has no access to the private ring layout. The batch includes self-swaps, both removal directions, alternating removals, endpoints and misses.
 
 ## Swapping two residents
 
@@ -45,4 +45,15 @@ Run `python3 bench/deque-swap/measure.py --out /tmp/vive-deque-removal` for func
 
 The original-address replay ran 2,677 Rust cases and 3,409 pristine and observed native histories. It covered 1,191 wrapped rings, 630 distinct exchanges, 205 self-swaps, 1,910 bounds refusals and 664 denied setup allocations. The host checked 30,477 original payload addresses as well as the exact head and occupancy bytes. All 54 sampled Reference outcomes agreed. A client with a live ring-element loan fails checking. The refill and cell-update equations complement the existing sparse take and move proofs. [Native and Rust replay](check_resident_swap.py) · [Sparse take, move and refill equations](Removal.lean)
 
-Clang 18.1.3 compiled the ordinary Vive implementation and a C++20 bounds-checked wrapper around `std::swap(q[left], q[right])` on libstdc++ 14 `std::deque`. Both used 8-byte words or 16-byte owning descriptors. The 32 cells isolate the logical swap from setup and destruction. Both historical swap-removal workload roots still emit the same C and Clang objects with the renamed benchmark comparator. At 65,536 elements with the logical midpoint at the physical wrap, exchanging adjacent words used 41 Vive instructions and 57 Clang++ instructions, while owning values used 47 and 80. Self-swaps used 11 and 25 for words, 11 and 36 for owners. [All matched instruction counts](results/resident-swap/clang-cost.tsv)
+The [single-exchange clients](resident_cost.vive) use the installed `deque_swap`.
+Their inputs are length, number prepended, shape and spare capacity. Shapes
+0 through 3 exchange endpoints, swap the midpoint with itself, exchange the
+two items across the midpoint or request a missing index. This wrapped case
+returns `15600976950247` for both layouts.
+
+```sh
+.lake/build/bin/nativeC reference bench/deque-swap/resident_cost.vive swap_cost_word 8 4 2 0
+.lake/build/bin/nativeC reference bench/deque-swap/resident_cost.vive swap_cost_owner 8 4 2 0
+```
+
+Clang 18.1.3 compiled the ordinary Vive implementation and a C++20 bounds-checked wrapper around `std::swap(q[left], q[right])` on libstdc++ 14 `std::deque`. Both used 8-byte words or 16-byte owning descriptors. The 32 cells isolate the logical swap from setup and destruction. In that study, renaming the benchmark comparator left the C and Clang objects for both swap-removal workloads unchanged. At 65,536 elements with the logical midpoint at the physical wrap, exchanging adjacent words used 41 Vive instructions and 57 Clang++ instructions, while owning values used 47 and 80. Self-swaps used 11 and 25 for words, 11 and 36 for owners. [All matched instruction counts](results/resident-swap/clang-cost.tsv)
