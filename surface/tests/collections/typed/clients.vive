@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module clients
+import bag
+import std.deque as q
+domain Small = 0..=3
+
+pub fn vector(count seed reserve test:word) -> tag total first drained:word
+  n := bag.Count(count)
+  start := bag.Item(seed)
+  cap := bag.Count(reserve)
+  guard test <= 1
+  on fail return 1, 0, 0, 0
+  numbers := bag.acquire(cap)?
+  on fail
+    fault()
+  state := 0
+  for i in ..word(n)
+    item := bag.Item(word(start) + i)
+    if !try invoke bag.push numbers item
+      state = 2
+      break
+  if test != 0
+    checked := Small(seed)
+  sum head size := ..0
+  while try invoke bag.pop numbers value
+    if size == 0 then head = word(value)
+    sum += word(value)
+    size += 1
+  bag.release(move numbers)
+  return state, sum, head, size
+
+pub fn fifo(count first second test:word) -> tag pair:word
+  cap := Small(count)
+  a := bag.Item(first)
+  b := bag.Item(second)
+  guard test <= 1
+  on fail return 1, 0
+  using queue := q.init<word>(word(cap))?
+  q.push_back(edit queue, word(a))?
+  q.push_back(edit queue, word(b))?
+  if test != 0
+    on fail
+      fault()
+    checked := Small(first)
+  x := q.pop_front(edit queue)?
+  y := q.pop_front(edit queue)?
+  return 0, x + 64 * y

@@ -1,142 +1,88 @@
-"""Frozen source identity/FIFO/module contracts; Core/native replay is separate."""
-from copy import deepcopy
+"""Exercise typed collection grants against the independent vector and FIFO histories."""
 import json
 from pathlib import Path
-import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.fixtures.collection_provider import provider
-from surface.tests.native import Diagnostic, Provider, check, export, load
-from surface.tools.context import describe
+from surface.tests.fixtures.core import BIN, collection_rows, provider_interface
 
-HERE = Path(__file__).parents[1] / 'collections/direct'
-ROOT = HERE.parents[3]
-CONTRACT = json.loads((HERE / 'holdouts.json').read_text())
+ROOT = Path(__file__).resolve().parents[1] / 'collections'
+BAG = ROOT / 'typed/bag.vive'
+CLIENT = ROOT / 'typed/clients.vive'
+HOLDOUTS = json.loads((ROOT / 'direct/holdouts.json').read_text())
 
 
 class CollectionInstances(unittest.TestCase):
-    def test_resource_interface_separates_module_calls_from_host_entries(self):
-        sources = HERE.parent / 'opaque'
-        bag = load(sources / 'bag.vive', provider())
-        api = bag.api('release')
-        self.assertEqual(api['resources'], ['bag.Numbers'])
-        self.assertEqual(api['functions']['release']['access'], {'numbers': 'take'})
-        with self.assertRaises(Diagnostic) as error:
-            export(bag, 'release')
-        self.assertEqual(error.exception.code, 'S_ENTRY')
-        client = load(sources / 'probe.vive', provider())
-        self.assertIn('run', client.api()['functions'])
+    def test_value_and_allocation_histories(self):
+        vector = json.loads((ROOT / 'vector/cases.json').read_text())['cases']
+        for path, entry, cases in ((CLIENT, 'vector', vector), (CLIENT, 'fifo', HOLDOUTS['deque']),
+                                   (BAG, 'identities', HOLDOUTS['identities'])):
+            observed = collection_rows(path, cases, entry=entry)
+            for case, row in zip(cases, observed, strict=True):
+                with self.subTest(entry=entry, inputs=case['inputs'], denial=case.get('deny_allocation')):
+                    expected = case['expected']
+                    self.assertEqual(row['status'], 'trap' if expected['status'] == 'trapped' else expected['status'])
+                    self.assertEqual(row['words'], expected.get('words', []))
+                    self.assertEqual(row['elements_held'], 0)
+                    if 'allocation_attempts' in expected:
+                        self.assertEqual(row['allocation_attempts'], expected['allocation_attempts'])
 
-    def test_equal_vector_representations_do_not_interchange_module_owners(self):
-        sources = HERE.parent / 'opaque'
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            bag = (sources / 'bag.vive').read_text()
-            (root / 'bag.vive').write_text(bag)
-            (root / 'other.vive').write_text(bag.replace('module bag;', 'module other;'))
-            client = (sources / 'probe.vive').read_text().replace(
-                'import bag as v;', 'import bag as v;\nimport other as o;')
-            (root / 'probe.vive').write_text(client.replace('v.push(numbers,', 'o.push(numbers,'))
-            with self.assertRaises(Diagnostic) as error:
-                load(root / 'probe.vive', provider())
-            self.assertEqual(error.exception.code, 'S_TYPE')
+    def test_release_is_a_module_call(self):
+        api = provider_interface(BAG)
+        types = {t['name']: t for t in api['nominals']}
+        self.assertNotIn('Left', types)
+        self.assertFalse(types['Numbers']['constructible'])
+        self.assertEqual(types['Numbers']['fields'], [])
+        owner, = next(p['formals'] for p in api['procedures'] if p['name'] == 'release')
+        self.assertEqual(owner['ty']['name'], 'Numbers')
+        self.assertEqual((owner['entry'], owner['ok'], owner['err']), (True, False, False))
+        exposed = subprocess.run([BIN / 'nativeC', 'export', BAG, 'release', 'vive_release'],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(exposed.returncode, 0)
+        self.assertIn("cannot expose 'Numbers'", exposed.stderr)
 
-    def test_only_defining_module_can_bind_an_opaque_representation(self):
-        sources = HERE.parent / 'opaque'
-        declarations = (
-            'open(cap:v.Count) -> Result[v.Numbers,v.Refused] = vector_init[word];',
-            'close(take n:v.Numbers) -> Result[v.Done,v.Done] = vector_drop[word];',
-            'vector_push(edit n:v.Numbers, item:v.Item) -> Result[v.Done,v.Refused];',
+    def rejected(self, path, reason):
+        checked = subprocess.run([BIN / 'vive', 'check', path], capture_output=True, text=True)
+        self.assertNotEqual(checked.returncode, 0)
+        self.assertIn(reason, checked.stderr)
+
+    def test_module_binds_its_own_owners_and_domains(self):
+        probes = (
+            ('pub fn cross(take n:bag.Numbers)\n  other.release(move n)', 'expected other.Numbers, found bag.Numbers'),
+            ('pub fn expose(take n:bag.Numbers)\n  let data:buffer<word>\n  unpack n data\n  drop data',
+             "record 'bag.Numbers' is private"),
+            ('pub fn forge(take data:buffer<word>) -> n:bag.Numbers\n  return bag.Numbers(move data)', 'bag.Numbers'),
+            ('pub fn reveal(take n:bag.Left)\n  drop n', 'bag.Left'),
+            ('pub fn scalar(x:bag.Item):other.Item => x', 'expects other.Item'),
         )
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            shutil.copy(sources / 'bag.vive', root)
-            client = (sources / 'probe.vive').read_text()
-            for declaration in declarations:
-                with self.subTest(declaration=declaration):
-                    (root / 'probe.vive').write_text(client + '\n' + declaration)
-                    with self.assertRaises(Diagnostic) as error:
-                        load(root / 'probe.vive', provider())
-                    self.assertEqual(error.exception.code, 'S_VISIBILITY')
-                    self.assertIn('bag.Numbers', str(error.exception))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = BAG.read_text()
+            (root / 'bag.vive').write_text(source)
+            (root / 'other.vive').write_text(source.replace('module bag', 'module other'))
+            caller = root / 'caller.vive'
+            for body, reason in probes:
+                with self.subTest(reason=reason):
+                    caller.write_text('import bag\nimport other\n' + body + '\n')
+                    self.rejected(caller, reason)
 
-    def test_canonical_grammar_accepts_the_frozen_sources(self):
-        from scripts.spec_grammar import Grammar
-        grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
-        for file in ('candidate.surface.vive', 'identities.surface.vive', 'deque.surface.vive'):
-            self.assertTrue(grammar.accepts((HERE/file).read_text()), file)
-
-    def test_frozen_sources_emit_exact_closed_instances(self):
-        for file, deque in [('candidate.surface.vive', False), ('identities.surface.vive', False),
-                            ('deque.surface.vive', True)]:
-            checked = load(HERE / file, provider(deque))
-            physical = 'Deque<word>' if deque else 'buffer<word>'
-            self.assertEqual({checked.observation['owner_types'][name] for name in checked.observation['resources']},
-                             {physical})
-            for strategy in ('inline', 'shared'):
-                with self.subTest(file=file, strategy=strategy):
-                    text, _ = export(checked, 'run', calls=strategy)
-                    self.assertIn(':' + physical, text)
-                    self.assertIn('call ' + ('deque_drop' if deque else 'vector_drop') + '<word> ', text)
-                    for name in checked.observation['resources']:
-                        self.assertNotIn(':' + name + ' ', text)
-
-    def test_frozen_source_refusals(self):
-        for case in CONTRACT['refusals']:
-            source = (HERE / case['source']).read_text()
-            self.assertIn(case['old'], source)
-            with self.subTest(case=case['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    check(source.replace(case['old'], case['new']), provider())
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-
-    def test_private_module_identity_survives_physical_erasure(self):
-        checked = load(HERE / 'modules/entry.vive', provider())
-        self.assertEqual(set(checked.observation['resources']), {'worker.Left', 'worker.Right', 'mirror.Left', 'mirror.Right'})
-        self.assertEqual({checked.observation['owner_types'][name] for name in checked.observation['resources']}, {'buffer<word>'})
-        for module in ('worker', 'mirror'):
-            for owner in ('Left', 'Right'):
-                finalizer = checked.functions[f'{module}.finish_{owner.lower()}']
-                self.assertEqual(finalizer['parameters'], [['value', f'{module}.{owner}']])
-                self.assertEqual(finalizer['access'], {'value': 'take'})
-        for entry in CONTRACT['module_entries']:
-            for strategy in ('inline', 'shared'):
-                text, _ = export(checked, entry, calls=strategy)
-                self.assertIn(':buffer<word>', text)
-                self.assertNotIn('call worker.', text)
-                self.assertNotIn('call mirror.', text)
-
-    def test_frozen_module_refusals(self):
-        for case in CONTRACT['module_refusals']:
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
-                target = Path(directory)
-                for file in (HERE/'modules').glob('*.vive'): shutil.copy(file, target/file.name)
-                file = target / Path(case['source']).name
-                file.write_text(file.read_text().replace(case['old'], case['new']))
-                with self.assertRaises(Diagnostic) as caught: load(target/'entry.vive', provider())
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-
-    def test_finalizer_mapping_does_not_depend_on_declaration_order(self):
-        source = (HERE/'identities.surface.vive').read_text()
-        line = 'finish_right(take value:Right) -> Result[Done,Done] = vector_drop[word];'
-        checked = check(source.replace(line, '') + '\n' + line, provider())
-        self.assertEqual(checked.observation['owner_types']['Right'], 'buffer<word>')
-
-    def test_context_preserves_selected_target_and_logical_resource(self):
-        checked = check((HERE/'identities.surface.vive').read_text(), provider())
-        packet = describe(checked, 'run')
-        self.assertEqual(packet['functions']['open_left']['core_target'], 'vector_init[word]')
-        self.assertEqual(packet['functions']['finish_left']['core_target'], 'vector_drop[word]')
-        self.assertEqual(packet['resources']['Right']['trap_finalizer'], 'finish_right')
-
-    def test_instance_call_must_match_finalizer_representation(self):
-        data = provider(); broken = deepcopy(data.interface)
-        broken['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal',name='Other',arguments=[])
-        broken['nominals'].append(dict(name='Other', params=[], resource=True, hostOwned=False, constructible=False, fields=[]))
-        with self.assertRaisesRegex(Diagnostic, 'success.*Other.*Left.*buffer<word>'):
-            check((HERE/'identities.surface.vive').read_text(), Provider(data.entry, broken))
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_instance_and_terminal_must_match_the_owner(self):
+        close = 'invoke finish_right right either'
+        probes = (
+            (close, 'invoke finish_left right either', 'expected Left, found Right'),
+            ('finish_right(take item:Right)', 'finish_right(take item:Left)', 'expected Left, found Right'),
+            (close, close + '\n  ' + close, 'not definitely live'),
+            ('drop values', 'invoke v.release_empty values either', 'must be vacant'),
+            ('v.init<word>', 'v.init', 'cannot infer'),
+            ('v.init<word>', 'v.init<word,word>', 'expects 1 type argument'),
+            ('v.init<word>', 'v.init<u8>', 'expected buffer<word>, found buffer<u8>'),
+            ('v.init<word>', 'init<word>', "unknown procedure 'init'"),
+        )
+        source = BAG.read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'bag.vive'
+            for old, new, reason in probes:
+                with self.subTest(operation=new):
+                    path.write_text(source.replace(old, new))
+                    self.rejected(path, reason)

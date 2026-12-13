@@ -1,5 +1,26 @@
 # Direct collection boundary
 
+The [typed library](../typed/bag.vive) keeps vector storage private. Its
+two mandatory resources use the same storage but have different terminal
+operations. The [client](../typed/clients.vive) exercises an imported
+vector and a FIFO queue. From the repository root, run
+
+```sh
+(cd core && lake build vive nativeC declarations collectionCases)
+python3 -m unittest surface.tests.component.test_collection_instances
+```
+
+The [tests](../../component/test_collection_instances.py) compare 32
+[vector histories](../vector/cases.json), eight queued pairs and four
+[identity histories](holdouts.json) against their original expectations.
+They also check that a foreign module cannot manufacture, inspect or
+settle a different nominal owner with the same physical storage.
+
+## Draft controls
+
+The [draft component tests](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/component/test_collection_instances.py)
+cover the earlier grammar, bound provider declarations and emitted frames.
+
 The checked Core interface can describe both relevant collection shapes:
 
 | Library | Checked owner type | Inserted item on success/refusal |
