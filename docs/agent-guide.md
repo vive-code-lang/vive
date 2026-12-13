@@ -1958,7 +1958,7 @@ Check failing and passing calls.
 | Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
 | Unknown call or arity | Check imports, visibility, types and destinations **from the caller**. |
 | `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |
-| “must be vacant” | Drop occupied destinations (§2). Delay writes or publish on both exits. |
+| “must be vacant” | Bind required results and return or consume them. Drop occupied destinations (§2). Delay writes or publish on both exits. |
 | “not definitely live” | Trace argument failures, moves, shadowing `:=`, empty loops and skipped initializers. |
 | Missing origin | Use `@input` and keep it live or return an owned copy. |
 | Outstanding borrow | End loans before resizing or disposal. Open sibling fields or disjoint windows. |

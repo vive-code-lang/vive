@@ -998,6 +998,9 @@ apply to the expanded call. [Example](../../core/examples/page_log.vive)
 In a logical call, `..` forwards required inputs. A statement such as
 `rows[i].bump(..)?` leaves fresh results unbound. Their types must
 permit forgetting. Matching local names do not bind outputs.
+If an unbound owner is still live at an exit, the vacancy error
+identifies the producing call and any declared result name.
+Bind the value, then consume or return it.
 To receive the results of `fn pair(val key) -> low high ! low`,
 write `low high = pair(key)?`. On refusal `low` receives the published
 value and an initialized `high` retains its previous value.

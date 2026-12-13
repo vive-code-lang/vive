@@ -415,6 +415,18 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     windows := {}
   return {names,windows,residents,owners,cuts := saved}
 
+/-- Give the occupancy checker the authored call and role when there is
+    no destination name to report for a fresh or returned owner. -/
+private def unboundResult (t : Token) (name ty : String)
+    (scratch := false) : Compile String := do
+  let slot ← resultSlot t.toSite ty scratch
+  let s ← get
+  unless (Core.TypeExpr.builtinAtom ty).any (·.isScalar) || (s.shapes.lookup? ty).any (·.forget) do
+    let label := if name == SourceSlots.anonymousResult then "" else s!" '{name}'"
+    let result := s!"result{label} of '{t.tagName}'"
+    set {s with slotLabels := (slot,result) :: s.slotLabels}
+  return slot
+
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
     (names : Std.HashMap String String) (destinations : Array String)
     (expected : Option String) : Compile (Array String) := do
@@ -423,7 +435,12 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
   let published ← success.toArray.mapM fun f => do
     let src := names.get! f.name
     unless f.live do return src
-    let dst ← resultSlot t.toSite ((← placeType src).getD (f.type.getD "word"))
+    let ty := (← placeType src).getD (f.type.getD "word")
+    let dst ← if destinations.isEmpty then do
+      let paths := callee.frame.logical.bind (·.inputPaths?)
+      let name := (paths.bind (·.lookup f.name)).elim f.name (".".intercalate ·)
+      unboundResult t name ty
+    else resultSlot t.toSite ty
     emit t.toSite ["move",src,dst]
     return dst
   if let #[result] := published then
@@ -478,7 +495,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let mut bound : Std.HashMap String String := {}
   let calls := (← get).calls
   let storage := fun (f : Source.Formal) =>
-    calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n
+    inline (calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n)
   if let some ds := dests then
     unless ds.size == success.length do
       problem t s!"{t.tagName} returns {success.length} results but the caller binds {ds.size}"
@@ -492,12 +509,13 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
   let mut fresh := #[]
   for f in formals do
     unless f.live do
-      let place := storage f
-      let st ← get
-      let dst := bound[f.name]?.filter fun n =>
-        let target := st.shapes.placeType? st.types n
-        place.directTo callee st.shapes target || (env.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
-      let tmp ← dst.elim (resultSlot t.toSite place.ty (scratch := dests.isNone)) pure
+      let tmp ← if dests.isNone then unboundResult t f.name (storage f).ty true else do
+        let place := storage f
+        let st ← get
+        let dst := bound[f.name]?.filter fun n =>
+          let target := st.shapes.placeType? st.types n
+          place.directTo callee st.shapes target || (env.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
+        dst.elim (resultSlot t.toSite place.ty) pure
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)
   return {names,windows,residents,owners,cuts,callee,success,fresh,bound,destinations}

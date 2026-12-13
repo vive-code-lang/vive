@@ -16,6 +16,8 @@ private def stateError (d : Proc) (slot : Slot) (want : Bool) : String :=
   if name.startsWith "await " then
     if want then s!"'{name}' has no live observation. Await this child only once."
     else s!"This child is still unobserved. Use '{name}' before leaving its scope."
+  else if !want && name.startsWith "result " then
+    s!"Bind the {name} and return or consume it. Its slot must be vacant here."
   else
     let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
     let label := if name == SourceSlots.anonymousResult then "The " ++ resultLabel slot else s!"'{name}'"
