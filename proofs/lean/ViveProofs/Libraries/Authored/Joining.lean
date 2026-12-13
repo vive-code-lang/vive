@@ -5,7 +5,7 @@ import ViveProofs.Libraries.Authored.Catalog.Joining
 /-! A join session visits the intercalated row sequence.
     At every initialized prefix, retry lends the same original
     again and partial recovery returns precisely the supplied
-    clones. Direct word joining computes this sequence itself. -/
+    clones. A direct join copies this sequence. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
@@ -71,11 +71,12 @@ theorem Family.session (f : Family lib t m) (r : Request) :
       let s := State.initial r m ok
       s.token=State.tokenAt r m ∧ ∀ (ys : List Value),ys.length≤r.total m → At f (s.final ys) r ys :=
   ⟨f.start.executes _,fun ok=>⟨State.token_init ok,fun ys h=>each f r ok ys h⟩⟩
-abbrev Direct (lib : Inventory files) := Worker lib "slice_join_words" [] Catalog.Joining.words
-def direct (lib : Inventory files) : Result (Direct lib) := Worker.read lib _ _ _
-theorem Direct.result (d : Direct lib) (r : Words.Input) :
-    d.runs (r.val.call true (r.val.vector true (intercalated true r.val))) := by
-  rw [←exact_]; exact d.executes r
+abbrev Direct (lib : Inventory files) (t : Ty) := Worker lib "slice_join_copy" [t] Catalog.Joining.copy
+def direct (lib : Inventory files) (t : Ty) : Result (Direct lib t) := Worker.read lib _ _ _
+theorem Direct.result (d : Direct lib t) (r : Request) :
+    d.runs (r.call true (r.vector true (intercalated true r))) := by
+  rw [←exact_]
+  exact d.executes r
 end Joining
 
 end ViveProofs.Libraries.Authored

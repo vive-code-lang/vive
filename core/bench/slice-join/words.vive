@@ -91,7 +91,7 @@ pub proc word_trace in out:mutbytes mode:word shape:word n:word start:word count
 concat:
   call concat_words view limit dest -> ready failed
 joined:
-  call s.slice_join_words view between dest -> ready failed
+  call s.slice_join_copy<word> view between dest -> ready failed
 ready:
   buffer.len result dest
   set i 0

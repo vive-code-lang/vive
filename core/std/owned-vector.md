@@ -159,6 +159,14 @@ the slice and grows the outer vector as needed. Later changes to
 the source leave the saved row alone. On refusal the previous rows
 survive and the new allocation is released.
 
+To join a slice of those vectors, import `slice_join_copy` from
+[`std.slice_join`](slice_join.vive) and call `joined := slice_join_copy(rows[..], sep)?`.
+Each pair of adjacent rows gets a copy of `sep`, even if either row is empty.
+Use an empty separator for concatenation. The worker checks the total length
+before reserving the exact capacity. The [Reference contract](../Vive/Core/Reference/Library/Collection/Joining/Copy/Reader.lean)
+covers both complete rows and a result consisting only of separators. For
+residents that require independent clones, use the [join cursor](../bench/slice-join/README.md).
+
 If allocation fails, the destination keeps its previous contents.
 Assigning an empty slice clears the vector. Assignment also requires
 permission to forget the old elements. The source must borrow a

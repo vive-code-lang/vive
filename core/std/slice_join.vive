@@ -1,5 +1,5 @@
 import std.slice
-import std.owned_vector (Vector)
+import std.owned_vector (Vector, vector_from_slice)
 
 # Both states keep the source slice live until the destination is returned.
 # A pending slot accepts exactly one caller-provided clone of the borrowed item.
@@ -11,42 +11,27 @@ places: word
 places scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
 places sep:T[] rows:Vector<T>[]
 
-fn joined_length<T> edit rows, gap -> size
-  let vec:&Vector<T>
+fn joined_length<T> rows, gap -> size
   count := rows.len
-  if count != 0
-    row := count -% 1
-    mulhi high row gap
-    guard high == 0 else refused
-    size = row *% gap
-    row = 0
-    scan:
-    guard row < count else done
-    slice.get vec rows row else refused_size
-    length := vec.len
-    drop(vec)
-    next := size +% length
-    guard size <= next else refused_size
-    size = next
+  if count == 0
+    size = 0
+    return
+  total := (count -% 1) * gap
+  row := 0
+  while row < count
+    total += rows[row].len
     row +%= 1
-    goto scan
-  size = 0
-  done:
-  return
-  refused_size:
-  drop(size)
-  refused:
-  fail
+  size = total
 
 namespace slice
-  pub fn concat<T> edit rows -> scan
+  pub fn concat<T> rows -> scan
     let dest:Vector<T>
     invoke joined_length .. 0 count ?
     buffer.init dest count ?
     row index := ..0
     pack scan .. count
 
-  pub fn concat_next<T> edit rows take scan -> slot, item:&T@rows ! scan
+  pub fn concat_next<T> rows take scan -> slot, item:&T@rows ! scan
     let vec:&Vector<T>
     with move scan as .. count
       guard count != 0
@@ -81,51 +66,26 @@ namespace slice
     unpack scan vec ..
 
   # A separator is inserted between adjacent rows, even when either row is empty.
-  pub fn join_words(edit rows:Vector<word>[], edit sep:word[]) -> dest:Vector<word>
-    let size value, scalar:&word, inner:&Vector<word>, contents:word[]
+  pub fn join_copy<T> rows sep -> dest:Vector<T>
     gap := sep.len
-    invoke joined_length .. ?
-    buffer.init dest size ?
-    guard size != 0 else done
+    size := joined_length(rows, gap)?
     count := rows.len
-    row := count -% 1
-    length := row *% gap
-    on fail goto discard
-    if size == length
-      guard gap == 1 else gaps
-      slice.get scalar sep 0 ?
-      ref.word value scalar
-      drop(scalar)
-      repeat_word:
-      guard row != 0 else done
-      item := value
-      buffer.put dest item ?
-      row -%= 1
-      goto repeat_word
-      gaps:
-      guard row != 0 else done
-      buffer.extend_from_slice dest sep ?
-      row -%= 1
-      goto gaps
-    row = 0
+    # If the gaps account for the whole result, every row is empty.
+    if count != 0
+      copies := count -% 1
+      if size == copies *% gap
+        dest = vector_from_slice(sep, copies)?
+        return
+    buffer.init dest size ?
+    using on fail dest
+    row := 0
     while row < count
       if row != 0
         buffer.extend_from_slice dest sep ?
-      slice.get inner rows row ?
-      length = inner.len
-      slice.open contents inner 0 length else bad_inner
-      buffer.extend_from_slice dest contents else bad_contents
-      drop contents, inner
+      using inner := &rows[row]
+      using contents := inner[..]
+      buffer.extend_from_slice dest contents ?
       row +%= 1
-    done:
-    return
-    bad_contents:
-    drop(contents)
-    bad_inner:
-    drop(inner)
-    discard:
-    drop(dest)
-    fail
 
 # The paired state keeps both original descriptors live, including an empty
 # separator. A borrowed item can come from either root.
@@ -135,7 +95,7 @@ pub opaque record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparato
 pub opaque record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 
 namespace slice
-  pub fn join<T> edit rows sep -> scan:SliceJoin<T>@rows&sep
+  pub fn join<T> rows sep -> scan:SliceJoin<T>@rows&sep
     let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>
     gap := sep.len
     invoke joined_length .. remaining ?
@@ -146,7 +106,7 @@ namespace slice
     pack scan left right ..
 
 namespace slice_join
-  pub fn next<T> edit rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:&T@rows|sep ! scan
+  pub fn next<T> rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:&T@rows|sep ! scan
     let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:&Vector<T>
     with move scan as left right ..
       unpack left ..

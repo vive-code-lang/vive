@@ -9,7 +9,7 @@ import sys
 
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parents[2]))
-from core.bench.host_oracle import worker_declaration, worker_symbol
+from core.bench.host_oracle import export_workers, worker_declaration
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 bins=issuer/".lake/build/bin"
@@ -40,12 +40,12 @@ def native(role,target,include):
     src=target/"caller.vive";text=(here/"cost.vive.in").read_text()
     text=text.replace("@LIBRARY@",os.path.relpath(here.parents[1]/"std/slice_join.vive",target))
     text=text.replace("@GENERIC@",(here/"generic.vive.in").read_text() if role=="generic" else "")
-    callee="join_generic" if role=="generic" else "slice_join_words"
+    callee="join_generic" if role=="generic" else "slice_join_copy"
     src.write_text(text.replace("@JOIN@",callee))
     checked=run([bins/"vive","check",src]).strip()
-    body=run([bins/"nativeC","export",src,"measure_join","vive_measure_join"])
+    body,workers=export_workers(issuer,src,"measure_join","vive_measure_join",[callee])
     (target/"unit.c").write_text(body)
-    symbol=worker_symbol(issuer,src,"measure_join",callee)
+    symbol=workers[callee]
     signature,_,args=worker_declaration(body,symbol)
     lines=body.splitlines(keepends=True)
     head=signature.splitlines()[-1]

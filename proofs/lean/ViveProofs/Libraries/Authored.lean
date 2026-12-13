@@ -426,8 +426,8 @@ constructors with their exact representability checks.
     the original sequence in row order. A separator occurs between
     every adjacent pair, including empty rows. Arbitrary prefixes can
     be recovered, with full completion after the last resident.
-    `Joining.Direct.result` proves the word join constructs that same
-    sequence using either row copies or the gap-only loops. The sizing
+    `Joining.Direct.result` proves the typed join constructs that same
+    sequence by copying rows or repeating the separator. The sizing
     worker checks the mathematical length before the sole request.
 
     `Copying.Within.Family.session` fixes the interval of the original

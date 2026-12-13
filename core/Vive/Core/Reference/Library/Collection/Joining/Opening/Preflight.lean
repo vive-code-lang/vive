@@ -37,7 +37,7 @@ private theorem alloc (h : k.valid r) : op (k.ready r) mem (.init k.dest (.reg k
   cases k.ok r <;> cases k <;> rfl
 private theorem restore : restoreArgs (moveArgs (k.start r) k.call) k.call (k.origin r).spec.out=k.ready r := by
   change restoreArgs (moveArgs (k.start r) k.call) k.call #[_ ,_,_] = k.ready r
-  cases k <;> simp [Mode.start,Mode.work,Mode.call,Mode.gap,Mode.size,Mode.slots,Mode.ready,restoreArgs,moveArgs,Array.set!,Array.setIfInBounds] <;> rfl
+  cases k <;> simp [Mode.start,Mode.work,Mode.call,Mode.size,Mode.slots,Mode.ready,restoreArgs,moveArgs,Array.set!,Array.setIfInBounds] <;> rfl
 def continuation (k : Mode) (r : Request) (v : Value) (n : Nat) (p : Checked) (q : CheckedProc) :=
   Returns p r.rows.policy n ⟨q,3,k.started r⟩ (r.after k.paired) true (r.args k.paired v) (r.after k.paired)
 include s
@@ -46,7 +46,6 @@ private theorem no :
   cases k
   · exact ⟨_,ret (s.body.site 7),rfl⟩
   · exact ⟨_,ret (s.body.site 11),rfl⟩
-  · exact ⟨_,ret (s.body.site 37),rfl⟩
 private theorem resume (rest : k.ok r → continuation k r v (n+1) p q) :
     Returns p pol (n+2) ⟨q,if (k.origin r).okay then 2 else k.no,k.ready r⟩ mem (k.ok r) (k.output r v) final_ := by
   rw [ok,Mode.output]

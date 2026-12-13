@@ -1,5 +1,5 @@
 import std.owned_vector (Vector)
-import "@LIBRARY@" as s (slice_join_words)
+import "@LIBRARY@" as s (slice_join_copy)
 
 # The native, Rust and C++ callers build the same nested rows outside the measured call.
 proc cost_row in base:word width:word row?:Vector<word> ok = row err =

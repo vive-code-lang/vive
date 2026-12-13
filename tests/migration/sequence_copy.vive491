@@ -1,4 +1,5 @@
 import std/slice_clone.vive
+import std/slice_join.vive
 import std/slice_clone_by.vive
 
 fn main():word
@@ -14,6 +15,14 @@ fn main():word
   copies := word(5)
   using many := slice_repeat_word(data: edit data, copies: copies)?
   using one := slice_to_vec_word(..)?
+  using lines := vector_init<Vector<word>>(2)?
+  vector_push_slice(edit lines, data)?
+  vector_push_slice(edit lines, data)?
+  using view := lines[..]
+  using joined := slice_join_words(edit view, edit data)?
+  cursor2 := slice_join(edit view, edit data)?
+  using empty := slice_join_into_partial(view, data, move cursor2)?
+  guard joined.len == 9, empty.capacity == 9
   policy := word(0)
   value := word(1)
   using seed := &one[2]

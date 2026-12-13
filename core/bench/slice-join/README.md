@@ -1,6 +1,6 @@
 # Concatenating and joining nested slices
 
-`slice_concat<T>` opens a clone cursor on `Vector<T>[]`. `slice_join<T>` also borrows a `T[]` separator. Both precompute the required length and reserve their output before requesting a clone. The pending slot retains the partially initialized vector. A successful put advances by one element. Retry exposes the same item again. Finish requires a complete vector; into-partial returns the prefix already cloned. `slice_join_words` performs the word copies internally. Empty rows count as rows, so separators still appear between consecutive empty rows. [Library](../../std/slice_join.vive)
+`slice_concat<T>` opens a clone cursor on `Vector<T>[]`. `slice_join<T>` also borrows a `T[]` separator. Both precompute the required length and reserve their output before requesting a clone. The pending slot retains the partially initialized vector. A successful put advances by one element. Retry exposes the same item again. Finish requires a complete vector. Into-partial returns the prefix already cloned. For copyable elements, [`slice_join_copy(rows, sep)?`](../../std/owned-vector.md#copy-a-typed-slice) builds the complete vector. Empty rows count as rows, so separators still appear between consecutive empty rows. [Library](../../std/slice_join.vive)
 
 The generic join keeps both original slice descriptors live. Each borrowed item can originate from either descriptor. The checker rejects changing their order, swapping the member positions, or releasing either root while the position is live. The example reads two different positions of one backing and returns 511 through Reference and native execution. The [historical checker](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/bench/slice-join/scope_check.py) also compared an earlier compiler that rejected the pair declaration. [Scope receiver](scopes.vive) · [Checker and native-export refusals](scope_check.py)
 
@@ -44,7 +44,7 @@ The original word provider copied each resident through a separate borrow and pu
 
 From `core/`, run `CC=gcc python3 bench/slice-join/bulk/check.py "$PWD" "$(mktemp -d)/append"` to check the scalar copy used by bulk append. It compares word, f32 and f64 bits and checks that the copy created no owner.
 
-The checked word provider copies complete rows and separators from immutable slices into a reserved destination. A join whose output consists only of repeated one-word separators reads that word once. The generic clone cursor still visits every original element and handles a fallible clone individually.
+The direct provider copies whole rows and separators from shared slices into one reserved destination. When the output consists only of separators, it delegates to `vector_from_slice`. The generic clone cursor still visits every original element and handles a fallible clone individually.
 
 On a Xeon Platinum 8573C, `64e489ec` with the `6ad9f112` native issuer used 73,298 instructions for 256 × 256 words with a four-word separator. The original word provider used 869,473, Rust 68,789 and matched Clang++ 95,125. For 4,096 empty rows and a one-word separator, the word provider used 22,625 instructions, down from 127,191. [All seven shapes and four workers](results/bulk-instructions.tsv)
 

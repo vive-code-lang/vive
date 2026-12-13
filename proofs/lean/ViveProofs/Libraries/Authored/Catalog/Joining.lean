@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
-import Vive.Core.Reference.Library.Collection.Joining.Words.Reader
+import Vive.Core.Reference.Library.Collection.Joining.Copy.Reader
 import Vive.Core.Reference.Library.Collection.Joining.Setter
 import Vive.Core.Reference.Library.Collection.Joining.Lookup.Reader
 import Vive.Core.Reference.Library.Collection.Joining.Opening.Reader
 import Vive.Compiler.Correspondence.Equality
 
-/-! Functional contracts for the two nested-vector join
-    protocols and their direct scalar counterpart. -/
+/-! Functional contracts for both nested-vector clone cursors
+    and direct joining of copyable elements. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
@@ -32,11 +32,11 @@ def retry (m : Bool) := operation "State.retry" visit "returns the settled curso
   total retain (State.retry (m:=m)) (retry? m)
 def close (m early : Bool) := operation "finish" visit "returns the initialized prefix of supplied clones"
   (if early then total else "pending originals retain the cursor") retain (finish m early) (finish? m early)
-def words := operation "Words.spec" (input++", with a word separator")
+def copy := operation "Copy.spec" (input++" and a copyable element type")
   "intercalates the separator between all adjacent rows, including empty rows" refusal allocation
-  Words.spec Words.read? "row count"
+  Copy.spec Copy.read? "row count"
 def registry : Registry
-  | "slice_join_words",[] => some words
+  | "slice_join_copy",[_] => some copy
   | "slice_concat",[_] => some (begin_ false)
   | "slice_join",[_] => some (begin_ true)
   | "slice_concat_next",[_] => some (next false)

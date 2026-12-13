@@ -52,6 +52,25 @@ theorem tail (drop : s.entries.drop i=x::xs) : s.entries.drop (i+1)=xs := by rw 
 theorem resident (drop : s.entries.drop i=x::xs) : size x<2^64 :=
   s.sized x (List.mem_of_mem_drop (by rw [drop];simp : x∈s.entries.drop i))
 end Rows
+
+theorem equal (h : a < 2^64) (k : b < 2^64) : (a.toUInt64 == b.toUInt64) = decide (a = b) := by
+  apply Bool.eq_iff_iff.mpr
+  simp [←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' h,UInt64.toNat_ofNat_of_lt' k]
+
+theorem Rows.loan (r : Rows) {idx dst : Nat} (part : r.entries.drop i = x::xs)
+    (src : liveAt s 0 = .ok r.value) (pos : readArg s (.reg idx) = .ok i.toUInt64) :
+    runOp r.policy s m (.borrowCell dst 0 (.reg idx)) =
+      .ok ⟨true,s.set! dst (some (.reference (Dense.box x))),m⟩ := by
+  have fit := Nat.lt_trans (r.below part) r.small
+  rw [borrow (k:=.slice) (d:=r.data) (share:=false) rfl src pos,UInt64.toNat_ofNat_of_lt' fit]
+  change Collection.borrowed _ _ _ (r.data[i]?) = _
+  rw [r.head part]
+  rfl
+
+theorem loan_drop (ref : liveAt s i = .ok (.reference v)) :
+    runOp pol s m (.drop i) = .ok ⟨true,s.set! i none,m⟩ := by
+  simp [runOp,ref,Reference.release,bind,Except.bind,pure,Except.pure]
+
 structure Measure where
   src : Rows
   gap : UInt64
