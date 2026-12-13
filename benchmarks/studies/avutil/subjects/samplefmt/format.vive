@@ -4,7 +4,6 @@
 # Each entry stores the byte width, planar bit (4), and alternative format (8+).
 table sample_formats u16
   0x501 0x602 0x704 0x804 0x908 0x011 0x112 0x214 0x314 0x418 0xb08 0xa18
-end
 
 pub proc sample_info in fmt:word width?:word planar?:word alt?:word ok = width planar alt err =
   locals entry:word
@@ -61,7 +60,6 @@ end
 
 table sample_header u8
   110 97 109 101 32 32 32 100 101 112 116 104
-end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
 pub proc sample_format_text in names:bytes dst:mutbytes fmt:word written?:word ok = written err =
