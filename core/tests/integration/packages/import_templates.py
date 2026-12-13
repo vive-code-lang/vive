@@ -97,6 +97,10 @@ pub fragment Pair(place dst, syntax callback)
     static for index in [0 1]
       static part := u8(index)
       expand Add(dst, {op}_{part})
+type Lane = u8
+type Id<P> = P
+pub fragment PairSum(place dst, syntax {T}, left:Lane[], right:Id<{T}>[])
+  dst = word(left[0]) + word(right[0])
 pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
   static for label operation in jobs
     static for kind apply in [selected operation, own Increment]
@@ -106,6 +110,8 @@ pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied
         return n
 """)
     app = package(work, "ledger", """import counter
+type Lane = u16
+type Id<P> = u8
 fragment Increment(place dst)
   dst = step(dst)?
 fn step(n:word) -> answer:word
@@ -122,6 +128,12 @@ pub fn main() -> result:word
   sum := 0
   expand counter.Pair(sum, read)
   guard sum == 86
+  left:u8[1] := ..0
+  right:Lane[1] := ..0
+  left[0] = 7
+  right[0] = 258
+  expand counter.PairSum(sum, Lane, left[..], right[..])
+  guard sum == 265
   return total
 """, lib.name)
     assert invoke(app, "run", "--entry", "main")["result"] == 11

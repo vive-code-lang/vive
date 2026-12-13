@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Codec.Source
-import Vive.Surface.Frame.Family.Declarations
+import Vive.Surface.Frame.Family.Arguments
 import Vive.Surface.Frame.Family.Private
 
 /-! A package stores the source rows, parameter bindings and lexical
@@ -13,13 +13,15 @@ open scoped TreeCodec
 private instance {α : Type} {value : α} : ToJson {x : α // x = value} := ⟨fun _ => .null⟩
 private instance {α : Type} {value : α} : FromJson {x : α // x = value} := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
-private instance : ToJson {s : String // Surface.validName s} where
+private instance : ToJson Surface.Frame.TemplateType where
   toJson ty := .str ty.val
 
-private instance : FromJson {s : String // Surface.validName s} where
+private instance : FromJson Surface.Frame.TemplateType where
   fromJson? json := do
     let ty ← json.getStr?
-    if h : Surface.validName ty then return ⟨ty,h⟩
+    let ts ← Surface.lex "" ty 1
+    if let some (field,width) := Surface.Frame.DeclarationFamily.inputType? {path:="",tokens:=ts} then
+      if width+1 == ts.size then return field
     throw "invalid fragment input type"
 
 deriving instance ToJson, FromJson for Surface.Frame.TemplateBinding, Surface.Frame.TemplateInput, Surface.Frame.TemplateFormal

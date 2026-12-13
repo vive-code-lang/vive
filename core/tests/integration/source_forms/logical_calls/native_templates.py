@@ -159,6 +159,21 @@ pub fn caller() -> a b c:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "list 'prior' after local")
 
+    def test_fragment_annotated_array_and_view(self):
+        fn = self.export("""type Lane = word
+fragment Read(place score, Lane, static count, row:Lane[count], part:view<Lane>)
+  score = Lane + row[0] + part[1]
+pub fn caller() -> a b c:word
+  data:word[2] := ..0
+  data[0] = 2
+  data[1] = 17
+  let score:word
+  expand Read(score, 5, 2, data, data[..])
+  return score, data[0], data[1]
+""", [])
+        self.assertEqual(observe(fn), (24, 2, 17))
+        self.check_framed("sourceProgram")
+
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1
 fragment Compute(place dst)

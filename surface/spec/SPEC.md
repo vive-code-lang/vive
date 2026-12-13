@@ -2637,8 +2637,11 @@ omitting `delta` reads the saved `n` and never repeats its initializer.
 
 Use `syntax` to pass a binding name, type, callable, grouped input list
 or deliberately lazy expression. For `fragment F(syntax T, input:T)`
-the caller supplies the type. A runtime operand named `T` does not
-shadow a type annotation. Substitution preserves grouping and private
+the caller supplies the type. An eager input can name a compound
+type such as `row:T[count]` or `part:view<T>`. Supply `count` as an
+earlier static input. A literal type name belongs to the declaration,
+even inside an application or array. Runtime inputs and private places
+do not shadow these names. Substitution preserves grouping and private
 names through `..`. For example, with `syntax read`, the argument
 `(next(edit counter)?)` changes the counter each time execution reaches
 a use of `read`. A skipped branch leaves the counter alone.
@@ -3350,7 +3353,9 @@ static-header = "static", "for", family-parameters, "in", ( family-rows | catalo
 fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
-template-parameter = [ "place" | "static" | "syntax" ], family-parameter, [ ":", IDENT ], [ "=", template-argument ] ;
+(* Substitution turns the attached annotation into a place-type. *)
+template-parameter = ( [ "place" | "static" | "syntax" ], family-parameter
+                     | family-parameter, ":", fragment-input ), [ "=", template-argument ] ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"

@@ -44,7 +44,7 @@ private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bi
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem captured_text (r : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture) :
-    (captured r env v).text = ((indentation {r with text:=r.text.take v.start} ++ bindingHead (env.bindings.getD v.formal "") env v) ++
+    (captured r env v).text = ((indentation {r with text:=r.text.take v.start} ++ (bindingHead (env.bindings.getD v.formal "") env v).1) ++
         (v.supplied?.map Prod.fst).getD ((r.text.drop v.start).take (v.stop-v.start))) ++ "" := by
   unfold captured
   dsimp only [ExpandedRow.replace]
@@ -57,7 +57,7 @@ private theorem binding (env : Environment e) (fallback : Single d) : Single (e.
   | some w => exact env _ _ pick
 
 open Vive.Surface.Frame.FamilyFragment in
-private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single nm) : Single (bindingHead nm e v) := by
+private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single nm) : Single (bindingHead nm e v).1 := by
   unfold bindingHead
   cases v.binding with
   | place => exact ((by decide : Single "place ").append n).append (by decide)
@@ -67,14 +67,17 @@ private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single n
     · exact ((by decide : Single "").append n).append (by decide)
     rename_i ty
     simp only [introducer,String.empty_append]
-    have valid : Vive.Identifier.valid ty.val := (Bool.and_eq_true_iff.mp ty.property).1
-    have written := name ((Grammar.Lexical.name_iff ty.val).mp valid)
+    have written : Single ty.val := (Text.contains_false _ _).mp ty.property
     apply Single.append _ (by decide : Single " := ")
     apply Single.append (n.append (by decide : Single ":"))
     unfold Inputs.annotation
     split
     · exact binding env written
+    split
     · exact written
+    · change Single (Vive.Surface.Frame.Substitution.text ty.val e.types)
+      apply substituted_text written
+      exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
 
 open Vive.Surface.Frame.FamilyFragment in
 private theorem default_saved {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u)
@@ -105,7 +108,7 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
   have cut : Single (r.text.take v.start) := by
     unfold Single
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
-  have begin_ (xs : Thunk (Std.HashSet String)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
+  have begin_ (xs : Thunk (Std.HashMap String Vive.Surface.Frame.TemplateInput)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
     (binder (v:=v) (e:=⟨u.bindings,xs,u.family.file,u.keys⟩) env (binding (key:=v.formal) env (by decide : Single "")))
   change Single (captured r _ v).text
   rw [captured_text]

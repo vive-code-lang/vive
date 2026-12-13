@@ -80,15 +80,22 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
   obtain ⟨m,p,u,w,chosen,n,tag,tail⟩ := h
   have start_ := first valid n
-  have ty : Syntax g (optional annotation) u w := by
+  have typed : Syntax g parameterForm s w := by
     unfold Declared.Input at tag
     split at tag
     next capture =>
-      obtain ⟨id,_,rfl⟩ := tag
-      exact ((Syntax.literal capture.2).seq (Syntax.ident id)).present
+      obtain ⟨_,read,_⟩ := tag
+      have absent : m = none := by cases m <;> simp_all
+      have same : s = p := by
+        unfold Declared.Mode at chosen
+        split at chosen
+        · simpa [←chosen.1,absent] using chosen.2
+        · exact chosen.2
+      rw [same]
+      exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right
     next =>
       cases tag.2
-      exact .absent
+      exact ((modifier chosen).seq start_).left
   have suffix_ : Syntax g (optional fallback) w t := by
     unfold Declared.Fallback at tail
     split at tail
@@ -98,7 +105,7 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     next =>
       cases tail.2
       exact .absent
-  exact ((modifier chosen).seq (start_.seq (ty.seq suffix_))).grant (valid.forms _ _ (by simp [named]))
+  exact (typed.seq suffix_).grant (valid.forms _ _ (by simp [named]))
 
 theorem optional_names (valid : Schema g)
     (h : if (token s).text = ")" then ns = #[] ∧ advance s = t else Declared.Members kind true s ns t) :

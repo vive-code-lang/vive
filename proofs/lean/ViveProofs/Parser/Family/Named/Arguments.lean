@@ -26,15 +26,17 @@ theorem Run.span (h : Run s t) : Span s t := by
   | next _ _ ih => exact Span.advance.trans ih
   | group _ _ _ a b => exact (Span.advance.trans a).trans (Span.advance.trans b)
 
-private theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angle fuel = some j) :
+theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angle fuel typed = some j) :
     Run s {s with pos := j} := by
-  induction fuel generalizing s j bare outer angle with
+  induction fuel generalizing s j bare outer angle typed with
   | zero => simp [valueEnd] at ok
   | succ k ih =>
     rw [valueEnd] at ok
     dsimp only at ok
     split at ok
-    · cases Option.some.inj ok; exact .stop
+    · split at ok
+      · contradiction
+      · cases Option.some.inj ok; exact .stop
     · rename_i good
       split at ok
       · rename_i close pair
@@ -52,7 +54,10 @@ private theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.
         apply Run.next
         · simp only [Bool.or_eq_true,not_or] at good
           exact ⟨good.1,single⟩
-        · exact ih (advance s) ok
+        · split at ok
+          · obtain ⟨_,_,step⟩ := Option.bind_eq_some.mp ok
+            exact ih (advance s) step
+          · exact ih (advance s) ok
 
 theorem run (s : Cursor) (bare) : Run s {s with pos := endAt bare s} := by
   unfold endAt

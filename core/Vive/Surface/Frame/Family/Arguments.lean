@@ -44,28 +44,36 @@ def lastPart (t : String) := ["<eof>",";",")","]","}"].contains t
 
 def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD ts.back!
 
-/-- Preserve caller syntax until the procedure's places, static names
-    and positional groups are in scope. A bare nonfinal input is one
-    attached group. Commas in a specialized call belong to the callee. -/
-def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle : Nat) : Nat → Option Nat
+/-- An attached group can contain brackets and nested commas. For an
+    annotation the angle is its type depth. For an actual operand it
+    marks the end of a specialized call, excluding comparisons. -/
+def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle fuel : Nat)
+    (typed := false) : Option Nat :=
+  match fuel with
   | 0 => none
   | fuel+1 =>
     let t := atToken ts i
-    if lastPart t.text || (outer && i ≥ angle && (t.text == "," ||
-        (bare && i > start && t.column > ts[i-1]!.endColumn))) then some i
+    let outside := angle == 0 || (!typed && i ≥ angle)
+    if lastPart t.text || (outer && outside && (t.text == "," || (typed && t.text == "=") ||
+        (bare && i > start && t.column > ts[i-1]!.endColumn))) then
+      if typed && angle != 0 then none else some i
     else match partner? t.text with
       | some close => do
         let j ← valueEnd ts false false start (i+1) 0 fuel
         guard ((atToken ts j).text == close)
-        valueEnd ts bare outer start (j+1) angle fuel
+        valueEnd ts bare outer start (j+1) angle fuel typed
       | none =>
-        let end_ := if t.text == "<" && outer && i ≥ angle && i > start then
-          let name := ts[i-1]!
-          if Identifier.valid name.text || name.text.front == '`' then
-            (Parser.applicationEnd ts i name t).getD 0
-          else 0
-        else angle
-        valueEnd ts bare outer start (i+1) end_ fuel
+        if typed then do
+          let depth ← Parser.angleDepth (if i == start then "<" else ts[i-1]!.text) t.text angle false
+          valueEnd ts bare outer start (i+1) depth fuel true
+        else
+          let end_ := if t.text == "<" && outer && i ≥ angle && i > start then
+            let name := ts[i-1]!
+            if Identifier.valid name.text || name.text.front == '`' then
+              (Parser.applicationEnd ts i name t).getD 0
+            else 0
+          else angle
+          valueEnd ts bare outer start (i+1) end_ fuel
 
 def endAt (bare : Bool) (s : Cursor) :=
   (valueEnd s.tokens bare true s.pos s.pos 0 s.tokens.size).getD s.pos
@@ -118,13 +126,28 @@ def mode (runtime : Bool) : Parse (Option TemplateInput) := do
   if chosen.isSome then discard take
   return chosen
 
+/-- Keep a type together through nested applications and dimensions.
+    Outside these, a gap can start the next bare parameter. -/
+def inputType? (s : Cursor) : Option (TemplateType × Nat) := do
+  let root := (atToken s.tokens s.pos).text
+  guard (Vive.Identifier.valid root || root == "&" || root == "{")
+  let last ← valueEnd s.tokens true true s.pos s.pos 0 s.tokens.size true
+  guard (s.pos < last)
+  let spelling := tokenText s last
+  if h : spelling.contains '\n' = false then return (⟨spelling,h⟩,last-s.pos)
+  none
+
+def typedInput : Parse TemplateType := do
+  let s ← get
+  let some (ty,n) := inputType? s | syntaxError (← peek) "expected a fragment input type"
+  set {s with pos := s.pos+n}
+  return ty
+
 /-- Only the ordinary runtime binder takes a type annotation. -/
 def formalInput (chosen : Option TemplateInput) : Parse TemplateInput := do
   if let some input := chosen then return input
   unless ← accept ":" do return .capture (.value none)
-  let t ← take
-  if h : validName t.text then return .capture (.value (some ⟨t.text,h⟩))
-  syntaxError t "expected a fragment input type"
+  return .capture (.value (some (← typedInput)))
 
 def fallback : Parse (Option String) := do
   if ← accept "=" then return some (← textual)

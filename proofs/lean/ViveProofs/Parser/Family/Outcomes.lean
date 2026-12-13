@@ -85,6 +85,18 @@ theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.
   unfold Frame.Family.parameters
   resolve Total.After.expect
 
+private theorem typeRead_end : After base Frame.DeclarationFamily.typedInput := by
+  intro s earlier
+  unfold Total.Preserves Frame.DeclarationFamily.typedInput
+  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+  cases got : Frame.DeclarationFamily.inputType? s with
+  | none =>
+    simp only [EStateM.bind,peek_eq]
+    exact Total.After.syntaxError (α:=Frame.TemplateType) (token s) "expected a fragment input type" s earlier
+  | some pair =>
+    obtain ⟨v,n⟩ := pair
+    exact ⟨rfl, Nat.le_add_right _ _⟩
+
 private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.textual) :
     Ends (Frame.DeclarationFamily.formals kind) := by
   intro base term
@@ -102,9 +114,7 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
         refine Total.After.bind _ _ (Total.After.accept ":") ?_
         intro yes
         split
-        · refine Total.After.bind _ _ Total.After.take ?_
-          intro t
-          split <;> resolve key
+        · exact Total.After.bind _ _ typeRead_end (fun _ => Total.After.pure _)
         · exact Total.After.pure _
     have text := argument h
     unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.mode Frame.DeclarationFamily.fallback

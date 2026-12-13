@@ -8,8 +8,11 @@ import Vive.Surface.Frame.Family.Directive
 /-! Template definitions, their providers and the bindings retained for an expansion. -/
 namespace Vive.Surface.Frame
 
+/-- An annotation is inserted into one generated binding line. -/
+abbrev TemplateType := {s : String // s.contains '\n' = false}
+
 inductive TemplateBinding where
-  | value (type? : Option {s : String // validName s})
+  | value (type? : Option TemplateType)
   | place
   | constant
   deriving Inhabited

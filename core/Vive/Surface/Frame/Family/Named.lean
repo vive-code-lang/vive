@@ -15,14 +15,19 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
       if roles.marks.isEmpty && roles.modules.isEmpty then keys else keys.insert x.key {roles with declared:=false}) {}
   else {}
 
-/-- Expand a default under the preceding parameters' final bindings, retaining
-    the same private-name marks as an explicitly forwarded operand. -/
-def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
+/-- Substitute text and preserve the scope of each selected token. -/
+def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String)
+    (statement? : Option (String × Nat) := none) :=
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0}⟩
-  let origin := {row.origin with file := some family.file, statement? := family.statement?, fragment := some {source:=src,keys}}
+  let origin := {row.origin with file := some file, statement?, fragment := some {source:=src,keys}}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin k origin t (t.column-1)) {}
   (row.text,roles)
+
+/-- Expand a default under the preceding parameters' final bindings, retaining
+    the same private-name marks as an explicitly forwarded operand. -/
+def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
+  markedText src env keys family.file family.statement?
 
 def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
   let later := f.names.toList.dropWhile (· != name)

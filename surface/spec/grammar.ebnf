@@ -155,7 +155,9 @@ static-header = "static", "for", family-parameters, "in", ( family-rows | catalo
 fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
-template-parameter = [ "place" | "static" | "syntax" ], family-parameter, [ ":", IDENT ], [ "=", template-argument ] ;
+(* Substitution turns the attached annotation into a place-type. *)
+template-parameter = ( [ "place" | "static" | "syntax" ], family-parameter
+                     | family-parameter, ":", fragment-input ), [ "=", template-argument ] ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"

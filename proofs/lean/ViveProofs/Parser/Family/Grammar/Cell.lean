@@ -150,14 +150,17 @@ private theorem trail (valid : Schema g) (h : Declared.Run s t) : Syntax g (many
   | next word_ _ ih => exact (tokenPart valid word_).more ih
   | group pair _ _ a b => exact (enclosed valid pair a).more b
 
-private theorem captured (valid : Schema g) (h : Declared.Capture b s t) : Syntax g (ref "fragment-input") s t := by
-  have moved := h.progress.2
+theorem inputRun (valid : Schema g) (run : Declared.Run s t) (moved : s.pos < t.pos) :
+    Syntax g (ref "fragment-input") s t := by
   have items : Syntax g (adjacentItems inputPart) s t := by
-    cases h.run with
+    cases run with
     | stop => omega
     | next one rest => exact (tokenPart valid one).seq (trail valid rest)
     | group pair a b => exact (enclosed valid pair (trail valid a)).seq (trail valid b)
   exact items.grant (valid.forms _ _ (by simp [named]))
+
+private theorem captured (valid : Schema g) (h : Declared.Capture b s t) : Syntax g (ref "fragment-input") s t :=
+  inputRun valid h.run h.progress.2
 
 theorem textual (valid : Schema g) (read : Declared.Textual s text t) : Syntax g actual s t := by
   unfold Declared.Textual at read

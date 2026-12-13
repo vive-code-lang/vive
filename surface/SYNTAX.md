@@ -3261,7 +3261,10 @@ its refusal path immediately.
 
 Give the parameter a type when it determines how the body should
 compute. For example, `value:word` widens a byte into a private
-word. A type parameter lets the caller choose the width.
+word. The same annotation can describe an array or a view. For
+example, `fragment Sum(static count, row:word[count], data:word[])`
+takes an array of the chosen length and a read-only view. A type
+parameter lets the caller choose the element width.
 
 ```vive
 fragment Twice syntax T place dst value:T

@@ -106,13 +106,13 @@ private theorem capturedEnd (r : ExpandedRow) env v (k : Nat) :
   dsimp only [captured]
   cases v.supplied? with
   | none =>
-    have pos := offsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).length rhs.length k fit live
+    have pos := offsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).1.length rhs.length k fit live
     dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
     simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
     rw [pos]
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    have pos := expandedOffsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).length
+    have pos := expandedOffsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).1.length
       rhs.length text.length k fit live
     dsimp only [ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
     simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]

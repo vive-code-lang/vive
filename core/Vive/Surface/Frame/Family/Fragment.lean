@@ -44,11 +44,11 @@ def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending 
     let row ← use.family.expandRow k use.bindings pad use.keys use.privateRoots
     prepend use pad active k ((row,active)::stack)
 
-/-- A type parameter is textual. Captures and private places may shadow
-    a type's spelling without changing the type of an initializer. -/
+/-- Syntax parameters and static counts can occur inside an annotation.
+    Runtime inputs and locals cannot shadow a type's spelling. -/
 structure Inputs where
   bindings : Substitution.Bindings
-  textual : Thunk (Std.HashSet String)
+  parameters : Thunk (Std.HashMap String TemplateInput)
   file : String
   keys : LocalKeys
 
@@ -57,17 +57,29 @@ def introducer : TemplateBinding → String
   | .constant => "static "
   | .value _ => ""
 
-def Inputs.annotation (env : Inputs) (ty : String) : String × List (Nat × ModuleSite) :=
-  if env.textual.get.contains ty then
-    (env.bindings.getD ty ty,(env.keys.getD ty {}).modules)
-  else (ty,[(0,{file := env.file})])
+def Inputs.types (env : Inputs) :=
+  let erase := env.bindings.keys.filter fun key => !env.parameters.get.contains key
+  erase.foldl (fun types key => types.erase key) env.bindings
 
-def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String :=
-  let name := introducer v.binding ++ name
+def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
+  if (env.parameters.get[ty]?).any (fun input => !input.captured) then
+    (env.bindings.getD ty ty,env.keys.getD ty {})
+  else if Identifier.valid ty then (ty,{modules := [(0,{file := env.file})]})
+  else DeclarationFamily.markedText ty env.types env.keys env.file
+
+def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String × LocalKey :=
+  let first := introducer v.binding
+  let mark : Nat × LocalMark := (first.length,{width := name.length})
+  let base := first ++ name
   match v.binding with
-  | .place => name ++ " = "
-  | .value (some ty) => name ++ ":" ++ (env.annotation ty.val).1 ++ " := "
-  | _ => name ++ " := "
+  | .value (some ty) =>
+    let annotation := env.annotation ty.val
+    let offset := name.length+1
+    (base ++ ":" ++ annotation.1 ++ " := ",
+     { marks := mark :: annotation.2.marks.map fun (i,m) => (offset+i,m)
+       modules := annotation.2.modules.map fun (i,s) => (offset+i,s) })
+  | .place => (base ++ " = ",{marks := [mark]})
+  | _ => (base ++ " := ",{marks := [mark]})
 
 /-- Replace the invocation prefix with a private binding. The expression
     keeps its caller column and any marks from an enclosing expansion. -/
@@ -81,13 +93,10 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let keys := match v.supplied? with
     | none => scope.keys
     | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") roles
-  let start := (introducer v.binding).length
-  let modules := match v.binding with
-    | .value (some ty) => (env.annotation ty.val).2.map fun (offset,file) => (name.length+1+offset,file)
-    | _ => []
-  let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})],modules}}
+  let head := bindingHead name env v
+  let marked := {scope with keys := keys.insert key head.2}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
-  let row := p.replace removed (bindingHead name env v)
+  let row := p.replace removed head.1
   let expr := (site.text.drop v.start).take (v.stop-v.start)
   let row := match v.supplied? with
     | none => {row with text := row.text ++ expr}
@@ -102,9 +111,10 @@ def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
     {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family}
 
 def initializers (u : Use) (site : ExpandedRow) :=
-  let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
-    u.family.parameters.foldl (fun ns f => if f.input.captured then ns else ns.insert f.key) {}
-  u.values.toList.map fun v => captured site ⟨u.bindings,textual,u.family.file,u.keys⟩ (withDefault u v)
+  let params : Thunk (Std.HashMap String TemplateInput) := Thunk.mk fun _ =>
+    u.family.parameters.foldl (fun ns f =>
+      if f.input matches .text | .capture .constant then ns.insert f.key f.input else ns) {}
+  u.values.toList.map fun v => captured site ⟨u.bindings,params,u.family.file,u.keys⟩ (withDefault u v)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

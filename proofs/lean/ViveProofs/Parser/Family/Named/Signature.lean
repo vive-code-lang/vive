@@ -49,17 +49,47 @@ theorem Mode.span (h : Mode k s m t) : Span s t := by
   · split <;> first | exact .advance | exact .refl
   · exact .refl
 
+def TypeRead (s : Cursor) (ty : Frame.TemplateType) (t : Cursor) :=
+  ∃ n, Frame.DeclarationFamily.inputType? s = some (ty,n) ∧ {s with pos:=s.pos+n} = t
+
+theorem typeRead_iff : Reads Frame.DeclarationFamily.typedInput s ty t ↔ TypeRead s ty t := by
+  unfold Frame.DeclarationFamily.typedInput TypeRead
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  cases got : Frame.DeclarationFamily.inputType? s with
+  | none => simp
+  | some pair =>
+    obtain ⟨v,n⟩ := pair
+    change EStateM.Result.ok v {s with pos := s.pos+n} = .ok ty t ↔ _
+    simp [and_assoc,exists_and_left]
+
+theorem TypeRead.progress (h : TypeRead s ty t) : Run s t ∧ s.pos < t.pos := by
+  obtain ⟨n,pick,rfl⟩ := h
+  unfold Frame.DeclarationFamily.inputType? at pick
+  obtain ⟨_,_,q⟩ := Option.bind_eq_some.mp pick
+  obtain ⟨last,step,r⟩ := Option.bind_eq_some.mp q
+  obtain ⟨_,positive,value⟩ := Option.bind_eq_some.mp r
+  have moved : s.pos < last := by
+    by_cases forward : s.pos < last
+    · exact forward
+    · simp [guard,forward] at positive
+  dsimp only at value
+  split at value
+  · have width := congrArg Prod.snd (Option.some.inj value)
+    have same : s.pos + n = last := by simp only at width; omega
+    rw [same]
+    exact ⟨stopped s step,moved⟩
+  · contradiction
+
 def Input (chosen : Option Frame.TemplateInput) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
   if chosen.isNone ∧ (token s).text = ":" then
-    let x := token (advance s)
-    ∃ h : validName x.text, v = .capture (.value (some ⟨x.text,h⟩)) ∧ advance (advance s) = t
+    ∃ ty, TypeRead (advance s) ty t ∧ v = .capture (.value (some ty))
   else v = chosen.getD (.capture (.value none)) ∧ s = t
 
 private theorem input_iff :
     Reads (Frame.DeclarationFamily.formalInput chosen) s v t ↔ Input chosen s v t := by
   cases chosen
-  · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
-      simp [Frame.DeclarationFamily.formalInput,Input,mark,id,and_assoc,exists_and_left,eq_comm (a:=v)]
+  · by_cases mark : (token s).text = ":" <;>
+      simp [Frame.DeclarationFamily.formalInput,Input,mark,typeRead_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
   · simp [Frame.DeclarationFamily.formalInput,Input,eq_comm (a:=v)]
 
 def Fallback (s : Cursor) (v : Option String) (t : Cursor) :=
@@ -88,7 +118,8 @@ theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
   have middle : Span u w := by
     unfold Input at tag
     split at tag
-    · obtain ⟨_,_,rfl⟩ := tag; exact Span.advance.trans .advance
+    · obtain ⟨_,read,_⟩ := tag
+      exact Span.advance.trans read.progress.1.span
     · rw [←tag.2]; exact .refl
   have rest : Span w t := by
     unfold Fallback at tail
