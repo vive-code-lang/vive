@@ -411,12 +411,12 @@ fn probe() -> out:word
       missing()
     static k := if small then 2 * k + 1 else 1 / 0
     static if small
-      static k := 0 -% 1
+      static k := 0 - 1
       out = k
     static if k & 6 != 0 && T.min.bits > T.bit_mask
       out = k
   return out"
-  for bad in [bound.replace "1 / 0" "3 +",bound.replace "0 -% 1" "0 - 1",
+  for bad in [bound.replace "1 / 0" "3 +",bound.replace "arithmetic wrapping" "arithmetic checked",
       bound.replace "T.bit_width" "i64.min"] do
     if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")
   let declarationLoop := "family Rows(items)
