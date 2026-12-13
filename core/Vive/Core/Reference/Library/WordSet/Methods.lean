@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
+import Vive.Core.Reference.Library.SetScan.Reader
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
 import Vive.Core.Reference.Library.WordSet.Shrink.Reader
 import Vive.Core.Reference.Library.WordSet.Write.Replace
 
-/-! Core word-set operations on their raw slot frames. -/
+/-! Word-set operations and shared scans on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
 open Adapter Adapter.Raw
 variable [DecidableEq Instr]
@@ -68,7 +69,27 @@ def relation (q : Relation.Query) :=
     "Retains both sets and memory" "max(left.top, right.top) × (1 + min(left.len, right.len))"
     (Relation.spec q) (Relation.certify? q)
 
+private def scan (q : SetScan.Query) : Contract :=
+  let input := "A shared hash set whose sparse count is the number of residents below its high-water mark"
+  let suffix := ". The iterator's remaining count equals the number of residents at or after its cursor"
+  let (requirement,success,refusal) := match q with
+    | .seek => (input++", with any word cursor",
+        "Borrows the first resident at or after the cursor and advances past that slot",
+        "On exhaustion returns no key and advances the cursor to max(cursor, top)")
+    | .iter => (input,"Returns an iterator at slot zero with the full resident count","Always succeeds")
+    | .remaining => (input++suffix,"Returns the remaining count and retains the iterator","Always succeeds")
+    | .next => (input++suffix,
+        "Borrows the first remaining resident and advances past it with one fewer key left",
+        "On exhaustion returns no key and retains the iterator")
+  rule "Vive.Core.Reference.Library.SetScan.operation" requirement success refusal
+    "Retains the set, every resident and memory" "slots through the first remaining key or the end"
+    (SetScan.operation q) (SetScan.certify? q)
+
 def get : Registry
+  | "set_scan_next",[_] => some (scan .seek)
+  | "set_iter",[_] => some (scan .iter)
+  | "set_iter_len",[_] => some (scan .remaining)
+  | "set_iter_next",[_] => some (scan .next)
   | "set_init",[.word] => some init
   | "set_clear",[.word] => some clear
   | "set_try_insert",[.word] => some tryInsert

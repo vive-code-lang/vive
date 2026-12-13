@@ -48,3 +48,19 @@ pub fn absent(set:&members.Set<word> key:&word) -> yes:word
 
 pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
   value = table.get(map,key)?
+
+pub fn walk(set:&members.Set<owner>) -> it:members.Iter<owner>@set
+  it = members.iter(set)?
+
+pub fn remaining(set:&members.Set<owner>, it:members.Iter<owner>@set) -> n:word
+  n = members.iter_len(set,it)?
+
+pub fn advance(set:&members.Set<owner>, edit it:members.Iter<owner>@set) -> key:&owner@set
+  key = members.iter_next(set, edit it)?
+
+pub fn seek(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
+  key = members.scan_next(set, edit pos)?
+
+pub fn rewind(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
+  key = members.scan_next(set, edit pos)?
+  pos -%= 1

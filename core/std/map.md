@@ -198,6 +198,23 @@ registered workers and their direct callers. From `proofs/lean`, run
 VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean
 ```
 
+## Check shared set iteration
+
+Use `walk`, `remaining` and `advance` in the same coverage command.
+The [shared set model](../Vive/Core/Reference/Library/SetScan/Model.lean)
+covers arbitrary key types, including owners. It models the live count
+as the number of occupied slots below the high-water mark. Each
+successful `advance` borrows the first unvisited key, skips holes and
+leaves exactly the remaining suffix. At exhaustion the iterator stays
+unchanged. The set, all its residents and memory are preserved.
+
+Use `seek` to check a physical slot cursor. On a hit the cursor
+moves just past the resident. On exhaustion it moves to the high-water
+mark if it started below it. A cursor already beyond the mark stays
+put. The instruction bound counts slots up to and including the
+first resident, or through the end of the suffix on a miss.
+`rewind` changes the returned cursor, so it omits this claim.
+
 ## Carrying a loan
 
 To return a field together with its revision, the store declares the type

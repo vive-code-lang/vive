@@ -490,9 +490,11 @@ def owned_collections():
                            ("find", "map_get"), ("pop", "map_remove"), ("replace", "set_replace"),
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
-                           ("subset", "set_is_subset"), ("present", "set_contains")):
+                           ("subset", "set_is_subset"), ("present", "set_contains"),
+                           ("walk", "set_iter"), ("remaining", "set_iter_len"),
+                           ("advance", "set_iter_next"), ("seek", "set_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    assert proofs["absent"] is None and proofs["held"] is None
+    assert proofs["absent"] is None and proofs["held"] is None and proofs["rewind"] is None
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]
     assert "librarySemantics" not in update["proofs"]
