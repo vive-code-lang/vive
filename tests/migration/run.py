@@ -146,6 +146,18 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def native_exports(work, draft, vive):
+    project = work / "native_services"
+    archived("core/tests/integration/packages/native_services", project, ("client.vive", "client.c", "vive.toml"))
+    assert main(["--write", str(project)], draft=draft, vive=vive) == 0
+    library, client = project / "host.a", project / "host"
+    run(vive, "package", "build", project, "--kind", "static", "--header",
+        project / "native_services.h", "-o", library, "--cache", work / "cache")
+    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", project / "client.c",
+                    library, "-lm", "-pthread", "-o", client], check=True)
+    subprocess.run([client], cwd=project, check=True)
+
+
 def composed_owners(work, draft, vive):
     directory = work / "composition"
     archived("surface/tests/modules/composition", directory,
@@ -715,6 +727,7 @@ def check(draft, vive):
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
+        native_exports(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
         composed_owners(Path(tmp), draft, vive)
         stored_delivery(Path(tmp), draft, vive)

@@ -38,6 +38,8 @@ class Selections:
         self.relocated = set()
         self.modules = set()
         self.dependencies = {}
+        self.exports = set(package["exports"])
+        self.published = set()
 
     def use(self, provider, module):
         root = Path(provider["directory"])
@@ -101,16 +103,30 @@ def import_dependencies(src, routes, selection):
     from .imports import used_names
 
     selected = defaultdict(set)
+    public = src.dependency_exports = defaultdict(set)
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
     owners = dict(src.bindings["origins"])
+    # A native export can refer directly to a dependency. Its public type
+    # names also determine the declarations in the caller's C header.
+    exported = set()
+    for sig in src.signatures:
+        name = sig["name"]
+        if src.module_prefix + name not in selection.exports:
+            continue
+        if sig["scope"] == "imported":
+            exported.add(name)
+            owners.setdefault(name, sig["declaration"]["file"])
+        for field in ("parameters", "success", "failure"):
+            for slot in sig[field]:
+                exported.update(re.findall(r"[A-Za-z_][\w.]*", slot["type"].partition("@")[0]))
     # Package-level expansions run before the draft builds the file's call scope.
     used = used_names(src)
     used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
     used.update(t.text for t in src.tokens if t.start in implicit)
-    for name in sorted(used):
+    for name in sorted(used | exported):
         choices = routes.get(name, {})
         if not choices:
             continue
@@ -122,12 +138,17 @@ def import_dependencies(src, routes, selection):
                 src.review(0, f"select the package providing {name}")
                 continue
             origin = next(iter(choices))
-        if origin not in explicit and origin in choices:
+        if origin in choices:
             member = renamed(src, origin, name)
             module, package = choices[origin]
-            selection.use(package, module)
-            src.dependency_names[name] = module + "." + member
-            selected[module].add(member if member == name else f"{member} as {name}")
+            spelling = member if member == name else f"{member} as {name}"
+            if origin not in explicit:
+                selection.use(package, module)
+                src.dependency_names[name] = module + "." + member
+                selected[module].add(spelling)
+            if name in exported and (key := src.module_prefix + name) not in selection.published:
+                public[origin if origin in explicit else module].add(spelling)
+                selection.published.add(key)
     src.dependency_imports = selected
 
 

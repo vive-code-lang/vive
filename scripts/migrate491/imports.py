@@ -224,6 +224,7 @@ def rewrite(src):
     groups = list(_groups(src, lines))
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
+    dependency_exports = getattr(src, "dependency_exports", {})
     if not imports and not dependencies and not src.libraries and not src.provider_plans:
         _local(src, lines, directives, bindings)
         return
@@ -324,11 +325,13 @@ def rewrite(src):
         if path in written:
             return emit(())
         written[path] = alias
-        if not public[path]:
+        names = {spelling(path, n, n) for n in public[path]}
+        names.update(dependency_exports.get(path, ()))
+        if not names:
             return emit(selected[path])
-        result = emit([spelling(path, n, n) for n in public[path]], "pub ")
-        if selected[path]:
-            result += "\n" + emit(selected[path])
+        result = emit(names, "pub ")
+        if private := selected[path] - names:
+            result += "\n" + emit(private)
         return result
 
     for tokens, rows in groups:
