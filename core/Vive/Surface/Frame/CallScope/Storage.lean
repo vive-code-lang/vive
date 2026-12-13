@@ -59,14 +59,6 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
 
 namespace Callables
 
-/-- The prepared aliases are shared across callers and provider declarations.
-    Each query supplies the type parameters of its own declaration. -/
-def typeScope (s : Callables) : Core.TypeScope :=
-  (s.aliasScope.bind fun f => f.get.toOption).getD {}
-
-def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
-  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
-
 /-- Bind aliases against full target layouts in this caller's scope. Core
     resolves alias chains once, independently of declaration order. -/
 def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run do

@@ -265,10 +265,20 @@ def protocolScope? (s : Callables) (protocol : String) (owner? : Option ModuleSi
   let owner ← owner?
   if (s.firstTarget? protocol none).any (fun (key,_) => s.issued key owner) then none else s.scopeOf? owner
 
+/-- The prepared aliases are shared across callers and provider declarations.
+    Each query supplies the type parameters of its own declaration. -/
+def typeScope (s : Callables) : Core.TypeScope :=
+  (s.aliasScope.bind fun f => f.get.toOption).getD {}
+
+def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
+  Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if target.back != '>' then return s.find? target
   let (name,args) ← qualifiedApplication target
-  (s.find? name).mapM fun c => c.specialize args name
+  (s.find? name).mapM fun c =>
+    if args.length < c.typeParams.length then c.specializePrefix name args s.associated s.storageType?
+    else c.specialize args name
 
 def insert (s : Callables) (name : String) (c : Callable) :=
   {s with own := s.own.insert name c, protocols := addProtocol s.protocols name c}

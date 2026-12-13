@@ -33,6 +33,31 @@ pub fn caller(text:bytes):word
         assert observe(fn, data, 2)[0] == 2
         self.check_framed()
 
+    def test_leading_type_arguments(self):
+        source = """fn next<A:integer,B:integer>(x:A,y:B):B => y +% 1
+fn bump<B:integer>(x:B,y:u8):u8 => next<B>(x,y)?
+
+interface View<Item,Tag>
+  fn read(self:&Self):Item
+record Drawing pixel:u8 derive copy forget
+fn paint(d:&Drawing):u8 => d.pixel
+impl View<u8,word> for Drawing
+  read = paint
+
+pub fn caller(n:i8,x:u8) -> before after wrapped:word
+  d := Drawing(x)
+  pixel := View.read<Drawing>(&d)?
+  before = pixel
+  after = bump(n,x)?
+  wrapped = next<word>(0,n)?.bits
+"""
+        fn = self.export(source, [c.c_int8, c.c_uint8])
+        assert observe(fn, 127, 255) == (255, 0, WORD(-128).value)
+        assert observe(fn, -1, 2) == (2, 3, 0)
+        self.check_framed()
+        self.source.write_text(source.replace("read<Drawing>", "read<Drawing,u16>"))
+        self.assert_rejected([VIVE, "check", self.source], "no implementation")
+
     def test_variant_selector(self):
         fn = self.export("""variant Choice<T> = Left value:T | Right value:T derive copy forget
 

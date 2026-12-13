@@ -634,9 +634,12 @@ argument list or a typed result can supply the type too. Calls still
 evaluate their inputs from left to right. If a later expression refuses,
 the caller disposes of a fresh owner that has yet to transfer.
 
-When you specify type arguments, give the complete list in declaration
-order. For example, `map_init<word,word>(n)?` supplies both `K` and `V`.
-If the count is wrong, the diagnostic shows the expected parameter list.
+Write type arguments from the first parameter onward. The inputs and
+typed results can determine the rest. For example, in the
+[k-nucleotide histogram](../examples/benchmarks-game/k-nucleotide.vive),
+`map_merge<Sum>(edit counts, move key, 1)?` selects the policy. The
+map supplies both `K` and `V`. With no typed destination for a new
+map, `map_init<word,word>(n)?` supplies both types.
 
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers

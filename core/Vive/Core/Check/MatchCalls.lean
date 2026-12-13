@@ -30,15 +30,15 @@ private def variantResult? (records : List Record) (callee : Proc) (slot : Slot)
 /-- Resolve the supplied operands exactly as for an ordinary call. Case
     payload destinations can determine any remaining type parameters. -/
 private def matchBindings (records : List Record) (d callee : Proc) (result : VariantResult) (line : Line)
-    (args arms : List String) : Result TypeBindings.Env := do
+    (args arms : List String) (spelled : List Ty) : Result TypeBindings.Env := do
   let visible := ValueInputs.bodyScope d
   let initial := Elaboration.Builder.initial visible
   let frames := Elaboration.Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
-  let mut bindings := []
+  let mut bindings := callee.params.zip spelled
   if callee.args.any (fun s => !TypeGrowth.isGround s.ty) then
     let (b,names) ← Elaboration.bindNames records frames callee line initial args
     let operands ← frames.operands b names
-    bindings ← argumentBindings callee (frames.read b) (operands.map Elaboration.Operand.actual?)
+    bindings ← argumentBindings callee (frames.read b) (operands.map Elaboration.Operand.actual?) bindings
   for arm in Syntax.Variants.alternatives arms do
     let (pattern,_) ← Vive.Source.splitClause "->" arm
     let tag :: names := pattern | throw "expected a named case"
@@ -75,8 +75,8 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
       let position := callee.args.findIdx (·.name == result.slot.name)
       let formals := callee.args.eraseIdx position
       unless args.length == formals.length do throw s!"'{callee.name}' needs {formals.length} operands before its cases"
-      let bindings ← if callee.params.isEmpty || !spelled.isEmpty then pure (callee.params.zip spelled)
-        else matchBindings records out {callee with args := formals} result line args arms
+      let bindings ← if (callee.params.drop spelled.length).isEmpty then pure (callee.params.zip spelled)
+        else matchBindings records out {callee with args := formals} result line args arms spelled
       let actuals := args.insertIdx position held
       let actualOf := fun n => (formals.zip args).findSome? fun (s,a) => if s.name == n then some a else none
       let slot : Slot := {

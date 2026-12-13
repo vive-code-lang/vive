@@ -87,11 +87,11 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     | some ty => pure ty
     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
-/-- Collect the evidence from supplied inputs and result slots in formal
-    order. A discarded output contributes no type. -/
-def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow))) :
-    Result TypeBindings.Env :=
-  (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
+/-- Start with the written type arguments and collect evidence from
+    inputs and result slots in formal order. Discards contribute no type. -/
+def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow)))
+    (seed : TypeBindings.Env := []) : Result TypeBindings.Env :=
+  (callee.args.zip actuals).foldlM (init := seed) fun bs (formal, actual) =>
     match actual with
     | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
     | none => pure bs
@@ -101,17 +101,17 @@ def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option 
     when the header already determines the types. -/
 @[macro_inline] def Check.callTypes (callee : Proc) (d : Caller) (spelled : List Ty)
     (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodLookup := MethodTable.direct []) : Result (List Ty) := do
-  if callee.params.isEmpty || !spelled.isEmpty then return spelled
-  let bindings ← argumentBindings callee d actuals
+  if (callee.params.drop spelled.length).isEmpty then return spelled
+  let bindings ← argumentBindings callee d actuals (callee.params.zip spelled)
   if callee.interfaceMember.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some choices := methods.lookup callee.name then
         if let some (types,_) := choices.targets.find? (fun t => t.1.head? == some receiver) then
-          -- resolveCall checks every actual against this unique associated tuple.
-          return types
+          -- Keep the explicit prefix. resolveCall checks the complete tuple.
+          return spelled ++ types.drop spelled.length
         if let .named n args := receiver then
           if let some family := choices.families.lookup n then
-            return receiver :: family.types args
+            return spelled ++ (receiver :: family.types args).drop spelled.length
   inferredCallTypes callee.sourceName callee.params bindings
 
 /-- A fixed binding selects a body. Other calls keep their lexical header. -/

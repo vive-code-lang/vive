@@ -54,7 +54,7 @@ fn histogram(bases:bytes, k) -> counts:Counts
       key := 0
       for digit in bases[at,k]
         key = key * 4 + digit
-      map_merge<Sum,word,word>(edit counts, move key, 1)?
+      map_merge<Sum>(edit counts, move key, 1)?
       at += k
 
 # At most 16 entries. Select each largest remaining count, breaking

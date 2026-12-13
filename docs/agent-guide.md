@@ -1009,7 +1009,7 @@ fn lower(old:&word, edit offer:word)
 bind map_merge_values<LowerOnly,word> lower
 
 fn quote(edit market:HashMap<word,word>, id price:word)
-  map_merge<LowerOnly,word,word>(edit market, word(id), word(price))?
+  map_merge<LowerOnly>(edit market, word(id), word(price))?
 
 pub fn best(next:word): word
   using market:HashMap<word,word> := map_init(0)?
@@ -1020,7 +1020,7 @@ pub fn best(next:word): word
   return map_copy(&market, &id)?
 ```
 
-`map_merge<P,K,V>` inserts on a miss. Bind `map_merge_values<P,V>` for hits. **Omit K** because only values reach the handler. For counters add there with one lookup. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
+Supply leading type arguments in order. `map_merge<P>` takes the key and value types from the map. It inserts on a miss. Bind `map_merge_values<P,V>` for hits. Only values reach the handler. For a counter, use `offer += old`. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
 
 `map_edit` returns 0 on miss, 1 on completed hit. Edits survive refusal. `map_open` yields the extracted value and a ticket owning the map. `map_close` consumes both. Dropping the ticket destroys remaining entries.
 

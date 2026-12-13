@@ -181,6 +181,18 @@ private def associated? (c : Callable) (associations : Associations) (receiver :
   let sub := impl.params.zip (args.map Core.Ty.spelling)
   return some (receiver.spelling :: (← impl.args.mapM (specializeType sub)))
 
+/-- Bind the written prefix in the caller's scope. Distinguish the
+    remaining parameters from names inside the supplied types. -/
+def specializePrefix (c : Callable) (name : String) (args : List String)
+    (associations : Associations) (resolve : String → Option Core.Ty) : Except String Callable := do
+  if c.frame.member.isSome then
+    if let some receiver := args.head?.bind resolve then
+      if let some types ← c.associated? associations receiver then
+        return ← c.specialize (args ++ types.drop args.length) name
+  let rest := (c.typeParams.drop args.length).map ("#`type_" ++ ·)
+  let resolved ← c.specialize (args ++ rest) name
+  return {resolved with typeParams := rest}
+
 /-- Infer temporary storage using the same structural matching as checked
     calls. Nominal aliases can hide their constructors in source; Core checks
     consistency after resolving aliases and the complete set of actuals. -/
