@@ -2,7 +2,7 @@
 import json
 import subprocess
 
-from check import COPIES, SOURCE, VIVE
+from check import COPIES, CORE, SOURCE, VIVE
 
 
 def prove(source, name, *extra):
@@ -17,6 +17,8 @@ def prove(source, name, *extra):
 if __name__ == '__main__':
     prove(SOURCE, 'read_row')
     prove(COPIES, 'last_repeated')
+    # The ordered cursor unpacks a local whose places declaration names an imported KeyValue.
+    prove(CORE / 'bench/packed-bytes/probe.vive', 'prefix_map')
     for name in ('assembled', 'prefixes', 'read_grid'):
         proofs = prove(SOURCE, name, 'octetLoans', 'byteOrigins', 'byteAuthority', 'nativeBounds')
         assert 'Vive.Core.Reference.OctetLifetime.issueShared' in proofs['octetLoans']['theorems'], name

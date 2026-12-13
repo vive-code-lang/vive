@@ -83,7 +83,9 @@ private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
   let ty := x.ty?.map ctx.calls.nominals.annotation
   match x.initial with
-  | none => discard <| introduce x.token.text ((ty <|> ctx.source.defaults.lookup x.token.text).getD "word")
+  | none =>
+    let expected := ty <|> (ctx.source.defaults.lookup x.token.text).map ctx.calls.nominals.annotation
+    discard <| introduce x.token.text (expected.getD "word")
   | some input =>
     let e ← resultOperand input
     initialValue x.token (← ty.elim (valueType e) pure) e
