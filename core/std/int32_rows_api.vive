@@ -53,7 +53,8 @@ pub fragment Int32Load
   static for key, _ read _ _ in Int32Rules
     if read != 0 && policy == key then load = 1
 
-pub family Int32Layout name ambient Kernels
+# Only the ambient layout uses the conversion and exception-mask workers.
+pub family Int32Layout name ambient Kernels wide_signed wide_unsigned integer_promote ambient_integer_from_f32_bits ambient_integer_from_f64_bits int32_masked
   static for key, _ read fp clamp in Int32Rules
     fn int32_{name}_{key} edit dst, src size count offset step direction
       let at:word

@@ -7,5 +7,5 @@ import std.signed_arithmetic (i64_magnitude, word_sign_extend)
 places: word
 places dst:mutbytes src:bytes
 
-instantiate Int32Layout(integer, false, [])
+instantiate Int32Layout(integer, false, [], ..)
 instantiate Int32Rows([])

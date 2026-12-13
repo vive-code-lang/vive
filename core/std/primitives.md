@@ -779,6 +779,12 @@ In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It u
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
 
+When defining a row provider, forward the kernel's workers with
+`instantiate Int32Layout(ambient_integer, true, [int32], ..)`. The
+[native module](native/int32_rows.vive) supplies the signed and unsigned
+conversions, binary64 promotion, rounding and exception-mask query. The
+portable layout uses only the checked conversions.
+
 The [integer](int32_rows_api.vive) and [half](float16_rows_api.vive)
 conversions share the [`PackedCells` fragment](strided_range.vive).
 For another conversion, supply an output format and a constant
