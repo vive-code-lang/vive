@@ -42,6 +42,9 @@ structure TableRead where
   kind : TableKind
   cache? : Option String := none
 
+private def TableRead.bound (read : TableRead) (id : String) :=
+  {read with target := {read.target with text := Source.Targets.bound id}}
+
 def TableRead.valueType (item : TableRead) : String :=
   match item.kind with
   | .bytes _ => "bytes"
@@ -81,7 +84,7 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
     let some read ← codes.indexedTable? known root field? | return none
     let id := read.target.text
     if s.tables.privateOrigins.contains id then
-      return some {read with target := {read.target with text := Source.Targets.bound id}}
+      return some (read.bound id)
     return some read
   if let some scope := scope? then
     let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
@@ -90,6 +93,9 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
         return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
     if (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
     return none
-  codes.indexedTable? known root field?
+  let some read ← codes.indexedTable? known root field? | return none
+  -- A sibling's worker can have the same spelling as a private table.
+  let key := s.fileScope.bind fun scope => scope.tables[read.target.text]?
+  return some (key.elim read read.bound)
 
 end Vive.Surface.Frame

@@ -148,14 +148,21 @@ def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except Strin
   for (file,env) in p.headers do
     if env.calls.bindings.isEmpty then continue
     let mut scope := names.getD file {}
-    for n in env.calls.bindings do
+    for (n,line) in env.calls.bindings do
+      let problem := fun (reason : String) => s!"{importSite (line.file.getD file) line.number}: 'import proc {n}' {reason}"
       let collect := fun (keys : Std.HashSet String) _ (exports : FileExports) =>
         exports.procedures[n]?.elim keys keys.insert
       let keys := files.exports.fold collect (files.moduleExports.fold collect {})
       match keys.toList with
-      | [target] => scope := {scope with procedures := scope.procedures.insert n target}
-      | [] => throw s!"{file}: no public provider for 'import proc {n}'"
-      | _ => throw s!"{file}: multiple providers for 'import proc {n}'"
+      | [target] =>
+        -- A private worker and a public entry can have the same unqualified key.
+        let private_ := scope.own.procedures.contains n && !scope.published.procedures.contains n
+        if private_ || scope.procedures[n]?.any (· != target) ||
+            scope.nominals[n]?.any (fun k => (p.calls.byteDeclaration? k).isNone) then
+          throw (problem "conflicts with an existing declaration. Rename the declaration or selection.")
+        scope := {scope with procedures := scope.procedures.insert n target}
+      | [] => throw (problem "has no public provider")
+      | _ => throw (problem "has multiple providers")
     names := names.insert file scope
   return {files with names}
 
@@ -233,7 +240,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let scope : Surface.Frame.FileScope :=
       {paths,symbolPrefix := (files.symbolsFor symbol file).get "",packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
-       names := ns.procedures}
+       names := ns.procedures,tables := ns.tables}
     let calls := ns.calls (providers.calls.forFile file scope)
     let bindings := plan.bindings file
     let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)
@@ -260,10 +267,10 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
   let providers ← files.readProviders seedCalls symbol plan.sources plan.bindings
-  let providers := {providers with calls := providers.calls.bindAliases}
-  let files ← files.bindExports providers.own providers.public_ (some providers.calls)
+  let bound := {providers with calls := providers.calls.bindAliases}
+  let files ← files.bindExports providers.own providers.public_ (some bound.calls)
   let files ← providers.compose files
-  let providers := {providers with calls := providers.bindCalls files seed,codes := codes.includeDirect providers.codes}
+  let providers := {bound with calls := bound.bindCalls files seed,codes := codes.includeDirect bound.codes}
   let imported := providers.imports files plan seed symbol
   let pending := providers.preparedFrames.fold (fun batch file p =>
     if p.inferred.isEmpty then batch else (file,p) :: batch) []

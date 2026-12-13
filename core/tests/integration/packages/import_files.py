@@ -53,6 +53,25 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def indexed_sibling(work):
+    pkg = package(work, "prices", "")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="book"\nsources=["lib.vive","user.vive"]\n')
+    worker = "fn rate(edit v:word)\n  v = 29\n"
+    table = "table rate word\n  3\n"
+    for public, local in [(worker, "import proc rate\n" + table), (table, worker)]:
+        (pkg / "lib.vive").write_text("pub " + public)
+        (pkg / "user.vive").write_text(local + """pub fn item(i:word):word
+  row := rate[i]
+  amount := i
+  rate(edit amount)?
+  return row +% amount
+""")
+        args = ("run", "--entry", "book.item", "--inputs")
+        assert invoke(pkg, *args, "0")["result"] == 32
+        assert invoke(pkg, *args, "1")["status"] == "err"
+
+
 def layout_imports(work):
     layout = "pub type Cell = bytes<u16be>\n"
     provider = package(work, "formats", layout)
@@ -170,4 +189,4 @@ namespace lane
 
 
 if __name__ == "__main__":
-    run(sibling_files, layout_imports, layout_peer, callable_peer, layout_origins, public_imports)
+    run(sibling_files, indexed_sibling, layout_imports, layout_peer, callable_peer, layout_origins, public_imports)

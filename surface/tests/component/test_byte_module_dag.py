@@ -124,14 +124,16 @@ pub fn echo(value:word):word => value
 pub fn head(a:bytes):word => word(a[0])
 ''')
         root = self.write('client.vive', 'pub import "leaf.vive" (head)\n')
-        with self.assertRaisesRegex(RuntimeError, 'byte_equal'):
+        with self.assertRaisesRegex(Diagnostic, 'byte_equal') as missing:
             request('check', path=root)
+        self.assertEqual(missing.exception.code, 'S_IMPORT')
+        self.assertEqual(missing.exception.token.source, str(leaf.resolve()))
         fields = dict(path=root, providerFiles=['std.byte_order'])
         self.assertEqual(request('run', **fields, entry='head', inputs=['hex:42'])['observation']['result'], 66)
         with self.assertRaisesRegex(Diagnostic, 'byte_equal'):
             request('signature', **fields, entry='byte_equal')
         leaf.write_text(leaf.read_text().replace('byte_equal', 'byte_compare_prefix'))
-        with self.assertRaisesRegex(RuntimeError, 'byte_compare_prefix'):
+        with self.assertRaisesRegex(Diagnostic, 'byte_compare_prefix'):
             request('check', **fields)
 
     def test_independent_provider_bindings_and_the_sdk_share_order(self):

@@ -31,8 +31,9 @@ def interfaceTarget? (groups : Source.Protocols) (name : String) : Option String
 structure FileScope where
   paths : Source.ImportPaths
   packageTypes : Std.HashMap String (List Source.Line)
-  qualifiers : Std.HashMap String String := {}
-  names : Std.HashMap String String := {}
+  qualifiers : Source.Symbols := {}
+  names : Source.Symbols := {}
+  tables : Source.Symbols := {}
   symbolPrefix : String := ""
 
 structure Implementation where
@@ -60,7 +61,7 @@ structure Callables where
   instances : Std.HashMap Nat Source.FileExports := {}
   bodySites : Array RowOrigin := #[]
   workerFormals : Std.HashMap String (String × Nat) := {}
-  bindings : Std.HashSet String := {}
+  bindings : Std.HashMap String Source.Line := {}
   fileScope : Option FileScope := none
   inherent? : Option (String → String → Option String) := none
   hidden : Std.HashMap String Source.Line := {}
@@ -431,14 +432,15 @@ def withLocals (s declarations : Callables) :=
 
 def toList (s : Callables) : List (String × Callable) :=
   let shared := s.fileScope.elim s.shared.keys (·.names.keys)
-  let names := Std.HashSet.ofList (s.own.keys ++ s.peerCalls.keys ++ shared ++ s.bindings.toList)
+  let names := Std.HashSet.ofList (s.own.keys ++ s.peerCalls.keys ++ shared ++ s.bindings.keys)
   names.toList.filterMap fun n => (s.find? n).map (n,·)
 
 /-- Map the locations in a file's declarations after macro expansion. -/
 def mapOrigins (s : Callables) (e : Expansion) :=
   let own := s.own.map fun _ c =>
     {c with origin := e.locate c.origin, instance? := (e.site? c.origin.number).bind (·.instance?)}
-  {s with own,hidden := s.hidden.map fun _ line => e.locate line}
+  let locate := fun (_ : String) line => e.locate line
+  {s with own,hidden := s.hidden.map locate,bindings := s.bindings.map locate}
 
 end Callables
 

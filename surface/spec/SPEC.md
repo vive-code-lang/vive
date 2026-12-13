@@ -873,10 +873,21 @@ The protocol imports `std.channel`, `std.publication` and
 To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
-requires a public definition when the program is linked. For example, the
+requires one public worker. Re-exports of that same worker count once.
+For example, the
 [shared AAC coupling pass](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
+
+A procedure parameter cannot replace a different procedure or a value
+type in the same file. If `import prices (price as get)` conflicts
+with `import proc get`, rename the selection or remove the parameter
+to call the selected worker.
+
+When a procedure parameter or a sibling procedure has the same name as
+a visible numeric table, `rate[i]` indexes the table and takes the error
+exit for an out-of-range index. A call such as `rate(edit amount)?`
+selects the procedure.
 
 An import selection applies to type constructors, code families, named
 tables and procedures throughout the file. A type parameter shadows the

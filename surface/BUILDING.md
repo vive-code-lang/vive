@@ -30,6 +30,9 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 
 For a selectable procedure, declare `import proc adjust` in the client.
 Pass `--core-library FILE` to select a file that publishes `adjust`.
+The client must see just one public implementation of that name.
+If the import conflicts with a local procedure, value type or selection,
+rename it or remove `import proc adjust` to use the existing declaration.
 Callable exports and generated callers import that provider and the original
 client. Keep both files available at the emitted relative paths.
 [Provider and relocation example](tests/component/test_named_exports.py)

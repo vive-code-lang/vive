@@ -292,7 +292,14 @@ end
         provider.write("pub fn min(a b:word) -> out:word\n  return a\n")
     observed = subprocess.check_output([BIN / "vive", "run", app, "choose", "1"])
     assert json.loads(observed) == {"status": "ok", "result": 15}
+    app.write_text("import bridge (get)\nimport proc get\n"
+                   "pub fn amount(i:word):word\n  c := get(i)?\n  return c.a\n")
+    run_native_and_reference(work, app, "amount", [(1, 3)])
+    (work / "probe.vive").write_text("import proc get\nfn get(i:word):word => 13\n")
     for row, error in [
+        ("import bridge, high (make as get)\nimport proc get", "client.vive:2:1: S_IMPORT: 'import proc get' conflicts"),
+        ("import bridge\nimport proc get\ntype get = word", "'import proc get' conflicts"),
+        ("import probe\npub fn get(i:word):word => 29", "probe.vive:1:1: S_IMPORT: 'import proc get' conflicts"),
         ("import bridge (make)", "does not export 'make'"),
         ("import low (secret)", "does not export 'secret'"),
         ("import low, high as low", "duplicate import qualifier 'low'"),

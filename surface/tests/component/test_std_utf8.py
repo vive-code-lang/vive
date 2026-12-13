@@ -25,7 +25,7 @@ pub fn width(n:word):u.Step => Step(n)?
         self.assertEqual(call['observation']['result'], 3)
 
     def test_binding_needs_a_provider_and_stays_private(self):
-        with self.assertRaisesRegex(RuntimeError, 'no public provider'):
+        with self.assertRaisesRegex(Diagnostic, 'no public provider'):
             request('check', path=SOURCE)
         with self.assertRaisesRegex(Diagnostic, 'utf8_validate'):
             request('signature', path=CLIENT, entry='utf8_validate')

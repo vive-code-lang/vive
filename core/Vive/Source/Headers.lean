@@ -257,8 +257,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   let slice := r.slice
   let starts := RowHead.begins slice
   if starts ["import","proc"] then
-    let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
-    return {s with calls.bindings := s.calls.bindings.insert name}
+    let line := ctx.line r
+    let ["import","proc",name] := line.words | line.problem "expected import proc NAME"
+    return {s with calls.bindings := s.calls.bindings.insert name line}
   if isNamespace slice then
     let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
     let group := Frame.GroupBoundary.at ctx.sites r.number

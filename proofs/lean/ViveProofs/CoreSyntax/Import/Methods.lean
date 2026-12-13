@@ -2,6 +2,7 @@
 import Vive.Analysis.Associations.Map
 import Vive.Source.FileNames
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Interface
 import ViveProofs.CoreSyntax.Layouts.Order
 
@@ -9,9 +10,22 @@ import ViveProofs.CoreSyntax.Layouts.Order
     inherent methods or on additional implementations. -/
 namespace ViveProofs.CoreSyntax.Import.Methods
 open Vive
-open Surface.Frame (Callables ModuleSite TypeNames interfaceTarget? qualifiedMember?)
+open Surface.Frame (Callables Codes FileScope TableKind ModuleSite TypeNames interfaceTarget? qualifiedMember?)
 open Source (FileNames)
 open Source.Targets (name bound)
+
+/-- A lexical scalar-table read keeps its own worker identity even when
+    the same spelling also names a procedure. -/
+theorem indexed_worker {s : Callables} {root : Surface.Token} {key : String} {kind : TableKind}
+    (codes : Codes) (known : String → Option TableKind) (ns : FileScope)
+    (caller : s.scopeAt? root.toSite = none) (ordinary : root.isColumn = false)
+    (scope : s.fileScope = some ns) (value : known root.text = some kind)
+    (symbol : ns.tables[root.text]? = some key) :
+    s.indexedTable? codes known root none false =
+      .ok (some {target := {root with text := bound key},kind}) := by
+  simp [Callables.indexedTable?, Codes.indexedTable?, caller, ordinary, scope, symbol, value,
+    pure, Except.pure, bind, Except.bind]
+  rfl
 
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
     (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :
