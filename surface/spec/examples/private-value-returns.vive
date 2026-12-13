@@ -4,10 +4,7 @@ pub domain Digit = 0..=9
 record Pair left right:Digit derive copy forget
 
 fn pair(a b:Digit) => Pair(a, b)
-fn choose(p:Pair):Result<Digit,Digit>
-  if p.right == 0
-    return Result.Err<Digit,Digit>(p.left)
-  return Result.Ok<Digit,Digit>(p.right)
+fn choose(p:Pair) => if p.right == 0 then Result.Err<Digit,Digit>(p.left) else Result.Ok<Digit,Digit>(p.right)
 
 pub fn select(a b:Digit):Result<Digit,Digit> => choose(pair(a, b)?)?
 pub fn digit(a b:Digit):Digit

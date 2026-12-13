@@ -40,7 +40,10 @@ def reader(lake="lake"):
 
 def positional_calls(source, calls, *, counts=False):
     """Prepare a reader and its stdin, one procedure and its arguments per line."""
-    lines = (json.dumps([name, *map(str, args)]) for name, args in calls)
+    def spelling(arg):
+        return str(arg).lower() if isinstance(arg, bool) else str(arg)
+
+    lines = (json.dumps([name, *map(spelling, args)]) for name, args in calls)
     return [*reader(), "counts" if counts else "calls", source], "".join(line + "\n" for line in lines).encode()
 
 

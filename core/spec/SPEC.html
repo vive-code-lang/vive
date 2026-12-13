@@ -173,7 +173,8 @@ entry-item = formal | frame-ref | capability ;
 signature-list = &quot;-&quot; | entry-item, { entry-item } ;
 exit-item = NAME, [ &quot;:&quot;, TYPE ] | frame-ref | capability ;
 exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ &quot;val&quot; | &quot;read&quot; | &quot;edit&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
+typed-slot-group = [ &quot;val&quot; | &quot;read&quot; | &quot;edit&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ]
+                 | ( frame-ref | capability ), [ &quot;,&quot; ] ;
 procedure = ( raw-header | ROLE-HEADER, &quot;=&quot;, &quot;core&quot;, [ &quot;(&quot;, NAME, &quot;)&quot; ] ), NL, { line }, &quot;end&quot;, NL ;
 raw-header = [ &quot;pub&quot;, [ &quot;policy&quot; ] ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
              ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
@@ -1171,7 +1172,11 @@ argument.</p>
   attach its type as in <code>edit:word</code>.</li>
 <li>With <code>in</code>, each annotation applies to one slot. <code>in x y:word</code>
   starts <code>x</code> vacant and <code>y</code> live. <code>(x y:word)</code> starts both live.
-  Use <code>in</code> for untyped places, frame references and protocol grants.</li>
+  Use <code>in</code> for bare vacant places. Either form can include a frame
+  state or grant between complete groups. In
+  <a href="examples/typed-grants.vive"><code>(edit n:word, @tx, %Message.empty)</code></a>,
+  the frame starts vacant. The sending worker fills it and returns
+  the updated number, the grant and the filled frame on both exits.</li>
 <li>Both spellings use the same <code>ok</code> and <code>err</code> clauses. The storage
   grammar uses <code>GROUPED-SLOTS</code> for the sequence of typed groups in
   parentheses. <a href="examples/borrowed-fields.vive">Two byte-order results</a></li>
@@ -1337,6 +1342,15 @@ bytes to a word. <code>type.align dst T</code> assigns its alignment in bytes.
 The checker resolves aliases in the declaration's module and computes
 the constant again for each concrete type argument. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.</p>
+<p>The numeric queries use the same <code>dst T</code> operands and produce a word.
+For a fixed-width integer or float, <code>type.bit_width</code> gives the bit
+count, <code>type.bit_mask</code> sets all bits of that width and <code>type.msb_mask</code>
+sets only the highest bit. A widthless nominal interval admits none
+of these queries. <code>type.is_signed</code> gives 1 for a signed integer
+representation and 0 for an unsigned one. For an IEEE float,
+<code>type.fraction_bits</code> and <code>type.exponent_bits</code> give the two field
+lengths and <code>type.exponent_bias</code> gives the bias. The lexical type
+determines the requirement even in a procedure with no inputs.</p>
 <p>For <code>type.all_bits_valid dst T</code>, <code>T</code> must have a C object representation.
 The word is 1 if every bit pattern of every scalar field is valid and
 0 otherwise. Arrays use their element type. Products include all
@@ -1520,7 +1534,9 @@ storage-request = &quot;copy&quot;, place, storage-bank-operand, place, storage-
                 | &quot;restore&quot;, place, place
                 | &quot;views&quot;, place, view-program
                 | ( &quot;channel.send&quot; | &quot;channel.recv&quot; | &quot;channel.try-send&quot; | &quot;channel.try-recv&quot; ), place
-                | ( &quot;type.size&quot; | &quot;type.align&quot; | &quot;type.all_bits_valid&quot; ), place, TYPE-ARG ;
+                | ( &quot;type.size&quot; | &quot;type.align&quot; | &quot;type.all_bits_valid&quot;
+                  | &quot;type.bit_width&quot; | &quot;type.bit_mask&quot; | &quot;type.msb_mask&quot; | &quot;type.is_signed&quot;
+                  | &quot;type.fraction_bits&quot; | &quot;type.exponent_bits&quot; | &quot;type.exponent_bias&quot; ), place, TYPE-ARG ;
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ &quot;pub&quot; ], &quot;method&quot;, storage-header ;
 storage-binding = &quot;bind&quot;, GENERIC-NAME, GENERIC-NAME, NL ;
@@ -2134,6 +2150,11 @@ types preserve the defining provider’s public inherent methods. A packed
 template MUST retain the bindings of its defining file, including private
 nested templates. These bindings grant no additional names to the caller.
 <a href="../../surface/spec/SPEC.html#s-module-023">Surface module lookup</a></p>
+<p>A <a href="../design/packages.md">package provider</a> replaces a file in the module
+that lists it. The selected file keeps that module's interface or source
+role. Relative imports and native grant origins use the selected file.
+Two entries in the manifest's source and interface lists MUST NOT select
+the same physical file.</p>
 <p>A package can set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. <a href="../design/packages.md#pin-a-public-promise">Package contracts</a> cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.</p>
 <p>The <code>requires</code> list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A requirement that depends on selecting a particular body applies only under that condition. <a href="../../proofs/lean/ViveProofs/Packages/Promises/Integer.lean">Preservation proof</a></p>
 <p>Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. <a href="../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean">Final record catalogue</a></p>
@@ -3562,8 +3583,9 @@ neither receives that short typedef.</p>
 uses <code>vv_snapshot_X</code>. An owner uses <code>vv_owned_X</code>, <code>vv_read_X</code> and
 <code>vv_loan_X</code> with the corresponding borrow and loan functions. All
 spellings of one type share a carrier, destructor and lifetime.
-A method table can name a reader or loan even when the header has
-no constructor for that type. C++20 also exposes <code>vv_buf_X</code> for a
+A method table can name a reader, loan or owner even when the header has
+no constructor for that type. A method that takes it by value publishes
+<code>vv_take_X</code> for the transfer. C++20 also exposes <code>vv_buf_X</code> for a
 buffer of opaque residents published as <code>X</code>.</p>
 <p>An included dependency provider header resolves C product and interface names
 within its own package. The preprocessor substitutes the canonical
