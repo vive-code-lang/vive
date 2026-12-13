@@ -23,7 +23,7 @@ theorem input_scope (src : Vive.Core.check raw = .ok p) (keep : sourceGraph? p a
     simp only [reusableBody,Bool.and_eq_true,List.isEmpty_iff] at ready
     exact ready.1.1.1.1
   refine ⟨fun q mem leaf => made.concrete_body (old q mem).1 leaf (mono q mem),
-    fun q mem _ => made.unlinked (old q mem).1,?_,fun q mem => produced_store made (old q mem).1⟩
+    fun q mem _ => made.unlinked (old q mem).1,?_,fun q mem => produced_store made (old q mem).1,mono⟩
   intro q mem leaf
   simpa [CodeShape,body,Option.isSome_iff_ne_none.mp leaf] using shape src keep q mem
 

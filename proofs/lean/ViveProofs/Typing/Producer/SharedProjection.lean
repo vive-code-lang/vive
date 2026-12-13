@@ -34,7 +34,7 @@ def Available (p : Checked) := ∀ plan key, key ∈ sharedInputs p plan →
 private theorem holding {o : Admission.Origin} (made : o.Produces input mode excluded p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w))
     (member : q ∈ p.procs) (mono : concrete q) : ScalarWorker q := by
-  refine ⟨fun leaf => made.concrete_body member leaf mono,links _ member,?_,produced_store made member⟩
+  refine ⟨fun leaf => made.concrete_body member leaf mono,links _ member,?_,produced_store made member,mono⟩
   intro leaf
   simpa [CodeShape,body,Option.isSome_iff_ne_none.mp leaf] using produced_code made member
 

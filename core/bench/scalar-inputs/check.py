@@ -88,6 +88,22 @@ with tempfile.TemporaryDirectory() as scratch:
     subprocess.run([executable], check=True)
 
     path = temp / "writes.vive"
+    numeric = """proc sum<T:float> in x:T y:T out?:T ok = out err =
+  fp.add out x y
+  return ok
+end
+pub fn twice_bits(raw:word):word
+  x := f32.from_bits(raw)?
+  y := sum(x,x)?
+  return y.bits
+"""
+    path.write_text(numeric)
+    answer = invoke("reference", path, "twice_bits", str(0x3f800000))
+    assert json.loads(answer.stdout) == dict(status="ok", result=0x40000000), answer.stderr
+    path.write_text(numeric.replace("fp.add", "fp.neg x x\n  fp.add"))
+    rejected = invoke("export", path, "twice_bits", "vive_test")
+    assert rejected.returncode == 1 and "'sum.x' may write back" in rejected.stderr, rejected.stderr
+
     source = SOURCE.read_text()
     consumed = source.replace("table weights u8\n  2 4 8",
                               "proc weights(arg:word) ok - err =\n  drop arg\n  return ok\nend")

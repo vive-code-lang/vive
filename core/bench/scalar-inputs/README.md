@@ -1,6 +1,6 @@
 # Scalar inputs at a call
 
-A call may pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
+A call may pass an integer literal to a read-only word parameter. It may pass the same live scalar to several read-only parameters, including `T:integer` or `T:float` parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
 
 A helper can lend a read-only word to another procedure. The private worker receives the word by address when it or a callee takes a shared reference to that slot. A literal or repeated argument can supply temporary storage. [Forwarded address](../../tests/unit/LoopInputs.lean) · [Logical calls](../../tests/integration/source_forms/logical_calls/arguments.py)
 

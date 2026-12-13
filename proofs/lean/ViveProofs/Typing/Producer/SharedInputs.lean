@@ -43,7 +43,7 @@ theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode exclud
 
 theorem produced_scalar_scope {o : Admission.Origin} (ok : o.Produces input mode excluded p) (mono : Monomorphic p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : ScalarScope p := by
-  refine ⟨fun q mem leaf => ok.concrete_body mem leaf (mono q mem),links,?_,fun _ h => produced_store ok h⟩
+  refine ⟨fun q mem leaf => ok.concrete_body mem leaf (mono q mem),links,?_,fun _ h => produced_store ok h,mono⟩
   intro q mem leaf
   have size := produced_code ok mem
   simpa [CodeShape,body,Option.isSome_iff_ne_none.mp leaf] using size

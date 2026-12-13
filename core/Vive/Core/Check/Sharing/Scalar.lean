@@ -16,15 +16,17 @@ structure ScalarScope (p : Checked) : Prop where
   linked : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)
   leaves : ∀ q ∈ p.procs, q.decl.nativeLeaf.isSome → q.code.isEmpty
   stores : ∀ q ∈ p.procs, ScalarStores q
+  closed : ∀ q ∈ p.procs, q.decl.params = []
 
 structure ScalarWorker (q : CheckedProc) : Prop where
   methods : q.decl.nativeLeaf = none → q.decl.isMethod = false
   linked : ∀ w, q.decl.nativeLeaf ≠ some (.linked w)
   leaves : q.decl.nativeLeaf.isSome → q.code.isEmpty
   stores : ScalarStores q
+  closed : q.decl.params = []
 
 theorem ScalarScope.worker (h : ScalarScope p) (m : q ∈ p.procs) : ScalarWorker q :=
-  ⟨h.methods _ m,h.linked _ m,h.leaves _ m,h.stores _ m⟩
+  ⟨h.methods _ m,h.linked _ m,h.leaves _ m,h.stores _ m,h.closed _ m⟩
 
 private theorem no_view {ty : Ty} (scalar : ty.isScalar) : ty.isView = false := by
   cases ty <;> first | rfl | contradiction
@@ -53,6 +55,7 @@ private theorem eligible_slot (scope_ : ScalarWorker q)
   have leaf : q.decl.nativeLeaf = none := by cases eq : q.decl.nativeLeaf <;> simp_all
   simp only [scope_.methods leaf,Bool.false_eq_true,↓reduceIte] at input
   cases hit : q.decl.args[i]? <;> simp only [hit,Option.any,Bool.and_eq_true] at input <;> try contradiction
+  simp only [scalarType,scope_.closed,List.any_nil,Bool.or_false] at input
   refine ⟨_,rfl,input.2,?_⟩
   simp only [ProviderKeeps,leaf]
   exact .inr ⟨input.1,.inl input.2⟩

@@ -1,6 +1,7 @@
 import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
 import Vive.Core.TypeGrowth.Calls
+import Vive.Core.ScalarInputs.Forwarding
 
 /-! Admit concrete method calls and reject unbounded specialization. -/
 namespace Vive.Core
@@ -17,10 +18,19 @@ def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findPro
     copy is preserved. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
   let captured := p.procs.any (·.decl.callbackLoans)
+  -- Numeric templates can prove reads through the original call graph.
+  -- Shared actuals and storage can acquire new obligations at an instance.
+  let scalarGraph := deferredIndex fun _ => p.procs.all fun q =>
+    q.decl.params.isEmpty || (q.decl.slots.all (fun s => ScalarInputs.scalarType q.decl s.ty) &&
+      q.code.all fun ins => match ins with
+        | .step (.call _ _ args _) .. => allDistinct args
+        | _ => true)
+  let reader := ScalarInputs.Forwarding.indexed p
   p.procs.any fun q =>
     !q.decl.params.isEmpty && (captured || !q.decl.valueInputs.isEmpty ||
       let args := q.decl.args.toArray
-      q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s => s.ty matches .var _)
+      q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s =>
+        (s.ty matches .var _) && (!scalarGraph.get || !ScalarInputs.preserves p q i reader))
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical

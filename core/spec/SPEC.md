@@ -1641,6 +1641,12 @@ Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64
 
 A typed call may pass such a word literal to a live, certified read-only `word` parameter. A live scalar slot may fill multiple parameters when every receiving position is certified read-only. This applies alongside byte-window arguments and introduces no floating literal or implicit conversion. Outputs, owners, spans and typed references keep their existing rules.
 
+A formal of type `T` with bound `integer` or `float` has scalar
+storage at every permitted type. The checker can certify that a
+generic body preserves such a formal, including reads forwarded
+to other procedures. A call that repeats a scalar still requires
+that certificate for every receiving position.
+
 For example, `call quotient value value out ?` reads `value` twice and writes the distinct `out` slot. `call quotient 0xffffffffffffffff value out ?` initializes a private word at entry. All occurrences of the same literal share that private word. Branches to the original first label skip its initialization. The result and refusal edges keep the callee's declared behavior. [Executable examples](../bench/scalar-inputs/inputs.vive)
 
 The checker inspects the resolved Vive callee and every formal reached by forwarding a selected scalar. Joined dispatch chooses whether the workers start. It preserves every caller slot at that step. The checker follows both worker calls separately, so a worker that writes a selected scalar prevents that position from qualifying as read-only. Each receiving formal in an ordinary Vive body must be a live scalar. Every checked instruction must preserve its value and occupancy on both ordinary returns; a selected formal cannot occupy a byte-window descriptor position. Mutually recursive helpers may qualify when the complete reached set satisfies these conditions. Moving, dropping or writing the selected scalar, including a write that restores its initial value, prevents certification.

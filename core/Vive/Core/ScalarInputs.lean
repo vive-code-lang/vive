@@ -111,7 +111,7 @@ private theorem collect_eq (lt : i < size) (xs : List Instr) (start : Std.HashSe
 
 private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (q : CheckedProc) (args : Array Slot) (share : Thunk Bool) (writes : Option (Std.HashSet Nat)) (i : Nat) :=
-  (writes.any (!·.contains i) && args[i]?.any fun a => a.live && a.ty.isScalar) ||
+  (writes.any (!·.contains i) && args[i]?.any fun a => a.live && scalarType q.decl a.ty) ||
     requested ctx cache share.get q i
 
 @[simp] private theorem requestedInput_eq (cache : Requests p) q share i :
