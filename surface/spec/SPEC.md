@@ -1416,7 +1416,9 @@ override takes precedence. `T(..0)` supplies explicit zeros.
 An imported declaration preserves its defaults, including when the
 provider was emitted as Core text. Constructor defaults and explicit
 `derive zero` initializers remain independent. Deriving an empty value
-leaves existing procedure names available.
+leaves existing procedure names available. The generated constructor may
+be used through the type's zero initializer only. It adds no procedure
+name to the lexical scope of the defining file or its callers.
 
 In a `record` or `resource`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or
