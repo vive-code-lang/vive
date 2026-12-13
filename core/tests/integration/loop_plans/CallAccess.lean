@@ -18,7 +18,7 @@ private def run (g : Checked) (p : CheckedProc) (args : Slots) (data : Array UIn
   return (ok,mem.regions[0]!.data)
 
 private def planar : IO Unit := do
-  let g ← Vive.Compiler.load "tests/fixtures/media/planar.vive"
+  let g ← Vive.Compiler.load "tests/fixtures/media/planar_color.vive"
   let effects := EffectPlan.build g (InputPlan.analyze g)
   let write ← IO.ofExcept (g.procedure "sws_rgb_write")
   let pixel ← IO.ofExcept (g.procedure "sws_yuv_rgb")
@@ -77,17 +77,17 @@ private def mjpeg : IO Unit := do
     check (summary.outputs[0]!.constant? == some result) "lost the original basis value"
 
 private def negative : IO Unit := do
-  let g ← IO.ofExcept (Vive.Compiler.fromSource "proc guarded in dst:mutbytes x:word mode:word ok = err =
+  let g ← IO.ofExcept (Vive.Compiler.fromSource "pub proc guarded in dst:mutbytes x:word mode:word ok = err =
   bytes.store dst 1 x ?
   eq mode 0 ?
   return ok
 end
-proc increment in dst:mutbytes x:word ok = err =
+pub proc increment in dst:mutbytes x:word ok = err =
   add x x 1
   bytes.store dst 0 x ?
   return ok
 end
-proc copy_pixel in src:bytes dst:mutbytes off:word ok = err =
+pub proc copy_pixel in src:bytes dst:mutbytes off:word ok = err =
   locals pixel:word
   bytes.load pixel src off ?
   bytes.store dst off pixel ?
@@ -116,21 +116,21 @@ end")
 
 private def siblingReturns : IO Unit := do
   let graph ← IO.ofExcept (Vive.Compiler.fromSource r#"
-private fn reversed(edit hi lo:mutbytes) -> low:mutbytes@lo, high:mutbytes@hi
+fn reversed(edit hi lo:mutbytes) -> low:mutbytes@lo, high:mutbytes@hi
   using on fail high = edit hi[..]
   low = edit lo[..]
-fn parts(cut:word,edit src:mutbytes) -> start finish:mutbytes
+pub fn parts(cut:word,edit src:mutbytes) -> start finish:mutbytes
   if cut > src.len fail
   rest := src.len - cut
   return reversed(edit src[cut,rest], edit src[0,cut])?
-private fn read(a b:bytes) -> one:bytes@a, two:bytes@b
+fn read(a b:bytes) -> one:bytes@a, two:bytes@b
   using on fail one = a[..]
   two = b[..]
-fn maybe(src:bytes, cut overlap:word) -> first last:bytes
-  if overlap
+pub fn maybe(src:bytes, cut overlap:word) -> first last:bytes
+  if overlap != 0
     return read(src[0,cut], src[0,cut])?
   return read(src[0,cut], src[cut,cut])?
-fn redraw(edit data:mutbytes, n:word)
+pub fn redraw(edit data:mutbytes, n:word)
   for round in ..2
     width := n + round
     a tail := parts(width, edit data)?
@@ -138,9 +138,9 @@ fn redraw(edit data:mutbytes, n:word)
     for i in ..width
       a[i] = 17 +% round
       b[i] = 34 +% round
-fn rebound(src:bytes, n overlap:word) -> left right:bytes
+pub fn rebound(src:bytes, n overlap:word) -> left right:bytes
   left right = read(src[0,n], src[n,n])?
-  if overlap
+  if overlap != 0
     drop right
     using on fail left
     right = src[0,n]
