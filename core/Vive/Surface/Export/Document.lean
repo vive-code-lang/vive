@@ -58,8 +58,7 @@ private def writeWords (result? : Option String) (words : List String) (text : S
     tail.foldl (fun out w => out.push ' ' ++ renderWord result? w) (text ++ renderWord result? head)
 
 private def importLabel (path : String) :=
-  if path.endsWith ".vive" then (Lean.Json.str path).compress
-  else if Vive.Std.Library.all.any (·.name == path) then "std." ++ path
+  if Vive.Std.Library.all.any (·.name == path) then "std." ++ path
   else PathLiteral.render path
 
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
