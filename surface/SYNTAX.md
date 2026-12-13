@@ -1823,7 +1823,9 @@ as a word, widen it first with `word(changed) << 12`.
 
 ### Choose a code family for one procedure
 
-When a procedure repeatedly tests and returns the same codes, name
+Declare `pub codes Event = Start Resume` to share the family with
+another file. Without `pub` it is local. When a procedure repeatedly
+tests and returns the same codes, name
 their family once on the first line of the body.
 
 ```vive
@@ -2261,7 +2263,7 @@ For example, the [string library](../core/std/utf8_search.vive) uses
 the same two directions for a single split and for split iterators.
 
 ```vive
-static table Utf8Splits
+pub static table Utf8Splits
   split 0, rsplit 1
 ```
 

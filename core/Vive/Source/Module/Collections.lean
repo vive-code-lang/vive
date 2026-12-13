@@ -30,7 +30,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : Strin
       let .ok d := Headers.indentedProduct file text r.number none | return state
       return (state.1.includeVariant d.header r.qualify,state.2)
     unless kind == "codes" do return state
-    let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩ | return state
+    let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩ | return state
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
@@ -89,7 +89,7 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
     let rows := declared.groups
     let names := if declared.generates then [Collection.generated] else rows.toList.filterMap fun row =>
       if !projectedCollection row.slice then none
-      else (lineTokens row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
+      else (catalogWords row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
   (literal,Thunk.mk fun _ => files.projectionIndex (files.importedFamilies available · templates published) external literal pending)
@@ -139,7 +139,7 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
   let mut index : DeclarationIndex := {}
   for (input,rows) in providers do
     let mut groups := rows
-    if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any (families.contains ∘ r.qualify)) then
+    if rows.any (fun r => staticCodes r.slice && (catalogWords r.slice)[2]?.any (families.contains ∘ r.qualify)) then
       if let some e := input.expansion? then groups := Headers.groups e.source
     index := index.add input.file (files.earlyProvider input.file groups families.contains)
   let mut result := {}

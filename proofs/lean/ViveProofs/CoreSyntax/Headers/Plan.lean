@@ -22,10 +22,11 @@ theorem ignored_iff (configured : (ctx : Context).hidden = Vive.Source.Comments.
     ignored ctx r ↔ r.slice.front.isWhitespace ∨ r.slice.front = '#' ∨ Comments.Masked text r.number := by
   simp [ignored,configured,Comments.hidden_iff,or_assoc]
 
-def codeHead (r : Row) := Vive.Source.RowHead.begins r.slice ["codes"]
+def codeHead (r : Row) := Vive.Source.codesHead r.slice
 
-theorem codeHead_iff (src : File.Authored text r) : codeHead r ↔ Prefix.Phrase r.slice.toString.toList ["codes"] :=
-  Prefix.row_iff src
+theorem codeHead_iff (src : File.Authored text r) : codeHead r ↔
+    Prefix.Phrase r.slice.toString.toList ["codes"] ∨ Prefix.Phrase r.slice.toString.toList ["pub","codes"] := by
+  simp [codeHead,Vive.Source.codesHead,Prefix.row_iff src]
 
 def boundary (text : String) (r : Row) := (File.findBy indentStep r.after 0 (remaining text r.after)).1
 
@@ -58,8 +59,10 @@ theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
   · split <;> rfl
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
-  ∃ d, CodeForm text r.after (ctx.line r) stop d ∧
-    ctx.codes s {d with header := Vive.Source.LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := s.columnTypes.annotate d.body} = .ok (t,ds)
+  ∃ d, CodeForm text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩ stop d ∧
+    ctx.codes s {d with
+      exported := Vive.Source.RowHead.begins r.slice ["pub"]
+      body := s.columnTypes.annotate d.body} = .ok (t,ds)
 
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = boundary text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
