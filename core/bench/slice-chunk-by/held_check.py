@@ -1,7 +1,6 @@
 """Run the shared mandatory-resource fixture with a chunk_by client."""
 import argparse
 import importlib.util
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -16,13 +15,12 @@ spec.loader.exec_module(receiver)
 def run(work):
     base = (shared / "held.vive").read_text()
     before, rest = base.split("# Keep the first predicate reference", 1)
-    _, after = rest.split("proc held_split ", 1)
-    before = before.replace("../../std/slice_split_predicate.vive",
-                            os.path.relpath(here.parents[1] / "std/slice_chunk_by.vive", work))
-    before = before.replace("../../std/owned_vector.vive",
-                            os.path.relpath(here.parents[1] / "std/owned_vector.vive", work))
+    imports = (here / "trace.vive").read_text().partition("\n\n")[0]
+    before = "\n".join(imports if line.startswith("import std.slice_split_predicate ") else line
+                       for line in before.splitlines())
+    caller = rest[rest.index("pub proc held_split("):]
     source = work / "held.vive"
-    source.write_text(before + (here / "held.vive.in").read_text() + "\nproc held_split " + after)
+    source.write_text("\n".join((before, (here / "held.vive.in").read_text(), caller)))
     receiver.check(source, work)
 
 

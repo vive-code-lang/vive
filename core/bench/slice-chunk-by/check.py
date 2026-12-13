@@ -47,7 +47,7 @@ def events(n, mode, schedule):
 
 
 def check_rejections(out):
-    lib = os.path.relpath(CORE / "std/slice_chunk_by.vive", out)
+    imports = SRC.read_text().partition("\n\n")[0]
     cases = {
         "crossed": ("different view", """proc bad in a:slice<word> b:slice<word> p:GroupProbe<word>@a yes:word ok = err =
   locals s:GroupScan<word>@b
@@ -65,7 +65,7 @@ fail:
     }
     for name, (message, body) in cases.items():
         source = out / (name + ".vive")
-        source.write_text(f"import {lib}\n{body}\nend\n")
+        source.write_text(f"{imports}\n{body}\nend\n")
         result = sp.run([BIN/"vive", "check", source], capture_output=True, text=True)
         assert result.returncode == 1 and message in result.stderr, result.stderr
     return len(cases)

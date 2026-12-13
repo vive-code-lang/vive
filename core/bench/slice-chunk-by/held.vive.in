@@ -1,5 +1,5 @@
 # Keep the first borrowed resident and output across a subsequent reverse group.
-private proc retained in data:slice<Duty> h:word ok = err =
+proc retained in data:slice<Duty> h:word ok = err =
   locals it:ChunkGroups<Duty>@data scan:GroupScan<Duty>@data probe:GroupProbe<Duty>@data held:ref<Duty> left:ref<Duty> right:ref<Duty> a:slice<Duty> b:slice<Duty> answer:word
   call slice_chunk_by<Duty> data it else failed
   call slice_chunk_by_next<Duty> data it scan else bad_it
