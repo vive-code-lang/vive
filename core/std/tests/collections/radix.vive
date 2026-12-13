@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.radix_rows (InsertSorted, InsertionSort, SortBy, Radix, StableRadixFields, StableRadixRows, StableRadixSort)
-import std.vector_filled (vector_filled)
-import std.partition_point (LowerBoundBy, UpperBoundBy, partition_next)
+import std.radix_rows (InsertSorted, InsertionSort, SortBy, StableRadixFields, StableRadixRows, StableRadixSort)
+import std.partition_point (LowerBoundBy, UpperBoundBy)
 places: word
 
 # Sort the IDs without moving their keys. Each key occurs six times.

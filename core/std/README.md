@@ -523,7 +523,6 @@ run from least to most significant.
 
 ```vive
 import std.radix_rows (StableRadixRows)
-import std.vector_filled (vector_filled)
 signature edit: readings:mutview<Reading>
 instantiate StableRadixRows sort_readings readings [timestamp station_id]
 ```
@@ -533,8 +532,7 @@ order from its integer type, including its signedness. List the fields
 from least to most significant. Pass an editable view to the generated sorter.
 
 ```vive
-import std.radix_rows (StableRadixFields, Radix)
-import std.vector_filled (vector_filled)
+import std.radix_rows (StableRadixFields)
 instantiate StableRadixFields sort_readings Reading [time station]
 ```
 
