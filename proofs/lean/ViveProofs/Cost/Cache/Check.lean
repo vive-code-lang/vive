@@ -49,7 +49,8 @@ private theorem checked_bound {b : BoundBodies} (h : Authentic (b.batch env) b.l
   rintro ⟨workers,rows⟩ ⟨qs,other⟩ eq
   obtain ⟨rfl,same⟩ := Prod.mk.inj eq
   change rows.map report = other.map report at same
-  simp only [pure,Except.pure,Except.map,mark,Option.isSome_some,same]
+  simp only [pure,Except.pure,Except.map,mark,same]
+  rfl
 
 theorem common {x : Result α} {f g : α → Result β} {see : β → γ}
     (same : ∀ a, x = .ok a → (f a).map see = (g a).map see) :
