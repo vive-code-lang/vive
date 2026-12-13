@@ -9,9 +9,6 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
 
-def wholeInterval? (name next : Token) : Option Core.IntRep :=
-  if next.text == "." then none else Intrinsic.integer? name.text
-
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="
   if let some bounds := wholeInterval? (← peek) (← peekAt 1) then

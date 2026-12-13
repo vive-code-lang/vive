@@ -17,15 +17,17 @@ def Parser.declaredInteger : Parse Int := do
   let some value := integerLimit? bounds key.text | syntaxError key "expected min or max"
   return value
 
+def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
+  if next.text == "." then none else Intrinsic.integer? name.text
+
 /-- Normalize endpoints as exact integers before choosing their carrier. -/
 def Parser.domainWords : Parse (List String) := do
   expect "domain"
   let name ← identifier
   expect "="
-  if (← peekAt 1).text != "." then
-    if let some rep := Intrinsic.integer? (← peek).text then
-      discard take
-      return ["domain",name.text,"=",rep.spelling]
+  if let some rep := wholeInterval? (← peek) (← peekAt 1) then
+    discard take
+    return ["domain",name.text,"=",rep.spelling]
   let first ← declaredInteger
   let dots ← peek
   let last ← if dots.text == ".." || dots.text == "..=" then do

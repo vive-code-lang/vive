@@ -1,18 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Number
-import Vive.Surface.Declarations.Headers
-import Vive.Surface.Types
+import Vive.Surface.Frame.Nominal
+import ViveProofs.CoreSyntax.Types.Intervals.Types
+import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 import ViveProofs.Surface.Intrinsic
 import ViveProofs.Parser.Syntax
 
-/-! S0 domains denote a closed interval of the chosen signed or unsigned
-word. Give both endpoints, a single value or a full integer interval. -/
+/-! The declaration reader selects a fixed integer or computes the last
+    included endpoint exactly. Admission then checks the name and storage
+    bounds before binding a nominal slot type. -/
 namespace ViveProofs.Parser.Declarations
 
-open Vive.Surface (Token Cursor DeclValue number integerLimit? NumericMember)
-open Vive.Surface.Parser (signedNumber declaredInteger wholeInterval? parseDomain)
+open Vive.Surface (Token Cursor number integerLimit? NumericMember)
+open Vive.Surface.Parser (signedNumber declaredInteger wholeInterval? domainWords)
 open Vive.Surface.Intrinsic (integer?)
-open Vive.Core (IntDomain IntRep)
+open Vive.Core (IntDomain IntRep IntType)
 open Grammar.Lexer (Digit Numeral)
 open Grammar (Rule Rules Supplies)
 open Grammar.Lexical (Integer)
@@ -20,11 +22,12 @@ open Grammar.Rule (literal ref)
 local infixr:60 " ⋅ " => Rule.seq
 
 private def signShape := Rule.optional (literal "-") ⋅ Rule.token "INT"
-private def intervalShape := ref "declaration-integer" ⋅ Rule.optional (literal ".." ⋅ ref "declaration-integer")
+private def intervalShape :=
+  ref "declaration-integer" ⋅ Rule.optional (Rule.alt (literal "..") (literal "..=") ⋅ ref "declaration-integer")
 private def namedShape := Rule.alt (literal "word") (ref "integer-type")
 private def valueShape := Rule.alt (ref "signed-integer")
   (namedShape ⋅ literal "." ⋅ Rule.alt (literal "min") (literal "max"))
-private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape ⋅ literal ";"
+private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
 
 private def integerShapes : Rules :=
@@ -65,9 +68,6 @@ theorem Signed.span (h : Signed s n t) : Span s t := by
   | plain => exact .advance
   | negative => exact Span.advance.trans .advance
 
-/-- An ordered interval fits a 64-bit carrier. -/
-def Fits (lo hi : Int) := lo ≤ hi ∧ ((-(2^63) ≤ lo ∧ hi < 2^63) ∨ (0 ≤ lo ∧ hi < 2^64))
-
 inductive NamedBounds : String → IntRep → Prop
   | word : NamedBounds "word" IntDomain.word.rep
   | fixed (r : IntRep) : NamedBounds r.spelling r
@@ -82,36 +82,6 @@ private theorem named_iff : integer? name = some d ↔ NamedBounds name d := by
     cases h with
     | word => exact .inl ⟨rfl,rfl⟩
     | fixed => exact .inr rfl
-
-open Vive.Surface (TypeEnv)
-
-private theorem unoccupied {e : TypeEnv} (free : e.declared n = false) : e.domains[n]? = none := by
-  simp [TypeEnv.declared,Std.HashMap.contains_eq_isSome_getElem?] at free
-  exact Std.HashMap.getElem?_eq_none free.1.1.1
-
-theorem fixed_domain (e : TypeEnv) (r : IntRep) (free : e.declared r.spelling = false) :
-    e.asType r.spelling = .named r.spelling ∧
-      e.domain (.named r.spelling) = some (.integer r) := by
-  have hit := ViveProofs.Surface.Intrinsic.width_lookup r free
-  simp [TypeEnv.asType,TypeEnv.domain,unoccupied free,hit,Vive.Surface.Intrinsic.Binding.type]
-
-theorem word_domain (e : TypeEnv) (free : e.declared "word" = false) :
-    e.asType "word" = .named (if e.declared "Word" then "word" else "Word") ∧
-    e.domain (e.asType "word") = some (.integer IntDomain.word.rep) := by
-  cases upper : e.declared "Word" <;>
-    simp [TypeEnv.asType,TypeEnv.domain,unoccupied,upper,free,Vive.Surface.Intrinsic.lookup?,
-      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type]
-
-/-- A width after `domain Name =` and the same unshadowed value type
-    denote the same interval. The declared domain keeps its own name. -/
-theorem NamedBounds.resolves (h : NamedBounds name r) (e : TypeEnv) (free : e.declared name = false) :
-    e.domain (e.asType name) = some (.integer r) := by
-  cases h with
-  | word => exact (word_domain e free).2
-  | fixed =>
-    obtain ⟨name,bounds⟩ := fixed_domain e r free
-    rw [name]
-    exact bounds
 
 private theorem numeral_start (h : Numeral chars) : Digit false (chars.headD ' ') := by
   cases h with
@@ -227,85 +197,147 @@ private theorem DeclaredInteger.syntax (h : DeclaredInteger s n t) (forms : Supp
     · exact (Syntax.literal key).left
     · exact (Syntax.literal key).right
 
-inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
-  | bounds (eq : (token s).text = "=") (low : DeclaredInteger (advance s) lo mid)
-      (range_ : (token mid).text = "..") (high : DeclaredInteger (advance mid) hi last)
-      (semi : (token last).text = ";") (fits : Fits lo hi) :
-      Domain s (.domain lo hi) (advance last)
-  | single (eq : (token s).text = "=") (low : DeclaredInteger (advance s) n last)
-      (semi : (token last).text = ";") (fits : Fits n n) :
-      Domain s (.domain n n) (advance last)
-  | named (eq : (token s).text = "=") (name : NamedBounds (token (advance s)).text bounds)
-      (semi : (token (advance (advance s))).text = ";") :
-      Domain s (.domain bounds.lower bounds.upper) (advance (advance (advance s)))
+private abbrev upperEnd (dots : Cursor) (bound : Int) :=
+  if (token dots).text = ".." then bound - 1 else bound
 
-theorem Domain.fits (h : Domain s (.domain lo hi) t) : Fits lo hi := by
-  cases h with
-  | bounds _ _ _ _ _ fits => exact fits
-  | single _ _ _ fits => exact fits
-  | @named bounds _ found =>
-    generalize (token (advance s)).text = text at found
-    cases found with
-    | word => unfold Fits; decide +kernel
-    | fixed =>
-      rcases bounds with ⟨sign,width⟩
-      cases sign <;> cases width <;> unfold Fits <;> decide +kernel
+inductive DomainSpec (s : Cursor) (name : String) : List String → IntType → Cursor → Prop
+  | integer (fixed : NamedBounds (token s).text rep) (next : (token (advance s)).text ≠ ".") :
+      DomainSpec s name [rep.spelling] (.fixed name rep) (advance s)
+  | single (value : DeclaredInteger s n t) (end_ : (token t).text ≠ ".." ∧ (token t).text ≠ "..=") :
+      DomainSpec s name [toString n,"..=",toString n] (.interval name n n) t
+  | interval (low : DeclaredInteger s lo u) (dots : (token u).text = ".." ∨ (token u).text = "..=")
+      (high : DeclaredInteger (advance u) hi t) :
+      DomainSpec s name [toString lo,"..=",toString (upperEnd u hi)] (.interval name lo (upperEnd u hi)) t
 
-theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by
-  simp only [parseDomain, reads_bind, reads_expect, reads_peek, reads_peekAt, and_assoc, exists_and_left, exists_eq_left']
-  cases lookup : wholeInterval? (token (advance s)) (token (advance s) 1) with
-  | some bounds =>
+def Domain (s : Cursor) (words : List String) (t : Cursor) :=
+  (token s).text = "domain" ∧ Named (advance s) (token (advance s)).text ∧
+  (token (advance (advance s))).text = "=" ∧
+  ∃ spec ty, DomainSpec (advance (advance (advance s))) (token (advance s)).text spec ty t ∧
+    words = "domain" :: (token (advance s)).text :: "=" :: spec
+
+theorem domain_iff : Reads domainWords s words t ↔ Domain s words t := by
+  unfold domainWords Domain
+  simp only [reads_bind,reads_expect,reads_identifier,reads_peek,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
+  generalize advance (advance (advance s)) = u
+  cases lookup : wholeInterval? (token u) (token u 1) with
+  | some rep =>
     simp [and_assoc]
+    intro _ _ _
     constructor
-    · rintro ⟨eq,semi,rfl,rfl⟩
-      exact .named eq (whole_iff.mp lookup).2 semi
-    · intro h
-      cases h with
-      | bounds _ low | single _ low => rw [low.explicit] at lookup; contradiction
-      | named eq found semi =>
-        rw [whole_iff.mpr ⟨by simp [semi],found⟩] at lookup
-        cases lookup
-        exact ⟨eq,semi,rfl,rfl⟩
+    · rintro ⟨rfl,rfl⟩
+      obtain ⟨next,fixed⟩ := whole_iff.mp lookup
+      exact ⟨_,⟨_,.integer fixed next⟩,rfl⟩
+    · rintro ⟨_,⟨_,spec⟩,rfl⟩
+      cases spec with
+      | integer fixed next =>
+        cases Option.some.inj (lookup.symm.trans (whole_iff.mpr ⟨next,fixed⟩))
+        exact ⟨rfl,rfl⟩
+      | single low | interval low => rw [low.explicit] at lookup; contradiction
   | none =>
-    simp only [reads_bind, reads_expect, declared_iff, reads_ite, reads_error,
-      reads_pure, and_assoc, exists_and_left, exists_eq_left']
-    simp [and_assoc, exists_and_left]
+    simp [reads_ite,declared_iff,and_assoc,exists_and_left]
+    intro _ _ _
     constructor
-    · rintro ⟨eq,lo,mid,low,end_ | more⟩
-      · obtain ⟨_,semi,signed,unsigned,rfl,rfl⟩ := end_
-        exact .single eq low semi (by unfold Fits; omega)
-      · obtain ⟨dots,hi,last,high,semi,ordered,signed,unsigned,rfl,rfl⟩ := more
-        exact .bounds eq low dots high semi (by unfold Fits; omega)
-    · intro h
-      cases h with
-      | named _ found semi => rw [whole_iff.mpr ⟨by simp [semi],found⟩] at lookup; contradiction
-      | bounds eq lo range_ hi semi fits =>
-        unfold Fits at fits
-        refine ⟨eq,_,_,lo,.inr ⟨range_,_,_,hi,semi,fits.1,?_,?_,rfl,rfl⟩⟩ <;> omega
-      | single eq lo semi fits =>
-        unfold Fits at fits
-        refine ⟨eq,_,_,lo,.inl ⟨by rw [semi]; decide,semi,?_,?_,rfl,rfl⟩⟩ <;> omega
+    · rintro ⟨lo,mid,low,more | single⟩
+      · obtain ⟨dots,hi,high,rfl⟩ := more
+        exact ⟨_,⟨_,.interval low dots high⟩,rfl⟩
+      · obtain ⟨open_,closed,rfl,rfl⟩ := single
+        exact ⟨_,⟨_,.single low ⟨open_,closed⟩⟩,rfl⟩
+    · rintro ⟨_,⟨_,spec⟩,rfl⟩
+      cases spec with
+      | integer fixed next => rw [whole_iff.mpr ⟨next,fixed⟩] at lookup; contradiction
+      | single low end_ => exact ⟨_,_,low,.inr ⟨end_.1,end_.2,rfl,rfl⟩⟩
+      | interval low dots high => exact ⟨_,_,low,.inl ⟨dots,_,high,rfl⟩⟩
 
-theorem Domain.span (d : Domain s value t) : Span s t := by
-  cases d with
-  | bounds _ lo _ hi =>
-    exact (((Span.advance.trans lo.span).trans .advance).trans hi.span).trans .advance
-  | single _ lo => exact (Span.advance.trans lo.span).trans .advance
-  | named => exact (Span.advance.trans .advance).trans .advance
-
-theorem Domain.syntax (h : Domain (advance (advance s)) d t) (forms : Supplies g domainShapes)
-    (keyword : (token s).text = "domain") (name : Vive.Surface.validName (token (advance s)).text) :
+theorem Domain.syntax (h : Domain s words t) (plain : PlainNames s) (forms : Supplies g domainShapes) :
     Syntax g (ref "domain-decl") s t := by
+  obtain ⟨kw,id,eq,_,_,spec,_⟩ := h
   apply Syntax.grant (r := domainShape) (ok := forms _ _ (by simp [domainShapes]))
-  refine (Syntax.literal keyword).seq ((Syntax.ident name).seq ?_)
+  refine (Syntax.literal kw).seq ((Syntax.ident (plain.advance _ id)).seq ((Syntax.literal eq).seq ?_))
+  cases spec with
+  | integer fixed => exact (fixed.syntax forms).right
+  | single low => exact ((low.syntax forms).seq Syntax.absent).left
+  | interval low dots high =>
+    rcases dots with open_ | closed
+    · exact ((low.syntax forms).seq ((Syntax.literal open_).left.seq (high.syntax forms)).present).left
+    · exact ((low.syntax forms).seq ((Syntax.literal closed).right.seq (high.syntax forms)).present).left
+
+theorem declared_fixed (n : String) (r : IntRep) :
+    IntType.declared n [r.spelling] = .ok (.fixed n r) := by
+  have known := (Arithmetic.intRep_name_iff r.spelling r).mpr rfl
+  simp [IntType.declared,known]; rfl
+
+theorem declared_interval (n : String) (lo hi : Int) (ty : IntType) :
+    IntType.declared n [toString lo,"..=",toString hi] = .ok ty ↔
+      Arithmetic.Representable (IntType.interval n lo hi).storage ∧ ty = .interval n lo hi := by
+  have exactValue (x : Int) := Text.decimalInt_iff.mpr (CoreSyntax.Types.Rendering.signed_rendered x)
+  simp only [IntType.declared,exactValue,pure_bind,Arithmetic.Representable,IntType.storage,
+    Bool.and_eq_true,decide_eq_true_eq]
+  split
+  · constructor
+    · intro bad; cases bad
+    · rintro ⟨⟨_,ordered,_⟩,_⟩; omega
+  · split
+    · rename_i fits
+      constructor
+      · intro ok; cases ok; exact ⟨⟨fits.1,by omega,fits.2⟩,rfl⟩
+      · rintro ⟨_,rfl⟩; rfl
+    · rename_i bad
+      constructor
+      · intro ok; cases ok
+      · rintro ⟨⟨low,_,high⟩,_⟩; exact (bad ⟨low,high⟩).elim
+
+/-- Every successful read keeps the declared name and the exact selected
+    representation or bounds. Only representable intervals reach the slot. -/
+theorem DomainSpec.declared (h : DomainSpec s name spec ty t) :
+    IntType.declared name spec = .ok r ↔ Arithmetic.Representable ty.storage ∧ r = ty := by
   cases h with
-  | bounds eq lo dots hi semi =>
-    have interval := (lo.syntax forms).seq ((Syntax.literal dots).seq (hi.syntax forms)).present
-    exact (Syntax.literal eq).seq (interval.left.seq (Syntax.literal semi))
-  | single eq lo semi =>
-    have interval : Syntax g intervalShape _ _ := (lo.syntax forms).seq Syntax.absent
-    exact (Syntax.literal eq).seq (interval.left.seq (Syntax.literal semi))
-  | named eq named semi =>
-    exact (Syntax.literal eq).seq ((named.syntax forms).right.seq (Syntax.literal semi))
+  | integer fixed =>
+    rename_i rep _
+    have fits : Arithmetic.Representable (IntType.fixed name rep).storage :=
+      CoreSyntax.Types.Intervals.full rep
+    simp only [declared_fixed, Except.ok.injEq, fits, true_and, eq_comm]
+  | single | interval => exact declared_interval ..
+
+theorem DomainSpec.alias (h : DomainSpec s name spec ty t) :
+    Vive.Core.parseAlias loc ("domain" :: name :: "=" :: spec) = .ok a ↔
+      Vive.Identifier.valid name true ∧ !Vive.Core.reservedTypeName name ∧
+      Arithmetic.Representable ty.storage ∧ a = ⟨name,[],.concrete (.integer ty),loc⟩ := by
+  unfold Vive.Core.parseAlias
+  by_cases valid : Vive.Identifier.valid name true
+  · by_cases reserved : Vive.Core.reservedTypeName name
+    · simp [Vive.SourceSlots.identifier,valid,reserved,bind,Except.bind]
+    simp [except_bind_ok_iff,Vive.SourceSlots.identifier,valid,reserved,
+      h.declared,pure,Except.pure,and_assoc,exists_and_left]
+    exact fun _ => eq_comm
+  · simp [Vive.SourceSlots.identifier,valid]
+    split <;> simp [bind,Except.bind]
+
+def Normalized (h : Vive.Source.Line) (words : List String) (d : Vive.Source.Declaration) :=
+  let path := h.file.getD "<source>"
+  ∃ tokens cooked t,
+    Vive.Surface.lexFrame path (" ".intercalate words) h.number = .ok tokens ∧
+    Domain {path,tokens} cooked t ∧ (token t).text = "<eof>" ∧
+    d = {header := {h with content := .text cooked}}
+
+theorem normalization_iff (h : Vive.Source.Line) (match_ : Vive.Source.recordModifiers source = (a,b,"domain" :: n :: rest)) :
+    Vive.Surface.Frame.Nominal.declaration h source = .ok d ↔ Normalized h source d := by
+  unfold Vive.Surface.Frame.Nominal.declaration
+  simp only [match_,beq_self_eq_true,↓reduceIte]
+  unfold Normalized
+  constructor
+  · intro read
+    obtain ⟨tokens,lexed,read⟩ := Vive.Core.Result.bind_ok read
+    obtain ⟨⟨words,t⟩,parsed,read⟩ := Vive.Core.Result.bind_ok read
+    simp [finish_iff,seqLeft_eq_bind,domain_iff,and_assoc,exists_and_left] at parsed
+    obtain ⟨_,stop,spec,eof,rfl,rfl⟩ := parsed
+    exact ⟨tokens,_,stop,lexed,spec,eof,(Except.ok.inj read).symm⟩
+  · rintro ⟨tokens,cooked,t,lexed,read,eof,rfl⟩
+    have parsed : Vive.Surface.Pass.finish (domainWords <* Vive.Surface.expect "<eof>")
+        {path := h.file.getD "<source>",tokens} = .ok (cooked,advance t) := by
+      simp [finish_iff,seqLeft_eq_bind,domain_iff,and_assoc,exists_and_left]
+      exact ⟨cooked,t,read,eof,rfl,rfl⟩
+    rw [lexed]
+    simp only [bind,Except.bind,parsed]
+    rfl
 
 end ViveProofs.Parser.Declarations
