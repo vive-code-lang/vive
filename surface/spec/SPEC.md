@@ -4525,7 +4525,7 @@ operations and require no additional Core instruction or native grant.
 - [std.be](../../core/std/be.vive) and [std.le](../../core/std/le.vive)
   share a nominal `Width` of 1 through 8 bytes. `read(input, width)`
   returns an unsigned word or refuses a short view.
-  `write(edit output, width, value)` checks the length first, then the value.
+  `write(output, width, value)` checks the length first, then the value.
   It refuses with `Short` or `Overflow` and leaves the bytes unchanged.
   Success writes exactly the selected width, including zero padding, and
   returns that width. Supply a subview for an offset.

@@ -21,8 +21,8 @@ python3 surface/tests/stdlib/bytes/runtime.py /tmp/vive-bytes
 ```
 
 Choose a fresh output directory. The [runner](runtime.py) checks
-[16 frozen cases](CASES.json) through the source and a relocated
-bundle. Reference reports the resulting bytes. Native C at `-O0`
+[16 frozen cases](CASES.json) and five unaligned windows through the source
+and a relocated bundle. Reference reports the resulting bytes. Native C at `-O0`
 and `-O3` also checks the surrounding canaries and output slots.
 The observations go in `report.json`.
 

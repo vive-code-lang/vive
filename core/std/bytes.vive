@@ -2,11 +2,17 @@
 pub import std.byte_order (byte_compare as compare, byte_equal as equal)
 pub import std.byte_ranges (byte_fill as fill)
 
-pub fn reverse(edit data:mutbytes):word
+pub fn reverse(data:mutbytes):word
   size := data.len
-  for i in ..(size / 2)
-    j := size - 1 - i
-    saved := data[i]
-    data[i] = data[j]
-    data[j] = saved
+  low := 0
+  high := size
+  # Opposite byte orders reverse each word. Both loads precede the stores,
+  # so overlapping middle words write the same reflected bytes.
+  static for width left right in [8 u64le u64be, 1 u8 u8]
+    while low + max(width, 2) <= high
+      high -= width
+      saved := data.{left}[@low]
+      data.{left}[@low] = data.{right}[@high]
+      data.{right}[@high] = saved
+      low += width
   return size

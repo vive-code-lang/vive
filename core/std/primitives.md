@@ -138,7 +138,7 @@ Lend a window of `src` to stop the read before the end of the source.
 The [export proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
 covers padding, refusal and both public calling conventions.
 
-For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(edit dst, offset, value)?`. The 32-bit procedures take the same arguments. Only `dst` is editable. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)?` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
+For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(dst, offset, value)?`. The 32-bit procedures take the same arguments. The mutable view permits stores and retains its descriptor. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)?` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
 
 If you keep a bit offset `pos`, use `bits_read(src, edit pos, width)?` for most significant bit first or `bits_read_le(src, edit pos, width)?` for least significant bit first. Both can read up to 64 bits from an unaligned offset. A zero-width read returns zero even at the end of the view. A refused read leaves `pos` unchanged.
 

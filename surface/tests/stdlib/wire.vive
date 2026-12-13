@@ -10,7 +10,7 @@ static for order in [big little]
 
   pub fn write_{order}(edit output:mutbytes, count value:word) -> tag:word payload:word
     width := Width(count)?
-    match try order.write(edit output, width, value)
+    match try order.write(output, width, value)
       ok(used) => return 0, word(used)
       err(reason) =>
         match reason

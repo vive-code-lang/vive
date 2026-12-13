@@ -25,7 +25,7 @@ Only `Width` is available by its short name here. `wire` selects the other publi
 | Import | Operations |
 |---|---|
 | [`std.be`](be.vive), [`std.le`](le.vive) | Read or write a field at the start of a byte view. Both use the same [`Width` and `WriteError`](byte_width.vive). |
-| [`std.bytes`](bytes.vive) | `reverse(edit data)` returns the size. `fill(data, first, count, value)` writes one checked range. `compare(a, b)` returns 0, 1 or 2 for less, equal or greater. |
+| [`std.bytes`](bytes.vive) | `reverse(data)` returns the size. `fill(data, first, count, value)` writes one checked range. `compare(a, b)` returns 0, 1 or 2 for less, equal or greater. |
 | [`std.bit_writer`](bit_writer.vive), [`std.bit_copy`](bit_copy.vive), [`std.bit_packer`](bit_packer.vive) | [Write bit fields](primitives.md#write-bit-fields) most significant bit first or pack little-endian words. |
 | [`std.words`](words.vive) | `total(data)`, `count(data, key)` and `find(data, key)` scan an unsorted span. Total refuses on overflow. Find returns `Some(index)` for the first match or `None`. |
 | [`std.search`](search.vive) | On a readonly sorted span, `lower_bound` and `upper_bound` delimit the equal keys. `binary_search` returns the insertion index on refusal. |

@@ -37,6 +37,6 @@ pub fn write(edit output:mutbytes, value:word):Width
     output[0] = u8.from_bits(240 + (delta >> 8))
     output[1] = u8.from_bits(delta)
   else
-    be.write(edit output[1..n], be.Width(n - 1)?, value)?
+    be.write(output[1..n], be.Width(n - 1)?, value)?
     output[0] = u8.from_bits(246 + n)
   return count

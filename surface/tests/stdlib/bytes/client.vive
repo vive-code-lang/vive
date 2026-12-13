@@ -9,4 +9,4 @@ pub fn window_fill(edit data:mutbytes, first last value:word):word
   return fill(edit data[first..last], value)?
 
 pub fn window_reverse(edit data:mutbytes, first last:word):word
-  return reverse(edit data[first..last])?
+  return reverse(data[first..last])?

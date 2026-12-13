@@ -87,7 +87,7 @@ n:word := 0
 using rotate:Transform<word> := fn
   n = n +% 1
   return (item ^ (key +% n)) & 255
-transform_bytes(edit rotate, edit data)?
+transform_bytes(edit rotate, data)?
 count = rotate.n
 ```
 

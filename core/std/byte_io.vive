@@ -6,7 +6,7 @@ places src:bytes dst:mutbytes
 static for width in [16 32]
   pub fn read_le{width} src offset -> value => src.u{width}le[@offset]
   pub fn read_u{width}_order src offset big -> value => src.u{width}(big)[@offset]
-  pub fn write_le{width} edit dst, offset value
+  pub fn write_le{width} dst offset value
     dst.u{width}le[@offset] = value
 
 pub fn write_u32_order dst offset big value

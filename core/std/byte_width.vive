@@ -14,7 +14,7 @@ static for order big in [be true, le false]
       value |= word(input[at]) << (8 * i)
     return value
 
-  pub fn write_{order}(edit output:mutbytes, width:Width, value:word) -> used:Width ! error:WriteError
+  pub fn write_{order}(output:mutbytes, width:Width, value:word) -> used:Width ! error:WriteError
     on fail fail WriteError.Short()
     n := word(width)
     guard n <= output.len

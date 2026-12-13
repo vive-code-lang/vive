@@ -4,6 +4,6 @@
 pub interface Transform<Item>
   fn apply(edit self:Self, item:Item) -> value:Item
 
-pub fn transform_bytes<F>(edit policy:F, edit data:mutbytes)
+pub fn transform_bytes<F>(edit policy:F, data:mutbytes)
   for i in 0..data.len
     data[i] = Transform.apply(edit policy, data[i])?
