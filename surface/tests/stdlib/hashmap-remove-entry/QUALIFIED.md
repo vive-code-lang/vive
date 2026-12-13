@@ -1,7 +1,12 @@
 # Checked hashmap entry procedures
 
+The [typed client](application.vive) replays these histories with `std.map`.
+See the [map controls](../hashmap/README.md) for commands.
+
+## Draft qualification
+
 Six independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and keeps one
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-remove-entry/application.vive). The client is mode-dispatched and keeps one
 owned map per mode: mode 0 removes a displaced wrapped-chain resident through
 remove_entry and checks the returned stored pair plus the surviving peer;
 mode 1 refuses a missing key with the map, its residents and capacity
@@ -60,7 +65,7 @@ core IR of `hm_word_home` (`mulHi` over `mask + 1`); the Reference and both
 call-mode exports admit and match every frozen row, historical and new, at
 the working revision with nine histories.
 
-The [placement probe](placement.vive) observes the actual production
+The [placement probe](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-remove-entry/placement.vive) observes the actual production
 provider's slots and cached-hash homes in a scratch copy of its declaring
 module. The added regression ties its inputs to the published entry,
 upsert and [wrapped membership](../hashmap-membership/FIBONACCI-CASES.json)

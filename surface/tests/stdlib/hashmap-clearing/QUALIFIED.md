@@ -1,7 +1,12 @@
 # Checked word-map clearing
 
+The [typed client](application.vive) replays these histories with `std.map`.
+See the [map controls](../hashmap/README.md) for commands.
+
+## Draft qualification
+
 Five independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and keeps one
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-clearing/application.vive). The client is mode-dispatched and keeps one
 owned map per mode: mode 0 clears a small table and reinserts into the
 retained backing; mode 1 clears after a growth rehash and shows the larger
 capacity is retained across the drain and reused; mode 2 clears an already

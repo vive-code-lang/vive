@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Appended to the provider to observe the occupied slots and their home buckets.
-fn surface_export(take first second third:word) -> key7 home7 key0 home0 key1 home1:word
+pub fn placement(take first second third:word) -> key7 home7 key0 home0 key1 home1:word
   let table:HashMap<word,word>
-  if !try map_init(table 6) then fault()
+  if !try invoke map_init table 6 then fault()
+  let item:word
   static for k v in [first 10, second 40, third 50]
     item = v
-    if !try map_insert(table k item inserted) then fault()
+    if !try invoke map_insert_if_absent table k item inserted then fault()
   static for i in [7 0 1]
     if !try slots.borrow(bucket table.cells i) then fault()
     key{i} = bucket.key

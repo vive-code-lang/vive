@@ -1,166 +1,50 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module hashmap_membership_client;
-import std.hashmap as h;
+import std.map as h
+import "../hashmap/table.vive" (fill, put, visit)
 
-pub sum Report {
-  Complete(h.Count,h.Count,h.Count),
-  InitRefused,
-  Unexpected
-}
-
-// Mode 0: the membership lifecycle. A fresh map is empty, one upsert makes it
-// nonempty, contains separates present from absent on the same map, removal
-// restores the miss and the emptiness.
-lifecycle(edit map:h.Map,a:h.Key,b:h.Value,d:h.Key)->Report {
-  hits:h.Count:=0;
-  misses:h.Count:=0;
-  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
-  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if empty { return Unexpected(); } } }
-  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.remove(map,a) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
-  return Complete(hits,misses,1);
-}
-
-// Mode 1: keys 12 and 27 share home bucket 7, so 12 displaces into bucket 0
-// and both membership probes must still hit after the wrapped insertion.
-wrapped(edit map:h.Map,a:h.Key,b:h.Value,d:h.Key,e:h.Value)->Report {
-  hits:h.Count:=0;
-  misses:h.Count:=0;
-  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,9) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if empty { return Unexpected(); } } }
-  return Complete(hits,misses,0);
-}
-
-// Mode 2: a filled table answers membership without allocating; the probes
-// run at full live capacity and the absent key stays absent.
-filled(edit map:h.Map,a:h.Key,b:h.Value)->Report {
-  hits:h.Count:=0;
-  misses:h.Count:=0;
-  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.contains(map,a+3) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,a+6) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,a+7) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.len(map) {
-    Err(_) => { return Unexpected(); }
-    Ok(count) => {
-      if count!=6 { return Unexpected(); }
-      match h.capacity(map) {
-        Err(_) => { return Unexpected(); }
-        Ok(cap) => {
-          if cap!=6 { return Unexpected(); }
-          match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if empty { return Unexpected(); } } }
-          return Complete(hits,misses,0);
-        }
-      }
-    }
-  }
-}
-
-// Mode 3: full-word key and value boundaries stay ordinary members.
-boundaries(edit map:h.Map,a:h.Key,b:h.Value,d:h.Key,e:h.Value)->Report {
-  hits:h.Count:=0;
-  misses:h.Count:=0;
-  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,9) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if empty { return Unexpected(); } } }
-  return Complete(hits,misses,0);
-}
-
-// Mode 4: the seventh insert grows and rehashes, membership survives the
-// relocation, and removing a displaced mid-chain resident backshifts its
-// successor without stranding it.
-grown(edit map:h.Map,a:h.Key,b:h.Value)->Report {
-  hits:h.Count:=0;
-  misses:h.Count:=0;
-  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.upsert(map,a+7,b+7) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,a+3) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,a+7) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.remove(map,a+3) { Err(_) => { return Unexpected(); } Ok(removed) => { if removed!=b+3 { return Unexpected(); } } }
-  match h.contains(map,a+6) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
-  match h.contains(map,a+3) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
-  match h.len(map) {
-    Err(_) => { return Unexpected(); }
-    Ok(count) => {
-      if count!=6 { return Unexpected(); }
-      return Complete(hits,misses,0);
-    }
-  }
-}
-
-pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Value,d:h.Key,e:h.Value)->Report {
-  if mode==0 {
-    match h.init(6) {
-      Err(_) => { return InitRefused(); }
-      Ok(map) => {
-        report:=lifecycle(map,a,b,d);
-        gone:=h.release(map);
-        return report;
-      }
-    }
-  }
-  if mode==1 {
-    match h.init(6) {
-      Err(_) => { return InitRefused(); }
-      Ok(map) => {
-        report:=wrapped(map,a,b,d,e);
-        gone:=h.release(map);
-        return report;
-      }
-    }
-  }
-  if mode==2 {
-    match h.init(6) {
-      Err(_) => { return InitRefused(); }
-      Ok(map) => {
-        report:=filled(map,a,b);
-        gone:=h.release(map);
-        return report;
-      }
-    }
-  }
-  if mode==3 {
-    match h.init(6) {
-      Err(_) => { return InitRefused(); }
-      Ok(map) => {
-        report:=boundaries(map,a,b,d,e);
-        gone:=h.release(map);
-        return report;
-      }
-    }
-  }
-  if mode==4 {
-    match h.init(6) {
-      Err(_) => { return InitRefused(); }
-      Ok(map) => {
-        report:=grown(map,a,b);
-        gone:=h.release(map);
-        return report;
-      }
-    }
-  }
-  return Unexpected();
-}
+pub fn run(mode a b c d e:word) -> tag hits misses empty:word
+  if mode > 4
+    return 2, 0, 0, 0
+  on fail return 1, 0, 0, 0
+  using map := h.init<word,word>(6)?
+  on fail return 2, 0, 0, 0
+  found, absent := 0, 0
+  if mode == 0
+    guard h.is_empty(map)? == 1
+    visit(map,d,0,edit absent)?
+    put(edit map,a,b)?
+    guard h.is_empty(map)? == 0
+    visit(map,a,1,edit found)?
+    visit(map,d,0,edit absent)?
+    removed := h.remove(edit map,a)?
+    visit(map,a,0,edit absent)?
+    guard h.is_empty(map)? == 1
+    return 0, found, absent, 1
+  if mode == 1 || mode == 3
+    if mode == 1
+      put(edit map,d,e)?
+      put(edit map,a,b)?
+    else
+      put(edit map,a,b)?
+      put(edit map,d,e)?
+    visit(map,a,1,edit found)?
+    visit(map,d,1,edit found)?
+    visit(map,9,0,edit absent)?
+    guard h.is_empty(map)? == 0
+    return 0, found, absent, 0
+  fill(edit map,a,b)?
+  if mode == 2
+    visit(map,a+3,1,edit found)?
+    visit(map,a+6,1,edit found)?
+    visit(map,a+7,0,edit absent)?
+    guard h.len(map)? == 6 && h.capacity(map)? == 6 && h.is_empty(map)? == 0
+  else
+    put(edit map,a+7,b+7)?
+    visit(map,a+1,1,edit found)?
+    visit(map,a+3,1,edit found)?
+    visit(map,a+7,1,edit found)?
+    guard h.remove(edit map,a+3)? == b+3
+    visit(map,a+6,1,edit found)?
+    visit(map,a+3,0,edit absent)?
+    guard h.len(map)? == 6
+  return 0, found, absent, 0

@@ -325,4 +325,4 @@ archive, removes the provider sources, and links a C caller to its consumer.
 It checks that 0, 1, and 64 lookups of a prepared string have equal total
 allocation counts. It also exercises a numeric reader that narrows a word
 to a decimal digit and a Core reader that returns a field through a generic
-helper. [Source checks](../tests/integration/typed_modules/check.py) · [Package checks](../tests/integration/typed_modules/packages.py) · [Numeric reader](../tests/integration/typed_modules/reader.vive) · [Core reader](../tests/integration/typed_modules/places.vive)
+helper. [Word map histories](../../surface/tests/stdlib/hashmap/README.md) · [Source checks](../tests/integration/typed_modules/check.py) · [Package checks](../tests/integration/typed_modules/packages.py) · [Numeric reader](../tests/integration/typed_modules/reader.vive) · [Core reader](../tests/integration/typed_modules/places.vive)

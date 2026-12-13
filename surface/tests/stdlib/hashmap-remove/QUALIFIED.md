@@ -1,7 +1,12 @@
 # Copied word-map removal
 
+The [typed client](application.vive) replays these histories with `std.map`.
+See the [map controls](../hashmap/README.md) for commands.
+
+## Draft qualification
+
 Three independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). Word keys 12, 17, and 27 hash to the last
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-remove/application.vive). Word keys 12, 17, and 27 hash to the last
 bucket of the eight-bucket table, so the chain wraps. Removing its head
 keeps the surviving values reachable. The client reinserts the first key,
 removes a stored zero, and checks that a second removal misses. It also

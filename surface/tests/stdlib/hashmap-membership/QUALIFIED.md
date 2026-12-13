@@ -1,7 +1,12 @@
 # Checked word-map membership and emptiness
 
+The [typed client](application.vive) replays these histories with `std.map`.
+See the [map controls](../hashmap/README.md) for commands.
+
+## Draft qualification
+
 Six independent [histories](CASES.json) run through the ordinary public
-[Source client](application.vive). The client is mode-dispatched and keeps one
+[Source client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/hashmap-membership/application.vive). The client is mode-dispatched and keeps one
 owned map per mode: mode 0 walks the membership lifecycle from an empty map
 through an empty-map miss, a present hit, an absent miss, removal and restored
 emptiness; mode 1 checks both sides of a wrapped probe chain (keys 12 and 27
