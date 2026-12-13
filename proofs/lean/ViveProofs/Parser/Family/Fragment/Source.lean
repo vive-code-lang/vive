@@ -63,7 +63,7 @@ def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x :
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
   obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1
-  exact ⟨ts,raw,scan,⟨t,parsed,stop⟩,eq,Form.whole (Form.invocation schema (Form.input scan) parsed) stop⟩
+  exact ⟨ts,raw,scan,⟨t,parsed,stop⟩,eq,Form.whole (Form.invocation schema parsed) stop⟩
 
 def Authored (files : Files) (path text : String) (x : Hop) :=
   let d := x.use.family
