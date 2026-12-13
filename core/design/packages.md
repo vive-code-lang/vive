@@ -379,7 +379,9 @@ end
 Names such as `src` and `pos` belong to the implementation. Callers
 still use `input` and `index`. If a result borrows `input`, the
 implementation borrows `src` and the published result still names
-`input`. The shared declaration supplies the input modes, defaults,
+`input`. Write `@input` in the declaration. A name introduced only
+by the implementation, such as `@src`, is unknown there.
+The shared declaration supplies the input modes, defaults,
 results on each exit and required authority. A private shared function
 is visible to the other files of its module.
 The [implementation proof](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)

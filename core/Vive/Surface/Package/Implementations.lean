@@ -2,6 +2,7 @@
 import Vive.Source.Module.Files
 import Vive.Source.Rows.Indented
 import Vive.Source.Signature.Labels
+import Vive.Frontend.Header
 import Vive.Surface.Syntax.Lists
 
 /-! Bind implementations to ordinary function headers before reading their
@@ -56,6 +57,18 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
 
 abbrev SharedHeaders := Std.HashMap String Header
 
+/-- Resolve roots before an implementation can introduce a local name
+    that captures an undeclared lender. -/
+private def checkLenders (frame : Source.Signature) : Result Unit := do
+  let formals := frame.formals
+  let names := Thunk.mk fun _ => Std.HashSet.ofList (formals.map (·.name))
+  for f in formals do
+    let some ty := f.type | continue
+    unless ty.contains '@' do continue
+    let (_,some origin) ← Frontend.Header.annotation f.name ty | continue
+    for root in origin.roots do
+      unless names.get.contains root do throw s!"unknown borrow source '{root}'"
+
 /-- Keep type declarations in the source unit, but suppress body lowering
     for each function whose implementation is supplied in another file. -/
 def declarations (file src : String) (prepared : Source.FrameSource) : Result (SharedHeaders × Source.FrameSource) := do
@@ -72,6 +85,7 @@ def declarations (file src : String) (prepared : Source.FrameSource) : Result (S
       (lexFrame file body (row.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
     unless h.declaration.words.head? == some "proc" && proc.frame.logical.isSome && h.expression.isEmpty && empty do
       throw s!"{file}:{row.number}: a shared function declares its signature without a body"
+    (checkLenders proc.frame).mapError fun reason => s!"{file}:{row.number}: {reason}"
     contracts := contracts.insert n h
     interfaces := interfaces.insert row.number (row.number,⟨row.after.byte⟩,#[])
   return (contracts,{prepared with interfaces})

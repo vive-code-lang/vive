@@ -95,6 +95,14 @@ packets={path="../lib"}
     invoke(p, cache, 'check', error='missing implementation')
     manifest.write_text(original.replace('"policy.vive"', '"policy.vive", "policy-core.vive"'))
     invoke(p, cache, 'check', error="no unimplemented declaration for 'valid'")
+    manifest.write_text(original)
+    api, body = p/'interface.vive', p/'policy.vive'
+    api.write_text(api.read_text() + 'pub record Row n:word\npub fn lend(input:&Row) -> item:&word@input\n')
+    body.write_text(body.read_text() + 'implements lend(src)\n  return &src.n\n')
+    signature, = invoke(p, cache, 'signature', '--entry', 'packet.lend')['signatures']
+    assert signature['success'][0]['type'] == 'ref<word>@input'
+    api.write_text(api.read_text().replace('@input', '@src'))
+    invoke(p, cache, 'check', error="unknown borrow source 'src'")
 
 
 def two_versions(tmp):
