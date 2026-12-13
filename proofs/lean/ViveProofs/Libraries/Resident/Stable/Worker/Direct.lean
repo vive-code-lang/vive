@@ -13,10 +13,6 @@ variable {p : Checked} {q : CheckedProc} {w : Window} {pol : RunPolicy} {m : Mem
 private theorem immediate (ok : Completed w w.initial ys 0 w.n true) : Outcome w pol m ys true m :=
   ⟨ok,.direct,True.intro,rfl,by simp⟩
 
-private theorem reflection (xs : Sequence α) (n : Nat) : Mirror.reflected xs n = xs ∘ reflect 0 n := by
-  funext i
-  simp [Mirror.reflected,Mirror.index,reflect]
-
 include g valid in
 theorem direct (run_ : RunEnd.Span w 0 w.n w.n back) (s : Bank) :
     PC p pol q 5 m (one w w.n back s) (result w pol m) := by
@@ -31,7 +27,7 @@ theorem direct (run_ : RunEnd.Span w 0 w.n w.n back) (s : Bank) :
     intro ys current reversed
     have sorted := run_.chain
     rw [yes] at sorted
-    have post := backward current sorted (Mirror.edits reversed) (reversed.trans (reflection _ _))
+    have post := backward current sorted (Mirror.edits reversed) (reversed.trans (Mirror.reflection _ _))
     exact done (immediate post) (g.body.site 8) rfl
 
 include g valid in

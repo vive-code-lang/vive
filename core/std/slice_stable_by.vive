@@ -1,3 +1,4 @@
+import std.mutable_slice (slice_reverse_mut)
 import std.swap (Swap, swap)
 import std.slice_child_order (slice_order_code_at, slice_view_order_code_at)
 import std.stable_sort (IndexedMerge, IndexedPermute, IndexedPlan, vector_key_permutation, vector_key_run_direction)
@@ -28,14 +29,14 @@ namespace stable
       hi = mid
     return lo
 
-  fn reverse_run<T> edit child val first end
-    lo, hi := first, end
-    while lo < hi
-      hi -%= 1
-      guard lo < hi else done
-      slice.swap child lo hi ?
-      lo +%= 1
-    done:
+  fn reverse_run<T> edit child, first end
+    count := end -% first
+    if count < 2 return
+    if count <= 3
+      last := end -% 1
+      slice.swap child first last ?
+    else
+      slice_reverse_mut(edit child[first,count])?
 
   # Rotating two adjacent blocks preserves the order of members within either block.
   fn rotate_runs<T> edit child, first middle end

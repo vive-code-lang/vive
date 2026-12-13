@@ -36,6 +36,15 @@ theorem peel {xs : Sequence α} (wide : lo+1 < hi) : swap xs lo (hi-1) ∘ refle
   simp only [reflect,exchange]
   repeat' first | omega | split
 
+theorem edits (xs : Sequence α) (lo hi : Nat) : Edits lo hi xs (xs ∘ reflect lo hi) := by
+  by_cases short : hi ≤ lo+1
+  · rw [empty short]; exact .same
+  rw [← peel (xs := xs) (show lo+1 < hi by omega)]
+  exact .next ⟨by omega,by omega⟩ ⟨by omega,by omega⟩
+    ((edits (swap xs lo (hi-1)) (lo+1) (hi-1)).extend (by omega) (by omega))
+termination_by hi-lo
+decreasing_by omega
+
 theorem ordered (desc : NaturalRun.Chain ord xs true lo hi) : OrderedRange ord lo hi (xs ∘ reflect lo hi) := by
   intro i j h le g
   by_cases eq : i = j

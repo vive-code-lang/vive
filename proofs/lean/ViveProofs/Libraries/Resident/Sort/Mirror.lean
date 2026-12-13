@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer
 import ViveProofs.Libraries.IndexedSort.Keys.Slots
+import ViveProofs.Libraries.IndexedSort.Workers.Direction
 import ViveProofs.Libraries.Resident.Swap
-import ViveProofs.Libraries.IndexedSort.Workers.Reverse
+import ViveProofs.Libraries.Resident.Stable.Model.Reflect
 
 namespace ViveProofs.Libraries.Resident
 
@@ -14,31 +15,15 @@ def index (n i : Nat) := if i < n then n-1-i else i
 
 def reflected (xs : Sequence α) (n : Nat) : Sequence α := fun i => xs (index n i)
 
-private theorem expand (h : IndexedSort.Reverse.Progress xs ys n k) :
-    ∃ zs, Moves n ys zs ∧ ∀ i, i < n → zs i = xs (n-1-i) := by
-  by_cases next : k < n/2
-  · obtain ⟨zs,p,done⟩ := expand (h.step next)
-    exact ⟨zs,.next (by omega) (by omega) p,done⟩
-  · exact ⟨ys,.same,fun _ inside => h.finished (by omega) inside⟩
-termination_by n/2-k
-
-theorem moves (xs : Sequence α) (n : Nat) : Moves n xs (reflected xs n) := by
-  obtain ⟨zs,p,done⟩ := expand (IndexedSort.Reverse.Progress.begin (xs := xs) (n := n))
-  have mirror : reflected xs n = zs := by
-    funext i
-    by_cases inside : i < n
-    · simp [reflected,index,inside,done i inside]
-    · simp [reflected,index,inside,p.outside (i := i) (by omega)]
-  rwa [mirror]
-
-private theorem editsOfMoves (h : Moves n xs ys) : Edits 0 n xs ys := by
-  induction h with
-  | same => exact .same
-  | next x y _ ih => exact .next ⟨Nat.zero_le _,x⟩ ⟨Nat.zero_le _,y⟩ ih
+theorem reflection (xs : Sequence α) (n : Nat) : reflected xs n = xs ∘ Stable.reflect 0 n := by
+  funext i
+  simp [reflected,index,Stable.reflect]
 
 theorem edits (same : ys = reflected xs n) : Edits 0 n xs ys := by
-  rw [same]
-  exact editsOfMoves (moves xs n)
+  rw [same,reflection]
+  exact Stable.Reflect.edits xs 0 n
+
+theorem moves (xs : Sequence α) (n : Nat) : Moves n xs (reflected xs n) := (edits rfl).moves
 
 theorem sorted (down : Sorted o.flip xs n) : Sorted o (reflected xs n) n := by
   intro i j le high
@@ -64,25 +49,39 @@ private theorem prefix_ {xs : List α} (fits : start+n ≤ xs.length) (low : i <
   have size : (xs.take start).length = start := by simp; omega
   simp [fold,List.append_assoc,List.getElem?_append,size,low]
 
+theorem range (valid : Window.Valid w xs) (low : lo ≤ hi) (high : hi ≤ w.n) :
+    ∃ ys, IndexedBuffer.reverseRange xs (w.start+lo) (hi-lo) = some ys ∧ w.Valid ys ∧
+      w.read ys = w.read xs ∘ Stable.reflect lo hi := by
+  let ys := (fold xs.toList (w.start+lo) (hi-lo)).toArray
+  have fits : (w.start+lo)+(hi-lo) ≤ xs.size := by
+    have : w.start+w.n ≤ xs.size := valid.fits
+    omega
+  have ok : IndexedBuffer.reverseRange xs (w.start+lo) (hi-lo) = some ys := IndexedBuffer.reverseRange_ok fits
+  have earlier (i : Nat) (before : i < w.start+lo) : contents ys i = contents xs i := by
+    have same := prefix_ (xs := xs.toList) fits before
+    simpa [contents,ys] using congrArg (fun x => x.getD default) same
+  have order : w.read ys = w.read xs ∘ Stable.reflect lo hi := by
+    funext i
+    change contents ys (i+w.start) = contents xs (Stable.reflect lo hi i+w.start)
+    by_cases prev : i < lo
+    · rw [Stable.Reflect.outside (by unfold Within; omega)]
+      exact earlier _ (by omega)
+    have point := suffix (xs := xs.toList) fits (i-lo)
+    have shifted : index (hi-lo) (i-lo) + (w.start+lo) = Stable.reflect lo hi i+w.start := by
+      simp only [index,Stable.reflect]; repeat' first | omega | split
+    rw [shifted,show i-lo+(w.start+lo)=i+w.start by omega] at point
+    simpa [contents,ys] using congrArg (fun x => x.getD default) point
+  refine ⟨ys,ok,⟨(IndexedBuffer.reverseRange_perm ok).length_eq.trans valid.size,?_,?_⟩,order⟩
+  · intro i before
+    rw [earlier i (by omega),valid.before i before]
+  · intro i below
+    rw [order]
+    exact valid.members _ (by unfold Stable.reflect; split <;> omega)
+
 theorem reverse (valid : Window.Valid w xs) :
     ∃ ys, IndexedBuffer.reverseRange xs w.start w.n = some ys ∧ w.Valid ys ∧
       w.read ys = reflected (w.read xs) w.n := by
-  let ys := (fold xs.toList w.start w.n).toArray
-  have fits : w.start+w.n ≤ xs.size := valid.fits
-  have ok : IndexedBuffer.reverseRange xs w.start w.n = some ys := IndexedBuffer.reverseRange_ok fits
-  have result_ : w.read ys = reflected (w.read xs) w.n := by
-    funext i
-    have point := suffix (xs := xs.toList) fits i
-    simpa [Window.read,shift,contents,ys,reflected] using congrArg (fun x => x.getD default) point
-  refine ⟨ys,ok,⟨?_,?_,?_⟩,result_⟩
-  · exact (IndexedBuffer.reverseRange_perm ok).length_eq.trans valid.size
-  · intro i earlier
-    rw [valid.before i earlier]
-    have same := prefix_ (xs := xs.toList) fits earlier
-    simpa [contents,ys] using congrArg (fun x => x.getD default) same.symm
-  · intro i low
-    rw [result_]
-    exact valid.members _ (by unfold index; split <;> omega)
+  simpa [reflection] using range valid (Nat.zero_le w.n) (Nat.le_refl w.n)
 
 theorem step (site : q.code[pc]? = some (.step (.reverseRange 0 (.reg 1) (.reg 2)) y z))
     (valid : Window.Valid w xs) (root_ : liveAt (packed n s) 0 = .ok (.buffer w.cap xs))
