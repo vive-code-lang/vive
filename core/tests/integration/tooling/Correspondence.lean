@@ -356,10 +356,13 @@ fn next(x:word):word
   return x +% 1
 fn product<T:float>(x y:T):T
   return x * y
+pub fn single(x y:f32):f32 => product(x, y)?
+pub fn precise(x y:f64):f64 => product(x, y)?
 pub fn change(edit x:word)
   x = run(x)?"
   let (files,p) ← unit body
-  allClaims p (report files p)
+  let entries (q : Checked) := (q.procs.filter (·.decl.params.isEmpty)).map (·.decl.name)
+  allClaims p (report files p) (entries p)
   let request : Compiler.Package.SourceRequest :=
     {identity := "logical@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
   let module : Surface.Package.ModuleSpec := {name := "logical",sources := request.sources}
@@ -367,7 +370,7 @@ pub fn change(edit x:word)
     let a ← Compiler.Package.admitSources spec [] [] (some (Std.HashMap.ofList files.texts))
     let units := [a.product.image]
     let linked ← IO.ofExcept (Compiler.Package.link units)
-    allClaims linked (reportPackage units [a] linked)
+    allClaims linked (reportPackage units [a] linked) (entries linked)
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
   for edit in [body.replace "next(x)?" "x",body.replace "x +% 1" "x + 1"] do
