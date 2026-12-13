@@ -92,7 +92,7 @@ class AnchoredIteratorGates(unittest.TestCase):
             ('read(edit q,edit spare', 'read(edit spare,edit q', 'different view'),
             ('step(edit q,edit b)', 'step(edit other,edit b)', 'different view'),
             ('b:Iter@q', 'b:Iter', 'must name its shared view'),
-            ('edit b:Iter', 'b:Iter', "Remove 'edit'"),
+            ('edit b:Iter', 'b:Iter', "Declare 'edit b'"),
             ('edit outer,edit inner', 'edit outer,edit outer', 'duplicate slot'),
         ]:
             with self.subTest(new=new):
