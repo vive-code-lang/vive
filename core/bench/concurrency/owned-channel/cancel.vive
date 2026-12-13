@@ -1,17 +1,17 @@
-private foreign trusted threadsafe nounwind proc pause_raw c channel_test_pause in value:word ok = err =
+extern c threadsafe proc pause_raw = channel_test_pause in value:word ok = err =
 
-private proc parked in value:word data:buffer<word> ok value err value
+proc parked(value:word, data:buffer<word>) ok value err value
   call pause_raw value -> release release
 release:
   drop data
   return ok
 end
 
-private proc sibling in - ok - err -
+proc sibling() ok - err -
   return ok
 end
 
-proc cancel_root in seed:word result?:word ok = result err =
+pub proc cancel_root(seed:word, result?:word) ok = result err = !{spawn}
   locals data:buffer<word> x:word
   buffer.init data 1 ?
   set x seed

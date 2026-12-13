@@ -1,5 +1,5 @@
 # Two independent checked workers can return different custody on their refusal edges.
-private proc release_if in mode:word a:buffer<word> ok mode err =
+proc release_if(mode:word, a:buffer<word>) ok mode err =
   eq mode 0 else held
   drop a
   return ok
@@ -7,7 +7,7 @@ held:
   return err
 end
 
-proc outcomes in x:word y:word answer?:word ok = answer err =
+pub proc outcomes(x:word, y:word, answer?:word) ok = answer err = !{spawn}
   locals a:buffer<word> b:buffer<word>
   buffer.init a 1 ?
   buffer.init b 1 else only_a

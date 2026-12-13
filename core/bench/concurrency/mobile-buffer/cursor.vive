@@ -1,17 +1,17 @@
 # The Rust fixture owns a Box<Cursor>. Only this module can expose its ABI word.
-mobile resource DbCursor handle:word
-private foreign trusted threadsafe nounwind proc open_raw c rf_cursor_open in start:word count:word handle?:word ok = handle err =
-private foreign trusted threadsafe nounwind proc next_raw c rf_cursor_next in handle:word value?:word ok = value err =
-private foreign trusted threadsafe nounwind proc close_raw c rf_cursor_close in handle:word ok = err =
+pub mobile resource DbCursor handle:word
+extern c threadsafe proc open_raw = rf_cursor_open in start:word count:word handle?:word ok = handle err =
+extern c threadsafe proc next_raw = rf_cursor_next in handle:word value?:word ok = value err =
+extern c threadsafe proc close_raw = rf_cursor_close in handle:word ok = err =
 
-proc new_cursor in start:word count:word cursor?:DbCursor ok = cursor err =
+pub proc new_cursor(start:word, count:word, cursor?:DbCursor) ok = cursor err =
   locals handle:word
   call open_raw start count handle ?
   pack cursor handle
   return ok
 end
 
-proc next_cursor in cursor:DbCursor value?:word ok cursor value err cursor
+pub proc next_cursor(cursor:DbCursor, value?:word) ok cursor value err cursor
   locals handle:word
   unpack cursor handle
   call next_raw handle value -> word eof
@@ -23,7 +23,7 @@ eof:
   return err
 end
 
-proc close_cursor in cursor:DbCursor ok - err cursor
+pub proc close_cursor(cursor:DbCursor) ok - err cursor
   locals handle:word
   unpack cursor handle
   call close_raw handle else retained

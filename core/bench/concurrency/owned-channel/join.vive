@@ -1,7 +1,8 @@
-import ownership.vive
+import "ownership.vive" (Parcel, parcel_finish, parcel_make, parcel_receive, parcel_send)
+import std.owned_channel (BufferReceiver, BufferSender, buffer_channel, buffer_receiver_close, buffer_sender_close)
 
 # A successful producer consumes the parcel. A refused producer retains it.
-private proc producer in tx:BufferSender<word> p:Parcel refuse:word ok tx refuse err =
+proc producer(tx:BufferSender<word>, p:Parcel, refuse:word) ok tx refuse err =
   locals wait:word
   eq refuse 0 else refused
   set wait 1
@@ -12,7 +13,7 @@ refused:
 end
 
 # A successful consumer returns a new parcel. Refusal returns the original receiver alone.
-private proc consumer in rx:BufferReceiver<word> p?:Parcel refuse:word ok = p err =
+proc consumer(rx:BufferReceiver<word>, p?:Parcel, refuse:word) ok = p err =
   locals wait:word
   eq refuse 0 else refused
   set wait 1
@@ -23,7 +24,7 @@ refused:
 end
 
 # End the send side on either worker exit so a waiting receive observes EOF.
-private proc send_then_close in tx:BufferSender<word> p:Parcel refuse:word ok refuse err p refuse
+proc send_then_close(tx:BufferSender<word>, p:Parcel, refuse:word) ok refuse err p refuse
   call producer tx p refuse -> sent retained
 sent:
   call buffer_sender_close<word> tx else sent
@@ -33,13 +34,13 @@ retained:
   return err
 end
 
-private proc retire_receiver in rx:BufferReceiver<word> ok - err rx
+proc retire_receiver(rx:BufferReceiver<word>) ok - err rx
   call buffer_receiver_close<word> rx ?
   return ok
 end
 
 # The five arms deliberately have different live sets. Failure to dispatch runs no worker.
-proc exchange in seed:word reject_send:word reject_receive:word kind?:word value?:word ok = kind value err =
+pub proc exchange(seed:word, reject_send:word, reject_receive:word, kind?:word, value?:word) ok = kind value err = !{spawn}
   locals tx:BufferSender<word> rx:BufferReceiver<word> original:Parcel received:Parcel x:word wait:word tag:word
   call parcel_make seed original ?
   call buffer_channel<word> tx rx else only_original
@@ -87,7 +88,7 @@ failed:
   return err
 end
 
-private proc burst_send in tx:BufferSender<word> first:word second:word ok first second err first second
+proc burst_send(tx:BufferSender<word>, first:word, second:word) ok first second err first second
   locals a:Parcel wait:word n:word
   set wait 1
   call parcel_make first a else failed
@@ -104,13 +105,13 @@ failed:
   return err
 end
 
-private proc discard_parcel in p:Parcel ok - err -
+proc discard_parcel(p:Parcel) ok - err -
   locals n:word
   call parcel_finish p n ?
   return ok
 end
 
-private proc burst_receive in rx:BufferReceiver<word> a?:word b?:word ok a b err -
+proc burst_receive(rx:BufferReceiver<word>, a?:word, b?:word) ok a b err -
   locals p:Parcel wait:word first:word second:word
   set wait 1
   call parcel_receive rx p wait else drained
@@ -131,7 +132,7 @@ failed:
   return err
 end
 
-proc burst in first:word second:word a?:word b?:word ok = a b err =
+pub proc burst(first:word, second:word, a?:word, b?:word) ok = a b err = !{spawn}
   locals tx:BufferSender<word> rx:BufferReceiver<word> x:word y:word
   call buffer_channel<word> tx rx ?
   parallel burst_send tx first second | burst_receive rx x y -> complete failed received failed unstarted

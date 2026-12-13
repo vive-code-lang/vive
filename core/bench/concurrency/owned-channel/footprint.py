@@ -18,7 +18,7 @@ def main():
     args = p.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     original = (HERE / 'session.vive').read_text()
-    token = '../../../std/buffer_session.vive'
+    token = 'std.buffer_session'
     assert original.count(token) == 1
     samples, commands = [], []
 
@@ -41,7 +41,7 @@ def main():
     for flavor, lib in [('typed', CORE / 'std/buffer_session.vive'), ('erased', HERE / 'erased_session.vive')]:
         arm = args.work / flavor
         arm.mkdir(exist_ok=True)
-        body = original.replace(token, os.path.relpath(lib, arm))
+        body = original.replace(token, f'"{os.path.relpath(lib, arm)}"')
         (arm / 'client.vive').write_text(body)
         unit = run([args.bin / 'nativeC', 'export', 'client.vive', 'protocol', 'vive_protocol',
                     '--trust-foreign-module', CORE / 'std/owned_channel.vive'], arm)
@@ -64,7 +64,7 @@ def main():
                 text_size = sum(int(line.split()[1]) for line in sections.splitlines() if line.startswith('.text'))
                 samples.append([flavor, opt, filename, text_size, (arm / filename).stat().st_size])
             (arm / (obj + '.nm')).write_bytes(run(['nm', '-S', '--size-sort', obj], arm))
-        units = [args.cohort / (root + '.c') for root in ('probe', 'receiver_gone', 'exchange', 'burst', 'outcomes', 'nested')]
+        units = [args.cohort / (root + '.c') for root in ('probe', 'receiver_gone', 'exchange', 'burst', 'outcomes', 'nested', 'spawn_empty', 'spawn_twice')]
         cmd = [args.clang, '-std=c11', '-O3', '-pthread', '-I', CORE / 'runtime', '-include', HERE / 'audit.h',
                *units, 'generated.c', CORE / 'runtime/owned_channel.c', HERE / 'host.c',
                *['-Wl,--wrap=' + w for w in ('vv_owned_channel_send', 'vv_owned_channel_receive', 'pthread_create', 'pthread_join')],

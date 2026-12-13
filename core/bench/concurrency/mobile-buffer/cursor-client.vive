@@ -1,7 +1,7 @@
-import cursor.vive
-import ../../../std/owned_channel.vive
+import "cursor.vive" (DbCursor, close_cursor, new_cursor, next_cursor)
+import std.owned_channel (BufferReceiver, BufferSender, buffer_channel, buffer_receive, buffer_receiver_close, buffer_send, buffer_sender_close)
 
-private proc add_cursor in batch:buffer<DbCursor> start:word count:word ok = err =
+proc add_cursor(batch:buffer<DbCursor>, start:word, count:word) ok = err =
   locals cursor:DbCursor
   call new_cursor start count cursor ?
   buffer.put batch cursor else close
@@ -11,7 +11,7 @@ close:
   return err
 end
 
-private proc drain in batch:buffer<DbCursor> sum?:word ok sum err sum
+proc drain(batch:buffer<DbCursor>, sum?:word) ok sum err sum
   locals cursor:DbCursor value:word
   set sum 0
 take:
@@ -34,7 +34,7 @@ empty:
   return ok
 end
 
-private proc producer in tx:BufferSender<DbCursor> batch:buffer<DbCursor> ok - err -
+proc producer(tx:BufferSender<DbCursor>, batch:buffer<DbCursor>) ok - err -
   locals wait:word sum:word
   set wait 1
   call buffer_send<DbCursor> tx batch wait else retained
@@ -48,7 +48,7 @@ failed:
   return err
 end
 
-private proc consumer in rx:BufferReceiver<DbCursor> sum?:word ok sum err -
+proc consumer(rx:BufferReceiver<DbCursor>, sum?:word) ok sum err -
   locals batch:buffer<DbCursor> wait:word
   set wait 1
   call buffer_receive<DbCursor> rx batch wait else failed
@@ -61,7 +61,7 @@ failed:
   return err
 end
 
-proc cursors in start:word next:word result?:word ok = result err =
+pub proc cursors(start:word, next:word, result?:word) ok = result err = !{spawn}
   locals batch:buffer<DbCursor> count:word sum:word tx:BufferSender<DbCursor> rx:BufferReceiver<DbCursor>
   buffer.init batch 2 ?
   set count 4
@@ -83,7 +83,7 @@ failed:
   return err
 end
 
-proc closed_cursor in start:word result?:word ok = result err =
+pub proc closed_cursor(start:word, result?:word) ok = result err =
   locals batch:buffer<DbCursor> count:word sum:word tx:BufferSender<DbCursor> rx:BufferReceiver<DbCursor> wait:word
   buffer.init batch 1 ?
   set count 0

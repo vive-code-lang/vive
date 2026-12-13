@@ -1,9 +1,9 @@
-private proc combine in value:word mask:word result?:word ok = result err =
+proc combine(value:word, mask:word, result?:word) ok = result err =
   xor result value mask
   return ok
 end
 
-private proc increment in value:word mask:word result?:word ok = result err =
+proc increment(value:word, mask:word, result?:word) ok = result err =
   add value value 1
   xor result value mask
   return ok
@@ -11,7 +11,7 @@ end
 
 # Each worker runs on both the pthread and calling side. Increment needs one
 # mutable word, while the other incoming words can use the private by-value ABI.
-proc scalar_workers in swap:word a:word b:word c:word d:word first?:word second?:word ok = first second err =
+pub proc scalar_workers(swap:word, a:word, b:word, c:word, d:word, first?:word, second?:word) ok = first second err = !{spawn}
   locals x:word y:word
   eq swap 0 else reverse
   parallel combine a b x | increment c d y -> done failed failed failed failed

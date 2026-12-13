@@ -1,8 +1,8 @@
-import ../../../std/owned_channel.vive
+import std.owned_channel (BufferReceiver, BufferSender, buffer_channel, buffer_receive, buffer_receiver_close, buffer_send, buffer_sender_close)
 
-mobile resource Parcel backing:buffer<word>
+pub mobile resource Parcel backing:buffer<word>
 
-proc parcel_make in n:word p?:Parcel ok = p err =
+pub proc parcel_make(n:word, p?:Parcel) ok = p err =
   locals data:buffer<word> value:word
   buffer.init data 1 ?
   set value n
@@ -14,7 +14,7 @@ no_space:
   return err
 end
 
-proc parcel_send in tx:BufferSender<word> p:Parcel wait:word ok tx wait err =
+pub proc parcel_send(tx:BufferSender<word>, p:Parcel, wait:word) ok tx wait err =
   locals data:buffer<word>
   unpack p data
   call buffer_send<word> tx data wait else refused
@@ -24,14 +24,14 @@ refused:
   return err
 end
 
-proc parcel_receive in rx:BufferReceiver<word> p?:Parcel wait:word ok = p err =
+pub proc parcel_receive(rx:BufferReceiver<word>, p?:Parcel, wait:word) ok = p err =
   locals data:buffer<word>
   call buffer_receive<word> rx data wait ?
   pack p data
   return ok
 end
 
-proc parcel_finish in p:Parcel n?:word ok n err -
+pub proc parcel_finish(p:Parcel, n?:word) ok n err -
   locals data:buffer<word>
   unpack p data
   buffer.take data n else empty
@@ -43,7 +43,7 @@ empty:
 end
 
 # The first send succeeds. A second send and a close must preserve their owners.
-proc probe in seed:word observed?:word restored?:word ok = observed restored err =
+pub proc probe(seed:word, observed?:word, restored?:word) ok = observed restored err =
   locals tx:BufferSender<word> rx:BufferReceiver<word> a:Parcel b:Parcel wait:word second:word x:word y:word
   call parcel_make seed a ?
   add second seed 1
@@ -93,7 +93,7 @@ failed:
 end
 
 # The receiver closes first. A refused send returns the exact parcel to its caller.
-proc receiver_gone in seed:word observed?:word ok = observed err =
+pub proc receiver_gone(seed:word, observed?:word) ok = observed err =
   locals tx:BufferSender<word> rx:BufferReceiver<word> p:Parcel wait:word n:word
   call parcel_make seed p ?
   call buffer_channel<word> tx rx else only_parcel

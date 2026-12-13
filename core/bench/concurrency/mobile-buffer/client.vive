@@ -1,9 +1,9 @@
-import ../../../std/owned_channel.vive
-import files.vive
+import std.owned_channel (BufferReceiver, BufferSender, buffer_channel, buffer_receive, buffer_receiver_close, buffer_send, buffer_sender_close)
+import "files.vive" (OpenFile, new_file, read_close)
 
-record FileEntry file:OpenFile kind:word
+pub record FileEntry file:OpenFile kind:word
 
-private proc make_batch in kind:word n:word batch?:buffer<FileEntry> ok = batch err =
+proc make_batch(kind:word, n:word, batch?:buffer<FileEntry>) ok = batch err =
   locals file:OpenFile item:FileEntry k:word fd_result:word
   buffer.init batch 1 ?
   call new_file kind n file else empty
@@ -20,7 +20,7 @@ empty:
 end
 
 # Arbitrary resident prefixes are drained, including a reported read error after real close.
-private proc finish_batch in batch:buffer<FileEntry> result?:word ok result err result
+proc finish_batch(batch:buffer<FileEntry>, result?:word) ok result err result
   locals item:FileEntry file:OpenFile kind:word word:word total:word good:word
   set total 0
   set good 1
@@ -47,7 +47,7 @@ refused:
   return err
 end
 
-private proc produce in tx:BufferSender<FileEntry> first:word second:word ok first second err first second
+proc produce(tx:BufferSender<FileEntry>, first:word, second:word) ok first second err first second
   locals batch:buffer<FileEntry> kind:word wait:word result:word
   set kind 0
   set wait 1
@@ -70,7 +70,7 @@ failed:
   return err
 end
 
-private proc consume in rx:BufferReceiver<FileEntry> first?:word second?:word ok first second err -
+proc consume(rx:BufferReceiver<FileEntry>, first?:word, second?:word) ok first second err -
   locals batch:buffer<FileEntry> wait:word a:word b:word ok1:word ok2:word
   set wait 1
   call buffer_receive<FileEntry> rx batch wait else stop
@@ -101,7 +101,7 @@ refused:
   return err
 end
 
-proc files in first:word second:word a?:word b?:word ok = a b err =
+pub proc files(first:word, second:word, a?:word, b?:word) ok = a b err = !{spawn}
   locals tx:BufferSender<FileEntry> rx:BufferReceiver<FileEntry> x:word y:word
   call buffer_channel<FileEntry> tx rx ?
   parallel produce tx first second | consume rx x y -> both failed received failed unstarted
@@ -119,7 +119,7 @@ failed:
   return err
 end
 
-proc closed_peer in seed:word out?:word ok = out err =
+pub proc closed_peer(seed:word, out?:word) ok = out err =
   locals tx:BufferSender<FileEntry> rx:BufferReceiver<FileEntry> batch:buffer<FileEntry> kind:word wait:word sum:word
   set kind 1
   call make_batch kind seed batch ?

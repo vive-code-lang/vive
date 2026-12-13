@@ -1,18 +1,17 @@
 """Pair source-level concurrency misuses with admitted same-target controls."""
 import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-PASS = 'private proc noop in - ok - err -\n  return ok\nend\n'
+PASS = 'proc noop in - ok - err -\n  return ok\nend\n'
 
 
 def passing(ty, decl=''):
     return (decl + PASS +
-            f'private proc visit in v:{ty} ok = err =\n  return ok\nend\n' +
+            f'proc visit in v:{ty} ok = err =\n  return ok\nend\n' +
             f'proc test in v:{ty} ok = err =\n  parallel visit v | noop -> done done done done done\n' +
             'done:\n  return ok\nend\n')
 
@@ -59,8 +58,7 @@ def main():
     check('wrong-mixed-custody', outcomes.replace('left_only:\n  drop b', 'left_only:\n  drop a'), 'not definitely live')
     check('unstarted-lost-owner', outcomes.replace('unstarted:\n  drop b\n', 'unstarted:\n'), 'must be vacant')
     check('missing-unstarted', outcomes.replace('both left_only right_only neither unstarted','both left_only right_only neither'), 'unstarted labels')
-    session = (HERE / 'session.vive').read_text().replace('../../../std/buffer_session.vive',
-                os.path.relpath(CORE / 'std/buffer_session.vive', args.work))
+    session = (HERE / 'session.vive').read_text()
     check('source-session', session)
     check('wrong-protocol-phase', session.replace('session_send<Header,word,Tail> tx h', 'session_send<Body,word,Tail> tx h'), 'expected')
     check('early-terminal', session.replace('session_abort_sender<Wire> tx else abort_first',

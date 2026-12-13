@@ -1,11 +1,11 @@
-import ../../../std/buffer_session.vive
+import std.buffer_session (SessionEnd, SessionMessage, SessionNext, SessionReceiver, SessionSender, session_abort_receiver, session_abort_sender, session_finish_receiver, session_finish_sender, session_message, session_open, session_payload, session_receive, session_send)
 
-record Header
-record Body
-type Tail = SessionNext<Body,word,SessionEnd>
-type Wire = SessionNext<Header,word,Tail>
+pub record Header
+pub record Body
+pub type Tail = SessionNext<Body,word,SessionEnd>
+pub type Wire = SessionNext<Header,word,Tail>
 
-private proc word_message<Tag> in value:word msg?:SessionMessage<Tag,word> ok = msg err =
+proc word_message<Tag>(value:word, msg?:SessionMessage<Tag,word>) ok = msg err =
   locals data:buffer<word> x:word
   buffer.init data 1 ?
   set x value
@@ -17,7 +17,7 @@ failed:
   return err
 end
 
-private proc take_word<Tag> in msg:SessionMessage<Tag,word> value?:word ok value err value
+proc take_word<Tag>(msg:SessionMessage<Tag,word>, value?:word) ok value err value
   locals data:buffer<word>
 open:
   call session_payload<Tag,word> msg data else open
@@ -30,7 +30,7 @@ empty:
   return err
 end
 
-private proc write_session in tx:SessionSender<Wire> first:word second:word ok first second err first second
+proc write_session(tx:SessionSender<Wire>, first:word, second:word) ok first second err first second
   locals mid:SessionSender<Tail> last:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,word> wait:word unused:word
   set wait 1
   call word_message<Header> first h else abort_first
@@ -56,7 +56,7 @@ abort_second:
   return err
 end
 
-private proc read_session in rx:SessionReceiver<Wire> first?:word second?:word ok first second err -
+proc read_session(rx:SessionReceiver<Wire>, first?:word, second?:word) ok first second err -
   locals mid:SessionReceiver<Tail> last:SessionReceiver<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,word> wait:word x:word y:word
   set wait 1
   call session_receive<Header,word,Tail> rx wait mid h else abort_first
@@ -77,7 +77,7 @@ abort_second:
   return err
 end
 
-proc protocol in first:word second:word a?:word b?:word ok = a b err =
+pub proc protocol(first:word, second:word, a?:word, b?:word) ok = a b err = !{spawn}
   locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> x:word y:word
   call session_open<Wire> tx rx ?
   parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted
