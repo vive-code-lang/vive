@@ -43,8 +43,7 @@ namespace slice
     let dest:Vector<T>
     invoke joined_length .. 0 count ?
     buffer.init dest count ?
-    let index row:word
-    index = row = 0
+    row index := ..0
     pack scan .. count
 
   pub fn concat_next<T> edit rows take scan -> slot, item:&T@rows ! scan
@@ -141,8 +140,7 @@ namespace slice
     gap := sep.len
     invoke joined_length .. remaining ?
     buffer.init dest remaining ?
-    let in_gap index offset row:word
-    in_gap = offset = index = row = 0
+    row index offset in_gap := ..0
     pack left ..
     pack right offset
     pack scan left right ..

@@ -13,10 +13,8 @@ namespace vector_extend
     guard first <= stop, stop <= len
     count := stop -% first
     invoke vector_reserve vec count ?
-    let end pos:word
-    pos, end = first, stop
+    pos, end := first, stop
     pack(edit, vec, pos, end)
-    return
 
   # The original element borrows this exact edit, so append must wait until the
   # caller has finished reading it. The original range stays live on cancellation.
