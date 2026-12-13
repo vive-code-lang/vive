@@ -1,17 +1,8 @@
-import std.owned_hash_map
+arithmetic wrapping
+pub fn iter_key(i:word):word => i * 2654435761 + 109
 
-pub proc iter_key in i:word key?:word ok i key err i
-  mul key i 2654435761
-  add key key 109
-  return ok
-end
-
-pub proc iter_fold<T:key> in key:ref<word> value:ref<T> h:word ok = err =
-  locals k:word x:word
+pub fn iter_term<T:key>(key:&word, value:&T):word
+  let k hash:word
   ref.word k key
-  ref.hash x value
-  add k k 1
-  mul x x k
-  add h h x
-  return ok
-end
+  ref.hash hash value
+  return (k + 1) * hash

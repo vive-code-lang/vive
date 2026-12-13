@@ -1,52 +1,21 @@
-import "fold.vive" (iter_fold, iter_key)
+import "fold.vive" (iter_term, iter_key)
 import std.owned_map_storage (HashMap, map_get_key_value, map_remove_entry)
 
-pub proc iter_read<T:key> in map:ref<HashMap<word,T>> n:word h:word ok = err =
-  locals i:word query:word q:ref<word> k:ref<word> v:ref<T>
-  set i 0
-scan:
-  lt i n else done
-  call iter_key i query else failed
-  ref.local q query
-  call map_get_key_value<word,T> map q k v else absent
-  call iter_fold<T> k v h -> release release
-release:
-  drop k
-  drop v
-  drop q
-  drop query
-  add i i 1
-  jump scan
-absent:
-  drop q
-failed:
-  return err
-done:
-  return ok
-end
+pub fn iter_read<T:key>(map:&HashMap<word,T>, n:word):word
+  sum := 0
+  for i in 0..n
+    query := iter_key(i)?
+    key, value := map_get_key_value(map, &query)?
+    sum +%= iter_term(key, value)?
+    drop key, value
+  return sum
 
-pub proc iter_consume<T:key> in map:HashMap<word,T> n:word h:word ok n h err n h
-  locals i:word query:word key:word value:T k:ref<word> v:ref<T>
-  set i 0
-scan:
-  lt i n else done
-  call iter_key i query else failed
-  call map_remove_entry<word,T> map query key value else failed
-  ref.local k key
-  ref.local v value
-  call iter_fold<T> k v h -> release release
-release:
-  drop k
-  drop v
-  drop query
-  drop key
-  drop value
-  add i i 1
-  jump scan
-done:
-  drop map
-  return ok
-failed:
-  drop map
-  return err
-end
+pub fn iter_consume<T:key>(take map:HashMap<word,T>, n:word):word ! map
+  sum := 0
+  for i in 0..n
+    query := iter_key(i)?
+    key, value := map_remove_entry(edit map, &query)?
+    sum +%= iter_term(&key, &value)?
+    drop key, value
+  drop(map)
+  return sum

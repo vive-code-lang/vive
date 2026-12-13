@@ -19,7 +19,7 @@ CC=gcc python3 bench/map-iteration/check.py --sanitize
 
 Two clients build a map of distinct word keys with word values or independently allocated two-word owners. The dense modes request space for the element count and the sparse modes request eight times that capacity. Each scans once through shared resident references or consumes each binding and releases it. All arms multiply the structural value hash by its key plus one and sum the terms modulo 2⁶⁴. This makes the checksum independent of physical visitation order. The custody fixture above separately checks ordered visits against an independent bucket model.
 
-The keyed Vive control regenerates the known keys, performs one borrowed lookup or removal per binding, then disposes the table. Rust uses `HashMap::iter` or `into_iter`. C++ reads a range or extracts nodes from `std::unordered_map`. Each uses the same structural hash for keys and inspected payloads.
+Both clients use [one family](workload.vive) to construct the map. The comparison script replaces the [iterator methods](method.vive) with a [keyed control](keyed.vive) in a temporary directory. The control regenerates the known keys, performs one borrowed lookup or removal per binding, then disposes the table. Rust uses `HashMap::iter` or `into_iter`. C++ reads a range or extracts nodes from `std::unordered_map`. Each uses the same structural hash for keys and inspected payloads.
 
 ```sh
 python3 bench/map-iteration/measure.py --out /tmp/map-iteration \
