@@ -50,6 +50,16 @@ pub fn caller(n:word) -> packed bits generic:word
         assert observe(self.export(quoted.replace("lane.avg", "lane.`avg`"), [WORD]), 17) == (17, 91, 347)
         self.check_framed("sourceEvaluation")
 
+    def test_packed_call_leaves_moved_namesake_uncaptured(self):
+        fn = self.export("""pub fn caller(n:word):word
+  lane := owner.from(n)?
+  average := fn(x:word):word => lane.avg(x, 3, 8)
+  using data := move lane
+  return average(data[0])?
+""", [WORD])
+        assert observe(fn, 17)[0] == 10
+        self.check_framed("sourceEvaluation")
+
     def test_fragment_types_and_supplied_receiver_share_spellings(self):
         (self.work / "recipe.vive").write_text("""type Unit = f32
 variant Choice = Empty | Some n:word derive copy forget

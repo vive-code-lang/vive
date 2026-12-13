@@ -244,10 +244,13 @@ wrapper from the importing file.
 
 Quote a procedure whose name matches an instruction in a statement
 or test, as in `` `set`(dst, n)? ``. In expressions, `lane.avg(n, 3, 8)`
-computes a packed average. To call `avg` through a module or receiver
+computes a packed average without capturing a place named `lane`.
+To call `avg` through a module or receiver
 named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
 `T.from_bits(n)` available for scalar types and `owner.new(n)?` and
 `owner.from(x, y)?` for word allocations.
+If an import and a mutable byte view share a name, `buf.write(at, src)?`
+uses the module. Rename the import with `as` to write through the view.
 [Examples](../core/tests/integration/source_forms/logical_calls/members.py)
 
 A signature can give read or `val` integer inputs a default.

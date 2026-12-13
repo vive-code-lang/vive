@@ -90,15 +90,27 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
 def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
   method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? (s.scopeAt? site) method).isNone
 
+private def moduleQualifier (s : Callables) (site : Site) (root : String) : Bool :=
+  match s.scopeAt? site with
+  | some scope => scope.imports.contains root
+  | none => s.fileScope.any (·.qualifiers.contains root)
+
+/-- Resolving a place records a capture. Only a receiver's write can read that place. -/
+def byteWriter? [Monad m] (s : Callables) (t : Token)
+    (place : String → m String) (typeOf : String → m (Option String)) : m (Option String) := do
+  unless t.text.endsWith ".write" do return none
+  let [root,_] := t.text.splitOn "." | return none
+  if s.moduleQualifier t.toSite root then return none
+  let dst ← place root
+  let some ty ← typeOf dst | return none
+  return if s.writesBytes t.selectorSite ty "write" then some dst else none
+
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  let qualified : Bool := match s.scopeAt? t.toSite with
-    | some scope => scope.imports.contains root
-    | none => s.fileScope.any (·.qualifiers.contains root)
-  if qualified then return none
+  if s.moduleQualifier t.toSite root then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>

@@ -165,6 +165,19 @@ pub fn caller data:mutbytes i:word -> old now:word
         assert observe(fn, c.cast(row, BYTE), c.sizeof(row), 1)[:2] == (42, 17)
         self.check_framed()
 
+    def test_nested_module_call_leaves_namesake_view_untouched(self):
+        (self.work / "ops.vive").write_text("pub fn write(at:word, src:bytes):word => at +% 90\n")
+        fn = self.export("""import "ops.vive" as buf
+pub fn caller(edit buf:mutbytes, n:word):word
+  direct := buf.write(n, "hi")?
+  nested := fn(x:word):word => buf.write(x, "hi")?
+  return direct +% nested(n)?
+""", [BYTE, c.c_size_t, WORD])
+        data = c.create_string_buffer(b"abc")
+        assert observe(fn, c.cast(data, BYTE), 3, 1)[0] == 182
+        assert data.value == b"abc"
+        self.check_framed("sourceEvaluation")
+
     def test_returned_windows(self):
         fn = self.export("""fn split(src:bytes, cut past:word) -> front back:bytes
   return src[..cut], src[cut..past]

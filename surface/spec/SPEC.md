@@ -1294,6 +1294,7 @@ Vive 1.x preserves this choice for existing programs when adding instructions.
 
 In an expression, `lane.avg(n, 3, 8)` and the other packed operations
 keep their meaning when a module or local receiver has the same name.
+The operation name itself captures no place in a local function.
 A scalar's eligible `T.from_bits(n)` constructor also takes precedence
 over a module export, including in a static integer expression or
 when `T` is a scalar type parameter. A
@@ -3566,6 +3567,11 @@ the saved order. If the field does not fit, the right side does not run.
 Indexing an owner addresses words. A call can borrow a projected field
 with `&record.field`. A borrowed return follows the caller’s declared
 origin through the projected argument.
+
+If `dst` is an import qualifier, `dst.write(at, src)?` selects the module
+in both a binding and a nested expression. A local function does not
+capture a local place called `dst` through that qualifier.
+[Module and view names](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source order and returns the first unwritten offset. An offset past the end refuses before writing. A short destination retains the prefix that fit and takes the ordinary refusal edge. An empty source succeeds at any offset through the end of the view. Byte literals use their exact decoded bytes, including embedded zeroes.
 

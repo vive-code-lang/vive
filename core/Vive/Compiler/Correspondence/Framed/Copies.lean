@@ -47,11 +47,7 @@ private def bytewise (site : Site) (base start src count : String) : Read Unit :
   mark site done_
 
 def copyBytes? (t : Token) (args : List Input) (dst : Option String) : Read (Option String) := do
-  unless t.text.endsWith ".write" do return none
-  let [root, _] := t.text.splitOn "." | return none
-  let base ← name root
-  let some ty ← typeOf base | return none
-  unless (← read).calls.writesBytes t.selectorSite ty "write" do return none
+  let some base ← (← read).calls.byteWriter? t name typeOf | return none
   let [offset, source] := args | throw "expected an offset and a byte source"
   let site := t.toSite
   let (start, src) ← offset.pair source
