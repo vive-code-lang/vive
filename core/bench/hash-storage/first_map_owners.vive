@@ -1,76 +1,32 @@
-import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_capacity, map_entry, map_init, map_insert_if_absent, map_len, map_vacant_close, map_vacant_insert)
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_map_core (
+  HashMap, map_init, map_capacity, map_len, map_insert_if_absent,
+  map_entry, map_vacant_insert, map_vacant_close
+)
 
-# Both insertion interfaces give back the incoming owners if storage fails.
-proc first_put in map:HashMap<owner,owner> key:owner value:owner via:word ok map via err =
-  locals added:word selection:HashMapLookup<owner,owner> occupied:MapEntry<owner,owner> vacant:MapVacant<owner,owner> old:owner
-  eq via 0 -> direct entry
-direct:
-  call map_insert_if_absent<owner,owner> map key value added else refused
-  drop added
-  return ok
-entry:
-  call map_entry<owner,owner> map key selection else refused
-  match selection Occupied occupied old -> unexpected | Vacant vacant -> empty
-empty:
-  call map_vacant_insert<owner,owner> vacant value map else recover
-  return ok
-recover:
-  call map_vacant_close<owner,owner> vacant map key -> refused unexpected
-unexpected:
-  fault
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
 
-pub proc first_owned_map in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
-  locals map:HashMap<owner,owner> key:owner value:owner check:word tag:word view:ref<HashMap<owner,owner>> cap:word length:word h:word
-  call map_init<owner,owner> map 0 else refused
-  xor check key_tag 90
-  owner.from key key_tag check else no_key
-  xor check value_tag 90
-  owner.from value value_tag check else no_value
-  call first_put map key value via -> stored inspect
-stored:
-  set result 1
-  drop map
-  return ok
-inspect:
-  ref.local view map
-  call map_capacity<owner,owner> view cap else release_view
-  drop view
-  call map_len<owner,owner> map length else both
-  set h 13
-  owner.load tag key 0 else both
-  mul h h 33
-  add h h tag
-  owner.load tag value 0 else both
-  mul h h 33
-  add h h tag
-  mul h h 33
-  add h h cap
-  mul h h 33
-  add h h length
-  mul h h 33
-  eq retry 0 -> return_both retry_put
-retry_put:
-  call first_put map key value via else both
-  add h h 1
-  jump finish
-return_both:
-  drop key
-  drop value
-finish:
-  drop map
-  set result h
-  return ok
-release_view:
-  drop view
-both:
-  drop value
-no_value:
-  drop key
-no_key:
-  drop map
-refused:
-  return err
-end
+fn offer(edit map:HashMap<owner,owner>, take key value:owner, via) ! key value
+  if via == 0
+    map_insert_if_absent(edit map, move key value)?
+    return
+  match map_entry(move map key)?
+    Occupied(ticket, old) => fault()
+    Vacant(ticket) =>
+      if try invoke map_vacant_insert(ticket, value, map) return
+      map key = map_vacant_close(move ticket)
+      fail
+
+pub fn first_owned_map key_tag value_tag via retry -> result
+  using map := map_init<owner,owner>(0)?
+  using on fail key := owner.from(key_tag, key_tag ^ 90)?
+  using on fail value := owner.from(value_tag, value_tag ^ 90)?
+  if try offer(edit map, move key value, via) return 1
+  pair := (13 * 33 + key[0]?) * 33 + value[0]?
+  h := ((pair * 33 + map_capacity(&map)) * 33 + map_len(&map)) * 33
+  if retry == 0
+    drop key, value
+    return h
+  offer(edit map, move key value, via)?
+  return h + 1

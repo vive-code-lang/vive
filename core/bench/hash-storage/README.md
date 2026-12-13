@@ -9,6 +9,24 @@ can retry. The address checks in `owners.py` cover direct map insertion, a vacan
 map entry, set insertion and replacement. The packed lookup checks also exercise
 misses and removals against a table with no directory.
 
+The [map client](first_map_owners.vive) recovers the key from a vacant ticket
+when the first insertion fails. The [set client](first_set_owners.vive)
+recovers its record on either insertion or replacement failure. Both read
+the returned owners before retrying.
+
+From the repository root, refuse the map's first backing allocation after
+constructing two owners. The result folds the original tags `11` and `22`,
+the empty table's capacity and length, and a successful retry into one word.
+
+<!-- vive:run -->
+```sh
+./vive run core/bench/hash-storage/first_map_owners.vive first_owned_map 11 22 1 1 --deny-allocation 2
+```
+
+```json
+{"status":"ok","result":522595855}
+```
+
 The [client builder](client.py) joins the [fill and removal workers](table.vive.in)
 to the selected [word](words.vive.in) or [owner](owners.vive.in) history.
 The [resize](../hash-resize/README.md) and [drain](../hash-drain/README.md)

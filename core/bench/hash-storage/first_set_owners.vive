@@ -1,74 +1,26 @@
-import std.owned_hash_set (HashSet, set_capacity, set_init, set_insert_if_absent, set_len, set_replace)
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_hash_set (HashSet, set_init, set_capacity, set_len, set_insert_if_absent, set_replace)
 
 pub record SetTicket id:word payload:owner
+places: word
+arithmetic wrapping
 
-proc first_set_put in set:HashSet<SetTicket> item:SetTicket via:word ok set via err =
-  locals inserted:word
-  eq via 0 -> insert replace
-insert:
-  call set_insert_if_absent<SetTicket> set item inserted else refused
-  drop inserted
-  return ok
-replace:
-  match call set_replace<SetTicket> set item else refused with None -> done | Some item -> displaced
-displaced:
-  drop item
-done:
-  return ok
-refused:
-  return err
-end
+fn offer(edit set:HashSet<SetTicket>, take item:SetTicket, via) ! item
+  if via == 0
+    set_insert_if_absent(edit set, move item)?
+    return
+  displaced := set_replace(edit set, move item)?
+  drop displaced
 
-pub proc first_owned_set in key_tag:word value_tag:word via:word retry:word result?:word ok = result err =
-  locals set:HashSet<SetTicket> item:SetTicket payload:owner id:word check:word value:word view:ref<HashSet<SetTicket>> cap:word length:word h:word
-  call set_init<SetTicket> set 0 else refused
-  set id key_tag
-  xor check value_tag 90
-  owner.from payload value_tag check else no_item
-  pack item id payload
-  call first_set_put set item via -> stored inspect
-stored:
-  set result 1
-  drop set
-  return ok
-inspect:
-  ref.local view set
-  call set_capacity<SetTicket> view cap else release_view
-  drop view
-  call set_len<SetTicket> set length else failed_item
-  unpack item id payload
-  owner.load value payload 0 else failed_payload
-  set h 13
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h value
-  mul h h 33
-  add h h cap
-  mul h h 33
-  add h h length
-  mul h h 33
-  eq retry 0 -> return_payload retry_put
-retry_put:
-  pack item id payload
-  call first_set_put set item via else failed_item
-  add h h 1
-  jump finish
-return_payload:
-  drop payload
-finish:
-  drop set
-  set result h
-  return ok
-release_view:
-  drop view
-failed_item:
-  drop item
-  jump no_item
-failed_payload:
-  drop payload
-no_item:
-  drop set
-refused:
-  return err
-end
+pub fn first_owned_set key_tag value_tag via retry -> result
+  using set := set_init<SetTicket>(0)?
+  payload := owner.from(value_tag, value_tag ^ 90)?
+  using on fail item := SetTicket(key_tag, move payload)
+  if try offer(edit set, move item, via) return 1
+  pair := (13 * 33 + item.id) * 33 + item.payload[0]?
+  h := ((pair * 33 + set_capacity(&set)) * 33 + set_len(&set)) * 33
+  if retry == 0
+    drop item
+    return h
+  offer(edit set, move item, via)?
+  return h + 1
