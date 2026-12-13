@@ -31,9 +31,8 @@ pub fragment FindBucketWithRoom place slot key shift mask syntax occupied syntax
 
 # Share the permutation with the two hash procedures. The final shift
 # is observable through the hash map's scratch argument.
-pub fragment SplitMix64 input place mixed place shifted
-  shifted = input >> 30
-  mixed = input ^ shifted
+pub fragment SplitMix64 place input place mixed place shifted
+  mixed = input ^ (input >> 30)
   static for factor shift in [0xbf58476d1ce4e5b9 27, 0x94d049bb133111eb 31]
     mixed *%= factor
     shifted = mixed >> shift

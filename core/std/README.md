@@ -790,6 +790,10 @@ apply the 64-bit permutation. For a fixed-increment stream, advance the
 state with `state +%= Golden::Step` before each call. The same constant
 (`0x9e3779b97f4a7c15`) serves as the multiplier for Fibonacci hashing.
 Starting at zero, the first advanced state produces `0xe220a8397b1dcdaf`.
+
+To mix a word in place, import `SplitMix64` and write
+`expand SplitMix64 state state scratch`. The fragment reads its first place
+before writing the result and needs a distinct word of scratch space.
 Structural keys and the word hash map share the permutation and supply their
 own input words. [Vive implementation](splitmix64.vive), [reference stream](https://prng.di.unimi.it/splitmix.c).
 
