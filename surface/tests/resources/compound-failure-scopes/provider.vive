@@ -15,3 +15,23 @@ pub fn open_b() -> owner:Lease, data:word ! data
 pub fn finish(take owner:Lease) -> data:word ! data
   unpack owner handle
   invoke raw_finish handle data ?
+
+extern c fn raw_c() -> handle data:word ! data = vstack408_c
+extern c fn raw_d() -> handle data:word ! data = vstack408_d
+extern c fn raw_read(handle:word) -> data:word ! data = vstack408_read
+
+pub fn open_c() -> owner:Lease, data:word ! data
+  invoke raw_c handle data ?
+  return Lease(handle), data
+
+pub fn open_d() -> owner:Lease, data:word ! data
+  invoke raw_d handle data ?
+  return Lease(handle), data
+
+pub fn read(edit owner:Lease) -> data:word ! data
+  unpack owner handle
+  if try invoke raw_read(handle, data)
+    owner = Lease(handle)
+    return data
+  owner = Lease(handle)
+  fail data

@@ -1,54 +1,54 @@
-"""All-marked count composition; independent runtime histories live beside Source."""
-import json
-from pathlib import Path
+"""Counted exits preserve owners across the backedge and the break join."""
 import unittest
 
-from surface.tests.native import export, load
-from surface.tests.structured_support import project
-from surface.tests.component.test_owner_stack import library
-
-HERE = Path(__file__).parents[1] / 'resources/count-four/scopes'
+from surface.tests.component.test_count_owner_stack import program, replay, stage
+from surface.tests.fixtures.packages import workspace
+from surface.tools.native_frontend import Diagnostic, request
 
 
 class CountScopeStack(unittest.TestCase):
-    def check_text(self, text):
-        return project({'source.vive': text}, library())
+    def test_error_break_preserves_the_prior_result_through_cleanup(self):
+        body = program().replace('total:Total := 0',
+                                 'total:Total := 0\n  reply:Reply := Reply.Ok(0)')
+        body = body.replace('Err(error) => return Reply.Err(error)', '''Err(error) =>
+        reply = Reply.Err(error)
+        break''')
+        body = body.replace('  return Reply.Ok(total)',
+                            '        reply = Reply.Ok(total)\n  return reply')
+        replay(self, body)
 
-    def test_compact_four_marker_body_emits_both_call_strategies(self):
-        checked = load(HERE / 'program.vive', library())
-        self.assertEqual(checked.observation['failure_scope_report']['marked_owners'], 4)
-        explicit = load(HERE / 'explicit-409.vive', library())
-        self.assertEqual(checked.api('run'), explicit.api('run'))
-        export(checked, 'run')
-        export(checked, 'run', calls='shared')
+    def test_consumed_owner_must_not_rejoin_live_path(self):
+        source = program() + """
+pub fn edges(take held:Lease, limit:Count):Reply
+  on fail invoke p.finish(held, unused) either
+  for i in ..word(limit)
+    on fail fail
+    reply := finish(move held, Reply.Ok(0))?
+    {edge}
+  on fail fail
+  return finish(move held, Reply.Ok(0))?
+"""
+        with workspace() as work:
+            path, _ = stage(work, source.replace('{edge}', 'return reply'))
+            request('api', path=path)
+            for edge in ('continue', 'break', ''):
+                with self.subTest(edge=edge):
+                    path.write_text(source.replace('{edge}', edge))
+                    with self.assertRaisesRegex(Diagnostic, 'held'):
+                        request('api', path=path)
 
-    def test_nested_and_unmarked_acquisitions_keep_ordered_cleanup(self):
-        rows = json.loads((HERE / 'PACKET.json').read_text())['refusal_neighbors']
-        for row in rows:
-            with self.subTest(case=row['id']):
-                checked = load(HERE / row['source'], library())
-                for entry in checked.api()['functions']:
-                    export(checked, entry, calls='shared')
-
-    def test_informed_propagation_client_keeps_the_public_contract(self):
-        checked = load(HERE / 'propagation/program.vive', library())
-        explicit = load(HERE / 'explicit-409.vive', library())
-        self.assertEqual(checked.api('run'), explicit.api('run'))
-        export(checked, 'run')
-        export(checked, 'run', calls='shared')
-
-    def test_two_and_three_marked_owners_have_source_only_controls(self):
-        prefix = (HERE / 'program.vive').read_text().split('pub run(')[0]
-        for count in (2, 3):
-            names = 'abc'[:count]
-            body = ''.join(f'using keep {name}:=open_{name}();' for name in names)
-            body += 'for i in 0..limit {}'
-            body += ''.join(f'closed_{name}:=finish({name})?;' for name in reversed(names))
-            text = prefix + 'pub run(limit:Count)->Result[Total,Code]{' + body + 'return Ok(0);}'
-            with self.subTest(count=count):
-                checked = self.check_text(text)
-                export(checked, 'run')
-                export(checked, 'run', calls='shared')
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_nested_count_can_open_four_more_while_the_outer_owner_survives(self):
+        source = program() + """
+pub fn outer(take held:Lease, limit:Count):Reply
+  on fail invoke p.finish(held, unused) either
+  prior:Reply := Reply.Ok(0)
+  for i in ..word(limit)
+    prior = run(limit, Mode(0))?
+    if prior.tag == 1
+      break
+  on fail fail
+  return finish(move held, prior)?
+"""
+        with workspace() as work:
+            path, _ = stage(work, source)
+            request('api', path=path)

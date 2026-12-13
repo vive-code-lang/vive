@@ -1,0 +1,82 @@
+import "../compound-failure-scopes/provider.vive" as p (Lease)
+import std.result (Result)
+
+pub domain Count = 0..=4
+pub domain Mode = 0..=3
+pub domain Total = 0..=255
+pub domain Code = 0..=63
+domain Byte = 0..=63
+domain Small = 0..=3
+domain Done = 0
+pub type Reply = Result<Total, Code>
+type Sample = Result<Byte, Code>
+
+fn read(edit owner:Lease):Sample
+  if try invoke p.read(owner, data)
+    return Sample.Ok(Byte(data))
+  return Sample.Err(Code(data))
+
+fn walk(edit a b c d:Lease, limit:Count, mode:Mode):Reply
+  total:Total := 0
+  for i in ..word(limit)
+    if mode == 1 && i == 1
+      continue
+    if mode == 2 && i == 2
+      break
+    let sample:Sample
+    if i == 0
+      sample = read(edit a)?
+    else if i == 1
+      sample = read(edit b)?
+    else if i == 2
+      sample = read(edit c)?
+    else
+      sample = read(edit d)?
+    match sample
+      Err(error) => return Reply.Err(error)
+      Ok(value) =>
+        if mode == 3 && i == 1
+          checked := Small(value)
+        total += Total(value)
+  return Reply.Ok(total)
+
+fn finish(take lease:Lease, prior:Reply):Reply
+  if try invoke p.finish(lease, data)
+    done := Done(data)
+  else
+    reason := Code(data)
+    if prior.tag == 0
+      return Reply.Err(reason)
+  return prior
+
+fn with_d(edit a b c:Lease, limit:Count, mode:Mode):Reply
+  if try invoke p.open_d(d, data)
+    on fail invoke p.finish(d, unused) either
+    prior := walk(edit a, edit b, edit c, edit d, limit, mode)?
+    on fail fail
+    return finish(move d, prior)?
+  return Reply.Err(Code(data))
+
+fn with_c(edit a b:Lease, limit:Count, mode:Mode):Reply
+  if try invoke p.open_c(c, data)
+    on fail invoke p.finish(c, unused) either
+    prior := with_d(edit a, edit b, edit c, limit, mode)?
+    on fail fail
+    return finish(move c, prior)?
+  return Reply.Err(Code(data))
+
+fn with_b(edit a:Lease, limit:Count, mode:Mode):Reply
+  if try invoke p.open_b(b, data)
+    on fail invoke p.finish(b, unused) either
+    prior := with_c(edit a, edit b, limit, mode)?
+    on fail fail
+    return finish(move b, prior)?
+  return Reply.Err(Code(data))
+
+pub fn run(limit:Count, mode:Mode):Reply
+  if try invoke p.open_a(a, data)
+    on fail invoke p.finish(a, unused) either
+    prior := with_b(edit a, limit, mode)?
+    on fail fail
+    return finish(move a, prior)?
+  return Reply.Err(Code(data))

@@ -74,21 +74,26 @@ def replay(test, packet, *, imported, worker=None, domains=('Flow', 'Gate'), par
                         continue
                     with test.subTest(row=row['id'], compound=body == worker):
                         policy = row['entry'].split('_')[-1]
-                        control = row['provider']
-                        expected = row['expected']
-                        words = expected['words']
-                        selector = '3' if policy == 'keep' else '4'
-                        actual = json.loads(subprocess.check_output(
-                            [binary, selector, *map(str, row['inputs']), *model.native_args(control)]))
-                        test.assertEqual(actual, {
-                            'status': 'returned' if expected['returned'] else 'trap',
-                            'words': words or [], 'raw_words': words or [987654321, 987654322],
-                            'events': expected['events'], 'finalizations': expected['finalizations'],
-                            'live': expected['live'],
-                        })
-                        # Publish the model's existing raw clauses to the importing worker.
-                        provider.write_text(re.sub(r'^(resource |proc )', r'pub \1', model.core(control), flags=re.M))
-                        ref = request('run', path=path, entry='observe_' + policy, inputs=row['inputs'])
-                        test.assertEqual(ref['observation'], dict(status='ok' if expected['returned'] else 'err',
-                                                                  result=words))
+                        expected = dict(row['expected'])
+                        expected['status'] = 'returned' if expected.pop('returned') else 'trap'
+                        compare(test, path, binary, row, policy, expected)
         test.assertEqual(*profiles)
+
+
+def compare(test, path, binary, row, policy, expected):
+    control = row['provider']
+    words = expected['words']
+    selector = '3' if policy == 'keep' else '4'
+    actual = json.loads(subprocess.check_output(
+        [binary, selector, *map(str, row['inputs']), *model.native_args(control)]))
+    test.assertEqual(actual, {
+        'status': expected['status'], 'words': words or [],
+        'raw_words': words or [987654321, 987654322],
+        'events': expected['events'], 'finalizations': expected['finalizations'],
+        'live': expected['live'],
+    })
+    provider = path.with_name('provider.vive')
+    provider.write_text(re.sub(r'^(resource |proc )', r'pub \1', model.core(control), flags=re.M))
+    ref = request('run', path=path, entry='observe_' + policy, inputs=row['inputs'])
+    status = 'ok' if expected['status'] == 'returned' else 'err'
+    test.assertEqual(ref['observation'], dict(status=status, result=words or None))

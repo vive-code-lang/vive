@@ -1,4 +1,15 @@
 # Counted work with four ordinary owners (#409)
+The [current client](current.vive) replays the twelve histories and the
+[additional three-read case](scopes/ADDITIVE-CASES.json). It keeps the first
+stored error, including zero. If a checked conversion refuses, the enclosing
+handlers close every still-live file. The tests compare early return with
+breaking out of the loop, using both Reference and the file observer.
+
+```sh
+python3 -m unittest surface.tests.component.test_count_owner_stack surface.tests.component.test_count_scope_stack
+```
+
+## Historical packet
 
 Independent candidate packet frozen before production admission changes:12
 manual histories,7 refusal neighbors and2 explicit historical Source-only
