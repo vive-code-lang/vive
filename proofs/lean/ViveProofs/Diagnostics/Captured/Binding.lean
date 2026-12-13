@@ -2,40 +2,67 @@
 import ViveProofs.Diagnostics.Captured.Physical
 import ViveProofs.CoreSyntax.File.Names.Original
 import ViveProofs.Parser.Family.Loader.Cache
-import ViveProofs.Diagnostics.Captured.Scope
+import ViveProofs.Parser.Family.Loader.Interface
 
 /-! Lexical binding and frame preparation preserve the raw document and its physical rows. -/
 namespace ViveProofs.Diagnostics.Captured
 open Vive.Core
 
 open Vive.Source
-open Vive.Core.Result
-
-theorem Named.reads (h : Named x y) (raw : Reads x key) : Reads y key :=
-  ⟨h.2.2.2 _ raw.frame⟩
+open Parser.Family.Lines.Projection (Books init)
 
 def native (docs : Texts) (key : String) := ∀ t, (key,t) ∈ docs → CoreSyntax.File.direct t
 
-private theorem bound_reads (read : Reads start key) (run : Files.bindFrameImports start focus calls sym ty = .ok out) :
-    Reads out key := by
-  obtain ⟨_,install,_,_,frames,_⟩ := bound_scope run
-  have found := (named install).reads read
-  exact ⟨by rw [frames]; exact found.frame⟩
+def PhysicalKey (docs : Texts) (key : String) := ∀ t, (key,t) ∈ docs → needsFrameImports t = false
 
-theorem binding_preserves {start : Files} {key : String} (direct : native start.texts key) (read : Reads start key)
-    (cache : CoreSyntax.File.Original start.preparedFrames[key]?)
-    (fmt : CoreSyntax.File.standalone text) (bind_ : Files.bindFrameImports start focus calls sym ty = .ok out) :
-    Textual out key text := by
-  refine ⟨bound_reads read bind_,fmt,.inr ?_⟩
-  obtain ⟨_,install,keep|fresh⟩ := Parser.Family.Loader.bound bind_
+private theorem revised (edit : Parser.Family.Loader.Updated raw final_) (original : CoreSyntax.File.Original (some raw)) :
+    CoreSyntax.File.Original (some final_) := by
+  refine ⟨edit.expansion.trans original.1,?_,?_⟩
+  · intro n
+    change final_.headers[n]? = none
+    cases found : final_.headers[n]? with
+    | none => rfl
+    | some h =>
+      obtain ⟨_,old,_⟩ := edit.header found
+      have absent : raw.headers[n]? = none := original.2.1 n
+      rw [absent] at old
+      cases old
+  · cases edit <;> exact original.2.2
+
+/-- Regenerating headers preserves the original rows of a physical file,
+    even if its dependencies use logical declarations or templates. -/
+theorem binding_cache {start : Files} (physical : PhysicalKey start.texts key)
+    (cache : CoreSyntax.File.Original start.preparedFrames[key]?) (rows : Books codes)
+    (run : start.bindFrameImports focus calls sym ty codes templates retain = .ok out) :
+    CoreSyntax.File.Original out.preparedFrames[key]? := by
+  obtain ⟨_,install,keep|fresh⟩ := Parser.Family.Loader.bound run
   · rw [keep.2,(named install).2.1]
     exact cache
   cases hit : out.preparedFrames[key]? with
   | none => exact .none
   | some p =>
-    obtain ⟨_,_,_,stored,_⟩ := fresh
-    obtain ⟨⟨file,src⟩,mem,rfl,_,ready⟩ := Parser.Family.Scope.Last.hit ((stored key p).mp hit)
-    rw [(named install).1] at mem
-    exact .prepared (direct src mem) (Parser.Family.Loader.prepare_iff.mpr ready)
+    obtain ⟨_,plan,build,cached,_⟩ := fresh
+    obtain ⟨i,here,raw,⟨file,ready⟩,edit⟩ := cached key p hit
+    have origin := Parser.Family.Loader.planned build rows i here
+    have member := origin.present
+    rw [(named install).1,file] at member
+    unfold ExpandedSource.headers at ready
+    rw [origin.expansion] at ready
+    exact revised edit (.ofPhysical (physical i.source member) ready)
+
+theorem binding_unexpanded {start : Files} (physical : PhysicalKey start.texts key)
+    (cache : CoreSyntax.File.Original start.preparedFrames[key]?) (source : (key,text) ∈ start.texts)
+    (rows : Books codes) (run : start.bindFrameImports focus calls sym ty codes templates retain = .ok out) :
+    Unexpanded out key text :=
+  ⟨physical text source,.inr (binding_cache physical cache rows run)⟩
+
+theorem binding_preserves {start : Files} {key : String} (direct : native start.texts key)
+    (cache : CoreSyntax.File.Original start.preparedFrames[key]?)
+    (fmt : CoreSyntax.File.standalone text) (bind_ : Files.bindFrameImports start focus calls sym ty = .ok out) :
+    Textual out key text := by
+  have raw : PhysicalKey start.texts key := by
+    intro t hit
+    simpa using (Bool.and_eq_true_iff.mp (direct t hit)).1
+  exact ⟨fmt,.inr (binding_cache raw cache init bind_)⟩
 
 end ViveProofs.Diagnostics.Captured

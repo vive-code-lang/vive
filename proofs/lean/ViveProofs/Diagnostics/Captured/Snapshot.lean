@@ -14,23 +14,16 @@ def snapshot (texts : Texts) (deps : Std.HashMap String (List String)) : Files :
 
 def standalone (texts : Texts) := ∀ path text, (path,text) ∈ texts → CoreSyntax.File.standalone text
 
-private theorem restored_paths (all : standalone texts) (done : (snapshot texts deps).bindFrameImports = .ok out) :
-    out.names = ∅ ∧ out.texts = texts ∧ Textual.all out := by
-  obtain ⟨linked,named,scope,eq,_⟩ := bound_scope done
-  change Except.ok (snapshot texts deps) = Except.ok linked at named
-  cases Except.ok.inj named
-  change out.texts = texts at eq
-  refine ⟨scope,eq,?_⟩
-  intro key text mem
-  rw [eq] at mem
-  have direct : native texts key := fun t hit => (Bool.and_eq_true_iff.mp (all _ t hit)).2
-  exact binding_preserves (start := snapshot texts deps) direct ⟨by simp [snapshot]⟩
-    (by simp [snapshot,CoreSyntax.File.Original.none]) (all _ _ mem) done
-
 /-- Restoring a physical Core snapshot populates nominal scopes from
     its own texts. The parsed bodies retain those physical rows. -/
 theorem restored (all : standalone texts) (done : (snapshot texts deps).bindFrameImports = .ok out) :
-    out.texts = texts ∧ Textual.all out := (restored_paths all done).2
+    out.texts = texts ∧ Textual.all out := by
+  have eq := bound done
+  refine ⟨eq,?_⟩
+  intro key text mem
+  rw [eq] at mem
+  exact binding_preserves (start := snapshot texts deps) (all key)
+    (by simp [snapshot,CoreSyntax.File.Original.none]) (all _ _ mem) done
 
 /-- A restored physical snapshot supplies the lexical preconditions
     for every source worker's frame visibility at admission. -/
@@ -54,15 +47,15 @@ theorem restored_protocols {checked : Vive.Core.Checked} (all : standalone texts
     CoreSyntax.Protocol.Admission out (fun _ _ => True) configure checked :=
   CoreSyntax.Protocol.admit done (fun path text mem _ => (restored all read).2 path text mem)
 
-/-- Each library in the worker's own scope has a literal two-word
-    import in its original file. Combined with `AuthoredWorker.imported`
-    this covers every grant received or issued on a worker boundary. -/
-theorem restored_library (all : standalone texts) (read : (snapshot texts deps).bindFrameImports = .ok out)
+/-- A library available to a worker in a physical file has an indexed
+    import or group selection in that file. The installed lexical names
+    resolve an alias to the same library. Other files may use templates. -/
+theorem restored_library (physical : PhysicalKey texts path) (read : (snapshot texts deps).bindFrameImports = .ok out)
     (source : (path,text) ∈ texts) (unit : out.moduleAt path text = .ok m)
     (worker : CoreSyntax.Linked.AuthoredWorker ms v m d p) (use_ : lib ∈ p.imports) :
-    CoreSyntax.Linked.Libraries.At text ["import",lib.name] := by
-  obtain ⟨names,eq,format⟩ := restored_paths all read
-  rw [←eq] at source
-  exact CoreSyntax.Linked.Libraries.unqualified (format _ _ source) unit (by simp [names]) worker.libraries use_
+    ∃ ws, CoreSyntax.File.Immediate.ImportAt text path ws ∧ CoreSyntax.Linked.Libraries.Reference out.names[path]? lib ws := by
+  have fmt := binding_unexpanded (start := snapshot texts deps) physical
+    (by simp [snapshot,CoreSyntax.File.Original.none]) source Parser.Family.Lines.Projection.init read
+  exact CoreSyntax.Linked.Libraries.authored fmt unit worker.libraries use_
 
 end ViveProofs.Diagnostics.Captured

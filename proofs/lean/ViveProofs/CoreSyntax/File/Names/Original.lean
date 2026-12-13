@@ -58,13 +58,17 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
     rw [raw] at bad
     contradiction
 
-theorem Original.prepared (h : direct text) (cached : prepareFrame text file families exports types codes = .ok p) :
+theorem Original.ofPhysical (raw : needsFrameImports text = false)
+    (cached : prepareFrame text file families exports types codes = .ok p) :
     Original (some p) := by
-  have raw : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   rcases ViveProofs.CoreSyntax.Headers.prepareFrame_iff.mp cached with ⟨_,bound⟩ | ⟨e,_,expanded,_⟩
   · exact .ofHeaders raw bound
   · rw [expand_original raw] at expanded
     cases expanded
+
+theorem Original.prepared (h : direct text) (cached : prepareFrame text file families exports types codes = .ok p) :
+    Original (some p) :=
+  .ofPhysical (by simpa using (Bool.and_eq_true_iff.mp h).1) cached
 
 end ViveProofs.CoreSyntax.File
 
