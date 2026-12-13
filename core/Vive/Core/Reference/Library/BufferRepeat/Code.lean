@@ -6,8 +6,8 @@ import Vive.Core.Reference.Library.Body
 namespace Vive.Core.Reference.Library.BufferRepeat
 
 /-- Instantiating a generic copy at word lowers it to a word assignment. -/
-def seedOp (wordCopy : Bool) : Op :=
-  if wordCopy then .set 3 (.reg 2) else .scalar 3 (.copy 2)
+def seedOp (wordCopy : Bool) (dst := 3) : Op :=
+  if wordCopy then .set dst (.reg 2) else .scalar dst (.copy 2)
 
 def code (wordCopy : Bool) : List Instr := [
   .step (.init 0 (.reg 1)) 1 12,

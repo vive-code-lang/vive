@@ -106,7 +106,10 @@ to fill the uninitialized suffix up to length `stop` with copies of
 `stop` exceeds capacity, the call refuses before writing. It never
 reallocates or truncates the buffer. Scalar fills can use the
 [typed range optimization](../design/loop-optimizer.md#copying-and-filling-typed-ranges).
-The capacity check here is what makes refusal leave the buffer unchanged.
+The [Reference contract](../Vive/Core/Reference/Library/BufferRepeat/Fill.lean)
+checks the selected worker for a live length at most its capacity, both below
+$2^{64}$. Its bound is $5+5k$ steps for $k$ added residents. A record seed
+needs `derive copy forget` because the checker also considers a refused append.
 A loop of individual `buffer.put` operations keeps every successful append.
 
 When the input gives a total length, import [acquire.vive](acquire.vive)

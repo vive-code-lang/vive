@@ -10,7 +10,7 @@ import Vive.Core.Reference.Library.WordVector.Resize.Reader
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
-/-! Raw word vector operations projected from their sequence
+/-! Raw vector operations projected from their sequence
     models, with exact preflight and storage outcomes. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
@@ -57,6 +57,12 @@ def splitOff :=
     "Refuses an invalid cut or denied allocation before changing the source"
     "Retains the source capacity and cut, accounting for any new allocation" "suffix length")
     (packed [some 0,some 1,none] 2) (WordVector.Transfer.Request.spec (q:=.splitOff)) (fun p => WordVector.Transfer.cases_ p .splitOff)
+def extendTo (wordCopy : Bool) :=
+  rule "Vive.Core.Reference.Library.BufferRepeat.Fill.Request.spec" "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
+    "Appends copies up to the target, retaining a longer prefix unchanged"
+    "Refuses a target above capacity without changing the vector"
+    "Preserves the original residents, capacity, seed and memory" "number of appended residents"
+    (BufferRepeat.Fill.Request.spec (wordCopy:=wordCopy)) (BufferRepeat.Fill.read? wordCopy)
 def resize :=
   project (model "Resize.spec" "Truncates to the requested length or extends with the seed word"
     "Refuses denied growth with the vector retained" "Retains the scalar inputs and tracks allocation state" "absolute change in length")
@@ -89,6 +95,7 @@ def get : Registry
   | "vector_exchange",[.word] => some (edit .replace exchange "Exchanges the selected item with the caller’s item" bad)
   | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
+  | "vector_extend_to",[t] => some (extendTo (t == .word))
   | "vector_resize_words",[] => some resize
   | "vector_dedup",[.word] => some dedup
   | _,_ => none
