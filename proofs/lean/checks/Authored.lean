@@ -18,7 +18,7 @@ private def checkLibrary (family : String) : IO Unit := do
   let src ← Vive.Source.load ("../../core/std/"++family++".vive")
   let lib ← IO.ofExcept (discover src)
   let requests := Requests.withTypes lib fun e =>
-    let ty := if e.val.proc.sourceName == "vector_extend_copy_within" then Vive.Core.Ty.word else .owner
+    let ty := if ["vector_extend_copy_within","slice_join_copy"].contains e.val.proc.sourceName then Vive.Core.Ty.word else .owner
     e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
 
