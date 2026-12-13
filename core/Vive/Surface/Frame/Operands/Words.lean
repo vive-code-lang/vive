@@ -62,6 +62,16 @@ def declaredWord (stops : List String) := typeOperand <| collectWord stops fun p
   | .groupInput path => if parts.contains "@" then t.text else path
   | _ => symbolText t
 
+/-- Bind types before joining tokens can erase the provider of an argument. -/
+def typeWord (stops : List String) (callee := false) : Parse String := do
+  let start ← get
+  let raw ← declaredWord stops
+  let some resolve := start.typeName? | return raw
+  if callee && !raw.contains '<' then return raw
+  let tokens := (start.tokens.extract start.pos (← get).pos).toList
+  if !callee then return bindTypeNames resolve tokens
+  return raw.takeWhile (· != '<') ++ bindTypeNames resolve (tokens.dropWhile (·.text != "<"))
+
 /-- Locate the initializer of a typed local before expanding a fragment
     or reading a procedure body. A line ending in a colon is a label. -/
 def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do

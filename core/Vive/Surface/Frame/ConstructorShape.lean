@@ -29,10 +29,10 @@ structure NamedConstructor where
 
 /-- A family qualifier identifies the declaration of a tag. As on a
     qualified call, explicit type arguments follow the complete name. -/
-private def qualifiedCase? (shapes : RecordShapes) (types : TypeNames) (name : String) :
+private def qualifiedCase? (shapes : RecordShapes) (typeName : String → String) (name : String) :
     Option (String × NamedConstructor) := do
   let (owner,tag,specialization) ← qualifiedMember? name
-  let ty := types.annotation (owner ++ specialization)
+  let ty := typeName (owner ++ specialization)
   let .ok (family,args) := shapes.application ty | none
   let shape ← shapes.lookup? family
   guard (shape.layout matches .variant _)
@@ -40,20 +40,20 @@ private def qualifiedCase? (shapes : RecordShapes) (types : TypeNames) (name : S
 
 /-- A bare tag or contextual constructor uses the destination's type.
     A named record or qualified case can introduce a fresh local. -/
-private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name : String)
+private def namedConstructor? (shapes : RecordShapes) (typeName : String → String) (name : String)
     (expected : Option String) : Option (String × NamedConstructor) := do
   if let some ty := expected then
     if let .ok (record,args) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
         if (shape.case? name).isSome then return (ty,⟨record,none,shape,args,some name⟩)
-        if shape.isRecord && (name == "." || types.resolve name == record) then
+        if shape.isRecord && (name == "." || typeName name == record) then
           let spelling := if name == "." then none else some name
           return (ty,⟨record,spelling,shape,args,none⟩)
-  let ty := types.annotation name
+  let ty := typeName name
   if let .ok (record,args) := shapes.application ty then
     if let some shape := shapes.lookup? record then
       if shape.isRecord then return (ty,⟨record,some (Source.Targets.name name),shape,args,none⟩)
-  qualifiedCase? shapes types name
+  qualifiedCase? shapes typeName name
 
 inductive ConstructorFields where
   | named (record : NamedConstructor)
@@ -85,7 +85,12 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   let name := token.text
   if name != "[]" then
-    if let some (ty, record) := namedConstructor? shapes (calls.nominalsAt token.toSite) name expected then
+    let types := calls.nominalsAt token.toSite
+    let typeName := fun spelling =>
+      let root := Source.Targets.name spelling
+      if root == spelling then types.annotation spelling
+      else types.resolve root ++ calls.nominals.annotation (spelling.drop root.length)
+    if let some (ty, record) := namedConstructor? shapes typeName name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
           if let some args := record.contextArgs? shapes calls ty target then

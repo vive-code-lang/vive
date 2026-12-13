@@ -67,7 +67,7 @@ def CallHead.read (worker := false) : Parse CallHead := do
   let start ← Surface.peek
   let policy ← CallPrefix.parse worker
   let t ← Surface.peek
-  return ⟨start, policy, {t with text := ← declaredWord ["("]}⟩
+  return ⟨start, policy, {t with text := ← typeWord ["("] true}⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with

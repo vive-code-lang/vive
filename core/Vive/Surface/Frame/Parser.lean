@@ -106,8 +106,7 @@ def callAt (t : Token) : Compile String := do
       if let some id := scope.nominals[name]? then pure id
       else if s.lexical name then problem t s!"'{name}' is not in the template's defining scope"
       else pure name
-  let names : TypeNames := scope.nominals
-  return names.call (target ++ t.text.drop name.length)
+  return s.nominals.call (target ++ t.text.drop name.length)
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do

@@ -325,6 +325,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := true
       values?
+      typeName? := calls.typeName?
       scalarEndpoint? := shapes.scalarEndpoint? calls
       isTable := codes.isTable tables
     }

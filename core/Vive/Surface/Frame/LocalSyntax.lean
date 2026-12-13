@@ -28,7 +28,7 @@ def localHead (c : Cursor) : LocalHead := Id.run do
   return typed.elim .tuple .typed
 
 def localAnnotation : Parse (Option String) := do
-  if ← Surface.accept ":" then some <$> declaredWord [",",";","=",":="] else pure none
+  if ← Surface.accept ":" then some <$> typeWord [",",";","=",":="] else pure none
 
 structure LocalGroup where
   first : Token

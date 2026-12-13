@@ -186,6 +186,29 @@ pub fn score(n:word) -> answer:word
     assert error.returncode == 1 and "'step' is not in the template" in error.stderr, error
 
 
+def typed_argument_origins(work):
+    (work / "firm.vive").write_text("""methods step as read
+pub type Unit = u8
+pub record Mark<T> n:T derive copy forget
+fn step<T>(item:Mark<T>) -> out:T
+  return item.n
+pub fragment Read(place dst, syntax Arg) local cell
+  cell:Mark<Arg> := Mark<Arg>(dst)
+  dst = step<Arg>(cell)?
+  dst = cell.read<Arg>()?
+""")
+    client = work / "mix.vive"
+    client.write_text("""import firm (Read)
+type Unit = word
+pub record Mark<T> other:T derive copy forget
+pub fn mix(x:word):word
+  n := x
+  expand Read(n, Unit)
+  return n
+""")
+    run_native_and_reference(work, client, "mix", [(256, 256)])
+
+
 def typed_receivers(work):
     (work / "box.vive").write_text("""pub record Box value:word derive copy forget
 pub fn Box_read(row:Box) -> n:word
@@ -561,6 +584,7 @@ if __name__ == '__main__':
         typed_path_scopes(work)
         typed_template_paths(work)
         typed_helper_paths(work)
+        typed_argument_origins(work)
         typed_receivers(work)
         typed_catalogs(work)
         imported_marker_names(work)

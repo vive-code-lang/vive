@@ -22,6 +22,7 @@ structure Cursor where
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   frameHeaders : Frame.HeaderScope := {}
+  typeName? : Option (Site → String → String) := none
   isTable : Token → Option String → Bool := fun _ _ => false
   deriving Inhabited
 
@@ -288,6 +289,23 @@ def Parser.checkNumerals (ts : Array Token) (first stop : Nat) : Parse Unit :=
   | none => pure ()
   | some t => syntaxError t "write one integer or separate terms with an operator"
 
+/-- A template can combine several lexical origins inside one type.
+    Keep dotted names together and leave the lender after @ untouched. -/
+def bindTypeNames (resolve : Site → String → String) (ts : List Token) : String := Id.run do
+  let flush := fun (word : Option Token) => word.elim "" fun t => resolve t.toSite t.text
+  let mut out := ""
+  let mut word := none
+  let mut lender := false
+  for token in ts do
+    let t := if lender then token.unquoted else token.callee.unquoted
+    if !lender && (t.text.front.isAlphanum || t.text.front == '_' || t.text == ".") then
+      word := some (word.elim t fun root => {root with text := root.text ++ t.text})
+    else
+      out := out ++ flush word ++ t.text
+      word := none
+      lender := lender || t.text == "@"
+  return out ++ flush word
+
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
@@ -304,10 +322,12 @@ def Parser.applicationName (root : Token) : Parse Token := do
   -- dimension. An empty () cannot be a comparison's right operand.
   if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
   Parser.checkNumerals c.tokens c.pos pos
-  let words := args.map (·.callee.text)
+  let suffix := match c.typeName? with
+    | some resolve => bindTypeNames resolve args
+    | none => String.join (args.map (·.callee.text))
   set {c with pos}
   let name := root.callee
-  return {name with text := name.text ++ String.join words}
+  return {name with text := name.text ++ suffix}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do
   if let some calls := (← get).collectedCalls then

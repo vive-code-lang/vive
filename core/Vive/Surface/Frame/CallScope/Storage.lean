@@ -174,6 +174,9 @@ def residentEvidence (calls : Callables) (callee : Callable)
   let some elem := calls.residentType? ty | return #[]
   return #[(resident,elem)]
 
+def typeName? (s : Callables) : Option (Site → String → String) :=
+  if s.definitions.isEmpty then none else some fun site name => (s.nominalsAt site).resolve name
+
 end Callables
 
 end Vive.Surface.Frame
