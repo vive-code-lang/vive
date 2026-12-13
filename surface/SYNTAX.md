@@ -770,24 +770,20 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write `-> word` or `-> Point` to return one unnamed value.
+For one unnamed result, put its type after the closing parenthesis.
 
 ```vive
-struct Point x y:word
-fn point x y:word -> Point = .(..)
-fn origin(): Point = point(0, 0)?
+record Point x y:word derive copy forget
+fn point(x y:word):Point => .(..)
+pub fn origin():Point => point(0, 0)?
 ```
 
-A single builtin type, capitalized name or compound type such as
-`&Point@src` works after `->`. A declared place wins if it has the
-same name. Use `-> :T` to force a type, including a lowercase alias.
-With parenthesized inputs, `): T` also works. Use `=>` for the default
-place type. A framed call supplies an unnamed destination by position.
+`origin()` returns a point with both coordinates zero. A physical
+invocation supplies the unnamed destination by position.
 
-Use `-> count:word` to name a result that callers can forward. Under
-`places: word`, `-> count` is enough. If an older procedure used
-`-> bytes` to name a word count, write `-> bytes:word` to keep its
-name and type.
+Use `-> count:word` to name a result. Under `places: word`, `-> count`
+is enough. Even `-> Point` names a word result in that scope. To
+return a borrowed point, write `(src:&Point):&Point@src`.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -797,7 +793,7 @@ computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
 After a result written in the header, use `=` or `=>` for an inline
-body. For example, `fn next n:word -> word => n +% 1` wraps at the
+body. For example, `fn next(n:word):word => n +% 1` wraps at the
 largest word. A named signature such as `fn next: Step` uses `=`.
 
 An indented function with one anonymous result can end with a value
@@ -1268,7 +1264,7 @@ Given `signature Offer(take box:buffer<word>)`, a procedure with
 `(..left:Offer, ..right:Offer) -> left.box ! right.box` returns the
 left buffer on success and the right buffer on refusal. The caller
 gets each buffer back in its original place. If a path also names an
-imported type, write `-> :module.Type` to select the type. In the body,
+imported type, write `(inputs):module.Type` to select the type. In the body,
 `let value:m.Row = m.Row(m.Row)` selects the type, its constructor,
 and the input in that order.
 

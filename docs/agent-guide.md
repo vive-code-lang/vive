@@ -111,7 +111,7 @@ fn settle(val balance, amount) -> left short
 ### Spell the types and modes once
 
 - `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Types end groups, e.g. `fn mix(x:u8 y:word)`. Header parentheses are optional. Separate complex expressions with commas.
-- One built-in, capitalized or compound type gives an unnamed result, e.g. `-> word`, `-> Row`, `-> &Row@src`. A declared place like `left.item` wins. Force any type, even lowercase, with `): T` or `-> :T`. Under `places: word`, `=>` returns a word, `-> size` names it size, `-> bytes:word` names it bytes.
+- For one unnamed result, put the type after the input parentheses, as in `fn read(src:bytes):bytes@src`. After `->` and `!`, list places. Under `places: word`, `-> bytes` names a word result. `-> left.item` returns a taken group member.
 - In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8. A comma ends a group.
 - `places row:Row done:bool` sets file defaults. For headers alone use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
 - With outputs filled, end the body or `return`. `return a, b + 1` supplies results in order. `fail code` supplies a refusal result. Bare `fail`, false guards and bounds failures must satisfy that exit.
@@ -2020,7 +2020,7 @@ Check failing and passing calls.
 
 | Symptom | First thing to try |
 | --- | --- |
-| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For one unnamed result try `-> word`. |
+| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For one unnamed result use `(inputs):word`. |
 | Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
 | Unknown call or arity | Check imports, visibility, types and destinations **from the caller**. |
 | `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |
