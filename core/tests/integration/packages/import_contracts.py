@@ -26,6 +26,20 @@ pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
         invoke(lib, error=f"{entry}.requires now needs")
 
 
+def imported_result(work):
+    caller = package(work, "wrong_result", """import std.words
+pub variant Other = Some item:word | None derive copy forget
+pub fn bad(data:span, key:word):Other => words.find(data, key)?
+""")
+    with (caller / "vive.toml").open("a") as manifest:
+        manifest.write('std={modules=["words"]}\n')
+    invoke(caller, error="requires std@1/words.Option<word>")
+    proc = subprocess.run([ROOT/"vive", "run", caller/"lib.vive", "--entry", "bad"], capture_output=True)
+    assert proc.returncode == 2, proc
+    diagnostic = json.loads(proc.stderr)["diagnostic"]
+    assert diagnostic["line"] == 3 and "requires words.Option<word>" in diagnostic["message"], diagnostic
+
+
 def dependency_language(work):
     manifest = package(work, "codec", "") / "vive.toml"
     package(work, "adapter", "", "codec")
@@ -474,6 +488,6 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(integer_bounds, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
+    run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, export_promises, review_shapes)

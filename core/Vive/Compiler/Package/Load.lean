@@ -32,18 +32,22 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
-/-- Display the defining package and spelling of each declaration on refusal. Only replace
-    complete identifiers belonging to the loaded modules. -/
+/-- Display the defining member or, if its interface wasn't imported,
+    a public name that selects the same declaration. -/
 private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMap String Source.FileNames)
     (message : String) : String := Id.run do
-  let mut names : Std.HashMap String String := {}
+  let mut names : Source.Symbols := {}
+  let mut aliases : Source.Symbols := {}
   for (_,m) in scope.modules do
     let owner := if m.name.isEmpty then m.origin else m.origin ++ "."
     for members in [m.nominals,m.core,m.exports.tables] do
       for (name,id) in members do
+        let label := owner ++ name
         if id == Surface.Package.memberName m.package m.name name then
-          names := names.insert id (owner ++ name)
-  return Diagnostic.render (Diagnostic.localNominals files {} names) message
+          names := names.insert id label
+        else if aliases[id]?.all (label < ·) then
+          aliases := aliases.insert id label
+  return Diagnostic.render (Diagnostic.localNominals files {} (aliases.insertMany names)) message
 
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/

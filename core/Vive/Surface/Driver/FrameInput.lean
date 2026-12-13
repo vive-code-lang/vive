@@ -104,7 +104,7 @@ private def physicalModule (root : Source.Module) (program : Core.Program) (boun
 private def admitted (files : Source.Files) (result : Except String α) : IO α :=
   IO.ofExcept <| result.mapError fun why =>
     if (diagnostic? why).isSome then why
-    else (CoreRejection.admission files.sourcePaths.toList why).compress
+    else (CoreRejection.admission files.sourcePaths.toList (Compiler.Diagnostic.file files why)).compress
 
 def moduleName (files : Source.Files) (path : FilePath) : String :=
   (files.preambles[files.texts.head!.1]?.bind (·.owner?)).getD (path.fileStem.getD path.toString)
