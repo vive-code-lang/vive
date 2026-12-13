@@ -57,12 +57,14 @@ int main(int argc, char **argv) {
     n = 99;
     assert(!vive_store(1, 10, &n) && n == 99);
     assert(!vive_sum_point(9, 12, &n) && n == 99);
+    assert(vive_snapshot_point(4, &n) && n == 5);
     assert(vive_outcomes(0, 0, &n) && n == 10 - UINT64_C(29));
     assert(vive_cancel(&n) && n == 0);
     assert(vive_pair(1, &n) && n == 1);
     assert(vive_settle(13, &n) && n == 13);
 #else
     assert(vive_store(3, 1000, &n) && n == 8000);
+    assert(vive_snapshot_point(4, &n) && n == 410);
     assert(vive_outcomes(0, 0, &n) && n == 39);
     assert(vive_outcomes(0, 1, &n) && n == 19);
     assert(vive_outcomes(1, 0, &n) && n == 290);

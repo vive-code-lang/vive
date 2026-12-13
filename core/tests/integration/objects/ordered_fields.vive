@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../std/byte_pool.vive
 import ../../../std/byte_buffer.vive
+methods byte_pool_at as at, byte_table_get_hashed as get_hashed, byte_table_put_hashed as put_hashed
 places: word
 
 type Fields = ByteTable<buffer<u8>>

@@ -105,11 +105,11 @@ theorem Elements.span (h : Elements lhs s xs t) : Span s t := by
     exact (Lifts.steps value read).span
 
 inductive Membership (child : ExprRule) (op : Token) (lhs : Expr) (s : Cursor) : Expr → Cursor → Prop
-  | bytes (quote : (token s).text.startsWith "\"") :
+  | bytes (quote : Vive.Core.ByteLiterals.quoted (token s).text) :
       Membership child op lhs s (.call {op with text := "in bytes"} #[lhs,.name (token s)]) (advance s)
   | list (bracket : (token s).text = "[") (values : Elements lhs (advance s) xs t) :
       Membership child op lhs s (.call {op with text := "in []"} xs) t
-  | range (plain : (token s).text.startsWith "\"" = false) (bound : (token s).text ≠ "[")
+  | range (plain : Vive.Core.ByteLiterals.quoted (token s).text = false) (bound : (token s).text ≠ "[")
       (low : child 5 s a u) (dots : (token u).text = ".." ∨ (token u).text = "..=")
       (high : child 5 (advance u) b t) :
       Membership child op lhs s (.call {op with text := "in " ++ (token u).text} #[lhs,a,b]) t
@@ -126,7 +126,7 @@ theorem member_lifts {child other : ExprRule} (f : Lifts (child 5) (other 5) lo 
 private theorem run (op lhs) :
     ∃ step : Array Expr → Parse (ForInStep (Array Expr)),
       (membership op lhs = (do
-        if (← peek).text.startsWith "\"" then
+        if Vive.Core.ByteLiterals.quoted (← peek).text then
           return .call {op with text := "in bytes"} #[lhs,.name (← take)]
         if ← accept "[" then
           let mut args := #[lhs]
@@ -156,12 +156,7 @@ private theorem run (op lhs) :
       | more value comma => exact ⟨_,_,value,.inl ⟨by simp [comma],comma,rfl,rfl⟩⟩
       | last value close => exact ⟨_,_,value,.inr ⟨close,rfl,rfl⟩⟩
 
-private theorem unquoted : "[".startsWith "\"" = false := by
-  apply Bool.eq_false_iff.mpr
-  intro h
-  obtain ⟨rest,eq⟩ := (Text.startsWith_iff _ _).mp h
-  change ['['] = '"' :: rest at eq
-  cases eq
+private theorem unquoted : Vive.Core.ByteLiterals.quoted "[" = false := by decide
 
 theorem membership_iff : Reads (membership op lhs) s e t ↔ Membership ReadExpr op lhs s e t := by
   obtain ⟨step,eq,rule⟩ := run op lhs

@@ -108,7 +108,7 @@ def frame_evidence(out):
         excerpts.append(f'{name}.ll')
         lines = (out / f'{name}.ll').read_text().splitlines()
         for i, line in enumerate(lines):
-            if 'call void @llvm.experimental.noalias.scope.decl' in line or 'load i8, ptr @vive_branch' in line:
+            if 'call void @llvm.experimental.noalias.scope.decl' in line or 'load i8, ptr @vv_rt_branch' in line:
                 excerpts.append(line)
             if 'getelementptr inbounds i64,' in line:
                 excerpts.extend(lines[i:i+3])

@@ -75,15 +75,13 @@ private def runtimeFunctions : List String :=
     worker names or the IEEE environment, so resolve those on demand. -/
 structure ProviderRule where
   lowering : Lowering
-  frameRuntime : Bool
   entries : EntryIndex
   types : Thunk (Std.HashSet String)
   generated : Thunk (List (Optimizer.Workers.Frame × String))
   ieee : Thunk Bool
 
-def Lowering.providerRule (l : Lowering) (exported : String) (frameRuntime : Bool) : ProviderRule where
+def Lowering.providerRule (l : Lowering) (exported : String) : ProviderRule where
   lowering := l
-  frameRuntime
   entries := l.graph.entryIndex exported
   types := Thunk.mk fun _ => l.layout.typeIndex
   generated := Thunk.mk fun _ => l.workerFrames.zip (l.graph.procs.map (l.symbol ·.decl.name))
@@ -98,7 +96,7 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
   if rule.entries.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-  if shape != .header && HostABI.runtimeSymbol symbol rule.frameRuntime then
+  if shape != .header && HostABI.runtimeSymbol symbol then
     throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
@@ -131,11 +129,11 @@ where
         check symbol shape
         go check category rest ((symbol,shape)::seen) (names.insert symbol shape)
 
-def checkForeignSymbols (l : Lowering) (exported : String) (frameRuntime := l.frames.runtime) :
+def checkForeignSymbols (l : Lowering) (exported : String) :
     Result (List (String × Provider)) := do
   let calls ← providerCalls l.graph
   let rows := calls ++ l.layout.storageProviders
   if rows.isEmpty then return []
-  Provider.collect (l.providerRule exported frameRuntime).check rows
+  Provider.collect (l.providerRule exported).check rows
 
 end Vive.Core.Native

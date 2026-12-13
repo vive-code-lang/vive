@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "catalog"
 version = "1"
 

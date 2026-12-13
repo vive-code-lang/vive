@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "numpy"
 version = "1"
 sources = ["numpy.vive", "views.vive"]

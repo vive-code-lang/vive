@@ -12,7 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 ALLOCATORS = ("malloc", "calloc", "free")
-SCRATCH_CALLS = ("vive_restore", "vive_forget_saved", "vive_dispose")
+SCRATCH_CALLS = ("vv_rt_restore", "vv_rt_forget_saved", "vv_rt_dispose")
 
 
 def trace_calls(names):

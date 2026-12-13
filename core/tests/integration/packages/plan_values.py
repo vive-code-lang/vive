@@ -8,7 +8,7 @@ from edit_plans import build, driver, emit, value
 
 
 def scalar_expressions(work):
-    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n'
                                     '[native]\nseparate=["lib.vive#scale"]\n')
     source = work / "lib.vive"
@@ -42,7 +42,7 @@ fn other x -> y = wrap(x)? +% scale(x)?
 
 
 def refusal_results(work):
-    (work / "vive.toml").write_text('[package]\nname="digits"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="digits"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     (work / "lib.vive").write_text("""places: word
 arithmetic wrapping
@@ -73,7 +73,7 @@ fn first n =>
 
 
 def length_expressions(work):
-    (work / "vive.toml").write_text('[package]\nname="shapes"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="shapes"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nzero="vive_zero"\n')
     body = """places: word
 fn zero data:view<word> => {value} == 0
@@ -93,7 +93,7 @@ fn first n =>
 
 
 def narrow_results(work):
-    (work / "vive.toml").write_text('[package]\nname="widths"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="widths"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     body = """places: word
 fn advance(n:u16) -> next:u16 = n + {step}
@@ -118,7 +118,7 @@ fn other n -> out
 
 
 def tuple_results(work):
-    (work / "vive.toml").write_text('[package]\nname="tuple"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="tuple"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     body = """places: word
 fn valid n
@@ -150,7 +150,7 @@ fn other n -> x
 
 
 def scalar_paths(work):
-    (work / "vive.toml").write_text('[package]\nname="paths"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="paths"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     source = """places: word
 fn choose edit n -> result
@@ -191,7 +191,7 @@ fn other val n -> out = choose(edit n)?
 
 
 def scalar_conditions(work):
-    (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="flags"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     source = """places: word
 private fn marked n -> bit = (n & 31) > {bound}
@@ -218,7 +218,7 @@ fn other n -> out
 
 
 def scalar_stores(work):
-    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n'
                                     '[exports]\nstamp="vive_stamp"\n')
     source = """places: word
 private fn marked x -> value
@@ -248,7 +248,7 @@ fn stamp edit dst:mutbytes src:bytes
 
 
 def table_comparisons(work):
-    (work / "vive.toml").write_text('[package]\nname="table"\nversion="1"\n[exports]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="table"\nversion="1"\n[exports]\n'
                                     'probe="vive_probe"\n')
     source = work / "lib.vive"
     body = """fn probe name:bytes start skip count -> out
@@ -305,8 +305,8 @@ int main(void) {
 def nested_outcomes(work):
     provider = work / "arithmetic"
     provider.mkdir()
-    (provider / "vive.toml").write_text('[package]\nname="arithmetic"\nversion="1"\n')
-    (work / "vive.toml").write_text('[package]\nname="outcomes"\nversion="1"\n'
+    (provider / "vive.toml").write_text('[package]\nlanguage="1"\nname="arithmetic"\nversion="1"\n')
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="outcomes"\nversion="1"\n'
                                     '[dependencies]\narithmetic = {path="arithmetic"}\n'
                                     '[exports]\npair="vive_pair"\n')
     (work / "lib.vive").write_text("""import step.vive
@@ -334,7 +334,7 @@ fn pair input -> left right:Span
 
 def guarded_scalar(work):
     """Fixed and dynamic callers can share a checked word algorithm."""
-    (work / "vive.toml").write_text('[package]\nname="pitch"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pitch"\nversion="1"\n'
                                     '[exports]\nspread="vive_spread"\nlookup="vive_lookup"\n'
                                     '[dependencies]\nstd={modules="bit_unpack"}\n')
     (work / "lib.vive").write_text("""places: word
@@ -366,7 +366,7 @@ fn lookup x width => bits_spread_lanes(x width)?
 
 
 def literal_division(work):
-    (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
 fn repeating key fallback -> result
   width = if key == 1 then 1 else FIELD

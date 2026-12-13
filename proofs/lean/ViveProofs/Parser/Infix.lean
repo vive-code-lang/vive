@@ -13,7 +13,7 @@ open Vive.Surface.Parser (power primary operators)
 
 def rank (s : Cursor) := power (token s).text
 
-def comparison (p : Nat) : Bool := p == 3 || p == 4
+def comparison (p : Nat) : Bool := p == 4
 
 /-- A prefix and its postfixes, treated as a single term when grouping
     binary operators. Parentheses make the grouped expression a fresh term. -/
@@ -48,12 +48,9 @@ private theorem power_max (s : String) : power s ≤ 11 := by
 
 theorem rank_max (s : Cursor) : rank s ≤ 11 := power_max _
 
-private def seenAt (seen : Array Nat) (p : Nat) :=
-  if comparison p then seen.push p else seen
-
 private theorem start (ordinary : s.logicalFrame = false) :
     Reads (expression m) s e t ↔
-      ∃ a u, Operand s a u ∧ Reads (operators false m a #[]) u e t := by
+      ∃ a u, Operand s a u ∧ Reads (operators false m a false) u e t := by
   rw [expression]
   simp only [reads_bind, reads_get, reads_peek, reads_peekAt, and_assoc, exists_and_left, exists_eq_left',
     ordinary, Bool.false_and, Bool.false_eq_true, ↓reduceIte, pure_bind]
@@ -72,18 +69,14 @@ private theorem stop (boundary : rank s < m) :
 
 private theorem more (present : m ≤ rank s) :
     Reads (operators false m a seen) s e t ↔
-      (comparison (rank s) → seen.contains (rank s) = false) ∧ ∃ b u,
+      (comparison (rank s) → seen = false) ∧ ∃ b u,
         Reads (expression (rank s + 1)) (advance s) b u ∧
-          Reads (operators false m (.binary (token s) a b) (seenAt seen (rank s))) u e t := by
+          Reads (operators false m (.binary (token s) a b) (comparison (rank s))) u e t := by
   have high : ¬ power (token s).text < m := Nat.not_lt.mpr present
   rw [operators]
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.false_and,
     Bool.false_eq_true, ↓reduceIte, high, pure_bind]
-  by_cases cmp : comparison (rank s) = true <;> by_cases old : seen.contains (rank s) = true
-  all_goals simp_all [rank, comparison, seenAt]
-
-private theorem seen_now (cmp : comparison p) : (seenAt seen p).contains p := by
-  simp [seenAt, cmp]
+  by_cases cmp : comparison (rank s) = true <;> cases seen <;> simp_all [rank, comparison]
 
 mutual
   theorem expression_sound (ordinary : s.logicalFrame = false) (positive : 0 < m) (upper : m ≤ 12)
@@ -91,14 +84,13 @@ mutual
     obtain ⟨head, u, base, rest⟩ := (start ordinary).mp read
     have advanced := base.span.forward
     have same : u.logicalFrame = false := base.span.logical.trans ordinary
-    exact suffix_sound (.term base) same positive upper (by have h := rank_max u; omega)
-      (by simp [comparison]) rest
+    exact suffix_sound (.term base) same positive upper (by have h := rank_max u; omega) rest
   termination_by 2 * (t.pos - s.pos) + 1
   decreasing_by omega
 
   private theorem suffix_sound (base : Form Operand first p lhs s) (ordinary : s.logicalFrame = false)
       (positive : 0 < m) (upper : m ≤ p) (next_ : rank s ≤ p)
-      (current : comparison p → seen.contains p) (read : Reads (operators false m lhs seen) s e t) :
+      (read : Reads (operators false m lhs (comparison p)) s e t) :
       ∃ q, Form Operand first q e t ∧ m ≤ q ∧ rank t < m := by
     by_cases end_ : rank s < m
     · obtain ⟨rfl, rfl⟩ := (stop end_).mp read
@@ -113,53 +105,33 @@ mutual
     have assembled : Form Operand first (rank s) (.binary (token s) lhs b) u :=
       .binary base branch (by omega) next_ (by omega) (by
         intro cmp
-        by_cases last : p = rank s
-        · rw [last] at current
-          have no := fresh cmp
-          rw [current cmp] at no
-          cases no
-        · omega)
-    exact suffix_sound assembled (moved.logical.trans ordinary) positive allowed (by omega) seen_now rest
+        have no := fresh cmp
+        simp [comparison] at cmp no
+        omega)
+    exact suffix_sound assembled (moved.logical.trans ordinary) positive allowed (by omega) rest
   termination_by 2 * (t.pos - s.pos)
   decreasing_by
     all_goals simp only [advance] at *
     all_goals omega
 end
 
-private def AtLeast (p : Nat) (seen : Array Nat) := ∀ q ∈ seen, p ≤ q
-
-private theorem AtLeast.push (bound : AtLeast l seen) (new_ : p ≤ l) :
-    AtLeast p (seenAt seen p) := by
-  intro q hit
-  unfold seenAt at hit
-  split at hit
-  · rcases Array.mem_push.mp hit with earlier | rfl
-    · exact Nat.le_trans new_ (bound q earlier)
-    · exact Nat.le_refl _
-  · exact Nat.le_trans new_ (bound q hit)
-
-/-- Resume a partial tree at its first unconsumed token, with any
-    lower-precedence continuation. Previously seen comparisons bind
-    at least as tightly as its root. -/
+/-- The root determines whether a following comparison needs parentheses. -/
 private theorem Form.resume (tree : Form Operand s p e t) (ordinary : s.logicalFrame = false)
     (low : m ≤ p) (next_ : rank t ≤ p) :
-    ∃ seen, AtLeast p seen ∧ ∀ y u, Reads (operators false m e seen) t y u → Reads (expression m) s y u := by
+    ∀ y u, Reads (operators false m e (comparison p)) t y u → Reads (expression m) s y u := by
   induction tree generalizing m with
   | term h =>
-    exact ⟨#[], by simp [AtLeast], fun _ _ rest => (start ordinary).mpr ⟨_, _, h, rest⟩⟩
+    exact fun _ _ rest => (start ordinary).mpr ⟨_, _, h, rest⟩
   | @binary s l a mid r b t left right pos lhs rhs strict ihLeft ihRight =>
-    obtain ⟨seen, seenBound, resume⟩ := ihLeft ordinary (Nat.le_trans low lhs) lhs
+    have resume := ihLeft ordinary (Nat.le_trans low lhs) lhs
     have ordinary_ : (advance mid).logicalFrame = false := left.span.logical.trans ordinary
-    obtain ⟨seenRight, _, parseRight⟩ := ihRight ordinary_ (Nat.succ_le_of_lt rhs) (by omega)
+    have parseRight := ihRight ordinary_ (Nat.succ_le_of_lt rhs) (by omega)
     have value := parseRight b t ((stop (Nat.lt_succ_of_le next_)).mpr ⟨rfl, rfl⟩)
-    have fresh : comparison (rank mid) → seen.contains (rank mid) = false := by
+    have fresh : comparison (rank mid) → comparison l = false := by
       intro cmp
       have lower := strict cmp
-      by_cases hit : seen.contains (rank mid) = true
-      · have old := seenBound _ (by simpa using hit)
-        omega
-      · exact Bool.eq_false_iff.mpr hit
-    refine ⟨seenAt seen (rank mid), seenBound.push lhs, ?_⟩
+      simp [comparison] at cmp ⊢
+      omega
     intro y u rest
     exact resume y u ((more low).mpr ⟨fresh, b, t, value, rest⟩)
 
@@ -169,8 +141,7 @@ theorem expression_iff (ordinary : s.logicalFrame = false) (positive : 0 < m) (u
     Reads (expression m) s e t ↔ ∃ p, Form Operand s p e t ∧ m ≤ p ∧ rank t < m := by
   refine ⟨expression_sound ordinary positive upper, ?_⟩
   rintro ⟨p, tree, low, boundary⟩
-  obtain ⟨_, _, resume⟩ := tree.resume ordinary low (by omega)
-  exact resume e t ((stop boundary).mpr ⟨rfl, rfl⟩)
+  exact tree.resume ordinary low (by omega) e t ((stop boundary).mpr ⟨rfl, rfl⟩)
 
 /-- At the top level the next token lies outside the binary operators. -/
 theorem parse_iff (ordinary : s.logicalFrame = false) :

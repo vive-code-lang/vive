@@ -90,7 +90,6 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨imported,codes,tables⟩ := inputs
   let symbol := fun (path name : String) => (logical[path]?).elim name (·.local name)
-  let declarationCodes := {codes with nominal? := fun key => if dependencies.knowsType key then some key else none}
   let linked ← captured.bindFileNames
   -- A public declaration can belong to another file in the same
   -- registered module. Keep its name through both lowering and replay.
@@ -100,7 +99,7 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     | some ctx => {scope with opened := scope.opened.filter fun n _ => ctx.local n == n}
   let files := {linked with names}
   let files ← files.bindHeaders none dependencies symbol
-    (fun path => (logical[path]?).elim {} (·.typeNames)) declarationCodes templates retainReaderTypes
+    (fun path => (logical[path]?).elim {} (·.typeNames)) codes templates retainReaderTypes
   let mut shapes := imported
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← Source.Headers.importShape shapes d
@@ -194,9 +193,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
     unless path.startsWith dir do outsideSource r.identity path
-    if let some capture := files.surfaceCaptures[path]? then
-      for (_,target) in capture.logicalFiles do
-        unless target.startsWith dir do outsideSource r.identity target
     if !wanted.isEmpty && wanted.contains path then
       published := (← IO.ofExcept (templatesFor files origin path src)) ++ published
       wanted := wanted.erase path
@@ -224,7 +220,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let relativeSource := fun (path : String) => path.endsWith ".vive" && !(System.FilePath.mk path).isAbsolute
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
-    files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
+    files.localImports && files.aliases.isEmpty && files.frames.isEmpty
   let paths := prepared.paths.toList ++ (r.providers.flatMap fun (a,b) => [dir++a,dir++b]) ++ files.sourcePaths.toList
   return ⟨files,modules.toList,Analysis.unique paths,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst toJson)⟩
 
@@ -274,8 +270,12 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared templates retainReaderTypes
-  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
-    out ++ f.localNames.aliases
+  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out file f =>
+    out ++ f.localNames.aliases.map fun a =>
+      if a.kind != .method then a else
+        let imports := (files.files.frameImports.getD file {}).calls
+        let name := (imports.memberTarget? a.target).getD a.target
+        {a with target := (files.files.names[file]?).elim name (·.symbol name)}
   let prepared := {prepared with
     localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩

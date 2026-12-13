@@ -20,20 +20,8 @@ theorem Unique.same (h : Unique docs) (a : (key,left) ∈ docs) (b : (key,right)
   have y : (Std.HashMap.ofList docs)[key]? = some right := Std.HashMap.getElem?_ofList_of_mem (k' := key) (by simp) keys b
   exact Option.some.inj (x.symm.trans y)
 
-theorem physical_input (h : CoreSyntax.File.standalone text) : ¬rich text := by
-  simp only [CoreSyntax.File.standalone,Bool.and_eq_true,Bool.not_eq_true'] at h
-  have mod_ := h.1.1
-  simp [Vive.Surface.Frame.isModule] at mod_
-  simp [rich,mod_.1,h.1.2]
-
-theorem Metadata.reads (h : Metadata frames out) {key : String}
-    (unique : Unique out.texts) (unused : frames[key]? = none) (member : (key,value) ∈ out.texts)
-    (fmt : CoreSyntax.File.standalone value) : Reads out key := by
-  rcases h.mapped key with prior | ⟨src,hit,enabled⟩
-  · obtain ⟨a,b⟩ := Prod.mk.inj prior
-    exact ⟨a.trans unused,b⟩
-  · rw [unique.same hit member] at enabled
-    exact (physical_input fmt enabled).elim
+theorem Metadata.reads (h : Metadata frames out) {key : String} (unused : frames[key]? = none) : Reads out key := by
+  exact ⟨(h.mapped key).trans unused⟩
 
 /-- A loaded file in the physical Core profile has its original
     source body even when other units use framed declarations. -/
@@ -44,7 +32,7 @@ theorem textual {key : String} (ok : Returned (Vive.Source.loadRoots ps texts ch
   have bind_ := (lifted.mp finish).1
   rw [Captured.bound bind_] at member
   obtain ⟨_,_,_,ready,meta⟩ := capture_all load
-  have reader := meta.reads ready.unique absent member raw
+  have reader := meta.reads absent
   have direct : Captured.native first.texts key := by
     intro t seen
     rw [Unique.same ready.unique seen member]

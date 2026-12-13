@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+pub variant Result<A,E> = Ok value:A | Err error:E derive copy forget

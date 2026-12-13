@@ -21,8 +21,8 @@ structure Header where
   qualifier : String := ""
   deriving Inhabited
 
-def access : Parse (List String) := do
-  if ← Surface.accept "private" then return ["private"]
+def access (exported : Bool) : Parse (List String) := do
+  unless exported do return ["private"]
   if ← Surface.accept "policy" then return ["policy"]
   return []
 
@@ -66,9 +66,9 @@ def portHeader (file : Option String) (site : Token) (vis : List String) (n : St
   let schema := (← readPorts defaults).schema defaults
   schema.header file site vis n cold
 
-def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
+def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := false) : Parse Header := do
   let site ← Surface.peek
-  let vis ← access
+  let vis ← access exported
   Surface.expect "fn"
   let (n,cold) ← procedureName
   Surface.expect "("

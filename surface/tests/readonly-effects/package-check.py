@@ -114,8 +114,8 @@ def main():
         env = dict(os.environ,VIVE_PACKAGE_CORE=str(args.package_core),CC=cc)
         dep, consumer, cache = out/'dep',out/'consumer',out/'cache'
         dep.mkdir(); consumer.mkdir()
-        (dep/'vive.toml').write_text('[package]\nname="readonly_dep"\nversion="1"\n')
-        manifest = '[package]\nname="readonly_consumer"\nversion="1"\n[dependencies]\nreadonly_dep={DEPENDENCY}\n'
+        (dep/'vive.toml').write_text('[package]\nlanguage="1"\nname="readonly_dep"\nversion="1"\n')
+        manifest = '[package]\nlanguage="1"\nname="readonly_consumer"\nversion="1"\n[dependencies]\nreadonly_dep={DEPENDENCY}\n'
         source_manifest = manifest.replace('DEPENDENCY','path="../dep"')
         binary_manifest = manifest.replace('DEPENDENCY','artifact="../dep.vpkg"')
         dep_file, client_file = dep/'lib.vive',consumer/'lib.vive'

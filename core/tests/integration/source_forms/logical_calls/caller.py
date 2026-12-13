@@ -45,11 +45,12 @@ class Caller(unittest.TestCase):
         for message in diagnostics:
             self.assertIn(message, result.stderr)
 
-    def check_framed(self):
+    def check_framed(self, *also):
         result = subprocess.check_output([VIVE, "coverage", self.source, "caller"])
         proofs = json.loads(result)["exports"][0]["proofs"]
-        proof = proofs["sourceFramed"]
-        assert proof["status"] == "proved", proof["firstUnsupported"]
+        for family in ("sourceFramed", *also):
+            proof = proofs[family]
+            assert proof["status"] == "proved", proof["firstUnsupported"]
         return proofs["sourceProgram"]["workers"]
 
 

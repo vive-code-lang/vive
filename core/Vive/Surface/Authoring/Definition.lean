@@ -6,7 +6,6 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface.Authoring
-open Frame.Logical (explicitHeader)
 
 /-- Half-open Unicode scalar offsets into the exact authored file. -/
 structure Definition where
@@ -26,9 +25,9 @@ def Document.valueRange (doc : Document) (d : Surface.Decl) : Definition :=
    body := (d.bodySpan.map fun b => offset doc b.1).getD stop, stop}
 
 private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token × Token × Token) := do
-  let row := explicitHeader (tokens.extract start (start+3))
+  let row := tokens.extract start (start+4)
   let first ← row[0]?
-  let i := if ["pub","private","policy"].contains first.text then 1 else 0
+  let i := Frame.Logical.nameIndex row - 1
   return (first,← row[i]?,← row[i+1]?)
 
 /-- Use the same header boundary for context, inspection and body edits. -/

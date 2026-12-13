@@ -24,10 +24,14 @@ structure FrameSource where
   privateCases : Surface.Frame.Codes := {}
   deriving Inhabited
 
-/-- Only the defining file can name its private cases. Imported interfaces
-    and archived module headers expose the public families. -/
+/-- The defining file sees complete layouts before lowering any body.
+    Its published interface still carries only the fields a client may use. -/
 def FrameSource.localScope (s : FrameSource) : FrameInterface :=
-  if s.privateCases.direct.isEmpty then s.scope
-  else {s.scope with codes := s.privateCases.includeDirect s.scope.codes}
+  let shapes := s.interfaces.fold (fun shapes _ (_,_,ds) =>
+    ds.foldl (fun layouts d =>
+      let (hidden,_,words) := recordModifiers d.header.words
+      if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) s.scope.shapes
+  let codes := if s.privateCases.direct.isEmpty then s.scope.codes else s.privateCases.includeDirect s.scope.codes
+  {s.scope with shapes,codes}
 
 end Vive.Source

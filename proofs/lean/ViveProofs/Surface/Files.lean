@@ -4,7 +4,7 @@ import ViveProofs.Diagnostics.Ordered
 import Vive.Compiler.Check
 import Vive.Core.Result.Lists
 
-/-! Admission of a captured module set or an individual brace file. -/
+/-! Admission of a captured module set or standalone text. -/
 namespace ViveProofs.Surface
 
 section Admission
@@ -46,26 +46,12 @@ theorem admit_iff (files : Source.Files) (configure : Core.Program → Core.Resu
     Compiler.fromFiles files configure = .ok input ↔ Admitted files configure input := by
   simp [Compiler.fromFiles, Compiler.check, except_bind_ok_iff, modules_iff, Admitted]
 
-/-- The pure reader parses the single document and checks its lowered module. -/
-def BraceAdmitted (text : String) (input : Core.Checked) : Prop :=
-  ∃ parsed front linked decls,
-    Vive.Surface.parseModule "<source>" text = .ok parsed ∧
-    Vive.Surface.Frontend.admit (Vive.Surface.ModuleGraph.single "<source>" text parsed) = .ok front ∧
-    front.lowerLinked = .ok linked ∧
-    Vive.Frontend.declarations [linked.unit] = .ok decls ∧ Core.check decls.program = .ok input
-
-theorem admitBrace_iff (text : String) (input : Core.Checked)
-    (brace : Source.isSurface text = true) (framed : Vive.Surface.Frame.isModule text = false) :
-    Compiler.fromSource text = .ok input ↔ BraceAdmitted text input := by
-  have parsed : Source.parse text = (do
-      let parsed ← Vive.Surface.parseModule "<source>" text
-      let linked ← (do
-        let front ← Vive.Surface.Frontend.admit (Vive.Surface.ModuleGraph.single "<source>" text parsed)
-        front.lowerLinked)
-      return linked.unit) := by
-    simp only [Source.parse, brace, framed, Bool.false_eq_true, ↓reduceIte, Option.getD_none]
-    rfl
-  simp [Compiler.fromSource, parsed, Compiler.check, except_bind_ok_iff, BraceAdmitted]
+/-- Standalone source passes through the same physical declaration and body reader. -/
+theorem admitSource_iff (text : String) (input : Core.Checked) :
+    Compiler.fromSource text = .ok input ↔
+      ∃ parsed decls, Source.parseCore text = .ok parsed ∧
+        Vive.Frontend.declarations [parsed] = .ok decls ∧ Core.check decls.program = .ok input := by
+  simp [Compiler.fromSource, Source.parse, Compiler.check, except_bind_ok_iff]
 
 end Admission
 

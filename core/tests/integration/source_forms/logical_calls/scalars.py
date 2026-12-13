@@ -6,6 +6,16 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_contextual_integer_width(self):
+        fn = self.export("""fn first<T>(a b:T) -> value:T => a
+pub fn caller(x k:u8) -> mask stride wrapped:word
+  flipped := x ^ ~0
+  step := 1 << k
+  return flipped, step, first(255 +% 1, x)? + x
+""", [c.c_uint8, c.c_uint8])
+        assert observe(fn, 1, 8) == (254, 256, 1)
+        self.check_framed()
+
     def test_trapping_numeric_checks(self):
         fn = self.export("""fn nonzero(x:word):word
   guard x != 0
@@ -28,6 +38,16 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
             outputs = [WORD(999) for _ in range(3)]
             assert not fn(dst, 1, n, *(c.byref(x) for x in outputs))
             assert dst[0] == 7 and all(x.value == 999 for x in outputs)
+
+    def test_selection_keeps_operand_width(self):
+        fn = self.export("""pub fn caller(x:u8, cap:u16, keep:bool) -> small large chosen:word
+  small = max(x, 255) +% 1
+  large = min(x, cap) +% 255
+  chosen = if keep then x else 255 +% 1
+""", [c.c_uint8, c.c_uint16, c.c_bool])
+        assert observe(fn, 1, 2, True) == (0, 256, 1)
+        assert observe(fn, 1, 0, False) == (0, 255, 0)
+        self.check_framed()
 
     def test_independently_typed_shift_count(self):
         source = """fn caller(x:i8,k:word) -> masked wide accepted:word
@@ -104,6 +124,20 @@ fn caller(n:i32, v:u8) -> total byte wide:word
         assert observe(fn, 65535, 255) == (65536, 0, 256)
         self.check_framed()
 
+    def test_word_alias_read_before_edit(self):
+        fn = self.export("""record Word value:word derive forget
+type Count = word
+fn tick(edit state:word):word
+  state += 1
+  return state
+pub fn caller(n:word) -> sum original current:word
+  w := Word(n)
+  state := w.value
+  return Count(state) + tick(edit state)?, w.value, state
+""", [WORD])
+        assert observe(fn, 4) == (9, 4, 5)
+        self.check_framed()
+
     def test_integer_choices(self):
         fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
 fn caller(flag:word) -> wide small ok:word
@@ -157,7 +191,7 @@ arithmetic wrapping
 private fn max(edit trace:mutview<word>, id x) =>
   trace[0] = 10 * trace[0] + id
   if !x fail
-  x
+  return x
 fn caller(edit trace:mutview<word>, a b c) -> selected nested order
   chosen = min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
   return chosen, min(min(a b), c), trace[0]
@@ -389,6 +423,8 @@ fn caller n other, data:bytes -> ordinal priority payload
         fn = self.export(source, [WORD])
         self.check_framed()
         assert observe(fn, 1) == (2, 12, 11)
+        indented = source.replace("1 => tick", "1 =>\n      tick")
+        assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
     def test_word_conversion_and_shadow(self):
@@ -475,7 +511,7 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
   data[1] = u8.from_bits(low.bits).bits
   let rows:array<View,1> = ..0
   rows[0].value = Sample.value
-  return rows[0].value.bits, f64.from_bits(wide).bits, Sample.from_bits(offset.bits ^ low.bits)?
+  return rows[0].value.bits, f64.from_bits(wide.bits).bits, Sample.from_bits(offset.bits ^ low.bits)?
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 2)()
         mask = (1 << 64) - 1

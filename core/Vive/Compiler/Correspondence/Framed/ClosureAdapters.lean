@@ -65,7 +65,7 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
   let ctx ← read
   let env := ctx.source.environment
   let env := {env with shapes := env.shapes.add header}
-  let associated := ctx.calls.associated.insert key (.ordered e.arguments.tail! e.params)
+  let associated := ctx.calls.associated.insert key (.ordered e.arguments.tail! e.params true)
   let dst ← introduce local_.text e.receiver
   effect local_.toSite "pack" (dst :: fields)
   let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params

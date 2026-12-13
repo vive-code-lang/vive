@@ -51,7 +51,7 @@ theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .o
 
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
   {h with
-    declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved)
+    declaration := ctx.types.declaration h.declaration h.resolved
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
 
 def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) (peer : Option String) : Callables :=

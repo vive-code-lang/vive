@@ -161,7 +161,7 @@ arithmetic wrapping
 
 private choose(edit count:word, width:word) =>
   count++
-  width
+  return width
 
 fn caller width -> calls, filtered, plain
   count a b = ..0
@@ -188,11 +188,11 @@ private fn flip(edit dst:mutbytes<u24be>)
   dst[0] ^= 1
 
 fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
-  data.Samples[i] = sample
+  data.u24be[i] = sample
   flip(edit data.BE24[i,1])?
   let ctr:Counter = ..0
   ctr.Samples[0] = data.Header.Samples
-  return data.u24be[i], data.Samples[i], ctr.Samples[0]
+  return data.u24be[@i], data.Samples[i], ctr.Samples[0]
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 6)(0x70, 0xaa, 0xbb)
@@ -284,9 +284,9 @@ private fn next(edit i) -> at
   i +%= 1
 fn caller(edit data:mutbytes, order raw wide) -> a b c
   i := 1
-  data.f32(order)[next(edit i)?] = f32.from_bits(raw)?
-  first := data.f32(order)[1]
-  data.f64be[5] = f64.from_bits(wide)
+  data.f32(order)[@next(edit i)?] = f32.from_bits(raw)?
+  first := data.f32(order)[@1]
+  data.f64be[@5] = f64.from_bits(wide)
   read data[5] f64be(second)
   write data[1] f32le(first)
   let fields:Record = ..0
@@ -294,7 +294,7 @@ fn caller(edit data:mutbytes, order raw wide) -> a b c
   seen = fields.f32le[1]
   for x in data.LEF32
     seen ^= x.bits
-  again := data.f32le[1]
+  again := data.f32le[@1]
   return again.bits, second.bits, seen
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
         data = (c.c_uint8 * 13)()
@@ -317,7 +317,7 @@ fn caller(edit data:mutbytes, order raw wide) -> a b c
         fn = self.export("""type Octets = slice<u8>
 fn caller(src:Octets, endian:word) -> offset field total:word
   read src[0] u8(start)
-  value = src.u16(endian)[start]
+  value = src.u16(endian)[@start]
   sum := 0
   for item in src.u16be
     sum = sum +% item
@@ -339,8 +339,8 @@ fn caller(first count endian:word) -> accepted visits value:word
   n := 0
   on fail return 0, n, 0
   row[first,count].u16le[next(edit n)?] += 1
-  row.u32(endian)[4] = row.u32be[0]
-  return 1, n, row.u32be[4]
+  row.u32(endian)[1] = row.u32be[0]
+  return 1, n, row.u32be[1]
 """, [WORD, WORD, WORD])
         assert observe(fn, 1, 6, 1) == (1, 1, 0x10213040)
         assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)

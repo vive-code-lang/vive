@@ -48,28 +48,11 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     | some bound => bound.get
     | none => {types := types file, inputs? := some {imports := templates}}
 
-private def nominalProvider? (seed : Surface.Frame.Callables)
-    (index : Thunk NominalIndex) (paths : Option ImportPaths)
-    (name : String) : Option String :=
-  if seed.knowsType name then some name
-  else index.get.lookup? (fun origin => paths.any (·.contains origin)) name
-
-/-- Build the index once per package and share it across file readers.
-    Keep the thunk outside the function that selects the current file. -/
-structure NominalScope where
-  index : Thunk NominalIndex
-  visible : Std.HashMap String ImportPaths
-
-def Files.nominalScope (files : Files) (sources : List ExpandedSource)
-    (scopes : List (String × ImportPaths)) : NominalScope :=
-  ⟨files.expandedNominals sources,.ofList scopes⟩
-
-def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
+def Files.headerTypes (files : Files)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
     (file : String) : Surface.Frame.TypeNames :=
   let localTypes := (files.names[file]?.map (·.types)).getD {}
-  let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
-  {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
+  (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
 
 /-- The mixed-package declaration pass and the body binder use the
     same lexical inputs. Each lazy index belongs to the whole source set. -/
@@ -86,7 +69,7 @@ structure HeaderPlan where
 
 def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List String)
     (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes := {})
-    (seed : Surface.Frame.Callables := {}) (types : String → Surface.Frame.TypeNames := fun _ => {}) :
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) :
     Except String HeaderPlan := do
   let publicImports := Thunk.mk fun _ => files.publicImports
   let published := files.publishedTemplates available publicImports
@@ -96,12 +79,11 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
   let sources := files.expansions families imported
   let edges := files.dependencies
   let scopes := callers.map fun file => (file, importsFor edges file)
-  let scope := files.nominalScope sources scopes
-  let dimensions := files.dimensions sources codes scope.index
-  let nominalTypes := files.headerTypes scope seed types dimensions
+  let dimensions := files.dimensions sources codes
+  let nominalTypes := files.headerTypes types dimensions
   let bindings ← files.headerScopes sources nominalTypes templates publicImports
   return {publicImports,published,templates := families,codes := imported,sources,
-          dimensions,scopes,visible := scope.visible,bindings}
+          dimensions,scopes,visible := .ofList scopes,bindings}
 
 def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
   expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion.get input.codes
@@ -213,11 +195,9 @@ def Files.bindHeaders (files : Files) (focus : Option String)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
-  let plan ← files.planHeaders available callers templates codes seed types
-  -- Repeated imports can offer different local names for one declaration.
+  let plan ← files.planHeaders available callers templates codes types
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let members := {seedCalls.members with providers := seedCalls.members.providers.insertMany seed.members.providers}
-  let providers ← files.readProviders {seedCalls with members} symbol available plan.sources plan.bindings
+  let providers ← files.readProviders seedCalls symbol available plan.sources plan.bindings
   let imported := providers.imports files plan seed
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩

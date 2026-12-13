@@ -26,6 +26,7 @@ structure Context where
   calls : Surface.Frame.Callables
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
+  shapes : Surface.Frame.RecordShapes
   retain : Bool
   surfaceNotes : Bool := false
   sites : Array Surface.Frame.RowOrigin := #[]
@@ -108,13 +109,12 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
-  let shapes := state.blocks.shapes.declare d
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
-    else Surface.Frame.elaborateDeclaration ctx.calls shapes d
-  return {state.append ds with blocks.shapes := shapes}
+    else Surface.Frame.elaborateDeclaration ctx.calls state.blocks.shapes d
+  return state.append ds
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with

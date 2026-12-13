@@ -335,14 +335,11 @@ binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner
 body used `i` for that index, name the inner variable `j` and use
 `j` for the index. An enclosing binding is visible again after the loop.
 
-A named table cell `value` now sees a surrounding `static let value = 3`.
-If the cell should read the runtime input `value`, write
-`static let {value} = 3` and use `{value}` wherever you intend
-the constant.
-
-A table cell also sees template arguments. In `fragment Visit value`,
-use `fragment Visit {value}` to leave the caller’s bare `value`
-visible. Write `{value}` to substitute the argument.
+Draft 491 replaced symbolic cells in a named table with static bindings
+and template arguments at each use. A named table now supplies fixed
+tokens. To keep the old substitution, write the rows where you select
+them, for example `static for amount in [value, 4]`. A generated
+table can also compute and store the cells in its defining scope.
 
 After `static let {k} = 9` and `static let k = 3`, `return {k}`
 now gives 9. Draft 490 could yield 3. Use `return k` to read the
@@ -661,10 +658,10 @@ a new consumer alone cannot restore the missing slot descriptions.
 
 ### Avoid runtime symbols in C
 
-When any linked method needs the [frame runtime](../core/runtime/runtime.h),
-its C declarations reserve names across the bundle. Rename a conflicting
-export such as `vive_init` to `vive_app_init` and update the caller.
-For a conflicting foreign function, rename the C provider and its binding.
+Regenerate C with the matching [frame runtime](../core/runtime/runtime.h).
+If your C code calls that runtime directly, replace its `vive_` prefix with
+`vv_rt_`, as in `vv_rt_init(rows, count)`. Keep your public `vive_` exports.
+Rename a raw provider that uses `vv_rt_` and update its binding.
 
 For a plugin table named `vive_scale`, rename any provider called
 `vive_scale_type`, `VV_PLUGIN_vive_scale` or `VV_HOST_TYPES`.

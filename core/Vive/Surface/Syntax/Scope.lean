@@ -73,7 +73,6 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where
-  byteAddress? : Expr → Option Expr := fun _ => none
   find? : String → Except String (Option Nat) := fun _ => pure none
   reflects : String → Bool := fun _ => false
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
@@ -82,9 +81,19 @@ structure ValueNames where
 /-- The base and saved offsets name physical places. Rebuilding the
     path at a use postpones element checks until the selected operation. -/
 inductive PlaceIndex where
-  | literal (value : Nat)
-  | saved (slot : String)
+  | literal (value : Nat) (byte : Bool := false)
+  | saved (slot : String) (byte : Bool := false)
   deriving Inhabited
+
+def PlaceIndex.atByte : PlaceIndex → PlaceIndex
+  | .literal n _ => .literal n true
+  | .saved k _ => .saved k true
+
+def PlaceIndex.expression (i : PlaceIndex) (alias : String → Token) : Expr :=
+  let (idx,byte) := match i with
+    | .saved n b => (Expr.name (alias ("#" ++ n)),b)
+    | .literal v b => (Expr.literal (alias (toString v)) v,b)
+  if byte then .unary (alias "@") idx else idx
 
 structure NamedPlace where
   ty : String
@@ -98,7 +107,8 @@ def NamedPlace.projected (path : NamedPlace) : Bool :=
 
 def NamedPlace.spelling (path : NamedPlace) : String :=
   path.items.foldl (fun base (i,fs) =>
-    let idx := match i with | .saved n => n | .literal v => toString v
+    let (idx,byte) := match i with | .saved n b => (n,b) | .literal v b => (toString v,b)
+    let idx := if byte then "@" ++ idx else idx
     ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
 
 def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
@@ -106,10 +116,7 @@ def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
   let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => .field x (alias f)) e
   let root := fields (.name (alias ("#" ++ path.root))) path.fields
   path.items.foldl (fun e (i,fs) =>
-    let index_ := match i with
-      | .saved n => Expr.name (alias ("#" ++ n))
-      | .literal v => Expr.literal (alias (toString v)) v
-    fields (.index e useSite.toSite index_) fs) root
+    fields (.index e useSite.toSite (i.expression alias)) fs) root
 
 def NamedPlace.append (path : NamedPlace) (fields : List String) (ty : String) : NamedPlace :=
   match path.items.getLast? with
@@ -117,11 +124,11 @@ def NamedPlace.append (path : NamedPlace) (fields : List String) (ty : String) :
   | some (i,fs) => {path with ty,items := path.items.dropLast ++ [(i, fs ++ fields)]}
 
 def NamedPlace.inputs (path : NamedPlace) : List String :=
-  path.root :: path.items.filterMap fun | (.saved s,_) => some s | _ => none
+  path.root :: path.items.filterMap fun | (.saved s _,_) => some s | _ => none
 
 def NamedPlace.capture (path : NamedPlace) (lookup : String → String) : NamedPlace :=
   { path with root := lookup path.root, items := path.items.map fun
-    | (.saved s,fs) => (.saved (lookup s),fs)
+    | (.saved s b,fs) => (.saved (lookup s) b,fs)
     | item => item }
 
 abbrev NamedPlaces := Std.HashMap String NamedPlace

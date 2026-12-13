@@ -12,9 +12,8 @@ namespace Vive.Surface.Frame
 namespace Expressions
 
 mutual
-  private partial def value (e : Expr) (dest expected : Option String)
-      (checked test : Bool) : Compile String :=
-    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected checked test
+  private partial def value (e : Expr) (dest expected : Option String) (checked : Bool) : Compile String :=
+    Evaluator.lowerValue ⟨value,callResults⟩ e dest expected checked
 
   private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination))
       (expected : Option String) (test? : Option TestedCall) : Compile (Array String) :=
@@ -62,13 +61,15 @@ def expressionValue (e : Expr) := evaluator.word e
 
 def expressionIndex (e : Expr) := evaluator.coordinateInput e
 
-def invokeExpression (e : Expr) : Compile Unit := do
-  if forwardsTuple e then
-    if let some call ← expressionCall? e then
-      if let some names := call.callee.tupleNames? then
-        let slots := names.toArray.map fun n => Destination.forwarded (call.target.toSite.token n)
-        return ← discard <| evaluator.callResults call (some slots)
-  discard <| expressionValue e
+/-- Unprefixed procedure statements and tests supply only live inputs.
+    A primitive keeps its own operand grammar. -/
+def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
+  let cursor := (← get).cursor
+  let .ok e next := valueExpression 1 cursor | return none
+  if tested && !(e matches .call ..) then return none
+  let some call ← expressionCall? e | return none
+  modify fun s => {s with cursor := next}
+  return some call
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   if let .unary marker rhs := e then
@@ -85,11 +86,11 @@ def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
   emit position.site ["set",saved,value]
   return .saved saved
 
-def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Compile Unit := do
+def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit := do
   let s ← get
-  let symbols := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames
+  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames
   let base := s.path (selectedPath symbols b.path)
-  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices cells with
+  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
     | .ok names => pure names
     | .error why => problem b.target why
   for (alias,path) in names do

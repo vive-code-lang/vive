@@ -47,8 +47,8 @@ theorem product : Ensures LocalOp (resolveProduct p d open_ name fields) := by
   unfold resolveProduct
   ordinaryResult
 
-theorem integer : Ensures LocalOp (resolveInteger d fn dst ws) := by
-  unfold resolveInteger
+theorem integer : Ensures LocalOp (typedInteger d fn dst ws) := by
+  unfold typedInteger resolveInteger
   ordinaryResult
 
 theorem lane : Ensures LocalOp (resolveLane d dst op ws) := by

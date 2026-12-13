@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Logical.Calls
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lexMixed`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE. Within an explicit static family table only
+line ends with NEWLINE unless a parenthesized operand is open. Within an explicit static family table only
 the opening and closing brackets delimit lines. A deeper first token opens one
 level, and a return to an earlier column closes all intervening
 levels. Layout starts at column
@@ -47,27 +47,41 @@ def tableStart (head : Token) (rest : List Token) :=
 def boundary (left right : Token) :=
   if left.text == "[" || right.text == "]" then [newline left] else []
 
-def within (table : Bool) (t : Token) := table && t.text != "]"
+inductive Mode where
+  | table
+  | row (depth : Nat)
+  deriving DecidableEq
+
+def within (levels : List Nat) (mode : Mode) (t : Token) : Mode :=
+  match mode with
+  | .table => if t.text == "]" then .row 0 else .table
+  | .row d => .row (if levels == [1] then 0 else Vive.Surface.Frame.Logical.Rows.depthAfter t.text d)
+
+def enter (levels : List Nat) (t : Token) (rest : List Token) : Mode :=
+  if tableStart t rest then .table else within levels (.row 0) t
+
+def gap (mode : Mode) (left right : Token) :=
+  if mode = .table then boundary left right else []
 
 /-- A family table keeps the physical breaks at its brackets. The
     first row after the table resumes at the header's indentation. -/
-inductive Rows : Token → List Nat → Bool → List Token → List Token → Prop
-  | done : Rows prev levels table [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
+inductive Rows : Token → List Nat → Mode → List Token → List Token → Prop
+  | done : Rows prev levels mode [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
   | same (ok : marker t = false) (line : prev.line = t.line)
-      (after : Rows t levels (within table t) xs ys) :
-      Rows prev levels table (t :: xs) (t :: ys)
-  | continued (ok : marker t = false) (later : prev.line < t.line) (inside : table = true)
-      (after : Rows t levels (within table t) xs ys) :
-      Rows prev levels table (t :: xs) (boundary prev t ++ t :: ys)
-  | next (ok : marker t = false) (later : prev.line < t.line) (outside : table = false)
-      (shift : Shift t levels marks next) (after : Rows t next (tableStart t xs) xs ys) :
-      Rows prev levels table (t :: xs) (newline prev :: (marks ++ t :: ys))
+      (after : Rows t levels (within levels mode t) xs ys) :
+      Rows prev levels mode (t :: xs) (t :: ys)
+  | continued (ok : marker t = false) (later : prev.line < t.line) (inside : mode ≠ .row 0)
+      (after : Rows t levels (within levels mode t) xs ys) :
+      Rows prev levels mode (t :: xs) (gap mode prev t ++ t :: ys)
+  | next (ok : marker t = false) (later : prev.line < t.line) (outside : mode = .row 0)
+      (shift : Shift t levels marks next) (after : Rows t next (enter next t xs) xs ys) :
+      Rows prev levels mode (t :: xs) (newline prev :: (marks ++ t :: ys))
 
 /-- A token list with markers inserted according to the offside rule.
     The input ends just before the lexer's EOF marker. -/
 inductive Valid : List Token → List Token → Prop
   | empty : Valid [] []
-  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels (tableStart t xs) xs ys) :
+  | start (ok : marker t = false) (shift : Shift t [1] marks levels) (after : Rows t levels (enter levels t xs) xs ys) :
       Valid (t :: xs) (marks ++ t :: ys)
 
 end ViveProofs.Grammar.Layout

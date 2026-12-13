@@ -125,13 +125,13 @@ private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lo
 
 /-- The host supplies raw words. Check the same interval and active constructor
     that an admitted Core caller must establish statically. -/
-def WordContract.invalidInput (r : WordContract) : String :=
-  let word := s!"x{r.slot}"
+def WordContract.invalidInput (r : WordContract) (value : Nat → String) : String :=
+  let word := value r.slot
   let low := s!"{word} < UINT64_C({r.low})"
   let high := s!"{word} > UINT64_C({r.high})"
   let test := if r.low == 0 then high else if r.high == StoredWord.wordMax then low
               else "(" ++ low ++ (if r.wraps then " && " else " || ") ++ high ++ ")"
-  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"x{i} == UINT64_C({tag})") ++ [test])
+  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"{value i} == UINT64_C({tag})") ++ [test])
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy) :
     Result (Option InlineHost) := do
@@ -255,7 +255,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   if runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
   if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
-  let providers ← Native.checkForeignSymbols l symbol runtime
+  let providers ← Native.checkForeignSymbols l symbol
   let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
