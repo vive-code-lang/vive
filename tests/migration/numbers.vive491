@@ -46,6 +46,8 @@ pub fn main():word
   guard ~(flag == true) == word.max - 1
   static top := u8.max.bits
   guard word(top +% x) == 0
+  static width := u8.bit_width
+  guard word(u8(255) +% {width}) == 7 && word(u8(255) +% u8.bit_mask) == 254
   guard word(f32.nan.bits +% u32(0x80400000)) == 0
   guard x +% min(255 +% 1, 2) == 3
   guard min(255 +% 1, 2, x) == 1

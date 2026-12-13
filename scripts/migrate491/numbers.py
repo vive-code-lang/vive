@@ -6,6 +6,9 @@ import re
 
 from .captures import insert_inputs
 
+_WORD_FIELDS = {"bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
+                "fraction_bits", "exponent_bits", "exponent_bias"}
+
 
 def _shared_results(src):
     # Preserve an update on refusal by binding the producer directly.
@@ -33,8 +36,8 @@ def _shared_results(src):
             src.replace(start, end, lambda render, a=a, b=b: render(a, b))
 
 
-def _raw_literals(src):
-    """Map raw suffixes to the original initializer for a static alias, or None for a selector."""
+def _word_literals(src):
+    """Locate word properties and the static aliases that the draft folded to literals."""
     ends = {}
     scope = []
     for _, cells in groupby(src.tokens, key=lambda t: t.line):
@@ -44,7 +47,7 @@ def _raw_literals(src):
             scope.pop()
         names = {name: raw for _, name, raw in scope}
         for i, t in enumerate(row):
-            if i and t.text == "bits" and row[i-1].text == ".":
+            if i and t.text in _WORD_FIELDS and row[i-1].text == ".":
                 ends[t.end] = None
             elif names.get(t.text):
                 ends[t.end] = names[t.text]
@@ -72,9 +75,14 @@ def _cast(ty, value, negative):
 def _fixed_encoding(expr, caller):
     # A family can construct different endpoints at the same source location.
     body = re.sub(r"word\s*\(|[()\s]", "", expr).removeprefix("-")
+    value = re.sub(r"(?:\.bits)+$", "", body)
+    if value != body and re.fullmatch(r"0[xX][\da-fA-F_]+|\d[\d_]*", value):
+        return True
+    root, _, prop = value.rpartition(".")
+    if prop not in _WORD_FIELDS and prop not in ("min", "max", "inf", "nan"):
+        return False
     carrier = r"(?:[iu](?:8|16|32|64)|f(?:16|32|64)|bf16|word)" if caller else r"\w+(?:\.\w+)*"
-    head = rf"0[xX][\da-fA-F_]+|\d[\d_]*|{carrier}\.(?:min|max|inf|nan)"
-    return body.split(".")[0] not in caller and re.fullmatch(rf"(?:{head})(?:\.bits)+", body)
+    return root not in caller and re.fullmatch(carrier, root)
 
 
 def _instance_arguments(src, requests):
@@ -143,7 +151,7 @@ def rewrite(src):
     casts = {}
     offsets, amounts = set(), {}
     events = src.trace("numbers")
-    raw = _raw_literals(src) if events else {}
+    raw = _word_literals(src) if events else {}
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
     negative = set()
     arms, magnitudes = {}, defaultdict(set)
