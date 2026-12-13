@@ -12,6 +12,33 @@ BIN = CORE / '.lake/build/bin'
 SOURCE = HERE / 'store.vive'
 
 
+def indexed_imports(work):
+    (work / 'workers.vive').write_text(''.join(
+        f"pub proc {name} in x:word y ok x:word y:word err -\n  add y x {offset}\n  return ok\nend\n"
+        for name, offset in [('plus', 7), ('more', 11)]))
+    caller = work / 'dispatch.vive'
+    caller.write_text("""import workers (plus, more)
+pub proc dispatch_call in plus:word more ok plus:word more:word err -
+  dispatch plus in plus more with plus more -> more failed missed
+more:
+  return ok
+failed:
+  return err
+missed:
+  set more 80
+  return ok
+end
+pub proc dispatch_tail in plus:word more ok plus:word more:word err -
+  taildispatch plus in more plus -> more
+more:
+  set more 90
+  return ok
+end
+""")
+    run_native_and_reference(work, caller, 'dispatch_call', [(0, 7), (1, 12), (2, 80)])
+    run_native_and_reference(work, caller, 'dispatch_tail', [(0, 11), (1, 8), (2, 90)])
+
+
 def lexical_imports(work):
     util = work / 'util'
     util.mkdir()
@@ -539,6 +566,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
+        indexed_imports(work)
         value_imports(work)
         selected_providers(work)
         typed_path_scopes(work)
