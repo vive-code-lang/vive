@@ -8,7 +8,10 @@ namespace Vive.Source.RowHead
 /-- Physical and mixed declarations share the prefix test. Each
     reader then consumes its own whitespace or comment separator. -/
 @[inline] def dropPrefix? (s : Substring) (key : String) : Option Substring :=
-  if key.isEmpty || s.front == key.front then s.dropPrefix? key.toSubstring else none
+  let size := key.endPos.byteIdx
+  if (key.isEmpty || s.front == key.front) && size ≤ s.bsize && s.str.substrEq s.startPos key 0 size then
+    some {s with startPos := ⟨s.startPos.byteIdx + size⟩}
+  else none
 
 def after? (s : Substring) (key : String) : Option Substring := do
   let tail ← dropPrefix? s key

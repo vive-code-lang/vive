@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.HeaderKinds
 import ViveProofs.Text.StripPrefix
+import ViveProofs.Text.Replace.Match
 
 /-! Recognition of a keyword at the start of a physical source
     window. Its separator is a nonempty maximal whitespace run.
@@ -47,19 +48,41 @@ private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (wor
       have front : (String.mk (c::cs)).front = c := (Suffix.start (String.mk (c::cs))).char
       simp [front]
 
-/-- Testing the initial character preserves the exact suffix of any
-    physical source window, including an empty keyword. -/
+private theorem bounded {key : String} (src : Suffix text i (raw++extra)) :
+    key.endPos.byteIdx ≤ (window text i raw).bsize ∧ text.substrEq ⟨i⟩ key 0 key.endPos.byteIdx ↔
+      ∃ rest, raw = key.toList ++ rest := by
+  rw [src.substrEq]
+  change width key.toList ≤ i + width raw - i ∧ _ ↔ _
+  rw [Nat.add_sub_cancel_left]
+  constructor
+  · rintro ⟨fits,rest,eq⟩
+    rcases List.append_eq_append_iff.mp eq with ⟨as,keyEq,_⟩ | ⟨bs,rawEq,_⟩
+    · rw [keyEq,Text.width_append] at fits
+      by_cases empty : as = []
+      · exact ⟨[],by simpa [empty] using keyEq.symm⟩
+      have := Text.width_pos empty
+      omega
+    · exact ⟨bs,rawEq⟩
+  · rintro ⟨rest,rfl⟩
+    exact ⟨by simp [Text.width_append],_,List.append_assoc ..⟩
+
+/-- The byte bound keeps the match inside this physical row. -/
 theorem dropPrefix_eq (src : Suffix text i (raw++extra)) :
     Vive.Source.RowHead.dropPrefix? (window text i raw) key = (window text i raw).dropPrefix? key.toSubstring := by
-  unfold Vive.Source.RowHead.dropPrefix?
+  simp only [Vive.Source.RowHead.dropPrefix?,Bool.and_eq_true,decide_eq_true_eq,and_assoc]
   split
-  · rfl
-  next mismatch =>
+  next hit =>
+    obtain ⟨rest,eq⟩ := (bounded src).mp hit.2
+    symm
+    refine (src.dropPrefix_window key).mpr ⟨rest,eq,?_⟩
+    simp [window,eq,Text.width_append,Nat.add_assoc]
+    rfl
+  next miss =>
     cases hit : (window text i raw).dropPrefix? key.toSubstring with
     | none => rfl
     | some tail =>
-      obtain ⟨_,eq,_⟩ := (src.dropPrefix_window key).mp hit
-      exact (mismatch (sameStart src eq)).elim
+      obtain ⟨rest,eq,_⟩ := (src.dropPrefix_window key).mp hit
+      exact (miss ⟨sameStart src eq,(bounded src).mpr ⟨rest,eq⟩⟩).elim
 
 theorem after_iff (src : Suffix text i (raw++extra)) :
     after? (window text i raw) key = some next_ ↔
