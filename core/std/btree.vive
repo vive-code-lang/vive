@@ -20,8 +20,7 @@ fn tree_words cap edit words
 # With zero capacity the first insertion grows the arenas and installs a root.
 fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
   let nodes links:owner, entries:slots<KeyValue<K,V>>
-  let root top_node words:word
-  words = root = top_node = 0
+  top_node, root, words := 0, 0, 0
   if cap != 0
     tree_words .. ?
     root, top_node = 20, 40
@@ -30,8 +29,7 @@ fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
   owner.new links cap ?
   using on fail links
   slots.init entries cap ?
-  let free free_node top:word
-  free_node = top = free = 0
+  free, top, free_node := 0, 0, 0
   pack tree ..
 
 pub proc btree_init<K,V>(?tree:BTreeMap<K,V>, reserve) -> tree
@@ -42,7 +40,7 @@ places range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
 places scan:BTreeRetain<K,V> visit:BTreeVisit<K,V>
 places key:K item:KeyValue<K,V> front side:TreeSide value:V
 places links nodes path:owner tree:BTreeMap<K,V>
-signature Reader edit tree:&BTreeMap<K,V>
+signature Reader tree:&BTreeMap<K,V>
 places lower needle query upper:ref<K> pair:ref<KeyValue<K,V>>@tree
 places entries:slots<KeyValue<K,V>>
 
@@ -469,7 +467,7 @@ namespace tree
 
 namespace
   arithmetic wrapping
-  pub fn btree_remove_entry<K,V> edit tree query -> item
+  pub fn btree_remove_entry<K,V> edit tree, query -> item
     let found:word
     with edit tree as ..
       slot := 0
@@ -484,7 +482,7 @@ namespace
       free = slot + 1
       slots.take entries slot item ?
 
-  pub fn btree_remove<K,V> edit tree query -> value
+  pub fn btree_remove<K,V> edit tree, query -> value
     let pair:KeyValue<K,V>, key
     invoke btree_remove_entry .. pair ?
     unpack pair ..
@@ -492,10 +490,6 @@ namespace
 
 namespace btree
   arithmetic wrapping
-  pub fn take<K,V> edit tree edit query:K -> item
-    needle := &query
-    invoke remove_entry tree needle item?
-
   pub fn release_empty<K,V>(take tree) ! tree
     with move tree as ..
       slots.release_empty entries ?
@@ -837,7 +831,7 @@ namespace
     return
 
 # The same descent used by entry tickets also identifies the shared resident.
-pub fn btree_get_key_value<K,V> ..Reader edit query -> pair
+pub fn btree_get_key_value<K,V> ..Reader query -> pair
   node, pos, hit := 0, 0, 0
   items := &tree.entries
   invoke tree_find tree.nodes items query tree.root node pos hit ?
@@ -898,13 +892,13 @@ pub fn btree_bound<K,V> ..Reader edit query, exclusive reverse -> pair
   drop entries, nodes
   fail
 
-pub fn btree_get<K,V> ..Reader edit query -> value:ref<V>@tree
+pub fn btree_get<K,V> ..Reader query -> value:ref<V>@tree
   let pair:ref<KeyValue<K,V>>
   invoke btree_get_key_value .. ?
   value = &pair.value
   drop(pair)
 
-pub fn btree_copy<K,V> ..Reader edit query -> value:V
+pub fn btree_copy<K,V> ..Reader query -> value:V
   pair := btree_get_key_value(..)?
   value = pair.value
 
@@ -1100,7 +1094,6 @@ namespace btree_range
 
   pub fn try_clone<K,V> &tree edit range -> copy:BTreeRange<K,V>@tree
     let new_front new_back:TreeSide
-    let hi lo:word
     with edit range as ..
       if first != 0
         invoke tree_side_try_clone front new_front else refused
@@ -1109,7 +1102,7 @@ namespace btree_range
       invoke tree_side_empty new_front else refused
       invoke tree_side_empty new_back else held
       ready:
-      lo, hi = first, last
+      lo, hi := first, last
       pack copy new_front new_back lo hi
       return
       held:
@@ -1419,11 +1412,10 @@ namespace btree_read
 
   pub fn try_clone<K,V> ..Reader edit cursor -> copy:BTreeReadCursor<K,V>@tree
     let other:TreeSide
-    let h r:word
     with edit cursor as ..
       if handle != 0
         invoke tree_side_try_clone side other?
-        h, r = handle, reverse
+        h, r := handle, reverse
         pack copy other h r
         goto ready
       invoke empty tree copy?
@@ -1468,8 +1460,7 @@ namespace btree_into
     let nodes path, entries, root top_node free_node top free
     unpack tree nodes entries path ..
     split := path.len >> 1
-    let back front:word
-    front, back = 0, split
+    front, back := 0, split
     pack iter ..
 
   pub fn len<K,V>(iter:ref<BTreeIntoIter<K,V>>) -> left
@@ -1511,9 +1502,9 @@ pub fn btree_into_release_empty<K,V> take iter ! iter
 # iterator retains its position on refusal. Allocating a node initializes
 # its count and first child before any stale words are read.
 pub fn btree_into_reuse_empty<K,V> take iter -> tree ! iter
-  let top_node free free_node top:word
   with move iter as ..
     guard entries.len == 0
+    let top_node:word
     if root != 0
       nodes[20] = 0
       nodes[30] = 0
@@ -1521,7 +1512,7 @@ pub fn btree_into_reuse_empty<K,V> take iter -> tree ! iter
       goto empty
     top_node = 0
     empty:
-    free = top = free_node = 0
+    free_node, top, free := 0, 0, 0
     pack tree nodes entries path ..
 
 # A cleared tree releases its storage. Empty iterator recovery retains capacity.
@@ -1822,7 +1813,7 @@ namespace tree
   # Follow one lower-bound search. At each level, count complete sibling
   # subtrees on the chosen side of that path. The root separator selects the
   # side to count; the total number of residents gives the other side exactly.
-  fn split_count<K,V> ..Reader edit query -> count high_side
+  fn split_count<K,V> ..Reader query -> count high_side
     let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, root len child
     invoke nodes .. ?
     entries = &tree.entries

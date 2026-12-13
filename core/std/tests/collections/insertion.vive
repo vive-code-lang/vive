@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.owned_map_core (map_init, map_release_empty, map_remove, map_try_insert)
 import std.btree (btree_contains, btree_copy, btree_get_key_value, btree_init, btree_insert_if_absent, btree_len, btree_put)
-import std.owned_hash_set (set_init, set_len, set_try_insert)
+import std.set as unique
 import std.btree_set (btree_set_contains, btree_set_get, btree_set_init, btree_set_insert_if_absent)
 
 pub resource Ticket number:word
@@ -28,17 +28,21 @@ pub record Priority order rank:word serial:word derive copy forget
 pub record Amount n:word derive copy forget
 
 pub fn members()
-  using members := set_init<owner>(1)?
+  using members := unique.init<owner>(1)?
   let key duplicate:owner
   owner.from key 42 ?
-  if !try invoke set_try_insert(edit members, move key)
+  if !try invoke unique.try_insert(edit members, move key)
     drop key
     fail
   owner.from duplicate 42 ?
-  if try invoke set_try_insert(edit members, move duplicate)
+  if try invoke unique.try_insert(edit members, move duplicate)
     fail
   using duplicate
-  guard duplicate[0] == 42, set_len(&members)? == 1
+  query_view := &duplicate
+  first := unique.get(&members, query_view)?
+  guard unique.contains(&members, query_view)? == 1, first[0] == 42
+  using taken := unique.take(edit members, query_view)?
+  guard taken[0] == 42, unique.contains(&members, query_view)? == 0
 
   using queue := btree_set_init<Priority>(1)?
   guard btree_set_insert_if_absent(edit queue, Priority(9, 1))? == 1

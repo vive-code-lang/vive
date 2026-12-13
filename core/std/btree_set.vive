@@ -1,4 +1,4 @@
-import std.btree (BTreeCursor, BTreeIntoIter, BTreeIter, BTreeMap, BTreeRange, BTreeReadCursor, BTreeReadVisit, BTreeRetain, BTreeVacant, BTreeVisit, btree_append, btree_bound, btree_clear, btree_clear_reuse, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_first_key_value, btree_get_key_value, btree_init, btree_insert_if_absent, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_iter, btree_iter_len, btree_iter_next, btree_iter_next_back, btree_iter_try_clone, btree_last_key_value, btree_len, btree_pop_first, btree_pop_last, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_range_try_clone, btree_read_empty, btree_read_next, btree_read_peek, btree_read_start, btree_read_try_clone, btree_replace_or_vacant, btree_retain, btree_retain_finish, btree_retain_read_keep, btree_retain_read_key, btree_retain_read_next, btree_retain_read_take, btree_split_off, btree_take, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_visit_close)
+import std.btree (BTreeCursor, BTreeIntoIter, BTreeIter, BTreeMap, BTreeRange, BTreeReadCursor, BTreeReadVisit, BTreeRetain, BTreeVacant, BTreeVisit, btree_append, btree_bound, btree_clear, btree_clear_reuse, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_first_key_value, btree_get_key_value, btree_init, btree_insert_if_absent, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_iter, btree_iter_len, btree_iter_next, btree_iter_next_back, btree_iter_try_clone, btree_last_key_value, btree_len, btree_pop_first, btree_pop_last, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_range_try_clone, btree_read_empty, btree_read_next, btree_read_peek, btree_read_start, btree_read_try_clone, btree_replace_or_vacant, btree_retain, btree_retain_finish, btree_retain_read_keep, btree_retain_read_key, btree_retain_read_next, btree_retain_read_take, btree_split_off, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_visit_close)
 import std.option (Option)
 import std.iter_steps (IterSteps)
 import std.key_value (KeyValue)
@@ -18,7 +18,7 @@ places iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
 places query:K side:SetAlgebraSide<K>@set
 places scan:SetRetain<K> visit:SetRetainVisit<K>
 places a b other:ref<BTreeSet<K>> set:BTreeSet<K>
-signature Reader edit set:&BTreeSet<K>
+signature Reader set:&BTreeSet<K>
 places key:ref<K>@set
 
 namespace btree
@@ -51,9 +51,9 @@ namespace btree
   pub fn set_contains<K> set:&BTreeSet<K> query:&K -> found
     return btree_contains(&set.map, query)?
 
-  pub fn set_take<K> edit set query -> stored:K
+  pub fn set_take<K> edit set, query:&K -> stored:K
     let pair:KeyValue<K,word>
-    invoke take set.map query pair?
+    invoke remove_entry set.map query pair?
     move pair.key stored
 
 static for kind in [first, last]
@@ -94,7 +94,7 @@ namespace btree
   pub fn set_cursor_close<K> take cur -> set ! cur
     invoke cursor_close cur.inner set.map?
 
-  pub fn set_get<K> ..Reader edit query:ref<K> -> key
+  pub fn set_get<K> ..Reader query:&K -> key
     let pair:ref<KeyValue<K,word>>
     map := &set.map
     invoke get_key_value map .. ?
@@ -502,7 +502,6 @@ static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), 
 namespace btree_set_algebra
   pub fn try_clone<K> edit a b cursor -> copy:BTreeSetAlgebra<K>@a&b
     let left l:SetAlgebraSide<K>@a, right r:SetAlgebraSide<K>@b
-    let kind x y:word
     with edit cursor as ..
       if mode == 7
         inactive := 0
@@ -512,7 +511,7 @@ namespace btree_set_algebra
       invoke set_side_try_clone a left l else refused
       invoke set_side_try_clone b right r else bad_left
       copied:
-      kind, x, y = mode, n, m
+      kind, x, y := mode, n, m
       pack copy l r kind x y
       return
       bad_left:
@@ -647,8 +646,8 @@ namespace set
 namespace btree_set
   pub fn algebra_next<K> edit a b cursor -> item:ref<K>@a|b
     let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
-    let want:word
     with edit cursor as ..
+      let want:word
       if mode < 4
         invoke set_merge_next .. -> held, empty
       if mode == 4

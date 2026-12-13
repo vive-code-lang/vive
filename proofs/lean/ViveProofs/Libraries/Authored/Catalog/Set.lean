@@ -32,10 +32,10 @@ def setWrite (insert : Bool) := rule (raw++"Write.Provider.spec") setModel
 
 def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
   let refusal := match q with
-    | .erase _ | .take _ | .get => "An absent key refuses with the set and query retained"
+    | .erase | .take | .get => "An absent key refuses with the set and query retained"
     | _ => "Always succeeds"
   let frame := match q with
-    | .erase _ | .take _ => "Retains the query, other residents, capacity and memory. The hole becomes reusable"
+    | .erase | .take => "Retains the query, other residents, capacity and memory. The hole becomes reusable"
     | .drop => "Consumes the set, releases its directory identity, and relinquishes four words of capacity per slot"
     | _ => "Retains all inputs and memory"
   rule (raw++"Read.Provider.spec") setModel success refusal frame "slots below high water mark"
@@ -50,10 +50,8 @@ def set : Registry
   | "set_drop",[.word] => some (setRead .drop "Releases the set")
   | "set_contains",[.word] => some (setRead .contains "Returns 1 iff the key is present")
   | "set_get",[.word] => some (setRead .get "Borrows the resident matching the query")
-  | "set_take",[.word] => some (setRead (.take false) "Removes and returns the exact resident")
-  | "set_take_ref",[.word] => some (setRead (.take true) "Removes and returns the word equal to the borrowed key")
-  | "set_erase",[.word] => some (setRead (.erase false) "Removes exactly the resident")
-  | "set_erase_ref",[.word] => some (setRead (.erase true) "Removes exactly the resident matching the borrowed key")
+  | "set_take",[.word] => some (setRead .take "Removes and returns the exact resident")
+  | "set_erase",[.word] => some (setRead .erase "Removes the resident matching the borrowed key")
   | _,_ => none
 end Catalog
 

@@ -43,6 +43,10 @@ def read (q : WordMap.Query) (result : String) (layout := scalar 1 true) :=
   fromFamily (model "Inspect.spec" result (if q=.get then miss else always)
     (if q=.release then release else unchanged) "probe depth")
     layout (WordMap.Inspect.spec q) (fun p => WordMap.Inspect.paths p q)
+def membership : Layout :=
+  let args := [(Layout.Place.input 0).loan,(Layout.Place.input 1).loan]
+  let input := args ++ [.vacant]
+  ⟨input,.tag (.output 2) 0,args ++ [.output 3],input⟩
 def keyed (pair : Bool) : Layout :=
   let args := [Layout.Place.input 0,(Layout.Place.input 1).loan]
   let out := (if pair then [(Layout.Place.input 1).loan] else []) ++ [(Layout.Place.output 3).loan]
@@ -52,8 +56,8 @@ def write (q : Write.Operation) (result : String) :=
   fromFamily (model "Write.spec" result noSpace
     "Consumes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
     "maximum probe or rehash work") (scalar 3 (q==.insert) [1,2]) (Write.spec q) (fun p => Write.paths p q)
-def remove (borrowed pair : Bool) :=
-  let raw := Remove.Form.provider borrowed
+def remove (pair : Bool) :=
+  let raw := Remove.Form.provider true
   let slots := if pair then [0,1,2,3] else [0,1,3]
   let out := slots.map Layout.Place.output
   let layout := Layout.mk (slots.map .input) .original out out
@@ -116,16 +120,14 @@ def method : String → Option Rule
   | "map_len" => some (read .len "Returns the number of live pairs")
   | "map_capacity" => some (read .capacity "Returns the usable capacity")
   | "map_is_empty" => some (read .isEmpty "Returns 1 iff the table is empty")
-  | "map_contains" => some (read .contains "Returns 1 iff the key is present" (scalar 2 true))
+  | "map_contains" => some (read .contains "Returns 1 iff the key is present" membership)
   | "map_get" => some (read .get "Borrows the stored value" (keyed false))
   | "map_get_key_value" => some (read .get "Borrows the stored key and value" (keyed true))
   | "map_drop" => some (read .release "Disposes the map" (scalar 1))
   | "map_insert_if_absent" => some (write .insert "Inserts a missing key and returns 1. On a duplicate, retains the old value and returns 0")
   | "map_put" => some (write .upsert "Inserts or replaces the value at the key")
-  | "map_remove_entry" => some (remove true true)
-  | "map_take_entry" => some (remove false true)
-  | "map_remove_ref" => some (remove true false)
-  | "map_remove" => some (remove false false)
+  | "map_remove_entry" => some (remove true)
+  | "map_remove" => some (remove false)
   | "map_into_iter" => some (enter .into)
   | "map_into_next" => some (next .into)
   | "map_into_len" => some (count .into)

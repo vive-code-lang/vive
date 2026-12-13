@@ -989,7 +989,7 @@ With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends 
 | `map_put` | Insert or replace the value, keeping the resident key. |
 | `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
 | `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
-| `map_remove(edit m, edit k)?` | Take V. `map_take_entry` also returns the stored key. |
+| `map_remove(edit m, &k)?` | Take V. `map_remove_entry` also returns the stored key. |
 | `map_copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
 | `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |

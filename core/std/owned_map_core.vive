@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub import std.owned_map_storage (ClaimRow, EmptyValue, HashMap, HmBucket, MapEntry, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_copy, map_copy_or_insert, map_edit, map_edit_value, map_get, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_len, map_merge, map_merge_values, map_occupied_remove, map_open, map_put, map_remove, map_remove_entry, map_remove_entry_by, map_remove_ref, map_reserve, map_shrink_to, map_shrink_to_fit, map_take_entry, map_try_insert)
+pub import std.owned_map_storage (ClaimRow, EmptyValue, HashMap, HmBucket, MapEntry, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_copy, map_copy_or_insert, map_edit, map_edit_value, map_get, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_len, map_merge, map_merge_values, map_occupied_remove, map_open, map_put, map_remove, map_remove_entry, map_remove_entry_by, map_reserve, map_shrink_to, map_shrink_to_fit, map_try_insert)
 import std.map_projections (IntoPairs, MapProjections)
 places: word
 places map:HashMap<K,V> drain:HashMapDrain<K,V>
 places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
 places iter:HashMapProjection<K,V,M>@map
-places key stored:K query:ref<K> value:V
+places key stored:K query:&K value:V
 
 pub fn map_is_empty<K,V> map:&HashMap<K,V> -> empty => map.cells.len == 0
 
@@ -16,10 +16,9 @@ pub fn map_release_empty<K,V> take map ! map
   with move map as ..
     slots.release_empty cells ?
 
-pub fn map_contains<K,V> edit map key -> found
-  with edit map
-    if try invoke hm_probe(map.cells, map.mask, ..) return 1
-    return 0
+pub fn map_contains<K,V> ..ReadMap query -> found
+  if try invoke map_get(map, query, value) return 1
+  return 0
 
 pub opaque record MapVacant<K,V> map:HashMap<K,V> pos hash:word key:K
 
