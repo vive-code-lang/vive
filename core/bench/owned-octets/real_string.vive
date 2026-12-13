@@ -1,7 +1,9 @@
-import ../../std/utf8_view.vive
-import view_fixture.vive
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_as_bytes, utf8_str_get)
+import std.byte_vector (ByteVector, byte_vector_from_bytes, byte_vector_slice)
+import std.utf8 (Utf8String, utf8_string_as_bytes, utf8_string_from_bytes, utf8_string_len)
+import view_fixture (octet_view_write)
 
-proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
+pub proc project in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
   locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text view:Utf8Str@text part:slice<u8> size:word
   call utf8_string_from_bytes input string ?
   ref.local text string
@@ -38,7 +40,7 @@ held:
   return err
 end
 
-proc project_raw in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
+pub proc project_raw in input:bytes val lo:word val hi:word out:mutbytes written?:word ok = written err =
   locals vec:ByteVector root:ref<ByteVector> part:slice<u8> count:word
   le lo hi else refused
   call byte_vector_from_bytes input vec ?
@@ -59,7 +61,7 @@ refused:
   return err
 end
 
-proc convert in val value:word result?:word ok = result err =
+pub proc convert in val value:word result?:word ok = result err =
   locals byte:u8
   u8.from_word byte value ?
   u8.to_word result byte

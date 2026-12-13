@@ -1,7 +1,8 @@
-import ../../std/owned_hash_map.vive
-import ../../std/btree.vive
+import std.owned_hash_map (HashMap, map_get, map_init, map_insert_if_absent)
+import std.key_value (KeyValue)
+import std.btree (BTreeMap, btree_get, btree_init, btree_pop_first, btree_try_insert)
 
-private proc hash_value in map:ref<HashMap<u8,word>> query:ref<u8> value?:word ok = value err =
+proc hash_value in map:ref<HashMap<u8,word>> query:ref<u8> value?:word ok = value err =
   locals found:ref<word>
   call map_get<u8,word> map query found -> present absent
 present:
@@ -13,7 +14,7 @@ absent:
   return ok
 end
 
-private proc tree_value in tree:ref<BTreeMap<u8,word>> query:ref<u8> value?:word ok = value err =
+proc tree_value in tree:ref<BTreeMap<u8,word>> query:ref<u8> value?:word ok = value err =
   locals found:ref<word>
   call btree_get<u8,word> tree query found -> present absent
 present:
@@ -27,7 +28,7 @@ end
 
 # Record both insertion outcomes and both ordinary borrowed lookups. The
 # final sequence disposes the ordered map through its public pop_first.
-proc collections in keys:bytes queries:bytes out:mutbytes written?:word ok = written err =
+pub proc collections in keys:bytes queries:bytes out:mutbytes written?:word ok = written err =
   locals map:HashMap<u8,word> tree:BTreeMap<u8,word> hashed:ref<HashMap<u8,word>> sorted:ref<BTreeMap<u8,word>> key:u8 query:ref<u8> raw:word count:word i:word offset:word value:word inserted:word ordered:word pair:KeyValue<u8,word>
   bytes.len count keys
   call map_init<u8,word> map count ?

@@ -1,8 +1,8 @@
-import text.vive
+import text (OctetStr, OctetText, octet_text_append, octet_text_capacity, octet_text_len, octet_text_new, octet_text_prefix, octet_text_range, octet_text_write)
 
-private foreign trusted nounwind proc meter c text_meter in active:word sample:word ok = err =
+extern c proc meter = text_meter in active:word sample:word ok = err =
 
-private proc append_region in dest:OctetText src:ref<OctetText> view:OctetStr@src sample?:word ok = sample err =
+proc append_region in dest:OctetText src:ref<OctetText> view:OctetStr@src sample?:word ok = sample err =
   locals owned:ref<OctetText> size:word cap:word
   call meter 1 0 ?
   call octet_text_append dest src view else failed
@@ -24,7 +24,7 @@ failed:
   return err
 end
 
-proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
+pub proc measure_mutation in raw:bytes dst:mutbytes cap:word prefix:word first:word stop:word op:word arg:word result?:word ok = result err =
   locals dest:OctetText source:OctetText src:ref<OctetText> view:OctetStr@src owned:ref<OctetText> sample:word
   eq op 0 else failed
   call octet_text_prefix cap prefix dest ?

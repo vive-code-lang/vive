@@ -1,6 +1,6 @@
-import text.vive
+import text (OctetText, OctetStr, octet_text_new, octet_text_range, octet_str_as_bytes)
 
-proc wrong in input:bytes ok = err =
+pub proc wrong in input:bytes ok = err =
   locals owner:OctetText root:ref<OctetText> view:OctetStr@root part:slice<u8>
   call octet_text_new input 0 owner ?
   ref.local root owner

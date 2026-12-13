@@ -1,6 +1,7 @@
-import ../../std/utf8_view.vive
+import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_get, utf8_str_as_bytes)
 
-proc wrong in input:bytes ok = err =
+pub proc wrong in input:bytes ok = err =
   locals string:Utf8String text:ref<Utf8String> whole:Utf8Str@text empty:Utf8Str@text part:slice<u8>
   call utf8_string_from_bytes input string ?
   ref.local text string

@@ -1,6 +1,6 @@
-import ../../std/byte_vector.vive
+import std.byte_vector (ByteVector, byte_vector_from_bytes, byte_vector_len, byte_vector_slice)
 
-proc seek in input:bytes val start:word val skip:word val count:word val target:word val reverse:word result?:word ok = result err =
+pub proc seek in input:bytes val start:word val skip:word val count:word val target:word val reverse:word result?:word ok = result err =
   locals vec:ByteVector root:ref<ByteVector> suffix:slice<u8> part:slice<u8> length:word remaining:word needle:u8
   u8.from_word needle target ?
   call byte_vector_from_bytes input vec ?

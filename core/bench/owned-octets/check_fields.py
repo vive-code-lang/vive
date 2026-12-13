@@ -110,7 +110,9 @@ def grade(issuer, out, seek=False):
         for i in sorted(selected):
             *args, raw = rows[i]
             print(*args, *gold[i].split(), *raw, file=f)
-    reference = run(["lean", "--run", HERE/"FieldReference.lean", source, reference_tape, entry]).strip().splitlines()
+    reference = subprocess.check_output(
+        ["lake", "-d", issuer, "env", "lean", "--run", HERE/"FieldReference.lean", source, reference_tape, entry],
+        env={"VIVE_LIBRARY_ROOT": str(issuer.parent), **os.environ}, text=True).splitlines()
     assert f"{len(selected)} complete octet {entry} frames" in reference, reference
     bad = [("word-needle.vive", "expected u8"), ("non-octet-search.vive", "expected slice<u8>")] if seek else [
         ("word-slice-field.vive", "expected slice<u8>")]
