@@ -6307,34 +6307,39 @@ the window, callback index and visit order in the selected Reference
 program. The draft walker also has [native observations of eight cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
 at its original revision.
 
-#### Candidate: structured parallel traversal
+#### Split an edit across two workers
 
-`parallel for edit item, index in values { ... }` is a candidate, not an
-admitted Surface spelling. A connector would have to preserve original
-logical indices and exact visitation under the selected Plan's
-normal-completion conditions. Each child would get disjoint edit access;
-captures would have to meet access and mobility requirements and the parent
-could not use conflicting authority while the children run.
+The [window example](examples/traversal.vive) clears a mutable byte view. The child receives `[0, cut)`. The caller runs the other worker on `[cut, len)`. If the length is odd, the second window holds one extra byte.
 
-A serial threshold or refused spawn must not skip or duplicate completed
-work. Allocation, cancellation and host panic retain their separate
-boundaries. The [Core Plan API](../../core/spec/SPEC.md#vc-014) is the target,
-not a frontend connector. The first proposed selector is tracked in
-[#75](https://github.com/vive-code-lang/vive/issues/75).
-
+<!-- vive:check -->
 ```vive
-module spec.traversal;
-import std.slices;
-domain Value = 0..1000;
+fn zero_window(edit values:mutbytes)
+  for place value in values
+    value = 0
 
-pub zero(edit values: slices.Span[Value]) -> Unit !{spawn, alloc} {
-    parallel for edit item, index in values {
-        item = 0;
-    }
-}
+pub fn zero(edit values:mutbytes) !{spawn}
+  cut := values.len / 2
+  scope
+    left := spawn zero_window(edit values[..cut])?
+    foreground zero_window(edit values[cut..])?
+    await left
 ```
 
-Each `item` is an exclusive single-element loan, not a copied scalar. The parent regains its full span authority after traversal completion. A callback that retains `item` beyond its admitted lifetime or captures conflicting parent access must be rejected. This is a source contract for the pending Plan connector.
+The two workers edit disjoint regions. Each loop uses indexes local to its window. An operation that needs an index in the original input must add its window’s starting offset. The scope joins the child before the caller regains access to the full view. [Launch refusal and observation](#vc-008)
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/traversal.vive zero hex:0102030405
+```
+
+```json
+{"status":"ok","result":[],"mutableBytes":[[0,0,0,0,0]]}
+```
+
+<a id="candidate-structured-parallel-traversal"></a>
+#### Scope of the traversal model
+
+The broader [Core Plan API](../../core/spec/SPEC.md#vc-014) specifies visitation and logical indexes for an automatically partitioned traversal. Its proposed [Surface connector](https://github.com/vive-code-lang/vive/issues/75) would have to preserve those properties, including on launch refusal and serial fallback. The example above explicitly chooses the partition and workers.
 
 Core separately supports serial packed-byte maps with optional reverse source-element visitation and forward destination writes. Each element retains its declared byte order, and reverse maps require separate disjoint views. This Core form adds no Surface syntax or parallel traversal connector.
 
