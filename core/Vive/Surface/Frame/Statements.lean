@@ -181,16 +181,15 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
 
 /-- A dotted path may name a field, a collection or a byte selector.
     Other dotted names remain available to calls and primitive operations. -/
-private def dottedStore : Compile Bool := do
-  let mut i := 1
-  while (← peekAt i).text == "." do
-    let field ← peekAt (i+1)
-    i := i+2
-    if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
-      return true
-  match (← peekAt i).text with
+private def dottedStore (c : Cursor) : Bool := Id.run do
+  let mut i := c.pos + 1
+  while c.tokens[i]?.any (·.text == ".") do
+    i := i + 2
+  let some next := c.tokens[i]? | return false
+  match next.text with
+  | "(" => return (PackedLayout.parse? c.tokens[i-1]!.text true).isSome
   | "=" | ":=" | "[" => return true
-  | op => return (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
+  | op => return c.tokens[i+1]?.any (·.text == "=") && (IntegerOp.parse? op).isSome
 
 /-- Brackets can also introduce an array on an exit or grants on an invocation.
     An assignment selects an indexed place even when its name is a keyword. -/
@@ -230,7 +229,7 @@ mutual
     else if projected then store (storeMatch t.toSite block)
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if (← assignOpened?) then pure ()
-    else if (next == "." && (← dottedStore)) || (next == "[" && indexedStore cursor t.text) then
+    else if (next == "." && dottedStore cursor) || (next == "[" && indexedStore cursor t.text) then
       store (storeMatch t.toSite block)
     else if ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if t.text == "yield" then
