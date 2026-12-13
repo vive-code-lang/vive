@@ -18,11 +18,12 @@ def intrinsicName (ctx : Context) (target : String) : Bool :=
 
 def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let some (root,field) := Surface.Frame.tableBase? base | return none
-  if !root.isColumn && (← nameType (Surface.Frame.catalogRoot root)).isSome then return none
-  let env := (← read).source.environment
+  let place := (← nameType (Surface.Frame.catalogRoot root)).isSome
+  let ctx ← read
+  let env := ctx.source.environment
   let columns := (← get).columns
   let known := fun key => env.tables[key]? <|> columns[key]?
-  let some item ← liftM (env.codes.indexedTable? known root field) | return none
+  let some item ← liftM (ctx.calls.indexedTable? env.codes known root field place) | return none
   if let some key := item.cache? then
     modify fun s => {s with columns := s.columns.insert key item.kind}
   return some item

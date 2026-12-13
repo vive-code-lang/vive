@@ -19,4 +19,15 @@ inductive TableKind where
 
 abbrev Tables := Std.HashMap String TableKind
 
+def TableKind.mapOffsets (f : String → String) : TableKind → TableKind
+  | .rows n => .rows (f n)
+  | k => k
+
+/-- Template selectors resolve worker identities separately from the
+    names visible to the caller. -/
+structure TableScope where
+  workers : Tables := {}
+  privateOrigins : Std.HashMap String String := {}
+  sites : Std.HashMap String Nat := {}
+
 end Vive.Surface.Frame

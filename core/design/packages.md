@@ -1089,8 +1089,11 @@ Use `pub table` to expose the values and any offset table to importers.
 Suppose `book` declares `pub table cells u16 offsets starts u8`.
 After `import book (cells as values)`, a loop over `values.rows[k]` uses
 the endpoints in `book.starts` even if the caller defines its own `starts`.
+An imported fragment can use a private table from its defining file.
+To let the caller supply a table name, declare a `syntax` parameter.
 The [compiled package example](../tests/integration/packages/native_tables.py)
-links both workers without publishing their bodies.
+pairs the caller’s selected row with private weights. It links the table
+workers without publishing their bodies.
 
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.

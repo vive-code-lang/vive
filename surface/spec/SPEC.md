@@ -2776,6 +2776,10 @@ offsets associated with each row table.
 For example, after `import digits as d (entries as e)`,
 `e.rows[k]` and `d.entries.rows[k]` use the same endpoints.
 No selection of the offsets name is needed.
+An imported fragment may use a private table declared in its defining file.
+In `for x y in source.rows[k] weights.rows[k]` with a `syntax source`
+parameter, the caller supplies `source`. The fragment supplies `weights`,
+even when a caller’s table has that name.
 
 A visible immutable table admits `table[index]` as an expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[key]` evaluates the key once and reads consecutive elements between the two declared offsets. In `for i, set value in table.rows[key]`, `i` starts at zero in the selected row. Each visit assigns the word to the existing `value` before testing any `where` condition. An empty row leaves `value` unchanged. An invalid key refuses before the first visit. [Row and index cases](../../core/tests/integration/source_forms/logical_calls/traversal.py)
 

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Pool
 import Vive.Surface.Frame.Operands.Paths
+import Vive.Surface.Frame.CallScope.Index
 
 /-! Resolve an indexed table or byte column for framed emission and
     the independent source reader. -/
@@ -77,6 +78,26 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   if let some kind := known key then return some {target,kind}
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}
+
+/-- A template can use tables generated with its body, then those in
+    its defining file. Substituted operands retain their own module. -/
+def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
+    (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
+  if !root.isColumn then
+    if let some file := s.module? root.toSite then
+      if let some line := s.tables.sites[root.text]? then
+        if s.module? (.atPosition line 1) == some file then return ← codes.indexedTable? known root field?
+      if let some scope := s.definitions[file]? then
+        if field?.isSome && scope.codes.contains root.text then
+          return ← (codes.inOwner scope.codes).indexedTable? known root field?
+        let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
+        if let some id := scope.tables[name]? then
+          if let some kind := s.tables.workers[id]? then
+            return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
+        if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
+        return none
+    if place then return none
+  codes.indexedTable? known root field?
 
 /-- Use the same table and column names in type-argument lookahead as in indexed reads. -/
 def Codes.isTable (codes : Codes) (tables : Tables) (root : Token) (field : Option String) :=

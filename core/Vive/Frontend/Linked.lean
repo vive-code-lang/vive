@@ -193,8 +193,8 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
   let header := fun (d : Vive.Source.Declaration) => do
     if Vocabulary.retains d then return some d
     if let ["table",_,_] := d.words then
-      if d.isPrivate then return none
-      return some {header := {d.header with content := .text d.tableHeader}}
+      let words := if d.isPrivate then "private" :: d.tableHeader else d.tableHeader
+      return some {header := {d.header with content := .text words}}
     let some p ← d.procedure? | return none
     let call := {d with
       procedure := some p, body := #[], labelCleanup? := none

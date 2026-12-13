@@ -9,15 +9,25 @@ from scoped_imports import package
 
 def literal_rows(work):
     """A payload keeps its own offsets when only compiled workers remain."""
-    book = package(work, "book", "pub table cells u16 offsets starts u8\n  3\n  7 256\nend\n")
-    app = package(work, "reader", """import book (cells as values)
+    book = package(work, "book", """pub table cells u16 offsets starts u8
+  3
+  7 256
+end
+table values u8 offsets cuts u8
+  1
+  1 1
+end
+pub fragment Accumulate syntax source key place dst
+  for x y in source.rows[key] values.rows[key]
+    dst += x * y
+""")
+    app = package(work, "reader", """import book (cells as values, Accumulate)
 table starts u8
   0 0 0
 end
 pub fn total(key:word):word
   sum := 0
-  for cell in values.rows[key]
-    sum += cell
+  expand Accumulate values key sum
   return sum
 """, "book")
     cache = work / "cache"

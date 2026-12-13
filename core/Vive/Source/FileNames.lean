@@ -25,9 +25,7 @@ def symbol (names : FileNames) (n : String) :=
   (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
 
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
-  names.tables.filterMap fun _ key => tables[key]?.map fun
-    | .rows offsets => .rows (Targets.bound offsets)
-    | kind => kind
+  names.tables.filterMap fun _ key => tables[key]?.map (·.mapOffsets Targets.bound)
 
 /-- A template retains its provider's selections and its own private members. -/
 def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
@@ -76,7 +74,7 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
     The linker and source replay use the same worker and issuing file. -/
 def privateTarget? (calls : Surface.Frame.Callables) (name : String) : Option (String × String) := do
   let id ← Targets.bound? name
-  guard (calls.privateCalls.contains id)
+  unless calls.privateCalls.contains id do return (id,← calls.tables.privateOrigins[id]?)
   let worker := id.takeWhile (· != '@')
   return (worker,id.drop (worker.length+1))
 
@@ -104,7 +102,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
     return {d with header := {d.header with content := .text words},tableType?,sourceName?}
   let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
   let mut callSites := d.callSites
-  unless calls.privateCalls.isEmpty do
+  unless calls.privateCalls.isEmpty && calls.tables.privateOrigins.isEmpty do
     for h : i in [0:d.body.size] do
       let some (_,file) := (Targets.ofInstruction d.body[i].content).findSome? (privateTarget? calls) | continue
       callSites := callSites.push (i,file)

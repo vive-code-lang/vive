@@ -237,6 +237,12 @@ def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
   | _ => tables
 
+private def Scope.tableSite (s : Scope) (d : Declaration) : Scope := Id.run do
+  let "table" :: name :: tail := d.words | return s
+  let mut sites := s.calls.tables.sites.insert name d.header.number
+  if let [_,"offsets",offsets,_] := tail then sites := sites.insert offsets d.header.number
+  return {s with calls.tables.sites := sites}
+
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
   let starts := RowHead.begins slice
@@ -262,9 +268,11 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with arithmetic, arithmeticHere := true}
   if LocalNames.starts slice then
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
-  if starts ["pub","table"] then return {s with tables := addTable s.tables (catalogWords slice)}
-  if starts ["table"] && !ctx.exportedOnly then
-    return {s with privateTables := addTable s.privateTables (lineTokens slice)}
+  if starts ["pub","table"] || (starts ["table"] && !ctx.exportedOnly) then
+    let d : Declaration := {header := ctx.line r}
+    let s := s.tableSite d
+    return if d.isPrivate then {s with privateTables := addTable s.privateTables d.words}
+           else {s with tables := addTable s.tables d.words}
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
@@ -315,6 +323,7 @@ def numericTableHead (row : Substring) : Bool :=
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let d := {d with body := s.columnTypes.annotate d.body}
+  let s := s.tableSite d
   let tables ← NumericTables.declare (if d.isPrivate then s.privateTables else s.tables) d
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])

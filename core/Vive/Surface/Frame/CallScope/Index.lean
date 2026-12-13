@@ -6,6 +6,7 @@ import Vive.Source.Visibility
 import Vive.Source.Word
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Frame.Tables
 import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
@@ -48,6 +49,7 @@ structure Callables where
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
   privateCalls : Std.HashMap String Callable := {}
+  tables : TableScope := {}
   definitions : Source.ExportIndex := {}
   module? : Site → Option String := fun _ => none
   bindings : Std.HashSet String := {}
@@ -305,6 +307,7 @@ def withLocals (s declarations : Callables) :=
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
+                   tables.sites := declarations.tables.sites,
                    bindings := declarations.bindings, members,nominals,
                    methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
   {s with associated := s.indexImplementations s.firstMember? declarations.associated s.associated}

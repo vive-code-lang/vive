@@ -4437,6 +4437,7 @@ The declaration defines a nongeneric, in-place word procedure. `call name index 
 
 A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
 When sharing a cursor with another collection or using explicit bounds, the row length is the difference between its endpoints. A visit at relative index `i` reads the payload at the lower endpoint plus `i`. An explicit range checks `i` against that row length before each read.
+When a template reads its own private table, calls to the payload and offsets retain the declaring file as issuer. The package header preserves this private association without making either name available for import.
 
 #### Computed tables
 

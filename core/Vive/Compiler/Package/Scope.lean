@@ -43,6 +43,9 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
     for file in dep.headers do
       for d in file.declarations do
         calls := calls.withType d
+        if hasTemplates && d.isPrivate then
+          if let "table" :: n :: _ := d.words then
+            calls := {calls with tables.privateOrigins := calls.tables.privateOrigins.insert n (file.file.getD "")}
         let some p := d.procedure | continue
         let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
         if publicNames.contains name && !d.isPrivate && d.emptyValue?.isNone then

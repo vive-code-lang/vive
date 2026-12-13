@@ -6,6 +6,33 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_table_template_scope(self):
+        bank = self.work / "bank.vive"
+        fragment = """pub fragment Read syntax source key place total place tag
+  for x in values.rows[key]
+    total += x
+  tag = source[key]
+"""
+        bank.write_text("table values u8 offsets starts u8\n  3 4\n  5\nend\n" + fragment)
+        fn = self.export("""import bank (Read)
+table values u8 offsets starts u8
+  80
+  90
+end
+pub fn caller(key:word) -> total tag done:word
+  total tag done = ..0
+  on fail goto finish
+  expand Read values key total tag
+  done = 1
+  finish:
+""", [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 0) == (7, 80, 1)
+        assert observe(fn, 1) == (5, 90, 1)
+        assert observe(fn, 2) == (0, 0, 0)
+        bank.write_text(fragment)
+        self.assert_rejected([VIVE, "check", self.source], "'values' is not in the template")
+
     def test_table_row_imports(self):
         for name, rows in [("left", "1\n  2 3"), ("right", "4 5\n  6")]:
             (self.work / f"{name}.vive").write_text(

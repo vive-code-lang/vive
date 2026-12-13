@@ -67,6 +67,7 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     (symbols : String → String → String) (dependencies : Surface.Frame.Callables)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨shapes,codes,tables⟩ := inputs
+  let dependencies := {dependencies with tables.workers := tables}
   let files ← captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes
   if shapes.direct.isEmpty && tables.isEmpty then return files
   let frameImports := files.frameImports.map fun file env =>

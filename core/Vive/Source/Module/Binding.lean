@@ -127,9 +127,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
           own := {own with tables := (own.tables.insert n id).insert column id}
           if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert column id}
           pure id
-      let kind := match kind with
-        | .rows offsets => .rows (own.tables.getD offsets offsets)
-        | other => other
+      let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
       tables := tables.insert id kind
     let calls := out.calls.publish {provider.calls with associated := {}} (fun n => own.procedures.getD n n)
     return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
@@ -192,11 +190,14 @@ def HeaderProviders.definitions (p : HeaderProviders) (files : Files)
     (seed : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
   let mut defs := files.templateBindings
   let mut privateCalls := seed.privateCalls
+  let mut privateOrigins := seed.tables.privateOrigins
   for (file,families) in files.families do
     if families.isEmpty then continue
     let ns := files.names.getD file {}
     let calls := (p.headers.getD file {}).calls
     let mut own := ns.own
+    for (n,_) in (p.preparedFrames.getD file {}).privateTables do
+      if let some key := own.tables[n]? then privateOrigins := privateOrigins.insert key file
     for (n,c) in calls.own do
       if c.origin.words.head? != some "private" then continue
       let id := ns.declarationSymbol n ++ "@" ++ file
@@ -205,7 +206,8 @@ def HeaderProviders.definitions (p : HeaderProviders) (files : Files)
     let ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
     let env := {p.calls with fileScope := some {paths := importsFor files.dependencies file,packageTypes := {},names := ns.procedures}}
     defs := defs.insert file (ns.definition (env.withLocals calls))
-  return {p.calls with privateCalls, definitions := defs}
+  let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
+  return {p.calls with privateCalls,definitions := defs,tables := {workers,privateOrigins}}
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
