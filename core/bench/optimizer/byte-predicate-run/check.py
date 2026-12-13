@@ -1,17 +1,18 @@
-"""Compare word scans with scalar Core, including live cursors, terminal bytes and short-view writes."""
+"""Compare byte predicates with scalar Core, including live cursors, terminal bytes and short-view writes."""
 import argparse
 from pathlib import Path
-import runpy
+import sys
 import tempfile
 
-here = Path(__file__).resolve().parent
-check = runpy.run_path(str(here.parent / "fixed-byte-bounds/check.py"))["check"]
+CORE = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_accesses
 
 def source(name, test, bump_first):
     predicate = f"  {test} -> {'head' if bump_first else 'bump'} mismatch\n"
     bump = "  add i i 1\n"
     tail = bump + predicate if bump_first else predicate + "bump:\n" + bump + "  jump head\n"
-    return f"""proc {name} in data:mutbytes stop:word start:word out?:word ok = out err =
+    return f"""pub proc {name} in data:mutbytes stop:word start:word out?:word ok = out err =
   locals i:word byte:word value:word
   set i start
   set byte 231
@@ -34,8 +35,10 @@ end
 """
 
 def cases(name, seed, accepts, bump_first):
-    for size in (0,7,8,9,16,25):
-        for miss in (*range(size),size):
+    # Cross the initial 16 bytes, two full 128-byte batches and a short tail.
+    for size in (0,7,8,9,16,25,273):
+        misses = (15,16,143,144,271,272,273) if size == 273 else range(size + 1)
+        for miss in misses:
             data = bytearray([seed] * size)
             if miss < size:
                 data[miss] = next(x for x in range(256) if not accepts(x))
@@ -71,7 +74,7 @@ def main():
         program = work/"runs.vive"
         program.write_text("".join(source(name,test,bump) for name,test,_,_,bump in variants))
         rows = [row for name,_,seed,accepts,bump in variants for row in cases(name,seed,accepts,bump)]
-        check(here.parents[2], args.cc, work, program, rows)
+        check_accesses(CORE, args.cc, work, program, rows)
 
 if __name__ == "__main__":
     main()
