@@ -19,6 +19,15 @@ pub fn caller(xs:{view}, mark:bytes) -> a b count:word
             assert observe(fn, data, 3, mark, 2) == (15, 14, 3)
             self.check_framed('typing', 'sourceOwnership', 'byteAuthority')
 
+    def test_literal_windows_keep_their_payload_and_bounds(self):
+        fn = self.export(r"""fn pick(xs ys zs:bytes) -> x y z:word
+  return xs[0],ys[0],zs[0]
+pub fn caller(i:word) -> x y z:word
+  return pick("A.B"[i,1], b"\x41.B"[0,1], "C.D"[i,1])?
+""", [WORD])
+        self.assertEqual(observe(fn, 2), (66, 65, 68))
+        self.check_framed("sourceProgram")
+
     def test_repeated_reference_and_returned_loan(self):
         fn = self.export("""pub record Item n:word
 fn second(a b:&Item, index:word) -> item:&Item@b

@@ -156,8 +156,28 @@ def rawSequence? (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.
   let (slot,path) ← (FieldLoan.locate p root fields.dropLast).toOption
   return ⟨slot,path,ty⟩
 
+/-- An inline window names its complete byte payload. The script interns
+    identical payloads at one unlinked descriptor. -/
+def literal? (expr : Surface.Expr) : Option String := do
+  let .name token := parent expr | none
+  guard (ByteLiterals.quoted token.text)
+  return token.text
+
+def literalPlace? (script : Frame.Script) (expr : Surface.Expr) : Option String := do
+  let data ← (ByteLiterals.decode (← literal? expr)).toOption
+  let slot ← script.frame.slots.find? fun s =>
+    s.byteLiteral.any fun b => b.linked.isNone && b.data == data
+  return slot.name
+
+/-- The prepared argument must refer to the same program-owned bytes. -/
+abbrev MatchesLiteral (q : CheckedProc) (expr : Surface.Expr) (slot : Nat) (path : Core.PlacePath) :=
+  ∀ text ∈ (literal? expr).toList, path = {} ∧
+    ∃ b ∈ (q.decl.slots[slot]?.bind Slot.byteLiteral).toList,
+      b.linked = none ∧ (ByteLiterals.decode text).toOption = some b.data
+
 def lexicalPath? (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) :=
-  if (rawSequence? p scope expr).isSome then none
+  if let some root := literalPlace? p.script expr then some (root,[])
+  else if (rawSequence? p scope expr).isSome then none
   else (scope.path? (parent expr)).map (Address.storagePath p.script)
 
 def producer? (e : Surface.Expr) : Option (Surface.Token × List String) :=
@@ -177,7 +197,7 @@ def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr)
   (path.filter (Address.byteSelector script)).map Prod.fst
 
 def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  (byteRoot? script scope expr x).getD x.actual
+  (literalPlace? script expr <|> byteRoot? script scope expr x).getD x.actual
 
 def Lexical (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
   (lexicalPath? p scope expr).all (fun path => (receiver p.script scope expr x).splitOn "." == path.1 :: path.2)

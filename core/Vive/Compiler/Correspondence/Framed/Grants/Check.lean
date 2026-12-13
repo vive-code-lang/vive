@@ -130,6 +130,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   window : Option Bounds
   indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
+  literal : MatchesLiteral q e slot path
   named : Lexical p plan.arguments.scope e x
   origin : Addressed p (receiver p.script plan.arguments.scope e x) slot path
   opened : projected p q plan.arguments.scope e x slot supply.full supply.method
@@ -158,14 +159,15 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
       match units : clipStride p.graph q dst clip with
       | .error why => throw why
       | .ok stride =>
-        if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧
+        if form : Suitable inv ∧ MatchesLiteral q e slot path ∧ Lexical p plan.arguments.scope e x ∧
             inv.windows.filter (·.position == pos) = (clip.map (·.window pos stride)).toList then
+          let ⟨suitable,literal,named,formed⟩ := form
           let cut := localCut x method
           let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
             if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
             else .error s!"different opening coordinates for '{x.formal}'"
-          return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,
-            Invocation.position h,req,scope.1,stride,units,form.2.2,match_.down⟩
+          return ⟨slot,path,pos,dst,issued,window,nested.down,suitable,literal,named,source,scope.2,
+            Invocation.position h,req,scope.1,stride,units,formed,match_.down⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

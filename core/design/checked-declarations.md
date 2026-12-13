@@ -756,6 +756,10 @@ the full element loan and each range passed to the callee. In the slot pool,
 its last `rows.len - 1` elements. [`split_pairs`](../tests/integration/object_views/access.vive)
 reads a prefix and edits a disjoint suffix through the same full loan.
 The reader checks each cut in elements and the corresponding byte stride.
+For a [literal window](../tests/integration/source_forms/logical_calls/windows.py)
+like `"A.B"[i,1]`, the reader matches the decoded bytes to the caller’s
+static descriptor and checks the bounds. Two spellings of the same
+bytes can share a descriptor while each argument keeps its own bounds.
 For a [byte grant](../tests/integration/source_forms/logical_calls/windows.py)
 such as `seed(edit data[..])` on `u8[4]`, it checks the opening that
 converts an element count to a byte length.
