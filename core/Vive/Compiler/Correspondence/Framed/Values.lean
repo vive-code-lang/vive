@@ -487,6 +487,15 @@ def term (e : Expr) : Term :=
   | .propagate _ arg =>
     let x := term arg
     {scalarInput {term := e, eval := x.eval, produce? := x.produce?} with hint? := x.hint?, path? := x.path?}
+  | .awaitTask op arg =>
+    scalar e fun dst => do
+      let task ← observation arg
+      let [src] := task.results | throw "expected one task result"
+      effect op.toSite "unpack" [task.ticket]
+      let some out := dst | return src
+      if (← typeOf src).any (← read).isScalar then return ← put op.toSite dst src
+      publishValue op.toSite src out
+      return out
   | .name n => named n
   | .literal t n => numeral t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
@@ -539,6 +548,19 @@ def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 /-- Evaluate the live inputs before allocating names for new result
     positions in an assignment or forwarded logical return. -/
 def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false) : Read (Option (List String)) := do
+  if let (.awaitTask t arg, some outputs) := (e,dest) then
+    let task ← observation arg
+    if scalarPrefix && task.results.length == 1 then return none
+    unless task.results.length == outputs.length do throw "task result arity"
+    effect t.toSite "unpack" [task.ticket]
+    let bound ← (outputs.zip task.results).mapM fun (d,src) => do
+      if let .binding key true := d then
+        nameLocal key src false
+        return src
+      let dst ← d.allocate ((← typeOf src).getD "word")
+      publishValue t.toSite src dst
+      return dst
+    return some bound
   let some (token, args) := invocation e | return none
   let some callee ← callee? token args[0]? | return none
   if scalarPrefix && callee.signature.successResults.length == 1 then return none

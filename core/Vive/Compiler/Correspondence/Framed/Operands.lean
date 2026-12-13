@@ -165,6 +165,9 @@ def arrayField? (parent first count : Expr) : Read (Option (Selected × Core.Ty)
 def typeFor : Expr → Read String
   | .boolean .. => pure "bool"
   | .propagate _ e => typeFor e
+  | .awaitTask _ arg => do
+    let [result] := (← observation arg).results | throw "expected one task result"
+    return (← typeOf result).getD "word"
   | e@(.window x _ i n) | e@(.unary { text := "edit", .. } (.window x _ i n)) => do
     if let some (_,elem) ← arrayField? x i n then
       return (Core.Ty.view (e matches .unary ..) elem).spelling

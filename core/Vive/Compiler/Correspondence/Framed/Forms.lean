@@ -15,6 +15,7 @@ inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
   | scope (body : List Flow)
+  | tasks (head : Part) (jobs : List Phrase) (yes no : List Flow)
   | letFn (header : Phrase) (body : List Flow)
   | dispatch (site : Site) (subject : Phrase) (arms : List Flow)
   | arm (pattern : Phrase) (body : List Flow)
@@ -46,6 +47,8 @@ private def walk : List Flow → Sites → Sites
       | .atom words => {seen with statements := seen.statements.push words}
       | .letFn _ body => {seen with children := seen.children.push body}
       | .each _ header body => walk body {seen with headers := seen.headers.push header}
+      | .tasks head jobs yes no =>
+        walk no (walk yes {seen with statements := seen.statements ++ ([head] :: jobs).toArray})
       | .choose _ test yes no => walk no (walk yes {seen with tests := seen.tests.push test})
       | .dispatch _ test body | .loop _ test body
       | .repeatBody _ (.times test) body | .repeatBody _ (.post test) body =>

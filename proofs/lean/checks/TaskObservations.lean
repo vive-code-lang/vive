@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.Framed.TaskDuty.Report
 import Vive.Compiler.Correspondence.Reader
 import Vive.Core.KeyLower
@@ -15,6 +16,7 @@ run_cmd
     let (graph,named) ← IO.ofExcept (input.prepareRoots "run")
     let v ← IO.ofExcept (Selection.validate reader.src input graph named "run")
     let cert ← IO.ofExcept (Whole.certify reader.catalog v)
+    discard <| IO.ofExcept (Framed.certify cert)
     let table ← IO.ofExcept (Framed.TaskDuty.inventory cert)
     unless (table.val.map (·.bindings.length)).sum == 3 do throwError "missing scoped observation"
 

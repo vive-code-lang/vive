@@ -575,6 +575,15 @@ the Surface parser’s scope. The
 [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
 
+For a [task scope](../../surface/spec/examples/tasks.vive),
+`sourceFramed` [reads](../Vive/Compiler/Correspondence/Framed/Tasks.lean)
+each worker’s inputs, the five ways a join can finish, the denial handler
+and the results each `await` exposes. It shares the numbering of worker
+formals and the layout of nested byte windows with Surface.
+`sourceTaskObservations` checks consumption on ordinary returns.
+`sourceInterleaving` checks schedule replay between the Reference graphs.
+None of these checks guarantees termination or native scheduling.
+
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`
 passes that child to another worker, `Framed.InvocationPlan.Targets.child`

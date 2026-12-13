@@ -283,6 +283,12 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
 def atom (words : Phrase) : Read Unit := do
   let ctx ← syntaxContext
   let some first := words.head? | throw "empty statement"
+  if let [op,key] := words then
+    if op.val.text == "await" then
+      let task ← observation (.name key.val)
+      effect op.val.toSite "unpack" [task.ticket]
+      for src in task.results do effect op.val.toSite "drop" [src]
+      return
   match h : Statement.parse ctx words with
   | .error e => throw e
   | .ok stmt =>

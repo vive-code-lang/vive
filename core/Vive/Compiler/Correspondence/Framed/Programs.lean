@@ -92,6 +92,7 @@ structure Context where
   localCalls : Std.HashMap String Surface.Frame.LocalCall
 
 structure Scope where
+  observations : Std.HashMap String Surface.Frame.Observation := {}
   ambient : Bool := false
   inner : Bool := false
   names : Names := {}
@@ -174,6 +175,12 @@ def name (place : String) : Read String := do
   let n := (← get).scope.names.place place
   mention n
   return n
+
+def observation (arg : Surface.Expr) : Read Surface.Frame.Observation := do
+  let .name n := arg | throw "expected a named task observation"
+  let scope := (← get).scope
+  let some task := scope.observations[scope.names.place n.text]? | throw s!"unknown observation {n.text}"
+  return task
 
 def Environment.hasPlace (s : Environment) (key : String) : Bool :=
   s.scope.declared.contains key
