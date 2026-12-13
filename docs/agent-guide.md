@@ -1576,9 +1576,9 @@ pub fn flip(edit data:mutbytes):word
   return data.len
 ```
 
-`[start]` counts complete two-byte elements. `[@start]` counts bytes. A checked read also handles the largest word offset. If you must preflight a span, test `start <= data.len && width <= data.len - start` before forming the end.
+`[start]` counts two-byte elements, `[@start]` bytes. Reads check even the largest offset. To preflight without overflow, test `start <= data.len && width <= data.len - start`.
 
-`./vive run wire.vive pair hex:1234 0` returns 4660. With `hex:12`, `pair` refuses with code 1. `match try` selects the call’s exit. `read_or_zero` deliberately makes a short read indistinguishable from a valid zero. The `flip` loop edits each byte in place. Inspect `mutableBytes` even after refusal.
+`./vive run wire.vive pair hex:1234 0` returns 4660. `hex:12` refuses with code 1. `match try` selects the exit. `read_or_zero` returns zero for short reads too. `flip` edits in place. Inspect `mutableBytes` even after refusal.
 
 ### Choose which error survives a failed close
 
@@ -1605,7 +1605,7 @@ pub fn report(n:word, abort replace:bool):word
         err(code) => return if replace || primary == 0 then code else primary
 ```
 
-Only successful acquisition creates a permit. Both exits of `close` consume it. Save the earlier error before closing, then choose which error to report. Never retry a consumed handle.
+Acquisition creates a permit on success. Save any earlier error before closing. Both exits of `close` consume the permit, so never retry.
 
 | Inputs `n, abort` | `replace = false` | `replace = true` |
 | --- | --- | --- |
@@ -1614,7 +1614,7 @@ Only successful acquisition creates a permit. Both exits of `close` consume it. 
 | 2, false | 2, close failed | 2 |
 | 2, true | 3, original error | 2, close error |
 
-Use scoped cleanup (§8) for ordinary disposal. Use an explicit consuming call when the caller needs the close error.
+Use scoped cleanup (§8) for disposal. Call `close` explicitly to handle its error.
 
 ### Give validated data a type
 
@@ -1637,7 +1637,7 @@ pub fn length(src:bytes):word
   return part.len
 ```
 
-Only this module can construct or unpack `Body`. `@src` ties its descriptor to the same input storage. Another view containing equal bytes cannot stand in for that input. End the loan before editing or freeing the backing storage.
+Only this module can construct or unpack `Body`. `@src` requires the original storage, even if another view holds identical bytes. End the loan before editing or freeing that storage.
 
 `&T@a|b` lists possible lenders. Keep both live. For two required roots, use `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. With `x:Side@a` and `y:Side@b`, `pack pos x y` produces `pos:Pair@a&b`. Pass both roots in order. `anchored Store via file` selects storage within one store.
 
