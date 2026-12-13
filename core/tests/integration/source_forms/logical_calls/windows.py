@@ -169,6 +169,7 @@ pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
             data = (c.c_uint8 * 4)(4, 7, 8, 9)
             assert observe(fn, data, len(data), width) == result
             assert list(data) == changed
+        self.check_framed()
 
     def test_partial_window(self):
         fn = self.export("""places: word

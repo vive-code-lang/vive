@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Expressions.Evaluator
@@ -216,55 +217,40 @@ private def TemporaryOwner.dropOnRefusal (owner : TemporaryOwner) : Compile Unit
     disjoint even when separate opens would both need exclusive access
     to their parent. This worker returns a loan of each exact argument. -/
 private def siblingWorker (t : Token) (types : List String) : Compile String := do
-  let key := "windows_" ++ "_".intercalate (types.map Identifier.component)
+  let key := Sibling.key types
   let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-    let mut ins := #[]
-    let mut outs := #[]
-    let mut values := #[]
     let mut body := #[["locals","size:word"]]
     let mut cleanup := [["return","err"]]
-    for (ty,i) in types.zipIdx do
+    for i in [:types.length] do
       let src := s!"src{i}"
       let dst := s!"dst{i}"
-      ins := ins.push (Source.Field.slot {name := src,type := some ty,live := true})
-      outs := outs.push (Source.Field.slot {name := dst,type := some (ty ++ "@" ++ src),live := false})
-      values := values.push dst
       body := body.push ["bytes.len","size",src]
       body := body.push ["bytes.window",dst,src,"0","size","else",s!"bad{i}"]
       cleanup := [s!"bad{i}:"] :: (if i == 0 then cleanup else ["drop",s!"dst{i-1}"] :: cleanup)
-    let sig : Source.Signature := {entry := (ins ++ outs).toList,ok := ⟨true,values.toList⟩,err := ⟨true,[]⟩}
     let lines := body.push ["return","ok"] ++ cleanup.toArray
-    return Source.Declaration.worker site name.declaration sig (lines.map fun ws => {site with content := .text ws})
+    return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
   return worker.target
 
 private def lendArguments (t : Token) (c : Callable) (names : Std.HashMap String String)
     (pending : Array (Source.Formal × String × String × String)) : Compile (Std.HashMap String String) := do
   if pending.isEmpty then return names
   let calls := (← get).calls
-  let mut cuts : Std.HashMap String String := {}
-  let mut siblings : Std.HashMap String (Array (Source.Formal × Core.Ty)) := {}
-  for (f,src,lo,n) in pending do
-    siblings := siblings.insert src #[]
-    cuts := cuts.insert f.name s!"{src}[{lo},{n}]"
-  for f in c.inputs do
-    let src := names.get! f.name
-    if siblings.contains src then
-      if let some ty := (f.type.bind calls.storageType?).filter Core.Ty.isByteView then
-        siblings := siblings.modify src (·.push (f,ty))
+  let sources := pending.toList.map fun (_,src,_,_) => src
+  let mut siblings := calls.siblings sources c.inputs fun _ f => names.get! f.name
+  let cuts := if siblings.isEmpty then {} else
+    Std.HashMap.ofList (pending.toList.map fun (f,src,lo,n) => (f.name,s!"{src}[{lo},{n}]"))
   let mut names := names
   for (f,src,lo,n) in pending do
-    unless names.get! f.name == src do continue
-    let group := siblings.get! src
-    if group.size > 1 && group.any (·.2.isExclusiveView) then
-      let types := group.toList.map (·.2.spelling)
+    if let some group := siblings[src]? then
+      let types := group.toList.map (·.ty.spelling)
       let target ← siblingWorker t types
       let slots ← types.mapM freshSlot
-      let actuals := group.toList.map (fun (formal,_) => cuts.getD formal.name src)
+      let actuals := group.toList.map fun sibling => cuts.getD sibling.name src
       emitCall t.toSite target (actuals ++ slots) .propagate
-      for (formal,_) in group, dst in slots do names := names.insert formal.name dst
-      siblings := siblings.insert src #[]
-      if names.get! f.name != src then continue
+      for sibling in group, dst in slots do names := names.insert sibling.name dst
+      siblings := siblings.erase src
+    unless names.get! f.name == src do continue
     let parent := (← placeType src).getD (f.type.getD "")
     let some (op,ty) := calls.argumentWindow? parent f | problem t s!"cannot open '{src}' for {f.name}"
     let dst ← freshSlot ty

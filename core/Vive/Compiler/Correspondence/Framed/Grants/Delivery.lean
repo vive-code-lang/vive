@@ -10,9 +10,21 @@ open Core Reference
 open Frame.Order (Actual Event Visit Reached)
 variable {q : CheckedProc} {p : Frame.Order.Program} {pc : Nat} {policy : RunPolicy} {start s : Slots} {log : List Event}
 
+/-- A descriptor is issued by a local opening or returned by a
+    checked worker that forwards the exact projected range. -/
+inductive Delivery (s : Slots) (log : List Event) (dst : Nat) : Method → Reference.Value → Prop where
+  | opened {effect : Reference.Effect} (source : raw = v ∨ raw = .reference v) (image : Image s raw m method item effect.mem)
+      (observed : Event.primitive m effect ∈ log) (received : liveAt s dst = .ok item) : Delivery s log dst method v
+  | returned (b : Siblings.Call) (place : b.dst = dst) (observed : b.Receipt s log v child)
+      (received : liveAt s dst = .ok (.byteView child)) : Delivery s log dst b.method (.byteView v)
+
 def Contains (s : Slots) (log : List Event) (slot : Nat) (path : Core.PlacePath) (dst : Nat) : Option Method → Prop
   | none => readPlace s slot path = liveAt s dst
-  | some m => Published m s slot path dst log
+  | some m => ∃ v, readPlace s slot path = .ok v ∧ Delivery s log dst m v
+
+theorem Published.contains {slot : Nat} (h : Published m s slot path dst log) : Contains s log slot path dst (some m) := by
+  obtain ⟨v,_,_,_,_,read,raw,image,event,held⟩ := h
+  exact ⟨v,read,.opened raw image event held⟩
 
 private theorem twice {a b c : ByteView} (ab : a.window 0 n = some b) (bc : b.window 0 n = some c) : b = c := by
   unfold ByteView.window at ab bc
@@ -46,7 +58,7 @@ private theorem repeated {slot raw dst size : Nat} (a : Published (.window size)
       · rw [hy] at other
         contradiction
 
-theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q slot path dst operand method) (size : start.size = q.decl.slots.length)
+theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q args slot path dst operand method) (size : start.size = q.decl.slots.length)
     (path_ : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name_ ts args ws) a b))
     (use_ : operand ∈ args) : Contains s log slot path dst method := by
   cases h with
@@ -55,11 +67,17 @@ theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q 
     cases liveAt s dst <;> rfl
   | bridge size_ raw bare first last =>
     subst path
-    exact repeated ((first.issued size path_ call use_).image size first.1)
-                   ((last.issued size path_ call use_).image size last.1)
+    exact (repeated ((first.issued size path_ call use_).image size first.1)
+                    ((last.issued size path_ call use_).image size last.1)).contains
+  | sibling b bare parent child valid =>
+    subst path; subst slot
+    obtain ⟨v,sub,seen,held⟩ := valid.delivered size path_ call
+    refine ⟨.byteView v,?_,.returned b child seen (child ▸ held)⟩
+    rw [Custody.read_select,seen.current.1]
+    rfl
   | issued r e route target cert _ =>
     subst slot; subst path; subst dst
-    exact (cert.issued size path_ call use_).image size cert.1
+    exact ((cert.issued size path_ call use_).image size cert.1).contains
 
 def Samples (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolicy) (start s : Slots) (log : List Event)
     (seen : Nat → Visit) (b : Bounds) :=
@@ -81,10 +99,9 @@ theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied 
     (size : start.size = q.decl.slots.length) (visit : Actual p.graph q policy start pc s log)
     (call : q.code[pc]? = some (.step (.call name_ ts args ws) y no))
     (pts : Capture.Record p q policy start s log inv.pc seen) : Presented x policy start s log seen := by
-  have here : x.descriptor ∈ args := by
-    obtain ⟨_,_,_,_,use_⟩ := x.actual
-    rw [←applied.2.2.1]
-    exact List.mem_of_getElem? use_
+  obtain ⟨_,_,_,_,use_⟩ := x.actual
+  have here := List.mem_of_getElem? use_
+  rw [←applied.2.2.1] at call
   refine ⟨x.supply.owner.image size visit call here,x.supply.cut.image size visit call here,?_⟩
   intro bounds eq
   have ok := x.request

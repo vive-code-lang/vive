@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Storage
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Surface.Frame.OperandHints
 
 /-! A logical call separates evaluation of its live inputs from binding
@@ -435,6 +436,58 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
   let window : WindowRead := ⟨base,parent,first,pure "0",count,pure "..",fun _ => arg.eval none,arg.indexReads⟩
   return {arg with term := e,window? := some window}
 
+private def siblingWorker (site : Surface.Site) (types : List String) : Read String := do
+  let (worker,created) ← intern .exchange (Surface.Frame.Sibling.key types)
+  if created then
+    let mut steps := #[]
+    let mut unwind := [Command.finish false]
+    for i in [:types.length] do
+      let src := s!"src{i}"
+      let dst := s!"dst{i}"
+      let bad := s!"bad{i}"
+      steps := steps.push (Command.effect "bytes.len" ["size",src] .next)
+      steps := steps.push (.effect "bytes.window" [dst,src,"0","size"] (.otherwise bad))
+      if i > 0 then unwind := .effect "drop" [s!"dst{i-1}"] .next :: unwind
+      unwind := .label bad :: unwind
+    let body : Program := {
+      origin := .siblings site (Surface.Frame.Sibling.frame types)
+      scopePath := (← get).program.scopePath, locals := #[("size","word")]
+      commands := (steps.push (.finish true) ++ unwind.toArray).map (site,·)}
+    modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
+  return worker.target
+
+private def Callee.lend (c : Callee) (actual : Array NamedInput)
+    (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do
+  let projected := actual.toList.zipIdx.filter fun (x,_) =>
+    x.bounds?.isSome && !residents.any (fun r => (r.paths.lookup x.formal).isSome)
+  if projected.isEmpty then return actual
+  let fields := c.signature.inputs
+  let calls := (← read).calls
+  let mut groups := calls.siblings (projected.map (·.1.actual)) fields fun i _ => actual[i]!.actual
+  let mut issued := actual
+  for (x,i) in projected do
+    if let some group := groups[x.actual]? then
+      let types := group.toList.map (·.ty.spelling)
+      let target ← siblingWorker c.target.toSite types
+      let slots ← types.mapM fun ty => temporary ty
+      let views := group.toList.map fun v => actual[v.position]!.bounds?.getD x.actual
+      effect c.target.toSite "call" (target :: views ++ slots) .propagate
+      for v in group, dst in slots do
+        let src := actual[v.position]!
+        let grant := src.grant?.getD {indices := []}
+        issued := issued.set! v.position {src with grant? := some {grant with opened? := some dst}}
+      groups := groups.erase x.actual
+    if issued[i]!.slot != x.actual then continue
+    let f := fields[i]!
+    let some grant := x.grant? | throw "missing window grant"
+    let some (a,n) := grant.extent? | throw "missing window bounds"
+    let parent := (← typeOf x.actual).getD (f.type.getD "")
+    let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
+    let dst ← temporary ty
+    effect c.target.toSite op [dst,x.actual,a.saved,n.saved] .propagate
+    issued := issued.set! i {x with grant? := some {grant with opened? := some dst}}
+  return issued
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -511,15 +564,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           effect site op [dst,parent,a,n] .propagate
           effect site "drop" [dst]
         effect site "drop" [loan]
-      for f in fields, x in actual, i in [:actual.size] do
-        let some grant := x.grant? | continue
-        let some (a,n) := grant.extent? | continue
-        if residents.any (fun r => (r.paths.lookup f.name).isSome) then continue
-        let parent := (← typeOf x.actual).getD (f.type.getD "")
-        let some (op,ty) := ctx.calls.argumentWindow? parent f | throw "missing window carrier"
-        let dst ← temporary ty
-        effect c.target.toSite op [dst,x.actual,a.saved,n.saved] .propagate
-        actual := actual.set! i {x with grant? := some {grant with opened? := some dst}}
+      actual ← c.lend actual residents
     consumes held.reads.toList
     let untilEntry := (← get).scope.rescue.closing.take owners.size
     let mut onRefusal := none
