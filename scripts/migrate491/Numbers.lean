@@ -13,6 +13,20 @@ private def preserve (site : Site) (ty : String) (choice := false) : Compile Uni
   let at_ := (c.path,first.line,first.column)
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numbers",Lean.toJson at_,Lean.toJson (ty,choice,last)]).compress)
 
+/-- A direct word destination also received the fresh slot on refusal. -/
+def wordCall (t : Token) (a : Expr) (callee : Callable) (direct : Bool) : Compile Unit := do
+  let [out] := callee.successResults | return
+  if out.live || !callee.failureResults.any (·.name == out.name) then return
+  let c := (← get).cursor
+  let outer := c.expressionSpans[(t.line,t.column)]?
+  let first := (outer.map Prod.fst).getD t
+  let points : Option (Array (Nat × Nat)) := do
+    let (_,last) ← outer
+    let (start,stop) ← c.expressionSpans[(a.site.line,a.site.column)]?
+    return #[(start.line,start.column),(stop.line,stop.endColumn),(last.line,last.endColumn)]
+  let at_ := (c.path,first.line,first.column)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "word_call",Lean.toJson at_,Lean.toJson (direct,c.path,points)]).compress)
+
 /-- Equal numeric domains can still have different types (word and u64). -/
 def promotion (site : Site) (source target : Option String) (branch := false) : Compile Unit := do
   let shapes := (← get).shapes

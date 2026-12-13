@@ -15,5 +15,16 @@ pub fn main():word
   chosen := min(x, 255) +% 255
   mask:word := x ^ ~0
   guard !(x in (254 +% 2)..u8(2))
+  guard shared_exit()? == 37
   on fail return chosen + word(signed) + (mask >> 63)
   return 1 << u8(8)
+
+fn sample(ok:bool) -> v:word ! v
+  if ok then return 19
+  fail 37
+
+fn shared_exit():word
+  x := 7
+  on fail return x
+  x = word(sample(false)?)
+  return x
