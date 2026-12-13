@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ValueType
 import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Cursor
 
@@ -20,6 +21,12 @@ def Parser.declaredInteger : Parse Int := do
 def Parser.wholeInterval? (name next : Token) : Option Core.IntRep :=
   if next.text == "." then none else Intrinsic.integer? name.text
 
+def Parser.intervalWords (name : Token) (lo hi : Int) : Parse (List String) :=
+  match Core.IntType.bounded name.text lo hi with
+  -- The nominal reader strips pub and normalizes spacing. Point to the declaration.
+  | .error why => parseError {name with column := 1} "S_TYPE" why
+  | .ok _ => pure ["domain",name.text,"=",toString lo,"..=",toString hi]
+
 /-- Normalize endpoints as exact integers before choosing their carrier. -/
 def Parser.domainWords : Parse (List String) := do
   expect "domain"
@@ -35,6 +42,6 @@ def Parser.domainWords : Parse (List String) := do
     let hi ← declaredInteger
     pure (if dots.text == ".." then hi - 1 else hi)
     else pure first
-  return ["domain",name.text,"=",toString first,"..=",toString last]
+  intervalWords name first last
 
 end Vive.Surface

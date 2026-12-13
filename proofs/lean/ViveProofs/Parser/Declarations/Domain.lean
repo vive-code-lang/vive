@@ -7,8 +7,8 @@ import ViveProofs.Surface.Intrinsic
 import ViveProofs.Parser.Syntax
 
 /-! The declaration reader selects a fixed integer or computes the last
-    included endpoint exactly. Admission then checks the name and storage
-    bounds before binding a nominal slot type. -/
+    included endpoint exactly. The reader checks representability before
+    the body can refer to either endpoint. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token Cursor number integerLimit? NumericMember)
@@ -209,11 +209,47 @@ inductive DomainSpec (s : Cursor) (name : String) : List String → IntType → 
       (high : DeclaredInteger (advance u) hi t) :
       DomainSpec s name [toString lo,"..=",toString (upperEnd u hi)] (.interval name lo (upperEnd u hi)) t
 
+private theorem bounded_iff (n : String) (lo hi : Int) (ty : IntType) :
+    IntType.bounded n lo hi = .ok ty ↔
+      Arithmetic.Representable (IntType.interval n lo hi).storage ∧ ty = .interval n lo hi := by
+  simp only [IntType.bounded,Arithmetic.Representable,IntType.storage,
+    Bool.and_eq_true,decide_eq_true_eq]
+  split
+  · constructor
+    · intro bad; cases bad
+    · rintro ⟨⟨_,ordered,_⟩,_⟩; omega
+  · split
+    · rename_i fits
+      constructor
+      · intro ok; cases ok; exact ⟨⟨fits.1,by omega,fits.2⟩,rfl⟩
+      · rintro ⟨_,rfl⟩; rfl
+    · rename_i bad
+      constructor
+      · intro ok; cases ok
+      · rintro ⟨⟨low,_,high⟩,_⟩; exact (bad ⟨low,high⟩).elim
+
+private theorem intervalWords_iff :
+    Reads (Vive.Surface.Parser.intervalWords name lo hi) s words t ↔
+      Arithmetic.Representable (IntType.interval name.text lo hi).storage ∧
+      words = ["domain",name.text,"=",toString lo,"..=",toString hi] ∧ s = t := by
+  unfold Vive.Surface.Parser.intervalWords
+  cases check_ : IntType.bounded name.text lo hi with
+  | error why =>
+    have invalid : ¬Arithmetic.Representable (IntType.interval name.text lo hi).storage := by
+      intro valid
+      have ok := (bounded_iff name.text lo hi _).mpr ⟨valid,rfl⟩
+      rw [check_] at ok
+      contradiction
+    simp [invalid]
+  | ok ty =>
+    have valid := ((bounded_iff _ _ _ _).mp check_).1
+    simp [valid,eq_comm]
+
 def Domain (s : Cursor) (words : List String) (t : Cursor) :=
   (token s).text = "domain" ∧ Vive.Surface.validName (token (advance s)).text ∧
   (token (advance (advance s))).text = "=" ∧
   ∃ spec ty, DomainSpec (advance (advance (advance s))) (token (advance s)).text spec ty t ∧
-    words = "domain" :: (token (advance s)).text :: "=" :: spec
+    Arithmetic.Representable ty.storage ∧ words = "domain" :: (token (advance s)).text :: "=" :: spec
 
 theorem domain_iff : Reads domainWords s words t ↔ Domain s words t := by
   unfold domainWords Domain
@@ -226,27 +262,27 @@ theorem domain_iff : Reads domainWords s words t ↔ Domain s words t := by
     constructor
     · rintro ⟨rfl,rfl⟩
       obtain ⟨next,fixed⟩ := whole_iff.mp lookup
-      exact ⟨_,⟨_,.integer fixed next⟩,rfl⟩
-    · rintro ⟨_,⟨_,spec⟩,rfl⟩
+      exact ⟨_,_,.integer fixed next,CoreSyntax.Types.Intervals.full _,rfl⟩
+    · rintro ⟨_,_,spec,valid,rfl⟩
       cases spec with
       | integer fixed next =>
         cases Option.some.inj (lookup.symm.trans (whole_iff.mpr ⟨next,fixed⟩))
         exact ⟨rfl,rfl⟩
       | single low | interval low => rw [low.explicit] at lookup; contradiction
   | none =>
-    simp [reads_ite,declared_iff,and_assoc,exists_and_left]
+    simp [reads_ite,declared_iff,intervalWords_iff,and_assoc,exists_and_left]
     intro _ _ _
     constructor
     · rintro ⟨lo,mid,low,more | single⟩
-      · obtain ⟨dots,hi,high,rfl⟩ := more
-        exact ⟨_,⟨_,.interval low dots high⟩,rfl⟩
-      · obtain ⟨open_,closed,rfl,rfl⟩ := single
-        exact ⟨_,⟨_,.single low ⟨open_,closed⟩⟩,rfl⟩
-    · rintro ⟨_,⟨_,spec⟩,rfl⟩
+      · obtain ⟨dots,hi,_,high,valid,rfl,rfl⟩ := more
+        exact ⟨_,_,.interval low dots high,valid,rfl⟩
+      · obtain ⟨open_,closed,valid,rfl,rfl⟩ := single
+        exact ⟨_,_,.single low ⟨open_,closed⟩,valid,rfl⟩
+    · rintro ⟨_,_,spec,valid,rfl⟩
       cases spec with
       | integer fixed next => rw [whole_iff.mpr ⟨next,fixed⟩] at lookup; contradiction
-      | single low end_ => exact ⟨_,_,low,.inr ⟨end_.1,end_.2,rfl,rfl⟩⟩
-      | interval low dots high => exact ⟨_,_,low,.inl ⟨dots,_,high,rfl⟩⟩
+      | single low end_ => exact ⟨_,_,low,.inr ⟨end_.1,end_.2,valid,rfl,rfl⟩⟩
+      | interval low dots high => exact ⟨_,_,low,.inl ⟨dots,_,_,high,valid,rfl,rfl⟩⟩
 
 theorem Domain.syntax (h : Domain s words t) (forms : Supplies g domainShapes) :
     Syntax g (ref "domain-decl") s t := by
@@ -270,21 +306,7 @@ theorem declared_interval (n : String) (lo hi : Int) (ty : IntType) :
     IntType.declared n [toString lo,"..=",toString hi] = .ok ty ↔
       Arithmetic.Representable (IntType.interval n lo hi).storage ∧ ty = .interval n lo hi := by
   have exactValue (x : Int) := Text.decimalInt_iff.mpr (CoreSyntax.Types.Rendering.signed_rendered x)
-  simp only [IntType.declared,exactValue,pure_bind,Arithmetic.Representable,IntType.storage,
-    Bool.and_eq_true,decide_eq_true_eq]
-  split
-  · constructor
-    · intro bad; cases bad
-    · rintro ⟨⟨_,ordered,_⟩,_⟩; omega
-  · split
-    · rename_i fits
-      constructor
-      · intro ok; cases ok; exact ⟨⟨fits.1,by omega,fits.2⟩,rfl⟩
-      · rintro ⟨_,rfl⟩; rfl
-    · rename_i bad
-      constructor
-      · intro ok; cases ok
-      · rintro ⟨⟨low,_,high⟩,_⟩; exact (bad ⟨low,high⟩).elim
+  simpa only [IntType.declared,exactValue,pure_bind] using bounded_iff n lo hi ty
 
 /-- Every successful read keeps the declared name and the exact selected
     representation or bounds. Only representable intervals reach the slot. -/

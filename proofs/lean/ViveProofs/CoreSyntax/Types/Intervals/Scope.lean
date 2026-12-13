@@ -18,7 +18,7 @@ theorem declared (ok : IntType.declared n spec = .ok ty) : Representable ty.stor
     cases ok; exact full _
   · split at ok <;> try contradiction
     split at ok <;> try contradiction
-    simp only [pure_bind] at ok
+    simp only [pure_bind,IntType.bounded] at ok
     split at ok <;> try contradiction
     split at ok <;> try contradiction
     cases ok

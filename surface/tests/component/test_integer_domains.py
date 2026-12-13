@@ -45,8 +45,12 @@ pub fn f(n:Offset):Size => Size(n)
     def test_restricted_domain_uses_the_exact_lower_limit(self):
         source = "pub domain Below = i64.min..0\npub fn f():Below => Below.min\n"
         self.assertEqual(outcome(source), ("ok", str(-(2**63))))
+        invalid = source.replace("..0", "..=word.max")
+        with self.assertRaisesRegex(Diagnostic, "exceeds i64") as caught:
+            outcome(invalid)
+        self.assertEqual((caught.exception.code, caught.exception.token.line), ("S_TYPE", 1))
         with self.assertRaisesRegex(Diagnostic, "exceeds i64"):
-            outcome(source.replace("..0", "..=word.max"))
+            request("api", path="bounds.vive", source=invalid)
 
     def test_exclusive_limit_is_normalized_before_storage_selection(self):
         source = "pub domain Last = word.max..18446744073709551616\npub fn f():Last => Last.max\n"

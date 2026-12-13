@@ -29,6 +29,14 @@ def storage : IntType → IntDomain
   | .fixed _ rep => .full rep
   | .interval _ lo hi => ⟨⟨lo < 0, .u64⟩,lo,hi⟩
 
+/-- Check the exact inclusive bounds in the selected word storage. -/
+def bounded (name : String) (lo hi : Int) : Result IntType := do
+  let d := IntType.interval name lo hi
+  if lo > hi then throw s!"empty domain '{name}'"
+  let rep := d.storage.rep
+  unless rep.lower ≤ lo && hi ≤ rep.upper do throw s!"domain '{name}' exceeds {rep.spelling} storage"
+  return d
+
 def spelling : IntType → String
   | .structural d => d.spelling
   | .fixed n _ | .interval n .. => n

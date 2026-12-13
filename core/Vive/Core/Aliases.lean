@@ -48,11 +48,7 @@ def IntType.declared (name : String) : List String → Result IntType
   | [first,"..=",last] => do
     let some lo := decimalInt? first | throw "expected an integer lower bound"
     let some hi := decimalInt? last | throw "expected an integer upper bound"
-    let d := IntType.interval name lo hi
-    if lo > hi then throw s!"empty domain '{name}'"
-    let rep := d.storage.rep
-    unless rep.lower ≤ lo && hi ≤ rep.upper do throw s!"domain '{name}' exceeds {rep.spelling} storage"
-    return d
+    IntType.bounded name lo hi
   | _ => throw s!"expected the integer type or bounds of '{name}'"
 
 inductive AliasTarget where

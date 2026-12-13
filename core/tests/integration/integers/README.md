@@ -18,6 +18,12 @@ at the declaration. In an integer return such as `return total`, an
 unknown name gives `S_NAME` at `total`. A local introduced with `:=`
 inside an `if` is visible only in that branch.
 
+The header reader checks interval bounds before a body can refer to them.
+For `domain Key = 5..5`, it reports `S_TYPE` at the declaration because
+the exclusive upper limit leaves no values. Use `domain Key = 5` for a
+single value. An interval that includes negative values must fit in
+`i64`. A nonnegative interval must fit in `u64`.
+
 An explicit `invoke` resolves computed inputs in the caller’s scope.
 For example, [`shrink_bytes`](../../../std/native/once_bytes.vive) passes
 `max(size 1)` to `resize_payload`. The call requests at least one byte,
