@@ -8,7 +8,7 @@ A collection owns each element you insert. To inspect an element, borrow it thro
 | Associate an owned value with a key | [`owned_hash_map.vive`](owned_hash_map.vive) | [Use a hash map](#use-a-hash-map) |
 | Track membership or recover the stored key | [`owned_hash_set.vive`](owned_hash_set.vive) | [Use a hash set](#use-a-hash-set) |
 
-In a standalone file, write `imports std/owned_deque`, for example. In a package, [select the modules in the manifest](README.md#add-a-module-to-a-program). For `std.map` and `std.set`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
+Use `import std.owned_deque (Deque)` to name the deque type. In a package, also [select the modules in the manifest](README.md#add-a-module-to-a-program). For `std.map` and `std.set`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
 
 ## Follow one packet through the collections
 
@@ -119,9 +119,9 @@ Deleting keys or inserting arbitrary values can give two keys the same ID.
 
 <!-- vive:check -->
 ```vive
-imports std/owned_hash_map
+import std.owned_hash_map (HashMap, map_intern)
 
-fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
+pub fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
   for i in 0..keys.len
     out[i] = map_intern(edit ids, keys[i])?
 ```

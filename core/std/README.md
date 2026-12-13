@@ -36,11 +36,11 @@ any of four packed signed 16-bit integers is negative.
 
 <!-- vive:check -->
 ```vive
-imports std/word_byte_lanes
+import std.word_byte_lanes (WordSplat)
 
-fn any_negative(packed:word) -> bool
+pub fn any_negative(packed:word):bool
   expand WordSplat signs i16 i16.msb_mask
-  (packed & signs) != 0
+  return (packed & signs) != 0
 ```
 
 The lane width comes from the type. The compiler checks that the
@@ -81,16 +81,16 @@ Follow the `else lose_both` branch of `deque_push_back` to see who owns what on 
 
 ## Add a module to a program
 
-Copy any example that starts with `imports std/` into `example.vive` and
-check it with `./vive check example.vive` from the checkout root. With an
-installed wheel, use `vive check example.vive`.
+Save a complete example as `example.vive` and run
+`./vive check example.vive` from the checkout root. With an installed
+wheel, use `vive check example.vive`.
 
-`imports std/byte_translate` looks for `std/byte_translate.vive` beside
-your file, then in the compiler’s library. Use `import ./std/byte_translate.vive`
-to require the local copy. In a package, omit the `imports std/…` line
+`import std.byte_translate (byte_lookup_rows)` selects a worker from
+the installed SDK. Use `import "./std/byte_translate.vive" as local`
+for a file beside your program. In a package, keep the SDK imports
 and select the same modules under `[dependencies]`.
 
-`import std.map as table` exposes `table.Map`, `table.get_bytes` for a loan and `table.copy_bytes` for an independent value. Use `import std.set as members` for a set of keys. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
+`import std.map as table` exposes `table.Map`, `table.get_bytes` for a loan and `table.copy_bytes` for an independent value. Use `import std.set as members` for a set of keys. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -142,11 +142,11 @@ unsigned fields to words. It borrows the record and both byte inputs.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_translate
+import std.byte_translate (byte_lookup_rows)
 
 places: word
-struct Grid width:u8 rows count:u32 pitch
-fn decode src table:bytes shape:&Grid edit dst:mutbytes
+pub record Grid repr C width:u8 rows count:u32 pitch derive copy forget
+pub fn decode src table:bytes shape:&Grid edit dst:mutbytes
   byte_lookup_rows(src, table, ..shape, edit dst)?
 ```
 
@@ -168,10 +168,10 @@ windows. Between them, `..` supplies `width`, `rows`, `count` and
 
 <!-- vive:check -->
 ```vive
-imports std/byte_translate
+import std.byte_translate (byte_lookup_rows)
 
-struct Job origin extent offset capacity:word width:u8 rows count:u32 pitch:word
-fn decode src table:bytes edit dst:mutbytes jobs:slice<Job>
+pub record Job repr C origin extent offset capacity:word width:u8 rows count:u32 pitch:word derive copy forget
+pub fn decode src table:bytes edit dst:mutbytes jobs:Job[]
   for ..job in &jobs
     byte_lookup_rows(src[origin,extent], table, .., edit dst[offset,capacity])?
 ```
@@ -377,7 +377,7 @@ requires the corresponding permission for both payload types.
 
 <!-- vive:check -->
 ```vive
-import std/result.vive
+import std.result (Result)
 
 fn divide(n d:word):Result<word,word>
   if d == 0
@@ -400,12 +400,13 @@ item at the same address. A live loan still restricts moves and edits.
 
 <!-- vive:check -->
 ```vive
-imports std/resident
+import std.resident (EditResident, Resident, resident_install, resident_remove)
 
-struct Counter value:word
+methods resident_install as install, resident_remove as remove
+pub record Counter repr C value:word derive copy forget
 
-fn increment(x:word) -> out:word
-  using slot:Resident<Counter> = ..0
+pub fn increment(x:word) -> out:word
+  using slot:Resident<Counter> := ..0
   slot.install(Counter(x))?
   expand EditResident slot row
     row.value += 1
@@ -435,10 +436,11 @@ until the replacement fits.
 
 <!-- vive:check -->
 ```vive
-imports std/indexed_heap
+import std.indexed_heap (DescendHeap)
 
-fn replace_min edit rows:mutview<word> n value:word
-  hole = 1
+pub fn replace_min edit rows:mutview<word> n value:word
+  let i:word
+  hole := 1
   expand DescendHeap 1 n hole i rows[i] child sibling (sibling < child)
     if value <= child break
     rows[hole] = child
@@ -612,11 +614,11 @@ the previous peak if none is higher.
 
 <!-- vive:check -->
 ```vive
-imports std/fold
+import std.fold (ViewFold)
 
 instantiate ViewFold highest i16 i16 max
 
-fn update(values:view<i16>, peak:i16) -> i16
+pub fn update(values:view<i16>, peak:i16):i16
   return highest(values, peak)?
 ```
 
@@ -766,9 +768,10 @@ finds the first range that ends after `offset`.
 
 <!-- vive:check -->
 ```vive
-imports std/partition_point
+import std.partition_point (PartitionPoint)
 
-fn containing(ends:view<word>, offset:word) -> row:word
+pub fn containing(ends:view<word>, offset:word) -> row:word
+  let before i:word
   expand PartitionPoint i ends.len before
     before = ends[i] <= offset
   return i
@@ -813,11 +816,13 @@ zero, until it finds this key or a slot whose occupancy is zero.
 
 <!-- vive:check -->
 ```vive
-imports std/splitmix64
+import std.splitmix64 (FindBucket)
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
-fn insert edit keys:mutview<word> key
+pub fn insert edit keys:mutview<word> key
+  let slot:word
   expand FindBucket slot key keys.len keys[slot]
   keys[slot] = key
 ```

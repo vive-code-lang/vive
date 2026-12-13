@@ -64,26 +64,28 @@ Start with the family guide for the affected behavior. Each fixture owns its inp
 
 ## Independent expectations
 
-Write the expected outcome from the contract before implementing its lowering. The sum fixture uses a loop in Surface. Its oracle uses `n * (n + 1) // 2` within the declared input domain, with literal checks for `20 → 210` and `21 → trap`. Another fixture evaluates `(n + 1) - 1` in a domain bounded by 10. At `n = 10` the addition traps before subtraction. This case catches an optimizer that cancels the two operations. [Source fixtures](tests/programs/scalars.vive) · [Sum program](spec/examples/sum.vive) · [Independent expectations](tests/oracles.py)
+Write the expected outcome from the contract before implementing its lowering. The [sum fixture](spec/examples/sum.vive) uses a loop. Its [oracle](tests/oracles.py) uses `n * (n + 1) // 2` within the declared input domain. At 20 the result is 210. The typed entry rejects 21 before the loop runs.
 
-Run the two boundary cases after building the compiler. The first returns 9. The second prints a trap and exits with status 1.
+The [field update](tests/records/field-replacement/updates.vive) evaluates `(x.value + 3) - 3` in the domain -3 through 3. Its [literal cases](tests/records/field-replacement/CASES.json) catch an optimizer that cancels the two operations. Starting at 0, the intermediate value is 3 and the record comes back unchanged.
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/tests/programs/scalars.vive --entry intermediate --inputs '[9]'
+./vive run surface/tests/records/field-replacement/updates.vive --entry intermediate --inputs '{"value":0,"ready":true}'
 ```
 
 ```json
-{"value":9,"status":"ok"}
+{"status":"ok","result":{"value":0,"ready":true}}
 ```
 
-<!-- vive:run exit=1 -->
+At 1 the intermediate value would be 4. The procedure takes its error exit before subtraction. Both commands complete with exit status 0.
+
+<!-- vive:run -->
 ```sh
-./surface/vive run surface/tests/programs/scalars.vive --entry intermediate --inputs '[10]'
+./vive run surface/tests/records/field-replacement/updates.vive --entry intermediate --inputs '{"value":1,"ready":true}'
 ```
 
 ```json
-{"status":"trap"}
+{"status":"err","result":null}
 ```
 
 <a id="regression-strength-and-ci"></a>

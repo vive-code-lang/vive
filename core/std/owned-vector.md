@@ -11,12 +11,13 @@ library's control.
 
 <!-- vive:check -->
 ```vive
-imports std/small_buffer
+import std.small_buffer (EditSmall, SmallBuffer, small_items, small_push_reserved)
 
-struct Interval start width:word
+methods small_items, small_push_reserved
+pub record Interval repr C start width:word derive copy forget
 
-fn finish() -> word
-  using rows:SmallBuffer<Interval> = ..0
+pub fn finish():word
+  using rows:SmallBuffer<Interval> := ..0
   rows.small_push_reserved(Interval(5 8))?
   expand EditSmall cells rows
     cells[0].width += 1
@@ -44,10 +45,10 @@ Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The el
 <!-- vive:check -->
 ```vive
 places: word
-record Counter value:word derive copy forget
+pub record Counter value:word derive copy forget
 
-fn counters(n:word) -> rows:buffer<Counter>
-  seed = Counter(0)
+pub fn counters(n:word) -> rows:buffer<Counter>
+  seed := Counter(0)
   buffer.repeat rows n seed ?
 ```
 
@@ -83,9 +84,9 @@ supply a copyable seed such as `(Entry(..0))`.
 
 <!-- vive:check -->
 ```vive
-imports std/owned_vector
+import std.owned_vector (EnsureLength, Vector)
 
-fn increment edit counts:Vector<word> index:word
+pub fn increment edit counts:Vector<word> index:word
   expand EnsureLength counts (index + 1)
   counts[index]++
 ```

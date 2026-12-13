@@ -19,16 +19,16 @@ The first command checks the entry and both exits. The second prints `{"status":
 
 ## Walk packed rows
 
-In a package, replace `imports std/segments` in the examples below with
+In a package, keep the imports in the examples below and add
 `std = { modules = ["segments"] }` under `[dependencies]`.
 Use [`Segments`](segments.vive) when one sequence holds the elements
 and another holds a length for each row.
 
 <!-- vive:check -->
 ```vive
-imports std/segments
+import std.segments (Segments)
 
-fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total:word
+pub fn peak_sum(data:word[], sizes:u32[]) -> total:word
   sum := 0
   expand Segments i row data sizes
     if row.len == 0 continue
@@ -118,9 +118,9 @@ as in `expand Fill dst dst.len`.
 
 <!-- vive:check -->
 ```vive
-imports std/segments
+import std.segments (Fill, FillRange)
 
-fn fill_cells edit dst:mutbytes first stop:word
+pub fn fill_cells edit dst:mutbytes first stop:word
   expand Fill dst first 23
   expand FillRange dst first stop 37
 ```
@@ -134,9 +134,9 @@ Use `Append` from the same module to extend a prefix one cell at a time.
 
 <!-- vive:check -->
 ```vive
-imports std/segments
+import std.segments (Append)
 
-fn emit edit dst:mutbytes edit used:word
+pub fn emit edit dst:mutbytes edit used:word
   expand Append dst used 42
 ```
 

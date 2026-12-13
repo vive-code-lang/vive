@@ -21,4 +21,4 @@ pub fn run():Report
   value := map.copy(&entries, &query)?
   using rest := map.into_iter(move entries)?
   on fail return Report.Unexpected()
-  return Report.Ok(key, value, map.into_len(edit rest)?)
+  return Report.Ok(key, value, map.into_len(&rest)?)

@@ -110,7 +110,7 @@ After building the tools, run the example from the repository root. At offset 0 
 ```
 
 ```json
-{"status":"ok","result":1}
+{"status":"ok","result":true}
 ```
 
 At offset 1 only three bytes remain. The policy handles `Short` and successfully returns `false`.
@@ -121,7 +121,7 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 ```
 
 ```json
-{"status":"ok","result":0}
+{"status":"ok","result":false}
 ```
 
 The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/interop_policies.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)

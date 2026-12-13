@@ -17,18 +17,18 @@ refuses before either neighbor changes.
 
 <!-- vive:check -->
 ```vive
-imports std/slot_links
+import std.slot_links (AppendSlot, SlotLink, SlotLinkOf, SlotOrder, SlotOrderOf, UnlinkSlot)
 
-struct Cell queued:SlotLink held:SlotLinkOf<u8>
+pub record Cell repr C queued:SlotLink held:SlotLinkOf<u8> derive copy forget
 
-fn example()
-  let rows:Cell[3] = ..0
+pub fn example()
+  rows:Cell[3] := ..0
   queue := SlotOrder(..0)
-  let holds:SlotOrderOf<u8> = ..0
+  holds:SlotOrderOf<u8> := ..0
   expand AppendSlot rows queued queue 2
   expand AppendSlot rows held holds 2
   expand UnlinkSlot(rows, queued, queue, queue.first)
-  guard !queue.first, holds.first == 2
+  guard queue.first == 0, holds.first == 2
 ```
 
 Each nonzero ID must name a row at a stable index. Append a detached slot and unlink
@@ -92,16 +92,19 @@ In the borrowed suffix, the link at index `k - 1` belongs to pool row `k`.
 
 <!-- vive:check -->
 ```vive
-imports std/slot_pool std/slot_links
+import std.slot_pool (SlotPool)
+import std.slot_links (AppendSlot, SlotLinkOf, SlotOrderOf)
+import std.owned_vector (vector_push)
 
-struct Row next:u8 queued:SlotLinkOf<u8>
+methods slot_take
+pub record Row repr C next:u8 queued:SlotLinkOf<u8> derive copy forget
 instantiate SlotPool Row u8 slot
 
-private enqueue(edit rows:mutview<Row>, edit queue:SlotOrderOf<u8>, id:u8)
+fn enqueue(edit rows:mutview<Row>, edit queue:SlotOrderOf<u8>, id:u8)
   expand AppendSlot rows queued queue id
 
-fn main()
-  using rows:buffer<Row> = ..0
+pub fn main()
+  using rows:buffer<Row> := ..0
   queue := SlotOrderOf<u8>(..0)
   id := rows.slot_take()?
   enqueue(edit rows[1..], edit queue, id)?

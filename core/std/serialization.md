@@ -1,6 +1,6 @@
 # Formatting and serialization
 
-Use `format` to produce decimal text, `json` to encode or decode a UTF-8 string token, and `serialization` to put a length before arbitrary bytes. All three are checked libraries and require no native grant. In a package, omit the examples’ `imports std/…` lines and select the modules you need in `vive.toml`. [Package guide](../design/packages.md)
+Use `format` to produce decimal text, `json` to encode or decode a UTF-8 string token, and `serialization` to put a length before arbitrary bytes. All three are checked libraries and require no native grant. In a package, keep the examples’ imports and select the modules you need in `vive.toml`. [Package guide](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -18,9 +18,9 @@ the digit writers and decimal parser. Use `ascii_decimal_suffix` or `ascii_hex_s
 
 <!-- vive:check -->
 ```vive
-imports std/ascii_digits
+import std.ascii_digits (ascii_hex_suffix)
 
-fn write_id(dst:mutbytes, value:word) -> start:word
+pub fn write_id(dst:mutbytes, value:word) -> start:word
   return ascii_hex_suffix(dst, value)?
 ```
 

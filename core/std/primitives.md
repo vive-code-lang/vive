@@ -21,7 +21,7 @@
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
 integer layouts `LE16`, `LE24`, `LE32`, `LE48` and `LE64`, and the
 floating-point layouts `LEF32` and `LEF64`. Use the `BE` prefix for
-big-endian data. In a package, replace the examples’ `imports std/…` lines with
+big-endian data. In a package, keep each import and select the
 [standard modules in the manifest](README.md#add-a-module-to-a-program). If a sibling file declares the
 layout, import that file where you use its selectors.
 
@@ -58,12 +58,12 @@ writer that stores them in little-endian order.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_layouts
+import std.byte_layouts (BEF32, LEF32)
 
-fn window(src:BEF32, first count:word) -> samples:BEF32@src
+pub fn window(src:BEF32, first count:word) -> samples:BEF32@src
   return src[first,count]
 
-fn save(src:BEF32, edit dst:mutbytes, first count:word)
+pub fn save(src:BEF32, edit dst:mutbytes, first count:word)
   samples := window(src, first, count)?
   guard count <= dst.LEF32.len
   for i, reading in samples
@@ -90,11 +90,11 @@ operations without a runtime width test.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_layouts
+import std.byte_layouts (LECells)
 
 static for cell width mask in LECells
-  fn write_{width}(edit dst:mutbytes, offset value:word)
-    dst.cell[offset] = value & mask
+  pub fn write_{width}(edit dst:mutbytes, offset value:word)
+    dst.{cell}[@offset] = value & mask
 ```
 
 For example, `write_2` stores the low 16 bits at a byte offset after
@@ -108,11 +108,11 @@ layout and mask. You can omit the mask with `_`.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_layouts
+import std.byte_layouts (LECell)
 
-fn store(edit dst:mutbytes, offset size value:word)
+pub fn store(edit dst:mutbytes, offset size value:word)
   expand LECell size cell width mask
-    dst.cell[offset] = value & mask
+    dst.{cell}[@offset] = value & mask
     return
   fail
 ```
@@ -179,9 +179,9 @@ first eight bytes of `dst`.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_copy
+import std.byte_copy (byte_copy_range)
 
-fn copy_header src:bytes edit dst:mutbytes
+pub fn copy_header src:bytes edit dst:mutbytes
   byte_copy_range(src, edit dst, 5, 0, 8)?
 ```
 
@@ -345,10 +345,10 @@ Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or
 
 <!-- vive:check -->
 ```vive
-imports std/ascii_unsigned
+import std.ascii_unsigned (ascii_unsigned)
 
-fn read_hex(src:bytes) -> value:word
-  end, n, overflow = ascii_unsigned(src, 0, 16, 0xffffffff)?
+pub fn read_hex(src:bytes) -> value:word
+  end, n, overflow := ascii_unsigned(src, 0, 16, 0xffffffff)?
   guard end > 0, end == src.len, overflow == 0
   return n
 ```
@@ -487,14 +487,14 @@ modulo 256. Counts and lengths use the full unsigned word.
 
 <!-- vive:check -->
 ```vive
-imports std/byte_set
+import std.byte_set (byte_set_singleton as singleton, byte_set_contains, byte_set_cover, byte_set_intersects)
 
-calls byte_set: *
+methods byte_set_contains as contains, byte_set_cover as cover, byte_set_intersects as intersects
 
-fn main()
+pub fn main()
   starts := singleton(250)?
   starts.cover(3, 5)?
-  guard starts.contains(4)?, starts.intersects(254, 3)?
+  guard starts.contains(4)? != 0, starts.intersects(254, 3)? != 0
 ```
 
 The three starts are 250, 255 and 4. The query checks 254, 255 and 0,

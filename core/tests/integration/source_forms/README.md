@@ -44,16 +44,16 @@ From the repository root, build the interpreter with `./dev build vive` and run 
 
 <!-- vive:run -->
 ```sh
-core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive work 1
-core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive work 3
+core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive host 1
+core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive host 3
 ```
 
 ```text
 {"status":"ok","result":17}
-{"status":"err","result":null}
+{"status":"ok","result":99}
 ```
 
-Mode 1 reads the value 17 from the owner. Mode 3 acquires the owner and takes the cleanup edge. Mode 0 gives the same error result via the earlier `?`. Mode 2 faults inside `acquire`, so the interpreter reports a source location and exits with code 1. See the [outcome contract](../../../spec/SPEC.md#operations-and-outcome-edges).
+Mode 1 reads the value 17 from the owner. Mode 3 acquires the owner and takes the cleanup edge. Mode 0 also leaves `work` on its error edge via the earlier `?`. The public `host` handles both refusals by returning 99. Mode 2 faults inside `acquire`, so the interpreter reports a source location and exits with code 1. See the [outcome contract](../../../spec/SPEC.md#operations-and-outcome-edges).
 
 ## Word masks
 

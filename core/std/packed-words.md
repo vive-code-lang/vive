@@ -14,11 +14,11 @@ Save this program as `nibbles.vive` and run `./vive run nibbles.vive`.
 
 <!-- vive:check -->
 ```vive
-imports std/bit_unpack
+import std.bit_unpack (bits_gather_lanes, bits_spread_lanes)
 
-fn main() -> word
+pub fn main():word
   packed := bits_gather_lanes(0x1716151413121110, 4)?
-  bits_spread_lanes(packed, 4)?
+  return bits_spread_lanes(packed, 4)?
 ```
 
 Here `packed` is `0x76543210`. The result is
@@ -42,13 +42,13 @@ defaults to one field per group.
 
 <!-- vive:check -->
 ```vive
-imports std/bit_unpack
+import std.bit_unpack (StrideFields)
 
-fn main() -> word
+pub fn main():word
   fields := 0x76543210
   expand StrideFields fields 4 4 true u32 2
   expand StrideFields fields 4 4 false u32 2
-  fields
+  return fields
 ```
 
 Each group contains four nibbles. Gathering its first two nibbles gives
@@ -69,8 +69,10 @@ Save this Surface module as `pixels.vive`. The built-in `word` type accepts ever
 
 <!-- vive:check -->
 ```vive
-module pixels;
-pub main(a b:word) -> word => lane.reduce_add(lane.absdiff(a, b, 8), 8);
+module pixels
+arithmetic trap
+pub fn main(val a:word, val b:word):word
+  return lane.reduce_add(lane.absdiff(a, b, 8), 8)
 ```
 
 From the repository root, after [building the compiler](../../surface/README.md), run the module. Adjust the path if you saved it elsewhere.
