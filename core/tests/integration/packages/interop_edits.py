@@ -11,7 +11,7 @@ def replacements(directory):
     source = '''# αβ
 places item:u8
 pub fragment Reply(syntax item)
-  let item:u8
+  let {item}:u8
   item = 7
   return item
 pub fn narrow() -> n:word
@@ -70,11 +70,12 @@ pub fn nested(flag:word):word
     (root / 'second.vive').write_text('import first (Reply)\nplaces item:word\npub fn wide() -> n:word\n  expand Reply(item)\n')
     (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n')
 
-    def span(before, after):
-        start = source.index(before)
+    def span(before, after, at=0):
+        start = source.index(before, at)
         return dict(file=first.name, start=start, stop=start + len(before), text=after)
 
-    proposed = [span('let item:u8', 'let item'), span('(flag != 0)', 'flag != 0'), span('return 2', 'return 3'),
+    annotation = span(':u8', '', source.index('let {item}'))
+    proposed = [annotation, span('(flag != 0)', 'flag != 0'), span('return 2', 'return 3'),
                 span('(flag != 0)', '((flag != 0))'), span('  let x:word\n  x = flag', '  x := flag')]
     header = source[source.index('pub fn read('):source.index('pub fn use_bounds')]
     opened = header.replace('read(row', 'read(row(first)').replace('row.first', 'first')
@@ -101,7 +102,7 @@ pub fn nested(flag:word):word
     assert explained == report
     assert set(reasons) == {str(i) for i, same in enumerate(report['trials']) if not same}
     slot = reasons['0']
-    assert (slot['procedure'], slot['file'], slot['line'], slot['column']) == ('wide', 'first.vive', 4, 3)
+    assert (slot['procedure'], slot['file'], slot['line'], slot['column']) == ('wide', 'first.vive', 4, 13)
     assert slot['kind'] == 'locals' and 'item:word' in slot['reason']
     assert reasons['2']['kind'] == 'instruction'
     assert reasons['8']['kind'] == 'header' and 'edit mask:word' in reasons['8']['reason']
