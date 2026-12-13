@@ -5,6 +5,8 @@ pub domain S = -20..=20
 pub domain Negative = -20..=-2
 pub domain Small = -3..=3
 
+arithmetic trap
+
 pub fn accumulate(n:Count, start amount:S):S
   total := start
   repeat word(n)

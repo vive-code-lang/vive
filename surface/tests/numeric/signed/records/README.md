@@ -1,5 +1,11 @@
 # Signed leaves in copyable records
 
+The [program](source.vive) tests saved records, calls and a nested swap.
+Signed, unsigned and Boolean siblings keep their own types.
+See the [signed replay](../README.md) for the executable test.
+
+## Earlier qualification
+
 Existing record snapshots, nominal fields and nested declaration order now
 compose with bounded signed domains. Each leaf retains its own interpretation:
 unsigned siblings remain unsigned. Existing word-leaves-v1 transport is reused.

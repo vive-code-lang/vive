@@ -1,28 +1,33 @@
-module signed_records;
-pub domain I = -9223372036854775808..9223372036854775807;
-pub domain S = -9..9;
-pub domain Negative = -9..-2;
-pub domain U = 0..18446744073709551615;
-pub record Mixed { value:S; counter:U; ready:Bool; }
-pub record Bundle { tail:Mixed; head:Mixed; }
-pub record Neg { value:Negative; ready:Bool; }
-pub record Raw { unsigned:U; signed:I; }
-pub snapshot(value:Mixed) -> Mixed {
-  saved := value;
-  value = Mixed(0,0,false);
-  return saved;
-}
-pub make(value:I,counter:U,ready:Bool) -> Mixed {
-  return Mixed(S(value),counter,ready);
-}
-step(value:Mixed,amount:S) -> Mixed {
-  return Mixed(value.value+amount,value.counter,!value.ready);
-}
-pub helper(value:Mixed,amount:S) -> Mixed { return step(value,amount); }
-pub nested(value:Bundle) -> Bundle { return Bundle(value.head,value.tail); }
-pub negative(value:Neg) -> Neg { return value; }
-pub raw(value:Raw) -> Raw { return value; }
-pub cancel(value:Mixed) -> Mixed {
-  return Mixed((value.value+3)-3,value.counter,value.ready);
-}
-pub scalar(value:Mixed) -> S { return value.value; }
+module signed_records
+
+pub domain I = i64
+pub domain S = -9..=9
+pub domain Negative = -9..=-2
+pub domain U = word
+pub record Mixed value:S counter:U ready:bool derive copy forget
+pub record Bundle tail:Mixed head:Mixed derive copy forget
+pub record Neg value:Negative ready:bool derive copy forget
+pub record Raw unsigned:U signed:I derive copy forget
+
+arithmetic trap
+
+pub fn snapshot(val value:Mixed):Mixed
+  saved := value
+  value = Mixed(0, 0, false)
+  return saved
+
+pub fn make(value:I, counter:U, ready:bool):Mixed => Mixed(S(value), counter, ready)
+
+fn step(val value:Mixed, amount:S):Mixed => Mixed(value.value + amount, value.counter, !value.ready)
+
+pub fn helper(val value:Mixed, amount:S):Mixed => step(value, amount)?
+
+pub fn nested(val value:Bundle):Bundle => Bundle(value.head, value.tail)
+
+pub fn negative(val value:Neg):Neg => value
+
+pub fn raw(val value:Raw):Raw => value
+
+pub fn cancel(val value:Mixed):Mixed => Mixed((value.value + 3) - 3, value.counter, value.ready)
+
+pub fn scalar(val value:Mixed):S => value.value

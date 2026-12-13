@@ -3,6 +3,8 @@ pub domain I = i64
 pub domain Small = -9..=9
 pub domain Negative = -9..=-2
 
+arithmetic trap
+
 pub fn product(a b:I):I => a * b
 pub fn zero_after(a b:I):I => (a * b) * 0
 pub fn bounded(a b:Small):Small => (a * b) - 9

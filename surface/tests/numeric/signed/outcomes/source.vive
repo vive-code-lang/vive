@@ -1,55 +1,65 @@
-module signed_outcomes;
-pub domain S = -9..9;
-pub domain Code = -3..3;
-pub domain Negative = -9..-2;
-pub domain Mode = 0..2;
-pub record Pair { value:S; ready:Bool; }
-pub sum Report { Empty, Item(Negative), Failure(Code,Bool) }
+module signed_outcomes
 
-pub produce(value:S,ok:Bool) -> Result[S,Code] {
-  if ok { return Ok(value); }
-  return Err(Code(value));
-}
-save(reply) -> Result[S,Code] {
-  saved := reply;
-  reply = Err(0);
-  return saved;
-}
-pub snapshot(value:S,ok:Bool) -> Result[S,Code] {
-  original := produce(value,ok);
-  saved := save(original);
-  original = Err(0);
-  match saved {
-    Ok(v) => { return Ok(v); }
-    Err(e) => { return Err(e); }
-  }
-}
-pub named(value:S,mode:Mode) -> Report {
-  if mode == 0 { return Empty(); }
-  if mode == 1 { return Item(Negative(value)); }
-  return Failure(Code(value),false);
-}
-pub propagate(value:S,ok:Bool) -> Result[S,Code] {
-  item := produce(value,ok)?;
-  return Ok(item+1);
-}
-record_make(value:S,ok:Bool) -> Result[Pair,Code] {
-  if ok { return Ok(Pair(value,true)); }
-  return Err(0);
-}
-record_project(value,ok) -> Result[S,Code] {
-  row := record_make(value,ok)?;
-  saved := row;
-  row = Pair(0,false);
-  if saved.ready { return Ok(saved.value); }
-  return Ok(0);
-}
-pub record_wrapper(value:S,ok:Bool) -> S {
-  match record_project(value,ok) {
-    Ok(v) => { return v; }
-    Err(e) => { return S(e); }
-  }
-}
-pub record_boundary(value:S,ok:Bool) -> Result[Pair,Code] {
-  return record_make(value,ok);
-}
+import std.result (Result)
+
+pub domain S = -9..=9
+pub domain Code = -3..=3
+pub domain Negative = -9..=-2
+pub domain Mode = 0..=2
+pub record Pair value:S ready:bool derive copy forget
+pub variant Report = Empty | Item value:Negative | Failure code:Code ready:bool derive copy forget
+
+arithmetic trap
+
+pub fn produce(value:S, ok:bool):Result<S,Code>
+  if ok
+    return Result.Ok<S,Code>(value)
+  return Result.Err<S,Code>(Code(value))
+
+fn save(val reply:Result<S,Code>):Result<S,Code>
+  saved := reply
+  reply = Result.Err<S,Code>(0)
+  return saved
+
+pub fn snapshot(value:S, ok:bool):Result<S,Code>
+  original := produce(value, ok)?
+  saved := save(original)?
+  original = Result.Err<S,Code>(0)
+  match saved
+    Ok(v) => return Result.Ok<S,Code>(v)
+    Err(e) => return Result.Err<S,Code>(e)
+
+pub fn named(value:S, mode:Mode):Report
+  if mode == 0
+    return Report.Empty()
+  if mode == 1
+    return Report.Item(Negative(value))
+  return Report.Failure(Code(value), false)
+
+pub fn propagate(value:S, ok:bool):Result<S,Code>
+  match produce(value, ok)?
+    Ok(item) => return Result.Ok<S,Code>(item + 1)
+    Err(issue) => return Result.Err<S,Code>(issue)
+
+fn record_make(value:S, ok:bool):Result<Pair,Code>
+  if ok
+    return Result.Ok<Pair,Code>(Pair(value, true))
+  return Result.Err<Pair,Code>(0)
+
+fn record_project(value:S, ok:bool):Result<S,Code>
+  let row:Pair
+  match record_make(value, ok)?
+    Ok(saved_row) => row = saved_row
+    Err(issue) => return Result.Err<S,Code>(issue)
+  saved := row
+  row = Pair(0, false)
+  if saved.ready
+    return Result.Ok<S,Code>(saved.value)
+  return Result.Ok<S,Code>(0)
+
+pub fn record_wrapper(value:S, ok:bool):S
+  match record_project(value, ok)?
+    Ok(v) => return v
+    Err(e) => return S(e)
+
+pub fn record_boundary(value:S, ok:bool):Result<Pair,Code> => record_make(value, ok)?

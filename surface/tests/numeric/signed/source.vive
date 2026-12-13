@@ -5,6 +5,8 @@ pub domain S = -10..=10
 pub domain Small = -3..=3
 pub domain Negative = -9..=-2
 
+arithmetic trap
+
 pub fn identity(x:I):I => x
 pub fn minimum():I => I.min
 pub fn negate(x:I):I => -x

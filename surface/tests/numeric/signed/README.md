@@ -4,7 +4,7 @@ The [scalar program](source.vive) returns −3 for `add(-5, 2)`. At the native
 word boundary the same signed value has bits `18446744073709551613`.
 Every checked intermediate must fit the selected type. For instance,
 `intermediate(1)` computes `(1 + 3) - 3` in `Small`, which admits −3
-through 3. The addition refuses before the subtraction.
+through 3. With `arithmetic trap`, the addition faults before the subtraction.
 
 Run individual entries from the repository root after [building Vive](../../../README.md).
 
@@ -16,10 +16,9 @@ example=surface/tests/numeric/signed/source.vive
 ```
 
 The first two results are the JSON number `-3` and the decimal string
-`"-9223372036854775808"`. The last call returns `status: "err"` and
-`result: null`.
+`"-9223372036854775808"`. The last call exits 1 with `{"status":"trap"}`.
 
-## Replay the scalar cases
+## Replay the cases
 
 ```sh
 python3 -m unittest surface.tests.component.test_signed_domains
@@ -27,10 +26,31 @@ python3 -m unittest surface.tests.component.test_signed_domains
 
 The [test](../../component/test_signed_domains.py) uses the mathematical
 inputs from each `CASES.json` for Reference and the independently recorded
-word inputs for native C. On refusal it checks that the pointer destination
-keeps its previous value and the value return contains zero. The earlier
-recorded `trap` for checked arithmetic corresponds to ordinary refusal in
-these functions. Malformed JSON inputs still produce `S_INPUT`.
+word inputs for native C. On failure it checks that the pointer destination
+keeps its previous value and the value return contains zero. Explicit
+`arithmetic trap` preserves the earlier trap observations. Ordinary
+checked arithmetic would refuse with `{"status":"err","result":null}`.
+
+For records and variants, [ordinary functions](words.vive) reproduce the
+historical word interface. They unpack the inputs, call the typed functions
+and return the words in the packet’s order. These callers handle padding
+explicitly. Their outputs give no guarantees about the memory layout of an
+opaque native value.
+
+Run the typed functions directly with record objects and tagged values.
+
+```sh
+signed=surface/tests/numeric/signed
+./vive run "$signed"/records/source.vive --entry snapshot --inputs '[{"value":-5,"counter":17,"ready":true}]'
+./vive run "$signed"/outcomes/inputs/source.vive --entry accept --inputs '[{"tag":"Item","payload":[-7]}]'
+./vive run "$signed"/outcomes/source.vive --entry produce --inputs '[0,false]'
+```
+
+`snapshot` returns the original record and `accept` returns −7. The last
+call succeeds with `{"tag":"Err","payload":[0]}`. Typed inputs have no
+padding. Out-of-range fields and malformed Booleans produce `S_INPUT`
+before the function runs.
+
 The [original qualification programs and receivers](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/numeric/signed)
 belong to the older compiler and calling conventions.
 

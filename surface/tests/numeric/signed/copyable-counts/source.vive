@@ -1,56 +1,55 @@
-module copyable_counts;
-pub domain Count = 0..3;
-pub domain Mode = 0..2;
-pub domain S = -9..9;
-pub domain Code = -3..3;
-pub domain U = 0..18446744073709551615;
-pub record State { value:S; raw:U; ready:Bool; }
-pub sum Report { Empty, Value(S), Failed(Code,Bool) }
-pub records(n:Count,value:State) -> State {
-  for i in 0..n {
-    value = State(value.value+1,value.raw,value.ready);
-  }
-  saved := value;
-  value = State(0,0,false);
-  return saved;
-}
-pub results(n:Count,value:S,fail:Bool) -> Result[S,Code] {
-  work:Result[S,Code] := Ok(value);
-  for i in 0..n {
-    saved := work;
-    work = Err(0);
-    match saved {
-      Ok(v) => {
-        if fail { work = Err(0); }
-        else { work = Ok(v+1); }
-      }
-      Err(e) => { work = Err(e); }
-    }
-  }
-  return work;
-}
-pub named(n:Count,value:S) -> Report {
-  report:Report := Empty();
-  for i in 0..n {
-    match report {
-      Empty => { report = Value(value); }
-      Value(v) => { report = Failed(Code(v),false); }
-      Failed(code,ready) => { report = Empty(); }
-    }
-  }
-  return report;
-}
-record_work(n:Count,value:S) -> Result[State,Code] {
-  state := State(value,5,true);
-  for i in 0..n { state = State(state.value+1,state.raw,state.ready); }
-  return Ok(state);
-}
-pub wrapper(n:Count,value:S) -> S {
-  match record_work(n,value) {
-    Ok(state) => { return state.value; }
-    Err(code) => { return S(code); }
-  }
-}
-pub record_boundary(n:Count,value:S) -> Result[State,Code] {
-  return record_work(n,value);
-}
+module copyable_counts
+
+import std.result (Result)
+
+pub domain Count = 0..=3
+pub domain S = -9..=9
+pub domain Code = -3..=3
+pub domain U = word
+pub record State value:S raw:U ready:bool derive copy forget
+pub variant Report = Empty | Value value:S | Failed code:Code ready:bool derive copy forget
+
+arithmetic trap
+
+pub fn records(n:Count, val value:State):State
+  repeat word(n)
+    value = State(value.value + 1, value.raw, value.ready)
+  saved := value
+  value = State(0, 0, false)
+  return saved
+
+pub fn results(n:Count, value:S, fail:bool):Result<S,Code>
+  work := Result.Ok<S,Code>(value)
+  repeat word(n)
+    saved := work
+    work = Result.Err<S,Code>(0)
+    match saved
+      Ok(v) =>
+        if fail
+          work = Result.Err<S,Code>(0)
+        else
+          work = Result.Ok<S,Code>(v + 1)
+      Err(e) => work = Result.Err<S,Code>(e)
+  return work
+
+pub fn named(n:Count, value:S):Report
+  report := Report.Empty()
+  repeat word(n)
+    match report
+      Empty => report = Report.Value(value)
+      Value(v) => report = Report.Failed(Code(v), false)
+      Failed(code, ready) => report = Report.Empty()
+  return report
+
+fn record_work(n:Count, value:S):Result<State,Code>
+  state := State(value, 5, true)
+  repeat word(n)
+    state = State(state.value + 1, state.raw, state.ready)
+  return Result.Ok<State,Code>(state)
+
+pub fn wrapper(n:Count, value:S):S
+  match record_work(n, value)?
+    Ok(state) => return state.value
+    Err(code) => return S(code)
+
+pub fn record_boundary(n:Count, value:S):Result<State,Code> => record_work(n, value)?

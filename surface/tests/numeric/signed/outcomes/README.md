@@ -1,5 +1,12 @@
 # Signed copyable outcomes
 
+The [producer](source.vive) returns named variants and standard results.
+The [consumer](inputs/source.vive) reads only the active payload.
+Returning a stored `Err(0)` succeeds.
+See the [signed replay](../README.md) for the executable test.
+
+## Earlier qualification
+
 Bounded signed leaves compose with existing Result and named outcomes. Preserve
 snapshots, exact-error propagation and nominal payloads. Ordinary Err0 is a
 successful Source outcome. Active payload bounds and inactive zero padding are

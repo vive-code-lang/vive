@@ -1,5 +1,11 @@
 # Copyable state in signed count loops
 
+The [program](source.vive) reassigns whole records and variants in loops.
+Saved copies survive reassignment even when the count is zero.
+See the [signed replay](../README.md) for the executable test.
+
+## Earlier qualification
+
 Existing records, Result and named outcomes now compose with signed count loops.
 Preserve local snapshots, complete assignment, matching, active leaf bounds and
 inactive zero padding. Err0 remains ordinary data. Count endpoints retain their

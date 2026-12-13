@@ -2,6 +2,8 @@ module signed_divmod_packet
 pub domain I = i64
 pub domain Negative = -9..=-2
 
+arithmetic trap
+
 pub fn quotient(a b:I):I => a / b
 pub fn remainder(a b:I):I => a % b
 pub fn zero_quotient(x:I):I => x / 0

@@ -5,6 +5,8 @@ pub domain Count = 0..=63
 pub domain Small = -9..=9
 pub domain Negative = -9..=-2
 
+arithmetic trap
+
 pub fn right_one(x:I):I => x >> 1
 pub fn right(a:I, c:Count):I => a >> c
 pub fn left(a:I, c:Count):I => a << c

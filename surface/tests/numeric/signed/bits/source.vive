@@ -2,6 +2,8 @@ module signed_bits_packet
 pub domain I = i64
 pub domain Negative = -9..=-2
 
+arithmetic trap
+
 pub fn bit_and(a b:I):I => a & b
 pub fn bit_or(a b:I):I => a | b
 pub fn bit_xor(a b:I):I => a ^ b
