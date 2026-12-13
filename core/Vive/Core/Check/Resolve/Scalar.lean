@@ -21,8 +21,7 @@ def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : 
     | "fp.of_word", [a] => pure (.ofWord p (← d.word a))
     | "fp.convert", [a] => do
       let (j,q) ← d.float a
-      if p == q then throw "fp.convert requires two different precisions"
-      pure (.convert q p j)
+      pure (if p == q then .copy j else .convert q p j)
     | "fp.neg", [a] => pure (.neg p (← r a))
     | "fp.sqrt", [a] => pure (.sqrt p (← r a))
     | "fp.add", [a,b] => pure (.binary p .add (← r a) (← r b))

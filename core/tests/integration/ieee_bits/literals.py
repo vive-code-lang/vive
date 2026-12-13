@@ -73,6 +73,9 @@ def literals(work):
     source.write_text("""type Sample = f32
 fn cap<F:float>(n:i64):F => min(F(n), 1.00000005960464477539062500001)
 fn step<F:float>():F => static(16777216 + 1 - 16777216)
+fn cast<F:float>(x:f64):F => F(x)
+pub fn widths(x:f64) -> rounded kept:word
+  return cast<f32>(x)?.bits, cast<f64>(x)?.bits
 pub fn generic() -> narrow wide delta delta64:word
   return cap<f32>(2)?.bits, cap<f64>(2)?.bits, step<f32>()?.bits, step<f64>()?.bits
 
@@ -143,6 +146,11 @@ def check(work):
     lib.vive_generic.restype = C.c_bool
     assert lib.vive_generic(*(C.byref(x) for x in values))
     assert [v.value for v in values] == [0x3f800001, 0x3ff0000010000000, 0, 0x3ff0000000000000]
+    lib.vive_widths.argtypes = [C.c_uint64, C.POINTER(C.c_uint64), C.POINTER(C.c_uint64)]
+    lib.vive_widths.restype = C.c_bool
+    signaling = 0xfff0000000000123
+    assert lib.vive_widths(signaling, C.byref(values[0]), C.byref(values[1]))
+    assert values[0].value & 0x7fc00000 == 0x7fc00000 and values[1].value == signaling
     lib.vive_convert.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
     lib.vive_convert.restype = C.c_bool
     for n, direct, twice in [(-(1 << 63), 0xdf000000, 0xdf000000),

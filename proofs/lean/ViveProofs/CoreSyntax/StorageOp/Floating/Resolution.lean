@@ -34,8 +34,7 @@ theorem resolve_iff : resolveScalar s key dst args = .ok op ↔ Meaning s key ds
     repeat' (apply Cases.tag <;> intro c <;> try subst key)
     all_goals repeat' (apply Cases.args <;> try (intro hd rest))
     all_goals try { change (Except.error (_ : String) = .ok op) ↔ False; simp }
-    all_goals try exact convert_iff
-    all_goals simp only [Args.one,Args.two,Args.three,bind_iff,typed_iff,word_iff,
+    all_goals simp only [Args.one,Args.two,Args.three,Convert,bind_iff,Prod.exists,typed_iff,word_iff,float_iff,
       pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,exists_eq_left']
 
 end ViveProofs.CoreSyntax.StorageOp.Floating
