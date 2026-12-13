@@ -1,4 +1,4 @@
-import "../../hash-set-replace/key.vive" (make_key)
+import inputs (Resident)
 import std.slice_chunks (
   SliceChunks, slice_chunks, slice_rchunks, slice_chunks_next, slice_chunks_next_back,
   SliceChunksExact, slice_chunks_exact, slice_rchunks_exact, slice_chunks_exact_next,
@@ -67,17 +67,4 @@ fn traverse<T:key>(data:T[], mode) -> h
     _ => 3
   return exact_chunks(data, width, mode == 9, mode == 9)?
 
-fn word_key id -> item => id
-
-family Traversal K key_of
-  pub fn traversal_{K} n mode -> h
-    let vec:buffer<K>
-    buffer.init vec n ?
-    using vec
-    for i in ..n
-      using on fail item := key_of(i * 33 + 7)?
-        buffer.put vec item ?
-    return traverse(vec[..], mode)?
-
-instantiate Traversal word word_key
-instantiate Traversal owner make_key
+instantiate Resident traversal traverse

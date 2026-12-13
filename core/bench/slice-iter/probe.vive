@@ -1,135 +1,55 @@
-import std.slice_iter (SliceIter, slice_iter, slice_iter_as_slice, slice_iter_clone, slice_iter_len, slice_iter_next, slice_iter_next_back, slice_iter_nth, slice_iter_nth_back)
-import std.owned_vector (Vector)
+import "../hash-set-replace/key.vive" (make_key)
+import step (advance)
+import std.slice_iter (SliceIter, slice_iter, slice_iter_as_slice, slice_iter_clone, slice_iter_len,
+                       slice_iter_next, slice_iter_next_back)
 
-proc read_borrow(item:ref<owner>, h:word) ok = err =
-  locals tag:word tail:word
-  ref.load tag item 0 ?
-  ref.load tail item 1 ?
-  mul h h 33
-  add h h tag
-  mul h h 33
-  add h h tail
-  return ok
-end
+places: word
+arithmetic wrapping
 
-# Hold the first item while advancing and dropping its cloned position.
-# The original position stays at its initial endpoint.
-proc clone_read(data:slice<owner>, iter:SliceIter<owner>@data, h:word) ok = err =
-  locals copy:SliceIter<owner>@data held:ref<owner> last:ref<owner>
-  call slice_iter_clone<owner> data iter copy ?
-  call slice_iter_next<owner> data copy held else empty
-  call slice_iter_next_back<owner> data copy last else held_only
-  drop last
-held_only:
-  drop copy
-  call read_borrow held h else bad
-  drop held
-  return ok
-empty:
-  drop copy
-  return ok
-bad:
-  drop held
-  return err
-end
+fn read_borrow(item:&owner, h) -> sum => (h * 33 + item[0]) * 33 + item[1]
 
-proc walk(data:slice<owner>, skip:word, mode:word, h:word) ok = err =
-  locals iter:SliceIter<owner>@data item:ref<owner> view:slice<owner> initial:slice<owner> remaining:word n:word step:word back:word
-  call slice_iter<owner> data iter ?
-  call clone_read data iter h else bad_iter
-  call slice_iter_as_slice<owner> data iter initial else bad_iter
-  set step 0
-again:
-  call slice_iter_len<owner> data iter remaining else bad_initial
-  call slice_iter_as_slice<owner> data iter view else bad_initial
-  slice.len n view
-  drop view
-  eq n remaining else bad_initial
-  mul h h 33
-  add h h remaining
-  drop remaining
-  and back mode 1
-  lt mode 2 -> choose toggle
-toggle:
-  xor back back step
-  and back back 1
-choose:
-  eq step 0 -> jump_nth normal
-jump_nth:
-  eq back 0 -> nth nth_back
-nth:
-  call slice_iter_nth<owner> data iter skip item -> consume done
-nth_back:
-  call slice_iter_nth_back<owner> data iter skip item -> consume done
-normal:
-  eq back 0 -> front tail
-front:
-  call slice_iter_next<owner> data iter item -> consume done
-tail:
-  call slice_iter_next_back<owner> data iter item -> consume done
-consume:
-  call read_borrow item h else bad_item
-  drop item
-  add step step 1
-  jump again
-done:
-  call slice_iter_len<owner> data iter remaining else bad_initial
-  eq remaining 0 else bad_initial
-  call slice_iter_next<owner> data iter item -> bad_item check_back
-check_back:
-  call slice_iter_next_back<owner> data iter item -> bad_item rest
-rest:
-  call slice_iter_as_slice<owner> data iter view else bad_initial
-  drop iter
-  slice.len n view
-  drop view
-  eq n 0 else bad_held
-  slice.len n initial
-  mul h h 33
-  add h h n
-  drop initial
-  return ok
-bad_item:
-  drop item
-bad_initial:
-  drop initial
-bad_iter:
-  drop iter
-  return err
-bad_held:
-  drop initial
-  return err
-end
+# A yielded item outlives a later step and the clone that yielded it.
+fn clone_read(data:owner[], iter:SliceIter<owner>@data, h) -> sum
+  let held:&owner
+  scope
+    using copy := slice_iter_clone(data, iter)?
+    if !try invoke slice_iter_next(data, edit copy, held) return h
+    if try invoke slice_iter_next_back(data, edit copy, last) then drop last
+  return read_borrow(held, h)?
 
-pub proc iter_trace(n:word, first:word, amount:word, skip:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<owner> item:owner data:slice<owner> i:word tail:word h:word
+fn walk(data:owner[], skip mode) -> h
+  let initial rest:owner[]
+  sum := 7
+  scope
+    using iter := slice_iter(data)?
+    sum = clone_read(data, iter, sum)?
+    initial = slice_iter_as_slice(data, iter)?
+    jump:bool := true
+    back := mode & 1 != 0
+    while true
+      remaining := slice_iter_len(data, iter)?
+      view := slice_iter_as_slice(data, iter)?
+      guard view.len == remaining
+      drop view
+      sum = sum * 33 + remaining
+      if !try invoke advance(data, edit iter, skip, jump, back, item) break
+      sum = read_borrow(item, sum)?
+      drop item
+      jump = false
+      if mode >= 2 then back = !back
+    guard slice_iter_len(data, iter)? == 0
+    if try invoke slice_iter_next(data, edit iter, extra) fail
+    if try invoke slice_iter_next_back(data, edit iter, extra) fail
+    rest = slice_iter_as_slice(data, iter)?
+  guard rest.len == 0
+  return sum * 33 + initial.len
+
+pub fn iter_trace n first amount skip mode -> result
+  let vec:buffer<owner>
   buffer.init vec n ?
-  set i 0
-fill:
-  lt i n else open
-  xor tail i 90
-  owner.from item i tail else bad
-  buffer.put vec item else refused
-  add i i 1
-  jump fill
-open:
-  set h 7
-  slice.open data vec first amount else invalid
-  call walk data skip mode h else failed
-  drop data
-  drop vec
-  set result h
-  return ok
-invalid:
-  drop vec
-  set result 23
-  return ok
-failed:
-  drop data
-bad:
-  drop vec
-  return err
-refused:
-  drop item
-  jump bad
-end
+  using vec
+  for i in ..n
+    using on fail item := make_key(i)?
+      buffer.put vec item ?
+  if try slice.open(data, vec, first, amount) return walk(data, skip, mode)?
+  return 23

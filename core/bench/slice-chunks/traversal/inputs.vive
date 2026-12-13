@@ -1,0 +1,19 @@
+import "../../hash-set-replace/key.vive" (make_key)
+
+fn word_key id:word -> item:word => id
+
+static table Payloads
+  word word_key
+  owner make_key
+
+pub family Resident kind visit
+  arithmetic wrapping
+  static for K key_of in Payloads
+    pub fn {kind}_{K} n mode:word -> h:word
+      let vec:buffer<K>
+      buffer.init vec n ?
+      using vec
+      for i in ..n
+        using on fail item := key_of(i * 33 + 7)?
+          buffer.put vec item ?
+      return visit(vec[..], mode)?
