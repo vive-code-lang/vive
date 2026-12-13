@@ -1,4 +1,4 @@
-import std.slice_chunks_mut (slice_chunks_mut, slice_visit_mut_child_range, slice_visit_mut_range)
+import std.slice_chunks_mut (slice_visit_mut_child_range, slice_visit_mut_range)
 import std.iter_steps (IterSteps)
 
 pub method chunk_mut_together<P,T>(policy:P left right:ref<T> together?:word) ok = together err =
@@ -20,45 +20,28 @@ pub fn slice_chunk_by_mut<P,T> take data:buffer<T> take policy -> iter ! data po
 
 arithmetic wrapping
 
-pub fn slice_chunk_by_mut_size_hint<P,T> edit iter -> low high
-  let first end
-  with edit iter as ..
-    unpack bounds ..
-    high = end - first
-    select.nz low high 1 0
-    pack bounds ..
+pub fn slice_chunk_by_mut_size_hint<P,T> iter -> low high
+  high = iter.bounds.end - iter.bounds.first
+  select.nz low high 1 0
 
-fn adjacent_at<P,T> edit view:T[] edit policy, cut -> together
-  let left right:&T
-  previous := cut - 1
-  slice.get left view previous ?
-  if try slice.get(right, view, cut)
-    if try invoke chunk_mut_together(policy, left, right, together)
-      drop left, right
-      return
-    drop(right)
-  drop(left)
-  fail
+fn adjacent_at<P,T> view:T[], edit policy, cut -> together
+  using left := &view[cut - 1]
+  using right := &view[cut]
+  invoke chunk_mut_together .. ?
 
-fn chunk_mut_length<P,T> edit view:T[] edit policy val first end, back -> size
-  let together
+fn chunk_mut_length<P,T> view:T[], edit policy val first end, back -> size
   next := first + 1
   last := end - 1
   select.nz cut back last next
   select.nz stop back first end
-  step := 0 - 1
-  select.nz step back step 1
-  loop:
-  if cut != stop
-    invoke adjacent_at .. ?
-    if together != 0
-      drop(together)
-      cut += step
-      goto loop
-    front := cut - first
-    rear := end - cut
-    select.nz size back rear front
-    return
+  select.nz step back word.max 1
+  while cut != stop
+    if adjacent_at(view, edit policy, cut)? == 0
+      front := cut - first
+      rear := end - cut
+      select.nz size back rear front
+      return
+    cut += step
   size = end - first
 
 fn advance_group edit first end val size back -> start
@@ -70,20 +53,17 @@ fn advance_group edit first end val size back -> start
   start = end
 
 fn chunk_mut_visit<P,T,V> edit iter, back edit visitor
-  let first end size start, view:T[]
+  let first end size start
   with edit iter as ..
     unpack bounds ..
     span := end - first
     on fail goto refused
     guard span != 0
-    slice.open view data first span ?
-    if try invoke chunk_mut_length(.., 0, span, back, size)
-      drop(view)
-      invoke advance_group .. ?
-      invoke slice_visit_mut_range .. visitor ?
-      pack bounds ..
-      return
-    drop(view)
+    invoke chunk_mut_length(data[first,span], policy, 0, span, back, size)?
+    invoke advance_group .. ?
+    invoke slice_visit_mut_range .. visitor ?
+    pack bounds ..
+    return
     refused:
     pack bounds ..
     fail
@@ -96,21 +76,17 @@ pub fn slice_chunk_by_mut_close<P,T> take iter -> data:buffer<T>, policy ! iter
   unpack iter ..
   drop(bounds)
 
-fn visit_child_groups<P,T,V> edit child policy visitor back
-  let view:T[], size start
+fn visit_child_groups<P,T,V> edit child policy visitor, back
+  let size start
   first := 0
   end := child.len
   while first != end
-    view = child[..]
-    invoke chunk_mut_length .. else held_view
-    drop(view)
+    scope
+      using view := child[..]
+      invoke chunk_mut_length .. ?
     start = advance_group(..)?
     invoke slice_visit_mut_child_range .. visitor ?
     drop start, size
-  return
-  held_view:
-  drop(view)
-  fail
 
 static for (operation, reverse) in [(slice_chunk_by_mut_visit, 0), (slice_chunk_by_mut_visit_back, 1)]
   pub fn operation<P,T,V> edit child edit policy edit visitor
