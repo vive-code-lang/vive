@@ -157,9 +157,9 @@ theorem resolve_ordinary (word : String) : Reads (resolve word) (·.place word) 
     cases peek s <;> exact fun (all : Ready s [word]) => known (all word (by simp)).1
 
 def argumentRefs (word : String) :=
-  if word == "_" then [] else match word.splitOn "[" with
-  | [base, rest] => if rest.endsWith "]" then (rest.dropRight 1).splitOn "," ++ [base] else [word]
-  | _ => [word]
+  if word == "_" then [] else match windowParts? word with
+  | some (base,coords) => coords ++ [base]
+  | none => [word]
 
 private def window (base : String) (coords : List String) : Compile String := do
   let xs ← coords.mapM resolve
@@ -174,15 +174,13 @@ private theorem window_reads (base : String) (coords : List String) :
 
 theorem argument_reads (word : String) : Reads (resolveArgument word) (·.argument word) (argumentRefs word) := by
   intro s
-  have plain := resolve_ordinary word s
   unfold resolveArgument mapArgument Names.argument argumentRefs
   by_cases discard : (word == "_") = true <;> simp only [discard, Bool.false_eq_true, ↓reduceIte]
   · exact Reads.pure word s
-  generalize word.splitOn "[" = xs
-  rcases xs with _|⟨base, _|⟨rest, _|_⟩⟩ <;> try exact plain
-  by_cases closed : rest.endsWith "]" = true <;> simp only [closed, Bool.false_eq_true, ↓reduceIte]
-  · exact window_reads base _ s
-  · exact plain
+  generalize windowParts? word = parts
+  rcases parts with _ | ⟨base,coords⟩
+  · exact resolve_ordinary word s
+  · exact window_reads base coords s
 
 theorem arguments_read (words : List String) :
     Reads (words.mapM resolveArgument) (fun n => words.map n.argument) (words.flatMap argumentRefs) :=

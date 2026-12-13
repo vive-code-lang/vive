@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
+import Vive.Surface.Frame.Operands.Argument
 import Vive.Source.Selectors
 
 /-! The lexical environment of a framed call. An opened field is a
@@ -47,13 +48,9 @@ theorem Names.opened_field (n : Names) (h : n.projections[root ++ "." ++ field]?
 
 /-- Resolve a window's base and coordinates with the same lexical rules. -/
 def Names.argument (n : Names) (word : String) : String :=
-  if word == "_" then word else match word.splitOn "[" with
-    | [base, rest] =>
-      if rest.endsWith "]" then
-        let coords := ((rest.dropRight 1).splitOn ",").map n.place
-        n.place base ++ "[" ++ ",".intercalate coords ++ "]"
-      else n.place word
-    | _ => n.place word
+  if word == "_" then word else match windowParts? word with
+    | some (base,coords) => n.place base ++ "[" ++ ",".intercalate (coords.map n.place) ++ "]"
+    | none => n.place word
 
 def Names.operands (env : Names) (words : List String) :=
   let targets := Source.Targets.indices words
