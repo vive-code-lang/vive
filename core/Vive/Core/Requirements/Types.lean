@@ -30,16 +30,28 @@ theorem Property.ofName?_name (p : Property) : ofName? p.name = some p := by
 /-- A stored integer literal belongs to the nominal domain. An operand
     literal need only fit its representation. Bit operations require all bits. -/
 inductive IntegerLimit where
-  | unrestricted
+  | width | unrestricted
   | operand (value : Int)
   | stored (value : Int)
   deriving DecidableEq, Inhabited, Repr, Hashable
 
+/-- Checked shifts keep a refinement. Wrapping and bit operations
+    require every bit pattern. Both require a declared width. -/
+def IntegerLimit.bits? (op : IntFn) : Option IntegerLimit :=
+  if op matches .shiftL | .shiftR then some .width
+  else if op.checked || op.compares || op == .set then none
+  else some .unrestricted
+
+def noWidth (ty : Ty) :=
+  s!"domain '{ty.spelling}' has no bit width. Convert to word or a fixed-width integer"
+
 def IntegerLimit.check (limit : IntegerLimit) (ty : Ty) : Result Unit := do
   let some domain := ty.intDomain? | throw s!"expected an integer, found {ty.spelling}"
   match limit with
-  | .unrestricted =>
-    unless domain.unrestricted do throw "bit operations require an unrestricted integer result"
+  | .width | .unrestricted =>
+    if ty matches .integer (.interval ..) then throw (noWidth ty)
+    if (limit matches .unrestricted) && !domain.unrestricted then
+      throw "bit operations require an unrestricted integer result"
   | .stored n | .operand n =>
     let admitted := if limit matches .stored _ then domain else .full domain.rep
     unless admitted.contains n do throw s!"'{n}' is outside {admitted.spelling}"

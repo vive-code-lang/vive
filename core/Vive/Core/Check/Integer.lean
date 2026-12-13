@@ -19,21 +19,15 @@ def OperandScope.integerRegister? (scope : OperandScope) (text : String) : Optio
   guard (intLiteral? text).toOption.join.isNone
   return i
 
-/-- A nominal interval has bounds but no bit width. A shift, wrapping
-    operation or bit destination must choose its representation. -/
-def needsWidth (op : IntFn) : Bool :=
-  op matches .bits | .band | .bor | .xor | .shl | .shr | .shiftL | .shiftR | .wrapAdd | .wrapSub | .wrapMul
-
 def widthAllowed (t : Ty) (op : IntFn) : Bool :=
-  !(t matches .integer (.interval ..)) || !needsWidth op
+  !(t matches .integer (.interval ..)) || (Requirements.IntegerLimit.bits? op).isNone
 
 def integerTarget (scope : OperandScope) (op : IntFn) (i : Nat) : Result IntDomain := do
   if op.compares then
     expectTy (scope.slot i) .boolean
     return .word
   let ty := (scope.slot i).ty
-  unless widthAllowed ty op do
-    throw s!"domain '{ty.spelling}' has no bit width. Convert to word or a fixed-width integer"
+  unless widthAllowed ty op do throw (Requirements.noWidth ty)
   integerDomain ty
 
 def integerSource (scope : OperandScope) (op : IntFn) (target : Ty) (args : List String) : Result Ty := do

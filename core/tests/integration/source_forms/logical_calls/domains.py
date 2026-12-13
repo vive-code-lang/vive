@@ -38,3 +38,12 @@ pub fn caller(x:word) -> value low high:word
 pub fn caller(x:Rank, k:word):Rank => {expr}
 """)
             self.assert_rejected([VIVE, "check", self.source], "bit width")
+
+    def test_generic_checked_shift_needs_a_width(self):
+        self.source.write_text("""pub domain Index = 0..=word.max
+fn shift<T>(x:T) -> next:T
+  int.shift_left next x 1 ?
+  return
+pub fn caller(i:Index):Index => shift(i)?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "bit width")
