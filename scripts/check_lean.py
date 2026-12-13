@@ -27,7 +27,7 @@ def main():
     args = parser.parse_args()
 
     lake = lake_for(PROJECT, os.environ.get('LAKE'))
-    env = os.environ.copy()
+    env = dict(os.environ, VIVE_LIBRARY_ROOT=str(ROOT))
     if os.path.dirname(lake):
         lake = os.path.abspath(lake)
         env['PATH'] = os.path.dirname(lake) + os.pathsep + env['PATH']

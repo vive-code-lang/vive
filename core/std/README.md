@@ -217,7 +217,7 @@ gathers the first byte of each run into the corresponding output column.
 
 <!-- vive:check -->
 ```vive
-import std/strided_range.vive
+import std.strided_range (IndexedRowRuns)
 
 pub fn gather_starts(edit dst:mutbytes, src:bytes, offsets:i64[], origin rows pitch width run:word)
   expand IndexedRowRuns offsets origin rows pitch width run row col at
