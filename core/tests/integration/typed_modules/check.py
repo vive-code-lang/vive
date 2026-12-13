@@ -52,8 +52,11 @@ def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
         (work / f"{name}.vive").write_text(f"""module {name}
 pub record Cell {field}:word derive copy forget
+places built:Cell
 pub fn make(x:word) -> out:Cell
-  return Cell(x +% {delta})
+  let built
+  built = Cell(x +% {delta})
+  return built
 fn secret() -> out:word
   return 8
 """)

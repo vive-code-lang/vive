@@ -62,7 +62,8 @@ def localPlaces (compact := false) : Compile Unit := do
     return
   repeat
     let group ← syntaxP (localGroup compact)
-    let ty := group.ty?.map (← get).calls.nominals.annotation
+    let names := (← get).calls.nominals
+    let ty := group.ty?.map names.annotation
     if let some input := group.initial? then
       if group.capture then
         let value := match input with | .propagate _ e => e | e => e
@@ -75,7 +76,9 @@ def localPlaces (compact := false) : Compile Unit := do
       if (← peek).text == "=" then
         problem group.first "'let' declares vacant storage. To initialize here, remove 'let' and use ':='."
       let context := (← get).placeTypes
-      for n in group.first :: group.rest do discard <| declare n ((ty <|> context.lookup n.text).getD "")
+      for n in group.first :: group.rest do
+        let expected := ty <|> (context.lookup n.text).map names.annotation
+        discard <| declare n (expected.getD "")
     if !(← accept ",") then break
     if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
   expect ";"
