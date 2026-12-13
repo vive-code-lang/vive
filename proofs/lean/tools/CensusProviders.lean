@@ -6,22 +6,14 @@ import Lean.Data.Json
     The JSON row records either the admission diagnostic or the concrete
     local root names of each successful binding. -/
 open Vive.Compiler.Coverage Lean
-abbrev Graph := Vive.Surface.ModuleGraph
 
-private def load (path : String) : IO (Except String Graph) := do
-  try return .ok (← Vive.Surface.ModuleGraph.load path)
-  catch e => return .error e.toString
-
-private def query (source : ProviderSource) (g : Graph) : Json :=
-  match source.bind g with
-  | .error e => .str e
-  | .ok i => toJson ((inventoryEntries i.program (ownedByFile i.root)).map (·.decl.name))
-
-private def provider (clients : Array Graph) (path : String) : IO Json := do
-  try
-    let source ← IO.ofExcept (ProviderSource.admit (← Vive.Source.load path))
-    return .arr (clients.map (query source))
-  catch e => return .str e.toString
+private def provider (clients : Array String) (path : String) : IO Json := do
+  let rows ← clients.mapM fun c => do
+    try
+      let i ← loadFile c (some path)
+      return toJson ((inventoryEntries i.program (ownedByFile i.root)).map (·.decl.name))
+    catch e => return Json.str e.toString
+  return .arr rows
 
 def main (args : List String) : IO Unit := do
   let path :: flags := args | throw <| IO.userError "expected client list"
@@ -29,12 +21,10 @@ def main (args : List String) : IO Unit := do
   let clients : Array String ← IO.ofExcept ((Json.parse input).bind Lean.fromJson?)
   if flags == ["preflight"] then
     for path in clients do
-      match ← load path with
-      | .error why => IO.println (Json.str why).compress
-      | .ok g =>
-        let paths := g.modules.toList.map (·.path)
-        IO.println (toJson paths).compress
+      try
+        let files ← Vive.Source.load path
+        IO.println (toJson (files.texts.map Prod.fst)).compress
+      catch e => IO.println (Json.str e.toString).compress
     return
-  let clients ← clients.mapM fun c => do IO.ofExcept (← load c)
   for path in flags do
     IO.println (← provider clients path).compress

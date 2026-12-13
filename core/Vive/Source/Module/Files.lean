@@ -169,10 +169,9 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
   let (cs,publicCodes) := select declared.codes
   let cs := cs.map fun n id => ns.getD n id
   let (ts,publicTables) := select declared.tables
-  let (maps,publicMaps) := select declared.maps
   let inputs := Analysis.toMapArray declared.inputs fun n => (".." ++ n,".." ++ key n)
-  let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs,procedures := maps}
-  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := inputs,procedures := publicMaps}
+  let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs}
+  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := inputs}
   for (n,d) in files.families.getD file {} do
     let target := if d.exported then key n else localKey n
     own := {own with templates := own.templates.insert n target}

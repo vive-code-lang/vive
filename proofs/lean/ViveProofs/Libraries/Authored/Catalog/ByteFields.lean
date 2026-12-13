@@ -17,7 +17,7 @@ def identity :=
 def atOffset := relation "Authored.ByteFields.Match.found" "byte views of representable length and any relative offset"
   "bit iff the full pattern fits and its bytes match beginning at the offset"
   "an out-of-range offset or short remainder returns zero" "retains both views, offset and memory"
-  Match.spec (fun _ q => (body? q Match.code 10).map fun b => ⟨Match.matches_ b.down⟩)
+  Match.spec (fun _ q => (body? q Match.code 3).map fun b => ⟨Match.matches_ b.down⟩)
 def prefixWord := rule "Authored.ByteFields.Prefix.spec" "byte view of representable length and a word index"
   "returns up to eight bytes in big-endian order with trailing zero bytes"
   "refuses an index at or beyond the end" "retains both inputs and memory" "constant"

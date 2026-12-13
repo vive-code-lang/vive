@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Lanes.Syntax
+import Vive.Source.Exports.Data
 import Vive.Source.Reachable
 import Vive.Source.Visibility
 import Vive.Source.Word
@@ -62,12 +63,15 @@ structure Callables where
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
   privateCalls : Std.HashMap String Callable := {}
+  definitions : Source.ExportIndex := {}
+  module? : Site → Option String := fun _ => none
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : String → String → Option String := fun _ _ => none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   methods : Source.Targets.Methods := {}
+  reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
@@ -78,7 +82,8 @@ structure Callables where
   hostNames : List String := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
-  deriving Inhabited
+
+instance : Inhabited Callables := ⟨{}⟩
 
 namespace Callables
 
@@ -137,7 +142,7 @@ def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables ×
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with
   | none => some name
-  | some scope => scope.names[name]? <|> Source.Targets.bound? name <|>
+  | some scope => scope.names[name]? <|>
     if s.bindings.contains name then some name else none
 
 def missingImport? (s : Callables) (name : String) : Option String := do
@@ -147,7 +152,12 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
+def methodAt? (s : Callables) (file stem : String) : Option String := do
+  let scope ← s.definitions[file]?
+  return Source.Targets.bound (← scope.methods[stem]?)
+
 def find? (s : Callables) (name : String) : Option Callable :=
+  if let some id := Source.Targets.bound? name then s.privateCalls[id]? <|> s.shared[id]? else
   let own := s.own[name]?
   let shared := fun _ : Unit => (s.sharedName? name).bind fun key => s.shared[key]?
   match s.package with
@@ -162,6 +172,11 @@ def lexical (s : Callables) (name : String) :=
   s.own.contains name || s.fileScope.any (·.names.contains name) || s.peerCalls.contains name
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
+
+def freshWorker (s : Callables) (stem : String) := Id.run do
+  let mut name := stem
+  while s.reservedWorkers.get.contains name || s.contains name || s.hidden.contains name do name := name.push '_'
+  return name
 
 def wordBuiltin (name : String) :=
   ["min","max","clz","ctz","sext","sar","mulhi"].contains name || (Core.IR.LaneOp.parse? name).isSome
@@ -299,7 +314,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 /-- All siblings share the receiver's associated types. Resolve aliases
     once, after the complete file graph has supplied its type declarations. -/
 def indexImplementations (s : Callables) (resolve : String → Option Callable)
-    (entries shared : Associations) : Associations := Id.run do
+    (entries shared : Associations) (symbol : String → String := id) : Associations := Id.run do
   let mut out := shared
   for (key,types) in entries.entries do
     let .group name raw := key | continue
@@ -308,7 +323,10 @@ def indexImplementations (s : Callables) (resolve : String → Option Callable)
       return (← ((← aliases.get.toOption).resolve types.params raw).toOption).spelling
     let receiver := ty.getD raw
     let receiver := if types.params.isEmpty then receiver else Source.Targets.name receiver
-    out := out.insert (c.memberKey receiver) types
+    let methods := if types.bound then
+      c.frame.member.get!.siblings.map fun m => (m,symbol (name ++ "_" ++ m))
+      else []
+    out := out.insert (c.memberKey receiver) types methods
   return out
 
 def withLocals (s declarations : Callables) :=
@@ -319,7 +337,7 @@ def withLocals (s declarations : Callables) :=
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
                    bindings := declarations.bindings, members,nominals,
-                   methods := declarations.methods}
+                   methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
   {s with associated := s.indexImplementations s.firstMember? declarations.associated s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

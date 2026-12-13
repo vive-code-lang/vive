@@ -1,12 +1,8 @@
-module spec.counts;
+pub domain Count = 0..=4
+pub domain Total = 0..=6
 
-domain Count = 0..4;
-domain Total = 0..6;
-
-pub sum_before(n: Count) -> Total {
-    total := 0;
-    for i in ..n {
-        total += Total(i);
-    }
-    return total;
-}
+pub fn sum_before(n:Count):Total
+  total:Total := 0
+  for i in ..word(n)
+    total += Total(i)
+  return total

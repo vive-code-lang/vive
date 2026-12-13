@@ -1,50 +1,33 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module index;
-import std.map as table;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module index
+import std.map as table
+import std.packed_bytes (PackedBytes)
+import std.utf8 (utf8_string_from_bytes)
 
-pub record Row { data:owner; }
+pub record Row data:owner
 
-pub fn run(val x:word) -> result:word {
-  let map:table.Map<PackedBytes,Row>, data:owner, row:Row;
-  invoke table.init(0,map)?;
-  owner.from(data,x) else empty;
-  row = Row(move data);
-  invoke table.put_text(map,b"\xff",row) -> unexpected, retained;
-retained:
-  invoke table.put_text(map,"café",row) else invalid;
-  invoke utf8_string_from_bytes("café",query) else empty;
-  view = &map;
-  invoke table.borrow_text(view,query,found) else missing;
-  drop(query);
-  payload = &found.data;
-  ref.load(result,payload,0) else empty;
-  drop(map);
-  return;
-missing:
-  drop(query);
-  goto empty;
-invalid:
-  drop(row);
-empty:
-  drop(map);
-  fail;
-unexpected:
-  drop(map);
-  fail;
-}
+pub fn run(val x:word) -> result:word
+  using map := table.init<PackedBytes,Row>(0)?
+  let data:owner
+  owner.from data x ?
+  row := Row(move data)
+  if try table.put_text(edit map, b"\xff", move row)
+    fail
+  if !try table.put_text(edit map, "café", move row)
+    drop row
+    fail
+  invoke utf8_string_from_bytes "café" query ?
+  invoke table.get_text map query found else missing
+  drop query
+  payload := &found.data
+  return payload[0]?
+  missing:
+  drop query
+  fail
 
-pub fn copy(val x:word) -> result:word {
-  let map:table.Map<PackedBytes,word>;
-  invoke table.init(0,map)?;
-  offered = x;
-  invoke table.put_bytes(map,b"bytes\x00",offered) else empty;
-  view = &map;
-  invoke table.get_bytes(view,"bytes",prefix) -> empty, exact;
-exact:
-  invoke table.get_bytes(view,b"bytes\x00",saved) else empty;
-  drop(map);
-  return saved;
-empty:
-  drop(map);
-  fail;
-}
+pub fn copy(val x:word) -> result:word
+  using map := table.init<PackedBytes,word>(0)?
+  table.put_bytes(edit map, b"bytes\x00", word(x))?
+  if try invoke table.copy_bytes(map, "bytes", prefix)
+    fail
+  return table.copy_bytes(&map, b"bytes\x00")?

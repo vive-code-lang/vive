@@ -86,7 +86,9 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
     claim.Holds d := by
   simp only [procedure,pure_bind,bind_pure] at read
   split at read
-  · cases read; exact map_spec _ _ _ _ _ _
+  · rename_i spec _
+    cases read
+    exact map_spec spec raw.name file raw.header.location raw.isPrivate false
   split at read
   · exact table (by simpa only [bind_pure] using read)
   obtain ⟨_,_,read⟩ := bind_ok read
@@ -129,8 +131,8 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
 theorem linked (read : parseLinked modules = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
   intro d mem
-  obtain ⟨_,_,_,_,_,_,_,_,chosen,expanded,built⟩ := plan.members.mp mem
-  have info := raw_header chosen expanded
+  obtain ⟨_,_,_,_,_,_,_,chosen,built⟩ := plan.members.mp mem
+  have info := raw_header chosen
   exact issued built info
 
 theorem modules (read : declarations ms = .ok out) : claim.Inputs out.program.procs := by

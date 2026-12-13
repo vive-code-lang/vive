@@ -29,7 +29,7 @@ structure Definition (link : Linked files) (name : String) (rem : Bool) where
   source : Expression.Source
   proc : CheckedProc
   frame : Frame.Source
-  read : fileSources files link.input name = .ok (.framed frame)
+  read : fileSources files link.input name = .ok frame
   authored : frame.expression link.input = .ok source
   found : link.graph.findProc? name = some proc
   cert : Certificate rem (source.concrete link.named) proc
@@ -38,15 +38,14 @@ private def definition (link : Linked files) (name : String) (rem : Bool) :
     Result (Definition link name rem) := do
   match read : fileSources files link.input name with
   | .error e => throw e
-  | .ok (.value _) => throw s!"{name} needs a logical function"
-  | .ok (.framed frame) =>
+  | .ok frame =>
     let ⟨source,authored⟩ ← Result.attach (frame.expression link.input)
     match found : link.graph.findProc? name with
     | none => throw s!"missing procedure '{name}'"
     | some proc =>
       let c := source.concrete link.named
       let t ← Expression.certify c proc
-      if h : c.fn.params.size = 2 ∧ t.body = body rem then
+      if h : c.params.size = 2 ∧ t.body = body rem then
         return ⟨source,proc,frame,read,authored,found,⟨t,h.1,h.2⟩⟩
       else throw s!"{name} must divide its first argument by its second and return the designated result"
 

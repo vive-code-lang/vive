@@ -1,10 +1,19 @@
-module spec.files;
-import std.files;
+import std.os (os_open, os_close, os_read, os_write_all_at)
 
-pub copy_file(view input: files.Path, view output: files.Path)
-    -> Result[Unit, files.FileError] !{io, alloc} {
-    using source := files.open(input)?;
-    using sink := files.create(output)?;
-    files.copy(source, sink)?;
-    return Ok(());
-}
+pub fn copy_file(input output:bytes, edit block:mutbytes) ! error:word
+  if block.len == 0 fail 22
+  invoke os_open input 0 src error ?
+  invoke os_open output 3 dst error else close_src
+  while true
+    invoke os_read src block n error else close_both
+    if n == 0 break
+    invoke os_write_all_at dst block 0 n error else close_both
+  invoke os_close dst error else close_src
+  invoke os_close src error ?
+  return
+
+  close_both:
+  invoke os_close dst ignored_dst either
+  close_src:
+  invoke os_close src ignored_src either
+  fail

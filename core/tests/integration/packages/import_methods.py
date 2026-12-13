@@ -56,19 +56,33 @@ def packed_diamond(work):
     work.mkdir()
 
     # The middle package carries a typed operation that only its consumer uses.
-    def pack(name, body, *deps, error=None):
+    def pack(name, body, *deps, trust=None):
         p = package(work, name, body)
         with (p / "vive.toml").open("a") as manifest:
             for dep in deps:
                 manifest.write(f'{dep}={{artifact="../{dep}.vpkg"}}\n')
-        invoke(p, "pack", "-o", work / (name + ".vpkg"), error=error)
+            if trust:
+                manifest.write(f'[native]\ntrust=["{trust}"]\n')
+        invoke(p, "pack", "-o", work / (name + ".vpkg"))
 
     pack("numbers", "pub record Number value:word derive copy forget\npub type Count = Number\n")
-    pack("scoring", "import numbers (Number)\npub fn score(n:&Number):word => n.value\n", "numbers")
-    pack("adapter", "pub import scoring (score)\n", "scoring")
-    pack("consumer", "import numbers (Count)\nimport adapter\nmethods adapter.score\n"
-         "type Counted = Count\npub fn score_of(n:Counted):word => n.score()?\n",
-         "numbers", "adapter")
+    pack("scoring", """import numbers (Number)
+pub fn score(n:&Number):word => n.value
+pub interface Read<Item>
+  fn lower(self:&Self):Item
+  fn upper(self:&Self):Item
+pub dynamic Port = Read<word>
+""", "numbers")
+    # The contract is absent from the consumer's scope. Both table slots
+    # still belong to the re-exported descriptor.
+    pack("adapter", "pub import scoring (score, Port as View)\n", "scoring")
+    pack("consumer", """import numbers (Count)
+import adapter (View)
+methods adapter.score
+type Counted = Count
+pub fn score_of(n:Counted):word => n.score()?
+pub fn spread(p:&View):word => p.upper()? -% p.lower()?
+""", "numbers", "adapter", trust="scoring@1/lib.vive")
 
 
 def receiver_calls(work):

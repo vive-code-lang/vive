@@ -2,11 +2,9 @@
 import ViveProofs.CoreSyntax.Ebnf.Reference
 import ViveProofs.CoreSyntax.Ebnf.Maps.Linked
 
-/-! Each reader returns a complete derivation under the linked
-    grammar. The map reader certifies its symbolic source before
-    the frontend resolves imported layout names and mapper types. -/
+/-! Certify a concrete header or its worker in a linked program. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Reference
-open Vive.Core (Result LayoutSet)
+open Vive.Core (Result)
 
 def mapRules (r : Reference md) : Maps.Rules r.rules := ⟨r.maps,r.bytes⟩
 
@@ -18,13 +16,8 @@ theorem map_iff (r : Reference md) : (r.readMap ws).isOk ↔ Maps.Request r.rule
   unfold readMap
   split <;> simp_all [Except.isOk,Except.toBool]
 
-def readLayouts (r : Reference md) (ws : List String) : Result {s : LayoutSet // Maps.Layouts r.rules ws s} :=
-  match h : LayoutSet.parse ws with
-  | .ok s => .ok ⟨s,r.mapRules.layouts_iff.mp h⟩
-  | .error msg => .error msg
-
 def readMaps (r : Reference md) (ms : List Vive.Source.Module) :
-    Result {ps : List Vive.Core.Proc // ∃ sets, Maps.Program r.rules ms sets ps} :=
+    Result {ps : List Vive.Core.Proc // Maps.Program r.rules ms ps} :=
   match h : Vive.Frontend.declarations ms with
   | .ok out => .ok ⟨out.program.procs,r.mapRules.program h⟩
   | .error msg => .error msg

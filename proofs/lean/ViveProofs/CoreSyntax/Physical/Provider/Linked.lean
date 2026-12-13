@@ -17,10 +17,8 @@ theorem emitted (h : Plan ms files scope out) (unit : m ∈ ms) (mem : d ∈ m.d
   obtain ⟨b,binding,rfl⟩ := (classify_iff tag).mp hit
   have select_ : Inputs.classify (m.file.getD "") d = .ok (.proc (pending f.path d b)) := by
     rwa [←(Linked.inventory read).1]
-  obtain ⟨_,rs,other,exp,all⟩ := h.each unit mem select_
+  obtain ⟨_,other,p,m,typed⟩ := h.each unit mem select_
   cases Except.ok.inj (read.symm.trans other)
-  have single : rs = [pending f.path d b] := (Except.ok.inj exp).symm
-  obtain ⟨p,m,typed⟩ := all _ (single.symm ▸ List.mem_singleton_self _)
   exact ⟨f,b,read,binding,p,m,(typed_iff _).mp typed⟩
 
 def Published (scope : Vive.Frontend.Vocabulary) (path : String) (d : Declaration) (p : Vive.Core.Proc) :=

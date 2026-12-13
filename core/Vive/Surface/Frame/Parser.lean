@@ -83,6 +83,26 @@ def callTarget (name : String) : Compile String := do
   if let some key := missing then rememberMiss key
   return target
 
+/-- Template arguments use their original lexical scope after substitution.
+    Literal applications use only the definition's bindings. -/
+def callAt (t : Token) : Compile String := do
+  let s := (← get).calls
+  let some file := s.module? t.toSite | return ← callTarget t.text
+  let some scope := s.definitions[file]? | return ← callTarget t.text
+  let name := Source.Targets.name t.text
+  let member? := do
+    let (owner,member,_) ← qualifiedMember? name
+    guard ((scope.protocols[owner]?).any (·.contains member))
+    scope.procedures[owner ++ "_" ++ member]?
+  let target ← match scope.procedures[name]? <|> member? with
+    | some key => pure (Source.Targets.bound key)
+    | none =>
+      if let some id := scope.nominals[name]? then pure id
+      else if s.lexical name then problem t s!"'{name}' is not in the template's defining scope"
+      else pure name
+  let names : TypeNames := scope.nominals
+  return names.call (target ++ t.text.drop name.length)
+
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do
   if let some reason := (← get).calls.privateReason? t.text then
@@ -118,8 +138,7 @@ def State.operand (st : State) :=
   readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
-  scalarMember? fun ty =>
-    if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
+  scalarMember? fun ty => shapes.scalar? (calls.nominals.resolve ty)
 
 def name : Compile Token := syntaxP parseName
 

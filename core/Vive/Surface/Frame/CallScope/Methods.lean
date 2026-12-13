@@ -41,18 +41,6 @@ private def physicalName (root name : String) : Bool :=
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
       Source.StorageOp.isVerb (Source.Targets.name name))
 
-/-- An explicit descriptor or closure binding names a single interface.
-    Its visible aliases all refer to the same declaring file. -/
-private def boundTarget? (s : Callables) (key : AssociationKey) (method : String) : Option String :=
-  match key with
-  | .group name _ => s.memberTarget? (name ++ "." ++ method)
-  | .protocol origin protocol _ =>
-    (s.interfaceNames protocol).findSome? fun alias => do
-      let name ← s.memberTarget? (alias.qualifier ++ "." ++ method)
-      let c ← s.find? name
-      guard (c.modulePath == origin && c.frame.member.any (·.protocol == protocol))
-      return name
-
 /-- A nominal declaration and its inherent procedure belong to the same owner.
     Package symbols can differ from the qualified names in the caller. -/
 private def inherentTarget? (s : Callables) (name method : String) : Option String := do
@@ -74,9 +62,7 @@ def methodTarget? (s : Callables) (ty method : String) : Option String := do
     | some (n,_) => some ((s.memberTarget? n).getD n)
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
-      if let some key := s.associated.bound[name]? then
-        if let some target := s.boundTarget? key stem then return target
-      s.inherentTarget? name stem
+      s.associated.bound[(name,stem)]? <|> s.inherentTarget? name stem
   return if stem == method then target else s.nominals.call (target ++ method.drop stem.length)
 
 /-- Only failed calls need to enumerate suggestions. Never use them for selection. -/

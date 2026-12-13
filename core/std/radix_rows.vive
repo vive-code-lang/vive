@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports vector_filled
-pub imports radix_sort
+import std.vector_filled (vector_filled)
+pub import std.radix_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy,
+                           RadixOrder, RadixPasses, RadixProbe, StableRadixSort)
 
 # Large inputs reach the first descent before any insertion writes.
-pub fragment RadixRows rows columns local change pos scratch
+pub fragment RadixRows place rows syntax columns local change pos scratch
   let pos:word
   change := 0
   expand RadixProbe rows.len pos rows[pos] columns change

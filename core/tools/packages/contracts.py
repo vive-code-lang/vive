@@ -1,5 +1,6 @@
 """Project checked images into caller contracts and native revision facts."""
 from .images import admission_bodies
+from .manifest import encode
 
 
 def declaration_name(spelling):
@@ -31,8 +32,8 @@ def contract_index(image):
         for d in module["declarations"]:
             words = d["header"]["words"]
             if defaults := d.get("fieldDefaults"):
-                name = declaration_name(words[words.index("record") + 1])
-                field_defaults[name] = defaults
+                i = next(i for i, word in enumerate(words) if word in ("record", "resource", "variant"))
+                field_defaults[declaration_name(words[i + 1])] = defaults
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private":
@@ -79,41 +80,87 @@ def contract_index(image):
     return index
 
 
-def public_contracts(index, providers):
-    """Read imported declarations only when projecting method bindings."""
-    templates = {"template/" + name for key, module in index.items() if key.startswith("module/")
-                 for name in module["templates"].values()}
-    visible = {key: value for key, value in index.items()
-               if key in templates or not key.startswith(("impl/", "templateScope/", "template/"))}
-    if methods := index["bindings"]:
-        visible["bindings"] = public_bindings(methods, providers)
-    return visible
+def vocabulary_name(row):
+    if isinstance(row, dict):
+        return row["source"]["name"]   # exclusive slice
+    words = row[1]
+    if words[:2] == ["static", "table"]:
+        return words[2]
+    if words[0] in ("codes", "table", "type", "domain"):
+        return declaration_name(words[1])
 
 
-def public_bindings(methods, providers):
+def public_interface(project):
+    """Resolve the root's exports in either separate source units or one packed image."""
+    root = project.packages[-1]
+    logical = project.images.header(root).get("logical", {})
+    modules = {k: m for k, m in logical.items() if m["package"] == root.identity}
+
+    def symbols(kind):
+        return {n for module in modules.values() for n in module[kind].values()}
+
+    workers = symbols("core") | symbols("tables")
+    workers.update(n for m in modules.values() for methods in m["inherent"].values() for n in methods.values())
+    types, templates = symbols("nominals"), symbols("templates")
+    wanted = {"proc/" + n for n in workers} | {"type/" + n for n in types} | {"template/" + n for n in templates}
+    missing = workers | types | templates | symbols("codes")
+    contracts = {"module/" + k: m for k, m in modules.items()}
+    public, vocabulary = {}, {}
+    policies = set()
+    for pkg in reversed(project.packages):
+        if not missing:
+            break
+        index = project.index(pkg)
+        policies.update(name for name, _ in index["bindings"])
+        found = wanted & index.keys()
+        contracts.update((k, index[k]) for k in sorted(found))
+        for row in index["vocabulary"]:
+            if (name := vocabulary_name(row)) in missing:
+                vocabulary[name] = row
+        if any(k.startswith("proc/") for k in found):
+            for member in project.images.header(pkg)["members"]:
+                if "proc/" + (name := member["signature"]["name"]) in found:
+                    public[name] = member
+        missing.difference_update(k.split("/", 1)[1] for k in found)
+        missing.difference_update(vocabulary)
+    contracts["vocabulary"] = [vocabulary[n] for n in sorted(vocabulary)]
+    contracts["bindings"] = public_bindings(project, public) if policies.intersection(public) else []
+    return {"package": root.identity, "contracts": contracts, "modules": modules,
+            **({"data": dict(data)} if (data := root.data_symbols) else {}),
+            "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
+            "optimization": {n: m["effects"] for n, m in public.items()}}
+
+
+def public_bindings(project, public):
     """Keep public methods and their constraints without exposing private targets."""
-    declarations = {key: value[0] for provider in providers for key, value in provider.items()
+    providers = [project.index(p) for p in project.packages]
+    declarations = {value[0]["name"]: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}
+    methods = {}
+    for provider in providers:
+        for name, row in provider["bindings"]:
+            if name in public:
+                methods.setdefault(name, []).append(row)
     bindings = []
-    for name, row in methods:
-        method = declarations.get("proc/" + name)
-        if method is None:
-            continue
-        targets = [[types, target if "proc/" + target in declarations else None]
-                   for types, target in row["targets"]]
-        entry = dict(hasDefault=row["hasDefault"], targets=targets)
-        if row["families"]:
+    for name, rows in methods.items():
+        # A dependency can extend a method or repeat a shared archive's targets.
+        def entries(kind):
+            return {encode(k): (k, v) for row in rows for k, v in row[kind]}.values()
+
+        targets = [[types, target if target in public else None]
+                   for types, target in entries("targets")]
+        entry = dict(hasDefault=rows[0]["hasDefault"], targets=targets)
+        if families := entries("families"):
             entry["families"] = [
                 dict(receiver=n, params=f["params"], associated=f["associated"])
-                for n, f in row["families"]
+                for n, f in families
             ]
         receivers = []
-        for receiver, target in row.get("receivers", ()):
-            body = declarations.get("impl/" + target) or declarations["proc/" + target]
-            params = list(zip(method["params"][1:], body["params"]))
-            bounds = {k: [param for param, impl in params if impl in body[k]]
-                      for k in ("keyParams", "orderParams")}
-            receivers.append(dict(receiver=receiver, **bounds))
+        for receiver, target in entries("receivers"):
+            body = declarations[target]
+            params = dict(zip(body["params"], declarations[name]["params"][1:]))
+            bounds = [[kind, params[n]] for kind, n in body["bounds"]]
+            receivers.append(dict(receiver=receiver, bounds=bounds))
         if receivers:
             entry["methodReceiverBindings"] = receivers
         bindings.append([name, entry])

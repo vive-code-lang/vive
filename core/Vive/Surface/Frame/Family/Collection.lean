@@ -14,8 +14,8 @@ namespace Vive.Surface.Frame
 def StaticBlock.needsScope (line : String) : Bool :=
   match lexFrame "" line 1 with
   | .ok ts =>
-    (ts[ts.size-3]?.any (·.text == "in") && ts[ts.size-2]?.any (Identifier.valid ·.text)) ||
-      (ts.findIdx? (·.text == "in")).any (fun i => Family.Range.computed ts (i+1))
+    (ts.findIdx? (·.text == "in")).any fun i =>
+      ts[i+1]?.any (Identifier.valid ·.text) || Family.Range.computed ts (i+1)
   | .error _ => false
 
 namespace FragmentLocals

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Pool
-import Vive.Surface.Syntax.Tree
+import Vive.Surface.Frame.Operands.Paths
 
 /-! Resolve an indexed table or byte column for framed emission and
     the independent source reader. -/
@@ -36,7 +36,7 @@ def tableBase? : Expr → Option (Token × Option String)
   | .name t =>
     if let .column col := t.role then some ({t with text := col.family},some col.field)
     else some (t,none)
-  | .field (.name t) field => some (t,some field.text)
+  | .field base field => (catalogName? base).map (·,some field.text)
   | _ => none
 
 structure TableRead where

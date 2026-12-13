@@ -5,6 +5,7 @@ import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Syntax
 import ViveProofs.Parser.Priority
 import ViveProofs.Text.Pattern
+import ViveProofs.Codes.Qualified
 
 /-! A prebound code symbol can occur in a substituted token, while
     an authored group and member are separate tokens. Every authored
@@ -21,32 +22,34 @@ namespace Form
 
 private theorem generated {word : String} (h : (Codes.qualified? word).isSome) :
     ∃ c cs, word.toList = c::cs ∧ Lexical.Initial c ∧ cs.head? ≠ some '"' ∧ ':' ∈ word.toList := by
-  unfold Codes.qualified? at h
+  have hit : (Codes.parts? word).isSome := by
+    cases e : Codes.parts? word
+    · simp [Codes.qualified?,e] at h
+    · simp
+  unfold Codes.parts? at hit
   by_cases colon : word.contains ':'
-  · simp [guard,colon] at h
-    split at h
+  · simp [guard,colon] at hit
+    split at hit
     next group member fields =>
       have eq := Text.Pattern.two fields
-      have valid : Vive.Identifier.valid group := by
-        by_cases hit : Vive.Identifier.valid group
-        · exact hit
-        · simp [guard,hit] at h; contradiction
-      have name := (Lexical.name_iff _).mp valid
-      rcases group with ⟨_ | ⟨c,cs⟩⟩
-      · contradiction
-      · subst word
-        refine ⟨c,cs ++ [':',':'] ++ member.toList,rfl,name.1,?_,?_⟩
-        · cases cs with
-          | nil => simp
-          | cons d ds =>
-            have initial := name.2 d (List.mem_cons_self ..)
-            intro bad
-            cases Option.some.inj bad
-            simp [Lexical.Subsequent,Lexical.Initial] at initial
-        change ':' ∈ (c :: cs) ++ [':',':'] ++ member.toList
-        simp
+      have valid : Codes.familyName group := by
+        by_cases e : Codes.familyName group
+        · exact e
+        · simp [guard,e] at hit; contradiction
+      have name := (ViveProofs.Codes.familyName_iff _).mp valid
+      obtain ⟨c,cs,start,initial⟩ := name.first
+      have chars : group.data = c::cs := start
+      refine ⟨c,cs ++ [':',':'] ++ member.toList,by simp [eq,chars],initial,?_,(Text.contains_iff ..).mp colon⟩
+      have raw := name.unquoted
+      rw [start] at raw
+      cases cs with
+      | nil => simp
+      | cons d ds =>
+        intro bad
+        cases Option.some.inj bad
+        simp at raw
     next => contradiction
-  · simp [guard,colon] at h; contradiction
+  · simp [guard,colon] at hit; contradiction
 
 theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
     Codes.qualified? word = none := by

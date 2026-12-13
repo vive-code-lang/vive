@@ -3,12 +3,12 @@
 The [host](host.vive) runs `measure` on a `ref<Decoder>`. The descriptor pairs a pointer to plugin state with a typed method table. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
 
 ```vive
-pub dynamic Decoder = Decode<word>;
+pub dynamic Decoder = Decode<word>
 ```
 
-The [plugin](plugin.vive) implements the methods for `Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a `ref<Scale>` specializes `measure` for the concrete type. Passing a `ref<Decoder>` dispatches through the table.
+The [plugin](plugin.vive) declares `impl Decode<word> for Scale`. On a three-byte input, `weight` returns 3, `active` checks that the length fits the scale factor, and `scale` multiplies the length by that factor. Passing a `ref<Scale>` specializes `measure` for the concrete type. Passing a `ref<Decoder>` dispatches through the table.
 
-The host’s `verify` calls `reader.weight(input)?` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)?`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
+The host imports `Decoder` and `measure`. The descriptor carries its binding to `Decode`. The host’s `verify` calls `reader.weight(input)?` and compares the result with an expected value. It uses the same table slot as `Decode.weight(reader, input)?`, including when the interface comes from a compiled package. The C client exercises both an unequal result and a refusal by the plugin.
 
 ## Run the plugin and host
 

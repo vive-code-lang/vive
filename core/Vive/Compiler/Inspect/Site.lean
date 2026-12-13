@@ -86,7 +86,8 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
     let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters records slot.ty))
     let place := slot.placeHome.map fun (parent,field) =>
       object [("parent",encode (name parent)),("field",encode field)]
-    object [("name", encode slot.name), ("sourceName", encode (label slot.name)),
+    let formal := (slot.binding.map FormalBinding.name).getD slot.name
+    object [("name", encode slot.name), ("sourceName", encode (label formal)),
       ("type", encode slot.ty.spelling), ("state", encode state), ("access", encode access),
       ("origin", dependency), ("declaredOrigin", encode (declaredOrigin slot)),
       ("place", encode place), ("heldBy", encode held[i]!.reverse),
@@ -97,13 +98,14 @@ def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty
     (actuals : List String) : List (String × Value) :=
   let d := target.decl
   let pairs := d.args.zip actuals
+  let label := d.hostLabel
   let actualName := fun n => ((pairs.find? (·.1.name == n)).map Prod.snd).getD n
   let reader : ScalarInputs.Reader p := {}
   let mapping := d.withExitMasks pairs.length fun ok err =>
     reader.withInputs target fun readOnly => pairs.mapIdx fun i (formal,actual) =>
       let from_ := declaredOrigin formal actualName
       let scalar := if formal.live && formal.ty.isScalar then some (readOnly i) else none
-      object [("formal",encode formal.name),("actual",encode actual),("origin",encode from_),
+      object [("formal",encode (label formal.name)),("actual",encode actual),("origin",encode from_),
         ("scalarReadOnly",encode scalar),
         ("entry",encode formal.live),("ok",encode (ok formal.name)),
         ("err",encode (err formal.name))]

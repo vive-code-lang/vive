@@ -12,8 +12,8 @@ pub opaque mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Hm
 pub opaque record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
 
 places: word
-pub signature ReadMap edit map:&HashMap<K,V>
-signature KeyQuery ..ReadMap edit query:&K
+pub signature ReadMap map:&HashMap<K,V>
+signature KeyQuery ..ReadMap query:&K
 
 instantiate HashBuckets hm HmBucket
 

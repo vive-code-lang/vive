@@ -117,23 +117,15 @@ namespace Whole
 open Reference.Interleaving
 variable {v : Selection.Validation src linked graph named root}
 
-def Translated (ctx : Selection.Context) (p : Checked) (q source : CheckedProc) (named : Selection.Names) :
-    Authored → Prop
-  | .framed s => ∃ body : Frame.Translation (s.specialize []) ctx p q, body.proc = source
-  | .value s => ∃ body : Values.Translation (s.concrete named) ctx p q, body.checked.proc = source
+def Translated (ctx : Selection.Context) (p : Checked) (q source : CheckedProc) (s : Frame.Source) :=
+  ∃ body : Frame.Translation (s.specialize []) ctx p q, body.proc = source
 
 theorem Certificate.authored (all_ : Certificate catalog v)
     (readFrom : catalog root = .ok (some s)) (entry : graph.findProc? root = some q) :
-    ∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph q proc named s := by
-  cases s with
-  | framed s =>
-    obtain ⟨_,here,body,first⟩ := all_.framed all_.forward.rootMem v.instance_ readFrom
-    cases Option.some.inj (here.symm.trans entry)
-    exact ⟨_,first,body,rfl⟩
-  | value s =>
-    obtain ⟨_,here,body,first⟩ := all_.value all_.forward.rootMem v.instance_ readFrom
-    cases Option.some.inj (here.symm.trans entry)
-    exact ⟨_,first,body,rfl⟩
+    ∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph q proc s := by
+  obtain ⟨_,here,body,first⟩ := all_.framed all_.forward.rootMem v.instance_ readFrom
+  cases Option.some.inj (here.symm.trans entry)
+  exact ⟨_,first,body,rfl⟩
 
 /-- The suspended caller and every active or retired worker have ordered
     histories under their individual source translations. This is a
@@ -147,7 +139,7 @@ theorem Certificate.scheduled (all_ : Certificate catalog v)
     (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc named s) ∧
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc s) ∧
       Frame.Ordered graph policy c.proc args task ∧
       Hosted.Inventory input graph c.proc args task ∧
       Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
@@ -169,7 +161,7 @@ theorem Certificate.unwinds (all_ : Certificate catalog v)
     (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc named s) ∧
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc s) ∧
       Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
       (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) ∧
       Ownership.Appends w.memory m.memory ∧
@@ -197,7 +189,7 @@ theorem Certificate.arena (all_ : Certificate catalog v)
       (Execution.start c.root args banks) (w,host) ticks)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.root args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.root proc named s) ∧
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.root proc s) ∧
       Frame.Ordered graph policy c.root args task ∧ Hosted.Inventory input graph c.root args task ∧
       Ownership.Arena.Valid graph.records tags m.memory ∧
       Ownership.Arena.Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧

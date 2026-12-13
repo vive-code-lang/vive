@@ -16,7 +16,7 @@ open ABI.Mapped.Bodies (Holds Rep)
 
 open Vive.C.Scalar (TupleResult Store Destinations)
 open ViveProofs.HostEntry (Initial Reported)
-open Vive.Compiler.Correspondence.Lexical (Packet)
+open ViveProofs.ABI.Tuple (Packet)
 
 structure Counts where
   attempts : Nat

@@ -100,23 +100,16 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
       | problem op "bitwise complement requires an integer"
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
-  let x ← if op.text == "!" then eval.conditionInput arg
-    else if op.text == "-" then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "@" => problem op "expected a scalar packed layout for a byte address"
-  | "!" =>
-    let r ← resultPlace dest
-    Observe.choice "==" x "0" r 1 0
-    emit op.toSite ["select.eq",r,x,"0","1","0"]
-    return r
   | "-" =>
+    let x ← eval.intOperand arg arg dest
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
 
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
-  if op.text == "&&" || op.text == "||" then return ← eval.materialize e dest
   if op.text == "^" && ((← isBoolean dest) || (dest.isNone && (← bindingType e) == "bool")) then
     let out ← dest.elim (freshSlot "bool") pure
     let (x,y) ← Observe.group do
@@ -125,7 +118,7 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
     emit op.toSite ["bool-xor",out,x,y]
     return out
   let mixed := commonArithmetic op.text
-  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed (IntegerOp.shift? op.text).isSome
+  let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
@@ -146,29 +139,11 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
-    if let (.literal _ first, .literal _ second) := (yes, no) then
-      if (← placeType result).any (← get).shapes.isWord then
-        let truth := fun _ => do
-          let x ← eval.conditionInput test
-          Observe.choice "!=" x "0" result first second
-          pure ("eq",x,"0",true)
-        let (op,left,right,reversed) ← match test with
-          | .binary comparison a b => do
-            if let some cmp := comparison? comparison.text then
-              let (x,y) ← eval.pair a b none true
-              let (op,left,right) ← predicateOperands t.toSite cmp x y
-              Observe.choice comparison.text x y result first second
-              pure (op,left,right,cmp.reversed)
-            else truth ()
-          | _ => truth ()
-        let a ← eval.word yes
-        let b ← eval.word no
-        selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
-        return result
+    if let (.literal _ a, .literal _ b) := (yes, no) then
+      if a <= wordMax && b <= wordMax && (← placeType result).any shapes.isWord then
+        return ← eval.selectWord test (some result) a b
     select result
     return result
-  if membership t.text then
-    return ← eval.materialize e dest
   if (← get).logical.isSome then
     if let [receiver,method] := t.text.splitOn "." then
       let root ← resolve receiver
@@ -181,7 +156,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let #[arg] := args | problem t "from_bits expects one word"
     let x ← if repr matches .fp .. then eval.wordInput arg else eval.word arg
     return ← fromRawBits t.toSite ty repr x dest expected
-  let t := {t with text := ← callTarget t.text}
+  let t := {t with text := ← callAt t}
   if args.isEmpty then
     let name := Source.Targets.name t.text
     if let some query := Source.LayoutQuery.fromCall? name then
@@ -201,7 +176,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
     if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
     if args.size == 2 then
-      let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
+      let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
   if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
@@ -236,42 +211,18 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return r
   if let some ty ← numericConstructor? t.text then
     let #[a] := args | problem t "numeric conversion expects one argument"
-    if ty != "word" then
+    if ty == "word" then
+      if let some dst := dest then
+        if let some target := (← placeType dst).filter (← get).shapes.narrowsWord then
+          let arg := if let .name n := a then n.text else "value"
+          conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
+    if ty == "f32" || ty == "f64" then
       return ← scalarResult t.toSite ty dest expected fun dst => do
-        if ty == "f32" || ty == "f64" then
-          if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
-          else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
-        else if contextualInteger a then
-          discard <| eval.value a (some dst)
-        else if (← eval.typedPredicate? a (some dst) none).isNone then
-          castInto t.toSite dst (← eval.word a)
-    let s ← get
-    if let some dst := dest then
-      if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
-        let arg := if let .name n := a then n.text else "value"
-        conversionError t dst ty s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
-    if integerAtom a || a matches .boolean .. then
-      return ← eval.word a (some (← resultPlace dest)) (some "word")
-    let call ← expressionCall? a
-    let convert ← if call.isSome then pure false
-      else pure (s.shapes.convertsToWord s.calls.storageType? (← bindingType a))
-    if call.isNone && !convert && !(a matches .binary ..) then return ← eval.word a dest
-    -- Reserve a known conversion result before lowering its operand.
-    -- For a call, specialization decides whether a conversion is needed.
-    let target ← if convert then pure (some (← resultPlace dest)) else pure dest
-    let x ← if let some c := call then do
-      let #[x] ← eval.callResults c (dest.map fun dst => #[Destination.word dst])
-        | problem t "Word expects one call result"
-      pure x
-    else eval.word a
-    if target == some x then return x
-    if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
-      let dst ← resultPlace target
-      castInto t.toSite dst x
-      return dst
-    return ← assignSlot t.toSite target x
+        if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
+        else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
+    return ← eval.convertInteger t.toSite a ty dest expected
   if let some result ← eval.application? e expected dest checked then return result
-  requireVisibleCall {t with text := ← callTarget t.text}
+  requireVisibleCall {t with text := ← callAt t}
   let call := {target := t, args, callee := Callable.valueFrame args.size}
   let results ← eval.callResults call (dest.map fun n => #[Destination.place n])
   return results[0]!
@@ -294,7 +245,9 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
   if let some (base,ty) ← byteProjection? e then
     return ← eval.readByteView e base ty dest expected
-  if let some dst ← eval.typedPredicate? e dest expected then return dst
+  if predicateSyntax e then
+    if let some dst ← eval.typedPredicate? e dest expected then return dst
+    return ← eval.selectWord e dest 1 0
   if let some t := decimalAtom? e then
     let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then
@@ -343,7 +296,11 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .name t => assignSlot t.toSite dest (← resolve t.text)
   | .unary op arg => eval.unary op arg dest expected
   | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
-  | .field base field => eval.readField e base field dest
+  | .field base field =>
+    if let .endpoint ty := field.role then
+      return ← scalarResult field.toSite ty dest expected fun out =>
+        emit field.toSite ["int.set",out,ty ++ "." ++ field.text]
+    eval.readField e base field dest
   | .index base s idx => eval.readIndex e base s idx dest
   | .call t args => eval.callValue e t args dest expected checked
   | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"

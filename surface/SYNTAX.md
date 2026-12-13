@@ -333,6 +333,8 @@ required field needs an explicit argument.
 To bind the physical output of the same call, write
 `invoke count(..packet, result)?`. A record or literal range supplies
 live inputs. Pass a destination after the range or name it as an override.
+For a read or `val` scalar, `invoke read(pair.x, pair.y, out)?`
+can read both fields while a shared reference to `pair.y` is live.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
@@ -547,7 +549,8 @@ arguments in order.
 Use `T:integer` for arithmetic on an integer type parameter.
 For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
 caller’s range and signedness. If `x` is an `i8` equal to 126,
-`advance(x)?` propagates refusal. A predicate like
+`advance(x)?` propagates refusal. `T.min` and `T.max` are the least
+and greatest values in the caller's domain. A predicate like
 `fn earlier<T:integer>(x y:T):bool => x < y` returns a fixed
 `bool` for every integer type. See the [integer examples](../core/tests/integration/integers/generic.vive).
 
@@ -1011,9 +1014,9 @@ A variant can share a type within a case. The
 [binary tree](../examples/benchmarks-game/binary-trees.vive) declares
 `opaque variant Node = Leaf | Branch left right:Box<Node>`.
 `Branch(move left, move right)` takes both boxes in that order.
-In a braced module, write `Branch(left right:Box<Node>)`. A comma
-ends a group, so `Shift(first last:word, word)` has two named fields
-and a third, anonymous word.
+Field groups, `places:`, static field spreads and integer defaults
+work separately in each case. With `variant Delay = Short ticks:u16=5 | Long ticks:u16=9`,
+`Delay.Long()` supplies 9. Use `Delay.Long(..0)` for zero ticks.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
@@ -1769,7 +1772,7 @@ record Cursor repr C
 ```
 
 The `places:` default supplies the type for the last group on each
-record or resource line when the annotation is omitted. Here `start` and
+record or resource line or variant case when the annotation is omitted. Here `start` and
 `count` are words, and `tag` is a byte. You could also write
 `record Cursor repr C start count:word tag:u8 derive copy forget` on one line.
 
@@ -1787,7 +1790,7 @@ record Pixel repr C ..Fields:u8 derive copy forget
 This declares `red green blue:u8`. A code family supplies its labels
 in declaration order, even when their numeric values are out of order.
 Use an earlier or imported collection and give the group an explicit
-type. Each label must be a field name unique within the record or resource.
+type. Each label must be a field name unique within the record, resource or case.
 Changing the row order changes the C layout and positional constructor.
 
 The layout and permissions are independent. Use `repr C` for C objects.
@@ -3007,6 +3010,10 @@ the first input keeps its original value because `Tick` can change it.
 Use `word(x)` for an unsigned 64-bit conversion. A transparent alias
 such as `type Count = word` gives `Count(x)` the same conversion.
 The name `Word` refers to your own declaration.
+
+In `x = word(next()?)`, the assignment happens only after `next` succeeds
+and its value fits a word. If `next` promises the same fresh word on both
+exits, `x = next()?` also publishes that word on refusal.
 
 You can widen both the arguments and the result of a call.
 

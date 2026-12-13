@@ -356,6 +356,8 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
+  let calls := if sites.isEmpty then calls else
+    {calls with module? := fun t => sites[t.line-1]?.bind (·.module? t.column)}
   Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
 
 end Logical
@@ -370,26 +372,18 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let (_,_, kind :: ty :: tail) := Source.recordModifiers d.words | d.header.problem "expected a nominal declaration"
   let file := d.header.file
   let path := file.getD "<source>"
-  let (initializer,body) ← match kind with
-    | "record" =>
-      let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
-      pure (" => .(..0" ++ defaults ++ ")","")
-    | "variant" =>
+  let constructor ←
+    if kind == "variant" then do
       let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
-      let some (tag :: payload) := arms.head?
-        | d.header.problem "derive zero needs a variant case"
-      let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
-      let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} := ..0"
-      let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
-      pure ("",String.intercalate "\n" (values ++ [inject]))
-    | _ => d.header.problem "expected a private product or variant"
-  let name := calls.zeroFactory ty
-  let text := "pub fn " ++ name ++ "() -> result:" ++ ty ++ initializer
+      let some (tag :: _) := arms.head? | d.header.problem "derive zero needs a variant case"
+      pure (Source.Targets.name ty ++ "." ++ tag)
+    else pure "."
+  let defaults := String.join (fields.map fun (k,n) => s!", {k}: {n}")
+  let text := s!"pub fn {calls.zeroFactory ty}() -> result:{ty} => {constructor}(..0{defaults})"
   let tokens ← lexFrame path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
-  let helper ← Logical.lower path file h body (d.header.number + 1) shapes calls
+  let helper ← Logical.lower path file h "" d.header.number shapes calls
   return #[d] ++ helper
 
 end Vive.Surface.Frame

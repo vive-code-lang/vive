@@ -35,7 +35,8 @@ theorem numbered (key : row? (all text) line = some row) :
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
-  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "extern"
+  ordinary : ∀ row, row? (all snapshot.text) line = some row →
+    ¬h.declaration.physicalBody row ∧ h.declaration.words.head? ≠ some "extern"
   interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
@@ -58,20 +59,20 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environment file captured) proc resolve direct (line,h) = .ok (some authored)) :
-    ∃ owner worker, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner ∧
-      Selected file proc.name direct owner worker ∧ authored = .framed worker := by
+    ∃ owner, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner ∧
+      Selected file proc.name direct owner authored := by
   unfold candidate at ok
   dsimp only at ok
   split at ok
   · rename_i decl found
     obtain ⟨sig,read,ok⟩ := bind_ok ok
     split at ok
-    · cases ok
-    rename_i ordinary
-    simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    split at ok
     · rename_i row before matched
+      split at ok
+      · cases ok
+      rename_i ordinary
+      simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
+      obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
       split at ok
       · cases ok
@@ -85,16 +86,20 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       have k := bound made
       obtain ⟨number,span⟩ := numbered indexed
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
+      have ordinaryAt : ∀ r, row? (all captured.text) line = some r →
+          ¬h.declaration.physicalBody r ∧ h.declaration.words.head? ≠ some "extern" := by
+        intro r index
+        cases Option.some.inj (indexed.symm.trans index)
+        exact ordinary
       have at_ : AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner :=
-        ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
+        ⟨ordinaryAt,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
           ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
-      · obtain ⟨worker,eq,helper⟩ := (lifted_iff.mp ok).2
-        exact ⟨owner,worker,at_,helper,eq⟩
+      · exact ⟨owner,at_,(lifted_iff.mp ok).2⟩
       · cases ok
-        exact ⟨owner,owner,at_,rfl,rfl⟩
+        exact ⟨_,at_,rfl⟩
     · cases ok
   · cases ok
 
@@ -160,27 +165,27 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
-    ∃ s, authored = .framed s ∧ Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve s := by
+    Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve authored := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok
   · rename_i item found
     rcases item with ⟨i,h⟩
-    obtain ⟨owner,worker,site,own,eq⟩ := candidate_read ok
+    obtain ⟨owner,site,own⟩ := candidate_read ok
     have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp (List.mem_of_find?_eq_some found)
     have hit := List.find?_some found
-    have same : worker = owner := own
-    subst worker
+    have same : authored = owner := own
+    subst authored
     obtain ⟨d,_,decl,_⟩ := site.signature
     have picked : Route file proc.name owner owner := by
       refine .direct (site.declaration ▸ decl) ?_
       rw [site.names]
       simpa [targets,decl] using hit
-    exact ⟨owner,eq,i,h,owner,mem,site,picked.bare site.unprojected⟩
+    exact ⟨i,h,owner,mem,site,picked.bare site.unprojected⟩
   · obtain ⟨⟨i,h⟩,first,ok⟩ := (search _ _).mp ok
-    obtain ⟨owner,worker,site,helper,eq⟩ := candidate_read ok
+    obtain ⟨owner,site,helper⟩ := candidate_read ok
     have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member
-    have route : Route file proc.name owner worker := .helper helper
-    exact ⟨worker,eq,i,h,owner,mem,site,route.bare site.unprojected⟩
+    have route : Route file proc.name owner authored := .helper helper
+    exact ⟨i,h,owner,mem,site,route.bare site.unprojected⟩
 
 end ViveProofs.Parser.Layout.Retained

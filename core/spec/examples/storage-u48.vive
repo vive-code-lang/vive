@@ -1,6 +1,6 @@
-import ../../std/byte_layouts.vive
+import std.byte_layouts (U48Order)
 
-proc swap_field in src:bytes dst:mutbytes result?:word ok = result err =
+pub proc swap_field in src:bytes dst:mutbytes result?:word ok = result err =
   locals value:word
   bytes.read value src 0 u48be ?
   bytes.write dst 0 u48le value ?
@@ -8,10 +8,11 @@ proc swap_field in src:bytes dst:mutbytes result?:word ok = result err =
   return ok
 end
 
-private proc select_pair in value:word shift:word ok = err =
+proc select_pair in value:word shift:word ok = err =
   shr value value shift
   and value value 65535
   return ok
 end
 
-map pair_{I} I:U48Order u16le select_pair with word
+static for I input in U48Order
+  pub map pair_{I} input u16le select_pair with word

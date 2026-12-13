@@ -90,7 +90,7 @@ your file, then in the compiler’s library. Use `import ./std/byte_translate.vi
 to require the local copy. In a package, omit the `imports std/…` line
 and select the same modules under `[dependencies]`.
 
-For a named module, `import std.map as table;` gives the caller names such as `table.Map` and `table.borrow_bytes`. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
+`import std.map as table` exposes `table.Map`, `table.get_bytes` for a loan and `table.copy_bytes` for an independent value. Use `import std.set as members` for a set of keys. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -490,13 +490,12 @@ then time. The last key in the list has highest priority.
 
 <!-- vive:check -->
 ```vive
-imports std/radix_sort
+import std.radix_sort (StableRadixSort)
 
-places: word
-struct Reading station time value:word
+record Reading repr C station time value:word derive copy forget
 signature Batch rows scratch:mutview<Reading>
-private timestamp r:Reading => r.time
-private station_id r:Reading => r.station
+fn timestamp(r:Reading):word => r.time
+fn station_id(r:Reading):word => r.station
 
 instantiate StableRadixSort order Batch rows.len i rows[i] scratch[i] [timestamp station_id]
 
@@ -518,12 +517,13 @@ A nonzero mask **must include every varying bit of the first key**
 (`timestamp` here). Zero requests discovery. The sorter finds the varying
 bits of each remaining key.
 
-For contiguous rows, `StableRadixRows` from `std.radix_rows` owns the temporary
-storage. Select `radix_rows` in a package's standard modules or
-import `std/radix_rows.vive` in a source file. Supply the editable row
-parameter from the current signature. Keys run from least to most significant.
+For contiguous rows, `StableRadixRows` owns the temporary storage.
+Supply the editable row parameter from the current signature. Keys
+run from least to most significant.
 
 ```vive
+import std.radix_rows (StableRadixRows)
+import std.vector_filled (vector_filled)
 signature edit: readings:mutview<Reading>
 instantiate StableRadixRows sort_readings readings [timestamp station_id]
 ```
@@ -533,6 +533,8 @@ order from its integer type, including its signedness. List the fields
 from least to most significant. Pass an editable view to the generated sorter.
 
 ```vive
+import std.radix_rows (StableRadixFields, Radix)
+import std.vector_filled (vector_filled)
 instantiate StableRadixFields sort_readings Reading [time station]
 ```
 

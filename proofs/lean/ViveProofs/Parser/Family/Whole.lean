@@ -64,10 +64,22 @@ private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound sc
       · simp [last,token,hit]
       · simp [advance,last,afterBound,Frame.Family.rangeWidth,k,Nat.add_assoc]
 
+private theorem namedClosed (h : Named s (token s).text) (plain : s.hasPlace "<eof>" = false) :
+    ClosedAt (advance s) := by
+  refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
+  intro bad
+  simp [bad,plain] at h
+
+private theorem fieldsClosed (h : Fields s xs t) (first : ClosedAt s) (plain : s.hasPlace "<eof>" = false) :
+    ClosedAt t := by
+  induction h with
+  | stop => exact first
+  | cons _ name _ ih => exact ih (namedClosed name plain) plain
+
 theorem Header.ends (h : Header scope s f t)
     (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
-  rcases tb with count | ⟨_,lit | ⟨_,rfl,_,named,rfl,_⟩⟩
+  rcases tb with count | ⟨_,lit | ⟨_,rfl,_,_,path,_⟩⟩
   · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
     exact boundClosed high
   · refine ⟨"]",?_,by decide⟩
@@ -77,10 +89,10 @@ theorem Header.ends (h : Header scope s f t)
     next =>
       obtain ⟨u,end_⟩ := values.closing
       exact separator_end end_
-  · refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
-    intro bad
+  · obtain ⟨named,_,fields,_⟩ := path
     have same := (Span.advance.trans .advance).trans (head.span.1.trans .advance)
-    simp [bad,same.names,plain rfl] at named
+    have clear : (advance v).hasPlace "<eof>" = false := by simp [same.names,plain rfl]
+    exact fieldsClosed fields (namedClosed named clear) clear
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size

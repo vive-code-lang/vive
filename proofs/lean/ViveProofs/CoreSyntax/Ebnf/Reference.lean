@@ -62,7 +62,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let e ← witness "continuation syntax" (Edges rules)
     let s ← witness "foreign mode or table width" (Storage rules)
     let tbl ← witness "literal tables" (Tables.Forms rules)
-    let maps ← witness "layout sets and map headers" (Maps.Forms rules)
+    let maps ← witness "byte-map headers" (Maps.Forms rules)
     let asm ← witness "assembly blocks" (Assembly.Forms rules)
     let prov ← Grammar.supply rules Provider.shapes
     let calls ← Grammar.supply rules Invocation.productions

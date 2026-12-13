@@ -69,6 +69,9 @@ def strided_fields(carrier, size):
 def integer_bounds():
     yield Probe('bounded', [u8], u8, [(20, 22), (39, None)], HERE / 'generic.vive')
     yield Probe('signed', [i8], i8, [(-3, -1), (126, None)], HERE / 'generic.vive')
+    yield Probe('band_edge', [u8], u8, [(20, 40), (32, 20)], HERE / 'generic.vive')
+    yield Probe('signed_edge', [i64], i64, [(-2**63, 2**63 - 1), (-1, -2**63)], HERE / 'generic.vive')
+    yield Probe('wide_edge', [u64], u64, [(0, 2**64 - 1), (1, 0)], HERE / 'generic.vive')
     yield Probe('first', [i16, i16], i16, [(-4, 3, -4), (3, -4, -4)], HERE / 'generic.vive')
     yield Probe('change', [i8], u8, [(-1, 0), (-2, None), (127, None)], HERE / 'generic.vive')
     yield Probe('lower_bound', [u64], i64, [(1, -40), (0, -2**63)])

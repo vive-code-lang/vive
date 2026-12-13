@@ -8,7 +8,7 @@ A collection owns each element you insert. To inspect an element, borrow it thro
 | Associate an owned value with a key | [`owned_hash_map.vive`](owned_hash_map.vive) | [Use a hash map](#use-a-hash-map) |
 | Track membership or recover the stored key | [`owned_hash_set.vive`](owned_hash_set.vive) | [Use a hash set](#use-a-hash-set) |
 
-In a standalone file, write `imports std/owned_deque`, for example. In a package, [select the modules in the manifest](README.md#add-a-module-to-a-program). For the Surface module `import std.map as table;`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
+In a standalone file, write `imports std/owned_deque`, for example. In a package, [select the modules in the manifest](README.md#add-a-module-to-a-program). For `std.map` and `std.set`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
 
 ## Follow one packet through the collections
 

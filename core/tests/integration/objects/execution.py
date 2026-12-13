@@ -25,8 +25,6 @@ STORAGE_CASES = {
     'narrow_cell': [(1, 0, 8), (1, 1, None), (2, 0, 1)],
     'replace_twice': [(7, 21787)],
     'assign_ids': [(1, 1), (32, 3)],
-    'name_index': [(1,)],
-    'ordered_fields': [(1,)],
     'resident_slot': [(6, 6), (7, 7)],
     'detached': [(0, 33), (1, 17), (2, 17)],
     'mark_sheet': [(1, 10), (2, None)],
@@ -67,6 +65,10 @@ def main():
                               'row_patterns', 'descriptor_geometry'])
         export(STORAGE, root, STORAGE_CASES)
         export(GENERIC, root, ['probe'])
+        for name in ('name_index', 'ordered_fields'):
+            source = HERE / f'{name}.vive'
+            export(source, root, [name])
+            reference(source, {name: [(1,)]})
         local = subprocess.check_output([NATIVE, 'export-local', SOURCE,
                                          'owners', 'vive_first', 'owners', 'vive_second'], text=True)
         (root / 'owners.c').write_text(local + """

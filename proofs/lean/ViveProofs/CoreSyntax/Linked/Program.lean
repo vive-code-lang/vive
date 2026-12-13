@@ -40,26 +40,21 @@ theorem Plan.sources (h : Plan ms files v out) : ms.mapM parseModule = .ok files
 
 def read (v : Vocabulary) (f : Inputs) (raw : RawProc) := procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path raw)
 
-def Expands (v : Vocabulary) (root raw : RawProc) := ∃ rs, v.expand root = .ok rs ∧ raw ∈ rs
-
 def Emits (v : Vocabulary) (f : Inputs) (d : Declaration) (worker : Proc) :=
-  ∃ root raw, Inputs.classify f.path d = .ok (.proc root) ∧ Expands v root raw ∧ read v f raw = .ok worker
+  ∃ raw, Inputs.classify f.path d = .ok (.proc raw) ∧ read v f raw = .ok worker
 
 def SourceOf (modules : List Module) (scope : Vocabulary) (p : Proc) :=
   ∃ m ∈ modules, ∃ f, parseModule m = .ok f ∧ ∃ d ∈ m.declarations.toList, Emits scope f d p
 
-private theorem stage {v : Vocabulary} (h : v.procedures f = .ok ps) :
-    ∃ raws, f.procs.toList.flatMapM v.expand = .ok raws ∧ raws.mapM (read v f) = .ok ps := (bind_iff ..).mp h
-
 theorem file_members (module_ : parseModule m = .ok f) (h : (v : Vocabulary).procedures f = .ok ps) :
     p ∈ ps ↔ ∃ d ∈ m.declarations.toList, Emits v f d p := by
-  obtain ⟨raws,rs,procs⟩ := stage h
-  simp only [Emits,Expands,(mapped _ _ procs).2,(expanded _ _ rs).2,raw_member module_]
+  change f.procs.toList.mapM (read v f) = .ok ps at h
+  simp only [Emits,(mapped _ _ h).2,raw_member module_]
   constructor
-  · rintro ⟨raw,⟨root,⟨d,mem,input⟩,outputs⟩,worker⟩
-    exact ⟨d,mem,root,raw,input,outputs,worker⟩
-  · rintro ⟨d,mem,root,raw,input,outputs,worker⟩
-    exact ⟨raw,⟨root,⟨d,mem,input⟩,outputs⟩,worker⟩
+  · rintro ⟨raw,⟨d,mem,input⟩,worker⟩
+    exact ⟨d,mem,raw,input,worker⟩
+  · rintro ⟨d,mem,raw,input,worker⟩
+    exact ⟨raw,⟨d,mem,input⟩,worker⟩
 
 theorem Plan.members (h : Plan modules files scope out) : p ∈ out.program.procs ↔ SourceOf modules scope p := by
   obtain ⟨_,which⟩ := mapped _ _ h.sources
@@ -74,23 +69,16 @@ theorem Plan.members (h : Plan modules files scope out) : p ∈ out.program.proc
     obtain ⟨ps,read⟩ := all _ member
     exact ⟨f,member,ps,read,(file_members input read).mpr selection⟩
 
-/-- Every selected root is expanded, and every resulting instance
-    is read and published into the final procedure inventory. -/
+/-- Every classified procedure contributes one linked worker. -/
 theorem Plan.each (h : Plan modules files scope out) (source : m ∈ modules) (decl : d ∈ m.declarations.toList)
     (hit : Inputs.classify (m.file.getD "") d = .ok (.proc root)) :
-    ∃ f group, parseModule m = .ok f ∧ scope.expand root = .ok group ∧
-      ∀ raw ∈ group, ∃ p ∈ out.program.procs, read scope f raw = .ok p := by
+    ∃ f, parseModule m = .ok f ∧ ∃ p ∈ out.program.procs, read scope f root = .ok p := by
   obtain ⟨all,where_⟩ := mapped _ _ h.sources
   obtain ⟨f,input⟩ := all _ source
   obtain ⟨ps,next⟩ := (expanded _ _ h.procs).1 _ ((where_ _).mpr ⟨m,source,input⟩)
-  obtain ⟨rs,parts,typed⟩ := stage next
+  change f.procs.toList.mapM (read scope f) = .ok ps at next
   rw [←(inventory input).1] at hit
-  have contains := (raw_member input).mpr ⟨d,decl,hit⟩
-  obtain ⟨entries,which⟩ := expanded _ _ parts
-  obtain ⟨group,accept⟩ := entries _ contains
-  refine ⟨f,group,input,accept,fun r in_ => ?_⟩
-  have mem := (which _).mpr ⟨root,contains,group,accept,in_⟩
-  obtain ⟨p,run⟩ := (mapped _ _ typed).1 _ mem
-  exact ⟨p,h.members.mpr ⟨m,source,f,input,d,decl,root,r,hit,⟨group,accept,in_⟩,run⟩,run⟩
+  obtain ⟨p,run⟩ := (mapped _ _ next).1 _ ((raw_member input).mpr ⟨d,decl,hit⟩)
+  exact ⟨f,input,p,h.members.mpr ⟨m,source,f,input,d,decl,root,hit,run⟩,run⟩
 
 end ViveProofs.CoreSyntax.Linked

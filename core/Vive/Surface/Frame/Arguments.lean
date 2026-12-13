@@ -125,10 +125,19 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (v
   | .ok bound => return bound
   | .error why => problem site why
 
-/-- Use the expression reader for typed literals. -/
-private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
+/-- A scalar field is read in place, just like a selected range
+    member. Its enclosing record need not be taken apart. -/
+private def inputAtom? (cursor : Cursor) (site : Site) (views : Callables.InputViews)
+    (f : Source.Formal) (ty name : String) : Option Expr := do
   guard cursor.logicalFrame
-  guard (name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
+  if !name.front.isDigit then
+    guard (name.contains '.' && (f.mode == .read || f.byValue))
+    let root :: keys := name.splitOn "." | none
+    guard (cursor.hasPlace root && !views.calls.reborrows ty)
+    let actual := (views.lookup name).getD ty
+    guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
+    return keys.foldl (fun e k => .field e (site.token k)) (cursor.placeExpr (site.token root))
+  guard (ty != "word" && (cursor.scalarEndpoint? ty .width).isSome)
   let t := site.token name
   if t.isDecimal then return .name t
   return .literal t (← number.value? name)
@@ -136,10 +145,11 @@ private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Opti
 private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
     (windows : Callables.InputViews) (f : Source.Formal) : FrameActual := Id.run do
   let some ty := f.type | return arg
-  if !f.live || ty == "word" then return arg
+  unless f.live do return arg
   if let .place src := arg.value then
-    if let some e := inputAtom? cursor site ty src then
+    if let some e := inputAtom? cursor site windows f ty src then
       return {arg with value := .resident e}
+  if ty == "word" then return arg
   let e ← match arg.value with
     | .window .. => return arg
     | .resident e => pure e

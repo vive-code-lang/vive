@@ -1,8 +1,10 @@
-import ../../std/byte_layouts.vive
+import std.byte_layouts (U16Order)
 
-private proc increment in x:word ok = err =
+proc increment in x:word ok = err =
   add x x 1
   return ok
 end
 
-map reorder_{I}_{O} I:U16Order O:U16Order increment
+static for I input in U16Order
+  static for O output in U16Order
+    pub map reorder_{I}_{O} input output increment

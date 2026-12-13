@@ -7,7 +7,6 @@ import Vive.Core.IR.CCall
 import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.CoreSyntax.Header.Names
-import ViveProofs.CoreSyntax.Physical.Maps.Template
 import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.Text.Natural
 
@@ -37,7 +36,6 @@ def vocabulary : Grammar.Vocabulary String where
     | "FIELD-REF" => decide (StorageOp.Member text)
     | "BYTE-EXTENT" => decide (StorageOp.Extent text)
     | "NEGATIVE-DECIMAL" => decide (StorageOp.Negative text)
-    | "LAYOUT-NAME" => decide (Physical.Maps.ValidTemplate text)
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
     | "PATH" => text.endsWith ".vive" || text.contains '/'

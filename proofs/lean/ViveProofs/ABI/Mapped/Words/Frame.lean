@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.MappedWords
-import Vive.Compiler.ValueABI.Codec
 import ViveProofs.ABI.Mapped.Bodies.Publication
 
 /-! A native tuple worker receives the words in their declared

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
-import Vive.Compiler.Correspondence.Catalog
 import Vive.Core.Reference.Library.Order.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
@@ -14,22 +13,16 @@ private def orderMeaning : Order.Operation → String
   | .less => "Returns their strict ordering predicate"
   | .within => "Tests the closed interval, returning false for reversed bounds"
 
-def order? (p : Checked) (proc : CheckedProc) (catalog? : Option Correspondence.Catalog) : Option Value := do
+def order? (p : Checked) (proc : CheckedProc) : Option Value := do
   unless Order.Operation.min.shape proc || Order.Operation.within.shape proc do none
-  let catalog ← catalog?
-  let .ok (some (.value source)) := catalog proc.decl.name | none
-  let (_,t) ← source.fn.params[0]?
-  unless source.fn.params.all (fun u => u.2 == t) do none
-  let interval ← source.types.domain t
-  let d ← Order.Domain.get? interval.lower interval.upper
+  let d ← Order.Domain.get? 0 (2^64-1)
   for q in Order.Operation.all do
-    if source.fn.result != (if q.boolean then .named "Bool" else t) then continue
     if let some c := Order.certify? p proc q d then
       let rule := if q.boolean then "S-INFER-007" else "VC-001"
       return report rule ("order." ++ q.name) c.worker.cost.fixed
         ["Vive.Core.Reference.Library.Adapter.Implementation.executes","Vive.Core.Reference.Library.Order.exact_value"]
-        [orderMeaning q,s!"Rejects any argument outside {d.lo}..{d.hi}, preserving the input slots and memory"]
-        ["Input words use the declared domain’s signedness and the result slot is vacant"]
+        [orderMeaning q,"Preserves the input slots and memory"]
+        ["Unsigned 64-bit inputs and a vacant result slot"]
   none
 
 end Vive.Compiler.Coverage.Libraries

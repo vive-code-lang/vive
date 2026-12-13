@@ -96,7 +96,7 @@ def columnToken (attrs : CodeGroup.Attributes) (d : Declaration) (name label : S
   return byteToken (String.join parts.toList)
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
-  let [family,field] := label.splitOn "." | throw "expected ..Family.column in a byte cell"
+  let some (family,field) := Identifier.qualified label | throw "expected ..Family.column in a byte cell"
   let some group := codes.group? family | throw s!"unknown code family '{family}'"
   let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs

@@ -32,55 +32,66 @@ private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
 
 private def packaged (files : Source.Files) (name : String) : IO Unit := do
   let dir ← IO.currentDir
-  let module : Surface.Package.ModuleSpec := {name := name,surface := some ["source.vive"]}
+  let module : Surface.Package.ModuleSpec := {name := name,sources := ["source.vive"]}
   let request := {identity := "values@1",directory := dir.toString,sources := [],logicalModules := some [module] : Compiler.Package.SourceRequest}
   let a ← Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList files.texts))
   let units := [a.product.image]
   let linked ← IO.ofExcept (Compiler.Package.link units)
   allClaims linked (reportPackage units [a] linked)
 
-private def expressions := "module example;
-pub domain Word = 0..18446744073709551615;
-pub add(a:Word,b:Word)->Word { return a+b; }
-pub sub(a:Word,b:Word)->Word { return a-b; }
-pub mul(a:Word,b:Word)->Word { return a*b; }
-pub remainder(a:Word,b:Word)->Word { return a%b; }
-pub shift(a:Word,b:Word)->Word { return a << b; }
-pub paint(edit lane:Bytes,value:Word)->Word { lane[0]=value; return value; }
-pub effect(edit lane:Bytes,x:Word)->Word { return paint(lane,x) +% Word(lane[0]); }
+private def expressions := "module example
+pub fn add(val a:word, val b:word):word
+  return a + b
+pub fn sub(val a:word, val b:word):word
+  return a - b
+pub fn mul(val a:word, val b:word):word
+  return a * b
+pub fn remainder(val a:word, val b:word):word
+  return a % b
+pub fn shift(val a:word, val b:word):word
+  return a << b
+pub fn paint(edit lane:mutbytes, val value:word):word
+  lane[0] = value
+  return value
+pub fn effect(edit lane:mutbytes, val x:word):word
+  return paint(edit lane, x)? +% lane[0]?
 "
 
 private def testValues : IO Unit := do
   let (files,p) ← unit expressions
   allClaims p (report files p)
-  for (entry,original,edit) in [("add","a+b","a+%b"),("remainder","a%b","a/b"),
-      ("effect","paint(lane,x) +% Word(lane[0])","Word(lane[0]) +% paint(lane,x)")] do
+  for (entry,original,edit) in [("add","a + b","a +% b"),("remainder","a % b","a / b"),
+      ("effect","paint(edit lane, x)? +% lane[0]?","lane[0]? +% paint(edit lane, x)?")] do
     let (_,changed) ← unit (expressions.replace original edit)
-    let .value source ← IO.ofExcept ((files.catalog p).retained entry) | throw (IO.userError entry)
-    if (Expression.certify source (← IO.ofExcept (changed.procedure entry))).isOk then
+    let source ← IO.ofExcept ((files.catalog p).retained entry)
+    if (Frame.certify source p changed [] (← IO.ofExcept (changed.procedure entry))).isOk then
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
 
-private def frames := "module example;
-pub record Pair { a:word; b:word; }
-pub fn loan(x:ref<Pair>,y:ref<Pair>) -> ref:ref<word>@x { return &x.a; }
-pub fn give(take src:owner) -> dst:owner { return move src; }
-pub fn mul(a:word,b:word) -> result:word { return a*b; }
-pub proc take_if(n:word,a:owner,b?:owner) ok(n,b) err(n,a) {
-  if n == 0 { return err; }
-  move(a,b);
-  return ok;
-}
-pub proc write(n:word,b:owner) ok(=) err(=) {
-  while 0 < n { sub(n,n,1); owner.store(b,n,2)?; }
-  return ok;
-}
+private def frames := "module example
+pub record Pair a:word b:word derive copy forget
+pub fn loan(x:ref<Pair>,y:ref<Pair>) -> ref:ref<word>@x
+  return &x.a
+pub fn give(take src:owner) -> dst:owner
+  return move src
+pub fn mul(a:word,b:word) -> result:word
+  return a*b
+pub proc take_if(n:word,a:owner,b?:owner) ok(n,b) err(n,a)
+  if n == 0
+    return err
+  move(a,b)
+  return ok
+pub proc write(n:word,b:owner) ok(=) err(=)
+  while 0 < n
+    sub(n,n,1)
+    owner.store(b,n,2)?
+  return ok
 "
 
 private def testFrames : IO Unit := do
   let (files,p) ← unit frames
   allClaims p (report files p)
-  let .framed s ← IO.ofExcept ((files.catalog p).retained "loan") | throw (IO.userError "missing loan")
+  let s ← IO.ofExcept ((files.catalog p).retained "loan")
   let (_,otherField) ← unit (frames.replace "&x.a" "&x.b")
   if (Frame.certify s p otherField [] (← IO.ofExcept (otherField.procedure "loan"))).isOk then
     throw (IO.userError "accepted a different field of the same type")
@@ -88,22 +99,20 @@ private def testFrames : IO Unit := do
   if (Frame.contract s (← IO.ofExcept (otherRoot.procedure "loan"))).isOk then
     throw (IO.userError "accepted a different loan parent")
 
-private def wire := "module wire;
-fn checksum(src:bytes) -> sum:word { return src[0]?; }
-fn reply(edit dst:mutbytes, status:word) {
-  dst.u16le[0] = status;
-  dst.u16le[@2] = 0;
-  dst.u64le[@4] = 0;
-}
-pub fn respond(src:bytes, size:word, edit dst:mutbytes) {
-  expected = src.u32le[@size]?;
-  if try checksum(src[0,size],crc) {
-    guard expected == crc;
-    invoke reply(dst,crc)?;
-  } else {
-    fail;
-  }
-}
+private def wire := "module wire
+fn checksum(src:bytes) -> sum:word
+  return src[0]?
+fn reply(edit dst:mutbytes, status:word)
+  dst.u16le[@0] = status
+  dst.u16le[@2] = 0
+  dst.u64le[@4] = 0
+pub fn respond(src:bytes, size:word, edit dst:mutbytes)
+  expected := src.u32le[@size]?
+  if try invoke checksum(src[0,size],crc)
+    guard expected == crc
+    invoke reply(dst,crc)?
+  else
+    fail
 "
 
 private def testCalls : IO Unit := do
@@ -112,7 +121,7 @@ private def testCalls : IO Unit := do
     allClaims p (report files p)
   let (files,p) ← unit wire
   packaged files "wire"
-  let .framed s ← IO.ofExcept ((files.catalog p).retained "respond") | throw (IO.userError "missing respond")
+  let s ← IO.ofExcept ((files.catalog p).retained "respond")
   for (original,edit) in [("src[0,size]","src[1,size]"),("expected == crc","expected != crc")] do
     let (_,changed) ← unit (wire.replace original edit)
     if (Frame.certify s p changed [] (← IO.ofExcept (changed.procedure "respond"))).isOk then
@@ -122,17 +131,19 @@ private def testCalls : IO Unit := do
     weakening a checked operation inside a private loop changes the
     program even though the root instructions still agree. -/
 private def testTransitive : IO Unit := do
-  let program := "module order;
-fn fill(edit b:mutbytes,n:word) {
-  for i in 0..n { b[i] = 7; b[i] = i + 1; }
-}
-pub fn run(edit b:mutbytes,n:word) { invoke fill(b,n)?; }"
+  let program := "module order
+fn fill(edit b:mutbytes,n:word)
+  for i in 0..n
+    b[i] = 7
+    b[i] = i + 1
+pub fn run(edit b:mutbytes,n:word)
+  invoke fill(b,n)?"
   let (files,p) ← unit program
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
   discard <| IO.ofExcept (Whole.certify (files.catalog p) selected)
   for change in [program.replace "i + 1" "i +% 1",
-      program.replace "b[i] = 7; b[i] = i + 1;" "b[i] = i + 1; b[i] = 7;"] do
+      program.replace "b[i] = 7\n    b[i] = i + 1" "b[i] = i + 1\n    b[i] = 7"] do
     let (edited,_) ← unit change
     if (Whole.certify (edited.catalog p) selected).isOk then
       throw (IO.userError "accepted different effects in a called loop")
@@ -140,15 +151,17 @@ pub fn run(edit b:mutbytes,n:word) { invoke fill(b,n)?; }"
 /-- Challenge the independent order and truth checks with the same
     nested edit. A missing snapshot and a reversed branch must each fail. -/
 private def testEarlierRead : IO Unit := do
-  let (files,p) ← unit "module order;
-fn tick(edit n:word) -> old:word { old = n; n = n +% 1; }
-pub fn run(edit n:word) -> answer:word {
-  if n == tick(edit n)? && n != 2 { return 1; }
-  return 0;
-}"
+  let (files,p) ← unit "module order
+fn tick(edit n:word) -> old:word
+  old = n
+  n = n +% 1
+pub fn run(edit n:word) -> answer:word
+  if n == tick(edit n)? && n != 2
+    return 1
+  return 0"
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let q ← IO.ofExcept (graph.procedure "run")
-  let .framed source ← IO.ofExcept ((files.catalog p).retained "run") | throw <| IO.userError "missing source"
+  let source ← IO.ofExcept ((files.catalog p).retained "run")
   let t ← IO.ofExcept (Frame.translate source (Frame.simple p graph named) graph q)
   let [r] := t.script.reads | throw <| IO.userError "missing first operand"
   let test :: rest := t.script.predicates | throw <| IO.userError "missing predicate"
@@ -181,15 +194,15 @@ fn next(%Counter)
 "
   let (files,before) ← unit layout
   allClaims before (report files before)
-  let .framed original ← IO.ofExcept ((files.catalog before).retained "next") | throw (IO.userError "missing frame")
+  let original ← IO.ofExcept ((files.catalog before).retained "next")
   let (_,other) ← unit (layout.replace "Counter" "Index")
   if (Frame.contract original (← IO.ofExcept (other.procedure "next"))).isOk then
     throw (IO.userError "accepted a different frame brand")
-  let body := "module captures;
-pub fn run(x:word) -> out:word {
-  let f = fn() -> n:word { return x + 1; };
-  return f()?;
-}"
+  let body := "module captures
+pub fn run(x:word) -> out:word
+  f := fn() -> n:word
+    return x + 1
+  return f()?"
   let (files,p) ← unit body
   let (g,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p g named "run"
@@ -204,8 +217,8 @@ pub fn run(x:word) -> out:word {
     write. Both indexed names belong to this file's lexical environment. -/
 private def testPacket : IO Unit := do
   let dir ← IO.currentDir
-  let tables := "table sizes u8\n  3 4\nend\n"
-  let body := "import tables.vive
+  let tables := "pub table sizes u8\n  3 4\nend\n"
+  let body := "import \"tables.vive\" (sizes)
 private table widths u8
   1 2
 end
@@ -314,7 +327,7 @@ pub fn change(edit x:word)
   allClaims p (report files p)
   let request : Compiler.Package.SourceRequest :=
     {identity := "logical@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
-  let module : Surface.Package.ModuleSpec := {name := "logical",core := some request.sources}
+  let module : Surface.Package.ModuleSpec := {name := "logical",sources := request.sources}
   for spec in [request,{request with sources := [],logicalModules := some [module]}] do
     let a ← Compiler.Package.admitSources spec [] [] (some (Std.HashMap.ofList files.texts))
     let units := [a.product.image]
@@ -336,7 +349,7 @@ private def testPackageNames : IO Unit := do
     identity := "packets@1", directory := "tests/integration/packages/mixed", sources := []
     logicalModules := some [{
       name := "packet",«interface» := some "interface.vive"
-      core := some ["reader.vive","client.vive"],surface := some ["policy.vive"]}]}
+      sources := ["reader.vive","client.vive","policy.vive"]}]}
   for (request,name) in [(search,"word_byte_window_find_pair"),(packet,"packet.valid")] do
     let a ← Compiler.Package.admitSources request [] [] (some {})
     let units := [a.product.image]
@@ -353,7 +366,7 @@ private def testJournal : IO Unit := do
   let dep ← Compiler.Package.admitSources std [] []
   let wire : Compiler.Package.SourceRequest := {
     identity := "wire@1",directory := "../examples/durable-kv/wire",sources := []
-    logicalModules := some [{name := "wire",surface := some ["wire.vive"]}]}
+    logicalModules := some [{name := "wire",sources := ["wire.vive"]}]}
   let package ← Compiler.Package.admitSources wire [dep.product.image] [] (some {})
   let units := [package.product.image,dep.product.image]
   let p ← IO.ofExcept (Compiler.Package.link units)

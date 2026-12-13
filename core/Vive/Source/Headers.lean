@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteMap
+import Vive.Core.Result.Location
+import Vive.Core.Syntax.Map
 import Vive.Source.FrameSource
 import Vive.Source.Ambient
 import Vive.Source.Headers.Dimensions
@@ -108,7 +111,7 @@ def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := 
   if d.isPrivate then
     if ctx.exportedOnly then return s
     return {s with privateCases := s.privateCases.includeVariant d.header}
-  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.add d.words}
+  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.declare d}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
@@ -258,6 +261,21 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
   return s
 
+def mapHead (row : Substring) := RowHead.begins (catalogHead row) ["map"]
+
+/-- Publish the generated loop's slots for ordinary calls, queries and imports. -/
+def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
+  let d : Declaration := {header := ctx.line r}
+  let h ← Core.problemAt d.header.location (Core.Syntax.MapHeader.parse d.words.tail)
+  let spec ← Core.problemAt d.header.location (h.spec d.isPrivate)
+  let p := spec.declaration h.name ctx.path d.header.location d.isPrivate
+  let entry := p.args.map fun x => Field.slot {
+    name := x.name, type := some x.ty.spelling, live := x.live,
+    mode := if !x.live then .place else if x.ty == .mutbytes then .edit else .read}
+  let frame : Signature := {entry,ok := ⟨true,["out"]⟩,err := ⟨true,[]⟩,spawn? := h.spawn?}
+  let calls := s.calls.declare p.name ⟨ctx.file,d.header,[],frame⟩ ctx.exportedOnly
+  return ({s with calls},#[{d with procedure := some ⟨p.name,frame,false⟩}])
+
 def numericTableHead (row : Substring) : Bool :=
   RowHead.begins (catalogHead row) ["table"] && NumericTables.starts (catalogWords row)
 
@@ -278,6 +296,9 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   let slice := r.slice
   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
   if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
+  if mapHead slice then
+    let (next,ds) ← ctx.mapping s r
+    return (next,.group r.after ds)
   if numericTableHead slice then
     let (next,ds) ← ctx.numeric s r
     return (next,.group (NumericTables.stop slice.str r.after) ds)

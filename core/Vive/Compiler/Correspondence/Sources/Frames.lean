@@ -53,17 +53,17 @@ def mayLift (target : Proc) (source : Frame.Source) :=
 
 /-- A helper reuses its parent's retained lexical body. Its declaration
     and frame belong to the helper returned by elaborating that body. -/
-def lifted (file : String) (target : Proc) (s : Frame.Source) : Result (Option Authored) := do
+def lifted (file : String) (target : Proc) (s : Frame.Source) : Result (Option Frame.Source) := do
   unless mayLift target s do return none
   (← s.elaborate file).helpers.findSomeM? (select target.name s)
 where
-  select (proc : String) (s : Frame.Source) (helper : Source.Declaration) : Result (Option Authored) := do
+  select (proc : String) (s : Frame.Source) (helper : Source.Declaration) : Result (Option Frame.Source) := do
     let some callee := helper.procedure | return none
     let sig ← declaredProc callee.name
     if s.resolve sig.name != some proc then return none
     let child := {s with enclosing := some (s.declaration,s.signature)
                          declaration := helper, signature := callee.frame, params := sig.params}
-    return some (.framed child)
+    return some child
 
 def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
@@ -155,12 +155,12 @@ def row? (rows : Array α) : Nat → Option α
   | n+1 => rows[n]?
 
 def candidate (doc : Document) (target : Proc) (resolve : String → Option String)
-    (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
+    (own : Bool) (item : Nat × Header) : Result (Option Frame.Source) := do
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
-  if h.declaration.isTypedAssembly || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
+  if h.declaration.physicalBody row || h.declaration.words.head? == some "extern" then return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
@@ -176,7 +176,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
     declaration := h.declaration,environment
     defaults := scope.defaults,imports := scope.imports}
   let source ← bindLayouts doc.schemas doc.file source
-  if own then return some (.framed source)
+  if own then return some source
   lifted doc.file target source
 
 def targets (resolve : String → Option String) (proc : String) (item : Nat × Header) :=
@@ -184,7 +184,7 @@ def targets (resolve : String → Option String) (proc : String) (item : Nat × 
 
 /-- Prefer the named header. Otherwise search the enclosing bodies
     for the helper whose resolved name matches the requested worker. -/
-def find (doc : Document) (target : Proc) (resolve : String → Option String) : Result (Option Authored) :=
+def find (doc : Document) (target : Proc) (resolve : String → Option String) : Result (Option Frame.Source) :=
   let read := candidate doc target resolve
   match doc.headers.find? (targets resolve target.name) with
   | some item => read true item

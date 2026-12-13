@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.PatternSteps
 
 /-! Find the two assignments that rejoin after a comparison. The
-    emitter selects one-bit literal differences. Validation can
+    emitter blends the differences between literal words. Validation can
     start from operands that become literals in the calling context. -/
 namespace Vive.Core.LiteralBranches
 structure Form where
@@ -49,24 +49,21 @@ structure Select (p : CheckedProc) (yes no : Nat) (form : Form := .literals) whe
   sameSlot : onFalse.dst = onTrue.dst
   sameFinish : onFalse.finish = onTrue.finish
 
-@[specialize] private def pair? (form : Form) (test : form.Input → form.Input → Bool)
+@[specialize] private def pair? (form : Form)
     (p : CheckedProc) (yes no : Nat) : Option (Select p yes no form) := do
   let onTrue ← arm? form p yes
   let onFalse ← arm? form p no
   if same : onFalse.dst = onTrue.dst then
     if finish : onFalse.finish = onTrue.finish then
-      guard (test onTrue.value onFalse.value)
       return ⟨onTrue,onFalse,same,finish⟩
   none
 
 def assignments? (p : CheckedProc) (yes no : Nat) : Option (Select p yes no .operands) :=
-  pair? .operands (fun _ _ => true) p yes no
+  pair? .operands p yes no
 
 def mask (onTrue onFalse : UInt64) := onTrue ^^^ onFalse
 
 def find? (p : CheckedProc) (yes no : Nat) : Option (Select p yes no) :=
-  pair? .literals (fun x y =>
-    let bits := mask x y
-    bits != 0 && bits &&& (bits - 1) == 0) p yes no
+  pair? .literals p yes no
 
 end Vive.Core.LiteralBranches

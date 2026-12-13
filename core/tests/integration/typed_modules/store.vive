@@ -1,121 +1,98 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module store;
-import std.map as table;
+import std.map as table
+import std.packed_bytes (PackedBytes, packed_from)
+import std.utf8 (Utf8String, utf8_string_from_bytes, utf8_validate)
 
-pub record Item<T> {
-  revision:word;
-  payload:T;
-}
+pub record Item<T> revision:word payload:T
 
-pub type Index<T> = table.Map<PackedBytes,Item<T>>;
+pub type Index<T> = table.Map<PackedBytes,Item<T>>
 
-pub variant Change<T> {
-  Set(item:Item<T>),
-  Delete
-}
+pub variant Change<T> = Set item:Item<T> | Delete
 
-pub fn payload<T>(map:ref<Index<T>>, query:bytes)
-    -> value:ref<T>@map {
-  invoke table.borrow_bytes(map,query,row)?;
-  value = &row.payload;
-}
+pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
+  invoke table.get_bytes(map,query,row)?
+  value = &row.payload
 
-pub fn replace<T>(edit map:Index<T>, take key:PackedBytes, take item:Item<T>)
-    ! key,item {
-  invoke table.put(map,key,item)?;
-}
+pub fn replace<T>(edit map:Index<T>, take key:PackedBytes, take item:Item<T>) ! key,item
+  invoke table.put(map,key,item)?
 
-pub fn init<T>(reserve:word) -> map:Index<T> {
-  invoke table.init(reserve,map)?;
-}
+pub fn init<T>(reserve:word) -> map:Index<T>
+  invoke table.init(map,reserve)?
 
-pub fn key_from(src:bytes) -> key:PackedBytes {
-  invoke utf8_validate(src,count,error)?;
-  size = src.len;
-  invoke packed_from(src,0,size,key)?;
-}
+pub fn key_from(src:bytes) -> key:PackedBytes
+  invoke utf8_validate(src,count,error)?
+  size := src.len
+  invoke packed_from(src,0,size,key)?
 
-pub fn round_trip(val x:word) -> answer:word {
-  let map:Index<owner>, data:owner, item:Item<owner>;
-  invoke init(1,map)?;
-  invoke key_from("abc",key) else empty;
-  owner.from(data,x) else no_value;
-  item = Item(x,move data);
-  invoke edit_item(item,delta) else no_room;
-  let event:Change<owner>;
-  event = Set(move item);
-  match event {
-    Set(replacement) => { item = move replacement; }
-    Delete => { goto no_value; }
-  }
-  invoke replace(map,key,item) else no_room;
-  view = &map;
-  invoke payload(view,"abc",field) else empty;
-  let first:word;
-  ref.load(first,field,0) else empty;
-  invoke utf8_string_from_bytes("abc",query) else empty;
-  invoke search(view,query,res) else invalid;
-  drop(query);
-  let hit:Hit<owner>@view;
-  case(res,Found,hit) else missing;
-  invoke read_hit(view,hit,found,version) else empty;
-  let check:word;
-  ref.load(check,found,0) else empty;
-  guard first == check, version == first +% delta else empty;
-  answer = version;
-  drop(map);
-  return;
-invalid:
-  drop(query);
-  goto empty;
-missing:
-  drop(res);
-  goto empty;
-no_room:
-  drop(item);
-no_value:
-  drop(key);
-empty:
-  drop(map);
-  fail;
-}
+pub fn round_trip(val x:word) -> answer:word
+  let map:Index<owner>, data:owner, item:Item<owner>
+  invoke init(1,map)?
+  invoke key_from("abc",key) else empty
+  owner.from(data,x) else no_value
+  item = Item(x,move data)
+  invoke edit_item(item,delta) else no_room
+  let event:Change<owner>
+  event = Set(move item)
+  match event
+    Set(replacement) =>
+      item = move replacement
+    Delete =>
+      goto no_value
+  invoke replace(map,key,item) else no_room
+  view := &map
+  invoke payload(view,"abc",field) else empty
+  let first:word
+  ref.load(first,field,0) else empty
+  invoke utf8_string_from_bytes("abc",query) else empty
+  invoke search(view,query,res) else invalid
+  drop(query)
+  let hit:Hit<owner>@view
+  case(res,Found,hit) else missing
+  invoke read_hit(view,hit,found,version) else empty
+  let check:word
+  ref.load(check,found,0) else empty
+  guard first == check, version == first +% delta else empty
+  answer = version
+  drop(map)
+  return
+  invalid:
+  drop(query)
+  goto empty
+  missing:
+  drop(res)
+  goto empty
+  no_room:
+  drop(item)
+  no_value:
+  drop(key)
+  empty:
+  drop(map)
+  fail
 
-fn bump(edit revision:word) {
-  guard revision != 0;
-  revision +%= 1;
-}
+fn bump(edit revision:word)
+  guard revision != 0
+  revision +%= 1
 
-fn edit_item(edit item:Item<owner>) -> revision:word {
-  field = &item.payload;
-  invoke bump(item.revision) either;
-  item.revision = item.revision +% 100;
-  let original:word;
-  ref.load(original,field,0)?;
-  revision = item.revision -% original;
-}
+fn edit_item(edit item:Item<owner>) -> revision:word
+  field := &item.payload
+  invoke bump(item.revision) either
+  item.revision = item.revision +% 100
+  let original:word
+  ref.load(original,field,0)?
+  revision = item.revision -% original
 
-pub record Hit<T> anchored Index<T> {
-  value:ref<T>;
-  revision:word;
-}
+pub opaque record Hit<T> anchored Index<T> value:&T revision:word
 
-pub variant Search<T> anchored Index<T> {
-  Found(row:Hit<T>),
-  Missing
-}
+pub sealed variant Search<T> anchored Index<T> = Found row:Hit<T> | Missing
 
-pub fn search<T>(map:ref<Index<T>>, query:ref<Utf8String>)
-    -> result:Search<T>@map {
-  invoke table.borrow_text(map,query,row) else absent;
-  let hit:Hit<T>@map;
-  hit = Hit(&row.payload,row.revision);
-  result = Found(move hit);
-  return;
-absent:
-  result = Missing();
-}
+pub fn search<T>(map:&Index<T>, query:&Utf8String) -> result:Search<T>@map
+  invoke table.get_text(map,query,row) else absent
+  let hit:Hit<T>@map
+  hit = Hit(&row.payload,row.revision)
+  result = Found(move hit)
+  return
+  absent:
+  result = Missing()
 
-pub fn read_hit<T>(map:ref<Index<T>>, take hit:Hit<T>@map)
-    -> value:ref<T>@map, revision:word {
-  unpack(hit,value,revision);
-}
+pub fn read_hit<T>(map:&Index<T>, take hit:Hit<T>@map) -> value:&T@map, revision:word
+  unpack(hit,value,revision)

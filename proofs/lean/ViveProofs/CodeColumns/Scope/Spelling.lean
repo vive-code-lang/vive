@@ -61,7 +61,8 @@ theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
     (Text.splitOn_two _ '<').mpr ⟨by simp [spec],noOpen w,by simp; exact less⟩
   have end_ : (familyName f mask ++ ">").endsWith ">" :=
     (Text.endsWith_iff ..).mpr ⟨(familyName f mask).toList,by simp⟩
-  simp [storage,split_,storageName,end_,unsigned,cut,familyRole_name family mask,(name_iff _).mpr family]
+  simp [storage,split_,storageName,end_,unsigned,cut,familyRole_name family mask,
+    (Codes.familyName_iff _).mpr (.simple family)]
 
 theorem basic (w : WordWidth) : storage (type_ w) = (type_ w,none) := by
   have split_ : (type_ w).splitOn "<" = [type_ w] := (Text.splitOn_one _ '<').mpr ⟨rfl,noOpen w⟩

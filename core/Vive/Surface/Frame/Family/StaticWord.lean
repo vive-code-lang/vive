@@ -44,7 +44,7 @@ def constantProperty (e : Expr) : Core.Result Int := do
 /-- A bare family name can refer to an imported declaration. Defer
     loading its members until the expression selects this operand. -/
 def lengthName? : Expr → Option String
-  | .field (.name t) key => if key.text == "len" && Identifier.valid t.text then some t.text else none
+  | .field base key => if key.text == "len" then (catalogName? base).map (·.text) else none
   | _ => none
 
 def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
@@ -142,7 +142,7 @@ def memberMask (path family : String) (op : Token) (group : CodeGroup)
 
 def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int := do
-  let some book := args[0]?.bind Expr.bareName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
+  let some book := args[0]?.bind catalogName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
   let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
   let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
   let bits ← if args.size == 1 then
@@ -309,11 +309,10 @@ def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Arra
 /-- A whole `nameof` initializer supplies a code member's spelling. -/
 def nameOf? (ts : Array Token) : Option (Token × Nat) := do
   guard (ts[0]?.any (·.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
-  let family ← ts[2]?
-  guard (Identifier.valid family.text)
-  let comma := ts[3]?.any (·.text == ",")
-  guard (comma || !Template.adjacent ts 2)
-  return (family,if comma then 4 else 3)
+  let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
+  let comma := ts[c.pos]?.any (·.text == ",")
+  guard (comma || !Template.adjacent ts (c.pos-1))
+  return (family,if comma then c.pos+1 else c.pos)
 
 def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do

@@ -140,8 +140,7 @@ theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok 
 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ResolvedRows scope name (tuple || arity > 1) arity rows
+  (token s).text ≠ "[" ∧ ∃ name, Path s name t ∧ ResolvedRows scope name.text (tuple || arity > 1) arity rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -155,13 +154,16 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     by_cases bracket : (token s).text = "["
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-      simp [bracket,ByName,Literal,and_assoc,exists_and_left,←resolvedRows_iff]
-      cases env.boundRows (token s).text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
+      simp [bracket,ByName,Literal,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
+      apply exists_congr
+      intro name
+      cases env.boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
+      simp only [and_assoc,exists_eq_left']
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
-  rcases h with lit | ⟨_,_,_,_,rfl,_⟩
+  rcases h with lit | ⟨_,_,_,_,path,_⟩
   · exact lit.span positive
-  · exact ⟨.advance,Nat.lt_succ_self _⟩
+  · exact path.span
 
 private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by

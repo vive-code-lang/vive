@@ -25,7 +25,7 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
     let some d := local_[n]? | return []
     return d.body.toList.filterMap fun line => do
       let call ← line.content.call?.toOption.join
-      let callee ← (scope.resolveCall d.layoutSite (Source.Targets.name call.target)).toOption
+      let callee ← (scope.resolveAt d.layoutSite line.issuedIn (Source.Targets.name call.target)).toOption
       return callee.name
   return reached.filter fun name => (external[name]?).any (·.body.isNone)
 

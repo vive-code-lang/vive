@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Rendered.Adapter
-import Vive.Compiler.ValueABI.Preflight
+import Vive.Compiler.ValueABI
 import Vive.Compiler.Rendered.Artifact
 import Vive.C.Export
 
@@ -9,8 +9,7 @@ import Vive.C.Export
 
 Check the worker called by the public function in the same emitted
 translation unit. Its parameters match the ordered inputs and fresh
-results of a word frame. A nominal value export also carries a witness
-for the nominal preflight in that worker.
+results of a word frame.
 -/
 namespace Vive.Compiler.ValueABI.Rendered
 open Core
@@ -35,31 +34,12 @@ def inspectBody (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String)
     return ⟨image,fits.1,fits.2.1,fits.2.2,typed.val,typed.property⟩
   throw s!"{a.name}: C worker parameters, results or entry state differ from the word signature"
 
-/-- A public word tuple can come from a nominal declaration with an
-input preflight or a framed worker with an explicit word arity. -/
-inductive Schema where
-  | nominal (sig : Signature env fn)
-  | framed (arity width : Nat)
-
-instance : CoeHead (Signature env fn) Schema := ⟨.nominal⟩
-
-def Schema.arity : Schema → Nat
-  | .nominal sig => sig.inputs.width
-  | .framed n _ => n
-
-def Schema.width : Schema → Nat
-  | .nominal sig => sig.output.width
-  | .framed _ k => k
+structure Schema where
+  framed ::
+  arity : Nat
+  width : Nat
 
 def Schema.args (sig : Schema) (w : Words) := entryArgs sig.arity (sig.arity+sig.width) w
-
-abbrev Schema.Input (q : CheckedProc) : Schema → Type
-  | .nominal sig => Preflight sig q
-  | .framed .. => Unit
-
-def Schema.check (q : CheckedProc) : (sig : Schema) → Result (sig.Input q)
-  | .nominal sig => (preflight sig q).mapError Failure.explain
-  | .framed .. => .ok ()
 
 structure Call (sig : Schema) (graph : Checked) (root : String) (value : Bool) (action : Result C.Export) (mode : Mode := .single) where
   product : C.Export
@@ -68,7 +48,6 @@ structure Call (sig : Schema) (graph : Checked) (root : String) (value : Bool) (
   last : product.unit.definitions.getLast? = some text
   public_ : Image text product.symbol value sig.arity sig.width []
   body : Body public_.adapter sig.arity sig.width graph root product.unit mode
-  input : sig.Input body.image.proc
 
 /-- Reconstruct the same literal selections as the isolated worker reader.
     The public adapter identifies the worker in the emitted unit. -/
@@ -126,15 +105,13 @@ def verify (sig : Schema) (source target : Checked) (root : String)
     | some text =>
       let pub_ ← inspect text product.symbol style sig.arity sig.width
       let read := fun g notes => inspectBody pub_.adapter sig.arity sig.width g root product.unit notes mode
-      let issue (g : Checked) (body : Body pub_.adapter sig.arity sig.width g root product.unit mode)
-          (input : sig.Input body.image.proc) : Call sig g root style (.ok product) mode :=
-        ⟨product,rfl,text,last,pub_,body,input⟩
-      if let .ok body := read source types then
-        if let .ok input := sig.check body.image.proc then return .direct (issue source body input)
+      let issue (g : Checked) (body : Body pub_.adapter sig.arity sig.width g root product.unit mode) : Call sig g root style (.ok product) mode :=
+        ⟨product,rfl,text,last,pub_,body⟩
+      if let .ok body := read source types then return .direct (issue source body)
       let proposal := Compiler.Rendered.Literals.candidate target root pub_.adapter.target product.unit
       let typed ← (Typing.reconstruct proposal root (CallFrame.infer proposal)).mapError (·.reason)
       let body ← read typed.graph (.ok ⟨typed.notes,typed.checked.typed⟩)
-      let call := issue typed.graph body (← sig.check body.image.proc)
+      let call := issue typed.graph body
       let code : Lowered sig target root style (.ok product) mode := ⟨proposal,typed,call,rfl⟩
       match link code source choices with
       | .ok proof => return .optimized code proof

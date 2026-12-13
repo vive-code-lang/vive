@@ -53,8 +53,10 @@ private theorem selector_stop (h : Steps (Selector false child) a s e t) (lit : 
     | stop end_ => exact ⟨rfl,rfl,end_⟩
   | more first _ ih =>
     obtain ⟨rfl,_⟩ := ih lit
-    cases first <;> try cases lit
-    next _ _ pick => cases pick <;> cases lit
+    cases first with
+    | mark => cases lit
+    | field _ _ pick => cases pick <;> cases lit
+    | bracket _ part => cases part <;> cases lit
 
 private theorem atom_iff (value : s.logicalFrame = false) (lit : scalarExpr e) :
     ReadExpr 1 s e t ↔ Initial ReadExpr (Reads block) (keyword s) s e t ∧ Boundary t := by

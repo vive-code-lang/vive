@@ -163,7 +163,7 @@ def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : 
   let associated := providers.headers.fold (fun acc file env =>
     if env.calls.associated.isEmpty then acc else
     let names := files.names.getD file {}
-    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc) calls.associated
+    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc (Targets.bound ∘ names.symbol)) calls.associated
   {providers with calls := {calls with associated}}
 
 /-- Derive public alias layouts from the complete nominal index. -/
@@ -187,6 +187,27 @@ def HeaderProviders.resolveShapes (providers : HeaderProviders)
       shapes := shapes.insert name (shape.resolveSelectors names)
   return shapes
 
+/-- A literal in an imported template can call a provider-local helper.
+    That helper is absent from the importer's lexical name table. -/
+def HeaderProviders.definitions (p : HeaderProviders) (files : Files)
+    (seed : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
+  let mut defs := files.templateBindings
+  let mut privateCalls := seed.privateCalls
+  for (file,families) in files.families do
+    if families.isEmpty then continue
+    let ns := files.names.getD file {}
+    let calls := (p.headers.getD file {}).calls
+    let mut own := ns.own
+    for (n,c) in calls.own do
+      if c.origin.words.head? != some "private" then continue
+      let id := ns.declarationSymbol n ++ "@" ++ file
+      privateCalls := privateCalls.insert id c
+      own := {own with procedures := own.procedures.insert n id}
+    let ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
+    let env := {p.calls with fileScope := some {paths := importsFor files.dependencies file,packageTypes := {},names := ns.procedures}}
+    defs := defs.insert file (ns.definition (env.withLocals calls))
+  return {p.calls with privateCalls, definitions := defs}
+
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
     (seed : Surface.Frame.Callables) : Std.HashMap String FrameInterface :=
@@ -199,13 +220,14 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   let shapes := providers.resolveShapes names
   let selectedNames := shapes.fold (fun keys _ shape => shape.indexSelectors keys) {}
   let catalog := Thunk.pure providers.codes
+  let definitions := providers.definitions files seed
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
       {paths,packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures,protocols := ns.protocols}
-    let calls := ns.calls (providers.calls.forFile file scope)
+    let calls := ns.calls (definitions.forFile file scope)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect

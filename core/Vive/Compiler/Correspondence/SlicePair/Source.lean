@@ -9,8 +9,8 @@ open Core
 open Slices (Projection)
 
 def kinds := [Kind.split,.splitChild,.ranges,.rangesChild]
-def source? : Option Authored → Option (Projection × Kind)
-  | some (.framed s) => do
+def source? : Option Frame.Source → Option (Projection × Kind)
+  | some s => do
     let proj ← s.slice?
     guard proj.original?.isNone
     let kind ← kinds.find? (proj.worker.name.endsWith ·.suffix)

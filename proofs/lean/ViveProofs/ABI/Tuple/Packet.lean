@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.ABI.Tuple.Canonical
-import Vive.Compiler.Correspondence.Lexical.Validator
+import ViveProofs.ABI.Tuple.Optimization
 
 /-! A public reply is an ordinary refusal or the complete tuple
 returned in fields or copied to the supplied result objects. The
@@ -8,29 +7,13 @@ status and the final objects determine a unique reply. -/
 namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
 open Vive.Core Reference
-open Vive.Compiler.Correspondence
-open Vive.Compiler.ValueABI (WordFrame entryArgs words)
 open Vive.Compiler.Optimization (observed)
 
-theorem word_frame_abi (h : WordFrame q.decl n k) : Lexical.ABI q n k := by
-  apply List.ext_getElem (by simp [h.1])
-  intro i inside _
-  have fit : i < q.decl.args.length := by simpa using inside
-  have slot := (h.2 (q.decl.args[i],i) (List.mem_zipIdx_iff_getElem?.mpr (getElem?_pos q.decl.args i fit))).2.1
-  by_cases input : i < n <;> simpa [List.getElem_append,input] using slot
+abbrev Packet := List UInt64
 
-theorem incoming (xs : List UInt64) (k : Nat) : entryArgs xs.length (xs.length+k) (words xs) = Lexical.callArgs xs k := by
-  apply Array.ext_getElem?
-  intro i
-  by_cases supplied : i < xs.length
-  · have room : i < xs.length+k := by omega
-    simp [entryArgs,words,Lexical.callArgs,room,supplied,List.getElem?_append]
-  · by_cases room : i < xs.length+k
-    · have left : i-xs.length < k := by omega
-      simp [entryArgs,Lexical.callArgs,room,supplied,left,List.getElem_append]
-    · rw [Array.getElem?_eq_none (by simp [entryArgs]; omega),Array.getElem?_eq_none (by simp [Lexical.callArgs]; omega)]
+def transport (v : UInt64) : Int := v.toNat
 
-def Reply (style : Bool) (k : Nat) (dst : Destinations) (caller : Store) (actual : TupleResult) : Option Lexical.Packet → Prop
+def Reply (style : Bool) (k : Nat) (dst : Destinations) (caller : Store) (actual : TupleResult) : Option Packet → Prop
   | none => actual = declined style k caller
   | some packet => packet.length = k ∧ Delivered style dst (packet.map transport) caller actual
 
@@ -71,7 +54,26 @@ theorem Reply.unique (a : Reply style k dst caller actual left) (b : Reply style
     unfold transport at this
     omega
 
-theorem reply (emits : Lexical.emitted n k packet slots)
+def publishesPacket (i width : Nat) (answer : Option Packet) (slots : Slots) :=
+  (∀ ws ∈ answer, ws.length = width) ∧
+    ∀ j, j < width → slots[i+j]? = some (((answer.getD [])[j]?).map Value.word)
+
+theorem transport_eq {slots : Slots} {raw : List UInt64} (len : raw.length = k)
+    (cells : ∀ (i : Nat) v, raw[i]? = some v → slots[n+i]? = some (some (.word v)))
+    (copy : Represents n k ((List.range (n+k)).map fun i => slots[i]!) sent) :
+    raw.map transport = sent := by
+  apply List.ext_getElem (by simp [len,copy.1])
+  intro i hi hr
+  have inside : i < raw.length := by simpa using hi
+  have bounds : i < k := by simpa [len] using inside
+  have original := cells i raw[i] (List.getElem?_eq_getElem inside)
+  obtain ⟨room,atSlot⟩ := Array.getElem?_eq_some_iff.mp original
+  obtain ⟨v,stored,read⟩ := copy.2 i bounds
+  simp [bounds,List.getElem_range,getElem!_pos slots (n+i) room,atSlot] at stored
+  simp [hr] at read
+  simp [transport,stored,read]
+
+theorem reply (emits : publishesPacket n k packet slots)
     (rec : Receipt style dst caller n k actual (observed (n+k) (.returned packet.isSome slots))) :
     Reply style k dst caller actual packet := by
   cases packet with
@@ -87,10 +89,10 @@ theorem reply (emits : Lexical.emitted n k packet slots)
 
 /-- The fresh logical slots observed on success. A failed public call
 keeps any private result of the worker private. -/
-def answer (n k : Nat) (ok : Bool) (slots : Slots) : Option Lexical.Packet :=
+def answer (n k : Nat) (ok : Bool) (slots : Slots) : Option Packet :=
   if ok then some ((List.range k).map (fun i => word slots (n+i))) else none
 
-def Answered (n k : Nat) (mem : Memory) (source : Result (Machine.Stop × Memory)) (packet : Option Lexical.Packet) :=
+def Answered (n k : Nat) (mem : Memory) (source : Result (Machine.Stop × Memory)) (packet : Option Packet) :=
   ∃ ok slots, source = .ok (.returned ok slots,mem) ∧ (ok = true → Complete n k slots) ∧
     packet = answer n k ok slots
 

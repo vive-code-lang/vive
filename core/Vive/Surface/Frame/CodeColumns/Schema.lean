@@ -2,6 +2,7 @@
 import Vive.Source.Line
 import Vive.Source.Word
 import Vive.Surface.Frame.Tables
+import Vive.Surface.Frame.Codes.Data
 
 namespace Vive.Surface.Frame.CodeColumns
 open Source (Line)
@@ -43,7 +44,7 @@ def storage (ty : String) : String × Option (String × Bool) :=
   | [width,tail] =>
     let width := Core.IR.WordWidth.storageName width
     let role := familyRole (tail.dropRight 1)
-    if width.startsWith "u" && tail.endsWith ">" && Identifier.valid role.1 then
+    if width.startsWith "u" && tail.endsWith ">" && Codes.familyName role.1 then
       (width,some role)
     else (ty,none)
   | _ => (Core.IR.WordWidth.storageName ty,none)

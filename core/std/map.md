@@ -3,26 +3,24 @@
 Import `std.map` to store values such as records, buffers, and other collections
 under typed keys. For example, a catalog can store rows under byte strings and
 lend a field of a row to a reader. The map owns the row throughout the read.
-Use `put` to replace it, `borrow_get` to inspect it, and `take_key` to remove it.
-[Surface interface](map.vive) · [Core storage and key rules](owned-collections.md) · [Word-to-word interface](../../surface/std/hashmap.vive)
+Use `put` to replace it, `get` to inspect it, and `remove` to take it out.
+[Map](map.vive) · [Set](set.vive) · [Storage and key rules](owned-collections.md)
 
 ## Copy or borrow a value
 
-`std.map.get` copies a value and `std.map.borrow_get` lends the resident.
-In `owned_map_storage` these operations are `map_copy` and `map_get`. Both
-refuse when the key is absent. A count can be copied before editing the
-table again. A buffer owns its allocation, so borrow it to read a word
-while the table holds it.
+`copy` returns an independent value. `get` lends the resident. Both refuse
+when the key is absent. Copy a count before editing the table again. A buffer
+owns its allocation, so borrow it to read a word while the table holds it.
 
 <!-- vive:check -->
 ```vive
-imports std/owned_map_storage
+import std.map as table
 
-fn count_for(counts:&HashMap<word,word>, val key:word) -> word
-  counts.map_copy(&key)?
+pub fn count_for(counts:&table.Map<word,word>, key:word) -> count:word
+  return table.copy(counts, &key)?
 
-fn first_word(rows:&HashMap<word,buffer<word>>, val key:word) -> word
-  map_get rows key words ?
+pub fn first_word(rows:&table.Map<word,buffer<word>>, key:word) -> first:word
+  words := table.get(rows, &key)?
   return words[0]
 ```
 
@@ -36,52 +34,42 @@ From the repository root, build the compiler with the [pinned Lean toolchain](..
 ```
 
 Expect `{"status":"ok","result":83}`. The program offers a row containing
-`83` under the invalid UTF-8 key `"\xff"`. The write refuses and returns the row
+`83` under the invalid UTF-8 key `b"\xff"`. The write refuses and returns the row
 to the caller. The caller retries with `"café"`, looks it up with a separately
 owned string, drops that string, and reads `83` through the borrowed row.
 
 ## Import the module
 
-In a standalone file, `import std.map as table;` resolves to a project copy
-when one is available, otherwise to the compiler's library. For a package,
-add `map` to the selected `std` modules in `vive.toml`. This manifest builds
-the [store module](../tests/integration/typed_modules/store.vive) from a file
-named `store.vive` next to the manifest. [Package guide](../design/packages.md)
+Use `import std.map as table` in the source file. A package lists the standard
+modules it imports in `vive.toml`. This manifest builds the
+[store module](../tests/integration/typed_modules/store.vive) from a neighboring
+`store.vive`. [Package guide](../design/packages.md)
 
 ```toml
 [package]
 language = "1"
 name = "store"
 version = "1"
+sources = ["store.vive"]
 
 [dependencies]
-std = { modules = ["map"] }
-
-[[module]]
-name = "store"
-surface = ["store.vive"]
+std = { modules = ["map", "packed_bytes", "utf8"] }
 ```
 
 The store defines a record, names its map type, and exports a lookup that lends
-the payload. These declarations come from the provider.
+the payload.
 
 <!-- vive:check -->
 ```vive
-module store;
-import std.map as table;
+import std.map as table
+import std.packed_bytes (PackedBytes)
 
-pub record Item<T> {
-  revision:word;
-  payload:T;
-}
+pub record Item<T> revision:word payload:T
+pub type Index<T> = table.Map<PackedBytes,Item<T>>
 
-pub type Index<T> = table.Map<PackedBytes,Item<T>>;
-
-pub fn payload<T>(map:ref<Index<T>>, query:bytes)
-    -> value:ref<T>@map {
-  invoke table.borrow_bytes(map,query,row)?;
-  value = &row.payload;
-}
+pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
+  invoke table.get_bytes map query row ?
+  return &row.payload
 ```
 
 `@map` ties the returned reference to the incoming map view. The caller can
@@ -98,8 +86,8 @@ it, the compiler infers it and checks the resulting call.
 
 ## Choose a write or lookup
 
-The table lists inputs and results separately. An `invoke` places the result
-arguments after the inputs, as in `invoke table.borrow_bytes(map,query,row)?;`.
+The table lists logical inputs. For example, `table.init<K,V>(reserve)?`
+returns the map. The explicit frame is `invoke table.init map reserve ?`.
 On an ordinary refusal, an edited map stays with the caller. A signature such
 as `! key,value` names the additional owned inputs returned on that exit.
 [Full signatures](map.vive) · [General map operations](owned_map_core.vive) · [Packed byte queries](owned_hash_map.vive)
@@ -108,21 +96,41 @@ as `! key,value` names the additional owned inputs returned on that exit.
 | --- | --- | --- |
 | `init(reserve)` | Return an empty map with the requested reservation. | The output is vacant. |
 | `len(view)` | Return the number of entries as a word. | — |
+| `try_insert(map,key,value)` | Store a new pair. | On a duplicate or failed growth, keep both inputs and the original entries. |
 | `insert_if_absent(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
 | `put(map,key,value)` | Store the pair. On replacement, retain the resident key and drop the offered key and old value. | Keep both offered inputs. |
 | `put_bytes(map,key,value)`, `put_text(map,key,value)` | Copy the key bytes and move the value into the map. `put_text` validates UTF-8 first. | Keep the value, including when validation fails. |
-| `get(view,query)`, `get_bytes(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
-| `borrow_get(view,query)` | Lend the resident value for a shared query of type `ref<K>`. | Key absent. |
-| `borrow_bytes(view,query)`, `borrow_text(view,query)` | Lend the resident value for a byte descriptor or a shared `Utf8String`, respectively. | Key absent. |
-| `take_key(map,query)`, `take_bytes(map,query)` | Remove the entry, dispose of its stored key, and transfer the value to the caller. | Key absent. |
+| `copy(view,query)`, `copy_bytes(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
+| `get(view,query)` | Lend the resident value for a shared query of type `&K`. | Key absent. |
+| `get_bytes(view,query)`, `get_text(view,query)` | Lend the resident value for a byte descriptor or a shared `Utf8String`, respectively. | Key absent. |
+| `remove(map,query)`, `remove_bytes(map,query)` | Remove the entry, dispose of its stored key, and transfer the value to the caller. | Key absent. |
 
 Byte and text operations address the same `Map<PackedBytes,V>`. Equality
 compares the exact length and bytes. Use `put_bytes` for arbitrary binary
 keys or `put_text` when a write must validate the proposed text. A
-`slice<u8>` or `ref<buffer<u8>>` can supply the byte query. These lookups read
-the query without allocating a temporary key. Use `get_bytes` when you need
+`u8[]` or `&buffer<u8>` can supply the byte query. These lookups read
+the query without allocating a temporary key. Use `copy_bytes` when you need
 a copy that outlives the map. The [binary key example](../tests/integration/typed_modules/std_map.vive)
 uses it to distinguish a key ending in a zero byte from its shorter prefix.
+
+## Store keys without values
+
+Use `std.set` when each resident is itself a key. `try_insert` refuses a
+duplicate and keeps the offer. `insert_if_absent` disposes of a duplicate and
+returns 0. `replace` installs the offer and returns `Some(old)` on a hit or
+`None` on insertion. If growth fails, all three operations keep the offer.
+
+<!-- vive:check -->
+```vive
+import std.set as members
+
+pub fn mark(edit seen:members.Set<word>, take key:word) -> inserted:word ! key
+  return members.insert_if_absent(edit seen, move key)?
+```
+
+`get` lends the resident. To remove it, use `take` to own the original key
+or `erase` to dispose of it. Both preserve the query and refuse a miss.
+[Set operations](set.vive) · [Ordered keys](btree.md)
 
 ## Carrying a loan
 
@@ -131,15 +139,8 @@ of the shared map after `anchored`. Its `search` procedure returns
 `Search<T>@map`, naming the specific view from which the field came.
 
 ```vive
-pub record Hit<T> anchored Index<T> {
-  value:ref<T>;
-  revision:word;
-}
-
-pub variant Search<T> anchored Index<T> {
-  Found(row:Hit<T>),
-  Missing
-}
+pub opaque record Hit<T> anchored Index<T> value:&T revision:word
+pub sealed variant Search<T> anchored Index<T> = Found row:Hit<T> | Missing
 ```
 
 The provider constructs `Found` with a reference to the stored payload and
@@ -239,7 +240,7 @@ For a shared scan, create a cursor with `iter(view,cursor)`. Use
 Each pair borrows the map, so an earlier pair can stay live while the cursor
 advances. End the cursor and its loans before editing the map. For a scan
 using a word position, initialize the position to zero and call
-`next(view,position,key,value)` until it refuses. Scan order depends on the
+`scan_next(view,position,key,value)` until it refuses. Scan order depends on the
 table layout. [Shared iteration guide](borrowed-iteration.md)
 
 To transfer entries out, call `drain(map,held)`. Each successful

@@ -295,7 +295,8 @@ state **before** that instruction.
 - `heldGrants` reports the protocol state. It is null on synthetic dispatch
   steps without a separate grant state. `obligations` lists requirements at
   the operation. `unwindOnFault` excludes actuals transferred to the callee.
-- `call` maps formals to actuals, exit occupancy and origins. A failed
+- Each binding in `call` maps the callee's public `formal` label to the
+  caller's physical `actual` slot, with its exit occupancy and origin. A failed
   window preflight keeps the input frame. `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based
@@ -311,7 +312,7 @@ or the first compiler diagnostic for each proposal. For an admitted edit,
 instructions, call and task requirements and both exits. If the
 comparison fails, `difference` explains what changed. For example,
 in [an arm of a match](../tests/integration/source_forms/match_calls.vive),
-changing `1 => invoke tick(edit count)?` to `1 => tick(edit count)?`
+changing `1 => tick(edit count)?` to `1 => return tick(edit count)?`
 replaces a jump with a return. Both calls typecheck. Removing an
 isolation requirement changes the contract even if the executable
 instructions stay the same. A local rename can also change the comparison. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
@@ -329,7 +330,8 @@ In a logical function, `choose(mode, bits)` can become
 Consecutive fields from one record, such as `row.mode, row.bits`,
 can become `..row`. Operands from other sources stay outside the range.
 For qualified inputs, the inspector shows the published path in each
-slot's `sourceName`. Given `fn width(..bounds:Ends)`, it can shorten
+slot's `sourceName`. A `val` input and its private copy share this label.
+Their physical slot names differ. Given `fn width(..bounds:Ends)`, it can shorten
 `width(row.bounds.low, row.bounds.high)?` to `width(..row)?`.
 In a physical call it can shorten `invoke width(3, 3, result: end)?`
 to `invoke width(..3, result: end)?`, keeping the named destination.
@@ -351,19 +353,16 @@ For an integer conversion such as `size = word(row.count)`, the query
 can suggest `size = row.count`. A declared `size:word` preserves the
 widening. If `size` would instead inherit the field's narrower type,
 later arithmetic could overflow earlier. The tool leaves that cast alone.
-When the fresh destination is named `count`, it can suggest
+When a declared destination is named `count`, it can suggest
 `count = ..row` to preserve the wider type.
 
-For `let count:word = row.count`, the tool tries `count := row.count`.
-If inference would give `count` the field’s narrower type, it tries
-`count:word := row.count` to keep the widening.
-For an annotated binding such as `i:Count := n;` in a value function,
-it tries `i := n;` with the same check.
+For `count:word := row.count`, the tool tries `count := row.count`.
+It keeps the annotation if inference would narrow `count`.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-The edit keeps any enclosing loop or branch and the terminating semicolon.
-For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
+The edit keeps any enclosing loop or branch. For example,
+`if active then count = count + 1` becomes `if active then count++`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.
@@ -533,17 +532,14 @@ size, alignment and destructor symbol. The destructor is trusted.
 | Query field | Question answered |
 | --- | --- |
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
-| `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
+| `sourceContract` | Does the retained signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
-| `sourceLexical` | Does the selected worker agree with the resolved value function on finite outcomes? Check `direction` for equivalence or a Reference-to-source proof. In `x := if test then a else b;`, the [pattern reader](../Vive/Compiler/Correspondence/Lexical/Pattern.lean) selects the arm by the Boolean value. Only that arm is evaluated, including in a function that borrows a collection. |
 | `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false range test exhausts the written interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `instanceClosure` | Does the inventory include each instance reachable from the concrete root through feasible calls and declared callbacks exactly once? `counts.sourceInstances` counts those instances. `counts.specializedWorkers` includes reachable generated helpers. [Instance selection](../../proofs/lean/ViveProofs/Packages/Instances.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `selectedExecution` | Do the linked and prepared graphs agree on completed observations for typed arguments and common initial memory and policy? The report records the scheduler options, both call preflights and their diagnostics. When both preflights succeed, the callable comparison covers return or refusal and public argument slots, or a fault, with final memory. It abstracts instruction counts and fault location text. [Comparison theorem](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Paired results](../../benchmarks/results/2026-12-03-proof-census/README.md#paired-results-on-4-december-2026) |
-| `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
-| `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? The reader checks helper contracts, branch conditions and loop assertions on return paths. For example, when `y <= x` holds it can prove that unsigned `x - y` is at most `x`. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
@@ -674,8 +670,8 @@ still needs to be transferred or disposed of.
 
 A tested call can read `data[..n]` and edit `data[n,n]` when
 `data` is a mutable byte view, an octet array or a byte buffer.
-A private worker lends the two disjoint
-ranges together. The [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
+A private worker lends the two disjoint ranges together. It can also
+lend a literal empty window alongside the whole view. The [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
 checks that the worker returns each requested descriptor and that it reaches
 the caller’s next invocation intact. In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),
 an oversized range takes the caller’s failure path before the copy starts.
@@ -731,7 +727,7 @@ one row. The scheduling check compares the actual worker actions and edges.
 
 | Query field | What to inspect |
 | --- | --- |
-| `librarySemantics` | The exact result of a recognized library operation and the maximum number of serial Reference instructions. For [sorted search](../../surface/spec/SPEC.md#s-library-044), use `./dev coverage surface/std/search.vive bounds --core-library core/std/search.vive`. The [functional contracts](../../proofs/lean/ViveProofs/Libraries.lean) connect each result to the supplied source and the selected Reference runner. [Standard.certify](../../proofs/lean/ViveProofs/Libraries/Standard.lean) checks all 118 public functions in 11 authored Surface modules through clients, including the two scoped iterator observations. |
+| `librarySemantics` | What result and instruction bound does the reader prove for this selected library operation? See the [operation models](../Vive/Core/Reference/Library/). |
 | `referenceFrame` | Live and suspended slots, nested storage, exact loan roots, and release records through calls and faults. |
 | `scheduledOwnership`, `hostedExecution` | Ownership and storage in all workers and their parked callers after any successful finite sequence of scheduler steps. A hosted run includes resources held outside the task tree. |
 | [`octetLoans`](../Vive/Compiler/Coverage/Octets.lean) | For an immutable grant, the descriptor retains exactly the live source’s selected bytes. Issuance leaves the region store unchanged and accepted byte windows stay backed across changes to that store. For a materialized loan, the report covers the fresh region, shared return or exclusive writeback, and retirement. A worker graph with both forms lists both sets of guarantees. [Issuance proofs](../Vive/Core/Reference/OctetLifetime/Issue.lean) |
@@ -902,8 +898,7 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedWorker` | Does the emitted worker agree with Reference? Read the [worker report](../Vive/Compiler/Coverage/Rendered.lean) for the supported control flow, results and assumptions. |
 | `renderedExport` | Does the [public C entry](../Vive/Compiler/Coverage/Public.lean) check its inputs, call the worker and publish the specified outputs? |
 | `grantedExport`, `grantedViews` | Can the reader justify the public export or byte-view wrapper if the host trusts every listed module? [Authority proof](../../proofs/lean/ViveProofs/Exports/Authority.lean) |
-| `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
-| `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
+| `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. If removing a check leaves its failure block without a label, the reader still parses the block and verifies the live access. Both preprocessor profiles are checked for versioned loops, including their affine indices and guard failure paths. The private-owner proof checks initialization, forwarded loads and release order, with matching allocator decisions on reached requests. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean), [versioned loops](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Profile.lean), [private owners](../../proofs/lean/ViveProofs/ABI/Mapped/Owners/Link.lean) |
 | `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, tagged and pointer-encoded unions, boxed cells, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. For certified recursive stores it recovers the caller, allocation, index and continuation label from the threaded descriptor, including the encoded pointer and ticket of a boxed cell. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. [Selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean), [recursive walker](../../proofs/lean/ViveProofs/ABI/Resources/Threaded/Public.lean) |
 | `renderedRelease` | Does every managed drop reached in a selected lowered worker call its typed destructor on the intended slot and jump to the success PC? The reader checks the entire labeled C statement, its receiver declaration and callee in all 18 service profiles. A proof of impossible incoming edges discharges a missing statement. The one-step theorem pairs the resulting ledger with the Reference release for any represented live receiver. Counts include all CFG-selected sites. [Site inventory](../Vive/Core/Native/Resources/Sites/Source.lean), [issued worker](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Public.lean), [step](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Step.lean) |

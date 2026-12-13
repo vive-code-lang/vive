@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Denials
 import Vive.Core.Reference.Machine
 
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical (denyOp)
+def denyOp : Op := .cmp .eq (.lit 0) (.lit 1)
 
 /-- Replay can select a whole dispatch worker or an individual
     launch instruction in a worker shared by multiple scopes. -/

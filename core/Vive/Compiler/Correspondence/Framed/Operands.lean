@@ -188,6 +188,7 @@ def typeFor : Expr → Read String
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
+    if let .endpoint ty := f.role then return ty
     if let some (_,raw) ← packedMember? e then
       if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
@@ -487,8 +488,8 @@ def projection (e : Expr) (target : Option String) : Read String := do
       if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
         return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
       return ← put site target raw
-    if let .name n := base then
-      if (← nameType n.text).isNone then
+    if let some n := Surface.Frame.catalogName? base then
+      if (← nameType (Surface.Frame.catalogRoot n)).isNone then
         if let some group := (← read).source.environment.codes.group? n.text then
           return ← put site target (toString group.members.size)
   namedField base f target

@@ -21,7 +21,7 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
     if word.startsWith ".." then
       let name := (word.drop 2).takeWhile (· != ':')
       let suffix := word.drop (2 + name.length)
-      unless Identifier.valid name && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      unless Frame.Codes.familyName name && suffix.length > 1 do line.problem "expected ..Collection:Type"
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
       let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
       if rows.isEmpty then line.problem s!"expected fields from '{name}'"
@@ -38,28 +38,31 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
     else first := false
   return out.toList
 
-/-- The case name never receives a payload type. -/
-private def variantBody (line : Line) (words : List String) (defaultType : Option String) :
+private def fieldGroup (line : Line) (words : List String) (ty : Option String) (codes : Frame.Codes) :
+    Except String (List String) := do
+  let fields ← spreadFields line codes (Frame.Nominal.initializedFields words ty)
+  return ty.elim fields (fun t => RecordMembers.defaultGroup t true fields)
+
+/-- The case name never receives a payload type or initializer. -/
+private def variantBody (line : Line) (words : List String) (defaultType : Option String) (codes : Frame.Codes) :
     Except String (List String) := do
   let "=" :: body := words | line.problem "write '= Case | Other' or indent the cases below the variant"
-  let some ty := defaultType | return words
-  let arms := Core.Syntax.Variants.alternatives body
-  let fill := fun arm => match arm with
-    | tag :: payload => tag :: RecordMembers.defaultGroup ty true payload
-    | [] => []
-  return "=" :: List.intercalate ["|"] (arms.map fill)
+  if defaultType.isNone && !body.any (fun w => w.contains '=' || w.startsWith "..") then return words
+  let arms ← (Core.Syntax.Variants.alternatives body).mapM fun arm => do
+    let tag :: payload := arm | return []
+    return tag :: (← fieldGroup line payload defaultType codes)
+  return "=" :: List.intercalate ["|"] arms
 
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
-    (defaultType : Option String) (codes : Frame.Codes) : Except String Declaration := do
+    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) : Except String Declaration := do
   let (_,_,head) := recordModifiers header.words
   let kind :: name :: rest := head | header.problem "expected a nominal declaration"
   let complete (line : Line) (words : List String) := do
     unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
-    let ws ← spreadFields line codes (Frame.Nominal.initializedFields words defaultType)
-    return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
+    fieldGroup line words defaultType codes
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
@@ -85,18 +88,20 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     header.problem s!"put {kind} fields on the header or in an indented block"
   let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
   let body := (← complete header members.fields) ++ fields.toList
-  let body ← if kind == "variant" then variantBody header body defaultType else pure body
+  -- Early indices need case names before staged field sources are available.
+  if indexOnly then return {header := {header with content := .text (settings ++ body)}}
+  let body ← if kind == "variant" then variantBody header body defaultType codes else pure body
   Frame.Nominal.declaration header (settings ++ body ++ members.derives ++ traits)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
-    (codes : Frame.Codes := {}) : Except String Declaration := do
+    (codes : Frame.Codes := {}) (indexOnly := false) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
   let raw := nominalTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then
     failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"
       "omit pub for a local type name. Use opaque record or opaque variant to hide its representation."
-  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes
+  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes indexOnly
   return {d with exported}
 
 end Vive.Source.Headers

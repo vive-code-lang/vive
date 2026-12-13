@@ -196,8 +196,8 @@ def check(directory, native, installed=False):
 
     # A refused measure hides both coordinates. Inspect the edited region.
     client = directory / "region_client.vive"
-    client.write_text("""import region.vive
-fn retained(dx dy:word) -> x y:word
+    client.write_text("""import region (region, translate)
+pub fn retained(dx dy:word) -> x y:word
   r := region(1, 2, 4, 5)?
   if try translate(edit r, dx, dy) fail
   return r.x, r.y

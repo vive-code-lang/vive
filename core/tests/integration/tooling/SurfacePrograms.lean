@@ -3,23 +3,12 @@ import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Source
 import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Sources.Packages
-import Vive.Compiler.Correspondence.Tasks.Observe.Certificate
-import Vive.Compiler.Correspondence.Tasks.Ordinary.Certificate
 import Vive.Compiler.Coverage.Load
 import Vive.Compiler.Package.Load
-import Vive.Compiler.ValueABI
 import Vive.Core.Reference.Host
 import Vive.Core.Typing
 
 open Vive Core Compiler.Correspondence
-
--- A standalone source retains the import alias but has no provider unit.
-#guard match Source.parse "module client;
-import missing as p;
-pub record R { x:p.T; }
-pub echo(x:R)->R { return x; }" (some "client.vive") with
-  | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
-  | .ok _ => false
 
 -- The parenthesized right operand of a shift follows a single
 -- comparison opener. Both operators belong to the expression.
@@ -38,21 +27,29 @@ private def unit (source : String) : IO (Source.Files × Checked) := do
   let files ← Source.load file [(file.toString,source)]
   return (files,← IO.ofExcept (Compiler.fromFiles files))
 
-private def source := "module mixed;
-pub domain Word = 0..18446744073709551615;
-pub domain Width = 0..255;
-upper[T](a:T,b:T)->T { if a<b { return b; } return a; }
-pub compute(x:Word,limit:Word)->Word {
-  bound := upper(x,limit);
-  saved := x;
-  while x < bound { x = plus(x); }
-  if x == 0 { return; }
-  if x == limit && !(saved == 1) { answer := x + plus(x); return answer; }
-  return saved;
-}
-pub tiny(x:Width,y:Width) -> Width { return upper(x,y); }
-fn plus(x:word) -> y:word = x +% 1;
-pub fn root(x:word,y:word) -> answer:word { invoke compute(x,y,answer)?; }
+private def source := "module mixed
+pub domain Word = word
+pub domain Width = 0..=255
+fn upper<T:integer>(val a:T, val b:T):T
+  if a < b
+    return b
+  return a
+pub fn compute(val x:Word, val limit:Word):Word
+  bound:Word := upper(x, limit)?
+  saved:Word := x
+  while x < bound
+    x = Word(plus(word(x))?)
+  if x == 0
+    fail
+  if (x == limit) && !(saved == 1)
+    answer:Word := x + Word(plus(word(x))?)
+    return answer
+  return saved
+pub fn tiny(val x:Width, val y:Width):Width
+  return upper(x, y)?
+fn plus(x:word) -> y:word => x +% 1
+pub fn root(x:Word,y:Word) -> answer:Word
+  invoke compute(x,y,answer)?
 "
 
 private def mixed : IO Unit := do
@@ -60,61 +57,72 @@ private def mixed : IO Unit := do
   let (g,named) ← IO.ofExcept (p.prepareRoots "root")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named "root")
   let cert ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
-  let .ok (some (.value c)) := fileCatalog files p "compute" | throw (IO.userError "missing compute")
-  let q ← IO.ofExcept (g.procedure "compute")
-  let e ← IO.ofExcept (Values.translate c v.context g q)
-  if e.checked.script.calculations.isEmpty || e.checked.script.reads.isEmpty ||
-      e.checked.script.predicates.length != 4 then throw (IO.userError "missing source operations")
   IO.println s!"mixed workers {(cert.members.map (·.proc.decl.name))}"
-  for (original,changed) in [("if a<b","if a>b"),("return saved","return x"),
-      ("return;","return 0;"),("x +% 1","x + 1")] do
+  for (original,changed) in [("if a < b","if a > b"),("return saved","return x"),
+      ("fail","return 0"),("x +% 1","x + 1")] do
     let (edited,_) ← unit (source.replace original changed)
     if (Whole.certify (fileCatalog edited p) v).isOk then
       throw (IO.userError s!"wrong behavior after replacing '{original}' with '{changed}'")
 
-/-- Selecting a different implementation of the same signature must
-    change the evidence read for both value and place entries. -/
+/-- Changing an imported worker must invalidate every caller's evidence. -/
 private def mixedProvider : IO Unit := do
-  let dir : System.FilePath := "tests/integration/typed_modules"
-  let input ← Compiler.Coverage.loadFile (dir / "selected.vive") (some (dir / "refuse.vive"))
-  let .standalone (some src) := input.evidence | throw (IO.userError "missing mixed file capture")
-  let p := input.program
-  let (result,_) ← IO.ofExcept (runHostObserved p "present" [.word 4])
-  unless result.word == some 4 do throw (IO.userError "ignored selected UTF-8 provider")
-  let texts := src.texts.map fun (path,text) =>
-    (path, if path.endsWith "/refuse.vive" then text.replace "valid = 0" "valid = 1" else text)
-  let raw : Source.Files := {texts,dependencies := src.dependencies}
-  let changed ← IO.ofExcept (raw.bindFrameImports)
-  discard <| IO.ofExcept (Compiler.fromFiles changed)
-  for name in ["valid","present"] do
-    let (graph,named) ← IO.ofExcept (p.prepareRoots name)
-    let sel ← IO.ofExcept (Selection.validate (Selection.standalone p) p graph named name)
-    discard <| IO.ofExcept (Whole.certify (src.catalog p) sel)
-    if (Whole.certify (fileCatalog changed p) sel).isOk then
-      throw (IO.userError s!"{name}: accepted a changed provider body")
+  let source := "import \"helper.vive\" (read)
+pub fn run(x:word):word => read(x)?"
+  let directory ← IO.currentDir
+  let file := directory / "client.vive"
+  let helper := directory / "helper.vive"
+  let load := fun op => Source.load file [(file.toString,source),
+    (helper.toString,"pub fn read(x:word):word => x " ++ op ++ " 1")]
+  let files ← load "+%"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
+  let sel ← IO.ofExcept (Selection.validate (Selection.standalone p) p graph named "run")
+  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) sel)
+  let changed ← load "+"
+  if (Whole.certify (fileCatalog changed p) sel).isOk then
+    throw (IO.userError "accepted changed arithmetic in an imported procedure")
 
-private def aliases := "module copies;
-pub domain N = 0..255;
-make(x:N) -> Result[N,N] { return Ok(x); }
-clear(x:N,y:N) -> N { x = 0; y = 0; return x + y; }
-pub copies(n:N) -> Result[N,N] {
-  r := make(n);
-  x := r?;
-  y := r?;
-  r = Err(7);
-  if x == y { return Ok(x + clear(x,y)); }
-  return Err(6);
-}
-pub fn allocate(val x:word, val y:word) -> data:owner {
-  owner.from(data,x,y)?;
-}"
+private def aliases := "module copies
+import std.result (Result)
+pub domain N = 0..=255
+fn make(val x:N):Result<N,N>
+  return Result.Ok<N,N>(x)
+fn clear(val x:N, val y:N):N
+  x = 0
+  y = 0
+  return x + y
+pub fn copies(val n:N):Result<N,N>
+  r:Result<N,N> := make(n)?
+  let x:N
+  fresh := r
+  match fresh
+    Ok(value) =>
+      x = value
+    Err(issue) =>
+      return Result.Err<N,N>(issue)
+  let y:N
+  match r
+    Ok(value_1) =>
+      y = value_1
+    Err(issue_1) =>
+      return Result.Err<N,N>(issue_1)
+  r = Result.Err<N,N>(7)
+  if x == y
+    return Result.Ok<N,N>(x + clear(x, y)?)
+  return Result.Err<N,N>(6)
+pub fn allocate(val x:word, val y:word) -> data:owner
+  owner.from(data,x,y)?"
 
-private def window := "module window;
-pub domain Word = 0..18446744073709551615;
-first(view b:Bytes)->Word { return Word(b[0]); }
-pub subview(view b:Bytes,i:Word,j:Word)->Word { return first(b[i..j]); }
-get(view words:Words)->Word { return Word(words[0]); }
-pub cut(view words:Words,i:Word,j:Word)->Word { return get(words[i..j]); }"
+private def window := "module window
+pub domain Word = word
+fn first(view b:bytes):Word
+  return Word(b[0])
+pub fn subview(view b:bytes, val i:word, val j:word):Word
+  return first(b[i..j])?
+fn get(words:slice<word>):Word
+  return Word(words[0])
+pub fn cut(words:slice<word>, val i:word, val j:word):Word
+  return get(words[i..j])?"
 
 private def slice := "private record Vec data:buffer<u8>
 places: word
@@ -189,71 +197,11 @@ private def specialized : IO Unit := do
       if (Selection.validate (Selection.standalone p) p {g with procs} named entry).isOk then
         throw (IO.userError "accepted reversed field offsets")
 
-private def providerJoin := "module arms;
-extern c threadsafe noescape fn zero(edit dst:mutbytes) = ff_zero;
-pub fn joined(edit left:mutbytes,edit right:mutbytes) {
-  if try invoke parallel zero(left) | zero(right) {} else { fail; }
-}"
-
-/-- Toggling total dispatch changes which workers start when admission
-    refuses a conditional launch. The serial instruction graph is intact. -/
-private def partitions : IO Unit := do
-  let source := "module cuts;
-domain Index = 0..127;
-domain Failure = 0..0;
-worker(edit part:Bytes,value:Index)->Index { return Index(part.len)+value; }
-pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
-  extent := Index(data.len);
-  scope jobs {
-    x := (spawn jobs { return worker(data[0..a],1); })?;
-    y := (spawn jobs { return worker(data[a..b],2); })?;
-    z := worker(data[b..extent],a);
-    return Ok((await x)+(await y)+z);
-  }
-}"
-  let (files,p) ← unit source
-  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
-  let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
-  let check := fun graph => Tasks.Prefix.certify (c.concrete named) graph "run"
-  let initial ← IO.ofExcept (check g)
-  let result ← IO.ofExcept (Tasks.Observe.certify initial)
-  let parent := initial.body.proc
-  let errorPC := result.observe.branch.failure
-  let some (.step (.set dst _) yes no) := (parent.code[errorPC]? : Option Instr)
-    | throw (IO.userError "expected result publication")
-  let broken := parent.withCode (parent.code.set! errorPC (.step (.set dst (.lit 7)) yes no))
-  let graph := {g with procs := g.procs.map fun q => if q.decl.name == parent.decl.name then broken else q}
-  let launched ← IO.ofExcept (check graph)
-  if (Tasks.Observe.certify launched).isOk then throw (IO.userError "accepted wrong launch error constructor")
-  let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
-  for edit in [swapped,source.replace "a..b],2" "a..b],1",source.replace "b..extent],a" "b..extent],b"] do
-    let (changed,_) ← unit edit
-    let .ok (some (.value other)) := fileCatalog changed p "run" | throw (IO.userError "missing edited scope")
-    if (Tasks.Prefix.certify (other.concrete named) g "run").isOk then
-      throw (IO.userError "accepted different launch windows or captured values")
-
-private def snapshots : IO Unit := do
-  let source := "module snap;
-domain Index = 0..127;
-domain Failure = 0..0;
-worker(view a:Bytes,n:Index)->Index { return Index(a[n]); }
-pub run(view a:Bytes,view b:Bytes,n:Index)->Result[Index,Failure] !{spawn} {
-  scope jobs {
-    x := (spawn jobs { return worker(b,n); })?;
-    y := (spawn jobs { return worker(b,1); })?;
-    z := worker(b,n);
-    return Ok((await x)+(await y)+z);
-  }
-}"
-  let (files,p) ← unit source
-  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
-  let check := fun files => match fileCatalog files p "run" with
-    | .ok (some (.value c)) => (Tasks.Ordinary.certify (c.concrete named) g "run").map (fun _ => ())
-    | _ => .error "missing task scope"
-  IO.ofExcept (check files)
-  for edit in [source.replace "worker(b," "worker(a,",source.replace "worker(b,1)" "worker(b,2)"] do
-    let (changed,_) ← unit edit
-    if (check changed).isOk then throw (IO.userError "accepted changed task captures")
+private def providerJoin := "module arms
+extern c threadsafe noescape fn zero(edit dst:mutbytes) = ff_zero
+pub fn joined(edit left:mutbytes, edit right:mutbytes) !{spawn}
+  invoke parallel zero(left) | zero(right) ?
+"
 
 private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
@@ -302,16 +250,20 @@ private def forwarding : IO Unit := do
   if (Whole.certify (fileCatalog files changed) v).isOk then
     throw (IO.userError "accepted reversed provider exits")
 
-private def packageValue := "module value;
-pub domain A = 0..15;
-pub domain B = 0..15;
-choose[T](x:T,y:T)->T { if x<y { return x; } return y; }
-pub a(x:A,y:A)->A { return choose(x,y); }
-pub b(x:B,y:B)->B { return choose(x,y); }"
+private def packageValue := "pub domain A = 0..=15
+pub domain B = 0..=15
+fn choose<T:integer>(val x:T, val y:T):T
+  if x < y
+    return x
+  return y
+pub fn a(val x:A, val y:A):A
+  return choose(x, y)?
+pub fn b(val x:B, val y:B):B
+  return choose(x, y)?"
 
 private def packages : IO Unit := do
   let dir ← IO.currentDir
-  let module : Surface.Package.ModuleSpec := {name := "value",surface := some ["source.vive"]}
+  let module : Surface.Package.ModuleSpec := {name := "value",sources := ["source.vive"]}
   let request : Compiler.Package.SourceRequest := {
     identity := "value@1",directory := dir.toString,sources := [],logicalModules := some [module]}
   let files := Std.HashMap.ofList [((dir / "source.vive").toString,packageValue)]
@@ -325,24 +277,6 @@ private def packages : IO Unit := do
     let cert ← IO.ofExcept (Whole.certify (packageCatalog [a] p units) v)
     unless cert.members.all (·.authored.isSome) do throw (IO.userError "lost a closed source instance")
 
-/-- Direct transfer leaves the generated vector finalizer unreachable.
-    Give the skipped block a failure edge without adding the missing worker. -/
-private def skippedCleanup : IO Unit := do
-  let input ← Compiler.Coverage.loadFile "../surface/tests/records/owned-wrappers/factories/source.vive"
-    (some "std/owned_vector.vive")
-  let entry := "forward"
-  let (g,names) ← IO.ofExcept (input.program.prepareRoots entry)
-  let source := Selection.standalone input.program
-  let v ← IO.ofExcept (Selection.validate source input.program g names entry)
-  let .client catalog := input.evidence | throw (IO.userError "missing client syntax")
-  discard <| IO.ofExcept (Whole.certify catalog v)
-  let some raw := source.read entry | throw (IO.userError "missing forwarding body")
-  let some (.jump next) := (raw.code[0]? : Option Instr) | throw (IO.userError "missing cleanup block")
-  let changed := {raw with code := raw.code.set! 0 (.step .choice next 1)}
-  let context := {v.context with source := {source with
-    definition := fun n => if n == entry then some changed else source.definition n}}
-  if (context.worker entry).isOk then throw (IO.userError "lost a reachable finalizer")
-
 /-- Compare the selected worker with a changed *authored* exit or guard.
     The fixture still resolves to a framed command program in either case. -/
 private def framedEdits (catalog : Catalog) (p : Checked)
@@ -352,7 +286,7 @@ private def framedEdits (catalog : Catalog) (p : Checked)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
     let q ← IO.ofExcept (g.procedure name)
-    let .ok (some (.framed s)) := catalog name | throw (IO.userError s!"missing {name}")
+    let .ok (some s) := catalog name | throw (IO.userError s!"missing {name}")
     let tokens := s.body.tokens.map fun t => if t.text == before then {t with text := after} else t
     let wrong := {s with body := {s.body with tokens}}
     let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
@@ -400,7 +334,8 @@ private def framedSyntax : IO Unit := do
     framedEdits (fileCatalog file p) p [("decode","5","8"),("decode","6","9"),("pair","4","5"),("small","4","5")]
   for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
     if (Source.parse (suffix.replace typed fields)).isOk then throw (IO.userError s!"accepted ambiguous result defaults '{fields}'")
-  let (file,program) ← unit "module scale; pub fn once() -> value:f32 = static((16777216.0 + 1e0) - 16777216.0);"
+  let (file,program) ← unit "module scale
+pub fn once() -> value:f32 => static((16777216.0 + 1e0) - 16777216.0)"
   framedEdits (fileCatalog file program) program [("once","1e0","2e0")]
   for extra in ["out = 1","/*"] do
     let source := "fn probe() -> out:word = 0\n  " ++ extra
@@ -551,7 +486,7 @@ fn share edit b:Box -> out
   let (g,names) ← IO.ofExcept (holders.prepareRoots "coupled")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone holders) holders g names "coupled")
   let q ← IO.ofExcept (g.procedure "coupled")
-  let .ok (some (.framed s)) := fileCatalog borrowed holders "coupled" | throw (IO.userError "missing coupled")
+  let .ok (some s) := fileCatalog borrowed holders "coupled" | throw (IO.userError "missing coupled")
   let code : Array Instr := q.code.map fun ins => match ins with
     | .step (.pack ..) y _ => .jump y
     | _ => ins
@@ -593,20 +528,18 @@ fn literal dst:mutbytes, pos -> result
     let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
     let app ← IO.ofExcept (Compiler.fromFiles input)
     framedEdits (fileCatalog input app) app edits_
-  let (nested, ranges) ← unit "module ranges;
+  let (nested, ranges) ← unit "module ranges
 
-pub fn run(n:word) -> result:word {
-  let add = fn(x:word) -> value:word {
-    let total:word = 0;
-    for i in 1..x { total = total +% i; }
-    return total;
-  };
-  let total:word = 0;
-  for j in 2..n {
-    total = total +% add(j)?;
-  }
-  return total;
-}"
+pub fn run(n:word) -> result:word
+  add := fn(x:word) -> value:word
+    total:word := 0
+    for i in 1..x
+      total = total +% i
+    return total
+  total:word := 0
+  for j in 2..n
+    total = total +% add(j)?
+  return total"
   framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
   let input ← Source.load "tests/integration/object_views/access.vive"
   let views ← IO.ofExcept (Compiler.fromFiles input)
@@ -645,13 +578,13 @@ fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
   framedEdits (fileCatalog rows r) r [("assign","j","i"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
-  let (editor, r) ← unit "module resident;
-record Cell { stamp:word; }
-pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
-  let bump = fn(x:word) -> new:word { return x +% 1; };
-  groups[index].stamp = bump(17)?;
-  return groups[index].stamp;
-}"
+  let (editor, r) ← unit "module resident
+opaque record Cell stamp:word
+pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
+  bump := fn(x:word) -> new:word
+    return x +% 1
+  groups[index].stamp = bump(17)?
+  return groups[index].stamp"
   framedEdits (fileCatalog editor r) r [("put", "17", "18")]
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
@@ -669,7 +602,7 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
     throw (IO.userError "accepted refusal without restoring the resident")
   for q in buffers.procs do
     if q.decl.name.startsWith "_exchange_" then
-      let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)
+      let body ← IO.ofExcept (catalog.retained q.decl.name)
       discard <| IO.ofExcept (Framed.script body buffers q.decl.name q.decl.origin)
   let input ← Source.load "tests/integration/integers/kernels.vive"
   let integers ← IO.ofExcept (Compiler.fromFiles input)
@@ -783,7 +716,7 @@ fn refusal val n -> pos old ! pos old
   for n in ["scalar", "staged", "refusal"] do
     let (g, names) ← IO.ofExcept (p.prepareRoots n)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
-    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let .ok (some s) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
     let q ← IO.ofExcept (g.procedure n)
     let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
     let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
@@ -815,7 +748,7 @@ fn caller val n:Tick -> out
   return plus(n,bump(edit n)?)?"
   let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
-  let .ok (some (.framed s)) := fileCatalog files p "caller" | throw (IO.userError "missing caller")
+  let .ok (some s) := fileCatalog files p "caller" | throw (IO.userError "missing caller")
   let q ← IO.ofExcept (g.procedure "caller")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
@@ -962,33 +895,12 @@ fn run(n:word) -> count:word
     if name == "observed" then
       let e := callSyntax.replace "x +% bump(edit x)?" "bump(edit x)? +% x"
       let (changed,_) ← unit e
-      let .ok (some (.framed s)) := fileCatalog changed p name | throw (IO.userError "missing edited call")
+      let .ok (some s) := fileCatalog changed p name | throw (IO.userError "missing edited call")
       let q ← IO.ofExcept (g.procedure name)
       let commands ← IO.ofExcept (Framed.script s p name q.decl.origin)
       if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
         throw (IO.userError "accepted reading the edited operand after the call")
 
-private def recordABI : IO Unit := do
-  let (files, graph) ← unit "module record_transport;
-pub domain Count = -9..-2;
-pub record Pair { value:Count; ready:Bool; }
-pub sum Reply { Empty, Have(Pair) }
-pub echo(value:Reply) -> Reply { return value; }"
-  let .ok (some (.value body)) := fileCatalog files graph "echo" | throw (IO.userError "missing echo")
-  let sig ← IO.ofExcept (Compiler.ValueABI.signature body.types body.fn)
-  let q ← IO.ofExcept (graph.procedure "echo")
-  discard <| IO.ofExcept ((Compiler.ValueABI.preflight sig q).mapError Compiler.ValueABI.Failure.explain)
-  -- Omit each tag, active field and padding test in the compiled worker.
-  -- The source contract stays fixed even when its physical width does.
-  for (instr, pc) in q.code.zipIdx do
-    if let .step (.cmp ..) yes _ := instr then
-      let broken := q.withCode (q.code.set! pc (.jump yes))
-      if (Compiler.ValueABI.preflight sig broken).isOk then
-        throw (IO.userError s!"accepted missing input check at pc {pc}")
-
-/-- The actual byte editor must be found under the authored store. The
-    two same-typed fields also admit an exchange through independent locals,
-    so typing alone cannot establish their order on either returned row. -/
 private def octetEditor : IO Unit := do
   let (files,p) ← unit "type LE16 = bytes<u16le>
 struct Pair data spare:u8[4]
@@ -1042,7 +954,7 @@ private def poolRange : IO Unit := do
   let catalog := fileCatalog files p
   discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
   let q ← IO.ofExcept (g.procedure "check_pool")
-  let .ok (some (.framed src)) := catalog "check_pool" | throw (IO.userError "missing pool")
+  let .ok (some src) := catalog "check_pool" | throw (IO.userError "missing pool")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify src v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram src q.decl.origin)
   let some site := plan.calls.find? (·.target.text == "order_rows") | throw (IO.userError "missing range")
@@ -1064,7 +976,6 @@ def ProgramTests.programs : IO Unit := do
   inputOrder
   framedSyntax
   ownedArrayEdit
-  recordABI
   mixed
   mixedProvider
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
@@ -1076,7 +987,4 @@ def ProgramTests.programs : IO Unit := do
   packages
   forwarding
   scheduling
-  partitions
-  snapshots
-  skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

@@ -11,15 +11,8 @@ import Vive.Compiler.Correspondence.Tables.Report
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Scheduling
-import Vive.Compiler.Correspondence.Tasks.Report
 import Vive.Compiler.Correspondence.Unpack
-import Vive.Compiler.Correspondence.Marked.Report
-import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
-import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Report
-import Vive.Compiler.Correspondence.Lexical.Services.Report
-import Vive.Compiler.Correspondence.Lexical.Owned.Report
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -62,24 +55,10 @@ private def control (transitive : Bool) :=
      "The same external provider relation on both executions. A provider may record its trace in its state",
      "Local field transfers, loan cleanup and jumps may intervene. Fuel and fault locations can differ"]
 
-private def values (transitive : Bool) :=
-  proved [if transitive then "Whole.Certificate.run" else "Values.Certificate.run",
-      "Frame.Order.Valid.prefix","Frame.Order.Valid.returned","Frame.Schedule.action","Frame.Schedule.call",
-      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Expansion.word","Frame.Homes.same_call"]
-    ["Each finite history follows the typed value commands, including local updates, calls and refusal exits",
-     "Recorded comparisons select the lexical branch or Boolean result. Recorded operands survive intervening updates",
-     "Each recorded word operation and its guards agree with their arithmetic rule",
-     "Each completed execution corresponds in both directions, with the same returned slots or fault, memory and provider state"]
-    ["Resolved brace syntax, checked annotations and ABI layouts. Lexical expansion includes signed bias, constant folding and omission of redundant guards",
-     "The same provider relation on both executions. Fuel and fault locations may differ"]
-
-private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root)
-    (framed : Bool) : Value :=
-  let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
-    ["Retained unscoped references preserve their value. Typed loans inside an anchored result refer to the declared input"]
-    else []
-  let theorem_ := "Vive.Compiler.Correspondence." ++
-    if framed then "Frame.Contract.returned" else "Expression.Certificate.returned"
+private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root) : Value :=
+  let claims := ["Both ordinary exits meet the authored frame occupancy",
+    "Retained unscoped references preserve their value. Typed loans inside an anchored result refer to the declared input"]
+  let theorem_ := "Vive.Compiler.Correspondence.Frame.Contract.returned"
   let assumptions := ["Resolved source types and parameter modes", "Declared inputs with valid aggregate loan roots and recursive storage layouts",
     "An ordinary return"]
   match checks.frame, checks.hosted with
@@ -119,46 +98,8 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
 
-/-- The scalar statement model starts with the resolved source syntax.
-    Its unbounded loop relation is independent of the generated commands. -/
-private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
-    (types : Typing.CheckResult graph q.decl.name) : Value :=
-  let equivalent := fun theorems claims assumptions =>
-    ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
-  match proof with
-  | .error _ =>
-    match Lexical.Borrowed.certifyClient catalog input graph named q.decl.name with
-    | .error why => match Lexical.HostFrame.report catalog input graph named q <|>
-        Lexical.Borrowed.nominalReport catalog input graph named q <|>
-        Lexical.Borrowed.libraryReport catalog input graph named q with
-      | some proved => proved
-      | none => Lexical.Owned.fallback catalog graph named q types why
-    | .ok _ => equivalent ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
-        "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
-      ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
-       "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
-       "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
-       "Supplied value protocols bind raw inputs by name and publish the selected alternative with its checked payload",
-       "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
-       "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
-      ["Retained declarations with resolved names and nominal type annotations, and the named statements of supplied implementations",
-       "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
-  | .ok _ => equivalent ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
-    ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
-     "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",
-     "Postfix propagation forwards the exact error immediately, padding it for the enclosing Result",
-     "Statement matches, pattern bindings and record unpacking evaluate the subject once and snapshot the chosen fields",
-     "Domain checks, mutable bindings, lexical scopes, branches and loops follow the resolved statements",
-     "Counted loops capture the endpoint once and visit consecutive indices below it until exhaustion or an early exit",
-     "Nested calls evaluate operands in source order and use the resolved definitions, including recursive calls",
-     "Each completed Reference run preserves memory and provider state. Refusal leaves every result slot vacant"]
-    ["Retained copyable declarations with their resolved names and nominal type annotations",
-     "Ordered input words and vacant result slots at entry. Values outside the declared shapes refuse"]
-
 private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
-    (packet := Lexical.packetCheck catalog graph named q.decl.name) : List (String × Value) := Id.run do
+    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
   let source := catalog.retained q.decl.name
   let safe := if transitive && source.isOk then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
@@ -166,28 +107,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
   let bad := fun e => pair (fail e) (fail e)
   match source with
   | .error e => return bad e
-  | .ok (.value c) =>
-    let typed := match Surface.Annotation.certify c.types c.templates c.fn with
-      | .error e => unsupported {q.decl with location := s!"{c.fn.path}:{e.site.line}:{e.site.column}"} e.reason
-      | .ok _ => ProofReport.proved
-        ["Vive.Surface.Annotation.certify_iff","Vive.Surface.Annotation.Typed.recorded",
-         "Vive.Surface.Annotation.Typed.procedure","Vive.Surface.Annotation.Typed.numericInstance",
-         "Vive.Surface.Annotation.Instantiates.unique"]
-        ["The independent checker accepts exactly the derivable annotations of this resolved body",
-         "Signatures, local scopes, both arms and ordered call arguments agree with their recorded types and numeric instances"]
-        ["Parsed and resolved expressions, nominal domains and template origins",
-         "This claim concerns types. Ownership permissions, runtime values and evaluation are checked separately"]
-    let c := c.concrete named
-    let expanded := fun all => pair (values all) (ownership graph q.decl.name checks true)
-    let rows := match Expression.certify c q with
-      | .ok cert => pair (expressions cert) (ownership graph q.decl.name checks false)
-      | .error _ =>
-        if transitive then expanded true else match Values.certify c input graph named q with
-          | .ok _ => expanded false
-          | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog input graph named q packet.get checks.types) :: rows ++
-      Marked.claims (Marked.selectProviders named c) q (some graph) ++ Tasks.claims c graph q
-  | .ok (.framed s) =>
+  | .ok s =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
       | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
@@ -202,7 +122,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
          "The procedure succeeds with the authored occupancy and unchanged memory"]
         ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
          "At least two Reference steps"]
-      else ownership graph q.decl.name checks true
+      else ownership graph q.decl.name checks
     if let .ok c := s.expression input then
       if let .ok cert := Expression.certify (c.concrete named) q then return rows (expressions cert) owned
     if transitive then return rows (control true) owned
@@ -229,37 +149,32 @@ private def selected (packageInput : Bool) : Value :=
 private def whole {v : Selection.Validation src linked graph named root}
     (cert : Whole.Certificate catalog v) : Value := Id.run do
   let mut framed := 0
-  let mut operations := 0
-  let mut values := 0
   let mut generated := 0
   let mut core := #[]
   let mut foreign := #[]
   for m in cert.members do
     match m.authored with
-    | some (.framed s) =>
-      if s.operation?.isSome then operations := operations + 1
-      else if (Framed.retained m.authored).isSome then framed := framed + 1
+    | some _ =>
+      if (Framed.retained m.authored).isSome then framed := framed + 1
       else generated := generated + 1
-    | some (.value e) =>
-      if e.adapter?.isSome then generated := generated + 1 else values := values + 1
     | none =>
       if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.chosen.decl.sourceName
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
       else core := core.push m.chosen.decl.sourceName
-  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.value",
+  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed",
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
       "Frame.Order.History.callOutcome","Frame.Order.Reply.worker",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
-    ["All retained framed, operation and brace bodies, including recursive and generic instances, are interpreted together",
+    ["All retained procedure bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "Every recorded call identifies a refused window preflight or the prepared arguments and restored parents. Local replies have a callee history ending at the declared return",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
-    ["Lexical expansion and operand typing in each defining scope, including brace operators, constants, guards, ABI layouts and expansion of exclusive slice bounds",
+    ["Lexical expansion and operand typing in each defining scope, including operators, constants, guards, ABI layouts and expansion of exclusive slice bounds",
      "Declared input frames and selected Core originals",
      "Reference semantics with the same provider oracle. Fuel and fault locations may differ"]
   let .object fields := claims | return claims
   return object (fields ++ [("workers",object [
-    ("framed",encode framed),("operations",encode operations),("values",encode values),("generated",encode generated),
+    ("framed",encode framed),("generated",encode generated),
     ("core",encode core),("providers",encode foreign)])])
 
 private def schedule {v : Selection.Validation src linked graph named root}
@@ -394,14 +309,13 @@ private def framed {v : Selection.Validation src linked graph named root}
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",
-         "Other definitions retain the sourceProgram interpretation, including operation declarations, brace bodies, generated wrappers and Core providers",
+         "Other definitions retain the sourceProgram interpretation, including generated wrappers and Core providers",
          "Reference execution under the same run policy and provider oracle, with instruction counts and fault locations abstracted"]
     | .error e => unsupported entry e
   return [("sourceFramed",status)]
 
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (checks : ProofReport.EntryChecks graph q.decl.name)
-    (packet := Lexical.packetCheck reader.catalog graph named q.decl.name) : List (String × Value) := Id.run do
+    (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
   let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
@@ -410,8 +324,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks packet ++ Marked.graphClaim catalog named graph q ++
-      Operation.claims catalog named graph q ++
+      sourceClaims all catalog input graph named q checks ++
       Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
@@ -447,9 +360,8 @@ private theorem framed_skip {v : Selection.Validation src linked graph named roo
   split <;> (first | rfl | split <;> rfl)
 
 theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value))
-    (packet := Lexical.packetCheck r.catalog graph named q.decl.name) :
-    verdict? "sourceProgram" (r.claims graph named q checks packet ++ tail) = some (.string "proved") ↔
+    (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value)) :
+    verdict? "sourceProgram" (r.claims graph named q checks ++ tail) = some (.string "proved") ↔
       r.ProgramValidated graph named q := by
   cases r with
   | mk packageInput catalog src input =>

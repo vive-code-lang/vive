@@ -6,9 +6,8 @@ import ViveProofs.Specification.Inventory
 import ViveProofs.Specification.FileReader
 
 /-! Check every local concrete body of a captured module. The inventory is
-    scoped to its file, to the given package identity, or to the client of a
-    supplied library. Each entry's certificate covers the graph selected for
-    that entry, including its reachable imports and generic instances. -/
+    scoped to its defining file or package. Each entry's certificate covers
+    its selected graph, including reachable imports and generic instances. -/
 namespace ViveProofs.Specification
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
@@ -146,102 +145,5 @@ theorem PackageModuleCertificate.distinct (c : PackageModuleCertificate units so
 theorem PackageModuleCertificate.lookup (c : PackageModuleCertificate units sources identity)
     (mem : q ∈ c.input.procs) : c.input.findProc? q.decl.name = some q :=
   findDecl?_named (Package.link_unique c.admitted) mem
-
-abbrev ClientEntry (snapshot : Supplied.Snapshot) (root : String) :=
-  Verified fun t : Supplied.Translation snapshot root => Certificate t.selected
-
-def clientRequest (snapshot : Supplied.Snapshot) : Inventory.Request Coverage.FileInput (ClientEntry snapshot) where
-  admission := snapshot.compile
-  program := (·.program)
-  owned := fun input => Coverage.ownedByFile input.root
-  read := certifyClient snapshot
-
-abbrev ClientModuleCertificate (snapshot : Supplied.Snapshot) := Inventory.Certificate (clientRequest snapshot)
-
-private def clientReader (s : Supplied.Snapshot) : Inventory.Prepare (clientRequest s) := fun input loaded =>
-  let select := Supplied.fromInput s input loaded
-  ⟨fun n => do
-    let t ← (← select) n
-    return ⟨t, ← check t.selected⟩,
-   by
-    funext n
-    change _ = certifyClient s n
-    unfold certifyClient Supplied.certify
-    rw [Supplied.prepare_eq (s := s) loaded]
-    unfold select
-    cases Supplied.fromInput s input loaded <;> rfl⟩
-
-def certifyClientModule (snapshot : Supplied.Snapshot) : Result (ClientModuleCertificate snapshot) :=
-  Inventory.validatePrepared _ (clientReader snapshot)
-
-theorem certifyClientModule_eq : certifyClientModule snapshot = Inventory.validate (clientRequest snapshot) :=
-  Inventory.validatePrepared_eq _ (clientReader snapshot)
-
-theorem clientModule_iff {s : Supplied.Snapshot} (h : s.compile = .ok input) :
-    (certifyClientModule s).isOk ↔
-      ∀ q, Inventory.Eligible input.program (Coverage.ownedByFile input.root) q →
-        (certifyClient s q.decl.name).isOk := by
-  rw [certifyClientModule_eq]
-  exact Inventory.all_bodies (req := clientRequest s) h
-
-theorem clientModule_failure {s : Supplied.Snapshot} (h : s.compile = .ok input) :
-    certifyClientModule s = .error why ↔
-      Inventory.FirstError (certifyClient s) why
-        (Inventory.names input.program (Coverage.ownedByFile input.root)) := by
-  rw [certifyClientModule_eq]
-  exact Inventory.first_failure (req := clientRequest s) h
-
-/-- Recover the ordered lexical import graph and its value syntax, even
-    when the admitted module contributes no concrete runtime roots. -/
-theorem ClientModuleCertificate.sources (c : ClientModuleCertificate s) (rules : Parser.Declarations.ProgramRules g) :
-    Supplied.ClientSources s g c.input.root :=
-  s.sources c.admitted rules
-
-theorem ClientModuleCertificate.input_eq (c : ClientModuleCertificate s) (root) (member : root ∈ c.roots) :
-    (c.get root member).translation.input = c.input :=
-  Except.ok.inj ((c.get root member).translation.compiled.symm.trans c.admitted)
-
-theorem ClientModuleCertificate.callable_names (c : ClientModuleCertificate s) : CallableNames c.input.program := by
-  have loaded : s.compile = .ok c.input := c.admitted
-  obtain ⟨provider,_,loaded⟩ := Result.bind_ok loaded
-  obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
-  exact provider.bind_names loaded
-
-theorem ClientModuleCertificate.input_unique (c : ClientModuleCertificate s) :
-    (c.input.program.procs.map (·.decl.name)).Nodup :=
-  c.callable_names.procedures
-
-theorem ClientModuleCertificate.distinct (c : ClientModuleCertificate s) : c.roots.Nodup :=
-  Inventory.names_unique c.input_unique
-
-theorem ClientModuleCertificate.lookup (c : ClientModuleCertificate s) (mem : q ∈ c.input.program.procs) :
-    c.input.program.findProc? q.decl.name = some q :=
-  findDecl?_named c.input_unique mem
-
-/-- Every row of this module's actual coverage inventory has a proved
-    sourceProgram verdict, including rows for private helpers. -/
-theorem ModuleCertificate.programVerdict (c : ModuleCertificate files configure)
-    (done : Coverage.inventory c.input (Coverage.ownedByFile files.texts.head!.1)
-      (.standalone (some (.of files))) = .ok output)
-    (at_ : (Coverage.inventoryEntries c.input (Coverage.ownedByFile files.texts.head!.1))[i]? = some q) :
-    Coverage.programVerdict? output i = some (.string "proved") := by
-  have mem : q.decl.name ∈ c.roots := List.mem_map_of_mem (f := fun q : CheckedProc => q.decl.name)
-    (List.mem_of_getElem? at_)
-  apply (fileProgram_iff c.admitted done at_).mpr
-  rw [(c.get _ mem).translation.replay]
-  rfl
-
-/-- Every local body of the captured provider-backed client carries the
-    proved sourceProgram claim in the public inventory. -/
-theorem ClientModuleCertificate.programVerdict (c : ClientModuleCertificate snapshot)
-    (done : Coverage.inventory c.input.program (Coverage.ownedByFile c.input.root)
-      c.input.evidence = .ok output)
-    (at_ : (Coverage.inventoryEntries c.input.program (Coverage.ownedByFile c.input.root))[i]? = some q) :
-    Coverage.programVerdict? output i = some (.string "proved") := by
-  have mem : q.decl.name ∈ c.roots := List.mem_map_of_mem (f := fun q : CheckedProc => q.decl.name)
-    (List.mem_of_getElem? at_)
-  apply (captureProgram_iff snapshot c.admitted done at_).mpr
-  rw [(c.get _ mem).translation.replay]
-  rfl
 
 end ViveProofs.Specification

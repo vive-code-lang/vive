@@ -27,6 +27,13 @@ def symbol (names : FileNames) (n : String) :=
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
   names.tables.filterMap fun _ key => tables[key]?
 
+/-- A template retains its provider's selections and its own private members. -/
+def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
+  let methods := calls.methods.map fun _ (target,_) =>
+    ns.symbol ((calls.memberTarget? target).getD target)
+  let own := {ns.own with inherent := ns.inherent}.indexMethods
+  {ns.toFileExports with methods,inherent := own.inherent}
+
 def interfaces (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
   let method ← names.protocols[name]?.bind List.head?
   let key ← names.procedures[name ++ "_" ++ method]?
@@ -67,7 +74,9 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
+  let privateId? := fun n => (Targets.bound? n).filter calls.privateCalls.contains
   let resolve := fun (site : Line) (n : String) => do
+    if let some id := privateId? n then return id.takeWhile (· != '@')
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
   let rename := fun (l : Line) => bindLine calls l (resolve l)
@@ -76,17 +85,17 @@ def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables :=
       return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
     if let ["import","proc",name] := d.words then
       return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
-    if let "map" :: name :: layouts := d.words then
-      let i := d.header.words.idxOf "map" + 1
-      let mapper := i + 3 + (layouts.head? == some "reverse").toNat
-      let words := d.header.words.set i (names.declarationSymbol name)
-      if let some n := words[mapper]? then
-        return {d with header := {d.header with content := .text (words.set mapper (← resolve d.header n))}}
     if let "table" :: name :: _ := d.words then
       let key := names.own.tables.getD name name
       let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
       return {d with header := {d.header with content := .text words}}
     let d ← d.mapCallback (resolve d.header)
+    let mut callSites := d.callSites
+    unless calls.privateCalls.isEmpty do
+      for h : i in [0:d.body.size] do
+        let some id := (Targets.ofInstruction d.body[i].content).findSome? privateId? | continue
+        callSites := callSites.push (i, (id.dropWhile (· != '@')).drop 1)
+    let d := {d with callSites}
     let body ← d.body.mapM rename
     if let some p ← d.procedure? then
       let n := Targets.name p.name

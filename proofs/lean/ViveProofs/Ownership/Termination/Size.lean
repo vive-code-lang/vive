@@ -13,7 +13,6 @@ Every path returning to the header establishes strict descent.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
 inductive Change where
   | same | less | unknown

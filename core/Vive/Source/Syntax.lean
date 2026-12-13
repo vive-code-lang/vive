@@ -83,6 +83,8 @@ structure Declaration where
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
+  /-- Body positions at which a template issued a call to its own private helper. -/
+  callSites : Array (Nat × String) := #[]
   deriving Inhabited
 
 def Declaration.words (d : Declaration) : List String :=

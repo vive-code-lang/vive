@@ -67,6 +67,34 @@ pub fn caller(n:word) -> tag a b:word
 """, [WORD])
         assert observe(fn, 23) == (1, 28, 9)
 
+    def test_case_defaults_follow_the_tag(self):
+        data = self.work / "data.vive"
+        data.write_text("""places: u16
+static table Names
+  a, b
+pub variant Setting
+  Low a b = 9
+  High ..Names:u16=13
+  derive copy forget zero
+pub fn value(take s:Setting):word
+  match s
+    Low(..) => return word(a) + word(b)
+    High(..) => return word(a) + word(b)
+""")
+        target = self.work / "emitted.vive"
+        subprocess.run([SURFACE, "emit-core-export", data, "--entry", "value", "-o", target], check=True)
+        for provider in (data, target):
+            fn = self.export(f"""import "{provider.name}" (Setting, value)
+pub fn caller() -> low high zero:word
+  x := Setting.Low(1)
+  y := Setting.High()
+  z:Setting := ..0
+  return value(move x)?, value(move y)?, value(move z)?
+""", [])
+            assert observe(fn) == (10, 26, 0)
+        data.write_text(data.read_text().replace("=13", "=65536"))
+        self.assert_rejected([VIVE, "check", data], "for 'High.a' requires an integer field in range")
+
     def test_generated_product_fields(self):
         fn = self.export("""places: word
 static table Channels

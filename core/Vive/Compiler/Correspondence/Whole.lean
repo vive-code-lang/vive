@@ -10,20 +10,15 @@ open Core Reference
 
 /-- The archive defines any worker without Surface syntax. A retained
     body that fails interpretation cannot fall back to archive code. -/
-def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Option Authored) := do
+def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Option Frame.Source) := do
   let some i := Selection.instanceOf named n | return none
-  let some authored ← catalog i.name | return none
-  match authored with
-  | .framed s => return some (.framed (s.specialize i.types))
-  | .value s => return some (.value (s.concrete named))
+  return (← catalog i.name).map (·.specialize i.types)
 
 inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
-    Option Authored → CheckedProc → Prop where
+    Option Frame.Source → CheckedProc → Prop where
   | original : Basis context graph chosen actual none chosen
   | framed (t : Frame.Translation s context graph actual) :
-      Basis context graph chosen actual (some (.framed s)) t.proc
-  | value (t : Values.Translation e context graph actual) :
-      Basis context graph chosen actual (some (.value e)) t.checked.proc
+      Basis context graph chosen actual (some s) t.proc
 
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names} {root : String}
 
@@ -31,7 +26,7 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   proc : CheckedProc
   chosen : CheckedProc
   actual : CheckedProc
-  authored : Option Authored
+  authored : Option Frame.Source
   source : read catalog named proc.decl.name = .ok authored
   original : v.meaning.findProc? proc.decl.name = some chosen
   checked : graph.findProc? proc.decl.name = some actual
@@ -52,11 +47,7 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
     | .ok none =>
       return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
         .ok ⟨0,rfl⟩⟩
-    | .ok (some (.value e)) =>
-      let t ← Values.translate e v.context graph actual bindings.get
-      have h := t.checked.name.trans checkedName
-      return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t,Iteration.brace t⟩
-    | .ok (some (.framed s)) =>
+    | .ok (some s) =>
       let t ← Frame.translate s v.context graph actual bindings.get
       have h := t.name.trans checkedName
       return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
@@ -101,34 +92,19 @@ theorem member (in_ : name ∈ cert.forward.names) :
   exact ⟨r,member,key,first,(v.origin r.original).2,body⟩
 
 theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceOf named name = some i)
-    (source : catalog i.name = .ok (some (.framed s))) :
+    (source : catalog i.name = .ok (some s)) :
     ∃ q, graph.findProc? name = some q ∧
       ∃ t : Frame.Translation (s.specialize i.types) v.context graph q,
         cert.meaning.findProc? name = some t.proc := by
   obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
   have authored := r.source
-  simp only [key,read,origin,source,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at authored
+  simp only [key,read,origin,source,bind,Except.bind,pure,Except.pure,Option.map_some,Except.ok.injEq] at authored
   refine ⟨r.actual,by rw [←key]; exact r.checked,?_⟩
   have basis := r.basis
   rw [←authored] at basis
   generalize procEq : r.proc = proc at basis hit
   cases basis with
   | framed t => exact ⟨t,hit⟩
-
-theorem value (in_ : name ∈ cert.forward.names) (origin : Selection.instanceOf named name = some i)
-    (source : catalog i.name = .ok (some (.value s))) :
-    ∃ q, graph.findProc? name = some q ∧
-      ∃ t : Values.Translation (s.concrete named) v.context graph q,
-        cert.meaning.findProc? name = some t.checked.proc := by
-  obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
-  have authored := r.source
-  simp only [key,read,origin,source,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at authored
-  refine ⟨r.actual,by rw [←key]; exact r.checked,?_⟩
-  have basis := r.basis
-  rw [←authored] at basis
-  generalize procEq : r.proc = proc at basis hit
-  cases basis with
-  | value t => exact ⟨t,hit⟩
 
 open Reference.Machine in
 theorem run (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :

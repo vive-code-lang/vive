@@ -112,11 +112,6 @@ def alternatives (site : Site) (test : Decision) (yes no : Read String) : Read U
   discard no
   mark site join
 
-def materialize (site : Site) (test : Decision) (dst : Option String) : Read String := do
-  let out ← result dst
-  alternatives site test (assignBool site (some out) true) (assignBool site (some out) false)
-  return out
-
 private def observe (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) :
     Read (Option Condition.Words) := do
   for x in [lhs, rhs] do
@@ -150,7 +145,10 @@ def Test.route (test : Test) (ctx : Route) : Read Probe := do
   effect test.site op [x, y] (.branch first second)
   return ((at_,test.cmp.reversed),words)
 
-def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
+abbrev SelectWord := Option String → Nat → Nat → Read String
+
+def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
+  let test ← readTest
   let out ← result dst
   let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
   let (pass, fail) := if test.cmp.reversed then (no, yes) else (yes, no)
@@ -198,7 +196,7 @@ def inspectCondition (e : Expr) (inspect : Inspect) : Decision := fun ctx => do
 /-- Three observations of one source expression. The literal arms of an
     if-expression can be selected by its predicate in a single action. -/
 structure Term extends Input where
-  test : Read Test
+  selectWord : SelectWord
   inspect : Inspect
   coordinates : Array Input := #[]
   element? : Option Input := none
@@ -209,28 +207,30 @@ def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalarInput (input : Input) : Term :=
   let test := Test.boolean input
-  {toInput := input, test, inspect := inspectTest input.term test}
+  {toInput := input, selectWord := Test.select test, inspect := inspectTest input.term test}
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   scalarInput {term := e, eval}
 
-def contextualScalar (e : Expr) (receive : Option String → Option String → Read String)
-    (word? : Option String → Read (Option String) := fun _ => pure none) : Term :=
-  scalarInput {term := e, eval := receive none, produce? := some ⟨fun ty => receive ty none, word?⟩}
+def contextualScalar (e : Expr) (receive : Option String → Option String → Read String) : Term :=
+  scalarInput {term := e, eval := receive none, produce? := some (fun ty => receive ty none)}
 
-private def predicateValue (e : Expr) (inspect : Inspect) (ordinary : Option String → Read String)
-    (dst : Option String) : Read String := do
-  let some out := dst | return ← ordinary none
-  match (← typeOf out).bind (← read).source.environment.shapes.predicateForm? with
-  | none => ordinary dst
-  | some .literals => materialize e.site (inspectCondition e inspect) dst
-  | some .bits =>
-    effect e.site "int.bits" [out,← ordinary none]
+private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWord) : Term :=
+  let eval := fun (dst : Option String) => do
+    let some out := dst | return ← selectWord none 1 0
+    match (← typeOf out).bind (← read).source.environment.shapes.predicateForm? with
+    | none => return ← selectWord dst 1 0
+    | some .literals => alternatives e.site (inspectCondition e inspect) (assignBool e.site dst true) (assignBool e.site dst false)
+    | some .bits => effect e.site "int.bits" [out,← selectWord none 1 0]
     return out
+  {term := e, eval, inspect, selectWord}
 
 private def planned (e : Expr) (inspect : Inspect) : Term :=
-  let eval := predicateValue e inspect (materialize e.site (inspectCondition e inspect))
-  {scalar e eval with inspect}
+  predicateTerm e inspect fun dst yes no => do
+    let out ← result dst
+    let emit := fun n : Nat => put e.site (some out) (toString n)
+    alternatives e.site (inspectCondition e inspect) (emit yes) (emit no)
+    return out
 
 def decision (e : Expr) (branch : Decision) : Term :=
   planned e (inspectOperand e fun ctx => do branch ctx; return none)
@@ -239,17 +239,10 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
   let test : Read Test := do
     let (x, y) ← a.pair b none true
     return ⟨token.toSite, token.text, cmp, x, y⟩
-  let inspect := inspectTest e test
-  let eval := predicateValue e inspect fun dst => do
-    (← test).select dst 1 0
-  {toInput := {term:=e,eval}, test, inspect}
+  predicateTerm e (inspectTest e test) (Test.select test)
 
 def negation (e : Expr) (arg : Term) : Term :=
-  let inspect := fun ctx => arg.inspect (.negate ctx)
-  let eval := predicateValue e inspect fun dst => do
-    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.conditionInput) "0"
-    zero.select dst 1 0
-  {scalar e eval with inspect}
+  predicateTerm e (fun ctx => arg.inspect (.negate ctx)) fun dst yes no => arg.selectWord dst no yes
 
 def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
   planned e fun ctx => do
@@ -261,7 +254,7 @@ def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
 def conditional (site : Site) (test : Term) (yes no : Input) (out : String) : Read String := do
   if let (.literal _ a, .literal _ b) := (yes.term, no.term) then
     if (← typeOf out).any (← read).source.environment.shapes.isWord then
-      return ← (← test.test).select (some out) a b
+      return ← test.selectWord (some out) a b
   alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
   return out
 

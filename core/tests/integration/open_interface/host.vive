@@ -1,11 +1,7 @@
-module host;
-import "decoder.vive";
+import decoder (Decoder, measure)
 
-pub fn run(reader:ref<Decoder>, input:bytes) -> value:word {
-    return measure(reader, input)?;
-}
+pub fn run(reader:&Decoder, input:bytes) -> value:word => measure(reader, input)?
 
-pub fn verify(reader:ref<Decoder>, input:bytes, val expected:word) {
-    let weight = reader.weight(input)?;
-    value.eq(weight, expected)?;
-}
+pub fn verify(reader:&Decoder, input:bytes, val expected:word)
+  weight := reader.weight(input)?
+  guard weight == expected

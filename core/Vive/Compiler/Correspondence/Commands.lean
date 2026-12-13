@@ -7,7 +7,6 @@ import Vive.Core.Check.Resolve
 import Vive.Compiler.Correspondence.Frame.Bindings
 import Vive.Frontend.Body
 import Vive.Frontend.Inputs
-import Vive.Compiler.Correspondence.Frame.Operation
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/
@@ -109,7 +108,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       | [storage,size] => do pure (some (← Core.tableWidth storage),size)
       | _ => return emit d raw
     let some count := size.toNat? | throw "invalid table extent"
-    return {d with tabulate := some {width,count,sourceName := d.name,location}}
+    return {d with tabulate := some {width,count,sourceName := d.sourceName,location}}
   | "match" =>
     let value :: arms := args | return emit d raw
     Syntax.Variants.matchValue input.records d raw value arms

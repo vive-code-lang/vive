@@ -241,7 +241,11 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     intro first
     split
     · resolve Total.After.expect
-    · apply Total.After.bind _ _ Total.After.identifier
+    · have ref_ : After base Vive.Surface.reference := by
+        have tail := Total.After.referenceFields (base:=base) term
+        unfold Vive.Surface.reference
+        resolve tail
+      apply Total.After.bind _ _ ref_
       intro n
       cases codes.boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 

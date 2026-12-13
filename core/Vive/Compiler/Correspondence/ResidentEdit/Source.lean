@@ -9,8 +9,8 @@ namespace Vive.Compiler.Correspondence.ResidentEdit
 open Core
 open Slices (Projection Request)
 
-def request? : Option Authored → Option Projection
-  | some (.framed s) => s.slice?.filter fun p =>
+def request? : Option Frame.Source → Option Projection
+  | some s => s.slice?.filter fun p =>
     p.original?.isNone && p.source.edits.toList.any (fun (_,target) => target == p.worker.name)
   | _ => none
 

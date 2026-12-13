@@ -179,9 +179,9 @@ static for bank isa in Banks
   let declared ← IO.FS.readFile orders
   discard <| IO.ofExcept (pair.read orders declared)
   let verified := fun src => @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules orders src)
-  unless verified declared do throwError "expected every emitted order to use declared byte codecs"
-  if verified "static for width in [24 128]\n  layouts U{width} l:u{width}le\n" then
-    throwError "the second row has no 128-bit codec"
+  let maps := "static for width in [16 24]\n  pub map row_{width} u{width}le u8 mapper\n"
+  unless verified maps do throwError "expected both static rows to supply byte codecs"
+  if verified (maps.replace "16 24" "16 128") then throwError "expected an invalid byte codec"
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"

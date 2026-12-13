@@ -212,8 +212,8 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       if let some fmt := ty.packedFormat? then
         return ← arithmetic (field.toSite.token "/") raw (toString fmt.layout.bytes) dest
       return ← assignSlot field.toSite dest raw
-    if let .name n := base then
-      if (← nameType n.text).isNone then
+    if let some n := catalogName? base then
+      if (← nameType (catalogRoot n)).isNone then
         let codes := (← get).codes
         if let some group := codes.group? n.text then
           return ← assignSlot field.toSite dest (toString group.members.size)

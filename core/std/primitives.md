@@ -138,7 +138,9 @@ Lend a window of `src` to stop the read before the end of the source.
 The [export proof](../../proofs/lean/ViveProofs/Exports/BytePrefix.lean)
 covers padding, refusal and both public calling conventions.
 
-For a field at a known byte offset, use `read_le16` or `read_le32` and the corresponding writes. The `*_order` procedures take an order flag. Zero selects little endian and a nonzero flag selects big endian. For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
+For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(edit dst, offset, value)?`. The 32-bit procedures take the same arguments. Only `dst` is editable. The `*_order` procedures select little endian at zero and big endian otherwise. `bytes_at(src, offset, pattern)?` returns 1 for a complete match or 0 for a mismatch or short input. An empty pattern matches through `src.len`, inclusive.
+
+For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
 
 | Open | Offset unit | Peek or read result |
 | --- | --- | --- |

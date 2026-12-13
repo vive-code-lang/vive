@@ -66,37 +66,42 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
     · cases built
   | @unary a token arg ih =>
     rw [Expression.expr] at built
-    split at built <;> rename_i complement
-    all_goals
+    split at built
+    · rename_i complement
+      simp only [StateT.run_bind] at built
+      obtain ⟨⟨x,t⟩, arg_, term⟩ := Vive.Core.Result.bind_ok built
+      obtain ⟨first, prefix_, run⟩ := ih arg_
+      obtain ⟨last, suffix_, finish⟩ := operator term
+      refine ⟨first ++ last, prefix_.trans suffix_, ?_⟩
+      intro env vars size binds
+      simp only [eval,complement,↓reduceIte]
+      exact Simulates.bind (run size binds) fun next val => finish next.size val rfl
+    · rename_i complement
       split at built
       · rename_i valid
-        simp only [pure_bind, StateT.run_bind] at built
+        simp only [pure_bind,StateT.run_bind] at built
         obtain ⟨⟨x,t⟩, arg_, term⟩ := Vive.Core.Result.bind_ok built
         obtain ⟨first, prefix_, run⟩ := ih arg_
         obtain ⟨last, suffix_, finish⟩ := operator term
         refine ⟨first ++ last, prefix_.trans suffix_, ?_⟩
         intro env vars size binds
         simp only [eval, complement, bne, valid, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-        first
-        | exact Simulates.bind (run size binds) fun next val => finish next.size val rfl
-        | exact Simulates.bind (run size binds) fun next val => finish next.size rfl val
+        exact Simulates.bind (run size binds) fun next val => finish next.size rfl val
       · cases built
   | @binary a b token left right l r =>
     rw [Expression.expr] at built
-    split at built
-    · simp only [pure_bind, StateT.run_bind] at built
-      obtain ⟨⟨x,t⟩, left_, rest⟩ := Vive.Core.Result.bind_ok built
-      obtain ⟨⟨y,u⟩, right_, term⟩ := Vive.Core.Result.bind_ok rest
-      obtain ⟨first, prefix_, run⟩ := l left_
-      obtain ⟨mid, middle, runMore⟩ := r right_
-      obtain ⟨last, suffix_, finish⟩ := operator term
-      refine ⟨first ++ (mid ++ last), prefix_.trans (middle.trans suffix_), ?_⟩
-      intro env vars size binds
-      rw [eval]
-      exact Simulates.bind (run size binds) fun next val =>
-        Simulates.bind (runMore next.size (Binds.emitted binds prefix_ next)) fun more rhs =>
-          finish more.size (more.holds val) rhs
-    · cases built
+    simp only [StateT.run_bind] at built
+    obtain ⟨⟨x,t⟩, left_, rest⟩ := Vive.Core.Result.bind_ok built
+    obtain ⟨⟨y,u⟩, right_, term⟩ := Vive.Core.Result.bind_ok rest
+    obtain ⟨first, prefix_, run⟩ := l left_
+    obtain ⟨mid, middle, runMore⟩ := r right_
+    obtain ⟨last, suffix_, finish⟩ := operator term
+    refine ⟨first ++ (mid ++ last), prefix_.trans (middle.trans suffix_), ?_⟩
+    intro env vars size binds
+    rw [eval]
+    exact Simulates.bind (run size binds) fun next val =>
+      Simulates.bind (runMore next.size (Binds.emitted binds prefix_ next)) fun more rhs =>
+        finish more.size (more.holds val) rhs
   | packedUnary chosen unary width arg ih =>
     obtain ⟨x,t,left_,op_⟩ := packed_unary chosen unary width built
     obtain ⟨first, pre, run⟩ := ih left_

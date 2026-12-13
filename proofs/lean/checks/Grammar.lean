@@ -46,7 +46,7 @@ run_cmd
     discard <| IO.ofExcept (parse "*")
     for bad in ["* first", "first *", ""] do
       if (parse bad).isOk then throwError "expected a lone * or a nonempty list of field names"
-  for decl in ["struct Pixel ..Channels:u8", "struct Pixel\n  read order ..Channels:u8 tag:u32"] do
+  for decl in ["record Pixel ..Channels:u8", "record Pixel\n  read order ..Image.Channels:u8 tag:u32"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-type-decl" "field group" decl .logical)
   if (Grammar.recognize grammar "logical-type-decl" "missing group type" "struct Pixel ..Channels" .logical).isOk then
     throwError "expected an explicit type for a collection of fields"
@@ -67,15 +67,13 @@ run_cmd
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "named results" dimensions .logical)
   let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
-  for fields in [typed, "kind:word, width flags:word=0"] do
+  for fields in [typed, "kind:word, width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "result defaults" (suffix.replace typed fields) .logical)
-  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
+  for fields in ["kind width flags:word=0", "kind:word, width:word=0, flags:word"] do
     if (Grammar.recognize grammar "logical-program" "result defaults" (suffix.replace typed fields) .logical).isOk then
       throwError "accepted ambiguous result defaults '{fields}'"
-  let closed := "private dynamic Operation = Accumulate<word>
-  Sum:Total
-  Max:Largest"
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dynamic" closed .logical)
+  for decl in ["pub dynamic Operation = Accumulate<word>", "variant Operation = Sum state:Total | Max state:Largest"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dispatch" decl .logical)
   for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] f(input, 1, =>, status) ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
   for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do

@@ -59,12 +59,17 @@ private theorem not_import (h : importItem loc dep = .ok (.proc raw)) : False :=
   · split at h <;> cases h
   · cases h
 
-private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) (args : raw.mapArgs = none) : False := by
-  obtain ⟨_,table,method,leaf⟩ := direct
+private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) : False := by
+  obtain ⟨map_,table,method,leaf⟩ := direct
   unfold worker at h
   dsimp only at h
   split at h
-  case h_1 | h_2 => cases h; cases args
+  case h_1 | h_2 =>
+    have made := problem_iff.mp h
+    unfold RawProc.mapping at made
+    repeat' obtain ⟨_,_,made⟩ := Result.bind_ok made
+    cases made
+    cases map_
   case h_3 | h_4 =>
     obtain ⟨_,r,h⟩ := Result.bind_ok h
     cases h
@@ -78,7 +83,7 @@ private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) 
   case h_9 | h_10 => cases h; cases method
   case h_11 => cases h
 
-theorem classified_direct (h : classify file d = .ok (.proc raw)) (direct : Direct raw) (args : raw.mapArgs = none) :
+theorem classified_direct (h : classify file d = .ok (.proc raw)) (direct : Direct raw) :
     Physical d.header.words := by
   unfold classify at h
   dsimp only at h
@@ -92,12 +97,10 @@ theorem classified_direct (h : classify file d = .ok (.proc raw)) (direct : Dire
   all_goals first
     | cases h
     | exact (not_import h).elim
-    | (obtain ⟨_,make,h⟩ := Result.bind_ok h; cases h; exact (specialized make direct args).elim)
+    | (obtain ⟨_,make,h⟩ := Result.bind_ok h; cases h; exact (specialized make direct).elim)
 
 theorem Emits.physical (h : Emits v file d p) (fault : ContainsFault p) : Physical d.header.words := by
-  obtain ⟨root,raw,input,exp,run⟩ := h
-  have regular := fault_direct run fault
-  obtain ⟨args,rfl⟩ := exp.direct regular
-  exact classified_direct input regular args
+  obtain ⟨_,input,run⟩ := h
+  exact classified_direct input (fault_direct run fault)
 
 end ViveProofs.CoreSyntax.Linked

@@ -4,7 +4,7 @@ import Vive.Surface.Syntax.Bounds
 import Vive.Surface.Frame.Data
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Parameters
-import Vive.Source.TypeGroups
+import Vive.Core.Syntax.Alternatives
 
 /-! Braced nominal declarations enter the Core nominal table with
     their representation, storage, disposal and mobility annotations. -/
@@ -183,6 +183,13 @@ private def readEmpty (header : Source.Line) (derives : List String) :
     return (k,n)
   return (some values, rest after)
 
+/-- Core uses a distinct field identity for each payload position. -/
+private def payloadFields (fields : List String) : List String :=
+  (Core.Syntax.Variants.alternatives (fields.drop 1)).flatMap fun arm => match arm with
+    | tag :: payload => Source.groupTypes id (fun w suffix =>
+        tag ++ "." ++ (if w.contains ':' then w else w ++ suffix)) payload ""
+    | [] => []
+
 /-- Expand field groups for constructor metadata. Preserve the ordinary
     declaration spelling for type resolution and layout admission. -/
 def declaration (header : Source.Line) (words : List String) : Except String Source.Declaration := do
@@ -193,21 +200,23 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
     let tokens ← lexFrame path (" ".intercalate words) header.number
     let (bound,_) ← Pass.finish (Parser.domainWords <* Surface.expect "<eof>") {path,tokens}
     return {header := {header with content := .text bound}}
-  if kind == "variant" then
-    let flags := (Source.recordMembers tail).derives
-    if flags.contains "zero" then
-      let rest := flags.erase "zero"
-      let tokens := words.take (words.length - flags.length) ++ if rest == ["derive"] then [] else rest
-      return {header := build tokens, emptyValue? := some (raw,[])}
-  unless (kind == "record" || kind == "resource") && tail.any (fun w => emptyMarker w || w.contains '=') do
+  let variant := kind == "variant"
+  let initialized := fun (w : String) => w != "=" && w.contains '='
+  unless (kind == "record" || kind == "resource" || variant) && tail.any (fun w => emptyMarker w || initialized w) do
     return {header := build words}
   let members := Source.recordMembers tail
   let (empty, derives) ← readEmpty header members.derives
-  if empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
-    header.problem "derive zero needs a private owned product"
-  let defaults ← members.productFields.filterMapM (initializer header)
+  if variant then
+    if empty.any (!·.isEmpty) then header.problem "derive zero fills the first case of a variant"
+  else if empty.isSome && (kind == "resource" || !opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+    header.problem "derive zero needs an opaque owned product"
   let settings := words.take (words.length - members.fields.length - members.derives.length)
-  let fields := members.fields.map fun w => w.takeWhile (· != '=')
+  let mut defaults := []
+  let mut fields := members.fields
+  if fields.any initialized then
+    let typed := if variant then payloadFields fields else members.productFields
+    defaults ← typed.filterMapM (initializer header)
+    fields := fields.map fun w => if w == "=" then w else w.takeWhile (· != '=')
   return {header := build (settings ++ fields ++ derives),
           fieldDefaults? := if defaults.isEmpty then none else some defaults,
           emptyValue? := empty.map (raw, ·)}

@@ -215,15 +215,6 @@ def vendored_clients(root, sources):
             yield job
 
 
-def library_clients(sources):
-    for path in sorted(map(Path, sources)):
-        if path.parent == Path('surface/std'):
-            job = dict(kind='forwarding', path=str(path))
-            if provider := PROVIDERS.get(path.stem):
-                job['provider'] = f'core/std/{provider}.vive'
-            yield job
-
-
 def vendor(root, staging, job):
     """Create a private client directory, retaining its existing import paths."""
     client = root / job['path']
@@ -276,7 +267,6 @@ def contexts(root):
     jobs.extend(vendored_clients(root, sources))
     jobs.extend(staged_clients(sources, file_layouts))
     jobs.extend(layouts(sources))
-    jobs.extend(library_clients(sources))
     return jobs
 
 

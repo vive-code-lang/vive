@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Binding
+import Vive.Compiler.Load
 import Vive.Core.Check.ProcedureNames
 import Vive.Core.Check.MethodNames
 import Vive.Core.Check.Visibility
@@ -25,11 +25,6 @@ theorem fromSource_names (h : fromSource text = .ok p) : CallableNames p := by
   obtain ⟨_,_,h⟩ := bind_ok h
   exact check_names h
 
-theorem Coverage.ProviderSource.bind_names (s : Coverage.ProviderSource) (h : s.bind graph = .ok input) :
-    CallableNames input.program := by
-  obtain ⟨link⟩ := Coverage.ProviderSource.binding h
-  exact check_names link.checked
-
 theorem check_unique (h : check modules configure = .ok p) : (p.procs.map (·.decl.name)).Nodup :=
   (check_names h).procedures
 
@@ -38,9 +33,5 @@ theorem fromFiles_unique (h : fromFiles files configure = .ok p) : (p.procs.map 
 
 theorem fromSource_unique (h : fromSource text = .ok p) : (p.procs.map (·.decl.name)).Nodup :=
   (fromSource_names h).procedures
-
-theorem Coverage.ProviderSource.bind_unique (s : Coverage.ProviderSource) (h : s.bind graph = .ok input) :
-    (input.program.procs.map (·.decl.name)).Nodup :=
-  (Coverage.ProviderSource.bind_names s h).procedures
 
 end Vive.Compiler

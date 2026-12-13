@@ -213,28 +213,33 @@ view-program = &quot;skip&quot; | &quot;load&quot;, NAT | &quot;store&quot;, NAT
 access = &quot;read&quot; | &quot;write&quot; ;
 </code></pre>
 <p>Write <code>x:word</code>, <code>%Vector.live</code> and <code>@txn:fresh</code> without spaces inside a token. <code>PUBSTATE</code>, <code>TXNSTATE</code> and <code>CUT-CAPABILITY</code> come from the <a href="#vc-010">selected protocol library</a>. Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the <a href="../Vive/Source/Signature.lean">signature parser</a> for the entry and exit forms.</p>
-<p>For a file-local abbreviation, list each suffix in <code>types Lane: Header Packet</code>
-or <code>calls lane: read write</code>. Each name binds one exact type, code family
-or procedure. The Core declaration uses the resolved name.
-<a href="../../surface/spec/SPEC.html#resolve-names-and-bind-foreign-procedures">Surface selections</a></p>
 <p>Protocol states occupy a separate position in the header. <code>@txn:fresh</code> and <code>@pub:root</code> denote their respective states even in a module importing types named <code>fresh</code> and <code>root</code>. Value slots can use the imported types. <a href="../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean">Nominal substitution</a></p>
 <h3 id="importing-files-modules-and-procedures">Importing files, modules and procedures</h3>
 <p>Write <code>import util.steps</code> to bind a module or <code>import "dir/steps.vive"</code>
 to bind a file. Both make public members available under <code>steps</code>.
-A quoted path is relative to the importing file and uses JSON escapes.
+A quoted path is relative to the importing file and uses text literal
+escapes. For example, <code>import "caf\u{e9}.vive" as cafe</code> selects
+<code>café.vive</code>. The <a href="../../proofs/lean/ViveProofs/Grammar/Literals/Strings.lean">path decoding proof</a>
+equates the decoded path to the sequence of scalars of that text literal.
 The module name resolves in the package or under the standalone module
 root. An explicit <code>module util.steps</code> declaration must agree with a
 named import. <code>std</code> selects the installed library. A local file cannot
 silently replace a standard module.</p>
 <p>For example, <code>import low as l (Cell, read as get), high as h</code> selects
 the types <code>l.Cell</code>, <code>Cell</code> and <code>h.Cell</code> and the procedures <code>l.read</code>,
-<code>get</code> and <code>h.read</code> from their respective providers. <code>Cell</code> and
+<code>get</code> and <code>h.read</code> from their respective providers. A short name
+cannot replace a built-in numeric conversion such as <code>u8</code>. <code>Cell</code> and
 <code>l.Cell</code> denote the same type. Two qualifiers for one file preserve
 one identity. <code>pub import low (Cell as Row)</code> gives callers of this
 file access to <code>Row</code> with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
-Selection and re-export also apply to published templates. If a
+Use the same selection or re-export for a code family or table.
+For example, <code>import sensor (Field as Channel)</code> gives <code>Channel</code>
+the original member order and column values. Names used to define
+the columns resolve in <code>sensor</code> even when a caller has its own
+code family with the same name.</p>
+<p>Selection and re-export also apply to published templates. If a
 declaration family and input group share a name, both retain that
 name through each binding. Group inputs are typed in the defining
 file even when the caller uses a different name.
@@ -450,8 +455,9 @@ importer can call. Logical signatures retain the input modes and ordered results
 exits alongside the physical frame. <code>fn f(x:T):U</code> allocates one
 anonymous slot of type <code>U</code>, vacant on entry and live only on success.
 <code>fn f(x:T) -&gt; U</code> names a place <code>U</code> whose type comes from the
-enclosing defaults. Use <code>proc</code> to place a vacant output anywhere in the entry list or to
-select a named frame state. An imported call uses the declaring
+enclosing defaults. An inline expression follows <code>=&gt;</code> on the same line.
+An indented body starts on the next line without a marker. Use <code>proc</code>
+to place a vacant output among the inputs or select a named frame state. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -775,7 +781,7 @@ retains the cells and directory, and drop releases both.
 <code>first ≤ last &lt; word.max</code> before computing <code>last + 1 - first</code>.
 A failing check follows the caller’s refusal path before any later
 argument runs. The ordinary range and loan checks still precede entry.</p>
-<p>A live <code>buffer&lt;u8&gt;</code>, <code>ref&lt;buffer&lt;u8&gt;&gt;</code> or <code>slice&lt;u8&gt;</code> can lend its initialized extent as <code>bytes</code> for a call. Only the direct exclusive buffer can lend <code>mutbytes</code>. The actual can be the whole place or a window <code>data[first,count]</code>. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. <a href="../std/tests/byte_buffer/main.vive">Checked octet loans</a></p>
+<p>An array or buffer of <code>u8</code>, a reference to either, or a <code>slice&lt;u8&gt;</code> can lend its initialized octets as <code>bytes</code> for a call. A directly held exclusive array or buffer can lend <code>mutbytes</code>. The actual can be the whole place or a window <code>data[first,count]</code>. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. <a href="../std/tests/byte_buffer/main.vive">Checked octet loans</a></p>
 <p>A read-only <code>bytes</code> result may name a retained reference or <code>slice&lt;u8&gt;</code> as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way. A local byte window can also name a shared local reference initialized before it lends. Releasing an intermediate projection preserves the declared lender. Ending the named reference while the window remains live is an error.</p>
 <p>A shared reference to a <code>buffer&lt;u8&gt;</code> can also lend a <code>view&lt;u8&gt;</code>.
 The view covers initialized elements and keeps the buffer borrowed
@@ -852,8 +858,9 @@ callee. The temporary descriptor cannot anchor a result.
 <a href="../tests/integration/object_providers/provider.vive">Shared slice windows</a></p>
 <p>Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
-requires the actual array and cannot use a copy of a shared field. No
-result may name the temporary array view as its loan origin. On return
+requires the actual array and cannot use a copy of a shared field.
+A byte descriptor returned from an octet array keeps the lender live
+until its last use. A temporary typed array view cannot anchor a result. On return
 or refusal the array retains all completed edits, including a prefix
 written before a later bounds failure.
 <a href="../tests/integration/object_views/access.vive">Array call examples</a></p>
@@ -1168,8 +1175,10 @@ permissions. To request both for a C product, write
 <code>pub record Point repr C x y:word derive copy forget</code>.
 The checker verifies each requested permission on every field. Emitted
 Core text restores the published type name, the field defaults and any
-<code>derive zero</code> initializers. The defining file chooses an empty constructor name distinct from its authored
-procedures. Importers reuse that choice when they request <code>..0</code>.</p>
+<code>derive zero</code> initializers. A physical call such as <code>call ..0&lt;Counter&gt; out ?</code>
+resolves the type, including aliases and generic arguments, to its
+declared empty constructor. Without the grant the call is rejected.
+The checked worker is internal to the declaration.</p>
 <p>In a line-oriented storage product, consecutive field names may share the type on the last name. For example, <code>record Cursor repr C start count:word tag:u8 derive copy forget</code> declares two word fields followed by one byte. Each field keeps its position, layout and permissions. Each group reaches Core with a typed final field. Surface resolves an omitted type from <code>places: T</code> and expands a group such as <code>..Channels:u8</code> in collection order. All names must be distinct across the product.</p>
 <p>A child field can expose the names of selected members. In <code>bounds(start limit):Span</code>, both <code>start</code> and <code>limit</code> must be fields of <code>Span</code>, and neither may name another field or selection of the parent. A lone <code>*</code> in <code>bounds(*):Span</code> selects every directly stored field in declaration order. It excludes projections declared by <code>Span</code>, and the same uniqueness and visibility rules apply. Storage and construction use the single <code>bounds</code> field. A Surface access to <code>page.limit</code> resolves to the same checked path as <code>page.bounds.limit</code>.</p>
 <p>A leading <code>read</code> or <code>order</code> applies to every name in the group. For example, <code>read a b:word c:u8</code> marks only <code>a</code> and <code>b</code> as readable. Existing restrictions on origins and field types apply to each expanded field. At the start of a group, write a field named <code>read</code>, <code>order</code>, <code>repr</code>, <code>align</code>, <code>allocator</code>, <code>anchored</code>, <code>paired</code> or <code>vtable</code> with its type, as in <code>read:word</code>. After the first bare field name, those words name fields until the type ends the group. In <code>x read paired y:word</code>, all four names denote ordinary fields. The bare word <code>derive</code> always introduces permissions. Write <code>derive:word</code> for a field with that name. <a href="#vc-003">Variant payloads</a> share types within each case. Vtable members require a type for each argument.</p>
@@ -2041,7 +2050,8 @@ kernel short return, durability or general native refinement.</p>
 <p>A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read <a href="#package-contracts">package contracts</a> to pin a public promise and <a href="#declaration-queries">declaration queries</a> to inspect the resolved slots, origins and requirements.</p>
 <h4 id="package-contracts">Package contracts</h4>
 <p>Name a local manifest module directly. Name a dependency by its manifest
-key and append the module name for a named unit. An import can select
+key and append the module name for a named unit. Multiple keys for
+one provider preserve its declaration identities. An import can select
 only public members of that provider. Two imports that bind different
 providers to the same qualifier in one file MUST be rejected. Re-exported
 types preserve the defining provider’s public inherent methods. A packed
@@ -2073,9 +2083,9 @@ call is ambiguous.</p>
 <p>An opaque host declaration has no packable or projectable source representation, even in its defining file. <code>pack</code>, <code>unpack</code> and <code>ref.field</code> reject it. Only a host grant naming its exact canonical declaring module may attach its nominal Rust binding; importing the declaration does not grant authority to rebind it.</p>
 <h4 id="interfaces-and-dynamic-dispatch">Interfaces and dynamic dispatch</h4>
 <p>An interface declares methods and associated types. The first input is <code>Self</code> or <code>ref&lt;Self&gt;</code>. An implementation supplies each member exactly once. The receiver's defining module owns its implementation. For a primitive receiver the interface's module owns it. A receiver fixes one tuple of associated types in declaration order. Target and method agree on substituted types, by-value copying, both exit masks and loan origins. The target cannot upgrade read access to edit. Specialization discharges the selected static requirements. A concrete receiver determines associated output types even when no input carries them.</p>
-<p>A generic implementation such as <code>impl&lt;T&gt; Read for Cell&lt;T&gt;</code> applies its receiver constructor to all implementation parameters in order. Associated types may depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations cannot overlap. Sibling methods must agree on the receiver and associated-type domain after alias resolution. An interface query reports ordered members and method families.</p>
-<p>A dynamic declaration that lists implementations is a nominal variant with a closed set of alternatives. Each satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. <a href="../std/accumulate.md">Interface and dispatch examples</a></p>
-<p>An open declaration such as <code>pub dynamic Decoder = Decode&lt;word&gt;;</code> fixes the associated types and omits the alternatives. Each method has a shared <code>ref&lt;Self&gt;</code> receiver. A <code>ref&lt;Decoder&gt;</code> borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as <code>openMethods</code> by the declaration query. Vive cannot own or construct this descriptor. Borrowed inputs follow the scoped C ABI. Besides <code>edit b:mutbytes</code>, a method may
+<p>A generic implementation such as <code>impl&lt;T&gt; Read&lt;T&gt; for Cell&lt;T&gt;</code> applies its receiver constructor to all implementation parameters in order. Associated types may depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations cannot overlap. Sibling methods must agree on the receiver and associated-type domain after alias resolution. An interface query reports ordered members and method families.</p>
+<p>A bodyless implementation such as <code>impl Read&lt;word&gt; for Choice</code> delegates to the declared cases of a nominal variant. Each case must carry one payload that satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. <a href="../std/accumulate.md">Interface and dispatch examples</a></p>
+<p>An open declaration such as <code>pub dynamic Decoder = Decode&lt;word&gt;</code> fixes the associated types for a host-selected implementation. Each method has a shared <code>ref&lt;Self&gt;</code> receiver. A <code>ref&lt;Decoder&gt;</code> borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as <code>openMethods</code> by the declaration query. Vive cannot own or construct this descriptor. Borrowed inputs follow the scoped C ABI. Besides <code>edit b:mutbytes</code>, a method may
 declare <code>edit value:T</code> for a <code>repr C</code> product or <code>edit rows:mutview&lt;T&gt;</code>
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -2552,7 +2562,8 @@ arithmetic remain trusted. Allocation provenance, lifetime and
 suitable storage remain the caller's responsibility.
 <a href="../bench/read-span/README.md#public-word-span-entries">Word-span host fixture</a></p>
 <h5 id="returning-a-c-struct">Returning a C struct</h5>
-<p>Select <code>--value-root SYMBOL</code> in the current source group to return
+<p>Select <code>--value-root SYMBOL</code> in the current source group, or include
+the symbol in the package's <code>native.value_roots</code>, to return
 <code>struct SYMBOL_result</code> by value. The first member is <code>bool ok</code>. An entry
 with a refusal payload also has <code>bool refused</code>. Next come success results
 in order, then refusal results that do not reuse those slots. A word
@@ -2560,7 +2571,9 @@ or boolean result uses <code>uint64_t</code>. Other admitted value types use the
 generated C representations. The member name is <code>out_NAME</code> for a source name
 matching <code>[A-Za-z_][A-Za-z0-9_]*</code>, or <code>outN</code> using the zero-based position
 of its first occurrence in the success list followed by the refusal list.
-Both exits use the same member for a shared slot.</p>
+Both exits use the same member for a shared slot. When an implementation
+renames a slot, use the public declaration's name for the struct member
+and for an edit reported by the positional CLI.</p>
 <p>Success sets <code>ok</code>. Ordinary refusal with a payload sets <code>refused</code>.
 Each publishes the fields live on that exit and zeros the rest. A fault,
 entry failure or refusal without a payload returns a zero-initialized struct.
@@ -2860,6 +2873,10 @@ declaration order. The Rust return type depends on the two ordered lists.</p>
 when its slot is live on refusal. Internal calls, including checked recursion
 and byte windows, follow the declared exits. A fresh result cannot contain
 a call-scoped reference.</p>
+<p>An out-of-domain integer argument can prevent entry. When the worker
+declares refusal results or requires floating-point admission,
+<code>evaluate</code> panics on entry rejection. Otherwise it gives <code>None</code>.
+No worker edits or payload are available in either case.</p>
 <p><code>bind-rust</code> rejects an entry whose worker requires scheduler banks or
 can fault. It also rejects a native layout with a provider allocator or a
 reachable leaf that requires host authority. This includes external and
@@ -3835,7 +3852,10 @@ forms with their own contracts.</p>
   argument. On refusal the loan closes and earlier writes stay visible.
   The <a href="../../surface/spec/examples/byte-walk.vive">serial walker</a> has a
   <a href="../../proofs/lean/checks/TraversalCalls.lean">Reference proof client</a>.
-  It checks the requested count, original index and one-byte loan.</li>
+  It checks the requested count, original index and one-byte loan.
+  A collection loop over selected windows opens each descriptor once
+  in input order. Each descriptor retains its parent, and the loop
+  indexes from the start of the selected window.</li>
 <li>A <a href="#packed-byte-maps">packed-byte map</a> can visit the source elements
   in reverse order while filling the destination from the start. Each
   element uses the byte order declared by its layout. Preflight and
@@ -3928,7 +3948,7 @@ valid. Its failure must lead back to the corresponding checked execution.</p>
 <p>A table row also accepts the single token <code>be"..."</code> (<code>BE-QUOTED-BYTES</code>). Core decodes its contents as a <a href="#quoted-byte-arguments"><code>b"..."</code> byte literal</a>. The decoded bytes MUST fill the declared width exactly. The first byte occupies the most significant eight bits, independent of the target's byte order. For example, <code>be"(c) "</code> in a <code>u32</code> table denotes <code>0x28632920</code>. The trailing space supplies the low byte. This spelling is local to table rows. <a href="../bench/tabulate/literals.py">Checked table examples</a></p>
 <p>The optional header clause <code>offsets index index-width</code> declares a second table with the same visibility. Its first value is zero. Each subsequent entry is the number of elements through the end of the corresponding data row. A quoted byte sequence in a u8 table contributes its decoded length. An empty string can delimit an empty fragment. Blank and comment-only lines contribute no row. Both tables obey ordinary entry-count and width checks. For example, rows <code>"é"</code> and <code>7 8</code> produce endpoints <code>0 2 4</code>.</p>
 <p>The declaration defines a nongeneric, in-place word procedure. <code>call name index else outside</code> replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as <code>table.lookup</code>.</p>
-<p>A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.</p>
+<p>A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.</p>
 <h4 id="computed-tables">Computed tables</h4>
 <p>A procedure can request precomputed results with
 <code>tabulate width count</code> before its first instruction or label. The width is one of

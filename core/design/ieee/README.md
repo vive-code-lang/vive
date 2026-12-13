@@ -5,9 +5,13 @@ Use `f32` or `f64` for values in a Core procedure, record, resource or generic c
 Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
 ```text
-fn scale x:f32 -> y:f32 = x * 0.98
+fn scale(x:f32):f32 => x * 0.98
 ambient fn adjust = f64.native_expr x0 * 2 + 9.6
 ```
+
+Use `ambient fn` to give an operation a callable name. Arithmetic
+expressions can use implicit ambient workers. Their generated names are
+absent from source lookup, even in the declaring file.
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.
 

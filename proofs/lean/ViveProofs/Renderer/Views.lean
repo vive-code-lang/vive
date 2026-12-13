@@ -12,15 +12,11 @@ import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
-import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
 import ViveProofs.Renderer.Views.Region.Linked
 import ViveProofs.Renderer.Views.Region.Ordered.Semantics
 import ViveProofs.Renderer.Views.Region.Ordered.Directives
-import ViveProofs.Renderer.Views.Services.UTF8
-import ViveProofs.Renderer.Views.Services.Edits
-import ViveProofs.Renderer.Views.Services.Comparison
-import ViveProofs.Renderer.Views.Services.RoundTrip
+import ViveProofs.Renderer.Views.ABI.Profile
 
 /-! # Byte views in emitted C
 
@@ -140,15 +136,6 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     Each completed worker returns the exact shared
     heap and public slots. An empty view can carry a null pointer.
 
-    The [standard byte edits](Views/Services/Edits.lean) prove
-    that fill and reverse return the supplied length, including
-    zero, and specify the entire memory at worker return. A fill
-    value above 255 is rejected before any write. The
-    [comparison services](Views/Services/Comparison.lean) give the
-    unsigned lexicographic and equality results for two read-only
-    views of the incoming memory. In each case `Delivered`
-    includes the subsequent public output publication.
-
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
     graph and the parsed C worker. The optimizer can change its
@@ -159,8 +146,8 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     export and recover decisions of nested speed directives from
     the actual macro environment. The byte-order alternatives and
     function attributes retain their original control groups.
-    `Document.Call.configured_iff` relates the selected definition
-    to the same lexical source. Pass `profile := some false` for
+    `ABI.configured_source_iff` relates the selected profile
+    to the original Reference graph. Pass `profile := some false` for
     size optimization or disabled optimization, and `some true`
     for speed optimization. A [counted loop](Views/Counted/Machine.lean)
     keeps the original statement labels, lap count and cached
@@ -243,20 +230,7 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     observations, accounting for publication into each word result
     object or into a returned structure. A refusal retains the
     worker's final byte heap and the caller's old word results.
-    [The source-file theorem](Views/Document.lean) connects this ABI
-    to the lexical interpreter, including the original operand order,
-    result packet and final bytes. `Document.Call.continues_iff`
-    relates an invocation with no finite result to continued execution
-    for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
     mutable-byte library for arbitrary admitted inputs.
-    [UTF-8 validation](Views/Services/UTF8.lean) returns the length
-    of the longest complete Unicode scalar prefix and identifies the
-    first malformed or truncated encoding in the original C view.
-    [Field codecs](Views/Services/RoundTrip.lean) prove both
-    round trips through consecutive public function calls on the
-    resulting host heap, even across different publication modes.
-    The [replay](../../checks/ViewServices.lean) obtains the reader and
-    writer certificates for std.be and both profiles of std.le
-    in both publication modes. -/
+-/

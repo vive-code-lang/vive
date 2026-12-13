@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Header
+import ViveProofs.Text.Split
 
 namespace ViveProofs.Codes
 
@@ -21,10 +22,67 @@ private theorem no_colon (h : Name s) : s.contains ':' = false := by
   | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
 
 theorem unjoined (h : Name s) : Codes.qualified? s = none := by
-  simp [Codes.qualified?,no_colon h,guard]
+  simp [Codes.qualified?,Codes.parts?,no_colon h,guard]
 
 theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s codes = none := by
-  simp [CodeLabel.joined?,no_colon h,guard]
+  have empty : Codes.parts? s = none := by simp [Codes.parts?,no_colon h,guard]
+  rw [CodeLabel.joined?,empty]; rfl
+
+def FamilyName (s : String) :=
+  ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x
+
+theorem familyName_iff (s : String) : Codes.familyName s ↔ FamilyName s := by
+  simp only [FamilyName,←Text.splitOn_iff,exists_eq_left']
+  change Codes.familyName s ↔ ∀ x ∈ s.splitOn ".", Name x
+  unfold Codes.familyName
+  split
+  · simp only [List.all_eq_true,name_iff]
+  · rename_i h
+    have one : s.splitOn "." = [s] := (Text.splitOn_one s '.').mpr ⟨rfl,mt (Text.contains_iff ..).mpr h⟩
+    simp [one,name_iff]
+
+theorem FamilyName.simple (h : Name s) : FamilyName s := by
+  have plain : '.' ∉ s.toList := h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  exact ⟨[s],.last plain,by simpa⟩
+
+private theorem excludes (xs : Text.Delimited '.' cs parts) (valid : ∀ x ∈ parts, Name x)
+    (no : ¬Grammar.Lexical.Subsequent c false) (dot : c ≠ '.') : c ∉ cs := by
+  induction xs with
+  | last _ => exact (valid _ (List.mem_cons_self ..)).excludes no
+  | more _ _ ih =>
+    have first := (valid _ (List.mem_cons_self ..)).excludes no
+    have rest := ih (fun n m => valid n (List.mem_cons_of_mem _ m))
+    simpa [dot] using And.intro first rest
+
+theorem FamilyName.excludes (h : FamilyName s)
+    (no : ¬Grammar.Lexical.Subsequent c false) (dot : c ≠ '.') : c ∉ s.toList := by
+  obtain ⟨_,xs,valid⟩ := h
+  exact ViveProofs.Codes.excludes xs valid no dot
+
+theorem FamilyName.plain (h : FamilyName s) : ':' ∉ s.toList :=
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+
+theorem FamilyName.unquoted (h : FamilyName s) : '"' ∉ s.toList :=
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+
+theorem FamilyName.line (h : FamilyName s) : '\n' ∉ s.toList :=
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+
+theorem FamilyName.first (h : FamilyName s) :
+    ∃ c cs, s.toList = c::cs ∧ Grammar.Lexical.Initial c := by
+  obtain ⟨_,xs,valid⟩ := h
+  generalize s.toList = cs at *
+  cases xs with
+  | last _ =>
+    have n := valid _ (List.mem_cons_self ..)
+    cases cs with
+    | nil => contradiction
+    | cons c cs => exact ⟨c,cs,rfl,n.1⟩
+  | @more left right _ _ _ =>
+    have n := valid _ (List.mem_cons_self ..)
+    cases left with
+    | nil => contradiction
+    | cons c cs => exact ⟨c,cs ++ '.'::right,rfl,n.1⟩
 
 private def aux (s : String) (b i : Nat) (acc : List String) := s.splitOnAux "::" ⟨b⟩ ⟨i⟩ 0 acc
 
@@ -76,10 +134,13 @@ theorem split (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList
   rw [end_ last right]
   rfl
 
-theorem joined {family member : String} (a : Name family) (b : Name member) : Codes.qualified? (family ++ "::" ++ member) = some (family,member) := by
+theorem parts {family member : String} (a : FamilyName family) (b : ':' ∉ member.toList) :
+    Codes.parts? (family ++ "::" ++ member) = some (family,member) := by
   have colon : (family ++ "::" ++ member).contains ':' := (Text.contains_iff ..).mpr (by simp)
-  have f := (name_iff _).mpr a
-  have m := (name_iff _).mpr b
-  simp [Codes.qualified?,colon,split _ _ (plain a) (plain b),f,m,guard]
+  simp [Codes.parts?,colon,split _ _ a.plain b,(familyName_iff _).mpr a,guard]
+
+theorem joined {family member : String} (a : Name family) (b : Name member) :
+    Codes.qualified? (family ++ "::" ++ member) = some (family,member) := by
+  simp [Codes.qualified?,parts (.simple a) (plain b),(name_iff _).mpr b]
 
 end ViveProofs.Codes

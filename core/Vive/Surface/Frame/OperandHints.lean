@@ -107,7 +107,12 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
     (expand : List (String × String) → List (String × Int) → m (List α)) :
     m (String × List (α × String)) := do
   let fields ← liftM <| c.shape.fields c.spelling c.tag
-  let values ← expand fields c.shape.constructorDefaults
+  let defaults := c.shape.constructorDefaults
+  let defaults := match c.tag with
+    | none => defaults
+    | some tag => defaults.filterMap fun (k,n) =>
+      (k.dropPrefix? (tag ++ ".")).map fun field => (field.toString,n)
+  let values ← expand fields defaults
   unless values.length == fields.length do
     liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
   let (ty,args) ← if c.needsInference then do

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Members
+import ViveProofs.Parser.Path
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Wire.Decimal
 
@@ -10,19 +11,21 @@ open Vive.Core.Result (bind_ok)
 
 def NameOf (ts : Array Token) (family : Token) (start : Nat) :=
   ts[0]?.any (·.text == "nameof") ∧ ts[1]?.any (·.text == "(") ∧ ts.back?.any (·.text == ")") ∧
-  ts[2]? = some family ∧ Vive.Identifier.valid family.text ∧
-  if ts[3]?.any (·.text == ",") then start = 4 else ¬Frame.Template.adjacent ts 2 ∧ start = 3
+  ∃ c : Cursor, Path {path := "",tokens := ts,pos := 2} family c ∧
+    if ts[c.pos]?.any (·.text == ",") then start = c.pos + 1 else ¬Frame.Template.adjacent ts (c.pos-1) ∧ start = c.pos
 
 theorem nameOf_iff : nameOf? ts = some (family,start) ↔ NameOf ts family start := by
   unfold nameOf? NameOf
-  by_cases comma : ts[3]?.any (·.text == ",") <;>
-    simp [comma,guard,bind,Option.bind_eq_some,and_assoc] <;> intro _ _ _
-  · constructor
-    · rintro ⟨_,x,h,rfl,rfl⟩; exact ⟨x,h,rfl⟩
-    · rintro ⟨x,h,rfl⟩; exact ⟨_,x,h,rfl,rfl⟩
-  · constructor
-    · rintro ⟨_,x,h,gap,rfl,rfl⟩; exact ⟨x,h,gap,rfl⟩
-    · rintro ⟨x,h,gap,rfl⟩; exact ⟨_,x,h,gap,rfl,rfl⟩
+  simp [guard,bind,Option.bind_eq_some,and_assoc,←reference_iff,←finish_iff]
+  intro _ _ _
+  cases Pass.finish reference {path := "",tokens := ts,pos := 2} with
+  | error => simp [Except.toOption]
+  | ok p =>
+    obtain ⟨n,c⟩ := p
+    simp only [Except.toOption,Option.some.injEq,Except.ok.injEq,Prod.mk.injEq,and_assoc,exists_and_left,exists_eq_left']
+    cases comma : ts[c.pos]?.any (·.text == ",") <;> simp [comma]
+    · rw [and_left_comm,eq_comm (a:=c.pos)]
+    · intro _; exact eq_comm
 
 private theorem first (xs : List (String × Nat)) (n : Nat) :
     (xs.foldr (fun row names => names.insert row.2 row.1) ({} : Std.HashMap Nat String))[n]? =

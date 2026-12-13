@@ -47,7 +47,5 @@ def grammar (input : Coverage.FileInput) : IO Value := do
     let some source := files.sourceTexts.lookup input.root
       | throw (IO.userError s!"missing source at {input.root}")
     return sentence input catalog ebnf source
-  | .client catalog =>
-    return sentence input catalog ebnf (← IO.FS.readFile input.root)
-  | _ => throw (IO.userError "expected source files or a client catalog")
+  | _ => throw (IO.userError "expected a file source")
 end Census

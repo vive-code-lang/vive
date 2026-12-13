@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.IntegerConstant
 
@@ -46,14 +47,16 @@ def families (ts : Array Token) (names : Std.HashSet String) (resolve : String �
     let name := ts[i].text
     if let some ref := Codes.codeAt? name ts i then
       names := names.insert (resolve ref.family)
-    else if ts[i+1]?.any (·.text == ".") then names := names.insert (resolve name)
+    else if ts[i+1]?.any (·.text == ".") then
+      if let .ok (path,_) := Pass.finish reference {path := "",tokens := ts,pos := i} then
+        if path.text.endsWith ".len" then names := names.insert (resolve (path.text.dropRight 4))
   return names
 
 def fold (length? : String → Option Nat) : Expr → Option Int
   | .literal _ n => some n
-  | .field (.name n) f => do
+  | .field base f => do
     guard (f.text == "len")
-    return ← length? n.text
+    return ← length? (← catalogName? base).text
   | .binary op lhs rhs => do
     guard (["+", "-", "*", "/", "%"].contains op.text)
     (IntegerConstant.evaluate "" op (← fold length? lhs) (← fold length? rhs) false).toOption

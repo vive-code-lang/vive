@@ -1018,7 +1018,7 @@
         "VC-012",
         "VC-014"
       ],
-      "diagnostic": "duplicate layout tag 'little'"
+      "diagnostic": "duplicate procedure 'copy_little'"
     },
     {
       "id": "storage-borrowed-division",

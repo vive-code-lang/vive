@@ -24,10 +24,11 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
-  · rename_i colon
-    obtain ⟨family,second,member,_,rfl⟩ := h
+  · obtain ⟨family,_,_,fields,colon,second,member,_,rfl⟩ := h
     have suffix := (Syntax.literal colon).seq ((Syntax.literal second).seq (name valid member))
-    have label := (name valid family).seq (suffix.grant (valid.cells "relative-code" _ (by simp [values])))
+    have path := (name valid family).seq (fields.grammar src.plain.advance)
+    have book := path.grant (valid.cells "catalog-name" symbol (by simp [values]))
+    have label := book.seq (suffix.grant (valid.cells "relative-code" _ (by simp [values])))
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
     exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right
   · obtain ⟨id | n,_,rfl⟩ := h

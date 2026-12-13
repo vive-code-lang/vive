@@ -9,7 +9,7 @@ regions and acquires no owned allocations. -/
 namespace ViveProofs.ABI.Mapped.Host
 open Vive.Core Reference
 open ViveProofs.HostEntry (Initial Reported resultValues)
-open Vive.Compiler.Correspondence.Lexical (Packet)
+open ViveProofs.ABI.Tuple (Packet)
 
 open Vive.Compiler.Rendered.Host (fields InOrder)
 

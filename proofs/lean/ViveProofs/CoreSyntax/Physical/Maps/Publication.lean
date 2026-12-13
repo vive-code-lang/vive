@@ -1,43 +1,41 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Physical.Maps.Expansion
+import ViveProofs.CoreSyntax.Physical.Maps.Header
 import ViveProofs.CoreSyntax.Linked.Source
 
-/-! Each map header produces the worker for every selected layout
-    assignment at typed declaration admission. -/
+/-! A concrete map produces one procedure at declaration admission. -/
 namespace ViveProofs.CoreSyntax.Physical.Maps
-open Vive.Core (MapSpec LayoutSet Proc Line)
-open Vive.Core.Syntax (MapHeader RawProc)
+open Vive.Core (Proc)
 open Vive.Frontend (locatedLine Inputs)
-open Vive.Source (Declaration)
 
 def start (hidden : Bool) (args : List String) := if hidden then "private"::"map"::args else "map"::args
 
 theorem classified (head : d.header.words = start hidden args) :
-    Inputs.classify path d = .ok (.proc (RawProc.pendingMap (locatedLine path d.header) hidden args)) := by
+    Inputs.classify path d = .ok item ↔ ∃ h s, HeaderForm args h ∧ Resolved h hidden s ∧
+      item = .proc (worker (locatedLine path d.header) hidden d.sourceName? h s) := by
   have same : (locatedLine path d.header).words = d.header.words := rfl
-  cases hidden <;> simp [Inputs.classify,Inputs.worker,Inputs.nominalHead,Declaration.words,head,same,start,pure,Except.pure,bind,Except.bind]
+  cases hidden <;>
+    simp [Inputs.classify,Inputs.worker,Inputs.nominalHead,Vive.Source.Declaration.words,
+      Vive.Source.Declaration.isPrivate,head,same,start,pure_bind,Header.bind_iff,mapping_iff,
+      pure,Except.pure,exists_and_left] <;> simp only [eq_comm] <;> constructor
+  all_goals first
+  | rintro ⟨_,⟨hd,form,s,resolved,rfl⟩,eq⟩; exact ⟨hd,form,s,resolved,eq⟩
+  | rintro ⟨hd,form,s,resolved,eq⟩; exact ⟨_,⟨hd,form,s,resolved,rfl⟩,eq⟩
 
-def spec (h : MapHeader) (hidden : Bool) (x : Instance) : MapSpec := {
-  input := x.2.1, separateOutput := x.2.2, mapper := h.mapper, capture := h.capture, reverseInput := h.reverseInput,
-  spawn? := Vive.Source.spawnPermission hidden h.spawn?}
-
-def made (h : MapHeader) (path loc : String) (hidden : Bool) (x : Instance) :=
-  (spec h hidden x).declaration x.1 path loc hidden
-
-def Published (sets : List LayoutSet) (path : String) (location : String) (hidden : Bool) (args : List String) (procs : List Proc) :=
-  ∃ h vs, HeaderForm args h ∧ Instances sets h.name h.src h.dst vs ∧
-    ∀ x ∈ vs, made h path location hidden x ∈ procs
+def Published (file loc : String) (hidden : Bool) (source : Option String) (args : List String) (ps : List Proc) :=
+  ∃ h s, HeaderForm args h ∧ Resolved h hidden s ∧
+    {(s.declaration h.name file loc hidden) with sourceName := source.getD h.name} ∈ ps
 
 theorem emitted (h : Linked.Plan ms files scope out) (unit : m ∈ ms) (decl : d ∈ m.declarations.toList)
     (head : d.header.words = start hidden args) :
-    Published scope.sets (m.file.getD "") (locatedLine (m.file.getD "") d.header).location hidden args out.program.procs := by
-  obtain ⟨file,rs,scanned,expanded,workers⟩ := h.each unit decl (classified head)
-  obtain ⟨request,vs,form,parsed,rfl⟩ := expand_iff.mp (Linked.problem_iff.mp expanded)
-  refine ⟨request,vs,form,parsed,?_⟩
-  intro x included
-  obtain ⟨p,here,read⟩ := workers _ (List.mem_map.mpr ⟨x,included,rfl⟩)
-  change Except.ok (made request file.path (locatedLine (m.file.getD "") d.header).location hidden x) = Except.ok p at read
-  rw [(Linked.inventory scanned).1] at read
-  rwa [Except.ok.inj read]
+    Published (m.file.getD "") (locatedLine (m.file.getD "") d.header).location hidden d.sourceName? args out.program.procs := by
+  obtain ⟨f,read⟩ := (Linked.mapped _ _ h.sources).1 _ unit
+  obtain ⟨_,hit⟩ := Linked.classified read decl
+  rw [(Linked.inventory read).1] at hit
+  obtain ⟨hd,s,form,spec,rfl⟩ := (classified head).mp hit
+  obtain ⟨file,scanned,p,here,issued⟩ := h.each unit decl hit
+  change Except.ok {(s.declaration hd.name file.path (locatedLine (m.file.getD "") d.header).location hidden) with
+    sourceName := d.sourceName?.getD hd.name} = Except.ok p at issued
+  rw [(Linked.inventory scanned).1] at issued
+  exact ⟨hd,s,form,spec,Except.ok.inj issued ▸ here⟩
 
 end ViveProofs.CoreSyntax.Physical.Maps

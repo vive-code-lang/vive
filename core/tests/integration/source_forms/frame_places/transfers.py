@@ -7,13 +7,13 @@ from caller import BIN, CASES, SOURCE, check_framed, run, run_cases
 
 def imported_split(work):
     bridge = work/'bridge.vive'
-    bridge.write_text("""import frame_places.vive
+    bridge.write_text("""import frame_places (split)
 places: word
 pub fn select_pair(val x) -> low high ! low
-  low high = split(x)?
+  invoke split(x, low, high)?
 """)
     frame = work/'consumer.vive'
-    frame.write_text("""import bridge.vive
+    frame.write_text("""import bridge (select_pair)
 pub fn consume(x:word):word
   if try invoke select_pair(x, low, high)
     return high -% low
@@ -21,14 +21,14 @@ pub fn consume(x:word):word
     return low
 """)
     inline = work/'inline.vive'
-    inline.write_text("""import consumer.vive
+    inline.write_text("""import consumer (consume)
 pub proc observe in val x:word out?:word ok = out err =
   call consume x out ?
   return ok
 end
 """)
     value = work/'value.vive'
-    value.write_text("""import inline.vive
+    value.write_text("""import inline (observe)
 pub fn apply(x:word):word
   invoke observe(x, out)?
   return out
@@ -46,8 +46,8 @@ def transfers(work):
     frame = work / SOURCE.name
     frame.write_text(SOURCE.read_text())
     caller = work / 'client.vive'
-    caller.write_text('import frame_places.vive\n'
-                      'proc client in val x:word out?:word ok = out err =\n'
+    caller.write_text('import frame_places (tagged)\n'
+                      'pub proc client in val x:word out?:word ok = out err =\n'
                       '  call tagged x out ?\n  return ok\nend\n')
     run_cases(frame, rotate=[(1, 2), (1 << 63, 1)], swapped=[(3, 7), (25, 2**64 - 15)],
               rebound=[(0, 0), (3, 6)], staged=[(9, 12 << 8 | 9), (256, 11 << 8 | 12)],
@@ -61,8 +61,8 @@ def transfers(work):
     rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
     assert rejected.returncode == 1 and "duplicate return destination 'high'" in rejected.stderr, rejected
     # Consuming an affine input on both paths invalidates a later release.
-    frame.write_text(SOURCE.read_text().replace('ref.local(key, item);',
-                                                 'drop(box);\n  ref.local(key, item);'))
+    frame.write_text(SOURCE.read_text().replace('ref.local(key, item)',
+                                                 'drop(box)\n  ref.local(key, item)'))
     rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
     assert rejected.returncode == 1 and 'box' in rejected.stderr, rejected
 

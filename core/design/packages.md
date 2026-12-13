@@ -449,7 +449,11 @@ sources = ["rows.vive"]
 ```
 
 Run `vive signature schema.vpkg` or pass the source package directory
-to list its public templates. The consumer checks the expanded operations
+to list its public templates. For a re-exported signature, the query uses
+the publishing module’s names for input types. For example, after
+`pub import rows (StoreCell as Inventory, Update)`, the signature of
+`Update` shows `Inventory` as the type of a `StoreCell` input.
+The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
 retains its defining file’s bindings for nested invocations. A private
@@ -720,9 +724,9 @@ fn is_blue(tag:word) -> yes:word
     _ => fail
 ```
 
-In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
+In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Publish a family with `pub codes`. After `import palette as p`, use `p.Color::Blue`. Select `Color` explicitly to use its short name. Two files can publish different families called `Color` under distinct qualifiers. C macro names must be unique across the linked sources.
 
-Use `array<u32,Color.len>` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `array<u32,Color::Blue>` is exactly `array<u32,2>`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
+Use `u32[Color.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
 
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 
@@ -3938,7 +3942,10 @@ A re-export appears under the name callers import. Its procedure facts
 include the defining owner and name in `definition`. A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
-it. To inspect the portable and native CRC32 selections, run
+it. Numeric lookup tables report the stored width and values in `cells`.
+When a table publishes offsets, moving a value between rows can change
+the offsets without changing the sequence of values.
+To inspect the portable and native CRC32 selections, run
 `python3 scripts/std_contract.py crc32 native.crc32`.
 
 For an exclusive-slice procedure, effect and permission positions count
@@ -3975,7 +3982,17 @@ Omitted fields retain inferred behavior. The editor and compiler enforce the sam
 
 ## What a library publishes
 
-`interface` reports the public call contracts, logical modules where present and optional optimization information. `pack` writes a `.vpkg` for another Vive package.
+`interface` lists the root package's public modules. Each module maps the
+names callers can import to the symbols used in `contracts` and
+`optimization`. A re-export retains its defining symbol. An exported
+type brings its inherent methods, even if the package publishes the
+type under a new name. The `.vpkg` written by `pack` also retains private
+definitions needed to link workers and expand templates.
+
+A method's `bindings` entry combines the implementations available through
+the package. Each receiver's `bounds` uses the public method's type parameters.
+For example, `[["order", "T"]]` requires an ordering for `T` even if the
+implementation calls that parameter `U`.
 
 ```sh
 wire=core/tests/integration/packages/wire
@@ -4307,8 +4324,10 @@ If a callee cannot be resolved from these declarations, the driver
 can retry with more dependencies.
 The [source reader](../../proofs/lean/ViveProofs/Surface/Files.lean)
 can translate groups of files concurrently and collects them in declaration
-order. It reports the same first error as a sequential reader. Large frames
-can also be checked in parallel.
+order. It reports the same first error as a sequential reader. The
+[package loader proof](../../proofs/lean/ViveProofs/Packages/Loader/Checked.lean)
+traces each admitted module to the path and text that reader translated.
+Large frames can also be checked in parallel.
 
 In the saved inputs, a source line with no attributes needs only its words.
 A slot with no other attributes needs only its name, type and live bit.

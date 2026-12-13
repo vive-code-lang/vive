@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Linked.Inventory
 import ViveProofs.CoreSyntax.Layouts.Declaration
 import ViveProofs.CoreSyntax.Types.Expression
 
-/-! Four inventory components collect a single physical header for
+/-! Three inventory components collect a single physical header for
     each declaration with the designated first word. -/
 namespace ViveProofs.CoreSyntax.Linked
 open Vive.Core (Line)
@@ -13,22 +13,26 @@ open Vive.Frontend.Inputs (Item classify importItem)
 open Header (bind_iff)
 
 inductive RowKind where
-  | alias | layout | fields | binding
+  | alias | fields | binding
 
 namespace RowKind
 
-def word : RowKind → String
-  | .alias => "type" | .layout => "layouts" | .fields => "bytefields" | .binding => "bind"
+def Accepts : RowKind → Option String → Prop
+  | .alias, w => w = some "type" ∨ w = some "domain"
+  | .fields,w => w = some "bytefields"
+  | .binding,w => w = some "bind"
+
+instance : Decidable (Accepts k w) := by cases k <;> unfold Accepts <;> infer_instance
 
 def item : RowKind → Line → Item
-  | .alias => .alias | .layout => .layout | .fields => .byteFields | .binding => .binding
+  | .alias => .alias | .fields => .byteFields | .binding => .binding
 
 def stored (k : RowKind) (file : Inputs) : List Line :=
   (match k with
-   | .alias => file.aliases | .layout => file.layouts | .fields => file.byteFields | .binding => file.bindings).toList
+   | .alias => file.aliases | .fields => file.byteFields | .binding => file.bindings).toList
 
 private def extract : RowKind → Item → Option Line
-  | .alias,.alias ln | .layout,.layout ln | .fields,.byteFields ln | .binding,.binding ln => some ln
+  | .alias,.alias ln | .fields,.byteFields ln | .binding,.binding ln => some ln
   | _,_ => none
 
 private def projection (k : RowKind) : Projection Line where
@@ -38,7 +42,7 @@ private def projection (k : RowKind) : Projection Line where
   append_ d started i := by cases k <;> cases i <;> simp [Inputs.append,stored,extract]
 
 def original (k : RowKind) (path : String) (d : Declaration) : Option Line :=
-  if d.header.words.head? = some k.word then some (locatedLine path d.header) else none
+  if k.Accepts d.header.words.head? then some (locatedLine path d.header) else none
 
 def lines (k : RowKind) (m : Module) := m.declarations.toList.filterMap (k.original (m.file.getD ""))
 
@@ -48,13 +52,17 @@ private theorem other (k : RowKind) (h : importItem loc dep = .ok (k.item ln)) :
   · split at h <;> cases k <;> cases h
   · cases k <;> cases h
 
-private theorem classify_row {d : Declaration} (k : RowKind) (hdr : d.header.words = k.word :: rest) :
+private theorem classify_row {d : Declaration} (k : RowKind) (tag : k.Accepts d.header.words.head?) :
     classify path d = .ok (k.item (locatedLine path d.header)) := by
-  have words : (locatedLine path d.header).words = k.word :: rest := hdr
-  cases k <;> simp [classify,Declaration.words,hdr,words,word,item] <;> rfl
+  have words : (locatedLine path d.header).words = d.header.words := rfl
+  cases k <;> simp only [Accepts] at tag
+  case' alias => rcases tag with tag | tag
+  all_goals
+    obtain ⟨_,hdr⟩ := List.head?_eq_some_iff.mp tag
+    simp [classify,Declaration.words,Inputs.nominalHead,hdr,words,item,pure,Except.pure,bind,Except.bind]
 
 theorem classify_iff (k : RowKind) : classify path d = .ok (k.item ln) ↔
-    d.header.words.head? = some k.word ∧ locatedLine path d.header = ln := by
+    k.Accepts d.header.words.head? ∧ locatedLine path d.header = ln := by
   constructor
   · intro h
     unfold classify at h
@@ -72,14 +80,12 @@ theorem classify_iff (k : RowKind) : classify path d = .ok (k.item ln) ↔
     | obtain ⟨_,_,h⟩ := bind_iff.mp h; cases k <;> cases h
     | rename_i eq
       cases k <;> cases h
-      all_goals exact ⟨congrArg List.head? eq,rfl⟩
+      all_goals
+        have words : (locatedLine path d.header).words = d.header.words := rfl
+        rw [words] at eq
+        simp [Accepts,eq]
   · rintro ⟨tag,rfl⟩
-    cases hdr : d.header.words with
-    | nil => simp [hdr] at tag
-    | cons a ws =>
-      simp [hdr] at tag
-      subst a
-      exact classify_row k hdr
+    exact classify_row k tag
 
 private theorem selected (k : RowKind) : k.projection.select path d = some ln ↔ classify path d = .ok (k.item ln) := by
   unfold Projection.select
@@ -107,7 +113,7 @@ theorem inventories (k : RowKind) {modules : List Module} {files : List Inputs} 
   | cons a _ ih => simp [k.inventory a,ih]
 
 theorem member (k : RowKind) : line ∈ k.lines m ↔ ∃ d ∈ m.declarations.toList,
-    d.header.words.head? = some k.word ∧ locatedLine (m.file.getD "") d.header = line := by
+    k.Accepts d.header.words.head? ∧ locatedLine (m.file.getD "") d.header = line := by
   simp [lines,original]
 
 private theorem original_same (k : RowKind) (h : Layouts.Matches Layouts.SameDecl ds es) :

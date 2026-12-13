@@ -18,7 +18,7 @@ open Vive.Compiler.ValueABI (entryArgs)
 open Vive.Compiler.ValueABI.Rendered (Schema)
 open ABI.Mapped.Bodies (Holds)
 
-open Vive.Compiler.Correspondence.Lexical (Packet)
+open ViveProofs.ABI.Tuple (Packet)
 
 def counts (m : Memory) : Counts := ⟨m.attempts,m.owners,m.released,m.held⟩
 

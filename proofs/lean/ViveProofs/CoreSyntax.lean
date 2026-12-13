@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Import.Nominals
 import ViveProofs.CoreSyntax.Comments.Spans
-import ViveProofs.CoreSyntax.File.Immediate.Site
+import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Types.Rendering
@@ -77,6 +77,13 @@ to standalone input. `Here.original` gives the exact UTF-8 interval,
 source line and Unicode sentence producing its header words.
 `Here.signature` gives the signature grammar on those original words
 for a method or foreign header.
+
+`File.Immediate.publication` also covers grouped imports in physical
+files with no expansion or prepared logical headers and interfaces.
+`Publication.imported` recovers the original row or the import item
+and the scalar token stream of its group. `File.Immediate.protocol`
+identifies a stock library's `std.` module before file linking.
+
 `Ebnf.Reference.original` starts at a successful `Compiler.fromSource`
 on standalone physical text. Each checked nominal and each frontend
 binding or byte layout has a grammar derivation over the words of
@@ -759,29 +766,15 @@ using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 
-`Physical.Maps.set_iff` gives each layout set’s nonempty ordered
-members and distinct tags. `grid_iff` and `grid_length` characterize
-the Cartesian product, taking one tag per bound parameter. The
-expanded name replaces each matching marker in assignment order.
-`render_iff` gives its exact UTF-8 substitution and
-`Renders.spelling` preserves the balanced template name class.
-
-`Physical.Maps.expand_iff` characterizes the complete map header,
-resolved source and destination, visibility, reversal and context.
-`linked` obtains the actual set inventory and every generated
-worker from successful frontend declaration admission.
-`Published.count` gives the product size and locates each of its
-instances. `formals` describes the worker’s slots and both exits.
-`mapper_iff` and `checked` give its contract at Core declaration
-checking, including the separate destination required for reversal.
-
-`Ebnf.Maps.Rules.entry_iff` and `operand_iff` characterize packed
-layout tags and operands in the reference grammar. `layouts_iff`
-covers a whole layout set. `expand_iff` derives each original
-symbolic header from production expansion under declared sets.
-`program` supplies these proofs for every layout set and map
-in a successful frontend input. `Reference.readMap` certifies
-syntax before name resolution and `readMaps` links the graph.
+`Physical.Maps.header_iff` and `spec_iff` characterize the map name,
+mapper, layouts, direction, context and spawn permission. `linked`
+locates each generated worker in the linked program. `Published.formals`
+describes its slots and both exits. `mapper_iff` and `checked`
+give the mapper contract, including a separate destination for reversal.
+`Ebnf.Maps.Rules.program` derives each concrete header from the
+maintained grammar. `Reference.readMap` certifies an individual header
+and `readMaps` links the graph. Static row selections use the ordinary
+family expansion rules.
 
 `Ebnf.Tables.Rules.table_iff` identifies the literal table header,
 optional offsets clause, rows and closing marker in the linked
@@ -838,7 +831,7 @@ each fresh result on every target and gives its exit occupancy.
 parameters, concrete arguments and open receiver positions. `collected`
 and `member_iff` relate the published binding list pointwise to its
 original module paths and headers. `Linked.RowKind.inventory` gives the
-source order of aliases, layout families, bytefields and bindings.
+source order of aliases, domains, bytefields and bindings.
 `Ebnf.MethodRules.method_iff` and `.signature_iff` characterize
 acceptance by the physical method and signature readers through
 the linked storage EBNF. Each clause occupies one terminal group.

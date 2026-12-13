@@ -3,10 +3,10 @@
 The [packet fixture](packets.vive) stores three samples inline, exposes the packet to C and lends one sample to a reader. A caller can move the same packet into a box when it needs a stable address.
 
 ```vive
-type Samples = array<i16,3>
-record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
+pub type Samples = array<i16,3>
+pub record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
-fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
+pub fn sample(p:ref<Packet>, index:word) -> value:i16 => p.values[index]
 ```
 
 ## Follow a packet through a box
@@ -38,19 +38,19 @@ core/.lake/build/bin/vive run core/tests/integration/objects/storage.vive edit_c
 ```
 
 The result is zero. The handler refused after writing zero, and the edit
-survived. Change the first argument to `1`. The box has only one item,
-so the handler never runs and the stored value stays at 7.
+survived. Change the first argument to `1`. The caller checks `index == 0`
+before selecting the boxed item. The handler never runs and the value stays at 7.
 
 ## Measure storage without creating it
 
-[`packet_page`](packets.vive) returns the size and alignment of a
-private page containing an aligned packet array and a sparse store.
+[`packet_page`](packets.vive) returns the size and alignment of an
+opaque page containing an aligned packet array and a sparse store.
 The [C caller](client.c) compares both results with its own struct.
 
 ```vive
-private record Page<T> left:u8 values:T live:slots<Packet>
+pub opaque record Page<T> left:u8 values:T live:slots<Packet>
 
-private fn page_geometry<T>() -> size alignment:word
+fn page_geometry<T>() -> size alignment:word
   return sizeof<Page<T>>(), alignof<Page<T>>()
 ```
 
@@ -98,16 +98,16 @@ In `write_at`, `insert` receives the owned buffer and the counter in a
 single slot. A vacant slot refuses before `insert` runs. Once it runs,
 both changes survive ordinary refusal and only success publishes the count.
 
-In [`images`](packets.vive), `pair(edit a[0].left, edit b[index].right, accept)?`
-lends two initialized buffers as mutable views. If the second slot is vacant,
-the first stays occupied and neither buffer changes. To lend two fields of
-one image, use `pair(edit a[0].left, edit a[0].right, 1)?`.
+In [`images`](packets.vive), `if try slots.has(b, index)` skips a missing
+second slot. Otherwise `pair` edits one field of each resident. To
+lend two fields of the same image, use
+`pair(edit a[0].left, edit a[0].right, 1)?`.
 
 [`exchange_image`](packets.vive) swaps the two owned buffers in
-`books[0][i]`, then swaps their first elements. Both arguments reuse
-the selected book and image. If the image is missing, neither owner
-moves. The reference and native clients check both outcomes. Independent
-source correspondence for indexed calls covers a single store.
+`books[0][i]`, then swaps their first elements. If the image is missing,
+`on fail` returns the original first element. Neither owner moves.
+The reference and native clients check both outcomes.
+[`sourceFramed`](proofs.py) covers both the two-store call and the nested selection.
 
 ## Native objects
 

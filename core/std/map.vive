@@ -1,80 +1,33 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module std.map;
-import "owned_hash_map.vive";
-import "utf8.vive";
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub type Map<K,V> = HashMap<K,V>;
+pub import std.owned_map_storage (
+  HashMap as Map, map_init as init, map_len as len, map_capacity as capacity,
+  map_reserve as reserve, map_shrink_to as shrink_to, map_shrink_to_fit as shrink_to_fit,
+  map_clear as clear, map_get as get, map_get_key_value as get_key_value, map_copy as copy,
+  map_try_insert as try_insert, map_insert_if_absent as insert_if_absent, map_put as put,
+  map_copy_or_insert as copy_or_insert, map_remove_ref as remove, map_remove_entry as remove_entry
+)
+pub import std.owned_map_core (
+  HashMapIter as Iter, HashMapDrain as Drain, MapDisjoint as Disjoint,
+  map_is_empty as is_empty, map_contains as contains, map_release_empty as release_empty,
+  map_scan_next as scan_next, map_iter as iter, map_iter_len as iter_len, map_iter_next as iter_next,
+  map_drain as drain, map_drain_len as drain_len, map_drain_next as drain_next,
+  map_drain_close as drain_close, map_drain_finish_empty as drain_finish_empty,
+  map_get_disjoint_mut as disjoint, map_disjoint_close as restore
+)
+pub import std.owned_hash_map (
+  map_put_bytes as put_bytes, map_get_bytes as get_bytes, map_copy_bytes as copy_bytes,
+  map_get_key_value_bytes as get_key_value_bytes, map_remove_bytes as remove_bytes,
+  map_remove_entry_bytes as remove_entry_bytes
+)
+import std.packed_bytes (PackedBytes)
+import std.utf8 (Utf8String, utf8_validate, utf8_string_as_bytes)
 
-signature: map:Map<K,V> key:K value:V;
+# Only a valid key reaches the writer. Refusal keeps the offered value.
+pub fn put_text<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value
+  invoke utf8_validate key valid error ?
+  invoke put_bytes map key value ?
 
-pub fn init<K,V>(reserve:word) -> map { map_init(..)?; }
-pub fn len<K,V>(map:&Map<K,V>) -> count:word { map_len(map,count)?; }
-
-pub fn insert_if_absent<K,V>(edit map, take key value) -> inserted:word ! key,value { map_insert_if_absent(..)?; }
-pub fn put<K,V>(edit map, take key value) ! key,value { map_put(..)?; }
-
-pub fn borrow_get<K,V>(map:&Map<K,V>, query:&K) -> value:&V@map { map_get(..)?; }
-
-pub fn get<K,V>(map:&Map<K,V>, query:&K) -> value { map_copy(..)?; }
-
-pub fn take_key<K,V>(edit map, query:&K) -> value { map_remove_ref(..)?; }
-
-pub fn next<K,V>(map:&Map<K,V>, edit cursor:word)
-    -> key:&K, value:&V {
-  map_scan_next(map, cursor, ..)?;
-}
-
-pub fn disjoint<K,V>(take map, queries:slice<K>)
-    -> held:MapDisjoint<K,V>, values:slots<V> ! map {
-  map_get_disjoint_mut(..)?;
-}
-
-pub fn restore<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>)
-    -> map ! held,values {
-  map_disjoint_close(..)?;
-}
-
-signature WriteBytes<V>(edit map:Map<PackedBytes,V>, key:bytes, take value) ! value;
-signature ByteQuery(map:&Map<PackedBytes,V>, query:bytes);
-
-// Copy the key only on write. Failure keeps the caller's value.
-pub fn put_bytes: WriteBytes { map_put_bytes(..)?; }
-
-pub fn put_text: WriteBytes {
-  utf8_validate(key,valid,error)?;
-  put_bytes(..)?;
-}
-
-pub fn get_bytes<V>(..ByteQuery) -> value { map_copy_bytes(..)?; }
-
-// The query can be released as soon as the call returns.
-pub fn borrow_bytes<V>(..ByteQuery) -> value:&V { map_get_bytes(..)?; }
-
-pub fn borrow_text<V>(map:&Map<PackedBytes,V>, query:&Utf8String) -> value:&V@map {
-  utf8_string_as_bytes(query,bytes)?;
-  borrow_bytes(map,bytes,value)?;
-}
-
-pub fn take_bytes<V>(edit map:Map<PackedBytes,V>, query:bytes) -> value {
-  map_remove_bytes(..)?;
-}
-
-pub type Iter<K,V> = HashMapIter<K,V>;
-pub type Drain<K,V> = HashMapDrain<K,V>;
-
-signature Scan(map:&Map<K,V>, edit cursor:Iter<K,V>@map);
-
-pub fn iter<K,V>(map:&Map<K,V>) -> cursor:Iter<K,V>@map { map_iter(map,cursor)?; }
-
-pub fn iter_next<K,V>(..Scan) -> key:&K, value:&V {
-  map_iter_next(map, cursor, ..)?;
-}
-
-pub fn iter_len<K,V>(..Scan) -> count:word { map_iter_len(map,cursor,count)?; }
-
-signature: held:Drain<K,V>;
-
-pub fn drain<K,V>(take map) -> held ! map { map_drain(map,held)?; }
-pub fn drain_next<K,V>(edit held) -> key,value { map_drain_next(held,..)?; }
-pub fn drain_close<K,V>(take held) -> map ! held { map_drain_close(held,map)?; }
-pub fn drain_finish_empty<K,V>(take held) -> map ! held { map_drain_finish_empty(held,map)?; }
+pub fn get_text<V>(map:&Map<PackedBytes,V>, query:&Utf8String) -> value:&V@map
+  invoke utf8_string_as_bytes query bytes ?
+  invoke get_bytes map bytes value ?

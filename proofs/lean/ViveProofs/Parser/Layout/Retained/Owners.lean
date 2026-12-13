@@ -46,7 +46,7 @@ def child (parent : Frame.Source) (decl : Vive.Source.Declaration) (p : Vive.Sou
 private theorem select_iff :
     lifted.select proc parent d = .ok (some result) ↔
       ∃ p sig, d.procedure = some p ∧ declaredProc p.name = .ok sig ∧ parent.resolve sig.name = some proc ∧
-        result = .framed (child parent d p sig) := by
+        result = child parent d p sig := by
   unfold lifted.select
   cases d.procedure with
   | none => simp [pure,Except.pure]
@@ -80,7 +80,7 @@ theorem Helper.replay (h : Helper file proc parent worker) (first : parent.enclo
   simp [Frame.Source.elaborate,child,first]
 
 theorem lifted_iff : lifted file target parent = .ok (some a) ↔
-    mayLift target parent ∧ ∃ worker, a = .framed worker ∧ Helper file target.name parent worker := by
+    mayLift target parent ∧ Helper file target.name parent a := by
   simp only [lifted]
   split
   · rename_i eligible
@@ -88,8 +88,8 @@ theorem lifted_iff : lifted file target parent = .ok (some a) ↔
     simp only [eligible,true_and,bind_result,← Array.findSomeM?_toList,search,select_iff]
     constructor
     · rintro ⟨state,e,d,order,p,sig,c,read,name,rfl⟩
-      exact ⟨_,rfl,.picked e order c read name⟩
-    · rintro ⟨worker,rfl,h⟩
+      exact .picked e order c read name
+    · intro h
       cases h with
       | picked e order c read name => exact ⟨_,e,_,order,_,_,c,read,name,rfl⟩
   · rename_i no

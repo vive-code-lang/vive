@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Document
+import ViveProofs.Exports.Source
 import ViveProofs.Wire.Decimal
 
 /-! The standalone word entry uses an automatic result object and calls
@@ -164,8 +164,12 @@ theorem step (fuel) :
     obtain ⟨status,answer⟩ := finish_return pub
     exact .inr ⟨hostResult 0 ok final,final,by rw [status],by rw [status],answer⟩
 
+def Returned (value : Option UInt64) : Prop :=
+  ∃ fuel final, e.code.run [] 0 storage fuel = .returned value.isSome final ∧
+    hostResult 0 value.isSome final = value
+
 theorem returned_iff : (∃ fuel, e.execute fuel = observation value) ↔
-    Document.Returned e.code [] 0 storage value := by
+    e.Returned value := by
   constructor
   · rintro ⟨fuel,ran⟩
     rcases e.step fuel with ⟨_,_,more⟩ | ⟨answer,final,executed,stored,obs⟩
@@ -184,25 +188,10 @@ theorem returned_iff : (∃ fuel, e.execute fuel = observation value) ↔
 theorem answer_iff : (∃ fuel, e.execute fuel = observation value) ↔
     Answer graph "main" policy #[none] mem 0 value.isSome value := by
   rw [e.returned_iff]
-  unfold Document.Returned
+  unfold Returned
   change (∃ fuel final, e.code.run [] 0 storage fuel = _ ∧ _) ↔ _
   rw [e.code.selected_iff (policy := policy) (m := mem) e.bound e.good e.writable, e.inputs]
   rfl
-
-theorem lexical_iff (lex : Lexical.Validation prog graph symbol root "main") :
-    prog.returns root [] value ↔ ∃ fuel, e.execute fuel = observation value := by
-  rw [e.returned_iff]
-  exact e.code.lexical_iff lex (by simp [e.inputs]) e.bound e.good e.writable
-
-/-- Resolve the original document before physical planning and compare
-    its lexical interpreter with the generated process observation. -/
-theorem interpreter_iff (doc : Expressions.Document.Certificate src compiled root "main")
-    (e : Main doc.input doc.graph cfg) :
-    Expressions.Document.Interpreted (Lexical.Program.resolved src) root [] value ↔
-      ∃ fuel, e.execute fuel = observation value := by
-  simp only [Expressions.Document.interpreted_iff,Expressions.Document.SourceReturns,
-    doc.original,Except.ok.injEq,exists_eq_left']
-  exact e.lexical_iff doc.lexical.checked
 
 end Main
 

@@ -107,11 +107,11 @@ private theorem progress (trace : Derivation q.code result pc t shape body)
 
 theorem Expression.Certificate.progress (cert : Certificate c q)
     (pureWord : cert.body.actions.all Action.pure = true)
-    (count : args.size = c.fn.params.size+1) (words : Words c.fn.params.size args)
-    (fresh : args[c.fn.params.size]? = some none) :
+    (count : args.size = c.params.size+1) (words : Words c.params.size args)
+    (fresh : args[c.params.size]? = some none) :
     ∃ cost ok out, (∀ k, exec p policy (k+cost) (Reference.Machine.frame q args) [] m = .ok (.returned ok out,m)) ∧
       Evaluation p policy cert.body.result cert.body.actions #[args] m ok
-        (if ok then out[c.fn.params.size]! else none) m := by
+        (if ok then out[c.params.size]! else none) m := by
   obtain ⟨cost,ok,r,finished⟩ :=
     Correspondence.progress (p := p) (policy := policy) (m := m) cert.trace pureWord
       (Ready.entry cert.vacant count words)

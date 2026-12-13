@@ -43,49 +43,77 @@ def dependency_language(work):
         assert str(manifest) in invoke(client, error=error)
 
 
-def scope(work):
-    leaf = package(work, "base", "places: word\nfn other(x) -> value = x\n")
-    package(work, "shortcut", "places: word\nfn min(x, y) -> value = x\n", "base")
-    package(work, "through", "", "base")
-    package(work, "right", "places: word\nfn f(x) -> value = min(x, 1)\n", "through")
-    root = package(work, "all", "", "shortcut", "right")
-    assert invoke(root, "run", "--entry", "f", "--inputs", "7")["result"] == 1
-    (leaf / "lib.vive").write_text("places: word\nfn min(x, y) -> value = x\n")
-    invoke(root, error="min")
-    package(work, "shortcut", "", "base")
+def reexport_scope(work):
+    """An unrelated addition keeps its scope. Redirecting the same alias rebinds callers."""
+    package(work, "one", "pub fn read():word => 7\n", module="m")
+    other = package(work, "two", "", module="m")
+    bridge = package(work, "bridge", "pub import one.m (read as get)\n", "one", "two")
+    root = package(work, "client", "import bridge (get)\npub fn test():word => get()?\n", "bridge")
+    args = ("run", "--entry", "test")
+    assert invoke(root, *args)["result"] == 7
+    (other / "lib.vive").write_text("pub fn read():word => 19\n")
+    assert invoke(root, *args)["result"] == 7
+    (bridge / "lib.vive").write_text("pub import two.m (read as get)\n")
     for cache in ("cache", "cold"):
-        assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
+        assert invoke(root, *args, cache=cache)["result"] == 19
 
 
-def named_pair(provider, caller):
-    for pkg, name in ((provider, "api"), (caller, "main")):
-        with (pkg / "vive.toml").open("a") as manifest:
-            manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
+def interface_reexports(work):
+    """A type brings its methods. A fragment keeps its private expansion scope."""
+    package(work, "steps", """pub record Box n:word derive copy forget
+pub fn Box_read(row:Box):word => row.n
+record Secret n:word
+pub fn extra():word => 17
+fragment Finish(n)
+  return n +% 1
+pub fragment Next(n)
+  expand Finish(n)
+""")
+    api = package(work, "step_api", "pub import steps (Box as Item, Next as Step)\n", "steps")
+    caller = package(work, "step_user", """import step_api (Item, Step)
+pub fn advance(n:word):word
+  box := Item(n)
+  expand Step(box.read()?)
+""", "step_api")
+    report = invoke(api, "interface")
+    module, = report["modules"].values()
+    item, step = module["nominals"]["Item"], module["templates"]["Step"]
+    read = module["inherent"][item]["read"]
+    public = {k for k in report["contracts"] if k.startswith(("proc/", "type/", "template/"))}
+    assert public == {"proc/" + read, "type/" + item, "template/" + step}
+    args = ("run", "--entry", "advance", "--inputs", "4")
+    assert invoke(caller, *args)["result"] == 5
+    archive = work / "step_api.vpkg"
+    invoke(api, "pack", "--body", "*", "-o", archive)
+    assert invoke(archive, "interface") == report
+    manifest = caller / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../step_api"', '{artifact="../step_api.vpkg"}'))
+    assert invoke(caller, *args)["result"] == 5
 
 
 def forwarded_role(work):
-    provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n")
+    provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n", module="api")
     caller = package(work, "forwarded", "import labels.api as m\n"
-                     "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels")
-    named_pair(provider, caller)
+                     "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels", module="main")
     args = ("run", "--entry", "main.pick", "--inputs", "11", "22")
     assert invoke(caller, *args)["result"] == 11
     (provider / "lib.vive").write_text("pub fn select(y:word):word\n  return y\n")
     for cache in ("cache", "cold"):
         assert invoke(caller, *args, cache=cache)["result"] == 22
+    (provider / "lib.vive").write_text("pub fn select(edit y:word):word\n  return y\n")
+    invoke(caller, error="edit y")
 
 
 def exclusive_defaults(work):
     source = "pub fn quantity(edit child:mutslice<word>, n:word=7):word\n  return n\n"
-    provider = package(work, "quantity", source)
+    provider = package(work, "quantity", source, module="api")
     caller = package(work, "split", """import quantity.api as m
 pub fn nested(edit left right:mutslice<word>) -> out:word
   return m.quantity(edit left)?
 pub fn test() -> out:word
   using data:buffer<word> := ..0
   split.call(nested, data, 0, out)?
-""", "quantity")
-    named_pair(provider, caller)
+""", "quantity", module="main")
     args = ("run", "--entry", "main.test")
     assert invoke(caller, *args)["result"] == 7
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
@@ -104,132 +132,94 @@ pub fn test() -> out:word
 
 
 def shared_numeric_predicate(work):
-    """The same nominal specialization is private in both calling units."""
-    pkg = package(work, "compare", """module order;
-pub domain Digit = 0..9;
-pub less[T](a:T,b:T)->Bool { return a<b; }
-pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+    """Two modules instantiate the same integer comparison at the same nominal type."""
+    pkg = package(work, "compare", """pub domain Digit = 0..=9
+pub fn less<T:integer>(a:T, b:T):bool => a < b
+pub fn below(a:Digit, b:Digit):bool => less(a, b)?
 """, module="order")
     with (pkg / "vive.toml").open("a") as manifest:
-        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
-    (pkg / "range.vive").write_text("""module range;
-import order as o;
-pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+        manifest.write('[[module]]\nname="range"\nsources=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""import order as o
+pub fn inside(x:o.Digit):bool => o.less(2, x)? && o.below(x, 7)?
 """)
-    run = ("run", "--entry", "range.inside", "--inputs")
-    assert invoke(pkg, *run, "4")["result"] == 1
-    assert invoke(pkg, *run, "2")["result"] == 0
+    args = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *args, "4")["result"] == 1
+    assert invoke(pkg, *args, "2")["result"] == 0
 
 
 def physical_import_qualifiers(work):
-    """Qualified package paths resolve locally and two targets cannot share an alias."""
-    pkg = package(work, "ports", "fn value(): word = 7\n")
+    """Local modules and files share an alias scope, including explicitly selected names."""
+    pkg = package(work, "ports", "pub fn value():word => 7\n", module="low")
     with (pkg / "vive.toml").open("a") as manifest:
-        manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
-                       '[[module]]\nname="high"\ncore=["high.vive"]\n'
-                       '[[module]]\nname="reader"\ncore=["reader.vive","peer.vive"]\n')
-    (pkg / "high.vive").write_text("fn value(): word = 42\n")
-    (pkg / "peer.vive").write_text("fn pick(x:word) -> word = x +% 50\n")
+        manifest.write('[[module]]\nname="high"\nsources=["high.vive"]\n'
+                       '[[module]]\nname="reader"\nsources=["reader.vive","peer.vive"]\n')
+    (pkg / "high.vive").write_text("pub fn value():word => 42\n")
+    (pkg / "peer.vive").write_text("pub fn pick(x:word):word => x +% 50\n")
     caller = pkg / "reader.vive"
-    body = "fn get(): word = p.value()?\n"
-    caller.write_text("import ports.low as p\n" + body)
+    body = "pub fn get():word => p.value()?\n"
+    caller.write_text("import low as p\n" + body)
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
-    caller.write_text("import ports.low as 99\nfn get(): word = 7\n")
-    invoke(pkg, error="invalid import qualifier '99'")
-    (pkg / "disk.vive").write_text("module disk; pub record Cell { n:word; }\n"
-                                   "pub fn value(): word { return 17; }\n"
-                                   "pub fn pick(x:word) -> word = x +% 2;\n")
-    for target in ("low", "disk.vive"):
+    (pkg / "disk.vive").write_text("""pub record Cell n:word derive copy forget
+pub fn value():word => 17
+pub fn pick(x:word):word => x +% 2
+""")
+    for target in ("low", '"disk.vive"'):
         caller.write_text(f"import {target} as p\nimport high as p\n" + body)
-        invoke(pkg, error="ambiguous import qualifier 'p'")
-
-    for imports in ("import disk\nimport high as disk", 'import high as disk\nimport "disk"'):
-        caller.write_text(imports + "\nfn get(): word = disk.value()?\n")
-        invoke(pkg, error="ambiguous import qualifier 'disk'")
-
-    caller.write_text("import disk.vive as d\nfn get(): word\n"
-                      "  cell := d.Cell(17)\n  n := cell.n\n  drop(cell)\n  return n\n")
+        invoke(pkg, error="duplicate import qualifier 'p'")
+    caller.write_text('import "disk.vive" as p (value)\n'
+                      'pub fn get():word\n  cell := p.Cell(value()?)\n  return cell.n\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
-
-    caller.write_text("imports disk\nimport disk as d\nfn get(): word = pick(1)? +% d.pick(1)?\n")
+    caller.write_text('import "disk.vive" as d\npub fn get():word => pick(1)? +% d.pick(1)?\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 54
-
-    plain = pkg / "plain.vive"
-    plain.write_text("fn other(): word = 3\n")
-    caller.write_text("imports disk plain\nfn get(): word = value()?\n")
-    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
-    plain.write_text("fn value(): word = 3\n")
-    invoke(pkg, error="ambiguous procedure 'value'")
-    caller.write_text("imports disk plain\nproc get in answer?:word ok = answer err =\n"
-                      "call value answer ?\nreturn ok\nend\n")
-    invoke(pkg, error="ambiguous procedure 'value'")
 
 
 def qualifier_and_local_value(work):
-    package(work, "pairs", """module pairs;
-pub domain N = 0..9;
-pub record Pair { a:N; b:N; }
-pub next(n:N)->N { return n; }
-""", module="pairs")
-    client = package(work, "pair_client", """module client;
-import pairs as p;
-pub read(n:p.N)->p.N {
-    p := p.Pair(n,2);
-    return p.next(p.a);
-}
-""", "pairs", module="client")
-    assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
+    package(work, "pairs", """pub record Pair a b:word derive copy forget
+pub fn next(n:word):word => n
+""")
+    client = package(work, "pair_client", """import pairs as p
+pub fn read(n:word):word
+  p := p.Pair(n, 2)
+  return p.next(p.a)?
+""", "pairs")
+    assert invoke(client, "run", "--entry", "read", "--inputs", "5")["result"] == 5
 
 
-def logical_ambiguity(work):
-    # The second supplier's dotted module name is also an exact
-    # package-qualified spelling in the first supplier.
-    package(work, "alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
-    package(work, "beta", "module alpha.x; pub f(b:Bool)->Bool { return !b; }", module="alpha.x")
-    client = package(work, "qualified", """module consumer;
-import alpha.x;
-import beta.alpha.x as other;
-pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
-""", "alpha", "beta", module="consumer")
-    assert invoke(client, "run", "--entry", "consumer.both", "--inputs", "1")["result"] == 1
-    package(work, "beta.alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
-    spec = client / "vive.toml"
-    spec.write_text(spec.read_text().replace("[dependencies]", '[dependencies]\n"beta.alpha"="../beta.alpha"'))
-    invoke(client, error="ambiguous imported module beta.alpha.x")
-
-    source = "module m; pub f(x:Bool)->Bool { return x; }"
-    package(work, "one", source, module="m")
-    package(work, "two", "module z; pub f(x:Bool)->Bool { return x; }", module="z")
-    package(work, "bridge", "", "two")
-    root = package(work, "client", "module c; import m as a; pub f(x:Bool)->Bool { return a.f(x); }",
-                   "one", "bridge", module="c")
-    invoke(root)
-    package(work, "two", source, module="m")
-    for cache in ("cache", "cold"):
-        invoke(root, cache=cache, error="ambiguous imported module m")
-    (root / "lib.vive").write_text("module c; import one.m as a; pub f(x:Bool)->Bool { return a.f(x); }")
-    invoke(root)
+def dotted_modules(work):
+    package(work, "alpha", "pub fn read():word => 17\n", module="x")
+    package(work, "beta", "pub fn read():word => 3\n", module="alpha.x")
+    client = package(work, "qualified", """import alpha.x
+import beta.alpha.x as other
+pub fn both():word => x.read()? + other.read()?
+""", "alpha", "beta")
+    assert invoke(client, "run", "--entry", "both")["result"] == 20
 
 
 def policy_diamond(work):
-    methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
-proc apply<T> in r:ref<T> x:word out?:word ok = out err =
+    methods = """pub method pick<T> in r:ref<T> x:word out?:word ok = out err =
+pub proc apply<T> in r:ref<T> x:word out?:word ok = out err =
   call pick<T> r x out ?
   return ok
 end
 """
     package(work, "methods", methods)
     for side in ("Left", "Right"):
-        body = f"""record {side}
-private proc choose in r:ref<{side}> x:word out?:word ok = out err =
+        body = f"""import methods (pick)
+pub record {side} derive forget
+proc choose in r:ref<{side}> x:word out?:word ok = out err =
   set out x
   return ok
 end
 bind pick<{side}> choose
 """
         package(work, side, body, "methods")
-    package(work, "joint", "", "Left", "Right")
-    pkg = package(work, "caller", """proc forward in x:word out?:word ok = out err =
+    joint = package(work, "joint", "pub import Right (Right)\npub import methods (pick)\n",
+                    "Left", "Right", "methods")
+    (_, pick), = invoke(joint, "interface")["contracts"]["bindings"]
+    assert len(pick["targets"]) == 2
+    pkg = package(work, "caller", """import joint (Right)
+import methods (apply)
+pub proc forward in x:word out?:word ok = out err =
   locals p:Right r:ref<Right>
   pack p
   ref.local r p
@@ -242,7 +232,7 @@ refused:
   drop p
   return err
 end
-""", "joint", "Left")
+""", "joint", "Left", "methods")
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 7
     for side in ("Left", "Right"):
         source = work / side / "lib.vive"
@@ -253,14 +243,15 @@ end
 
 
 def open_receiver(work):
-    declarations = (METHODS / "receiver.vive").read_text().partition("private proc via<")[0]
     exact = "bind finish<Policy,Ticket> settle\n"
-    lib = package(work, "receiver", declarations.replace(exact, ""))
-    mid = package(work, "mid", """proc relay<T> in p:ref<Policy> item:T result?:word ok p result err p
+    declarations, _, _ = (METHODS / "receiver.vive").read_text().partition(exact)
+    lib = package(work, "receiver", declarations)
+    mid = package(work, "mid", """import receiver (Policy, finish)
+pub proc relay<T> in p:ref<Policy> item:T result?:word ok p result err p
   call finish<Policy,T> p item result ?
   return ok
 end
-proc use in p:ref<Policy> item:word result?:word ok p result err p
+pub proc use in p:ref<Policy> item:word result?:word ok p result err p
   call relay<word> p item result ?
   return ok
 end
@@ -268,31 +259,31 @@ end
     before = invoke(mid, "interface")
     # The word call keeps its target. The open relay can now settle Tickets
     # through an exact implementation, so its inferred obligations change.
-    (lib / "lib.vive").write_text(declarations)
+    (lib / "lib.vive").write_text(declarations + exact)
     warm = invoke(mid, "interface")
     assert warm == invoke(mid, "interface", cache="cold")
-    assert warm["contracts"]["proc/relay"] != before["contracts"]["proc/relay"]
+    symbol = next(iter(warm["modules"].values()))["core"]["relay"]
+    assert warm["contracts"]["proc/" + symbol] != before["contracts"]["proc/" + symbol]
 
 
 def private_fault(work):
     # Risk already makes the generic potentially faulty. Changing an opaque
     # helper makes even Fast unsafe while the caller owns a Receipt.
-    source = (METHODS / "callbacks.vive").read_text().partition("proc hold")[0]
+    source = (METHODS / "callbacks.vive").read_text()
     source = source.replace("  call digest", "  call opaque ?\n  call digest")
-    source += "private proc opaque in - ok - err -\n  return ok\nend\n"
-    vendor = package(work, "vendor", source)
-    client = (HERE / "held-callback.vive").read_text().replace("call hold receipt", "call forwarded")
-    app = package(work, "app", client, "vendor")
+    source += "proc opaque in - ok - err -\n  return ok\nend\n"
+    vendor = package(work, "callbacks", source)
+    app = package(work, "app", (HERE / "held-callback.vive").read_text(), "callbacks")
     invoke(app)
     (vendor / "lib.vive").write_text(source.removesuffix("  return ok\nend\n") + "  fault\nend\n")
     for cache in ("cache", "cold"):
-        invoke(app, cache=cache, error="fault unwind: 'Receipt' has no implicit disposer")
+        invoke(app, cache=cache, error="has no implicit disposer")
 
 
 def export_promises(work):
     # No caller instantiates T. An edit can strengthen the open obligation
     # even when the result slots and present-day specializations agree.
-    template = """proc compute<T> in x:ref<T> out?:word ok = out err =
+    template = """pub proc compute<T> in x:ref<T> out?:word ok = out err =
   set out 42
   return ok
 end
@@ -322,21 +313,20 @@ end
     assert invoke(artifact, "contract", "--entry", "compute") == baseline
 
     # An open policy for T cannot impose a requirement on U instead.
-    source = """method pick<T> in out?:word ok out err -
-proc choose<T,U> in out?:word ok out err -
+    source = """pub method pick<T> in out?:word ok out err -
+pub proc choose<T,U> in out?:word ok out err -
   call pick<T> out ?
   return ok
 end
 """
     (lib / "lib.vive").write_text(source)
-    binding = {"method": "pick", "types": [{"var": {"name": "T"}}]}
-    spec.write_text(json.dumps({"choose": {"requires": [{"binding": binding}]}}))
+    spec.write_text(json.dumps(invoke(lib, "contract", "--entry", "choose")))
     invoke(app)
     (lib / "lib.vive").write_text(source.replace("call pick<T>", "call pick<U>"))
     invoke(app, error="choose.requires now needs")
 
     # Both versions are well-typed. Only the original parent is promised.
-    borrowed = """proc keep in a:ref<word> b:ref<word> out?:ref<word>@a ok = out err =
+    borrowed = """pub proc keep in a:ref<word> b:ref<word> out?:ref<word>@a ok = out err =
   borrow.place out a
   return ok
 end
@@ -348,7 +338,7 @@ end
     invoke(app, error="keep.frame changed")
 
     # The caller grants edit access even when the body leaves the word unchanged.
-    source = "fn observe(edit n:word) -> out:word = n\n"
+    source = "pub fn observe(edit n:word) -> out:word => n\n"
     (lib / "lib.vive").write_text(source)
     spec.write_text(json.dumps(invoke(lib, "contract")))
     invoke(app)
@@ -390,6 +380,11 @@ pub fragment Copy(v, place dest)
     assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
     assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
 
+    table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\nend\n"
+    before = capture(table)["tables"]
+    after = capture(table.replace("257 3\n  5", "257\n  3 5"))["tables"]
+    assert before["values"] == after["values"] and before["starts"] != after["starts"]
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)
@@ -401,6 +396,6 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(integer_bounds, dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate,
-        physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity, policy_diamond, open_receiver,
-        private_fault, export_promises, review_shapes)
+    run(integer_bounds, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
+        shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
+        policy_diamond, open_receiver, private_fault, export_promises, review_shapes)

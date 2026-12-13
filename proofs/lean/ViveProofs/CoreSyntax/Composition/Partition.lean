@@ -18,7 +18,7 @@ def classify (s : String) : Kind :=
   else match words false s with
     | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
     | "proc"::_ | "pub"::"proc"::_ | "pub"::"policy"::"proc"::_ => .procedure
-    | "table"::_ | "private"::"table"::_ => .table
+    | "table"::_ | "pub"::"table"::_ => .table
     | "map"::_ | "pub"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ | "asm"::"fragment"::_ => .fragment
@@ -27,7 +27,7 @@ def classify (s : String) : Kind :=
     | "pub"::"extern"::_ | "extern"::_ =>
       if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
     | "pub"::"method"::_ | "method"::_
-    | "bind"::_ | "bytefields"::_ | "layouts"::_ | "opaque"::_ | "host"::_ => .immediate
+    | "bind"::_ | "bytefields"::_ | "opaque"::_ | "host"::_ => .immediate
     | _ => .logical
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]

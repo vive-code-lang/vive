@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
     const vive_scale_state left = {.field_factor = 14};
     const vive_scale_state right = {.field_factor = 7};
 #define METHOD_FROM(reader, name) (reader)->call_##name
-    const vive_scale_type other = {VV_METHODS_vv_obj_module_7_decoder_Decoder(METHOD_FROM, table)};
+    const vive_scale_type other = {VV_METHODS_vv_obj_module_15_decoder_2e_vive_Decoder(METHOD_FROM, table)};
 #undef METHOD_FROM
     const vive_scale_view a = {&left, table}, b = {&right, &other};
     const uint64_t *factor;
@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
     limit.field_factor = UINT64_MAX;
     assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
-    vv_obj_module_7_decoder_Counter total = {0}, row = {0};
+    vv_obj_module_15_decoder_2e_vive_Counter total = {0}, row = {0};
     assert(table->call_accumulate(&left, &total, &row, 1, &out));
     assert(total.field_value == 14 && row.field_value == 14 && out == 14);
     assert(!table->call_accumulate(&right, &total, &row, 0, &out));

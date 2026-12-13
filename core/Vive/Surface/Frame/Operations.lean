@@ -179,7 +179,7 @@ private def invocation (target : Token) (known : Option Callable) (policy : Call
 def operationHead (callArgs : Token → Option Callable → Compile CallArguments) : Compile (Site × List String) := do
   let one : Bool → Compile (Site × List String) := fun worker => do
     let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
-    let op ← callTarget target
+    let op ← callAt target
     unless policy matches .primitive do
       let t := start.toSite.token op
       let c ← lookupCall t

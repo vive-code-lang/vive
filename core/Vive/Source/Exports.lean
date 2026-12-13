@@ -1,25 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Imports
+import Vive.Source.Exports.Data
 import Vive.ControlFlow.Forest
 
 /-! File and package names share an export table. Re-exports give existing
     declarations another name without changing their identities. -/
 namespace Vive.Source
-
-abbrev Symbols := Std.HashMap String String
-
-structure FileExports where
-  procedures : Symbols := {}
-  nominals : Symbols := {}
-  templates : Symbols := {}
-  codes : Symbols := {}
-  tables : Symbols := {}
-  protocols : Std.HashMap String (List String) := {}
-  /-- Canonical receiver ID → member → worker. Aliases preserve this map. -/
-  inherent : Std.HashMap String Symbols := {}
-  /-- Method selections belong to a template's defining file. -/
-  methods : Symbols := {}
-  deriving Inhabited
 
 namespace FileExports
 
@@ -82,8 +68,6 @@ def select (dest src : FileExports) (name local_ : String) : FileExports :=
     {out with procedures, protocols := out.protocols.insert local_ members}
 
 end FileExports
-
-abbrev ExportIndex := Std.HashMap String FileExports
 
 structure Selection where
   source : String

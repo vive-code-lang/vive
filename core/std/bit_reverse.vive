@@ -1,6 +1,7 @@
 # Reverse the low 16 bits of a word.
-fn bits_reverse16(edit value:word)
-  rev, rest = 0, value
+pub fn bits_reverse16(edit value:word)
+  rev := 0
+  rest := value
   for i in 0..16
     rev = (rev *% 2) | (rest & 1)
     rest >>= 1
@@ -8,7 +9,7 @@ fn bits_reverse16(edit value:word)
   return
 
 # The high octet of the reversed halfword is the reversed low octet.
-fn bits_reverse8(edit value:word)
+pub fn bits_reverse8(edit value:word)
   tabulate u8 256
-  invoke bits_reverse16 value ?
+  bits_reverse16(edit value)?
   value >>= 8

@@ -78,7 +78,7 @@ def memberValue (family : String) (group : CodeGroup) (key : Token) (mask := fal
 /-- A member's assigned code is its bit position, even for sparse families.
     Dynamic members use ordinary word conditions and keep their written order. -/
 def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
-  let some book := args[0]?.bind Expr.bareName? | problem site "maskof expects a code family"
+  let some book := args[0]?.bind catalogName? | problem site "maskof expects a code family"
   let group ← findFamily book
   let mut fixed := 0
   let mut choices := #[]

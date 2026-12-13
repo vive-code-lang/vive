@@ -13,14 +13,14 @@ def emitted_result(work):
 static table Steps
   0
   1
-private fn next(result:word seed:word=0) -> word
+fn next(result:word, seed:word=0):word
   result_ := seed
   static for step in Steps
     amount := Bias_amount[step]
     result_ ^= amount.bits
-  result +% result_
-private fn borrow<T>(src:&T) -> &T = &src
-fn adjusted(val x:word) -> err:word
+  return result +% result_
+fn borrow<T>(src:&T):&T@src => &src
+pub fn adjusted(val x:word) -> err:word
   r := borrow(&x)?
   dup value r
   return next(value)?
@@ -53,22 +53,20 @@ def emitted_edit(work):
 
 def mixed_calls(work):
     path = work/'mixed.vive'
-    path.write_text("""module mixed;
-domain Word = 0..18446744073709551615;
-step(x:Word)->Word { return x +% 1; }
-proc twice(val x:word, out?:word) ok(=,out) err(=) {
-  let y:word;
-  invoke step(x,y) ?;
-  return ok(out = y *% 2);
-}
-pub main(x:Word)->Word { return twice(x); }
+    path.write_text("""domain Word = 0..18446744073709551615
+fn step(x:Word):Word => Word(word(x) +% 1)
+proc twice(val x:word, ?out:word) -> out
+  let y:Word
+  invoke step(Word(x), y)?
+  return word(y) *% 2
+pub fn main(x:Word):Word => Word(twice(word(x))?)
 """)
     cli = CORE.parent/'surface/vive'
     checked = json.loads(subprocess.check_output([cli,'check',path]))
     assert checked['core_admission'] == 'checked'
     observed = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[19]']))
     assert observed['value'] == 40
-    path.write_text(path.read_text().replace('invoke step(x,y) ?;', 'drop(y);'))
+    path.write_text(path.read_text().replace('invoke step(Word(x), y)?', 'drop(y)'))
     refused = subprocess.run([cli,'check',path], capture_output=True)
     assert refused.returncode and b"y" in refused.stderr
 
@@ -79,8 +77,8 @@ def packed_words(work):
     path.write_text(source)
     cli = CORE.parent/'surface/vive'
     obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))
-    assert obs == {'status':'ok','value':256}
-    path.write_text(source.replace('a,b,8', 'a,b,b'))
+    assert obs['status'] == 'ok' and obs['value'] == 256
+    path.write_text(source.replace('a, b, 8', 'a, b, b'))
     refused = subprocess.run([cli,'check',path], capture_output=True)
     assert refused.returncode and b"width" in refused.stderr
 

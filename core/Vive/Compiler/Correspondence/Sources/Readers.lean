@@ -1,13 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
 import Vive.Compiler.Correspondence.Sources.Frames
-import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Frontend
-import Vive.Surface.Pipeline.Model
 import Vive.Core.Check.Arguments
 import Vive.Core.Requirements.Structural
 
-/-! Bind a worker to the lexical frame, value declaration or provider
+/-! Bind a worker to the lexical frame or provider
     retained at its defining site. Files and packages use the same readers. -/
 namespace Vive.Compiler.Correspondence
 open Core
@@ -77,52 +75,6 @@ def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
     providers := Thunk.mk fun _ => tables.names.providers modules
     families := headers}
 
-abbrev ValueSources.Table := Std.HashMap String Expression.Source
-
-/-- A function-valued lookup lets Lean rebuild both tables for each
-    worker. Keep the tables in the per-module thunk instead. -/
-structure ValueSources where
-  declarations : ValueSources.Table
-  adapters : Thunk ValueSources.Table
-
-def ValueSources.lookup (sources : ValueSources) (name : String) :=
-  sources.declarations[name]?.orElse fun _ => sources.adapters.get[name]?
-
-/-- Derive generated span and task adapters from their owning source, only
-    when a queried worker is absent from the authored declaration table. -/
-private def deriveAdapters (values : ValueSources.Table) : ValueSources.Table := Id.run do
-  let mut result := {}
-  for (_,c) in values do
-    let .ok (_,body) := Values.lower c | continue
-    for (d,index) in body.helpers.zipIdx do
-      let some key := d.procedure.bind (fun p => c.resolve p.name) | continue
-      result := result.insert key {c with adapter? := some index}
-  return result
-
-/-- Reuse the source layout planner's exact worker symbols. Several closed
-    instances may have the same authored name and source location. -/
-def valueDeclarations (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
-    (resolve : String → Option String) : Std.HashMap String Expression.Source := Id.run do
-  let m := front.checked
-  let mut names := {}
-  for (n,plan) in layouts do
-    if let some key := resolve plan.name then names := names.insert n key
-  let templates := m.instances
-  let mut result : ValueSources.Table := {}
-  for f in m.functions do
-    unless f.decl.value matches .function {body := .statements _,..} do continue
-    let n := f.decl.name.text
-    if let some key := names[n]? then
-      result := result.insert key {
-        types := m.types,fn := f,names,templates,layouts,resolve
-        providers := front.providers,operands := front.operandTemps n}
-  return result
-
-def ValueSources.of (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
-    (resolve : String → Option String) : ValueSources :=
-  let result := valueDeclarations front layouts resolve
-  ⟨result, deferredIndex fun _ => deriveAdapters result⟩
-
 /-- An external worker has a declared ABI but no Surface body. Resolve
     its name against the captured declaration, including vtable members. -/
 def Catalog.declaredProvider (layouts : Thunk (Result Layouts)) (names : Definitions) (p : Checked)
@@ -148,14 +100,11 @@ def SourceLookup.resolve (names : Definitions) : SourceLookup → String → Opt
   | .projected _ worker => worker.resolve
 
 def withProjection (index : Slices.Index) (q : CheckedProc)
-    (read : Proc → SourceLookup → Result (Option Authored)) : Result (Option Authored) := do
+    (read : Proc → SourceLookup → Result (Option Frame.Source)) : Result (Option Frame.Source) := do
   let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))
-  let some orig := b.original? | return some (.framed {
-    signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params})
-  match ← read orig (.projected q.decl.origin b) with
-  | some (.framed s) => return some (.framed {s with slice? := some b})
-  | none => return none
-  | _ => throw "expected a framed slice worker"
+  let some orig := b.original? | return some {
+    signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params}
+  return (← read orig (.projected q.decl.origin b)).map fun s => {s with slice? := some b}
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/
 def indexDocuments (inputs : List (String × α)) (prepare : String → α → β) : Std.HashMap String (Thunk β) :=

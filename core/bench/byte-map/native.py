@@ -10,7 +10,8 @@ CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
 LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 8)
            for suffix, order in ([("", "little")] if n == 1 else [("le", "little"), ("be", "big")])]
-MAPPER = """proc transform in x:word ok = err =
+MAPPER = """import lookup as cache
+proc transform in x:word ok = err =
   locals held:owner
   eq x 13 -> refuse check
 refuse:
@@ -25,7 +26,10 @@ normal:
   add x x 1
   return ok
 end
-proc cached in x:word ok = err =
+pub map partial_table u16le u8 cache.transform
+"""
+
+LOOKUP = """pub proc transform in x:word ok = err =
   tabulate u8 4
   lt x 4 -> small wide
 wide:
@@ -33,7 +37,6 @@ wide:
 small:
   return ok
 end
-pub map partial_table u16le u8 cached
 """
 
 CAPTURE = """
@@ -161,6 +164,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         source = temp / "maps.vive"
+        (temp / "lookup.vive").write_text(LOOKUP)
         source.write_text(program + updates)
         rows = []
         for mode, src, dst, result in cases:

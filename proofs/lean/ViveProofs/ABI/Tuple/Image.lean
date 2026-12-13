@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Ranges
 import ViveProofs.Renderer.Expressions
-import Vive.Compiler.ValueABI.Scalar
+import Vive.Compiler.ValueABI
 
 /-! Validate the expected shape and preflight tests of one complete
 public C function. -/

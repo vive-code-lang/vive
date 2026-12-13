@@ -26,22 +26,21 @@ theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
   obtain ⟨_,_,rfl⟩ := h
   rfl
 
-theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Authored)}
-    (ok : withProjection index q fetch = .ok (some (.framed s))) :
+theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Frame.Source)}
+    (ok : withProjection index q fetch = .ok (some s)) :
     Synthetic s ∨ ∃ proc lookup worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
-      lookup.origin = q.decl.origin ∧ fetch proc lookup = .ok (some (.framed worker)) := by
+      lookup.origin = q.decl.origin ∧ fetch proc lookup = .ok (some worker) := by
   unfold withProjection at ok
   split at ok
   · rename_i b has
     split at ok
     · rename_i original backed
       obtain ⟨item,hit,ok⟩ := bind_ok ok
-      split at ok
-      · rename_i worker
+      cases item with
+      | none => cases ok
+      | some worker =>
         cases ok
         exact .inr ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,rfl,rfl,hit⟩
-      · cases ok
-      · cases ok
     · rename_i absent
       cases ok
       have empty : b.original? = none := by

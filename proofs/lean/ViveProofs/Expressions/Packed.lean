@@ -8,7 +8,7 @@ open Vive.Core Vive.Compiler.Correspondence
 theorem packed_name (chosen : Expression.Source.packed? c token = some fn) :
     Vive.Surface.Lanes.parse? token = some fn := by
   unfold Expression.Source.packed? at chosen
-  split at chosen <;> first | assumption | contradiction | split at chosen <;> first | assumption | contradiction
+  split at chosen <;> first | assumption | contradiction
 
 private theorem packed_fits (h : IR.LaneWidth.ofBits? bits = some w) : bits < 2 ^ 64 := by
   rw [(IR.LaneWidth.ofBits?_iff ..).mp h]

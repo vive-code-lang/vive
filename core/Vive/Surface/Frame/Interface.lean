@@ -61,7 +61,7 @@ private def bindImpl (d : Source.Declaration) (name receiver : String)
 /-- Match a borrowed receiver by projection. For an owned receiver, move its
     selected payload into the call and rebuild the variant exactly on those
     exits that retain the receiver. All edges go through Core admission. -/
-private def dispatch (d : Source.Declaration) (name receiver member : String)
+private def dispatch (calls : Callables) (d : Source.Declaration) (name receiver member : String)
     (args params : List String) (cases : List (String × String)) (c : Callable) : Except String (Array Source.Declaration) := do
   let signature := (← c.specialize (receiver :: args)).frame
   let formals := signature.formals
@@ -69,7 +69,7 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
   let borrowed := self.type == some "ref<Self>"
   let retains := fun (e : Source.Exit) => e.inheritEntry || e.fields.contains self.name
   let method := name ++ "_" ++ member
-  let worker := applied ("_dispatch_" ++ Identifier.component receiver ++ "_" ++ Identifier.component method) params
+  let worker := applied (calls.freshWorker ("_dispatch_" ++ Identifier.component receiver ++ "_" ++ Identifier.component method)) params
   let mut locals := #[]
   let mut arms := #[]
   let mut body := #[]
@@ -96,7 +96,7 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
 /-- A host-selected receiver lends opaque state and a shared table. Its
     slots re-use the typed noescape provider contract, with no external
     function symbol to link. -/
-private def openDispatch (d : Source.Declaration) (name receiver : String)
+private def openDispatch (calls : Callables) (d : Source.Declaration) (name receiver : String)
     (args : List String) (c : Contract) : Except String (Array Source.Declaration) := do
   let mut rows := #[]
   let mut methods := #[]
@@ -112,7 +112,7 @@ private def openDispatch (d : Source.Declaration) (name receiver : String)
       let field := label ++ (if f.live then ":" else "?:") ++ f.type.get!
       if f.live && specialized.mode f == .edit && f.type != some "mutbytes" then ["edit",field] else [field]
     rows := rows.push (member :: fields)
-    let worker := "_indirect_" ++ Identifier.component receiver ++ "_" ++ member
+    let worker := calls.freshWorker ("_indirect_" ++ Identifier.component receiver ++ "_" ++ Identifier.component member)
     let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]
     let header := ["private","extern","vtable","noescape","proc",worker,"=",member] ++ proc.frameWords
     methods := methods.push {proc with header := {proc.header with content := .text header}}
@@ -159,11 +159,11 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
     let cases ← alternatives calls d.header receiver params
     let mut result := #[]
     for (member,call) in c.methods do
-      result := result ++ (← dispatch d name receiver member args params cases call)
+      result := result ++ (← dispatch calls d name receiver member args params cases call)
     return result
   | ["record",receiver,"dynamic",spec] =>
     let (name,args,c) ← specialized calls d.header spec
-    openDispatch d name receiver args c
+    openDispatch calls d name receiver args c
   | _ => return #[d]
 
 end Vive.Surface.Frame.Interface

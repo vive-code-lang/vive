@@ -87,6 +87,16 @@ pub fn choose(x:word) -> result:word
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
         assert result.returncode == 1 and error in result.stderr, result
+    (work / "schema.vive").write_text("pub host Row value:word\n")
+    app.write_text("""import schema as s (Row as Item)
+pub proc first in rows:slice.Item value?:word ok = value err =
+  locals row:Item
+  get row rows 0 ?
+  field value row s.Row.value
+  return ok
+end
+""")
+    subprocess.run([BIN / "vive", "check", app], check=True, capture_output=True)
 
 
 def typed_template_paths(work):
@@ -125,6 +135,32 @@ pub fn answer(..Params) -> result:word
     owner.write_text(owner.read_text().replace("fragment Send(", "fragment Other("))
     result = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
     assert result.returncode == 1 and "unknown declaration family 'Send'" in result.stderr, result
+
+
+def typed_helper_paths(work):
+    provider = work / "provider.vive"
+    provider.write_text("""fn step(n:word) -> result:word
+  return n +% 2
+pub fragment Add(place item, syntax worker=step)
+  expand Both(item, worker)
+fragment Both(place dst, syntax f)
+  dst = step(f(dst)?)?
+""")
+    (work / "bridge.vive").write_text("pub import provider (Add as Go)\n")
+    client = work / "client.vive"
+    client.write_text("""import bridge (Go)
+fn step(n:word) -> result:word
+  return n +% 8
+pub fn score(n:word) -> answer:word
+  x := n
+  expand Go(x)
+  expand Go(x, step)
+  return x
+""")
+    run_native_and_reference(work, client, "score", [(4, 18)])
+    provider.write_text(provider.read_text().replace("fn step(", "fn other("))
+    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert error.returncode == 1 and "'step' is not in the template" in error.stderr, error
 
 
 def typed_receivers(work):
@@ -408,8 +444,14 @@ def iteration(work):
     source = HERE / 'map_iteration.vive'
     run_native_and_reference(work, source, 'run', [(0, 0), (2**64 - 1, 2**64 - 1)])
     bad = work / 'invalid_anchor.vive'
-    bad.write_text(source.read_text().replace('invoke table.iter_len',
-                                               'drop(view); view = &map; invoke table.iter_len'))
+    bad.write_text("""import std.map as table
+pub fn stale(edit map:table.Map<word,word>) -> left:word
+  view := &map
+  using cursor := table.iter(view)?
+  drop view
+  view = &map
+  invoke table.iter_len view cursor left ?
+""")
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr and "'cursor'" in error.stderr, error.stderr
 
@@ -441,8 +483,16 @@ surface = ["lib.vive"]
 
 def consumed_anchors(work):
     source = work / 'consume_parent.vive'
+    source.write_text("""pub opaque record Cursor anchored bytes index:word
+pub sealed variant Step anchored bytes = Ready cursor:Cursor | Done
+pub fn open(view:bytes, take step:Step@view) -> cursor:Cursor@view
+  match step
+    Ready(held) => return move held
+    Done => fail
+""")
+    subprocess.run([BIN / 'vive', 'check', source], check=True, capture_output=True)
     for declaration, construct in (
-        ('private record Item anchored bytes data:bytes', 'pack item root'),
+        ('opaque record Item anchored bytes data:bytes', 'pack item root'),
         ('sealed variant Item anchored bytes = Some data:bytes | None', 'inject item Some root'),
     ):
         # Moving the only descriptor would let the write bypass the live payload.
@@ -466,14 +516,13 @@ def ordinary(work):
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()
-    bad.write_text(source.replace('  ref.load(check,', '  invoke map_clear(map) either;\n  ref.load(check,'))
+    bad.write_text(source.replace('  ref.load(check,', '  invoke table.clear map either\n  ref.load(check,'))
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
 
     bad.write_text(source + """
-fn wrong<T>(map:&table.Map<PackedBytes,Item<T>>, item:&Item<T>) -> hit:Hit<T>@map {
-    hit = Hit(&item.payload, item.revision);
-}
+fn wrong<T>(map:&table.Map<PackedBytes,Item<T>>, item:&Item<T>) -> hit:Hit<T>@map
+  hit = Hit(&item.payload, item.revision)
 """)
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and "must derive from 'map'" in error.stderr, error.stderr
@@ -488,6 +537,7 @@ if __name__ == '__main__':
         shared_providers(work)
         typed_path_scopes(work)
         typed_template_paths(work)
+        typed_helper_paths(work)
         typed_receivers(work)
         typed_catalogs(work)
         imported_marker_names(work)

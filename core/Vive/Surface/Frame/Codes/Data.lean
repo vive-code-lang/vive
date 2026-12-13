@@ -121,11 +121,18 @@ def Codes.unknownFamily (name : String) (member? : Option String := none) :=
   | some member => s!"unknown code '{name}::{member}'"
   | none => s!"unknown code family '{name}'"
 
-def Codes.qualified? (name : String) : Option (String × String) := do
+def Codes.familyName (name : String) :=
+  if name.contains '.' then (name.splitOn ".").all (Identifier.valid ·)
+  else Identifier.valid name
+
+def Codes.parts? (name : String) : Option (String × String) := do
   guard (name.contains ':')
   let [group,member] := name.splitOn "::" | none
-  guard (Identifier.valid group && (Identifier.valid member || member == "*"))
+  guard (Codes.familyName group)
   return (group,member)
+
+def Codes.qualified? (name : String) :=
+  (Codes.parts? name).filter fun (_,key) => Identifier.valid key || key == "*"
 
 /-- Remap expanded source rows only when a consumer binds their columns. -/
 def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Declaration) : Codes :=

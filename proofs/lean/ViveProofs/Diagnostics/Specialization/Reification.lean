@@ -42,6 +42,9 @@ private theorem branch : Bound line op ([.text (raw line ++ ["->",a,b])],extra) 
   have size := congrArg List.length eq
   simp at size
 
+private theorem integer : Bound line op ([.text ("int.set" :: args)],extra) := by
+  simp [Bound,Present,Instruction.words]
+
 private theorem bound (plan d bindings locals line ins next) :
     Result.Ensures (Bound line ins) (reifyInstruction plan d bindings locals line ins next) := by
   unfold reifyInstruction primitiveWords
@@ -49,6 +52,7 @@ private theorem bound (plan d bindings locals line ins next) :
     | exact explicit
     | exact direct
     | exact branch
+    | exact integer
     | exact safe rfl
     | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
     | split

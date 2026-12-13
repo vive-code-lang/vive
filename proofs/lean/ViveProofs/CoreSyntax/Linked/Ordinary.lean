@@ -34,9 +34,6 @@ theorem physical_iff (path : String) (form : Physical (d : Declaration).header.w
     | change (Except.ok (ε := String) _ = .ok item ↔ _)
   all_goals simp
 
-theorem expands_ordinary (v : Vocabulary) :
-    v.expand (ordinary path d src) = .ok [ordinary path d src] := rfl
-
 def Contract (v : Vocabulary) (file : Inputs) (d : Declaration) (src : Procedure) (n : ProcedureName) (p : Proc) :=
   Resolved.Contract v.types.resolve file.imports (locatedLine file.path d.header).location
     file.path src.name d.isPrivate src.frame n p
@@ -68,16 +65,13 @@ theorem typed_iff (v : Vocabulary) (file : Inputs) : read v file (ordinary file.
 theorem emits_iff (form : Physical (d : Declaration).header.words) : Emits v f d p ↔
     ∃ src, d.procedure = some src ∧ d.body.isEmpty = false ∧ Typed v f d src p := by
   constructor
-  · rintro ⟨root,r,input,⟨rs,ex,mem⟩,run⟩
+  · rintro ⟨r,input,run⟩
     obtain ⟨src,stored,body,eq⟩ := (physical_iff _ form).mp input
     cases eq
-    rw [expands_ordinary] at ex
-    cases ex
-    rw [List.mem_singleton.mp mem] at run
     exact ⟨src,stored,body,(typed_iff ..).mp run⟩
   · rintro ⟨src,stored,body,typed⟩
     let raw := ordinary f.path d src
-    exact ⟨raw,raw,(physical_iff _ form).mpr ⟨src,stored,body,rfl⟩,⟨[raw],rfl,by simp⟩,(typed_iff ..).mpr typed⟩
+    exact ⟨raw,(physical_iff _ form).mpr ⟨src,stored,body,rfl⟩,(typed_iff ..).mpr typed⟩
 
 theorem Plan.physical (plan : Plan ms files v out) (unit_ : m ∈ ms) (row : d ∈ m.declarations.toList)
     (form : Physical d.header.words) :
@@ -87,11 +81,8 @@ theorem Plan.physical (plan : Plan ms files v out) (unit_ : m ∈ ms) (row : d �
   obtain ⟨src,decl,_,rfl⟩ := (physical_iff _ form).mp hit
   have loc := (inventory parsed).1
   rw [loc] at hit
-  obtain ⟨f',rs,read,accepted,workers⟩ := plan.each unit_ row hit
+  obtain ⟨f',read,p,member,typed⟩ := plan.each unit_ row hit
   cases Except.ok.inj (parsed.symm.trans read)
-  rw [expands_ordinary] at accepted
-  cases accepted
-  obtain ⟨p,member,typed⟩ := workers _ List.mem_cons_self
   rw [←loc] at typed
   exact ⟨f,src,p,parsed,decl,member,(typed_iff ..).mp typed⟩
 

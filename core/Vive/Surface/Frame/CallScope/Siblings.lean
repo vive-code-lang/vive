@@ -20,6 +20,17 @@ def Callables.siblings (s : Callables) (sources : List String) (fields : List So
         groups := groups.modify src (·.push ⟨i,f.name,ty⟩)
   return groups.filter fun _ group => group.size > 1 && group.any (·.ty.isExclusiveView)
 
+/-- A whole view can accompany a disjoint empty window. Express both
+    in the same units when issuing the sibling loans. -/
+def Sibling.arguments {m : Type → Type} [Monad m] (group : Array Sibling) (src : String)
+    (cut? : Sibling → Option String) (length : m String) : m (List String) := do
+  let ranges := group.toList.map cut?
+  let whole ← if ranges.any Option.isNone then do
+      let size ← length
+      pure s!"{src}[0,{size}]"
+    else pure src
+  return ranges.map (·.getD whole)
+
 def Sibling.key (types : List String) :=
   "windows_" ++ "_".intercalate (types.map Identifier.component)
 

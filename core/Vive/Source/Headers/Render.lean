@@ -13,9 +13,16 @@ def Declaration.nominalWords (d : Declaration) : List String := Id.run do
     | head => head
   if let some fields := d.fieldDefaults? then
     let values := Std.HashMap.ofList fields
-    words := words.map fun w =>
+    let mut rendered := #[]
+    let mut arm := ""
+    let mut nextTag := false
+    for w in words do
+      if nextTag then arm := w ++ "."
+      nextTag := w == "=" || w == "|"
       let key := w.takeWhile (· != ':')
-      if key == w then w else (values[key]?).elim w fun n => w ++ "=" ++ toString n
+      let value := if key == w then none else values[arm ++ key]?
+      rendered := rendered.push (value.elim w fun n => w ++ "=" ++ toString n)
+    words := rendered.toList
   if let some (_,values) := d.emptyValue? then
     let fields := values.map fun (key,n) => key ++ ":" ++ toString n
     let zero := if fields.isEmpty then "zero" else "zero(" ++ ",".intercalate fields ++ ")"

@@ -4,10 +4,10 @@ places src:bytes dst:mutbytes
 
 # A zero order selects little endian and a nonzero order selects big endian.
 static for width in [16 32]
-  pub fn read_le{width} src offset -> value => src.u{width}le[@offset]?
-  pub fn read_u{width}_order src offset big -> value => src.u{width}(big)[@offset]?
-  pub fn write_le{width} edit dst offset value
-    dst.u{width}le[@offset]? = value
+  pub fn read_le{width} src offset -> value => src.u{width}le[@offset]
+  pub fn read_u{width}_order src offset big -> value => src.u{width}(big)[@offset]
+  pub fn write_le{width} edit dst, offset value
+    dst.u{width}le[@offset] = value
 
 pub fn write_u32_order dst offset big value
   dst.u32(big)[@offset] = value
@@ -15,7 +15,7 @@ pub fn write_u32_order dst offset big value
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
 pub fn read_i16_order src offset big -> value
-  invoke read_u16_order .. bits ?
+  bits := read_u16_order(..)?
   sext value bits 16
 
 pub fn write_i16_order dst offset value big
@@ -24,11 +24,7 @@ pub fn write_i16_order dst offset value big
   bits &= 65535
   dst.u16(big)[@offset] = bits
 
-
 # A checked byte-pattern match at an unaligned offset. A short view is a miss.
 pub fn bytes_at src offset, pattern:bytes -> yes
-  if offset > src.len return 0
-  if pattern.len > src.len -% offset return 0
-  for i in 0..pattern.len
-    if src[offset +% i]? != pattern[i]? return 0
-  return 1
+  on fail return 0
+  return src[offset,pattern.len] == pattern

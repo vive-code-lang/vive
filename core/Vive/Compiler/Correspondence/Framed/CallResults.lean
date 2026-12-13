@@ -12,12 +12,11 @@ open Surface.Frame (Callable)
 inductive Destination where
   | temporary
   | place (resolved : String)
-  | word (resolved : String)
   | binding (key : String) (fresh : Bool)
 
 def Destination.type? : Destination → Read (Option String)
   | .temporary => pure none
-  | .place n | .word n => typeOf n
+  | .place n => typeOf n
   | .binding key true => do return (← read).source.defaults.named[key]?
   | .binding key false => nameType key
 
@@ -31,9 +30,6 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
     modify fun env => {env with newlyDeclared := slot :: env.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do
-    let ctx ← read
-    if ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
   | .binding key false => writablePlace key
 

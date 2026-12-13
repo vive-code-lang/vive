@@ -37,6 +37,12 @@ def scalarMember? (resolve : String → Option Core.Ty)
       let bits := (if member matches .nan then IEEE.quietNaN p else IEEE.infinity p false).toNat
       return if raw then .integer bits else .floating p bits
     | _ => none
+  if let .var n := scalar then
+    guard (!raw)
+    match member with
+    | .lower => return .parameter n false
+    | .upper => return .parameter n true
+    | _ => none
   let d ← scalar.intDomain?
   if member matches .signed then return .integer (if d.rep.signed then 1 else 0)
   let n ← member.bound? d.lo d.hi

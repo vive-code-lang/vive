@@ -5,7 +5,7 @@ import Vive.Source.Paths
 import Vive.Source.Procedure
 
 /-! Collect located declarations into their lexical module inventories
-    before resolving layout families, names, types and bodies. -/
+    before resolving names, types and bodies. -/
 namespace Vive.Frontend
 open Vive.Core
 open Vive.Core.Syntax (RawProc)
@@ -19,7 +19,6 @@ structure Inputs where
   started : Bool := false
   imports : List Vive.Std.Library := []
   aliases : Array Line := #[]
-  layouts : Array Line := #[]
   byteFields : Array Line := #[]
   records : Array RecordHeader := #[]
   procs : Array RawProc := #[]
@@ -43,7 +42,6 @@ inductive Item where
   | skip
   | library (lib : Vive.Std.Library)
   | alias (line : Line)
-  | layout (line : Line)
   | byteFields (line : Line)
   | record (line : RecordHeader)
   | proc (raw : RawProc)
@@ -59,8 +57,10 @@ def sourceSlots (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : List
     qualified ++ d.sourceSlots.filter (fun x => (paths.lookup x.1).isNone)
 
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
+  let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,file) =>
+    lines.modify i fun l => {l with issuedIn := some file}
   {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := sourceSlots d p,
-   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
+   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body}
 
 def nominalHead : List String → Bool
   | "sealed" :: "mobile" :: kind :: _ | "sealed" :: kind :: _ => kind == "variant"
@@ -81,8 +81,8 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   let ln := locatedLine path d.header
   let loc := ln.location
   match ln.words with
-  | "map" :: args => return RawProc.pendingMap ln false args
-  | "private" :: "map" :: args => return RawProc.pendingMap ln true args
+  | "map" :: args | "private" :: "map" :: args =>
+    problemAt loc (RawProc.mapping ln d.isPrivate d.sourceName? args)
   | "table" :: args | "private" :: "table" :: args =>
     let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
     return {raw with body := d.body.map (locatedLine path)}
@@ -113,7 +113,6 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
   | "frame" :: _ | "codes" :: _ :: _ | ["static","table",_] => return .skip
   | ["import", dep] => importItem loc dep
   | "type" :: _ | "domain" :: _ => return .alias ln
-  | "layouts" :: _ => return .layout ln
   | "bytefields" :: _ => return .byteFields ln
   | "bind" :: _ => return .binding ln
   | _ => return .proc (← worker path d)
@@ -123,7 +122,6 @@ def append (doc : Inputs) : Item → Inputs
   | .library lib => {doc with imports := lib :: doc.imports}
   | .record ln => {doc with records := doc.records.push ln}
   | .alias ln => {doc with aliases := doc.aliases.push ln}
-  | .layout ln => {doc with layouts := doc.layouts.push ln}
   | .byteFields ln => {doc with byteFields := doc.byteFields.push ln}
   | .proc raw => {doc with procs := doc.procs.push raw}
   | .binding ln => {doc with bindings := doc.bindings.push ln}

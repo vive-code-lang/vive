@@ -28,7 +28,7 @@ private theorem handed {R : α → β → Prop} {P : α → Prop} {Q : β → Pr
 
 private theorem family (h : Each Assign labels fields) (hit : position fields j = some f) : Single f.1 := by
   have clean : ∀ b ∈ fields, ∀ f, b.2 = some f → Single f.1 :=
-    handed h (P:=fun _ => True) (by simp) (fun _ _ at_ _ _ ok => name (at_.name ok))
+    handed h (P:=fun _ => True) (by simp) (fun _ _ at_ _ _ ok => (at_.name ok).line)
   cases got : fields[j]? with
   | none => simp [position,got] at hit
   | some b => exact clean b (List.mem_of_getElem? got) f (by simpa [position,got] using hit)

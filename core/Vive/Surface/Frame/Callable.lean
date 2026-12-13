@@ -46,18 +46,19 @@ inductive AssociationKey where
     also designates one interface for receiver calls. -/
 structure Associations where
   entries : Std.HashMap AssociationKey AssociatedTypes := {}
-  bound : Std.HashMap String AssociationKey := {}
+  bound : Std.HashMap (String × String) String := {}
   deriving Inhabited
 
 def AssociationKey.receiver : AssociationKey → String
   | .group _ receiver | .protocol _ _ receiver => receiver
 
-def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes) : Associations :=
-  let bound := if types.bound then a.bound.insert key.receiver key else a.bound
+def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes)
+    (methods : List (String × String) := []) : Associations :=
+  let bound := methods.foldl (fun ns (m,target) => ns.insert (key.receiver,m) target) a.bound
   ⟨a.entries.insert key types, bound⟩
 
 def Associations.combine (a more : Associations) : Associations :=
-  more.entries.fold (fun acc k v => acc.insert k v) a
+  ⟨a.entries.insertMany more.entries, a.bound.insertMany more.bound⟩
 
 def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 

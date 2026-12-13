@@ -1,1 +1,9 @@
-layouts Order little:u16le little:u16be
+static table Order
+  little u16le, little u16be
+
+proc same in x:word ok = err =
+  return ok
+end
+
+static for tag layout in Order
+  pub map copy_{tag} layout layout same

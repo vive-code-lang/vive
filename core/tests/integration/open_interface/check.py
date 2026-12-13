@@ -32,15 +32,15 @@ name = "contract"
 version = "1"
 [[module]]
 name = "decoder"
-surface = ["decoder.vive"]
+sources = ["decoder.vive"]
 """)
     pack = [*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"]
-    view.write_text(source.replace("{ value:word; }", "{ value:bool; }"))
+    view.write_text(source.replace("value:word derive", "value:bool derive"))
     reject(pack, "'contract@1/decoder.Decoder.accumulate' (contract@1/decoder.Counter): open edits require")
     view.write_text(source)
     subprocess.run(pack, stdout=subprocess.DEVNULL, check=True)
-    src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
-    (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
+    src = HOST.read_text().replace("import decoder", "import contract.decoder")
+    (consumer / "host.vive").write_text(src)
     (consumer / "vive.toml").write_text("""[package]
 language = "1"
 name = "host"
@@ -49,7 +49,7 @@ version = "1"
 contract = { artifact = "../decoder.vpkg" }
 [[module]]
 name = "host"
-surface = ["host.vive"]
+sources = ["host.vive"]
 [exports]
 "host.run" = "vive_run"
 "host.verify" = "vive_verify"
@@ -78,8 +78,8 @@ def main(work):
     source = work / "provider.vive"
     for name in ("vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
         raw = f"extern c proc raw = {name} in x:word y?:word ok x y err x"
-        source.write_text(PLUGIN.read_text().replace("private fn multiply", raw + "\nprivate fn multiply")
-                          .replace("= s.factor * n", "= raw(n)?"))
+        source.write_text(PLUGIN.read_text().replace("fn multiply", raw + "\nfn multiply")
+                          .replace("=> s.factor * n", "=> raw(n)?"))
         reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",
                 "--trust-foreign-module", source], f"'{name}' conflicts with a local export")
 
@@ -111,7 +111,7 @@ def main(work):
 interface Sink
   fn send(self:ref<Self>, take cargo:Cargo)
 dynamic Port = Sink
-fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
+pub fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
   port.send(Cargo(data.len))?
   return data[..]
 """)
@@ -122,12 +122,12 @@ fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
     bad = work / "bad.vive"
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [
-        ("dynamic Port\n  ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
-        (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
+        ("dynamic Port\n  fn ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
+        (src.replace("self:&Self", "edit self:Self"), "shared ref<Self>"),
         (src.replace("n:word", "edit n:word"), "'Decoder.active' (word): open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),
         (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
-        (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
+        (src + "pub fn fake(d:Decoder)\n  return\n", "borrowed interface receiver"),
         ("record Decoder vtable weight\n"
          "record Pair count:word decoder:Decoder\n"
          "proc next in pair:Pair ok pair err pair\n"

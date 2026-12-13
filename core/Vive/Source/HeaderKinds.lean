@@ -60,7 +60,7 @@ def structuredProc (row : Substring) :=
 namespace Headers
 
 def physicalHeads := procHeads ++
-  [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+  [["codes"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
    ["asm","proc"],["ambient","fn"],["table"],["pub","table"],
    ["frame"],["method"],["pub","method"],["import","proc"]]
 

@@ -94,7 +94,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
   -- An expanded instruction can belong to a template in another source file.
   let locate := fun (l : Line) => {l with file := if l.file == some path then label else l.file.map name}
   return {m with file := label, declarations := m.declarations.map fun d =>
-    {d with header := locate d.header, body := d.body.map locate}}
+    {d with header := locate d.header, body := d.body.map locate, callSites := d.callSites.map fun (i,f) => (i,name f)}}
 
 /-- Schedule translations in source order. The collector can defer a
     diagnostic until its caller has checked that file's package boundary. -/

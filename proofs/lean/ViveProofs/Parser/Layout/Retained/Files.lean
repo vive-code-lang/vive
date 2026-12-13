@@ -34,11 +34,9 @@ theorem Captured.atWorker (h : Captured snapshot file proc codes resolve worker)
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {}) (files.frameImports.getD file {}).tables
 
-theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
-    (same : bare worker = bare s) : FromText snap file target.name s := by
-  obtain ⟨_,eq,origin⟩ := lookup h
-  cases eq
-  exact origin.atWorker same
+theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some worker))
+    (same : bare worker = bare s) : FromText snap file target.name s :=
+  (lookup h).atWorker same
 
 def FileBody (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
   ∃ text, files.texts.lookup file = some text ∧ FromText (snapshot files file text) file proc s
@@ -53,7 +51,7 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
   rw [← Vive.Analysis.Associations.lookup_table]
   exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
 
-theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
+theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s) := by
   unfold fileCatalog FileSource.catalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
@@ -81,7 +79,7 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
     exact ⟨text,retained,payload body same⟩
   · cases body
 
-theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) (logical : Logical s) :
+theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some s)) (logical : Logical s) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s := by
   obtain ⟨q,mem,key,origin⟩ := file_frame ok
   rcases origin with generated | ⟨proc,asked,entry⟩

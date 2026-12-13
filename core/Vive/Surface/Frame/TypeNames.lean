@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.TypeNames.Scope
 import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
+import Vive.Identifier.Qualified
 import Vive.Source.Syntax
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
@@ -96,13 +97,19 @@ private def countSpelling (expression : String) : String := Id.run do
 /-- Keep a length in the array argument namespace, separate from type paths. -/
 def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
+private def atom (env : TypeNames) (name raw : String) : String := Id.run do
+  if let some target := env.lookup? name then return target
+  if let some item := name.dropPrefix? "slice." then
+    if let some target := env.lookup? item.toString then return "slice." ++ target
+  return raw
+
 /-- Substitute constructors, leaving place names after @ untouched. The
     underlying type parser still checks applications in the resolved scope. -/
 def resolve (env : TypeNames) (ty : String) : String := Id.run do
   if env.isEmpty then return ty
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
   let mut rest := ty.toSubstring.dropWhile inName
-  if rest.isEmpty then return env.getD ty.trim ty
+  if rest.isEmpty then return env.atom ty.trim ty
   let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
   let mut first : String.Pos := 0
   let mut arrays := []
@@ -114,7 +121,7 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
     let name := raw.trim
     let dimension := c == '>' && arrays.head? == some true
     let value := if dimension then env.getD (dimensionKey name) raw
-      else if !qualified || !name.contains ':' then env.getD name raw else raw
+      else if !qualified || !name.contains ':' then env.atom name raw else raw
     if qualified then
       if c == '<' then arrays := (name == "array") :: arrays
       if c == '>' then arrays := arrays.drop 1
@@ -123,7 +130,7 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
     first := rest.startPos
     rest := rest.dropWhile inName
   let raw := ty.extract first rest.startPos
-  return result ++ env.getD raw.trim raw ++ rest.toString
+  return result ++ env.atom raw.trim raw ++ rest.toString
 
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)
@@ -154,7 +161,7 @@ def layoutOperands (env : TypeNames) : List String → List String
   | out :: ty :: edge => out :: env.resolve ty :: edge
   | args => args
 
-/-- Local declarations, layout queries and call targets can name types. -/
+/-- Locals, field selectors, layout queries and call targets can name types. -/
 def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
   if env.isEmpty then return d
   let some p := d.procedure | return d
@@ -164,6 +171,10 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
       | "locals" :: xs => "locals" :: xs.map types.slot
       | words => Id.run do
         let (label,line) := Source.statement words
+        if let "field" :: dst :: src :: selector :: tail := line then
+          if let some (owner,field) := Identifier.qualified selector then
+            return (label.map (· ++ ":")).toList ++
+              "field" :: dst :: src :: (types.getD owner owner ++ "." ++ field) :: tail
         if let op :: args := line then
           if (Source.LayoutQuery.fromOp? op).isSome then
             return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
@@ -192,7 +203,6 @@ def signature (env : TypeNames) (frame : Source.Signature) :=
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with
-  | "host",fields => fields.map (mapSlot fun t => if t.startsWith "slice." then "slice." ++ ty (t.drop 6) else ty t)
   | "type","packed" :: _ => tail
   | "type",["=",rhs] => ["=",ty rhs]
   | "record",["dynamic",spec] => ["dynamic",call spec]

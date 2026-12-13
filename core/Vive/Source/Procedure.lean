@@ -75,16 +75,20 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   let (abi,sig) := ForeignBinding.readABI sig
   return ⟨← read sig,target,mode,callback,effect,abi⟩
 
-/-- A provider's callback target belongs to its defining lexical scope. -/
-def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
+/-- Mapper and callback targets belong to the declaring file's lexical scope. -/
+def Declaration.mapCallback [Monad m] (d : Declaration) (resolve : String → m String) : m Declaration := do
   let words := d.header.words
-  let i := if d.words.head? == some "extern" then
-      words.idxOf "proc" + 4 + (d.words[1]? == some "region").toNat
-    else words.idxOf "dispose" + 1
-  unless words[i]? == some "via" do return d
-  let some name := words[i+1]? | return d
+  let i ← if d.words.head? == some "map" then
+      pure (words.idxOf "map" + 4 + (d.words[2]? == some "reverse").toNat)
+    else do
+      let via := if d.words.head? == some "extern" then
+          words.idxOf "proc" + 4 + (d.words[1]? == some "region").toNat
+        else words.idxOf "dispose" + 1
+      unless words[via]? == some "via" do return d
+      pure (via+1)
+  let some name := words[i]? | return d
   let target ← resolve name
-  return {d with header := {d.header with content := .text (words.set (i+1) target)}}
+  return {d with header := {d.header with content := .text (words.set i target)}}
 
 /-- Assembly signatures begin at the entry clause. Indexing the frame
     lets physical schema references expand before the native leaf is typed. -/
@@ -109,7 +113,10 @@ def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) 
   return none
 
 private def nameIndex (d : Declaration) :=
-  let keyword := if d.words.head? == some "method" then "method" else "proc"
+  let keyword := match d.words with
+    | "method" :: _ => "method"
+    | "map" :: _ => "map"
+    | _ => "proc"
   d.header.words.idxOf keyword + 1
 
 /-- Procedure modifiers precede the proc keyword. Renaming a foreign
@@ -132,7 +139,7 @@ private def frameParts (d : Declaration) : List String × List String :=
 /-- Canonical physical spelling for API fingerprints and forwarding workers. -/
 def Declaration.frameWords (d : Declaration) : List String :=
   let (flags,entry) := frameParts d
-  flags ++ if entry.head? == some "(" then d.procedure.get!.frame.render (physical := true) else entry
+  flags ++ if entry.head? == some "(" || d.words.head? == some "map" then d.procedure.get!.frame.render (physical := true) else entry
 
 /-- Print the checked frame, keeping procedure modifiers and native bindings. -/
 def Declaration.writeFrame (d : Declaration) (frame : Signature) : Declaration :=

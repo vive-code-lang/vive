@@ -21,6 +21,9 @@ theorem signature (s : MapSpec) : Signature s (s.declaration name path loc hidde
   cases dst : s.separateOutput <;> cases arg : s.capture <;>
     simp [Id.run,pure,Signature,inputs,MapSpec.inPlace,dst,arg]
 
-theorem formals : Signature (spec h hidden x) (made h path loc hidden x) := signature _
+theorem Published.formals (h : Published file loc hidden label args ps) :
+    ∃ hd s p, HeaderForm args hd ∧ Resolved hd hidden s ∧ p ∈ ps ∧ Signature s p := by
+  obtain ⟨hd,s,source,resolved,mem⟩ := h
+  exact ⟨hd,s,_,source,resolved,mem,signature (name := hd.name) (path := file) (loc := loc) (hidden := hidden) s⟩
 
 end ViveProofs.CoreSyntax.Physical.Maps

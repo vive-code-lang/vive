@@ -1,31 +1,29 @@
-import decoder.vive
+import decoder (Counter, Decode, Decoder, measure)
 
-record Scale repr C factor:word keys:array<u8,3> derive copy forget
+record Scale repr C factor:word keys:u8[3] derive copy forget
 
-private fn active(s:ref<Scale>, n:word) -> ready:bool = n <= s.factor
+fn active(s:&Scale, n:word) -> ready:bool => n <= s.factor
 
-private fn byte_count(s:ref<Scale>, data:bytes) -> value:word
+fn byte_count(s:&Scale, data:bytes) -> value:word
   guard data.len > 0
   return data.len
 
-private fn multiply(s:ref<Scale>, n:word) -> scaled:word = s.factor * n
+fn multiply(s:&Scale, n:word) -> scaled:word => s.factor * n
 
-private fn accumulate(s:ref<Scale>, edit total:Counter, edit rows:mutview<Counter>) -> value:word
+fn accumulate(s:&Scale, edit total:Counter, edit rows:mutview<Counter>) -> value:word
   total.value += s.factor
   rows[0].value = total.value
   return total.value
 
-private fn fields(s:ref<Scale>) -> factor:ref<word>@s, keys:slice<u8>@s
-  part := &s.keys
-  slice.open keys part 0 3 ?
+fn fields(s:&Scale) -> factor:&word@s, keys:slice<u8>@s
+  keys = s.keys[..]
   factor = &s.factor
 
-impl Decode for Scale
-  type Value = word
+impl Decode<word> for Scale
   active = active
   weight = byte_count
   scale = multiply
   accumulate = accumulate
   fields = fields
 
-fn direct(s:ref<Scale>, input:bytes) -> result:word = measure(s,input)?
+pub fn direct(s:&Scale, input:bytes) -> result:word => measure(s,input)?

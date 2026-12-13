@@ -106,7 +106,6 @@ private def instanceClosure (graph : Checked) (named : InstanceNames.Rows) : Val
 def Evidence.reader (evidence : Evidence) (p : Checked) : Correspondence.Reader :=
   match evidence with
   | .standalone files => Correspondence.report files p
-  | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
   | .package units sources => Correspondence.reportPackage units sources p
 
 /-- Use the shared selection index on concrete roots. -/
@@ -132,23 +131,22 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
   let name := target.decl.name
   let checks : EntryChecks graph name := {}
   let waits ← waitReports d graph name concrete
-  let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
   let units := products p graph name
   let service := serviceReports p graph correspondence named name
-  let links := correspondence.claims graph named target checks packet
+  let links := correspondence.claims graph named target checks
   return [("typing",typingReport graph name checks.types),("scheduler",schedule),
     ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
     (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-    executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
+    executionReports graph name checks ++ nativeReports graph name concrete checks units links ++
     (service.map ServiceReports.entry).toList.map ("serviceExecution", ·) ++
     (service.map ServiceReports.wrapper).toList.map ("serviceWrapper", ·) ++
     (service.map ServiceReports.worker).toList.map ("serviceWorker", ·) ++
     publicReports p graph target checks.types units ++
-    (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
+    (renderedViews graph target checks.types units).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
     resourceReports name units ++
-    (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
+    (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
 

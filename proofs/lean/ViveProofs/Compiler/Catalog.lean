@@ -6,12 +6,12 @@ open Vive.Core Vive.Compiler.Correspondence
 
 /-- Every successfully forced catalog entry comes from the callback
     for a checked procedure with exactly the requested name. -/
-theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Authored)}
+theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Frame.Source)}
     (found : (Catalog.ofProgram p read tables).lookup n = .ok authored) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ read q = .ok authored := by
-  let put := fun (m : Std.HashMap String (Thunk (Result (Option Authored)))) (q : CheckedProc) =>
+  let put := fun (m : Std.HashMap String (Thunk (Result (Option Frame.Source)))) (q : CheckedProc) =>
     m.insert q.decl.name (Thunk.mk fun _ => read q)
-  have aux (xs : List CheckedProc) (m : Std.HashMap String (Thunk (Result (Option Authored))))
+  have aux (xs : List CheckedProc) (m : Std.HashMap String (Thunk (Result (Option Frame.Source))))
       {a} (h : (xs.foldl put m)[n]? = some a) :
       m[n]? = some a ∨ ∃ q ∈ xs, q.decl.name = n ∧ read q = a.get := by
     induction xs generalizing m with

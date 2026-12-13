@@ -64,15 +64,12 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     modify fun s => {s with newlyDeclared := slot :: s.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do
-    let s ← get
-    if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => writablePlace token
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
-  | .place name | .word name => placeType name
+  | .place name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
   | .bind t false => nameType t.text
 
@@ -246,7 +243,12 @@ private def lendArguments (t : Token) (c : Callable) (names : Std.HashMap String
       let types := group.toList.map (·.ty.spelling)
       let target ← siblingWorker t types
       let slots ← types.mapM freshSlot
-      let actuals := group.toList.map fun sibling => cuts.getD sibling.name src
+      let actuals ← Sibling.arguments group src (fun v => cuts[v.name]?) do
+        let len ← freshWord
+        if ((← placeType src).bind calls.storageType?).any Core.Ty.isByteView then
+          emit t.toSite ["bytes.len",len,src]
+        else emit t.toSite (Core.FieldProjection.words len src ["len"])
+        pure len
       emitCall t.toSite target (actuals ++ slots) .propagate
       for sibling in group, dst in slots do names := names.insert sibling.name dst
       siblings := siblings.erase src

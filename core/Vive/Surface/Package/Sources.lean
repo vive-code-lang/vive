@@ -55,8 +55,7 @@ def fileMethods (files : Source.Files) (file : String) (src : Source.FrameSource
   let own := src.scope.calls
   if own.methods.isEmpty then {} else
   let calls := (files.frameImports.getD file {}).calls.withLocals own
-  own.methods.map fun _ (target,_) =>
-    (files.names.getD file {}).symbol ((calls.memberTarget? target).getD target)
+  ((files.names.getD file {}).definition calls).methods
 
 /-- Only source exports enter the client API. A reexport retains the
     identity of its definition, including across dependency diamonds. -/

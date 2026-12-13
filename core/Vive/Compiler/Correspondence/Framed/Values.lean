@@ -58,7 +58,7 @@ private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String)
     each tagged condition with the ordinary literal selection and word OR. -/
 private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Read String := do
   let book :: members := terms | throw "missing mask family"
-  let some name := book.term.bareName? | throw "expected a mask family"
+  let some name := Surface.Frame.catalogName? book.term | throw "expected a mask family"
   let some group := (← read).source.environment.codes.group? name.text | throw "unknown mask family"
   let literal := fun (s : Site) (n : Nat) => scalar (.literalAt s n) fun d => put s d (toString n)
   let bit := fun (n : Nat) => do
@@ -228,7 +228,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst
     | [family,tag] =>
-      let .name book := family.term | throw "expected a code family"
+      let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
       return ← codeName token.toSite book.text (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
   if let some (ty,kind) ← bitsConstructor? token.text then
@@ -237,32 +237,12 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     return ← fromRawBits token.toSite ty kind bits dst expected
   if let some ty := ctx.numericConstructor? target then
     let [arg] := args | throw "expected one numeric conversion input"
-    if ty != "word" then
-      return ← receiveNumber token.toSite ty dst expected fun out => do
-        if ty == "f32" || ty == "f64" then
-          discard <| floatConversion token.toSite ty arg (some out)
-        else if Surface.Frame.contextualInteger arg.term ||
-            (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
-          discard <| arg.eval (some out)
-        else castInto token.toSite out (← arg.word)
-    if (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
+    if ty == "word" && (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
       throw "word conversion needs an unsigned word destination"
-    if Surface.Frame.integerAtom arg.term || arg.term matches .boolean .. then
-      return ← arg.readAs (some (← result dst)) (some "word")
-    let called ← arg.produce?.elim (pure none) (·.word? dst)
-    let convert ← if called.isSome then pure false
-      else pure (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? (← arg.typeHint))
-    if called.isNone && !convert && !(arg.term matches .binary ..) then
-      let d ← arg.eval dst
-      if dst.isSome then return d else return ← boolWord token.toSite d
-    let dest ← if convert then pure (some (← result dst)) else pure dst
-    let x ← called.elim arg.word pure
-    if dest == some x then return x
-    if convert || (← typeOf x).any (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType?) then
-      let d ← result dest
-      castInto token.toSite d x
-      return d
-    return ← put token.toSite dest x
+    if ty == "f32" || ty == "f64" then
+      return ← receiveNumber token.toSite ty dst expected fun out =>
+        discard (floatConversion token.toSite ty arg (some out))
+    return ← arg.convertInteger token.toSite ty dst expected
   if intrinsic ctx target then
     if let some ty ← extremumType? target args ((← dst.mapM typeOf).join <|> expected) then
       let [a,b] := args | throw "expected two operands"
@@ -405,7 +385,7 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       ordinary.eval dst
     let read := scalar ordinary.term eval
     let hint := fun (_ : Bool) => do selectionHint ordinary.term (← parentType)
-    {ordinary with hint? := some hint, eval, test := read.test, inspect := read.inspect,
+    {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
                    resultPath? := some input, path? := some path}
 
 private theorem extendPath_term (append : Term → Term) : (extendPath t b append).term = t.term := by
@@ -453,19 +433,17 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
   else
-    let invoke := fun (dst : Option Destination) => do
-      let some callee ← callee? t (args.head?.map (·.term)) | return none
-      let [out] ← callee.apply (← callee.writtenInputs args) (dst.map (fun d => [d])) | throw "expected one call result"
-      return some out
     let receive := fun expected dst => do application t (← operandTerms t args) checked expected dst
     let acquire := do
-      if let some out ← invoke (some .temporary) then return some out
+      if let some callee ← callee? t (args.head?.map (·.term)) then
+        let [out] ← callee.apply (← callee.writtenInputs args) (some [.temporary]) | throw "expected one call result"
+        return some out
       return some (← valuePlace e.site (← receive none none))
     let hint := fun producing => do callHint e t ((← operandTerms t args).map Term.toInput) producing
     let bind := fun slot => named (e.site.token slot)
     let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
       else some (ResultPath.mk acquire bind (hint true))
-    {contextualScalar e receive (fun dst => invoke (dst.map .word)) with path?, hint? := some hint}
+    {contextualScalar e receive with path?, hint? := some hint}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs

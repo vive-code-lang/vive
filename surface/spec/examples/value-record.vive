@@ -1,7 +1,5 @@
-module interval;
+pub record Interval lo hi:u8 derive copy forget
 
-pub record Interval { lo hi:u8; }
+pub fn contains(x:u8, val limits:Interval):bool => limits.lo <= x && x <= limits.hi
 
-pub contains(x:u8, limits:Interval) -> bool => limits.lo <= x && x <= limits.hi;
-
-pub between(x lo hi:u8) -> bool => contains(x, Interval(lo, hi));
+pub fn between(x lo hi:u8):bool => contains(x, Interval(lo, hi))?

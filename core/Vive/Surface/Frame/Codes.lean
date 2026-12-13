@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Scalar
+import Vive.Identifier.Qualified
 
 /-! Read code declarations and expand qualified references in a token stream. -/
 namespace Vive.Surface.Frame
@@ -118,19 +119,27 @@ structure CodeLabel where
 
 /-- A family argument may arrive as a single qualified token. -/
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
-  guard (name.contains ':')
-  if let [code,field] := name.splitOn "." then
-    let (family,member) ← Codes.qualified? code
+  let (family,key) ← Codes.parts? name
+  if let some (member,field) := Identifier.qualified key then
     guard (Identifier.valid member)
     return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
-  let (family,member) ← Codes.qualified? name
-  return ⟨family,member,0,.ordinal⟩
+  guard (Identifier.valid key || key == "*")
+  return ⟨family,key,0,.ordinal⟩
+
+/-- Dots before `::` qualify the family. A dot after its member selects a column. -/
+def CodeLabel.written? (name : String) (ts : Array Token) (i extra : Nat) : Option CodeLabel :=
+  if h : i+2 < ts.size then
+    if ts[i].text == ":" && ts[i+1].text == ":" then
+      some ⟨name,ts[i+2].text,extra,.ordinal⟩
+    else if ts[i].text == "." then
+      CodeLabel.written? (name ++ "." ++ ts[i+1].text) ts (i+2) (extra+2)
+    else none
+  else none
+termination_by ts.size - i
 
 /-- Count the tokens after the first that belong to this code reference. -/
 def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Codes := {}) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? name codes <|> do
-    guard (tokens[i+1]?.any (·.text == ":") && tokens[i+2]?.any (·.text == ":"))
-    return ⟨name,(← tokens[i+3]?).text,3,.ordinal⟩
+  let ref ← CodeLabel.joined? name codes <|> CodeLabel.written? name tokens (i+1) 3
   let j := i+1+ref.extra
   if tokens[j]?.any (·.text == ".") && !tokens[j+2]?.any (·.text == "(")
       && ref.read == .ordinal && Identifier.valid ref.member then

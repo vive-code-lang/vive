@@ -19,7 +19,7 @@ open ABI.Mapped.Bodies (Holds)
 
 open Renderer.Optimization (Completed completed_certificate)
 open Vive.Compiler.Optimization (observed)
-open Vive.Compiler.Correspondence.Lexical (Packet)
+open ViveProofs.ABI.Tuple (Packet)
 variable {s : Schema} {graph : Checked} {name : String} {style : Bool} {output : Result Vive.C.Export}
 variable (im : Image s graph name style output)
 variable {xs : List UInt64} {dst : Destinations} {caller : Store} {policy : RunPolicy}

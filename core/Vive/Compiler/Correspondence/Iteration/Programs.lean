@@ -54,13 +54,8 @@ theorem Covered.schedule (h : Covered ctx graph proc authored n) (positive : 0 <
       ∀ loop ∈ p.script.counts, CheckedRange p proc.decl.slots.length loop := by
   cases authored with
   | none => cases h; contradiction
-  | some form =>
-    cases form with
-    | framed s =>
-      obtain ⟨t,sites,ok⟩ := h
-      exact ⟨t.source,rfl,rfl,t.ordered,sites.symm,ok⟩
-    | value s =>
-      obtain ⟨t,sites,ok⟩ := h
-      exact ⟨t.checked.source,rfl,rfl,t.checked.ordered,sites.symm,ok⟩
+  | some _ =>
+    obtain ⟨t,sites,ok⟩ := h
+    exact ⟨t.source,rfl,rfl,t.ordered,sites.symm,ok⟩
 
 end Vive.Compiler.Correspondence.Iteration

@@ -48,7 +48,6 @@ structure Image (s : Schema) (g : Checked) (name : String) (byValue : Bool) (out
   proc : CheckedProc
   found : g.findProc? name = some proc
   frame : WordFrame proc.decl s.arity s.width false
-  preflight : s.Input proc
   selected : Selected s public_.adapter product.unit g name
 
 def read (s : Schema) (g : Checked) (name : String) (byValue : Bool) (output : Result C.Export)
@@ -57,7 +56,6 @@ def read (s : Schema) (g : Checked) (name : String) (byValue : Bool) (output : R
   | none => throw "missing original managed procedure"
   | some proc =>
     if frame : WordFrame proc.decl s.arity s.width false then
-      let input ← s.check proc
       match output with
       | .error why => throw why
       | .ok product =>
@@ -66,7 +64,7 @@ def read (s : Schema) (g : Checked) (name : String) (byValue : Bool) (output : R
         | some text =>
           let wrap ← ValueABI.Rendered.inspect text product.symbol byValue s.arity s.width
           let selected ← select s wrap.adapter product.unit g name plan
-          return ⟨product,rfl,text,last,wrap,proc,h,frame,input,selected⟩
+          return ⟨product,rfl,text,last,wrap,proc,h,frame,selected⟩
     else throw "expected word inputs followed by fresh word results"
 
 end Vive.Compiler.Rendered.Owners

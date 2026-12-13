@@ -4,7 +4,6 @@ import Vive.Frontend.Layouts
 import Vive.Source.FrameInterface
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Frame.Pending
-import Vive.Surface.Operations.Frame
 import Vive.Core.ByteFields
 import Vive.Core.Check.Operands
 import Vive.Core.IR.Program
@@ -34,8 +33,6 @@ structure Source where
   imports : List Vive.Std.Library := []
   /-- A lifted worker replays the lexical body in its enclosing scope. -/
   enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
-  /-- Private continuation syntax after role and exit elaboration. -/
-  operation? : Option Surface.Operations.Unit := none
   /-- Lexical signatures of private float families expanded before selection. -/
   families : List Proc := []
 

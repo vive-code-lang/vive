@@ -130,13 +130,11 @@ conditional assignment and checks it against the original branch. The
 [tuple example](../../../../proofs/lean/checks/ABI.lean) returns the low
 32 bits of a sum and a separate range flag.
 
-### Start at the original brace source
+### Start at the source file
 
-`Exports.Document.certifyFiles files "quotient" {symbol := "vive_quotient"}` starts with the files captured by `Vive.Source.load`. `Document.certifyText` accepts a single module string. The source interpreter resolves function names and evaluates their lexical bodies before physical layout planning. `Document.files_iff` and `Document.text_iff` prove that the interpreter returns an answer exactly when the public C function returns the corresponding status and value, for every word tuple of the declared arity and every writable result object. The source and C budgets may differ. `Call.issued` identifies both C definitions in the product of compiling that same input and invoking the requested export. [Document call theorems](../../../../proofs/lean/ViveProofs/Exports/Document.lean)
+Run `./dev coverage surface/spec/examples/checked-division.vive quotient` from the repository root. The [source proof](../../../../proofs/lean/ViveProofs/Expressions/Reader.lean) certifies the mathematical evaluator against the selected worker. Division by zero refuses.
 
-`Exports.certifyText text "quotient" {symbol := "vive_quotient"}` reads the actual module text and issues its public C function. `TextCall.original` identifies its retained source with the body of the requested declaration. For any list of word arguments of the declared arity, `ValueCall.returns_iff` equates a finite evaluation of the lexical program with a C return carrying the same value or refusal. This includes the ordered calls and lexical branches recognized by the program reader. `ValueCall.continues_iff` relates the absence of a finite source result to a C worker that is running at every finite budget. [Lexical call theorems](../../../../proofs/lean/ViveProofs/Exports/Lexical.lean)
-
-The example certifies both functions in the checked division module. For a straight-line word expression, call `p.value.expression` to obtain its mathematical evaluator. `ValueCall.total` proves termination with that evaluator's answer on all input words, including a zero divisor. The expression-level result uses both the lexical and the emitted C certificates. [Division source](../../../../surface/spec/examples/checked-division.vive) · [Runnable client](../../../../proofs/lean/checks/Exports.lean)
+`renderedExport` compares the public C wrapper and the worker it calls to the selected procedure. Inspect the report for the target assumptions and [supported profiles](../../../../proofs/lean/ViveProofs/ABI/Tuple/Profiles.lean).
 
 ### Read a standalone word executable
 

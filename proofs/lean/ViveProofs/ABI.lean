@@ -1,9 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Publication
-import ViveProofs.ABI.Routes
-import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Tuple.Services.Closed
-import ViveProofs.ABI.Document
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
@@ -19,21 +16,11 @@ import ViveProofs.ABI.Packages.Emission
 /-! # Public native calling conventions
 
 `ABI.callable_exit` connects the wrapper prepared by the native compiler
-to its result publication plan. `Inputs.certify` checks the recursive
-input domains, tags and padding on both the Reference procedure and the
-worker graph prepared for native export. `Routes.both` certifies the
-Core texts emitted for inline and shared Surface calls against the
-same nominal layout. `Packages.assembled` relates a host recipe to
+to its result publication plan. `Packages.assembled` relates a host recipe to
 the wrapper and companion definitions in the generated C unit.
-`Inputs.Prepared.render`
-checks a complete word wrapper and its worker in the issued C unit.
+`Vive.Compiler.ValueABI.Rendered.verify` checks a complete word wrapper and its worker in the issued C unit.
 `Tuple.source_to_c` and `Tuple.c_to_source` relate its published results
 to the original graph when the optimizer link succeeds.
-`ValueABI.Results.postflight` checks the encoding of every successful
-result. `Tuple.direct_encoding` and `Tuple.optimized_encoding` transfer it to the actual C return or stores.
-`Document.certifyFiles` resolves the captured source and the C export.
-`Document.files_iff` equates the lexical interpreter's result with the
-full packet published by that export, including ordinary refusal.
 `Mapped.certifyFiles` takes a C application mapping and the captured
 files. `Mapped.Export.allows` checks the wrapper's ordered root and
 count guards and its interval policy against a certified runtime
